@@ -160,7 +160,8 @@ box of the bead, the box itself, its parent and the far end of every relation wh
 is the box; for a container box also its children and the far ends of its descendants' relations,
 each lifted to the outermost box outside the container that is not one of its ancestors (so a
 component of `casaHoje.pipelineHoje` calling `casaHoje.backupHoje.x` lists `casaHoje.backupHoje`;
-df-675g). Without repeats, at most 12 lines plus `... e mais N`. The order is fixed: the bead's own
+df-675g). Without repeats, at most 16 lines plus `... e mais N` (12 until df-675g: the 8 own far ends of
+`casaHoje.pipelineHoje` plus the box and its parent left no room for `pluggyHoje`). The order is fixed: the bead's own
 boxes, then their parents, then the far ends of their own relations, then the lifted far ends,
 then their children (each group sorted by id), so the cut drops the inside of a container first:
 its doc already covers it, the neighbours outside matter more. The

@@ -1038,7 +1038,7 @@ def test_the_real_container_claim_shows_its_outside_neighbours_within_the_cut(mo
     monkeypatch.setattr(check, "front_on_main", lambda _repo, _path: {})
     monkeypatch.setattr(check, "Bd", lambda _cwd: FakeBd(issue("df-k", "task", ["c4:casaHoje.pipelineHoje"])))
     text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
-    for end in ("casaHoje.backupHoje", "casaHoje.bancoNinhoHoje"):  # pluggyHoje sorts past the cut of 12
+    for end in ("casaHoje.backupHoje", "casaHoje.bancoNinhoHoje", "pluggyHoje"):
         assert f"\n- {end} (" in text, end
 
 

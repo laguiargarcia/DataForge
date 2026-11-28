@@ -737,7 +737,7 @@ def hook(event: dict, project: Path) -> dict | None:
 
 # --------------------------------------------------------------------------- context at claim (df-8x0m.23.40)
 
-MAX_CONTEXT = 12  # lines of boxes per claim
+MAX_CONTEXT = 16  # lines of boxes per claim: a container's outside neighbours fit (df-675g)
 
 
 def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[str], list[str]]:
