@@ -129,8 +129,30 @@ claim the script cannot read (unbalanced quotes). `--dry-run`, `--help` and `-h`
 value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by path (`./bd`,
 `~/.local/bin/bd`) gets the same checks.
 
-**Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook,
-nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`).
+**Wrappers fail closed (df-x7cm):** a line with the word bd (bare, quoted, escaped or by path, in any
+position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`, `new`,
+`q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`, `epic`)
+that the parser does not read as a direct bd call is refused with "rode o bd direto, sem wrapper":
+`timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd close`,
+`sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its reason)
+counts as read, and so does one in a text that never runs: the message of `git commit -m`
+(`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are skipped), `git tag -m`, the
+`--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and `gh pr merge`, the
+`--grep` of `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`, `printf`, `sh -c`,
+`xargs` and wrappers stay refused. No hit gets credit from the first `$(` or backtick outside
+single quotes to the end of the line (it runs, even inside a commit message, and where it ends is
+not parsed): `$(bd create ...)` and everything after a substitution are refused, a single-quoted
+citation of one passes; a grep or rg with `--pre` gets no pattern credit, and a flag's value
+(`-A 3`, `-g glob`) is not taken for the pattern. Quotes and backslashes are dropped before
+counting, on the line and in the words alike, so `b""d close` and `'b''d close'` count as `bd close`. `"bd" close` and
+`\bd close` are read as direct calls and checked. Read-only verbs (`show`, `list`, `ready`,
+`search`, `memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or
+not.
+
+**Known limits:** `bd sql` and `bd import` write to the database directly and are not read by the
+hook, nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`), a computed
+verb (`bd $v df-x`), a shell function or alias that forwards to bd, or bd glued to a short
+option (`env -S'bd close ...'`, `git grep -O'bd close'`).
 
 **Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update <id>
 --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,

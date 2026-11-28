@@ -90,8 +90,123 @@ def create_gaps(command, monkeypatch, model=MODEL):
 
 def test_a_command_without_bd_has_nothing_to_check():
     assert check.read_line("git status && pytest -q") == []
-    assert check.read_line('echo "bd close df-x" > notes.txt') == []
     assert check.read_line("grep -rn bdclose .") == []
+
+
+WRAPPER = "Rode o bd direto"
+
+
+@pytest.mark.parametrize("command", [
+    'timeout 30 bd close df-x --reason "r"',
+    'nice -n 5 bd close df-x --reason "r"',
+    'sudo -u someone bd close df-x --reason "r"',
+    'time -p bd close df-x --reason "r"',
+    'sh -c "bd close df-x --reason r"',
+    "bash -lc 'bd update df-x --claim'",
+    "echo df-x | xargs bd close",
+    "timeout 30 bd batch",
+    'timeout 30 bd create "T" -l c4:transversal',
+    'timeout 30 bd --actor a close df-x --reason "r"',
+    'timeout 30 ./bd done df-x --reason "r"',
+    'echo "bd close df-x" > notes.txt',
+])
+def test_a_checked_verb_behind_a_wrapper_is_refused(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", ['"bd" close df-x --reason r', "'bd' close df-x --reason r",
+                                     "\\bd close df-x --reason r"])
+def test_a_quoted_or_escaped_bd_is_checked_as_a_direct_call(command):
+    assert kinds(check.read_line(command)) == [("close", "df-x")]
+
+
+def test_a_direct_close_keeps_its_checks_and_may_cite_bd_close_in_its_reason():
+    steps = check.read_line('bd close df-x --reason "Conferi: rodei bd close df-y antes"')
+    assert kinds(steps) == [("close", "df-x")]
+
+
+@pytest.mark.parametrize("command", [
+    "timeout 30 bd show df-x", "nice bd list --status open", "sh -c 'bd ready'",
+    "timeout 30 bd search close", "bd memories getfinance", "bd dep tree df-x",
+    "ls ~/.local/bin/bd", "cat scripts/beads/bd.md", 'echo "o bd fecha beads"',
+    "git commit -m 'hook do bd'",
+])
+def test_reads_paths_and_prose_without_a_checked_verb_pass(command):
+    assert refusals(command) == []
+
+
+@pytest.mark.parametrize("command", [
+    'git commit -m "Hook: rode bd close df-x direto"',
+    "git commit --message='bd update df-x --claim'",
+    'git tag -m "bd close df-x" v1',
+    'gh pr create --title "t" --body "bd close df-x depois do merge"',
+    'gh issue comment 3 -b "bd create T"',
+])
+def test_a_checked_verb_cited_in_a_commit_or_pr_message_passes(command):
+    assert refusals(command) == []
+
+
+@pytest.mark.parametrize("command", ['git commit -F msg.txt && sh -c "bd close df-x"',
+                                     'gh pr view 3 "bd close df-x"'])
+def test_only_the_message_flags_of_commit_and_pr_are_exempt(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", [
+    "bd update df-zz1 --append-notes 'b''d close' ; timeout 3 bd close df-x",
+    'git commit -m "b""d close" ; timeout 3 bd close df-x',
+])
+def test_quotes_that_split_the_word_do_not_hide_a_wrapped_call(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
+    assert kinds(check.read_line('b""d close df-x --reason r')) == [("close", "df-x")]
+
+
+@pytest.mark.parametrize("command", [
+    'git -C /tmp/repo commit -m "bd close df-x"',
+    "git -c user.name=x commit -m 'bd close df-x'",
+    'git commit -am "bd close df-x"',
+    'git commit -qm "bd close df-x"',
+    'gh pr merge 3 --merge --body "bd close df-x"',
+    'grep -rn "bd close" scripts/',
+    "rg 'bd (close|update)' docs",
+    'grep -e "bd close" -r .',
+    'git grep -n "bd close"',
+    'git log --grep="bd close df-x"',
+    'git log --grep "bd close df-x" --oneline',
+])
+def test_a_checked_verb_in_a_text_that_never_runs_passes(command):
+    assert refusals(command) == []
+
+
+@pytest.mark.parametrize("command", ['grep x "bd close df-x"', 'git -C /tmp commit -F "bd close df-x"'])
+def test_only_the_pattern_or_message_is_exempt(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", [
+    'bd update df-zz1 --append-notes "$(timeout 3 bd close df-x)"',
+    'bd close df-zz1 --reason "$(timeout 3 bd close df-x)"',
+    'bd update df-zz1 --append-notes "nota `timeout 3 bd close df-x`"',
+    'git commit -m "$(timeout 3 bd close df-x)"',
+    "gh pr create --body \"$(sh -c 'bd close df-x')\"",
+    'grep "$(timeout 3 bd close df-x)" docs',
+    'grep --pre "sh -c" "bd close" docs',
+    'rg -g "bd close df-x" "x" docs',
+    "git commit -m \"$(echo ')' ; timeout 3 bd close df-x)\"",
+    'git commit -m "$(case x in x) ;; esac; timeout 3 bd close df-x)"',
+    'git commit -m "$(# )\ntimeout 3 bd close df-x)"',
+    'x=$(bd create "T" -l c4:transversal)',
+    'echo "$(date)" ; git commit -m "bd close df-x"',
+])
+def test_a_hit_in_a_command_substitution_or_a_running_grep_gets_no_credit(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+def test_a_single_quoted_citation_of_a_substitution_passes():
+    assert refusals("git commit -m 'rodei `bd close df-x` e $(bd update df-y --claim)'") == []
 
 
 @pytest.mark.parametrize("command", [
