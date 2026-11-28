@@ -177,12 +177,15 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
     if leaf not in RECORTES and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):
         found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
                      "copie o codigo de hoje (só o re-corte de RECORTES tem outro)")
-    if not tags:
-        for field, name, the_name in (("title", "título", "o título"), ("description", "descrição", "a descrição")):
-            if e.get(field) != twin.get(field):
-                found.append(f"{e.get('id')}: componente sem marca com {name} diferente do gêmeo de hoje "
-                             f"{twin.get('id')}; ponha a marca da mudança ou copie {the_name} de hoje")
-    return found
+    return found if tags else found + _text_problems(e, twin)
+
+
+def _text_problems(e: dict, twin: dict) -> list[str]:
+    """An unmarked target component has the title and description of its today twin."""
+    return [f"{e.get('id')}: componente sem marca com {name} diferente do gêmeo de hoje "
+            f"{twin.get('id')}; ponha a marca da mudança ou copie {the_name} de hoje"
+            for field, name, the_name in (("title", "título", "o título"), ("description", "descrição", "a descrição"))
+            if e.get(field) != twin.get(field)]
 
 
 def _twin_problems(model: dict) -> list[str]:
