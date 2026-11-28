@@ -816,9 +816,8 @@ def conferir(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXE
     return resultado
 
 
-def rodar(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXEMPT) -> tuple[int, list[str]]:
+def saida(resultado: Resultado) -> tuple[int, list[str]]:
     """The exit code and the lines `main` prints before its summary."""
-    resultado = conferir(modelo_, raiz, arquivos, isentos)
     linhas = [f"warning: {a}" for a in resultado.avisos] + [f"error: {e}" for e in resultado.erros]
     return (1 if resultado.erros else 0), linhas
 
@@ -844,12 +843,13 @@ def main() -> int:
               f"not {este[0]}.{este[1]}: run uv run --no-project python scripts/arquitetura/componentes.py")
         return 2
     resultado = conferir(modelo.load(), REPO, arquivos_do_repo(REPO))
-    for linha in [f"warning: {a}" for a in resultado.avisos] + [f"error: {e}" for e in resultado.erros]:
+    codigo, linhas = saida(resultado)
+    for linha in linhas:
         print(linha)
     print(f"componentes.py: {_n(len(resultado.donos), 'code file')} owned in the hoje, "
           f"{_n(len(resultado.imports), 'import')} read; {_n(len(resultado.erros), 'error')}, "
           f"{_n(len(resultado.avisos), 'warning')}")
-    return 1 if resultado.erros else 0
+    return codigo
 
 
 if __name__ == "__main__":
