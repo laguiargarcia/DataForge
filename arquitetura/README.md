@@ -1,8 +1,7 @@
 # Arquitetura (C4 em LikeC4)
 
 Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: a ADR 0006 e os contratos de
-`docs/architecture-v2/` (locais, fora do git), o código citado e os beads. As vistas, por arquivo
-de modelo:
+`docs/architecture-v2/`, o código citado e os beads. As vistas, por arquivo de modelo:
 
 | Vista | Arquivo | O que mostra |
 | --- | --- | --- |
@@ -180,6 +179,9 @@ da docstring dele:
    arquivo da chamada HTTP ou de CLI da mesma seta.
 8. Todo componente do hoje tem `codigo`: sem ele o componente não é dono de nenhum arquivo, e as
    regras 3, 4 e 6 não o enxergam.
+9. Todo arquivo de código versionado tem dono no hoje, salvo sob um prefixo de `EXEMPT` no script
+   (hoje só `scripts/`, até o df-8x0m.23.44 desenhar o ferramental): uma pasta de produto nova fora
+   do desenho falha no CI em vez de passar sem ser vista (df-hgo6).
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
 para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import delta_pool` roda
@@ -191,7 +193,7 @@ da base do import (com `app/b` no `sys.path`, `import y` é o `y` de topo). `exe
 só aquele arquivo.
 
 Hoje e alvo são dois desenhos no mesmo `modelo.json`: 2 a 5 valem por sistema (primeira parte do
-id), 6 vale nos dois, e 3, 4, 7 e 8 só no hoje (sistema terminado em `Hoje`), porque o alvo desenha
+id), 6 vale nos dois, e 3, 4, 7, 8 e 9 só no hoje (sistema terminado em `Hoje`), porque o alvo desenha
 código que ainda não existe. O script sai 1 com uma linha `error:` por problema (na regra 3, uma por
 linha e par de donos). Saem como `warning:`, sem falhar, a lista que o contestador confere à mão:
 importação dinâmica, subprocesso que pode rodar Python, o DataForge ou um shell, linha de

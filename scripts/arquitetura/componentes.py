@@ -18,7 +18,7 @@ the repo, a file or a folder. LikeC4 exports a list of one item as a string; bot
 The model holds two drawings, the hoje and the alvo. The system of an element is the first part of
 its id (casaHoje, casaAlvo, donoHoje); the hoje is every system whose name ends in "Hoje" (mother
 constraint 2 of df-8x0m.23.47). Rules (2) to (5) are per system, so the same path in a box of the
-hoje and in one of the alvo is no conflict. Rules (3), (4), (7) and (8) run on the hoje only: the
+hoje and in one of the alvo is no conflict. Rules (3), (4), (7), (8) and (9) run on the hoje only: the
 alvo draws code that does not exist yet.
 
 (1) Every codigo path, of any element, arrow or deployment item, in any system, is in normal form
@@ -50,6 +50,8 @@ alvo draws code that does not exist yet.
     that holds no import is not checked: it may hold the HTTP or CLI call of the same arrow.
 (8) Every componente of the hoje has codigo (mother constraint 4): one without it owns no file, so
     rules (3), (4) and (6) cannot see it.
+(9) Every code file has an owner in the hoje, except under a prefix of EXEMPT: a new product
+    folder outside the drawing fails instead of passing unseen (df-hgo6).
 
 Code files: suffixes .py .ts .tsx .js .jsx .mjs .cjs .sh .ps1. Out of scope, so they need no owner,
 their imports are not read and an import of them is not checked: anything under a folder named
@@ -122,6 +124,9 @@ CODE_SUFFIXES = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".sh", ".p
 TS_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs")
 OUT_FOLDERS = frozenset({"dist", "node_modules", "tests", "test", "__tests__", "e2e"})
 OUT_CONFIGS = (".config.ts", ".config.js", ".config.mjs", ".config.cjs")
+# Rule (9): prefixes whose code files may have no owner. scripts/ is the repo's tooling, not yet
+# drawn: df-8x0m.23.44 gives it boxes and then drops it from here.
+EXEMPT = ("scripts/",)
 SUBPROCESS = frozenset({"run", "Popen", "call", "check_call", "check_output"})
 ASYNCIO = frozenset({"create_subprocess_exec", "create_subprocess_shell"})
 ALWAYS = frozenset({"system", "popen"})  # os.system and os.popen run a shell command line
@@ -297,6 +302,13 @@ def checar_sem_codigo(elementos: list[dict]) -> list[str]:
     """Rule (8)."""
     return [f"{e['id']}: a componente of the hoje without codigo: give it the paths of its code"
             for e in elementos if e["kind"] == COMPONENTE and modelo.e_hoje(e["id"]) and not codigo(e)]
+
+
+def checar_sem_dono(donos: dict[str, str], repo: Repo, isentos: tuple[str, ...]) -> list[str]:
+    """Rule (9)."""
+    return [f"{arquivo}: a code file with no owner in the hoje: put it in the codigo of an element"
+            for arquivo in sorted(repo.arquivos)
+            if e_codigo(arquivo) and arquivo not in donos and not arquivo.startswith(isentos)]
 
 
 def checar_componentes(donos: dict[str, str], elementos: list[dict]) -> list[str]:
@@ -721,22 +733,22 @@ def _posicao(linha: str) -> tuple[str, int]:
     return (achado[1], int(achado[2] or 0)) if achado else (linha, 0)
 
 
-def conferir(modelo_: dict, raiz: Path, arquivos) -> Resultado:
+def conferir(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXEMPT) -> Resultado:
     repo = Repo.de(raiz, arquivos)
     elementos = modelo_.get("elements") or []
     resultado = Resultado(donos=donos_do_hoje(elementos, repo))
     ler_imports(repo, resultado)
     por_arquivo = resultado.erros + checar_setas(resultado, elementos, modelo_.get("relations") or [])
     resultado.erros = (checar_caminhos(modelo_, repo) + checar_repetidos(elementos) + checar_dentro(elementos)
-                       + checar_sem_codigo(elementos)
+                       + checar_sem_codigo(elementos) + checar_sem_dono(resultado.donos, repo, isentos)
                        + checar_componentes(resultado.donos, elementos) + sorted(por_arquivo, key=_posicao))
     resultado.avisos.sort(key=_posicao)
     return resultado
 
 
-def rodar(modelo_: dict, raiz: Path, arquivos) -> tuple[int, list[str]]:
+def rodar(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXEMPT) -> tuple[int, list[str]]:
     """The exit code and the lines `main` prints before its summary."""
-    resultado = conferir(modelo_, raiz, arquivos)
+    resultado = conferir(modelo_, raiz, arquivos, isentos)
     linhas = [f"warning: {a}" for a in resultado.avisos] + [f"error: {e}" for e in resultado.erros]
     return (1 if resultado.erros else 0), linhas
 
