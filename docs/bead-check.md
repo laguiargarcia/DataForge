@@ -14,6 +14,8 @@ they run, from a PreToolUse hook on Bash. Every other command passes in ~30 ms, 
 | Command | Needs | Applies to |
 | --- | --- | --- |
 | `bd create` (or `bd new`, `bd q`) | at least one `c4:<box>`, and every `c4:` a box of `arquitetura/modelo.json` on `origin/main` or `transversal`; one bead at a time (`--file`/`--graph` refused) | every create but of a session bead; nothing when `origin/main` has no readable model |
+| `bd label add`/`remove`, `bd update --add-label`/`--remove-label`/`--set-labels` | every `c4:` added a box of the model or `transversal`; the change keeps at least one `c4:` on the bead | every bead but a session bead; nothing when `origin/main` has no readable model |
+| claim and close | every `c4:` the bead carries is still a box of the model (the refusal lists the valid ids and the `label add`/`label remove` that fix it) | every bead but session beads; not `descartado:`/`duplicado:`/waived closes; nothing without a model |
 | `bd create --parent <id>` (or `bd new`) | `--no-inherit-labels` | every create with a parent |
 | `bd update <id> --claim` | an acceptance criterion (the criteria `bd lint <id>` asks of the type; `--acceptance` in the same command counts) | beads created on or after the cutoff; not session beads |
 | | the estimate: `vol:` and `inc:`, each 1 to 3 (`--add-label` in the same command counts) | beads created on or after the cutoff; not session beads or epics |
@@ -46,6 +48,16 @@ moves with any `git fetch`. So a box created on your own branch only counts afte
 then, use its parent box or `c4:transversal`. With no `modelo.json` on `origin/main`, or one that is
 not a JSON object with element ids, the rule does not run (fail open). The main checkout's
 `check.py` itself only gets this rule at the pull after the merge.
+
+**The box stays valid after the create (df-xlv6):** the same check runs on every label change: `bd
+label add`, `bd update --add-label` and `--set-labels` with a `c4:` that is not an element id are
+refused, and so is a change that leaves the bead without any `c4:` (`bd label remove` of the last one,
+`--remove-label`, `--set-labels` without a `c4:`). To move a bead to another box, add the new one
+first, then remove the old. When an edit of `arquitetura/*.c4` renames or removes a box, the beads
+still labelled with the old id are refused at claim and at close, with the valid ids, until relabelled:
+otherwise the prod check (`served_hits`) would find no tagged box and pass silently. `label` is a
+checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c` is refused.
+Like the create rule, it is live only after Lucas's pull of the main checkout (df-5k5v).
 
 **One value per label (df-b89w):** `bd create --parent` copies the parent's labels to the child, so a
 child given its own estimate ends with two (`vol:1` and `vol:2`), and the claudemain measurement

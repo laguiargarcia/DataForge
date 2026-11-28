@@ -9,7 +9,7 @@ by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops co
 file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
 Fail-closed (df-x7cm): a line with the word bd (bare, quoted, escaped, by path, anywhere, even
 inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
-close, done, todo, duplicate, duplicates, supersede, batch, epic) that the parser does not read as a
+close, done, todo, duplicate, duplicates, supersede, batch, epic, label) that the parser does not read as a
 direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide the call. A hit inside the
 arguments of a direct bd call (a reason that cites `bd close`) counts as read. Read-only verbs and
 a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd import` write to
@@ -27,6 +27,10 @@ tokens, must not pass the line's credit. A redirection before the verb of a dire
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
   refusal lists the valid ids. Session beads are free; a batch (`--file`, `--graph`) is refused. A box
   made on a branch counts only after its merge; no model on origin/main, no check (df-8x0m.23.36).
+- `bd label add|remove`, `bd update --add-label|--remove-label|--set-labels`: every `c4:` added
+  names a box of the model or `transversal`, and the change may not take the bead's last `c4:` off;
+  at claim and close every `c4:` the bead carries must still be a box of the model (a box renamed or
+  removed on origin/main). Session beads are free; no model, no check (df-xlv6).
 - `bd create --parent <id>`: needs `--no-inherit-labels`, so the child carries only the labels its
   creator typed and a missing estimate shows as missing instead of as the parent's (df-081f).
 - `bd update <id> --claim`: the bead needs an acceptance criterion (what `bd lint` asks of its type)
@@ -115,7 +119,7 @@ BD_WORD = re.compile(r"""(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|[\s"')])""")  # 
 # The word bd (bare, quoted, escaped, by path, anywhere: inside `sh -c "..."` too), global flags,
 # then a verb this script checks. Each hit must be a bd call the parser read (df-x7cm).
 CHECKED_VERBS = frozenset({"create", "new", "q", "update", "close", "done", "todo", "duplicate", "duplicates",
-                           "supersede", "batch", "epic"})
+                           "supersede", "batch", "epic", "label"})
 CHECKED_MENTION = re.compile(r"""(?<![\w.-])[\\"']*(?:[^\s;&|(`"'\\]*/)?bd[\\"']*\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*?"""
                              r"(?:" + "|".join(sorted(CHECKED_VERBS)) + r")(?![\w-])")
 QUOTES = re.compile(r"[\"'\\]")
@@ -147,7 +151,6 @@ NO_PROD_TYPES = frozenset({"decision"})  # a decision serves nothing
 DESIGN_ONLY = "arquitetura/"  # a bead that changed only the drawing serves nothing either
 PROD_CHECK = ("powershell.exe -NoProfile -Command \"(Invoke-WebRequest -UseBasicParsing "
               "'http://127.0.0.1:8000/api/workspaces/<ws>/tables/<tabela>').StatusCode\"")
-LABEL_FLAGS = ("--add-label", "--set-labels")
 SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier in the line can fill
 # closes whose reason bd writes itself: the flag naming the other bead, and the reason read here, a
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
@@ -221,17 +224,23 @@ def parse_bd(words: list[str]) -> BdCall | None:
 class Step:
     """One thing the line does that this script checks, in order."""
 
-    kind: str  # "claim", "close", "create" or "refuse"
+    kind: str  # "claim", "close", "create", "labels" or "refuse"
     bead: str = ""
     reason: str = ""
     message: str = ""
     # claim and close: the labels the line added to this bead before the step; create: the labels the
-    # create itself passes (-l, --labels); refuse: none
+    # create itself passes (-l, --labels); labels: the labels the change adds; refuse: none
     labels: frozenset[str] = frozenset()
     acceptance: bool = False  # an acceptance criterion given earlier in the line, or in the claim
     title: str = ""  # a create's title
     issue_type: str = ""  # a create's --type, empty for bd's default
     batch: bool = False  # a create from a file (--file, --graph)
+    removed: frozenset[str] = frozenset()  # labels: the labels the change takes off
+    replace: bool = False  # labels: `--set-labels`, the labels given are all the bead keeps
+    prior: frozenset[str] = frozenset()  # labels: what the line already gave the bead
+    # every step on a bead: what earlier steps of the line took off it, and whether one replaced them all
+    prior_removed: frozenset[str] = frozenset()
+    prior_replaced: bool = False
 
 
 class LineState:
@@ -241,14 +250,13 @@ class LineState:
         self.labels: dict[str, set[str]] = {}
         self.acceptance: set[str] = set()
         self.steps: list[Step] = []
-
-    def add_labels(self, beads: list[str], labels: list[str]) -> None:
-        for bead in beads:
-            self.labels.setdefault(bead, set()).update(lab.strip() for lab in labels if lab.strip())
+        self.removed: dict[str, set[str]] = {}
+        self.replaced: set[str] = set()
 
     def step(self, kind: str, bead: str, **kw) -> None:
         self.steps.append(Step(kind, bead, labels=frozenset(self.labels.get(bead, ())),
-                               acceptance=bead in self.acceptance, **kw))
+                               acceptance=bead in self.acceptance, prior_removed=frozenset(self.removed.get(bead, ())),
+                               prior_replaced=bead in self.replaced, **kw))
 
     def refuse(self, message: str) -> None:
         self.steps.append(Step("refuse", message=message))
@@ -260,10 +268,32 @@ class LineState:
                         "antes de rodar. Escreva o id literal.")
         return bool(bad)
 
+    def label_change(self, beads: list[str], added: list[str], removed: list[str], replace: bool) -> None:
+        """A change of labels: its `c4:` values are checked against the model, and the change may not
+        leave the bead without a `c4:` (df-xlv6). Steps come before the line state takes the change in."""
+        added_set = frozenset(lab.strip() for lab in added if lab.strip())
+        removed_set = frozenset(lab.strip() for lab in removed if lab.strip())
+        if not (added_set or removed_set or replace):
+            return
+        for bead in beads:
+            prior = frozenset(self.labels.get(bead, ()))
+            self.steps.append(Step("labels", bead, labels=added_set, removed=removed_set, replace=replace,
+                                   prior=prior, prior_removed=frozenset(self.removed.get(bead, ())),
+                                   prior_replaced=bead in self.replaced))
+            if replace:
+                self.labels[bead] = set(added_set)
+                self.removed[bead] = set()
+                self.replaced.add(bead)
+            else:
+                self.labels[bead] = (set(prior) | added_set) - removed_set
+                self.removed[bead] = (self.removed.get(bead, set()) | removed_set) - added_set
+
     def update(self, call: BdCall) -> None:
         beads = call.positionals
-        labels = [lab for flag in LABEL_FLAGS for v in call.values(flag) for lab in v.split(",")]
-        self.add_labels(beads, labels)
+        def split(flag: str) -> list[str]:
+            return [lab for v in call.values(flag) for lab in v.split(",")]
+        self.label_change(beads, split("--add-label") + split("--set-labels"), split("--remove-label"),
+                          call.has("--set-labels"))
         if any(v.strip() for v in call.values("--acceptance")):
             self.acceptance.update(beads)
         if any(v.strip().lower() == "closed" for v in call.values("--status")):
@@ -306,8 +336,11 @@ class LineState:
             self.step("close", bead, reason=reason)
 
     def feed(self, call: BdCall) -> None:
-        if call.sub == "label" and call.positionals[:1] == ["add"] and len(call.positionals) >= LABEL_ADD_WORDS:
-            self.add_labels(call.positionals[1:-1], [call.positionals[-1]])
+        if call.sub == "label" and call.positionals[:1] in (["add"], ["remove"]) \
+                and len(call.positionals) >= LABEL_ADD_WORDS and not call.help():
+            beads, label = call.positionals[1:-1], [call.positionals[-1]]
+            adding = call.positionals[0] == "add"
+            self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
         elif call.sub == "update":
             self.update(call)
         elif call.sub in CREATE_SUBCOMMANDS:
@@ -728,18 +761,68 @@ def c4_problems(step: Step, ids: set[str]) -> list[str]:
         return [f"`bd create --file`/`--graph` cria em lote e o lote não dá para conferir (cada bead precisa "
                 f"de `{C4}:<caixa>`). Crie um por vez: `bd create \"Título\" -l {C4}:<caixa>,...`."]
     values = sorted(set(label_values(step.labels, C4)))
-    wrong = [v for v in values if v not in ids and v != C4_ANYWHERE]
+    wrong = wrong_boxes(step.labels, ids)
     if values and not wrong:
         return []
     what = (f"{', '.join(f'`{C4}:{v}`' for v in wrong)} não é caixa do modelo" if wrong
             else f"falta `{C4}:` com a caixa do modelo C4 que o bead toca")
-    return [f"{what}. Valores: `{C4}:{C4_ANYWHERE}` (modo de trabalho, várias partes) ou o id completo de uma "
+    return [what + box_help(ids)]
+
+
+def wrong_boxes(labels, ids: set[str]) -> list[str]:
+    """The `c4:` values among `labels` that are neither a box of the model nor `transversal`."""
+    return sorted(v for v in set(label_values(labels, C4)) if v not in ids and v != C4_ANYWHERE)
+
+
+def box_help(ids: set[str]) -> str:
+    """The valid `c4:` values, to follow a refusal."""
+    return (f". Valores: `{C4}:{C4_ANYWHERE}` (modo de trabalho, várias partes) ou o id completo de uma "
             f"caixa de arquitetura/modelo.json do origin/main, de qualquer nível (`a.{{b.{{c}}}}` dá `{C4}:a`, "
             f"`{C4}:a.b` e `{C4}:a.b.c`); o trabalho sobre o que roda hoje aponta uma caixa ...Hoje, o que "
             f"constrói o alvo uma ...Alvo (docs/bead-check.md):\n  "
             + "\n  ".join(box_listing(ids))
             + "\n  Uma caixa criada no seu branch só vale depois do merge: até lá use a mãe dela ou "
-            f"`{C4}:{C4_ANYWHERE}`."]
+            f"`{C4}:{C4_ANYWHERE}`.")
+
+
+def line_view(issue: dict, step: Step, added) -> set[str]:
+    """The bead's labels as the line leaves them before `step`: bd's labels less what earlier steps
+    took off (none left after a `--set-labels`), plus what they added."""
+    base = set() if step.prior_replaced else set(issue.get("labels") or ()) - step.prior_removed
+    return base | set(added)
+
+
+def label_problems(step: Step, issue: dict | None, ids: set[str]) -> list[str]:
+    """A label change may add only `c4:` boxes of the model and may not leave the bead without a `c4:`
+    (df-xlv6). `issue` is the bead as bd has it (None: unknown, the removal is not checked)."""
+    if issue is not None and str(issue.get("issue_type") or "").lower() == "session":
+        return []
+    wrong = wrong_boxes(step.labels, ids)
+    if wrong:
+        return [f"{', '.join(f'`{C4}:{v}`' for v in wrong)} não é caixa do modelo" + box_help(ids)]
+    removes_c4 = step.replace or bool(label_values(step.removed, C4))
+    if issue is None or not removes_c4:
+        return []
+    before = line_view(issue, step, step.prior)
+    after = set(step.labels) if step.replace else (before | set(step.labels)) - set(step.removed)
+    if label_values(after, C4):
+        return []
+    return [f"a mudança tira o último `{C4}:` do bead. Ponha a caixa nova antes de tirar a velha "
+            f"(`bd label add {step.bead} {C4}:<caixa>`) ou, em `--set-labels`, inclua um `{C4}:`" + box_help(ids)]
+
+
+def box_gaps(issue: dict, step: Step, ids: set[str] | None) -> list[str]:
+    """At claim and close, every `c4:` of the bead names a box of the model (a box renamed or removed
+    on origin/main is caught here, df-xlv6); nothing without a model or for a session bead."""
+    if ids is None or str(issue.get("issue_type") or "").lower() == "session":
+        return []
+    wrong = wrong_boxes(line_view(issue, step, step.labels), ids)
+    if not wrong:
+        return []
+    olds = " ".join(f"{C4}:{v}" for v in wrong)
+    return [f"{', '.join(f'`{C4}:{v}`' for v in wrong)} não é caixa do modelo (a caixa mudou de nome ou "
+            f"saiu do origin/main?). Troque: `bd label add {issue['id']} {C4}:<caixa>` e "
+            f"`bd label remove {issue['id']} {olds}`" + box_help(ids)]
 
 
 def served_boxes(model: dict | None) -> set[str]:
@@ -948,28 +1031,50 @@ def close_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) 
     return found + prod_problems(model, issue, step.reason, step.labels, lambda b: changed_files(repo, b))
 
 
+def labels_step_gaps(step: Step, bd: Bd, model: dict | None) -> list[str]:
+    """The C4 gaps of one label change; nothing without a model on origin/main."""
+    ids = box_ids(model)
+    if ids is None:
+        return []
+    needs_issue = step.replace or bool(label_values(step.removed | step.labels, C4))
+    found = label_problems(step, bd.show(step.bead) if needs_issue else None, ids)
+    return [f"[bd label {step.bead}] {f}" for f in found]
+
+
+def claim_step_gaps(issue: dict, step: Step, bd: Bd, model: dict | None) -> list[str]:
+    found = claim_problems(issue, bd.lint_missing(step.bead), step.acceptance, step.labels)
+    if issue.get("issue_type") not in CLAIM_SKIPPED_TYPES:
+        found += box_gaps(issue, step, box_ids(model))
+    return [f"[bd update {step.bead} --claim] {f}" for f in found]
+
+
+def close_step_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) -> list[str]:
+    found = close_gaps(issue, step, bd, repo, model)
+    if not close_exempt(issue, {*(issue.get("labels") or ()), *step.labels}, step.reason):
+        found += box_gaps(issue, step, box_ids(model))
+    return [f"[bd close {step.bead}] {f}" for f in found]
+
+
+def step_gaps(step: Step, bd: Bd, repo: Path, model: Callable[[], dict | None]) -> list[str]:
+    """The gaps of one step, prefixed with the command and bead it belongs to."""
+    if step.kind == "refuse":
+        return [step.message]
+    if step.kind == "create":
+        return create_problems(step, lambda: box_ids(model()))
+    if step.kind == "labels":
+        return labels_step_gaps(step, bd, model())
+    issue = bd.show(step.bead)
+    if issue is None:
+        return []  # unknown bead or bd unavailable: bd answers that itself
+    if step.kind == "claim":
+        return claim_step_gaps(issue, step, bd, model())
+    return close_step_gaps(issue, step, bd, repo, model())
+
+
 def check_steps(steps: list[Step], bd: Bd, repo: Path) -> list[str]:
     """Every gap of these steps, each prefixed with the command and bead it belongs to."""
-    out = []
     model = functools.cache(lambda: model_on_main(repo))  # read at the first create or close, once
-    for step in steps:
-        if step.kind == "refuse":
-            out.append(step.message)
-            continue
-        if step.kind == "create":
-            out += create_problems(step, lambda: box_ids(model()))
-            continue
-        issue = bd.show(step.bead)
-        if issue is None:
-            continue  # unknown bead or bd unavailable: bd answers that itself
-        if step.kind == "claim":
-            found = claim_problems(issue, bd.lint_missing(step.bead), step.acceptance, step.labels)
-            what = f"bd update {step.bead} --claim"
-        else:
-            found = close_gaps(issue, step, bd, repo, model())
-            what = f"bd close {step.bead}"
-        out += [f"[{what}] {f}" for f in found]
-    return out
+    return [gap for step in steps for gap in step_gaps(step, bd, repo, model)]
 
 
 def render(problems: list[str]) -> str:

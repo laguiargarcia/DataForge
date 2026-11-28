@@ -104,6 +104,7 @@ WRAPPER = "Rode o bd direto"
     'sh -c "bd close df-x --reason r"',
     "bash -lc 'bd update df-x --claim'",
     "echo df-x | xargs bd close",
+    "echo df-x | xargs bd label add c4:naoExiste",
     "timeout 30 bd batch",
     'timeout 30 bd create "T" -l c4:transversal',
     'timeout 30 bd --actor a close df-x --reason "r"',
@@ -310,7 +311,7 @@ def test_labels_and_acceptance_set_earlier_in_the_line_count():
     steps = check.read_line(
         "bd label add df-x achado-por:teste && bd update df-x --add-label furo-de:nenhum,etapa:plano\n"
         "bd close df-x --reason r")
-    assert steps[0].labels == {"achado-por:teste", "furo-de:nenhum", "etapa:plano"}
+    assert steps[-1].labels == {"achado-por:teste", "furo-de:nenhum", "etapa:plano"}
     claim = check.read_line('bd update df-y --acceptance "passa o teste X" --claim')
     assert kinds(claim) == [("claim", "df-y")]
     assert claim[0].acceptance
@@ -318,7 +319,7 @@ def test_labels_and_acceptance_set_earlier_in_the_line_count():
 
 def test_labels_of_another_bead_do_not_count():
     steps = check.read_line("bd label add df-other achado-por:teste; bd close df-x --reason r")
-    assert steps[0].labels == frozenset()
+    assert steps[-1].labels == frozenset()
 
 
 def test_a_claim_of_several_beads_checks_each():
@@ -511,7 +512,6 @@ def test_a_c4_label_that_is_not_a_box_is_refused_by_name(labels, named, monkeypa
     "bd create Sessão --type session",
     "bd q Sessão --type=session -l c4:naoExiste",
     "bd create --help",
-    "bd update df-x --claim --add-label c4:naoExiste",
 ])
 def test_a_create_with_valid_boxes_or_of_a_session_passes(command, monkeypatch):
     assert create_gaps(command, monkeypatch) == []
@@ -1424,3 +1424,111 @@ def test_bd_called_by_path_is_checked(program):
 
 def test_bd_by_a_quoted_path_is_checked():
     assert refusals('"$HOME/.local/bin/bd" batch')
+
+
+# --------------------------------------------------------------------------- changing labels: the C4 box (df-xlv6)
+
+
+def line_gaps(command, monkeypatch, *issues, model=MODEL):
+    monkeypatch.setattr(check, "model_on_main", lambda _repo: model)
+    return check.check_steps(check.read_line(command), FakeBd(*issues), Path("."))
+
+
+BOXED = {"id": "df-x", "issue_type": "task", "labels": ["c4:transversal", "vol:1"], "created_at": "2020-01-01"}
+
+
+@pytest.mark.parametrize("command", [
+    "bd label add df-x c4:naoExiste",
+    "bd update df-x --add-label c4:naoExiste",
+    "bd update df-x --add-label vol:1,c4:naoExiste",
+    "bd update df-x --set-labels vol:1,c4:naoExiste",
+    "bd update df-x --claim --add-label c4:naoExiste",
+])
+def test_a_label_change_adding_a_box_outside_the_model_is_refused(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert found
+    assert found[0].startswith("[bd label df-x] `c4:naoExiste` não é caixa do modelo")
+    assert "agendadorHoje" in found[0]
+
+
+@pytest.mark.parametrize("command", [
+    "bd label remove df-x c4:transversal",
+    "bd update df-x --remove-label c4:transversal",
+    "bd update df-x --set-labels vol:1,inc:2",
+])
+def test_a_label_change_taking_the_last_box_off_is_refused(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert len(found) == 1
+    assert "último `c4:`" in found[0]
+
+
+@pytest.mark.parametrize("command", [
+    "bd label add df-x c4:casaHoje.ninhoHoje",
+    "bd label add df-x c4:casaHoje && bd label remove df-x c4:transversal",
+    "bd update df-x --add-label c4:casaHoje --remove-label c4:transversal",
+    "bd update df-x --set-labels vol:1,c4:casaAlvo",
+    "bd label remove df-x vol:1",
+    "bd label add df-x vol:2",
+])
+def test_a_label_change_keeping_a_valid_box_passes(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, BOXED) == []
+
+
+@pytest.mark.parametrize("command", [
+    "bd label add df-x c4:naoExiste",
+    "bd label remove df-x c4:transversal",
+    "bd update df-x --set-labels vol:1",
+])
+def test_label_changes_pass_without_a_model(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, BOXED, model=None) == []
+
+
+def test_a_session_bead_may_lose_its_box(monkeypatch):
+    session = {**BOXED, "issue_type": "session"}
+    assert line_gaps("bd label remove df-x c4:transversal", monkeypatch, session) == []
+
+
+@pytest.mark.parametrize("command", ["bd update df-x --claim", 'bd close df-x --reason "feito"'])
+def test_a_claim_or_close_of_a_bead_whose_box_left_the_model_is_refused(command, monkeypatch):
+    stale = {**BOXED, "labels": ["c4:casaVelha.listaHoje", "vol:1"]}
+    found = [f for f in line_gaps(command, monkeypatch, stale) if "não é caixa do modelo" in f]
+    assert len(found) == 1
+    assert "`c4:casaVelha.listaHoje`" in found[0]
+    assert "casaAlvo" in found[0]
+    assert "bd label remove df-x c4:casaVelha.listaHoje" in found[0]
+    assert [f for f in line_gaps(command, monkeypatch, stale, model=None) if "não é caixa" in f] == []
+    assert [f for f in line_gaps(command, monkeypatch, BOXED) if "não é caixa" in f] == []
+
+
+def test_a_close_without_work_does_not_ask_for_the_box(monkeypatch):
+    stale = {**BOXED, "labels": ["c4:casaVelha"]}
+    assert line_gaps('bd close df-x --reason "descartado: não vale"', monkeypatch, stale) == []
+
+
+TWO_BOXES = {**BOXED, "labels": ["c4:transversal", "c4:casaHoje", "vol:1"]}
+
+
+@pytest.mark.parametrize("command", [
+    "bd label remove df-x c4:transversal && bd label remove df-x c4:casaHoje",
+    "bd update df-x --remove-label c4:transversal && bd update df-x --remove-label c4:casaHoje",
+    "bd update df-x --set-labels vol:1,c4:casaHoje && bd label remove df-x c4:casaHoje",
+])
+def test_removes_on_one_line_cannot_take_every_box_off(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, TWO_BOXES)
+    assert len(found) == 1
+    assert "último `c4:`" in found[0]
+
+
+@pytest.mark.parametrize("command", [
+    "bd update df-x --add-label c4:casaHoje --remove-label c4:casaVelha --claim",
+    "bd label add df-x c4:casaHoje && bd label remove df-x c4:casaVelha && bd update df-x --claim",
+    'bd label add df-x c4:casaHoje && bd label remove df-x c4:casaVelha && bd close df-x --reason "feito"',
+])
+def test_a_box_swapped_earlier_in_the_line_counts_at_claim_and_close(command, monkeypatch):
+    stale = {**BOXED, "labels": ["c4:casaVelha", "vol:1"]}
+    assert [f for f in line_gaps(command, monkeypatch, stale) if "não é caixa" in f] == []
+
+
+@pytest.mark.parametrize("command", ["bd label add df-x c4:naoExiste", "bd update df-x --add-label c4:naoExiste"])
+def test_a_session_bead_may_carry_any_box(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, {**BOXED, "issue_type": "session"}) == []
