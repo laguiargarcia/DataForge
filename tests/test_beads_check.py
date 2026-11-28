@@ -1038,8 +1038,9 @@ def test_the_real_container_claim_shows_its_outside_neighbours_within_the_cut(mo
     monkeypatch.setattr(check, "front_on_main", lambda _repo, _path: {})
     monkeypatch.setattr(check, "Bd", lambda _cwd: FakeBd(issue("df-k", "task", ["c4:casaHoje.pipelineHoje"])))
     text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
+    boxes = check.ordered_boxes(model, ["casaHoje.pipelineHoje"])
     for end in ("casaHoje.backupHoje", "casaHoje.bancoNinhoHoje", "pluggyHoje"):
-        assert f"\n- {end} (" in text, end
+        assert f"\n- {end} (" in text, f"{end} fell out of the cut of {check.MAX_CONTEXT} among {len(boxes)} boxes"
 
 
 def test_a_claim_gives_the_docs_of_the_box_and_its_neighbours(ctx, tmp_path):

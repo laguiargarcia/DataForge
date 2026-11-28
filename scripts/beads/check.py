@@ -767,7 +767,7 @@ def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[s
             own.update(e for e in pair if e in ids)
         for a, b in (pair, pair[::-1]):
             if isinstance(a, str) and isinstance(b, str) and a.startswith(inside) \
-                    and b != box and not b.startswith(inside) and (up := lift(b)):
+                    and b in ids and b != box and not b.startswith(inside) and (up := lift(b)):
                 lifted.add(up)
     children = sorted(i for i in ids if i.startswith(inside) and "." not in i[len(inside):])
     parents = [parent] if parent in ids else []
