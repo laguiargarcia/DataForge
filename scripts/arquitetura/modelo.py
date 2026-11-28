@@ -97,11 +97,10 @@ def e_hoje(id_) -> bool:
 
 
 def codigo(item: dict | None, chave: str = "codigo") -> list:
-    """The values under metadata `chave` as a list (the export writes a list of one as a string)."""
-    valor = ((item or {}).get("metadata") or {}).get(chave)
-    if valor is None:
-        return []
-    return [valor] if isinstance(valor, str) else list(valor)
+    """The values under metadata `chave` as a list (the export writes a list of one as a string),
+    without empty entries: an empty path would be a prefix of every file."""
+    valor = ((item or {}).get("metadata") or {}).get(chave) or []
+    return [v for v in ([valor] if isinstance(valor, str) else valor) if v]
 
 
 def load(path: Path | str | None = None) -> dict:
