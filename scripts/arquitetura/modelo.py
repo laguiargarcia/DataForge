@@ -96,6 +96,14 @@ def e_hoje(id_) -> bool:
     return sistema(id_).endswith(HOJE)
 
 
+def codigo(item: dict | None, chave: str = "codigo") -> list:
+    """The values under metadata `chave` as a list (the export writes a list of one as a string)."""
+    valor = ((item or {}).get("metadata") or {}).get(chave)
+    if valor is None:
+        return []
+    return [valor] if isinstance(valor, str) else list(valor)
+
+
 def load(path: Path | str | None = None) -> dict:
     """The model written by `gerar`, from `path` (default arquitetura/modelo.json)."""
     return json.loads(Path(path or SAIDA).read_text(encoding="utf-8"))

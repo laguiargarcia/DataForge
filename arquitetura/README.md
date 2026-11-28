@@ -138,7 +138,7 @@ Convenções:
   `nucleoAlvo`; `historicoHoje`, `historicoRunsAlvo`), e o re-corte da API do DataForge, para o que
   sai ser um componente inteiro: `dataforge/api/routers/tables.py` vai para `rotaTabelasAlvo` e
   `dataforge/api/routers/apps.py` para `appsAlvo`, que no hoje são do `apiHoje` (o gêmeo de
-`rotaTabelasAlvo` é o `apiHoje`; o de `appsAlvo`, o `appsHoje`). Os contêineres e o
+  `rotaTabelasAlvo` é o `apiHoje`; o de `appsAlvo`, o `appsHoje`). Os contêineres e o
   banco que o alvo renomeia têm o gêmeo de hoje pelo nome antigo: `historicoAlvo` é
   `dbDataforgeHoje`, `bancoAppAlvo`, `bancoNinhoHoje`, e `appCelularAlvo`, `telasNinhoHoje`. O
   `marcas.py` confere (df-35s5): um componente do alvo que não é `#novo` tem gêmeo no hoje (sem

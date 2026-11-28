@@ -176,10 +176,9 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
                 "GEMEOS); ponha #novo"]
     found = []
     leaf = str(e.get("id")).rsplit(".", 1)[-1]
-    codigo = (e.get("metadata") or {}).get("codigo")
     if leaf in RECORTES:
         found = _recorte_problems(e, twin, hoje_ids.get(hoje.get(RECORTES[leaf]) or ""))
-    elif codigo != (twin.get("metadata") or {}).get("codigo"):
+    elif modelo.codigo(e) != modelo.codigo(twin):
         found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
                      "copie o codigo de hoje (só o re-corte de RECORTES tem outro)")
     return found if tags else found + _text_problems(e, twin)
@@ -202,17 +201,11 @@ def _sob(path: str, roots: list) -> bool:
     return any(path == r or path.startswith(f"{r}/") for r in roots)
 
 
-def _codigo(item: dict | None) -> list:
-    """The paths under metadata `codigo` (the export writes a list of one as a string)."""
-    value = ((item or {}).get("metadata") or {}).get("codigo") or []
-    return [value] if isinstance(value, str) else list(value)
-
-
 def _recorte_problems(e: dict, twin: dict, origem: dict | None) -> list[str]:
     """A re-cut's codigo is its twin's (unless the twin is the component the files leave) plus the
     moved files, each a part of the codigo of the component they leave (RECORTES)."""
-    codigo, fonte = _codigo(e), _codigo(origem)
-    kept = [] if origem is twin else _codigo(twin)
+    codigo, fonte = modelo.codigo(e), modelo.codigo(origem)
+    kept = [] if origem is twin else modelo.codigo(twin)
     moved = [c for c in codigo if c not in kept]
     if origem is not None and all(k in codigo for k in kept) and moved and all(_sob(m, fonte) for m in moved):
         return []

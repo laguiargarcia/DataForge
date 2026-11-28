@@ -212,13 +212,6 @@ def arquivos_do_repo(raiz: Path) -> list[str]:
     return sorted(f for f in saida.decode("utf-8").split("\0") if f and (raiz / f).is_file())
 
 
-def codigo(item: dict, chave: str = "codigo") -> list:
-    valor = (item.get("metadata") or {}).get(chave)
-    if valor is None:
-        return []
-    return [valor] if isinstance(valor, str) else list(valor)
-
-
 def _fora(nome: str) -> bool:
     """A test or a tooling config, by its file name."""
     return ((nome.startswith("test_") and nome.endswith(".py")) or nome.endswith("_test.py")
@@ -246,10 +239,10 @@ def _itens(modelo_: dict):
     implantacao = modelo_.get("deployment") or {}
     for chave in ("elements", "relations"):
         for item in modelo_.get(chave) or []:
-            yield item["id"], codigo(item)
+            yield item["id"], modelo.codigo(item)
     for chave in ("nodes", "instances", "relations"):
         for item in implantacao.get(chave) or []:
-            yield item["id"], codigo(item)
+            yield item["id"], modelo.codigo(item)
 
 
 def checar_caminhos(modelo_: dict, repo: Repo) -> list[str]:
@@ -270,7 +263,7 @@ def checar_repetidos(elementos: list[dict]) -> list[str]:
     """Rule (5)."""
     por_caminho: dict[tuple[str, str], set[str]] = {}
     for elemento in elementos:
-        for caminho in codigo(elemento):
+        for caminho in modelo.codigo(elemento):
             por_caminho.setdefault((modelo.sistema(elemento["id"]), caminho), set()).add(elemento["id"])
     return [f"{caminho!r} is in the codigo of {' and '.join(sorted(ids))}: give it one owner"
             for (_, caminho), ids in sorted(por_caminho.items()) if len(ids) > 1]
@@ -278,7 +271,7 @@ def checar_repetidos(elementos: list[dict]) -> list[str]:
 
 def donos_do_hoje(elementos: list[dict], repo: Repo) -> dict[str, str]:
     """Rule (2): each code file of the hoje -> the element of longest codigo path that holds it."""
-    caminhos = sorted((c, e["id"]) for e in elementos if modelo.e_hoje(e["id"]) for c in codigo(e))
+    caminhos = sorted((c, e["id"]) for e in elementos if modelo.e_hoje(e["id"]) for c in modelo.codigo(e))
     donos = {}
     for arquivo in sorted(repo.arquivos):
         if not e_codigo(arquivo):
@@ -298,10 +291,10 @@ def _ancestral_com_codigo(id_: str, por_id: dict[str, list]) -> str | None:
 
 def checar_dentro(elementos: list[dict]) -> list[str]:
     """Rule (6)."""
-    por_id = {e["id"]: codigo(e) for e in elementos}
+    por_id = {e["id"]: modelo.codigo(e) for e in elementos}
     erros = []
     for elemento in elementos:
-        caminhos = codigo(elemento)
+        caminhos = modelo.codigo(elemento)
         if elemento["kind"] != COMPONENTE or not caminhos:
             continue
         pai = _ancestral_com_codigo(elemento["id"], por_id)
@@ -318,7 +311,7 @@ def checar_dentro(elementos: list[dict]) -> list[str]:
 def checar_sem_codigo(elementos: list[dict]) -> list[str]:
     """Rule (8)."""
     return [f"{e['id']}: a componente of the hoje without codigo: give it the paths of its code"
-            for e in elementos if e["kind"] == COMPONENTE and modelo.e_hoje(e["id"]) and not codigo(e)]
+            for e in elementos if e["kind"] == COMPONENTE and modelo.e_hoje(e["id"]) and not modelo.codigo(e)]
 
 
 def checar_sem_dono(donos: dict[str, str], repo: Repo, isentos: tuple[str, ...]) -> list[str]:
@@ -368,7 +361,7 @@ def checar_setas(resultado: Resultado, elementos: list[dict], relacoes: list[dic
     tipos = {e["id"]: e["kind"] for e in elementos}
     setas: dict[tuple[str, str], set[str]] = {}
     for relacao in relacoes:
-        setas.setdefault((relacao["source"], relacao["target"]), set()).update(codigo(relacao))
+        setas.setdefault((relacao["source"], relacao["target"]), set()).update(modelo.codigo(relacao))
     erros, vistos = [], set()
     # in file and line order, the imported module before the packages it runs: one error per line
     # and pair for a missing arrow, one per file and pair for a missing codigo
@@ -769,7 +762,7 @@ def _falta_codigo(relacao: dict, relacoes: list[dict], tipos: dict[str, str], pe
                   pede_codigo: bool) -> bool:
     """Rule (11): the arrow has no codigo and nothing exempts it (rule (10) asks for it, or it is
     neither a pair rule (3) asks for nor a container summary)."""
-    if codigo(relacao):
+    if modelo.codigo(relacao):
         return False
     par = (relacao["source"], relacao["target"])
     return pede_codigo or not (par in pedidos or _resumo(relacao, relacoes, tipos))
@@ -790,7 +783,7 @@ def checar_chamadas(resultado: Resultado, elementos: list[dict], relacoes: list[
                if a != b and not _parente(a, b) and COMPONENTE in (tipos.get(a), tipos.get(b))}
     erros = []
     for relacao in relacoes:
-        de, para, chamadas = relacao["source"], relacao["target"], codigo(relacao, "chamada")
+        de, para, chamadas = relacao["source"], relacao["target"], modelo.codigo(relacao, "chamada")
         rotulo = f"arrow {de} -> {para} {relacao.get('title')!r}"
         erros += [f"{rotulo}: chamada {c!r} is not one of {', '.join(CHAMADAS)}" for c in chamadas if c not in CHAMADAS]
         if not modelo.e_hoje(de) or not any(_sob(d, de) for d in donos):
