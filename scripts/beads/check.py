@@ -1,7 +1,14 @@
 """Conferência do bead (df-m60c): a bead starts with an acceptance criterion and closes with the
 labels and the note the measurement needs.
 
-Three bd commands are checked, nothing else:
+The verbs that create, claim or close are checked, nothing else: `bd create` (`new`, `q`), a
+claim (`bd update --claim` or `--status in_progress`), a close (`bd close`, `done`, `todo done`,
+`duplicate`, `supersede`), and the verbs that close many at once, refused: `bd update --status
+closed`, `bd epic close-eligible` and `bd duplicates --auto-merge` (both pass with `--dry-run`, read
+by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops come from stdin or a
+file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
+Known limits: `bd sql` and `bd import` write to the database directly and are not read, nor is bd
+called by a computed command (`$(which bd) close ...`, a variable). The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -91,7 +98,7 @@ BD_TIMEOUT = 20
 GIT_TIMEOUT = 10
 MODEL_ON_MAIN = "origin/main:arquitetura/modelo.json"
 
-BD_WORD = re.compile(r"(?:^|[\s;&|(`])bd(?:$|\s)")
+BD_WORD = re.compile(r"""(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|[\s"')])""")  # also by path: ./bd, ~/.local/bin/bd
 BEAD_ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:\.\d+)*$")
 NOTE_MARK = re.compile(r"\b(n[ãa]o\s+conferi|conferi|assumi)\s*:", re.IGNORECASE)
 NOTE_NAMES = {"conferi": "Conferi:", "nao conferi": "Não conferi:", "assumi": "Assumi:"}
@@ -103,6 +110,9 @@ SUBCOMMAND_BOOL_FLAGS = {
     "close": frozenset({"--claim-next", "--continue", "-f", "--force", "--no-auto", "--suggest-next"}),
     "update": frozenset({"--claim", "--allow-empty-description", "--ephemeral", "--history",
                          "--no-history", "--persistent", "--stdin"}),
+    "batch": frozenset({"--dry-run"}),
+    "duplicates": frozenset({"--auto-merge", "--dry-run"}),
+    "epic": frozenset({"--dry-run"}),
 }
 SHORT_FLAGS = {"-r": "--reason", "-s": "--status", "-f": "--force"}
 CREATE_SUBCOMMANDS = frozenset({"create", "new", "q"})
@@ -123,6 +133,7 @@ SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier 
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
 IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
+FALSE_WORDS = frozenset({"false", "0", "f", "no"})
 
 
 # --------------------------------------------------------------------------- reading the command
@@ -139,6 +150,18 @@ class BdCall:
 
     def has(self, flag: str) -> bool:
         return flag in self.options
+
+    def on(self, flag: str) -> bool:
+        """The flag given and, read by its value (`--dry-run=false` is off), on."""
+        values = self.values(flag)
+        return bool(values) and values[-1].strip().lower() not in FALSE_WORDS
+
+    def dry_run(self) -> bool:
+        return self.on("--dry-run")
+
+    def help(self) -> bool:
+        """bd only prints the help: `--help` or `-h`, read by value (`--help=false` is no help)."""
+        return self.on("--help") or self.on("-h")
 
 
 def _read_args(call: BdCall, rest: list[str]) -> None:
@@ -238,7 +261,7 @@ class LineState:
                         "etiquetas da mãe e a estimativa dela (`vol:`, `inc:`, `origem:`) passa por "
                         "estimativa da filha. Acrescente `--no-inherit-labels` e dê à filha as "
                         "etiquetas dela em `-l`.")
-        if call.has("--help") or call.has("-h"):
+        if call.help():
             return  # bd only prints the help
         labels = frozenset(lab.strip() for v in call.values("--labels") for lab in v.split(",") if lab.strip())
         types = call.values("--type")
@@ -247,7 +270,7 @@ class LineState:
                                batch=any(call.has(f) for f in BATCH_FLAGS)))
 
     def close(self, call: BdCall, implied: str = "") -> None:
-        if call.has("--help") or call.has("-h"):
+        if call.help():
             return  # bd only prints the help
         if not call.positionals:
             self.refuse("`bd close` sem id fecha o último bead tocado. Diga qual: `bd close <id> ...`.")
@@ -279,9 +302,22 @@ class LineState:
             other = (call.values(flag) or [""])[-1]
             call.positionals = call.positionals[:1]  # bd takes one id; the reason is bd's own
             self.close(call, implied=f"{prefix} {other}")
-        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.has("--dry-run"):
+        else:
+            self.bulk(call)
+
+    def bulk(self, call: BdCall) -> None:
+        """The verbs that close or claim many beads at once: refused unless a dry run (or the help)."""
+        if call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.dry_run():
             self.refuse("`bd epic close-eligible` fecha vários épicos sem conferência. Feche cada um com "
                         "`bd close <id> --reason \"...\"`.")
+        elif call.sub == "duplicates" and call.has("--auto-merge") and not call.dry_run():
+            self.refuse("`bd duplicates --auto-merge` fecha as duplicatas sem conferência. Feche cada uma "
+                        "com `bd duplicate <id> --of <outro>`.")
+        elif call.sub == "batch" and not (call.dry_run() or call.help()):
+            self.refuse("`bd batch` lê as operações da entrada padrão ou de um arquivo, que não dá para "
+                        "conferir antes de rodar. Rode cada operação com o comando dela, que o hook "
+                        "confere: `bd close <id> --reason \"...\"`, `bd update <id> --claim`, "
+                        "`bd create \"Título\" -l c4:<caixa>,...`, `bd dep add ...`.")
 
 
 def read_line(command: str) -> list[Step]:
@@ -292,7 +328,7 @@ def read_line(command: str) -> list[Step]:
     try:
         commands = split_commands(command)
     except ValueError:
-        if re.search(r"\bbd\s+(close|done|update|todo|duplicate|supersede|epic)\b", command):
+        if re.search(r"\bbd\s+(close|done|update|todo|duplicates?|supersede|epic|batch)\b", command):
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps

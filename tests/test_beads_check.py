@@ -172,6 +172,27 @@ def test_duplicate_and_supersede_close_with_a_no_work_reason(command, reason):
 def test_epic_close_eligible_is_refused_but_its_dry_run_passes():
     assert any("bd close <id>" in m for m in refusals("bd epic close-eligible"))
     assert check.read_line("bd epic close-eligible --dry-run") == []
+    assert check.read_line("bd epic close-eligible --dry-run=true") == []
+    assert any("bd close <id>" in m for m in refusals("bd epic close-eligible --dry-run=false"))
+
+
+@pytest.mark.parametrize("command", [
+    "bd batch", "bd batch -f ops.txt", "bd batch --file=ops.txt", "cat ops.txt | bd batch",
+    r"printf 'dep add df-a df-b\n' | bd batch", "bd batch -m msg", "bd batch --dry-run=false"])
+def test_every_batch_is_refused(command):
+    assert any("bd update <id> --claim" in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", ["bd batch --help", "bd batch -h", "bd batch --dry-run -f ops.txt"])
+def test_batch_help_and_dry_run_pass(command):
+    assert check.read_line(command) == []
+
+
+def test_duplicates_auto_merge_is_refused():
+    assert any("bd duplicate <id> --of" in m for m in refusals("bd duplicates --auto-merge"))
+    assert check.read_line("bd duplicates") == []
+    assert check.read_line("bd duplicates --auto-merge --dry-run") == []
+    assert refusals("bd duplicates --auto-merge --dry-run=false")
 
 
 @pytest.mark.parametrize("command", [
@@ -1201,3 +1222,18 @@ def test_parents_and_children_also_go_box_by_box():
     assert check.ordered_boxes(deep, ["a.b.c", "a.bz"]) == ["a.b.c", "a.bz", "a.b", "a"]  # not a, a.b
     nested = {"elements": [{"id": i} for i in ("a", "a.b", "a.c", "a.b.x")], "relations": []}
     assert check.ordered_boxes(nested, ["a", "a.b"]) == ["a", "a.b", "a.c", "a.b.x"]  # not a.b.x, a.c
+
+
+@pytest.mark.parametrize("command", ["bd close df-a --help=false", "bd batch -h=false", "bd batch --help=0"])
+def test_help_is_read_by_its_value(command):
+    assert refusals(command) or check.read_line(command)[0].kind == "close"
+
+
+@pytest.mark.parametrize("program", ["/usr/local/bin/bd", "~/.local/bin/bd", "./bd"])
+def test_bd_called_by_path_is_checked(program):
+    assert kinds(check.read_line(f"{program} close df-a --reason r")) == [("close", "df-a")]
+    assert refusals(f"cd x && {program} batch")
+
+
+def test_bd_by_a_quoted_path_is_checked():
+    assert refusals('"$HOME/.local/bin/bd" batch')
