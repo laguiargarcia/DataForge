@@ -14,7 +14,8 @@ direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide the cal
 arguments of a direct bd call (a reason that cites `bd close`) counts as read. Read-only verbs and
 a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd import` write to
 the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
-...`, `$BD close ...`). The rules:
+...`, `$BD close ...`), a computed verb (`bd $v df-x`) or a shell function or alias that forwards
+to bd. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -111,6 +112,7 @@ CHECKED_VERBS = frozenset({"create", "new", "q", "update", "close", "done", "tod
                            "supersede", "batch", "epic"})
 CHECKED_MENTION = re.compile(r"""(?<![\w.-])[\\"']*(?:[^\s;&|(`"'\\]*/)?bd[\\"']*\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*?"""
                              r"(?:" + "|".join(sorted(CHECKED_VERBS)) + r")(?![\w-])")
+QUOTES = re.compile(r"[\"'\\]")
 BEAD_ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:\.\d+)*$")
 NOTE_MARK = re.compile(r"\b(n[ãa]o\s+conferi|conferi|assumi)\s*:", re.IGNORECASE)
 NOTE_NAMES = {"conferi": "Conferi:", "nao conferi": "Não conferi:", "assumi": "Assumi:"}
@@ -332,8 +334,18 @@ class LineState:
                         "`bd create \"Título\" -l c4:<caixa>,...`, `bd dep add ...`.")
 
 
+def _plain(text: str) -> str:
+    """The text without quotes and backslashes: `b""d close` and `'b''d' close` read as `bd close`,
+    on the raw line and in the words alike, so both sides count the same hits."""
+    return QUOTES.sub("", text)
+
+
+def mentions(text: str) -> int:
+    return len(CHECKED_MENTION.findall(_plain(text)))
+
+
 def mentions_bd(command: str) -> bool:
-    return bool(BD_WORD.search(command) or CHECKED_MENTION.search(command))
+    return bool(BD_WORD.search(command) or mentions(command))
 
 
 def read_line(command: str) -> list[Step]:
@@ -344,11 +356,11 @@ def read_line(command: str) -> list[Step]:
     try:
         commands = split_commands(command)
     except ValueError:
-        if CHECKED_MENTION.search(command):
+        if mentions(command):
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
-    if len(CHECKED_MENTION.findall(command)) > read_mentions(commands):
+    if mentions(command) > read_mentions(commands):
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
                     "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
@@ -363,32 +375,64 @@ def read_mentions(commands: list[list[str]]) -> int:
         bare = strip_prefix(words)
         call = parse_bd(bare)
         if call is not None:
-            count += (call.sub in CHECKED_VERBS) + sum(len(CHECKED_MENTION.findall(w)) for w in bare[1:])
+            count += (call.sub in CHECKED_VERBS) + sum(mentions(w) for w in bare[1:])
         else:
-            count += sum(len(CHECKED_MENTION.findall(w)) for w in message_args(bare))
+            count += sum(mentions(w) for w in message_args(bare))
     return count
 
 
-# Text arguments that only store prose (a commit message, a PR body): a `bd close` cited there runs
-# nothing. Keyed by the program's first two words; gh takes `pr`/`issue` and a verb.
-MESSAGE_FLAGS = {("git", "commit"): ("-m", "--message"), ("git", "tag"): ("-m", "--message"),
-                 ("gh", "pr"): ("-t", "--title", "-b", "--body"), ("gh", "issue"): ("-t", "--title", "-b", "--body")}
-GH_TEXT_VERBS = frozenset({"create", "edit", "comment"})
+# Text arguments that never run: a commit message, a PR body, a search pattern. A `bd close` cited
+# there is read. gh takes `pr`/`issue` and one of the verbs below.
+GIT_TEXT_FLAGS = {"commit": ("-m", "--message"), "tag": ("-m", "--message"), "log": ("--grep",),
+                  "grep": ("-e", "--regexp")}
+GH_TEXT_FLAGS = ("-t", "--title", "-b", "--body")
+GH_TEXT_VERBS = frozenset({"create", "edit", "comment", "merge"})
+GREP_PROGRAMS = frozenset({"grep", "egrep", "fgrep", "rg"})
+GREP_FLAGS = ("-e", "--regexp")
+GIT_GLOBAL_WITH_VALUE = frozenset({"-C", "-c", "--git-dir", "--work-tree", "--namespace"})
+SHORT_M = re.compile(r"^-[a-zA-Z]*m$")  # git commit -am, -qm: the message follows
 
 
-def message_args(words: list[str]) -> list[str]:
-    """The values of the message flags of a git commit/tag or gh pr|issue create|edit|comment."""
-    flags = MESSAGE_FLAGS.get(tuple(words[:2]))
-    if not flags or (words[0] == "gh" and words[2:3] != [] and words[2] not in GH_TEXT_VERBS):
-        return []
+def _flag_values(words: list[str], flags: tuple[str, ...], short_m: bool = False) -> list[str]:
     out = []
     for i, word in enumerate(words):
         flag, eq, value = word.partition("=")
         if eq and flag in flags:
             out.append(value)
-        elif word in flags and i + 1 < len(words):
+        elif (word in flags or (short_m and SHORT_M.match(word))) and i + 1 < len(words):
             out.append(words[i + 1])
     return out
+
+
+def _pattern(words: list[str]) -> list[str]:
+    """A grep's pattern: its -e values, or else its first operand."""
+    given = _flag_values(words, GREP_FLAGS)
+    return given or [w for w in words if not w.startswith("-")][:1]
+
+
+def message_args(words: list[str]) -> list[str]:
+    """The text arguments of a git commit/tag/log/grep, gh pr|issue create|edit|comment|merge or a
+    grep/rg: a message, a title, a body or a pattern."""
+    if not words:
+        return []
+    if words[0] in GREP_PROGRAMS:
+        return _pattern(words[1:])
+    if words[0] == "gh":
+        if words[1:2] in (["pr"], ["issue"]) and words[2:3] and words[2] in GH_TEXT_VERBS:
+            return _flag_values(words[3:], GH_TEXT_FLAGS)
+        return []
+    return _git_text(words) if words[0] == "git" else []
+
+
+def _git_text(words: list[str]) -> list[str]:
+    i = 1
+    while i < len(words) and words[i].startswith("-"):  # git's global options before the subcommand
+        i += 2 if words[i] in GIT_GLOBAL_WITH_VALUE else 1
+    sub, rest = (words[i], words[i + 1:]) if i < len(words) else ("", [])
+    if sub == "grep":
+        return _pattern(rest)
+    flags = GIT_TEXT_FLAGS.get(sub)
+    return _flag_values(rest, flags, short_m=sub in {"commit", "tag"}) if flags else []
 
 
 def read_commands(commands: list[list[str]], line: LineState | None = None) -> list[Step]:

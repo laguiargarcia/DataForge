@@ -135,14 +135,19 @@ position, inside a `sh -c "..."` string or an `echo` too) followed by a checked 
 that the parser does not read as a direct bd call is refused with "rode o bd direto, sem wrapper":
 `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd close`,
 `sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its reason)
-counts as read, and so does one in the message of `git commit -m/--message`, `git tag -m` and
-`gh pr|issue create|edit|comment --title/--body/-t/-b` (prose, it runs nothing); `echo`, `printf`,
-`sh -c`, `xargs` and wrappers stay refused. `"bd" close` and `\bd close` are read as direct calls and checked. Read-only verbs
-(`show`, `list`, `ready`, `search`, `memories`, `dep tree`) and a bd that is only a path or a word
-in prose pass, wrapped or not.
+counts as read, and so does one in a text that never runs: the message of `git commit -m`
+(`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are skipped), `git tag -m`, the
+`--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and `gh pr merge`, the
+`--grep` of `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`, `printf`, `sh -c`,
+`xargs` and wrappers stay refused. Quotes and backslashes are dropped before counting, on the line
+and in the words alike, so `b""d close` and `'b''d close'` count as `bd close`. `"bd" close` and
+`\bd close` are read as direct calls and checked. Read-only verbs (`show`, `list`, `ready`,
+`search`, `memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or
+not.
 
-**Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook,
-nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`).
+**Known limits:** `bd sql` and `bd import` write to the database directly and are not read by the
+hook, nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`), a computed
+verb (`bd $v df-x`), or a shell function or alias that forwards to bd.
 
 **Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update <id>
 --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
