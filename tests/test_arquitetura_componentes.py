@@ -34,13 +34,18 @@ def rel(source: str, target: str, codigo=None) -> dict:
             "metadata": {} if codigo is None else {"codigo": codigo}}
 
 
-def run(tmp_path: Path, elements, files: dict, relations=(), deployment=None):
+def write(tmp_path: Path, files: dict) -> list[str]:
     for path, text in files.items():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_text(text, encoding="utf-8")
+    return sorted(files)
+
+
+def run(tmp_path: Path, elements, files: dict, relations=(), deployment=None):
+    """Rule (9) is off here (every file exempt): the other rules' tests use loose files. See owned()."""
     modelo = {"elements": list(elements), "relations": list(relations),
               "deployment": deployment or {"nodes": [], "instances": [], "relations": []}}
-    return componentes.rodar(modelo, tmp_path, sorted(files))
+    return componentes.rodar(modelo, tmp_path, write(tmp_path, files), ("",))
 
 
 def two_components(extra=()):
@@ -629,17 +634,38 @@ def test_the_repos_python_version_reads_major_and_minor(tmp_path):
 
 def test_main_prints_warnings_then_errors_then_a_summary(tmp_path, capsys, monkeypatch):
     files = {"app/a/x.py": "import app.b.y\nexec(codigo)\n", "app/b/y.py": ""}
-    for path, text in files.items():
-        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / path).write_text(text, encoding="utf-8")
     modelo = {"elements": two_components(), "relations": [], "deployment": {"nodes": [], "instances": [], "relations": []}}
     (tmp_path / ".python-version").write_text(f"{sys.version_info[0]}.{sys.version_info[1]}\n", encoding="utf-8")
     monkeypatch.setattr(componentes, "REPO", tmp_path)
     monkeypatch.setattr(componentes.modelo, "load", lambda: modelo)
-    monkeypatch.setattr(componentes, "arquivos_do_repo", lambda raiz: sorted(files))
+    monkeypatch.setattr(componentes, "arquivos_do_repo", lambda raiz: write(tmp_path, files))
     assert componentes.main() == 1
     assert capsys.readouterr().out.splitlines() == [
         "warning: app/a/x.py:2: dynamic load, not checked: exec(codigo)",
         needs_arrow("app/a/x.py", 1, "app/b/y.py"),
         "componentes.py: 2 code files owned in the hoje, 1 import read; 1 error, 1 warning",
     ]
+
+
+# (9) every code file has an owner in the hoje, except under an EXEMPT prefix
+
+
+def owned(tmp_path: Path, files: dict):
+    """Two components, with rule (9) on: the real EXEMPT prefixes."""
+    modelo = {"elements": two_components(), "relations": [], "deployment": {}}
+    return componentes.rodar(modelo, tmp_path, write(tmp_path, files))
+
+
+AGENDA = "from ninho.lista import itens\nfrom dataforge import compat\n"
+
+
+def test_a_code_file_without_an_owner_fails(tmp_path):
+    files = {"app/a/x.py": "", "app/b/y.py": "", "agenda/novo.py": AGENDA}
+    assert owned(tmp_path, files) == (
+        1, ["error: agenda/novo.py: a code file with no owner in the hoje: put it in the codigo of an element"])
+
+
+def test_a_code_file_under_an_exempt_prefix_needs_no_owner(tmp_path):
+    files = {"app/a/x.py": "", "app/b/y.py": "", "scripts/tool.py": "", "agenda/notas.md": ""}
+    assert owned(tmp_path, files) == (0, [])
+
