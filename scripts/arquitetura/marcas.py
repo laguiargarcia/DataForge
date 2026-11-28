@@ -107,12 +107,23 @@ def _today_problems(model: dict) -> list[str]:
     relations have deployment ids, with no suffix, and stay outside (df-8x0m.23.48). A relation
     between the two models, and a deployment instance of a target element, fail marked or not
     (df-q09j): the deployment describes today."""
+    deployment = model.get("deployment") or {}
+    return (_top_problems(model) + _marked_today_problems(model, deployment)
+            + _crossing_problems(model) + _target_instance_problems(deployment))
+
+
+def _top_problems(model: dict) -> list[str]:
+    """Top-level elements whose id ends in neither HOJE nor ALVO."""
     hoje, alvo = modelo.HOJE, modelo.ALVO
     tops = dict.fromkeys(modelo.sistema(e.get("id")) for e in model.get("elements") or ())
-    found = [f"elemento de topo {top!r}: o id termina em {hoje} (modelo de hoje: hoje.c4 e os arquivos que "
-             f"estendem seus elementos) ou {alvo} (alvo.c4), para a conferência saber de qual modelo ele é"
-             for top in tops if not top.endswith((hoje, alvo))]
-    deployment = model.get("deployment") or {}
+    return [f"elemento de topo {top!r}: o id termina em {hoje} (modelo de hoje: hoje.c4 e os arquivos que "
+            f"estendem seus elementos) ou {alvo} (alvo.c4), para a conferência saber de qual modelo ele é"
+            for top in tops if not top.endswith((hoje, alvo))]
+
+
+def _marked_today_problems(model: dict, deployment: dict) -> list[str]:
+    """Marked elements, relations and deployment instances with an end in today's model."""
+    found = []
     for items, ends, instances in ((model.get("elements"), ("id",), False),
                                    (model.get("relations"), ("source", "target"), False),
                                    (deployment.get("instances"), ("element",), True)):
@@ -121,17 +132,24 @@ def _today_problems(model: dict) -> list[str]:
             if tags and any(modelo.e_hoje(item.get(end)) for end in ends):
                 label = f"{item.get('id')} (instância de {item.get('element')})" if instances else item.get("id")
                 found.append(f"{label}: #{tags[0]} no modelo de hoje; as marcas ficam só no alvo "
-                             f"(ids sob um elemento de topo ...{alvo})")
-    for r in model.get("relations") or ():
-        ends = (r.get("source"), r.get("target"))
-        if any(modelo.e_hoje(e) for e in ends) and any(modelo.sistema(e).endswith(alvo) for e in ends):
-            found.append(f"{r.get('id')}: seta entre o modelo de hoje e o alvo; cada seta liga dois "
-                         f"elementos do mesmo modelo (df-q09j)")
-    for i in deployment.get("instances") or ():
-        if modelo.sistema(i.get("element")).endswith(alvo):
-            found.append(f"{i.get('id')} (instância de {i.get('element')}): a implantação é de hoje; "
-                         f"instancia só elementos sob um topo ...{hoje} (df-q09j)")
+                             f"(ids sob um elemento de topo ...{modelo.ALVO})")
     return found
+
+
+def _crossing_problems(model: dict) -> list[str]:
+    """Relations with one end in today's model and the other in the target, marked or not."""
+    return [f"{r.get('id')}: seta entre o modelo de hoje e o alvo; cada seta liga dois "
+            f"elementos do mesmo modelo (df-q09j)"
+            for r in model.get("relations") or ()
+            if any(modelo.e_hoje(e) for e in (r.get("source"), r.get("target")))
+            and any(modelo.sistema(e).endswith(modelo.ALVO) for e in (r.get("source"), r.get("target")))]
+
+
+def _target_instance_problems(deployment: dict) -> list[str]:
+    """Deployment instances of a target element, marked or not: the deployment is today's."""
+    return [f"{i.get('id')} (instância de {i.get('element')}): a implantação é de hoje; "
+            f"instancia só elementos sob um topo ...{modelo.HOJE} (df-q09j)"
+            for i in deployment.get("instances") or () if modelo.sistema(i.get("element")).endswith(modelo.ALVO)]
 
 
 def _gemeo(id_: str, hoje: dict[str, str]) -> str | None:
