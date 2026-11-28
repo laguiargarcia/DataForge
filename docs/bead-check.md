@@ -123,7 +123,8 @@ so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
 --claim-next`, `bd update --status closed`, `bd epic close-eligible` (close each epic with `bd close`),
 `bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), `bd batch` whose ops come
 from stdin or `-f` (only ops written on the line, `printf '...' | bd batch`, can be read) or that has a
-`close` or an `update <id> status=closed|in_progress` op (use `bd close` and `bd update --claim`), an id
+`close` or an `update <id> status=closed|in_progress` op (use `bd close` and `bd update --claim`) or a
+`create` op (use `bd create`, which checks the labels and `c4:`), an id
 from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced quotes).
 `--dry-run` is read by its value: `--dry-run=false` is no dry run.
 

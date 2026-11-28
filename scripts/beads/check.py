@@ -6,7 +6,7 @@ The verbs that create, claim or close are checked, nothing else: `bd create` (`n
 `supersede`), and the batch verbs, refused: `bd update --status closed`, `bd epic close-eligible` and
 `bd duplicates --auto-merge` (both pass with `--dry-run`, read by its value: `--dry-run=false` is no
 dry run), and `bd batch` whose ops are not written on the line (stdin, `-f`) or that closes or claims
-(`close`, `update ... status=closed|in_progress`). Known limit: `bd sql` and `bd import` write to the
+(`close`, `update ... status=closed|in_progress`) or creates (`create`). Known limit: `bd sql` and `bd import` write to the
 database directly and are not read. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
@@ -327,6 +327,9 @@ class LineState:
             if words[:1] == ["close"] or (words[:1] == ["update"] and statuses & BATCH_STATUSES):
                 self.refuse(f"`bd batch` com `{op.strip()}` fecha ou reivindica sem conferência. Feche com "
                             "`bd close <id> --reason \"...\"` e reivindique com `bd update <id> --claim`.")
+            elif words[:1] == ["create"]:
+                self.refuse(f"`bd batch` com `{op.strip()}` cria sem etiquetas (`c4:`, `vol:`, `inc:`) nem "
+                            "conferência. Crie com `bd create \"Título\" -l c4:<caixa>,...`.")
 
 
 def read_line(command: str) -> list[Step]:

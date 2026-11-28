@@ -190,6 +190,10 @@ def test_batch_that_closes_or_claims_is_refused(ops):
     assert any("bd update <id> --claim" in m for m in messages)
 
 
+def test_batch_that_creates_is_refused():
+    assert any("bd create" in m for m in refusals("printf 'create task 2 \"Novo\"\\n' | bd batch"))
+
+
 def test_batch_of_other_ops_on_the_line_passes():
     assert check.read_line(r"printf 'dep add df-a df-b\nupdate df-a priority=1\n' | bd batch") == []
     assert check.read_line("echo 'update df-a status=open' | bd batch -m msg") == []
