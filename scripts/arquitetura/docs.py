@@ -76,7 +76,6 @@ TITULO = "doc"
 PREFIXO = "../"  # a link's address is relative to arquitetura/
 CAIXAS = "docs/caixas"
 STATUS = ("esboço", "pronto")
-CHAVES = ("topic", "read_when", "code", "status")
 _CHAVE = re.compile(r"[A-Za-z_][\w-]*")
 _PLANO = re.compile(r"[\w./-]+")
 _ASPAS = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")

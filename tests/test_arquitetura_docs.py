@@ -15,6 +15,7 @@ import yaml
 from scripts.arquitetura import docs, modelo
 
 ROOT = Path(__file__).resolve().parents[1]
+FRONT_KEYS = ("topic", "read_when", "code", "status")  # the keys every linked doc has
 FM = "---\ntopic: Engine\nread_when: When working on it\ncode:\n  - pkg/engine.py\nstatus: pronto\n---\n\n# Engine\n"
 
 
@@ -273,7 +274,7 @@ def test_every_linked_doc_renders_its_front_matter_as_yaml():
         block = text.split("\n---\n", 1)[0].removeprefix("---\n")
         as_yaml = yaml.safe_load(block)
         flat = docs.ler_front_matter(ROOT / path)
-        assert {k: as_yaml[k] for k in docs.CHAVES} == {k: flat[k] for k in docs.CHAVES}, path
+        assert {k: as_yaml[k] for k in FRONT_KEYS} == {k: flat[k] for k in FRONT_KEYS}, path
 
 
 def test_every_doc_front_matter_reads_as_yaml_does():

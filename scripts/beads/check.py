@@ -1042,14 +1042,6 @@ def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[s
     return parents, ends, lifted, children
 
 
-def neighbours(model: dict, box: str) -> list[str]:
-    """`box`, its parent, the far ends of its own relations, then (for a container) its descendants'
-    far ends lifted out of it and its children, without repeats; [] for an unknown box."""
-    if box not in (box_ids(model) or set()):
-        return []
-    return list(dict.fromkeys([box, *(b for tier in neighbour_tiers(model, box) for b in tier)]))
-
-
 def front_on_main(repo: Path, path: str) -> dict:
     """The front matter of `path` as origin/main has it; {} when it cannot be read."""
     text = _git(repo, "show", f"origin/main:{path}")

@@ -1261,28 +1261,28 @@ def ctx_text(out):
     return out["hookSpecificOutput"]["additionalContext"]
 
 
-def test_neighbours_are_the_box_its_parent_its_relations_then_its_inside():
-    assert check.neighbours(CTX_MODEL, "a.x") == ["a.x", "a", "b", "c", "d", "a.x.sub"]
-    assert check.neighbours(CTX_MODEL, "a.x.sub") == ["a.x.sub", "a.x", "d"]  # a component
-    assert check.neighbours(CTX_MODEL, "transversal") == []
+def test_ordered_boxes_are_the_box_its_parent_its_relations_then_its_inside():
+    assert check.ordered_boxes(CTX_MODEL, ["a.x"]) == ["a.x", "a", "b", "c", "d", "a.x.sub"]
+    assert check.ordered_boxes(CTX_MODEL, ["a.x.sub"]) == ["a.x.sub", "a.x", "d"]  # a component
+    assert check.ordered_boxes(CTX_MODEL, ["transversal"]) == []
 
 
 def test_a_descendant_far_end_is_lifted_to_the_outermost_box_outside():
     model = {"elements": [{"id": i} for i in ("r", "r.k", "r.k.c", "r.o", "r.o.c")],
              "relations": [{"source": "r.k.c", "target": "r.o.c"}, {"source": "r.k.c", "target": "r"}]}
-    assert check.neighbours(model, "r.k") == ["r.k", "r", "r.o", "r.k.c"]  # r is an ancestor: not lifted
+    assert check.ordered_boxes(model, ["r.k"]) == ["r.k", "r", "r.o", "r.k.c"]  # r is an ancestor: not lifted
 
 
 def test_a_descendant_far_end_outside_the_model_is_not_lifted():
     model = {"elements": [{"id": i} for i in ("r", "r.k", "r.k.c", "r.o")],
              "relations": [{"source": "r.k.c", "target": "r.o.ghost"}]}
-    assert check.neighbours(model, "r.k") == ["r.k", "r", "r.k.c"]  # r.o is a box, r.o.ghost is not
+    assert check.ordered_boxes(model, ["r.k"]) == ["r.k", "r", "r.k.c"]  # r.o is a box, r.o.ghost is not
 
 
 def test_a_container_of_the_real_model_lists_its_children_and_lifted_ends():
     model = json.loads((SCRIPT.parents[2] / "arquitetura" / "modelo.json").read_text(encoding="utf-8"))
     box = "casaHoje.pipelineHoje"
-    found = check.neighbours(model, box)
+    found = check.ordered_boxes(model, [box])
     children = [i for i in check.box_ids(model) if i.rpartition(".")[0] == box]
     assert children
     assert set(children) <= set(found)

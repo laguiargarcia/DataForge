@@ -41,11 +41,16 @@ def write(tmp_path: Path, files: dict) -> list[str]:
     return sorted(files)
 
 
+def rodar(modelo, raiz: Path, arquivos, isentos=componentes.EXEMPT):
+    """The exit code and the lines main prints before its summary, for one model and its files."""
+    return componentes.saida(componentes.conferir(modelo, raiz, arquivos, isentos))
+
+
 def run(tmp_path: Path, elements, files: dict, relations=(), deployment=None):
     """Rule (9) is off here (every file exempt): the other rules' tests use loose files. See owned()."""
     modelo = {"elements": list(elements), "relations": list(relations),
               "deployment": deployment or {"nodes": [], "instances": [], "relations": []}}
-    return componentes.rodar(modelo, tmp_path, write(tmp_path, files), ("",))
+    return rodar(modelo, tmp_path, write(tmp_path, files), ("",))
 
 
 def two_components(extra=()):
@@ -456,7 +461,7 @@ def run_bytes(tmp_path: Path, files: dict, relations=()):
     for path, data in files.items():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / path).write_bytes(data)
-    return componentes.rodar({"elements": two_components(), "relations": list(relations)}, tmp_path, sorted(files))
+    return rodar({"elements": two_components(), "relations": list(relations)}, tmp_path, sorted(files))
 
 
 def test_a_python_file_that_is_not_utf8_fails(tmp_path):
@@ -665,7 +670,7 @@ def test_main_prints_warnings_then_errors_then_a_summary(tmp_path, capsys, monke
 def owned(tmp_path: Path, files: dict):
     """Two components, with rule (9) on: the real EXEMPT prefixes."""
     modelo = {"elements": two_components(), "relations": [], "deployment": {}}
-    return componentes.rodar(modelo, tmp_path, write(tmp_path, files))
+    return rodar(modelo, tmp_path, write(tmp_path, files))
 
 
 AGENDA = "from ninho.lista import itens\nfrom dataforge import compat\n"
@@ -686,7 +691,7 @@ def test_an_owner_in_the_alvo_only_does_not_count(tmp_path):
     files = {"app/a/x.py": "", "app/b/y.py": "", "agenda/novo.py": AGENDA}
     elements = [*two_components(), box("casaAlvo.agendaAlvo", ["agenda"]), el("casaAlvo.agendaAlvo.novoAlvo", ["agenda/novo.py"])]
     modelo = {"elements": elements, "relations": [], "deployment": {}}
-    assert componentes.rodar(modelo, tmp_path, write(tmp_path, files)) == (
+    assert rodar(modelo, tmp_path, write(tmp_path, files)) == (
         1, ["error: agenda/novo.py: a code file with no owner in the hoje: put it in the codigo of an element"])
 
 
