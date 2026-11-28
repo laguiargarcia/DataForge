@@ -101,7 +101,7 @@ def codigo(item: dict | None, chave: str = "codigo", vazios: bool = False) -> li
     without empty entries unless `vazios`: an empty path would be a prefix of every file, so only
     the normal-form rule wants to see one."""
     valor = ((item or {}).get("metadata") or {}).get(chave)
-    valores = [] if valor is None else [valor] if isinstance(valor, str) else valor
+    valores = [valor] if isinstance(valor, str) else valor or []
     return [v for v in valores if vazios or v]
 
 

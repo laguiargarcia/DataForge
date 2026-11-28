@@ -331,6 +331,13 @@ def test_an_unmarked_target_component_arrow_out_of_step_with_today_fails(change,
     assert marcas.problems(broken) == [f"{arrow['id']}: {problem}"]
 
 
+def test_an_unmarked_arrow_codigo_as_a_string_equals_the_same_list_of_one():
+    """The export writes a list of one as a string: 'a.py' and ['a.py'] are the same codigo."""
+    same = json.loads(json.dumps(ESPELHO))
+    same["relations"][2]["metadata"]["codigo"] = "a.py"
+    assert marcas.problems(same) == []
+
+
 def test_a_today_leaf_name_used_twice_has_no_twin():
     broken = json.loads(json.dumps(ESPELHO))
     broken["elements"].append(componente("casaHoje.outroHoje.motorHoje"))

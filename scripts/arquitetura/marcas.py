@@ -156,7 +156,7 @@ def _twin_problem(r: dict, hoje: dict[str, str], today: dict[tuple, dict]) -> li
     if match is None:
         return [f"{r.get('id')}: seta sem marca sem par no hoje ({twin[0]} -> {twin[1]} com o mesmo "
                 "título); ponha a marca da mudança ou copie o título e o codigo da seta de hoje"]
-    if (match.get("metadata") or {}).get("codigo") != (r.get("metadata") or {}).get("codigo"):
+    if modelo.codigo(match) != modelo.codigo(r):
         return [f"{r.get('id')}: seta sem marca com codigo diferente do da seta de hoje {match.get('id')}; "
                 "ponha a marca da mudança ou copie o codigo de hoje"]
     return []
