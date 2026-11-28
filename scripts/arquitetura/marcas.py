@@ -41,14 +41,16 @@ from arquitetura import modelo
 
 TAGS = modelo.MARCAS
 # Target ids (last segment) whose today twin is not the id with Hoje in place of Alvo (README,
-# component rules): two component ids already taken by a target container or database, the re-cut
-# of the API, and the target's containers and database that today has under another name.
+# component rules): two component ids already taken by a target container or database, the route
+# the re-cut makes a whole component of, and the target's containers and database that today has
+# under another name.
 GEMEOS = {"nucleoAlvo": "servidorHoje", "historicoRunsAlvo": "historicoHoje", "rotaTabelasAlvo": "apiHoje",
-          "appsAlvo": "apiHoje", "historicoAlvo": "dbDataforgeHoje", "bancoAppAlvo": "bancoNinhoHoje",
-          "appCelularAlvo": "telasNinhoHoje"}
-# The re-cut of the API (README, component rules): the target splits these out of apiHoje, so their
-# codigo is a part of the twin's. The renamed GEMEOS keep today's codigo.
-RECORTES = frozenset({"appsAlvo", "rotaTabelasAlvo"})
+          "historicoAlvo": "dbDataforgeHoje", "bancoAppAlvo": "bancoNinhoHoje", "appCelularAlvo": "telasNinhoHoje"}
+# The re-cut of the API (README, component rules): each target id, with the today component its moved
+# files come from. Its codigo is its twin's plus the moved files, each a part of that component's
+# codigo (appsAlvo: appsHoje's plus dataforge/api/routers/apps.py); when the twin is that component
+# itself, only the moved files (rotaTabelasAlvo: a part of apiHoje's). Every other twin keeps today's.
+RECORTES = {"appsAlvo": "apiHoje", "rotaTabelasAlvo": "apiHoje"}
 KEY = "bead"
 BEAD_ID = re.compile(r"df-[a-z0-9]+(?:\.\d+)*")  # used with fullmatch: no trailing newline
 BD_TIMEOUT = 20
@@ -165,19 +167,59 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
     has a today twin; one with a twin and not #novo has its codigo, except a re-cut (RECORTES);
     unmarked, also its title and description."""
     tags = [t for t in e.get("tags") or () if t in TAGS]
-    if "novo" in tags:
-        return []
     twin = hoje_ids.get(_gemeo(e.get("id"), hoje) or "")
+    if "novo" in tags:
+        return _novo_problems(e, twin)
     if twin is None:
         marca = f"#{tags[0]}" if tags else "sem marca"  # #muda and #sai say it exists today too
         return [f"{e.get('id')}: componente {marca} sem gêmeo no hoje (o id com Hoje no lugar de Alvo, ou "
                 "GEMEOS); ponha #novo"]
     found = []
     leaf = str(e.get("id")).rsplit(".", 1)[-1]
-    if leaf not in RECORTES and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):
+    codigo = (e.get("metadata") or {}).get("codigo")
+    if leaf in RECORTES:
+        found = _recorte_problems(e, twin, hoje_ids.get(hoje.get(RECORTES[leaf]) or ""))
+    elif codigo != (twin.get("metadata") or {}).get("codigo"):
         found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
                      "copie o codigo de hoje (só o re-corte de RECORTES tem outro)")
     return found if tags else found + _text_problems(e, twin)
+
+
+def _novo_problems(e: dict, twin: dict | None) -> list[str]:
+    """A #novo component does not exist yet: no codigo and no today twin (README, component rules)."""
+    found = []
+    if (e.get("metadata") or {}).get("codigo"):
+        found.append(f"{e.get('id')}: componente #novo com codigo; o que ainda não existe não tem código, "
+                     "tire o codigo")
+    if twin is not None:
+        found.append(f"{e.get('id')}: componente #novo com gêmeo no hoje {twin.get('id')}; ele já existe, "
+                     "ponha #muda ou tire a marca")
+    return found
+
+
+def _sob(path: str, roots: list) -> bool:
+    """`path` is one of `roots` or a file under one of them."""
+    return any(path == r or path.startswith(f"{r}/") for r in roots)
+
+
+def _codigo(item: dict | None) -> list:
+    """The paths under metadata `codigo` (the export writes a list of one as a string)."""
+    value = ((item or {}).get("metadata") or {}).get("codigo") or []
+    return [value] if isinstance(value, str) else list(value)
+
+
+def _recorte_problems(e: dict, twin: dict, origem: dict | None) -> list[str]:
+    """A re-cut's codigo is its twin's (unless the twin is the component the files leave) plus the
+    moved files, each a part of the codigo of the component they leave (RECORTES)."""
+    codigo, fonte = _codigo(e), _codigo(origem)
+    kept = [] if origem is twin else _codigo(twin)
+    moved = [c for c in codigo if c not in kept]
+    if origem is not None and all(k in codigo for k in kept) and moved and all(_sob(m, fonte) for m in moved):
+        return []
+    de = (origem or {}).get("id", "?")
+    base = "" if origem is twin else f"o codigo do gêmeo de hoje {twin.get('id')} mais "
+    return [f"{e.get('id')}: re-corte com codigo que não é {base}os arquivos que saem de {de} (uma parte "
+            f"do codigo dele); confira RECORTES"]
 
 
 def _text_problems(e: dict, twin: dict) -> list[str]:
