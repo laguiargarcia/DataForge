@@ -1007,9 +1007,30 @@ def ctx_text(out):
     return out["hookSpecificOutput"]["additionalContext"]
 
 
-def test_neighbours_are_the_box_its_parent_and_its_own_relations():
-    assert check.neighbours(CTX_MODEL, "a.x") == ["a.x", "a", "b", "c"]  # not d: a.x.sub's relation
+def test_neighbours_are_the_box_its_parent_its_relations_then_its_inside():
+    assert check.neighbours(CTX_MODEL, "a.x") == ["a.x", "a", "b", "c", "a.x.sub", "d"]
+    assert check.neighbours(CTX_MODEL, "a.x.sub") == ["a.x.sub", "a.x", "d"]  # a component
     assert check.neighbours(CTX_MODEL, "transversal") == []
+
+
+def test_a_descendant_far_end_is_lifted_to_the_outermost_box_outside():
+    model = {"elements": [{"id": i} for i in ("r", "r.k", "r.k.c", "r.o", "r.o.c")],
+             "relations": [{"source": "r.k.c", "target": "r.o.c"}, {"source": "r.k.c", "target": "r"}]}
+    assert check.neighbours(model, "r.k") == ["r.k", "r", "r.k.c", "r.o"]  # r is an ancestor: not lifted
+
+
+def test_a_container_of_the_real_model_lists_its_children_and_lifted_ends():
+    model = json.loads((SCRIPT.parents[2] / "arquitetura" / "modelo.json").read_text(encoding="utf-8"))
+    box = "casaHoje.pipelineHoje"
+    found = check.neighbours(model, box)
+    children = [i for i in check.box_ids(model) if i.rpartition(".")[0] == box]
+    assert children
+    assert set(children) <= set(found)
+    for end in ("pluggyHoje", "backupHoje", "bancoNinhoHoje"):
+        assert any(b.split(".")[-1] == end for b in found), end
+    first_inside = min(found.index(c) for c in children)
+    assert found[:2] == [box, "casaHoje"]
+    assert first_inside >= 2
 
 
 def test_a_claim_gives_the_docs_of_the_box_and_its_neighbours(ctx, tmp_path):
@@ -1019,7 +1040,8 @@ def test_a_claim_gives_the_docs_of_the_box_and_its_neighbours(ctx, tmp_path):
     assert "- a (A): docs/a.md · topic: A" in text
     assert "- b (B): docs/b.md" in text
     assert "- c (C): sem doc" in text
-    assert "d (D)" not in text
+    assert "- a.x.sub (A.X.SUB): sem doc" in text
+    assert "- d (D): sem doc" in text  # a.x.sub's far end
     assert "a.y" not in text
 
 
@@ -1028,7 +1050,7 @@ def test_the_context_is_capped(ctx, tmp_path, monkeypatch):
     ctx(issue("df-k", "task", ["c4:a.x"]))
     text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
     assert text.count("\n- ") == 3
-    assert text.endswith("- ... e mais 2")
+    assert text.endswith("- ... e mais 4")
 
 
 @pytest.mark.parametrize("labels", [["c4:transversal"], [], ["c4:nao.existe"]])
@@ -1079,7 +1101,7 @@ def test_the_cut_keeps_every_own_box_before_parents_and_far_ends(ctx, tmp_path, 
     ctx(issue("df-k", "task", ["c4:a.y", "c4:a.x"]))
     text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
     assert [line.split(" ")[1] for line in text.splitlines()[1:4]] == ["a.x", "a.y", "a"]
-    assert text.endswith("- ... e mais 2")  # b and c, the far ends of both boxes, once each
+    assert text.endswith("- ... e mais 4")  # b and c once each, then a.x.sub and d
 
 
 def test_no_model_on_main_gives_nothing(ctx, tmp_path, monkeypatch):

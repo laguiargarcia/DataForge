@@ -740,21 +740,46 @@ def hook(event: dict, project: Path) -> dict | None:
 MAX_CONTEXT = 12  # lines of boxes per claim
 
 
-def neighbours(model: dict, box: str) -> list[str]:
-    """`box`, its parent and the far end of every relation of `box` itself, without repeats. The
-    relations of its descendants are left out: a container's would list half the model."""
+def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[str], list[str]]:
+    """The neighbours of `box` in four tiers: its parent, the far ends of its own relations, its
+    children, and the far ends of its descendants' relations lifted to the outermost box that is
+    outside `box` and not one of its ancestors. A component box has no last two."""
     ids = box_ids(model) or set()
-    if box not in ids:
-        return []
-    out = [box]
     parent = box.rpartition(".")[0]
-    if parent in ids:
-        out.append(parent)
-    ends = set()
+    inside = box + "."
+    ancestors = {box[:i] for i in range(len(box)) if box[i] == "."}
+
+    def lift(end: str) -> str | None:
+        parts = end.split(".")
+        for i in range(1, len(parts) + 1):
+            head = ".".join(parts[:i])
+            if head in ids and head not in ancestors:
+                return head
+        return None
+
+    own, lifted = set(), set()
     for r in model.get("relations") or ():
-        if isinstance(r, dict) and box in (r.get("source"), r.get("target")):
-            ends.update(e for e in (r.get("source"), r.get("target")) if e in ids)
-    return out + sorted(ends - set(out))
+        if not isinstance(r, dict):
+            continue
+        pair = (r.get("source"), r.get("target"))
+        if box in pair:
+            own.update(e for e in pair if e in ids)
+        for a, b in (pair, pair[::-1]):
+            if isinstance(a, str) and isinstance(b, str) and a.startswith(inside) \
+                    and b != box and not b.startswith(inside) and (up := lift(b)):
+                lifted.add(up)
+    children = sorted(i for i in ids if i.startswith(inside) and "." not in i[len(inside):])
+    parents = [parent] if parent in ids else []
+    ends = sorted(own - {box, *parents})
+    return parents, ends, children, sorted(lifted - {box, *parents, *ends, *children})
+
+
+def neighbours(model: dict, box: str) -> list[str]:
+    """`box`, its parent, the far ends of its own relations, then (for a container) its children and
+    its descendants' far ends lifted out of it, without repeats; [] for an unknown box."""
+    if box not in (box_ids(model) or set()):
+        return []
+    return list(dict.fromkeys([box, *(b for tier in neighbour_tiers(model, box) for b in tier)]))
 
 
 def front_on_main(repo: Path, path: str) -> dict:
@@ -783,18 +808,17 @@ def box_line(model: dict, box: str, docs: dict[str, str], front: Callable[[str],
 
 
 def ordered_boxes(model: dict, values: list[str]) -> list[str]:
-    """The neighbours of every box in `values`, in a fixed order: the boxes themselves, then their
-    parents, then the far ends; so the cut at MAX_CONTEXT drops far ends first."""
-    own, parents, ends = [], [], []
+    """The neighbours of every box in `values`, in a fixed order: the boxes themselves, their
+    parents, the far ends of their own relations, then their children and lifted far ends; so the
+    cut at MAX_CONTEXT drops the inside of a container first."""
+    tiers: list[list[str]] = [[], [], [], [], []]
     for value in values:
-        found = neighbours(model, value)
-        if not found:
+        if value not in (box_ids(model) or set()):
             continue
-        own.append(found[0])
-        parent = value.rpartition(".")[0]
-        parents += [b for b in found[1:] if b == parent]
-        ends += [b for b in found[1:] if b != parent]
-    return list(dict.fromkeys(own + parents + ends))
+        tiers[0].append(value)
+        for i, found in enumerate(neighbour_tiers(model, value), 1):
+            tiers[i] += found
+    return list(dict.fromkeys(b for tier in tiers for b in tier))
 
 
 def context_for(issue: dict, model: dict, docs: dict[str, str], front: Callable[[str], dict]) -> str:
