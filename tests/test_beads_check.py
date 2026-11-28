@@ -139,7 +139,38 @@ def test_a_claim_of_several_beads_checks_each():
 
 
 def test_an_update_without_claim_is_not_a_step():
-    assert check.read_line("bd update df-a --notes 'x' --status in_progress") == []
+    assert check.read_line("bd update df-a --notes 'x' --status open") == []
+
+
+@pytest.mark.parametrize("command", ["bd update df-a --status in_progress", "bd update df-a -s=IN_PROGRESS"])
+def test_status_in_progress_is_a_claim(command):
+    assert kinds(check.read_line(command)) == [("claim", "df-a")]
+
+
+def test_status_in_progress_gets_the_claim_context():
+    event = {"tool_name": "Bash", "tool_input": {"command": "bd update df-a --status in_progress"}}
+    assert check.claimed(event) == ["df-a"]
+
+
+def test_todo_done_is_a_close_with_its_reason():
+    steps = check.read_line('bd todo done df-a df-b --reason "r"')
+    assert kinds(steps) == [("close", "df-a"), ("close", "df-b")]
+    assert steps[0].reason == "r"
+
+
+@pytest.mark.parametrize(("command", "reason"), [
+    ("bd duplicate df-a --of df-b", "duplicado: de df-b"),
+    ("bd supersede df-a --with df-b", "descartado: substituído por df-b"),
+])
+def test_duplicate_and_supersede_close_with_a_no_work_reason(command, reason):
+    steps = check.read_line(command)
+    assert kinds(steps) == [("close", "df-a")]
+    assert steps[0].reason == reason
+    assert check.close_exempt({"issue_type": "task"}, set(), steps[0].reason)
+
+
+def test_epic_close_eligible_is_refused():
+    assert any("bd close <id>" in m for m in refusals("bd epic close-eligible --dry-run"))
 
 
 @pytest.mark.parametrize("command", [
@@ -749,6 +780,14 @@ def test_the_mark_counts_even_for_a_dropped_bead_but_not_with_the_waiver(marked_
     assert check.check_line('bd close df-t --reason "descartado: x"', bd, marked_main) != []
     waived = FakeBd(issue("df-t", "task", [check.WAIVER]))
     assert check.check_line('bd close df-t --reason "x"', waived, marked_main) == []
+
+
+@pytest.mark.parametrize("command", [
+    'bd todo done df-t --reason "{NOTE}"', "bd duplicate df-t --of df-u", "bd supersede df-t --with df-u"])
+def test_every_close_verb_is_refused_while_the_bead_is_marked(marked_main, command):
+    bd = FakeBd(issue("df-t", "task", TASK_DONE))
+    found = check.check_line(command.format(NOTE=NOTE), bd, marked_main)
+    assert any("casaAlvo.app" in f for f in found)
 
 
 def test_only_origin_main_counts_not_the_local_checkout(marked_main):

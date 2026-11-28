@@ -120,8 +120,16 @@ it (real difficulty, origem, camada, erro), and their claims are not checked.
 so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
 
 **Refused shortcuts:** `bd close` without an id (closes the last touched bead), `bd close
---claim-next`, `bd update --status closed`, an id from a variable (`bd close "$ID"`), and a close or
-claim the script cannot read (unbalanced quotes).
+--claim-next`, `bd update --status closed`, `bd epic close-eligible` (close each epic with `bd close`),
+an id from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced
+quotes).
+
+**Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update <id>
+--status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
+`bd done` and `bd todo done <id>...` (each with its `--reason`), and `bd duplicate <id> --of <x>` and
+`bd supersede <id> --with <x>`, read as a close with reason `duplicado: de <x>` and `descartado:
+substituído por <x>`: no labels or note asked, as for a dropped bead, but the architecture mark check
+still applies.
 
 ## By hand
 
