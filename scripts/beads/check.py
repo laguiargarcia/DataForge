@@ -1031,39 +1031,50 @@ def close_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) 
     return found + prod_problems(model, issue, step.reason, step.labels, lambda b: changed_files(repo, b))
 
 
+def labels_step_gaps(step: Step, bd: Bd, model: dict | None) -> list[str]:
+    """The C4 gaps of one label change; nothing without a model on origin/main."""
+    ids = box_ids(model)
+    if ids is None:
+        return []
+    needs_issue = step.replace or bool(label_values(step.removed | step.labels, C4))
+    found = label_problems(step, bd.show(step.bead) if needs_issue else None, ids)
+    return [f"[bd label {step.bead}] {f}" for f in found]
+
+
+def claim_step_gaps(issue: dict, step: Step, bd: Bd, model: dict | None) -> list[str]:
+    found = claim_problems(issue, bd.lint_missing(step.bead), step.acceptance, step.labels)
+    if issue.get("issue_type") not in CLAIM_SKIPPED_TYPES:
+        found += box_gaps(issue, step, box_ids(model))
+    return [f"[bd update {step.bead} --claim] {f}" for f in found]
+
+
+def close_step_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) -> list[str]:
+    found = close_gaps(issue, step, bd, repo, model)
+    if not close_exempt(issue, {*(issue.get("labels") or ()), *step.labels}, step.reason):
+        found += box_gaps(issue, step, box_ids(model))
+    return [f"[bd close {step.bead}] {f}" for f in found]
+
+
+def step_gaps(step: Step, bd: Bd, repo: Path, model: Callable[[], dict | None]) -> list[str]:
+    """The gaps of one step, prefixed with the command and bead it belongs to."""
+    if step.kind == "refuse":
+        return [step.message]
+    if step.kind == "create":
+        return create_problems(step, lambda: box_ids(model()))
+    if step.kind == "labels":
+        return labels_step_gaps(step, bd, model())
+    issue = bd.show(step.bead)
+    if issue is None:
+        return []  # unknown bead or bd unavailable: bd answers that itself
+    if step.kind == "claim":
+        return claim_step_gaps(issue, step, bd, model())
+    return close_step_gaps(issue, step, bd, repo, model())
+
+
 def check_steps(steps: list[Step], bd: Bd, repo: Path) -> list[str]:
     """Every gap of these steps, each prefixed with the command and bead it belongs to."""
-    out = []
     model = functools.cache(lambda: model_on_main(repo))  # read at the first create or close, once
-    for step in steps:
-        if step.kind == "refuse":
-            out.append(step.message)
-            continue
-        if step.kind == "create":
-            out += create_problems(step, lambda: box_ids(model()))
-            continue
-        if step.kind == "labels":
-            ids = box_ids(model())
-            if ids is not None:  # no model on origin/main: the rule does not run
-                needs_issue = step.replace or bool(label_values(step.removed | step.labels, C4))
-                found = label_problems(step, bd.show(step.bead) if needs_issue else None, ids)
-                out += [f"[bd label {step.bead}] {f}" for f in found]
-            continue
-        issue = bd.show(step.bead)
-        if issue is None:
-            continue  # unknown bead or bd unavailable: bd answers that itself
-        if step.kind == "claim":
-            found = claim_problems(issue, bd.lint_missing(step.bead), step.acceptance, step.labels)
-            if issue.get("issue_type") not in CLAIM_SKIPPED_TYPES:
-                found += box_gaps(issue, step, box_ids(model()))
-            what = f"bd update {step.bead} --claim"
-        else:
-            found = close_gaps(issue, step, bd, repo, model())
-            if not close_exempt(issue, {*(issue.get("labels") or ()), *step.labels}, step.reason):
-                found += box_gaps(issue, step, box_ids(model()))
-            what = f"bd close {step.bead}"
-        out += [f"[{what}] {f}" for f in found]
-    return out
+    return [gap for step in steps for gap in step_gaps(step, bd, repo, model)]
 
 
 def render(problems: list[str]) -> str:
