@@ -152,16 +152,19 @@ model {
   // Os tipos de task do DataForge lançam cada task (dataforge/tasks/python_handler.py) com o script do job.yaml.
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.landingHoje 'Lança a task fetch (finance_daily)' {
     metadata {
+      chamada 'processo'
       codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_daily/job.yaml']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.syntheticHoje 'Lança a task fetch do finance_demo (só dev e CI)' {
     metadata {
+      chamada 'processo'
       codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_demo/job.yaml']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.raw2cleansedHoje 'Lança as tasks transform*' {
     metadata {
+      chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
         'workspaces/GetFinance/jobs/finance_daily/job.yaml',
@@ -171,6 +174,7 @@ model {
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.cleansed2curatedHoje 'Lança as tasks das dimensões, fatos e conferências' {
     metadata {
+      chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
         'workspaces/GetFinance/jobs/finance_daily/job.yaml',
@@ -182,6 +186,7 @@ model {
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.reportHoje 'Lança as tasks classify e report (a semente, só no finance_demo)' {
     metadata {
+      chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
         'workspaces/GetFinance/jobs/finance_daily/job.yaml',
@@ -192,11 +197,13 @@ model {
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.backupDadosHoje 'Lança a task backup' {
     metadata {
+      chamada 'processo'
       codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/backup/job.yaml']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.validationHoje 'Lança a task data_warnings' {
     metadata {
+      chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
         'workspaces/GetFinance/jobs/finance_daily/job.yaml',
@@ -304,11 +311,13 @@ model {
   }
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.raw2cleansedHoje 'Roda a transformação como processo Python (run_transform_subprocess)' {
     metadata {
+      chamada 'processo'
       codigo ['workspaces/GetFinance/scripts/reprocess.py', 'workspaces/GetFinance/scripts/functions/functions.py']
     }
   }
   casaHoje.pipelineHoje.binHoje -> casaHoje.dataforgeHoje.cliHoje 'Sobra sem uso (df-o0cc): dataforge jobs run finance_daily' {
     metadata {
+      chamada 'cli'
       codigo ['workspaces/GetFinance/bin/run.sh', 'workspaces/GetFinance/bin/run.ps1']
     }
   }

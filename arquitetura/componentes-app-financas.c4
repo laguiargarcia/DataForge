@@ -115,16 +115,19 @@ model {
   // Do front para o DataForge (HTTP).
   casaHoje.frontFinancasHoje.cascaFinancasHoje -> casaHoje.dataforgeHoje.apiHoje 'Pede o JS e o CSS do build (dist/assets) pela rota do app' {
     metadata {
+      chamada 'http'
       codigo ['workspaces/GetFinance/apps/financas/dist/index.html']
     }
   }
   casaHoje.frontFinancasHoje.tabelasFinancasHoje -> casaHoje.dataforgeHoje.apiHoje 'Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)' {
     metadata {
+      chamada 'http'
       codigo ['workspaces/GetFinance/apps/financas/src/api.ts']
     }
   }
   casaHoje.frontFinancasHoje.clienteBackendFinancasHoje -> casaHoje.dataforgeHoje.apiHoje 'Chama o backend pelo proxy /apps/<ws>/financas/api' {
     metadata {
+      chamada 'http'
       codigo ['workspaces/GetFinance/apps/financas/src/edicao.ts']
     }
   }
@@ -226,6 +229,7 @@ model {
   // Do backend para o DataForge: imports e HTTP.
   casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.dataforgeHoje.apiHoje 'Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)' {
     metadata {
+      chamada 'http'
       codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
     }
   }
