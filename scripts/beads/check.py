@@ -238,6 +238,9 @@ class Step:
     removed: frozenset[str] = frozenset()  # labels: the labels the change takes off
     replace: bool = False  # labels: `--set-labels`, the labels given are all the bead keeps
     prior: frozenset[str] = frozenset()  # labels: what the line already gave the bead
+    # every step on a bead: what earlier steps of the line took off it, and whether one replaced them all
+    prior_removed: frozenset[str] = frozenset()
+    prior_replaced: bool = False
 
 
 class LineState:
@@ -247,10 +250,13 @@ class LineState:
         self.labels: dict[str, set[str]] = {}
         self.acceptance: set[str] = set()
         self.steps: list[Step] = []
+        self.removed: dict[str, set[str]] = {}
+        self.replaced: set[str] = set()
 
     def step(self, kind: str, bead: str, **kw) -> None:
         self.steps.append(Step(kind, bead, labels=frozenset(self.labels.get(bead, ())),
-                               acceptance=bead in self.acceptance, **kw))
+                               acceptance=bead in self.acceptance, prior_removed=frozenset(self.removed.get(bead, ())),
+                               prior_replaced=bead in self.replaced, **kw))
 
     def refuse(self, message: str) -> None:
         self.steps.append(Step("refuse", message=message))
@@ -271,12 +277,16 @@ class LineState:
             return
         for bead in beads:
             prior = frozenset(self.labels.get(bead, ()))
-            self.steps.append(Step("labels", bead, labels=added_set, removed=removed_set,
-                                   replace=replace, prior=prior))
+            self.steps.append(Step("labels", bead, labels=added_set, removed=removed_set, replace=replace,
+                                   prior=prior, prior_removed=frozenset(self.removed.get(bead, ())),
+                                   prior_replaced=bead in self.replaced))
             if replace:
                 self.labels[bead] = set(added_set)
+                self.removed[bead] = set()
+                self.replaced.add(bead)
             else:
                 self.labels[bead] = (set(prior) | added_set) - removed_set
+                self.removed[bead] = (self.removed.get(bead, set()) | removed_set) - added_set
 
     def update(self, call: BdCall) -> None:
         beads = call.positionals
@@ -775,6 +785,13 @@ def box_help(ids: set[str]) -> str:
             f"`{C4}:{C4_ANYWHERE}`.")
 
 
+def line_view(issue: dict, step: Step, added) -> set[str]:
+    """The bead's labels as the line leaves them before `step`: bd's labels less what earlier steps
+    took off (none left after a `--set-labels`), plus what they added."""
+    base = set() if step.prior_replaced else set(issue.get("labels") or ()) - step.prior_removed
+    return base | set(added)
+
+
 def label_problems(step: Step, issue: dict | None, ids: set[str]) -> list[str]:
     """A label change may add only `c4:` boxes of the model and may not leave the bead without a `c4:`
     (df-xlv6). `issue` is the bead as bd has it (None: unknown, the removal is not checked)."""
@@ -786,7 +803,7 @@ def label_problems(step: Step, issue: dict | None, ids: set[str]) -> list[str]:
     removes_c4 = step.replace or bool(label_values(step.removed, C4))
     if issue is None or not removes_c4:
         return []
-    before = set(issue.get("labels") or ()) | set(step.prior)
+    before = line_view(issue, step, step.prior)
     after = set(step.labels) if step.replace else (before | set(step.labels)) - set(step.removed)
     if label_values(after, C4):
         return []
@@ -794,12 +811,12 @@ def label_problems(step: Step, issue: dict | None, ids: set[str]) -> list[str]:
             f"(`bd label add {step.bead} {C4}:<caixa>`) ou, em `--set-labels`, inclua um `{C4}:`" + box_help(ids)]
 
 
-def box_gaps(issue: dict, labels, ids: set[str] | None) -> list[str]:
+def box_gaps(issue: dict, step: Step, ids: set[str] | None) -> list[str]:
     """At claim and close, every `c4:` of the bead names a box of the model (a box renamed or removed
     on origin/main is caught here, df-xlv6); nothing without a model or for a session bead."""
     if ids is None or str(issue.get("issue_type") or "").lower() == "session":
         return []
-    wrong = wrong_boxes(set(issue.get("labels") or ()) | set(labels), ids)
+    wrong = wrong_boxes(line_view(issue, step, step.labels), ids)
     if not wrong:
         return []
     olds = " ".join(f"{C4}:{v}" for v in wrong)
@@ -1028,7 +1045,7 @@ def check_steps(steps: list[Step], bd: Bd, repo: Path) -> list[str]:
         if step.kind == "labels":
             ids = box_ids(model())
             if ids is not None:  # no model on origin/main: the rule does not run
-                needs_issue = step.replace or bool(label_values(step.removed, C4))
+                needs_issue = step.replace or bool(label_values(step.removed | step.labels, C4))
                 found = label_problems(step, bd.show(step.bead) if needs_issue else None, ids)
                 out += [f"[bd label {step.bead}] {f}" for f in found]
             continue
@@ -1038,12 +1055,12 @@ def check_steps(steps: list[Step], bd: Bd, repo: Path) -> list[str]:
         if step.kind == "claim":
             found = claim_problems(issue, bd.lint_missing(step.bead), step.acceptance, step.labels)
             if issue.get("issue_type") not in CLAIM_SKIPPED_TYPES:
-                found += box_gaps(issue, step.labels, box_ids(model()))
+                found += box_gaps(issue, step, box_ids(model()))
             what = f"bd update {step.bead} --claim"
         else:
             found = close_gaps(issue, step, bd, repo, model())
             if not close_exempt(issue, {*(issue.get("labels") or ()), *step.labels}, step.reason):
-                found += box_gaps(issue, step.labels, box_ids(model()))
+                found += box_gaps(issue, step, box_ids(model()))
             what = f"bd close {step.bead}"
         out += [f"[{what}] {f}" for f in found]
     return out

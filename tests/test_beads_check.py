@@ -1503,3 +1503,32 @@ def test_a_claim_or_close_of_a_bead_whose_box_left_the_model_is_refused(command,
 def test_a_close_without_work_does_not_ask_for_the_box(monkeypatch):
     stale = {**BOXED, "labels": ["c4:casaVelha"]}
     assert line_gaps('bd close df-x --reason "descartado: não vale"', monkeypatch, stale) == []
+
+
+TWO_BOXES = {**BOXED, "labels": ["c4:transversal", "c4:casaHoje", "vol:1"]}
+
+
+@pytest.mark.parametrize("command", [
+    "bd label remove df-x c4:transversal && bd label remove df-x c4:casaHoje",
+    "bd update df-x --remove-label c4:transversal && bd update df-x --remove-label c4:casaHoje",
+    "bd update df-x --set-labels vol:1,c4:casaHoje && bd label remove df-x c4:casaHoje",
+])
+def test_removes_on_one_line_cannot_take_every_box_off(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, TWO_BOXES)
+    assert len(found) == 1
+    assert "último `c4:`" in found[0]
+
+
+@pytest.mark.parametrize("command", [
+    "bd update df-x --add-label c4:casaHoje --remove-label c4:casaVelha --claim",
+    "bd label add df-x c4:casaHoje && bd label remove df-x c4:casaVelha && bd update df-x --claim",
+    'bd label add df-x c4:casaHoje && bd label remove df-x c4:casaVelha && bd close df-x --reason "feito"',
+])
+def test_a_box_swapped_earlier_in_the_line_counts_at_claim_and_close(command, monkeypatch):
+    stale = {**BOXED, "labels": ["c4:casaVelha", "vol:1"]}
+    assert [f for f in line_gaps(command, monkeypatch, stale) if "não é caixa" in f] == []
+
+
+@pytest.mark.parametrize("command", ["bd label add df-x c4:naoExiste", "bd update df-x --add-label c4:naoExiste"])
+def test_a_session_bead_may_carry_any_box(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, {**BOXED, "issue_type": "session"}) == []
