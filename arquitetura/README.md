@@ -248,7 +248,8 @@ Mais de um link `e2e:` na mesma vista vale: cada um é conferido.
 dinâmica sem link `e2e:`, com endereço fora da forma `../<caminho do repositório>`, com um arquivo
 que não é teste de ponta a ponta (sem pasta `e2e/` no caminho e sem nome `*_e2e.py`), que não
 existe, ou que não declara o teste do título (`def test_...` no Python, `test('...')` no
-Playwright; o título de um `test.describe` não é teste). Falha também numa vista sem passos ou com
+Playwright; o título de um `test.describe` não é teste), ou cujo teste nunca roda (`test.skip` ou
+`test.fixme` no Playwright, `@pytest.mark.skip` ou `skipif` logo acima do `def` no Python). Falha também numa vista sem passos ou com
 um passo que sai do modelo de hoje: o teste roda o código de hoje. Renomeou um teste e2e ligado a
 um fluxo, troque o título do link no mesmo PR.
 
