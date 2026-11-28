@@ -757,9 +757,13 @@ def checar_chamadas(resultado: Resultado, relacoes: list[dict]) -> list[str]:
         de, para, chamadas = relacao["source"], relacao["target"], codigo(relacao, "chamada")
         rotulo = f"arrow {de} -> {para} {relacao.get('title')!r}"
         erros += [f"{rotulo}: chamada {c!r} is not one of {', '.join(CHAMADAS)}" for c in chamadas if c not in CHAMADAS]
-        if (chamadas or relacao.get("kind") == LEITURA or not modelo.e_hoje(de)
-                or not all(any(_sob(d, ponta) for d in donos) for ponta in (de, para))
-                or any(_sob(a, de) and _sob(b, para) for a, b in pares)):
+        if not modelo.e_hoje(de) or not all(any(_sob(d, ponta) for d in donos) for ponta in (de, para)):
+            continue
+        if chamadas or relacao.get("kind") == LEITURA:
+            if not codigo(relacao):
+                erros.append(f"{rotulo}: no metadata codigo: list the files where the call is")
+            continue
+        if any(_sob(a, de) and _sob(b, para) for a, b in pares):
             continue
         erros.append(f"{rotulo}: no import from the code of {de} to the code of {para}: "
                      f"give it metadata chamada ({', '.join(CHAMADAS)}) or kind {LEITURA}")
