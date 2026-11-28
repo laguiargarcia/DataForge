@@ -135,7 +135,9 @@ position, inside a `sh -c "..."` string or an `echo` too) followed by a checked 
 that the parser does not read as a direct bd call is refused with "rode o bd direto, sem wrapper":
 `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd close`,
 `sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its reason)
-counts as read. `"bd" close` and `\bd close` are read as direct calls and checked. Read-only verbs
+counts as read, and so does one in the message of `git commit -m/--message`, `git tag -m` and
+`gh pr|issue create|edit|comment --title/--body/-t/-b` (prose, it runs nothing); `echo`, `printf`,
+`sh -c`, `xargs` and wrappers stay refused. `"bd" close` and `\bd close` are read as direct calls and checked. Read-only verbs
 (`show`, `list`, `ready`, `search`, `memories`, `dep tree`) and a bd that is only a path or a word
 in prose pass, wrapped or not.
 

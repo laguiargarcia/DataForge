@@ -136,6 +136,23 @@ def test_reads_paths_and_prose_without_a_checked_verb_pass(command):
 
 
 @pytest.mark.parametrize("command", [
+    'git commit -m "Hook: rode bd close df-x direto"',
+    "git commit --message='bd update df-x --claim'",
+    'git tag -m "bd close df-x" v1',
+    'gh pr create --title "t" --body "bd close df-x depois do merge"',
+    'gh issue comment 3 -b "bd create T"',
+])
+def test_a_checked_verb_cited_in_a_commit_or_pr_message_passes(command):
+    assert refusals(command) == []
+
+
+@pytest.mark.parametrize("command", ['git commit -F msg.txt && sh -c "bd close df-x"',
+                                     'gh pr view 3 "bd close df-x"', 'git log --grep "bd close df-x"'])
+def test_only_the_message_flags_of_commit_and_pr_are_exempt(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", [
     'bd close df-x --reason "r"',
     "bd close df-x -r r",
     "bd close df-x --reason=r",

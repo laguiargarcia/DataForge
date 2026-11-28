@@ -364,7 +364,31 @@ def read_mentions(commands: list[list[str]]) -> int:
         call = parse_bd(bare)
         if call is not None:
             count += (call.sub in CHECKED_VERBS) + sum(len(CHECKED_MENTION.findall(w)) for w in bare[1:])
+        else:
+            count += sum(len(CHECKED_MENTION.findall(w)) for w in message_args(bare))
     return count
+
+
+# Text arguments that only store prose (a commit message, a PR body): a `bd close` cited there runs
+# nothing. Keyed by the program's first two words; gh takes `pr`/`issue` and a verb.
+MESSAGE_FLAGS = {("git", "commit"): ("-m", "--message"), ("git", "tag"): ("-m", "--message"),
+                 ("gh", "pr"): ("-t", "--title", "-b", "--body"), ("gh", "issue"): ("-t", "--title", "-b", "--body")}
+GH_TEXT_VERBS = frozenset({"create", "edit", "comment"})
+
+
+def message_args(words: list[str]) -> list[str]:
+    """The values of the message flags of a git commit/tag or gh pr|issue create|edit|comment."""
+    flags = MESSAGE_FLAGS.get(tuple(words[:2]))
+    if not flags or (words[0] == "gh" and words[2:3] != [] and words[2] not in GH_TEXT_VERBS):
+        return []
+    out = []
+    for i, word in enumerate(words):
+        flag, eq, value = word.partition("=")
+        if eq and flag in flags:
+            out.append(value)
+        elif word in flags and i + 1 < len(words):
+            out.append(words[i + 1])
+    return out
 
 
 def read_commands(commands: list[list[str]], line: LineState | None = None) -> list[Step]:
