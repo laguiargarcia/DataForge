@@ -21,6 +21,9 @@ _spec.loader.exec_module(shellwords)
     ("git commit -m 'x\ny' 2> e", [["git", "commit", "-m", "x\ny"]]),
     ("(cd x; git pull)", [["cd", "x"], ["git", "pull"]]),
     ("a \\\n b\nc", [["a", "b"], ["c"]]),
+    ("echo a#b ; echo $# ; c", [["echo", "a#b"], ["echo", "$#"], ["c"]]),
+    ("a # b ; c\nd", [["a"], ["d"]]),
+    ("echo '# x' \"#y\" \\#z", [["echo", "# x", "#y", "#z"]]),
 ])
 def test_split_commands(command, expected):
     assert shellwords.split_commands(command) == expected

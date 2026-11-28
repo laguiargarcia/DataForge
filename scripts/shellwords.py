@@ -16,14 +16,44 @@ PREFIX_WORDS = frozenset({"env", "command", "exec", "nohup", "time", "nice", "su
                           "else", "{", "!"})
 
 
+def drop_comments(command: str) -> str:
+    """The line without its comments: a `#` outside quotes at the start of a word, up to the end of
+    its line."""
+    out, single, double, i = [], False, False, 0
+    while i < len(command):
+        c = command[i]
+        if single:
+            single = c != "'"
+        elif c == "\\":
+            out.append(command[i:i + 2])
+            i += 2
+            continue
+        elif c == "'" and not double:
+            single = True
+        elif c == '"':
+            double = not double
+        elif c == "#" and not double and (i == 0 or command[i - 1] in " \t\r" + OPERATOR_CHARS):
+            end = command.find("\n", i)
+            if end < 0:
+                break
+            i = end
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def split_commands(command: str) -> list[list[str]]:
     """Simple commands of a shell line, as word lists. Operators and newlines split them;
     redirections are dropped. Raises ValueError on a line shlex cannot read.
 
     Only a token made of operator characters is an operator: a quoted `"a -> b"` stays a word.
     shlex cannot tell a quoted argument made only of operators (`';'`) from the operator itself;
-    such an argument splits the command, which only makes a hook look at more commands."""
-    lex = shlex.shlex(command.replace("\\\n", " "), posix=True, punctuation_chars=OPERATOR_CHARS)
+    such an argument splits the command, which only makes a hook look at more commands. As in bash,
+    only a `#` that starts a word starts a comment: `a#b` and `$#` are words."""
+    text = drop_comments(command.replace("\\\n", " "))
+    lex = shlex.shlex(text, posix=True, punctuation_chars=OPERATOR_CHARS)
+    lex.commenters = ""  # noqa: unused-attribute -- shlex reads it; comments are dropped above
     lex.whitespace = " \t\r"
     lex.whitespace_split = True
     out, cur, skip = [], [], False

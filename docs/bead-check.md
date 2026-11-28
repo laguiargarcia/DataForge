@@ -140,9 +140,9 @@ counts as read, and so does one in a text that never runs: the message of `git c
 `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and `gh pr merge`, the
 `--grep` of `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`, `printf`, `sh -c`,
 `xargs` and wrappers stay refused. No hit gets credit from the first `$(`, backtick, process
-substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end of the line (it runs, even inside a commit message, and where it ends is
-not parsed): `$(bd create ...)` and everything after a substitution are refused, a single-quoted
-citation of one passes; a grep or rg with `--pre` gets no pattern credit, and a flag's value
+substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end of the line
+(it runs, even inside a commit message, and where it ends is not parsed): `$(bd create ...)` and
+everything after a substitution are refused, a single-quoted citation of one passes; a grep or rg with `--pre` gets no pattern credit, and a flag's value
 (`-A 3`, `-g glob`) is not taken for the pattern. Quotes and backslashes are dropped before
 counting, on the line and in the words alike, so `b""d close` and `'b''d close'` count as
 `bd close`. `"bd" close` and `\bd close` are read as direct calls and checked. The count is per

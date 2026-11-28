@@ -188,6 +188,23 @@ def test_a_direct_call_with_a_redirect_before_the_verb_is_checked(redirect):
     assert kinds(check.read_line(f"bd {redirect} close df-x --reason r")) == [("close", "df-x")]
 
 
+def test_a_hash_inside_a_word_does_not_hide_a_direct_close():
+    steps = check.read_line("bd 2>/dev/null update df-x --title t ; echo a#b ; bd close df-y --reason x")
+    assert ("close", "df-y") in kinds(steps)
+
+
+@pytest.mark.parametrize("command", [
+    "bd 2>/dev/null update df-x --title t ; echo $# ; timeout 3 bd close df-y --reason x",
+    "bd 2>/dev/null update df-x --title t ; echo a#b ; sh -c 'bd close df-y'",
+])
+def test_a_hash_inside_a_word_does_not_hide_a_wrapped_call(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+def test_a_redirect_between_bd_and_its_verb_counts_on_the_line():
+    assert check.mentions(check.unredirected("bd 2>/dev/null update df-x")) == 1
+
+
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
     assert kinds(check.read_line('b""d close df-x --reason r')) == [("close", "df-x")]
 

@@ -349,6 +349,17 @@ def mentions(text: str) -> int:
     return len(CHECKED_MENTION.findall(_plain(text)))
 
 
+# A redirection and its target: n>file, n>>file, n>&m, &>file, <file. Not `<(`, `>(` or `<<<`,
+# which substituted() covers.
+REDIRECT = re.compile(r"(?<![<>&])(?:\d*|&)(?:>>?|<)(?![(<>])(?:&\d+|&-|\s*[^\s;&|()<>]+)?")
+
+
+def unredirected(command: str) -> str:
+    """The line without its redirections, as split_commands reads the words: `bd 2>/dev/null update`
+    is one hit on the line too, so a direct call has no credit to spare (df-g1ko)."""
+    return REDIRECT.sub(" ", command)
+
+
 def mentions_bd(command: str) -> bool:
     return bool(BD_WORD.search(command) or mentions(command))
 
@@ -365,7 +376,8 @@ def read_line(command: str) -> list[Step]:
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
-    if hidden_mentions(commands) or mentions(command) > read_mentions(commands) - mentions(substituted(command)):
+    spare = read_mentions(commands) - mentions(substituted(command))
+    if hidden_mentions(commands) or mentions(unredirected(command)) > spare:
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
                     "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
