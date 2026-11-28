@@ -223,8 +223,13 @@ def test_a_redirect_after_the_verb_passes_to_the_close_checks():
     assert kinds(check.read_line("bd close df-x --reason r 2>/dev/null")) == [("close", "df-x")]
 
 
-def test_a_checked_verb_in_a_comment_after_a_read_passes():
-    assert refusals("bd show df-x # depois bd close df-x") == []
+def test_a_checked_verb_in_a_comment_is_refused():
+    assert any(WRAPPER in m for m in refusals("bd show df-x # depois bd close df-x"))
+
+
+@pytest.mark.parametrize("close", ["timeout 3 bd close df-y --reason x", "bd close df-y --reason x"])
+def test_a_quote_in_a_heredoc_body_hides_no_close(close):
+    assert any(WRAPPER in m for m in refusals(f"cat <<EOF\n'\nEOF\necho ' #' ; {close}"))
 
 
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():

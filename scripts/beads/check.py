@@ -19,7 +19,7 @@ to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd cl
 first `$(`, backtick, `<(`, `>(` or `<<<` outside single quotes to the end of the line gets credit:
 bash runs it. The count is per simple command (df-g1ko): in each, its own hits (its text with quotes,
 backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
-passes the hits of that same text; the line's hits, raw (comments dropped) and on the lexer's
+passes the hits of that same text; the line's hits, raw (the whole line) and on the lexer's
 tokens, must not pass the line's credit. A redirection before the verb of a direct call, and
 `$'...'` quotes next to a checked verb, are refused. The rules:
 
@@ -83,7 +83,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: shellwords
 
 from arquitetura.marcas import marked_beads
-from shellwords import OPERATOR_CHARS, REDIRECT, drop_comments, line_tokens, split_commands, strip_prefix
+from shellwords import OPERATOR_CHARS, REDIRECT, line_tokens, split_commands, strip_prefix
 
 try:  # the main checkout may lack it until the next pull: no doc context, nothing else changes
     from arquitetura import docs as arq_docs
@@ -373,7 +373,7 @@ def read_line(command: str) -> list[Step]:
         line.refuse("uma chamada bd tem um redirecionamento antes do verbo. Ponha o redirecionamento "
                     "depois do comando bd: `bd close <id> --reason \"...\" 2>/dev/null`.")
     spare = read_mentions(commands) - mentions(substituted(command))
-    raw = mentions(drop_comments(command))
+    raw = mentions(command)  # the whole line: a heredoc body can fool drop_comments
     if hidden_mentions(commands) or max(raw, mentions(" ".join(line_tokens(command)))) > spare:
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
