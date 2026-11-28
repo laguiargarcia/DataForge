@@ -1148,3 +1148,10 @@ def test_two_boxes_are_ordered_tier_by_tier_box_by_box_each_share_by_id():
                            {"source": "p.b.z", "target": "lz"}, {"source": "q.a.a", "target": "la"}]}
     assert check.ordered_boxes(model, ["p.b", "q.a"]) == [
         "p.b", "q.a", "p", "q", "z", "a", "lz", "la", "p.b.z", "q.a.a"]  # z before a: per box, not global
+
+
+def test_parents_and_children_also_go_box_by_box():
+    deep = {"elements": [{"id": i} for i in ("a", "a.b", "a.b.c", "a.bz")], "relations": []}
+    assert check.ordered_boxes(deep, ["a.b.c", "a.bz"]) == ["a.b.c", "a.bz", "a.b", "a"]  # not a, a.b
+    nested = {"elements": [{"id": i} for i in ("a", "a.b", "a.c", "a.b.x")], "relations": []}
+    assert check.ordered_boxes(nested, ["a", "a.b"]) == ["a", "a.b", "a.c", "a.b.x"]  # not a.b.x, a.c

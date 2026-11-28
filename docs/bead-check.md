@@ -165,8 +165,9 @@ then their parents, then the far ends of their own relations, then the lifted fa
 children. Within each group the boxes go per box, in the order of the bead's `c4:` labels (sorted
 by id), and only each box's share is sorted by id, not the group as a whole (`p.b` with far ends
 `m`, `z` and `q.a` with far end `a` give `m, z, a`), so the cut drops the inside of a container
-first: its doc already covers it, the neighbours outside matter more. The container rule holds only after Lucas's
-next pull of the main checkout: the hook runs that checkout's `check.py` (df-5k5v). Each line: id,
+first: its doc already covers it, the neighbours outside matter more. The container rule holds
+only after Lucas's next pull of the main checkout: the hook runs that checkout's `check.py`
+(df-5k5v). Each line: id,
 title, the doc path (`docs_por_elemento` of `scripts/arquitetura/docs.py`) and the `topic` /
 `read_when` of its front matter. The model and the doc text come from origin/main (`git show`),
 like the create check. A `c4:transversal` bead, a bead without a `c4:` box, an
