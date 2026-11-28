@@ -633,7 +633,13 @@ def test_the_readme_lists_every_step_of_the_ci_job_and_commands_md_only_points_t
 
 
 @pytest.mark.parametrize(("valor", "esperado"), [
-    (None, []), ("", []), (["", "x"], ["x"]), ("a.py", ["a.py"]), (["a.py", "b.py"], ["a.py", "b.py"])])
+    (None, []), (0, []), ({}, []), ("", []), (["", "x"], ["x"]), ("a.py", ["a.py"]), (["a.py", "b.py"], ["a.py", "b.py"])])
 def test_codigo_is_a_list_without_empty_paths(valor, esperado):
     """df-kvtn: a "" path would prefix every file and own everything."""
     assert modelo.codigo({"metadata": {"codigo": valor}}) == esperado
+
+
+@pytest.mark.parametrize(("valor", "esperado"), [(None, []), (0, []), ("", [""]), (["", "x"], ["", "x"])])
+def test_codigo_keeps_empty_paths_when_asked(valor, esperado):
+    """df-kw3t: rule 1 of componentes.py has to see an empty path to refuse it."""
+    assert modelo.codigo({"metadata": {"codigo": valor}}, vazios=True) == esperado

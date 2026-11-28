@@ -235,14 +235,14 @@ def _normal(caminho: str) -> str | None:
 
 
 def _itens(modelo_: dict):
-    """(label, codigo) of every element, arrow and deployment item."""
+    """(label, codigo) of every element, arrow and deployment item, empty entries kept (rule 1)."""
     implantacao = modelo_.get("deployment") or {}
     for chave in ("elements", "relations"):
         for item in modelo_.get(chave) or []:
-            yield item["id"], modelo.codigo(item)
+            yield item["id"], modelo.codigo(item, vazios=True)
     for chave in ("nodes", "instances", "relations"):
         for item in implantacao.get(chave) or []:
-            yield item["id"], modelo.codigo(item)
+            yield item["id"], modelo.codigo(item, vazios=True)
 
 
 def checar_caminhos(modelo_: dict, repo: Repo) -> list[str]:

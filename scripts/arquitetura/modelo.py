@@ -96,11 +96,13 @@ def e_hoje(id_) -> bool:
     return sistema(id_).endswith(HOJE)
 
 
-def codigo(item: dict | None, chave: str = "codigo") -> list:
+def codigo(item: dict | None, chave: str = "codigo", vazios: bool = False) -> list:
     """The values under metadata `chave` as a list (the export writes a list of one as a string),
-    without empty entries: an empty path would be a prefix of every file."""
-    valor = ((item or {}).get("metadata") or {}).get(chave) or []
-    return [v for v in ([valor] if isinstance(valor, str) else valor) if v]
+    without empty entries unless `vazios`: an empty path would be a prefix of every file, so only
+    the normal-form rule wants to see one."""
+    valor = ((item or {}).get("metadata") or {}).get(chave)
+    valores = [valor] if isinstance(valor, str) else valor or []
+    return [v for v in valores if vazios or v]
 
 
 def load(path: Path | str | None = None) -> dict:

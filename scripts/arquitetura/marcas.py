@@ -156,7 +156,7 @@ def _twin_problem(r: dict, hoje: dict[str, str], today: dict[tuple, dict]) -> li
     if match is None:
         return [f"{r.get('id')}: seta sem marca sem par no hoje ({twin[0]} -> {twin[1]} com o mesmo "
                 "título); ponha a marca da mudança ou copie o título e o codigo da seta de hoje"]
-    if (match.get("metadata") or {}).get("codigo") != (r.get("metadata") or {}).get("codigo"):
+    if modelo.codigo(match) != modelo.codigo(r):
         return [f"{r.get('id')}: seta sem marca com codigo diferente do da seta de hoje {match.get('id')}; "
                 "ponha a marca da mudança ou copie o codigo de hoje"]
     return []
@@ -187,7 +187,7 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
 def _novo_problems(e: dict, twin: dict | None) -> list[str]:
     """A #novo component does not exist yet: no codigo and no today twin (README, component rules)."""
     found = []
-    if (e.get("metadata") or {}).get("codigo"):
+    if modelo.codigo(e):
         found.append(f"{e.get('id')}: componente #novo com codigo; o que ainda não existe não tem código, "
                      "tire o codigo")
     if twin is not None:
