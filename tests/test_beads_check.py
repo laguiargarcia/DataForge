@@ -1233,3 +1233,7 @@ def test_help_is_read_by_its_value(command):
 def test_bd_called_by_path_is_checked(program):
     assert kinds(check.read_line(f"{program} close df-a --reason r")) == [("close", "df-a")]
     assert refusals(f"cd x && {program} batch")
+
+
+def test_bd_by_a_quoted_path_is_checked():
+    assert refusals('"$HOME/.local/bin/bd" batch')

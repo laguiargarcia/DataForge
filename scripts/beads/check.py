@@ -7,7 +7,8 @@ claim (`bd update --claim` or `--status in_progress`), a close (`bd close`, `don
 closed`, `bd epic close-eligible` and `bd duplicates --auto-merge` (both pass with `--dry-run`, read
 by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops come from stdin or a
 file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
-Known limit: `bd sql` and `bd import` write to the database directly and are not read. The rules:
+Known limits: `bd sql` and `bd import` write to the database directly and are not read, nor is bd
+called by a computed command (`$(which bd) close ...`, a variable). The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -97,7 +98,7 @@ BD_TIMEOUT = 20
 GIT_TIMEOUT = 10
 MODEL_ON_MAIN = "origin/main:arquitetura/modelo.json"
 
-BD_WORD = re.compile(r"(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|\s)")  # also by path: ./bd, ~/.local/bin/bd
+BD_WORD = re.compile(r"""(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|[\s"')])""")  # also by path: ./bd, ~/.local/bin/bd
 BEAD_ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:\.\d+)*$")
 NOTE_MARK = re.compile(r"\b(n[ãa]o\s+conferi|conferi|assumi)\s*:", re.IGNORECASE)
 NOTE_NAMES = {"conferi": "Conferi:", "nao conferi": "Não conferi:", "assumi": "Assumi:"}

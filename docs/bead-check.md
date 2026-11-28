@@ -129,7 +129,8 @@ claim the script cannot read (unbalanced quotes). `--dry-run`, `--help` and `-h`
 value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by path (`./bd`,
 `~/.local/bin/bd`) gets the same checks.
 
-**Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook.
+**Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook,
+nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`).
 
 **Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update <id>
 --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
