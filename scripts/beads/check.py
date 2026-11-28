@@ -119,6 +119,9 @@ PROD_CHECK = ("powershell.exe -NoProfile -Command \"(Invoke-WebRequest -UseBasic
               "'http://127.0.0.1:8000/api/workspaces/<ws>/tables/<tabela>').StatusCode\"")
 LABEL_FLAGS = ("--add-label", "--set-labels")
 SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier in the line can fill
+# closes whose reason bd writes itself: the flag naming the other bead, and the reason read here, a
+# no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
+IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
 
 
@@ -223,7 +226,8 @@ class LineState:
         if any(v.strip().lower() == "closed" for v in call.values("--status")):
             self.refuse("`bd update --status closed` fecha sem conferência. Feche com "
                         "`bd close <id> --reason \"...\"`.")
-        if call.has("--claim") and not self.unresolved(beads, "bd update --claim"):
+        claims = call.has("--claim") or any(v.strip().lower() == "in_progress" for v in call.values("--status"))
+        if claims and not self.unresolved(beads, "bd update --claim"):
             for bead in beads:
                 self.step("claim", bead)
 
@@ -242,7 +246,9 @@ class LineState:
         self.steps.append(Step("create", labels=labels, title=title, issue_type=types[-1].strip() if types else "",
                                batch=any(call.has(f) for f in BATCH_FLAGS)))
 
-    def close(self, call: BdCall) -> None:
+    def close(self, call: BdCall, implied: str = "") -> None:
+        if call.has("--help") or call.has("-h"):
+            return  # bd only prints the help
         if not call.positionals:
             self.refuse("`bd close` sem id fecha o último bead tocado. Diga qual: `bd close <id> ...`.")
             return
@@ -252,7 +258,7 @@ class LineState:
             return
         if self.unresolved(call.positionals, "bd close"):
             return
-        reason = "\n".join(call.values("--reason"))
+        reason = implied or "\n".join(call.values("--reason"))
         for bead in call.positionals:
             self.step("close", bead, reason=reason)
 
@@ -265,6 +271,17 @@ class LineState:
             self.create(call)
         elif call.sub in {"close", "done"}:
             self.close(call)
+        elif call.sub == "todo" and call.positionals[:1] == ["done"]:
+            call.positionals = call.positionals[1:]
+            self.close(call)
+        elif call.sub in IMPLIED_REASONS:
+            flag, prefix = IMPLIED_REASONS[call.sub]
+            other = (call.values(flag) or [""])[-1]
+            call.positionals = call.positionals[:1]  # bd takes one id; the reason is bd's own
+            self.close(call, implied=f"{prefix} {other}")
+        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.has("--dry-run"):
+            self.refuse("`bd epic close-eligible` fecha vários épicos sem conferência. Feche cada um com "
+                        "`bd close <id> --reason \"...\"`.")
 
 
 def read_line(command: str) -> list[Step]:
@@ -275,7 +292,7 @@ def read_line(command: str) -> list[Step]:
     try:
         commands = split_commands(command)
     except ValueError:
-        if re.search(r"\bbd\s+(close|done|update)\b", command):
+        if re.search(r"\bbd\s+(close|done|update|todo|duplicate|supersede|epic)\b", command):
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
