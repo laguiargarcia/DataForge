@@ -72,8 +72,7 @@ PREFIXO = f"{MARCA}: "
 RAIZ_LINK = "../"  # the .c4 files are in arquitetura/: a relative link starts one folder up
 LEGIVEIS = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
 TESTE_PY = re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+(test_\w+)[ \t]*\(", re.MULTILINE)
-# The decorator lines right above a test (rule 5a): a skip mark among them means it never runs.
-DECORADO_PY = re.compile(r"((?:^[ \t]*@[^\n]*\n)+)[ \t]*(?:async[ \t]+)?def[ \t]+(test_\w+)[ \t]*\(", re.MULTILINE)
+# A skip mark on a decorator line right above a test (rule 5a) means it never runs.
 SKIP_PY = re.compile(r"@[ \t]*pytest\.mark\.skip(?:if)?\b")
 PULA_TS = ("skip", "fixme")
 # A JS/TS string: each character is one escape or one plain character, so the branches never overlap
@@ -108,8 +107,22 @@ def declarados(texto: str, sufixo: str) -> set[str]:
 def pulados(texto: str, sufixo: str) -> set[str]:
     """The test names a file of that suffix declares but never runs (rule 5a of the module docstring)."""
     if sufixo == ".py":
-        return {nome for decoradores, nome in DECORADO_PY.findall(texto) if SKIP_PY.search(decoradores)}
+        return _pulados_py(texto)
     return {_sem_escape(m["nome"][1:-1]) for m in TOKENS_TS.finditer(texto) if m["nome"] and m["modo"] in PULA_TS}
+
+
+def _pulados_py(texto: str) -> set[str]:
+    """Line by line: the decorator lines in a row right above a `def test_`, and whether one skips."""
+    nomes, pula = set(), False
+    for linha in texto.splitlines():
+        if linha.lstrip().startswith("@"):
+            pula = pula or bool(SKIP_PY.search(linha))
+            continue
+        teste = TESTE_PY.match(linha)
+        if teste and pula:
+            nomes.add(teste[1])
+        pula = False
+    return nomes
 
 
 def _caminho(url: str) -> str | None:
