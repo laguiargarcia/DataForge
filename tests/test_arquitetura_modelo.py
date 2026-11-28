@@ -630,3 +630,10 @@ def test_the_readme_lists_every_step_of_the_ci_job_and_commands_md_only_points_t
     assert "likec4@" not in section
     assert "scripts/arquitetura/" not in section
     assert "/tmp/" not in section
+
+
+@pytest.mark.parametrize(("valor", "esperado"), [
+    (None, []), ("", []), (["", "x"], ["x"]), ("a.py", ["a.py"]), (["a.py", "b.py"], ["a.py", "b.py"])])
+def test_codigo_is_a_list_without_empty_paths(valor, esperado):
+    """df-kvtn: a "" path would prefix every file and own everything."""
+    assert modelo.codigo({"metadata": {"codigo": valor}}) == esperado

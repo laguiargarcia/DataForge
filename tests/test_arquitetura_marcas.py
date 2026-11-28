@@ -287,10 +287,12 @@ def componente(fqn, codigo=None, leaf=None):
 
 
 ESPELHO = model(
-    [componente("casaHoje.dfHoje.apiHoje", ["api.py"]), componente("casaHoje.dfHoje.motorHoje", ["m.py"]),
+    [componente("casaHoje.dfHoje.apiHoje", "dataforge/api"), componente("casaHoje.dfHoje.motorHoje", ["m.py"]),
      componente("casaHoje.ninhoHoje.servidorHoje"), element("casaHoje.dbDataforgeHoje"),
-     componente("casaAlvo.dfAlvo.apiAlvo", ["api.py"]), componente("casaAlvo.dfAlvo.motorAlvo", ["m.py"]),
-     componente("casaAlvo.dfAlvo.rotaTabelasAlvo", leaf="api"),
+     componente("casaAlvo.dfAlvo.apiAlvo", "dataforge/api"), componente("casaAlvo.dfAlvo.motorAlvo", ["m.py"]),
+     componente("casaAlvo.dfAlvo.rotaTabelasAlvo", ["dataforge/api/routers/tables.py"], leaf="api"),
+     componente("casaHoje.dfHoje.appsHoje", ["dataforge/apps.py"]),
+     componente("casaAlvo.dfAlvo.appsAlvo", ["dataforge/apps.py", "dataforge/api/routers/apps.py"]),
      componente("casaAlvo.servidorAlvo.nucleoAlvo", leaf="servidor"),
      componente("casaHoje.dfHoje.historicoHoje", ["h.py"]),
      componente("casaAlvo.dfAlvo.historicoRunsAlvo", ["h.py"], leaf="historico"),
@@ -366,14 +368,57 @@ def test_a_marked_target_component_may_change_its_text_but_not_its_codigo():
     assert marcas.problems(broken) == []
 
 
-def test_a_new_component_and_the_gemeos_recuts_stay_out_of_the_codigo_rule():
+def test_a_marked_recut_keeps_its_own_codigo():
+    broken = json.loads(json.dumps(ESPELHO))
+    _componente_alvo(broken, "casaAlvo.dfAlvo.rotaTabelasAlvo").update(
+        {"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["dataforge/api/routers/tables.py"]}})
+    assert marcas.problems(broken) == []
+
+
+APPS = ("casaAlvo.dfAlvo.appsAlvo: re-corte com codigo que não é o codigo do gêmeo de hoje casaHoje.dfHoje.appsHoje "
+        "mais os arquivos que saem de casaHoje.dfHoje.apiHoje (uma parte do codigo dele); confira RECORTES")
+TABELAS = ("casaAlvo.dfAlvo.rotaTabelasAlvo: re-corte com codigo que não é os arquivos que saem de "
+           "casaHoje.dfHoje.apiHoje (uma parte do codigo dele); confira RECORTES")
+
+
+@pytest.mark.parametrize(("fqn", "codigo", "problem"), [
+    ("casaAlvo.dfAlvo.appsAlvo", ["nao/existe.py"], APPS),
+    ("casaAlvo.dfAlvo.appsAlvo", ["dataforge/apps.py"], APPS),
+    ("casaAlvo.dfAlvo.appsAlvo", ["dataforge/api/routers/apps.py"], APPS),
+    ("casaAlvo.dfAlvo.appsAlvo", ["dataforge/apps.py", "dataforge/apis.py"], APPS),
+    ("casaAlvo.dfAlvo.rotaTabelasAlvo", ["dataforge/tables.py"], TABELAS),
+    ("casaAlvo.dfAlvo.rotaTabelasAlvo", None, TABELAS),
+])
+def test_a_recut_with_a_wrong_codigo_fails(fqn, codigo, problem):
+    """df-kvtn: a re-cut is its twin's codigo plus the moved files, each a part of the codigo they leave."""
+    broken = json.loads(json.dumps(ESPELHO))
+    _componente_alvo(broken, fqn)["metadata"] = {"codigo": codigo} if codigo else None
+    assert marcas.problems(broken) == [problem]
+
+
+def test_a_new_component_without_codigo_or_today_twin_passes():
+    broken = json.loads(json.dumps(ESPELHO))
+    broken["elements"].append({**componente("casaAlvo.dfAlvo.agendaAlvo"), "tags": ["novo"],
+                               "metadata": {"bead": "df-a.1"}})
+    assert marcas.problems(broken) == []
+
+
+def test_a_new_component_with_codigo_fails():
+    broken = json.loads(json.dumps(ESPELHO))
+    broken["elements"].append({**componente("casaAlvo.dfAlvo.agendaAlvo"), "tags": ["novo"],
+                               "metadata": {"bead": "df-a.1", "codigo": ["a.py"]}})
+    assert marcas.problems(broken) == [
+        "casaAlvo.dfAlvo.agendaAlvo: componente #novo com codigo; o que ainda não existe não tem código, "
+        "tire o codigo"]
+
+
+def test_a_new_component_with_a_today_twin_fails():
     broken = json.loads(json.dumps(ESPELHO))
     _componente_alvo(broken, "casaAlvo.dfAlvo.motorAlvo").update(
         {"tags": ["novo"], "metadata": {"bead": "df-a.1"}, "title": "x", "description": "y"})
-    _componente_alvo(broken, "casaAlvo.dfAlvo.rotaTabelasAlvo").update(
-        {"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["dataforge/api/routers/tables.py"]}})
-    assert [p for p in marcas.problems(broken) if p.startswith(("casaAlvo.dfAlvo.motorAlvo:",
-                                                               "casaAlvo.dfAlvo.rotaTabelasAlvo:"))] == []
+    assert [p for p in marcas.problems(broken) if p.startswith("casaAlvo.dfAlvo.motorAlvo:")] == [
+        "casaAlvo.dfAlvo.motorAlvo: componente #novo com gêmeo no hoje casaHoje.dfHoje.motorHoje; ele já existe, "
+        "ponha #muda ou tire a marca"]
 
 
 @pytest.mark.parametrize(("fqn", "twin"), [("casaAlvo.servidorAlvo.nucleoAlvo", "casaHoje.ninhoHoje.servidorHoje"),
