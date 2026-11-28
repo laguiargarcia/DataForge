@@ -718,3 +718,13 @@ def test_an_unknown_chamada_fails(tmp_path):
     relation = {**rel(A, B, None), "title": "t", "metadata": {"chamada": "grpc"}}
     assert run(tmp_path, two_components(), files, relations=[relation]) == (1, [
         f"error: arrow {A} -> {B} 't': chamada 'grpc' is not one of http, cli, processo, arquivo, carga"])
+
+
+def test_an_import_to_another_owner_does_not_cover_the_arrow(tmp_path):
+    """A imports C, not B: the arrow A -> B still needs a chamada (both ends must match)."""
+    c = f"{APP}.cHoje"
+    files = {"app/a/x.py": "import app.c.z\n", "app/b/y.py": "", "app/c/z.py": ""}
+    relations = [rel(A, c, ["app/a/x.py"]), {**rel(A, B), "title": "t"}]
+    assert run(tmp_path, two_components([el(c, ["app/c"])]), files, relations=relations) == (1, [
+        f"error: arrow {A} -> {B} 't': no import from the code of {A} to the code of {B}: "
+        "give it metadata chamada (http, cli, processo, arquivo, carga) or kind leitura"])

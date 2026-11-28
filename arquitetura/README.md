@@ -145,7 +145,7 @@ Convenções:
   e, quando os títulos diferem, o título.
 - Todo componente, e todo contêiner com código, tem `metadata { codigo [...] }`: caminhos a partir da
   raiz do repositório, arquivo ou pasta. A seta entre componentes leva `metadata { codigo [...] }`
-  com os arquivos onde a chamada está, sem linha; o arquivo:linha vai nas notas do bead.
+  com os arquivos onde a chamada está, sem linha; o arquivo:linha vai nas notas do bead. A seta sem import entre os donos leva também `chamada` (um ou mais de `http`, `cli`, `processo`, `arquivo`, `carga`; regra 10).
 - Arquivo de código: `.py .ts .tsx .js .jsx .mjs .cjs .sh .ps1`. Fora (sem dono, imports não lidos):
   pastas `dist`, `node_modules`, `tests`, `test`, `__tests__`, `e2e`; `test_*.py`, `*_test.py`,
   `conftest.py`, `*.test.*`, `*.spec.*`; `*.config.{ts,js,mjs,cjs}` (vite, playwright).
