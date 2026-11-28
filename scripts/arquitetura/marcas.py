@@ -16,8 +16,8 @@ Two halves, because CI has no bd (beads are local):
   end is a component) has no twin in today's model: the arrow between the today twins of its ends
   (last segment with Hoje for Alvo, or GEMEOS), with the same title and codigo (df-8x0m.23.47.20).
   And when a target component that is not #novo differs in codigo from its today twin (except the
-  re-cuts of RECORTES), or, unmarked, in title or description, and when an unmarked target
-  component has no today twin (df-35s5).
+  re-cuts of RECORTES), or, unmarked, in title or description, and when a target component
+  that is not #novo has no today twin (df-35s5).
 - `marcas.py --bd` (local, with bd): also fails when a marked bead is closed or does
   not exist. The close hook (scripts/beads/check.py) refuses `bd close` of a bead origin/main still
   marks, with `marked_beads`.
@@ -161,7 +161,7 @@ def _twin_problem(r: dict, hoje: dict[str, str], today: dict[tuple, dict]) -> li
 
 
 def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, str]) -> list[str]:
-    """What is wrong with one target component (README, component rules, df-35s5): an unmarked one
+    """What is wrong with one target component (README, component rules, df-35s5): one not #novo
     has a today twin; one with a twin and not #novo has its codigo, except a re-cut (RECORTES);
     unmarked, also its title and description."""
     tags = [t for t in e.get("tags") or () if t in TAGS]
@@ -169,8 +169,9 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
         return []
     twin = hoje_ids.get(_gemeo(e.get("id"), hoje) or "")
     if twin is None:
-        return [] if tags else [f"{e.get('id')}: componente sem marca sem gêmeo no hoje (o id com Hoje no "
-                                "lugar de Alvo, ou GEMEOS); ponha #novo"]
+        marca = f"#{tags[0]}" if tags else "sem marca"  # #muda and #sai say it exists today too
+        return [f"{e.get('id')}: componente {marca} sem gêmeo no hoje (o id com Hoje no lugar de Alvo, ou "
+                "GEMEOS); ponha #novo"]
     found = []
     leaf = str(e.get("id")).rsplit(".", 1)[-1]
     if leaf not in RECORTES and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):

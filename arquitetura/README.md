@@ -140,10 +140,11 @@ Convenções:
   `dataforge/api/routers/apps.py` para `appsAlvo`, que no hoje são do `apiHoje`. Os contêineres e o
   banco que o alvo renomeia têm o gêmeo de hoje pelo nome antigo: `historicoAlvo` é
   `dbDataforgeHoje`, `bancoAppAlvo`, `bancoNinhoHoje`, e `appCelularAlvo`, `telasNinhoHoje`. O
-  `marcas.py` confere (df-35s5): um componente do alvo que não é `#novo` e tem gêmeo no hoje tem
-  o mesmo `codigo` dele, salvo os dois re-cortes da API (`RECORTES`: `rotaTabelasAlvo` e
-  `appsAlvo`; os renomeados guardam o `codigo` de hoje); um componente sem marca sem gêmeo falha; sem marca, também o mesmo
-  título e a mesma descrição, porque sem marca quer dizer que roda em prod como está.
+  `marcas.py` confere (df-35s5): um componente do alvo que não é `#novo` tem gêmeo no hoje (sem
+  marca, `#muda` e `#sai` dizem que ele existe hoje) e o mesmo `codigo` dele, salvo os dois
+  re-cortes da API (`RECORTES`: `rotaTabelasAlvo` e `appsAlvo`; os renomeados guardam o `codigo`
+  de hoje); sem marca, também o mesmo título e a mesma descrição, porque sem marca quer dizer que
+  roda em prod como está.
 - Nas vistas do alvo, uma aresta que junta setas de marcas diferentes pegaria a cor da regra de tag
   de uma delas: a vista dá, depois das regras de tag, a cor da seta daquele nível (`with { color }`)
   e, quando os títulos diferem, o título.
