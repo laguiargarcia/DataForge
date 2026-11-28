@@ -102,10 +102,21 @@ def test_the_codigo_of_the_alvo_is_checked_too(tmp_path):
 
 
 @pytest.mark.parametrize(("path", "normal"), [("./app", "'app'"), ("app/", "'app'"), ("/app", "'app'"),
-                                              ("app//a.py", "'app/a.py'"), ("app/../app", "'app'"), ("..", "none")])
+                                              ("app//a.py", "'app/a.py'"), ("app/../app", "'app'"), ("..", "none"),
+                                              ("", "none")])
 def test_a_codigo_path_not_in_normal_form_fails(tmp_path, path, normal):
     assert run(tmp_path, [box(APP, [path])], {"app/a.py": ""}) == (
         1, [f"error: {APP}: codigo {path!r} is not a repo path in normal form (normal form: {normal})"])
+
+
+def test_an_empty_codigo_string_in_an_element_fails(tmp_path):
+    assert run(tmp_path, [box(APP, "")], {"app/a.py": ""}) == (
+        1, [f"error: {APP}: codigo '' is not a repo path in normal form (normal form: none)"])
+
+
+def test_an_empty_codigo_entry_in_an_arrow_fails(tmp_path):
+    assert run(tmp_path, [box(APP, ["app"])], {"app/a.py": ""}, relations=[rel(APP, "casaHoje.x", ["app/a.py", ""])]) == (
+        1, [f"error: {APP} -> casaHoje.x: codigo '' is not a repo path in normal form (normal form: none)"])
 
 
 # (5) one path, one owner

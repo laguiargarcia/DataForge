@@ -187,7 +187,7 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
 def _novo_problems(e: dict, twin: dict | None) -> list[str]:
     """A #novo component does not exist yet: no codigo and no today twin (README, component rules)."""
     found = []
-    if (e.get("metadata") or {}).get("codigo"):
+    if modelo.codigo(e):
         found.append(f"{e.get('id')}: componente #novo com codigo; o que ainda não existe não tem código, "
                      "tire o codigo")
     if twin is not None:
