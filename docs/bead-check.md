@@ -129,6 +129,16 @@ claim the script cannot read (unbalanced quotes). `--dry-run`, `--help` and `-h`
 value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by path (`./bd`,
 `~/.local/bin/bd`) gets the same checks.
 
+**Wrappers fail closed (df-x7cm):** a line with the word bd (bare, quoted, escaped or by path, in any
+position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`, `new`,
+`q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`, `epic`)
+that the parser does not read as a direct bd call is refused with "rode o bd direto, sem wrapper":
+`timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd close`,
+`sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its reason)
+counts as read. `"bd" close` and `\bd close` are read as direct calls and checked. Read-only verbs
+(`show`, `list`, `ready`, `search`, `memories`, `dep tree`) and a bd that is only a path or a word
+in prose pass, wrapped or not.
+
 **Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook,
 nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`).
 

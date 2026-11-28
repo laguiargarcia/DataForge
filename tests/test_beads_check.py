@@ -90,8 +90,49 @@ def create_gaps(command, monkeypatch, model=MODEL):
 
 def test_a_command_without_bd_has_nothing_to_check():
     assert check.read_line("git status && pytest -q") == []
-    assert check.read_line('echo "bd close df-x" > notes.txt') == []
     assert check.read_line("grep -rn bdclose .") == []
+
+
+WRAPPER = "Rode o bd direto"
+
+
+@pytest.mark.parametrize("command", [
+    'timeout 30 bd close df-x --reason "r"',
+    'nice -n 5 bd close df-x --reason "r"',
+    'sudo -u someone bd close df-x --reason "r"',
+    'time -p bd close df-x --reason "r"',
+    'sh -c "bd close df-x --reason r"',
+    "bash -lc 'bd update df-x --claim'",
+    "echo df-x | xargs bd close",
+    "timeout 30 bd batch",
+    'timeout 30 bd create "T" -l c4:transversal',
+    'timeout 30 bd --actor a close df-x --reason "r"',
+    'timeout 30 ./bd done df-x --reason "r"',
+    'echo "bd close df-x" > notes.txt',
+])
+def test_a_checked_verb_behind_a_wrapper_is_refused(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", ['"bd" close df-x --reason r', "'bd' close df-x --reason r",
+                                     "\\bd close df-x --reason r"])
+def test_a_quoted_or_escaped_bd_is_checked_as_a_direct_call(command):
+    assert kinds(check.read_line(command)) == [("close", "df-x")]
+
+
+def test_a_direct_close_keeps_its_checks_and_may_cite_bd_close_in_its_reason():
+    steps = check.read_line('bd close df-x --reason "Conferi: rodei bd close df-y antes"')
+    assert kinds(steps) == [("close", "df-x")]
+
+
+@pytest.mark.parametrize("command", [
+    "timeout 30 bd show df-x", "nice bd list --status open", "sh -c 'bd ready'",
+    "timeout 30 bd search close", "bd memories getfinance", "bd dep tree df-x",
+    "ls ~/.local/bin/bd", "cat scripts/beads/bd.md", 'echo "o bd fecha beads"',
+    "git commit -m 'hook do bd'",
+])
+def test_reads_paths_and_prose_without_a_checked_verb_pass(command):
+    assert refusals(command) == []
 
 
 @pytest.mark.parametrize("command", [

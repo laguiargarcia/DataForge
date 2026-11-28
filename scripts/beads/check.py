@@ -7,8 +7,14 @@ claim (`bd update --claim` or `--status in_progress`), a close (`bd close`, `don
 closed`, `bd epic close-eligible` and `bd duplicates --auto-merge` (both pass with `--dry-run`, read
 by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops come from stdin or a
 file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
-Known limits: `bd sql` and `bd import` write to the database directly and are not read, nor is bd
-called by a computed command (`$(which bd) close ...`, a variable). The rules:
+Fail-closed (df-x7cm): a line with the word bd (bare, quoted, escaped, by path, anywhere, even
+inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
+close, done, todo, duplicate, duplicates, supersede, batch, epic) that the parser does not read as a
+direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide the call. A hit inside the
+arguments of a direct bd call (a reason that cites `bd close`) counts as read. Read-only verbs and
+a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd import` write to
+the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
+...`, `$BD close ...`). The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -99,6 +105,12 @@ GIT_TIMEOUT = 10
 MODEL_ON_MAIN = "origin/main:arquitetura/modelo.json"
 
 BD_WORD = re.compile(r"""(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|[\s"')])""")  # also by path: ./bd, ~/.local/bin/bd
+# The word bd (bare, quoted, escaped, by path, anywhere: inside `sh -c "..."` too), global flags,
+# then a verb this script checks. Each hit must be a bd call the parser read (df-x7cm).
+CHECKED_VERBS = frozenset({"create", "new", "q", "update", "close", "done", "todo", "duplicate", "duplicates",
+                           "supersede", "batch", "epic"})
+CHECKED_MENTION = re.compile(r"""(?<![\w.-])[\\"']*(?:[^\s;&|(`"'\\]*/)?bd[\\"']*\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*?"""
+                             r"(?:" + "|".join(sorted(CHECKED_VERBS)) + r")(?![\w-])")
 BEAD_ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:\.\d+)*$")
 NOTE_MARK = re.compile(r"\b(n[ãa]o\s+conferi|conferi|assumi)\s*:", re.IGNORECASE)
 NOTE_NAMES = {"conferi": "Conferi:", "nao conferi": "Não conferi:", "assumi": "Assumi:"}
@@ -320,19 +332,39 @@ class LineState:
                         "`bd create \"Título\" -l c4:<caixa>,...`, `bd dep add ...`.")
 
 
+def mentions_bd(command: str) -> bool:
+    return bool(BD_WORD.search(command) or CHECKED_MENTION.search(command))
+
+
 def read_line(command: str) -> list[Step]:
     """The claims and closes a shell line will run, each with what the line set before it."""
-    if not BD_WORD.search(command):
+    if not mentions_bd(command):
         return []
     line = LineState()
     try:
         commands = split_commands(command)
     except ValueError:
-        if re.search(r"\bbd\s+(close|done|update|todo|duplicates?|supersede|epic|batch)\b", command):
+        if CHECKED_MENTION.search(command):
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
+    if len(CHECKED_MENTION.findall(command)) > read_mentions(commands):
+        line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
+                    "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
+                    "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
     return read_commands(commands, line)
+
+
+def read_mentions(commands: list[list[str]]) -> int:
+    """The `bd <verb>` hits the parser accounts for: each checked bd call it reads, and each hit
+    inside the arguments of a bd call it reads (a reason that cites `bd close`)."""
+    count = 0
+    for words in commands:
+        bare = strip_prefix(words)
+        call = parse_bd(bare)
+        if call is not None:
+            count += (call.sub in CHECKED_VERBS) + sum(len(CHECKED_MENTION.findall(w)) for w in bare[1:])
+    return count
 
 
 def read_commands(commands: list[list[str]], line: LineState | None = None) -> list[Step]:
@@ -778,7 +810,7 @@ def hook(event: dict, project: Path) -> dict | None:
     if event.get("tool_name") != "Bash":
         return None
     command = str((event.get("tool_input") or {}).get("command") or "")
-    if not BD_WORD.search(command):
+    if not mentions_bd(command):
         return None
     cwd = Path(event.get("cwd") or project)
     problems = check_line(command, Bd(cwd if cwd.is_dir() else project), project)
@@ -900,7 +932,7 @@ def claimed(event: dict) -> list[str]:
             isinstance(response, dict) and (response.get("interrupted") or response.get("error"))):
         return []
     command = str((event.get("tool_input") or {}).get("command") or "")
-    if not BD_WORD.search(command):
+    if not mentions_bd(command):
         return []
     return list(dict.fromkeys(s.bead for s in read_line(command) if s.kind == "claim"))
 
