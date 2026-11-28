@@ -78,7 +78,7 @@ model {
     edicaoHoje = banco 'edicao.db' {
       #servidoPelaProd
       link ../docs/architecture-v2/edits.md 'doc'
-      description 'Edições de finanças (data/ do workspace). Dois escritores em prod: ninho (correções) e backend Finanças (categorias, regras, correções, explicações); a semente carga_inicial_edicao rodou uma vez (só no finance_demo)'
+      description 'Edições de finanças (data/ do workspace). Dois escritores em prod: ninho (correções) e backend Finanças (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod'
       technology 'SQLite'
     }
     extratosHoje = banco 'Extratos em PDF' {
@@ -142,7 +142,7 @@ model {
   casaHoje.financasHoje -> casaHoje.pipelineHoje 'Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml'
 
   casaHoje.pipelineHoje -> casaHoje.lagoHoje 'Grava raw, cleansed e curated; o job backup copia o raw'
-  casaHoje.pipelineHoje -[leitura]-> casaHoje.edicaoHoje 'Lê categorias, regras, correções e explicações; o job backup copia'
+  casaHoje.pipelineHoje -> casaHoje.edicaoHoje 'Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras'
   casaHoje.pipelineHoje -[leitura]-> casaHoje.extratosHoje 'O job extrato relê; o job backup copia'
 
   casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos'
@@ -168,6 +168,12 @@ views {
     // A cópia do backup é leitura; junto das gravações, deixaria pontilhada a seta pipeline -> lago,
     // cujo título já diz que o job backup copia o raw (df-8x0m.23.47.12).
     exclude casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.lagoHoje
+    // As leituras do edicao.db (classify, conferência de saldo, backup) também: só a semente do finance_demo
+    // o grava, e o título da seta de contêiner diz as leituras (df-14lf).
+    exclude
+      casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje where kind is leitura,
+      casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje,
+      casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.edicaoHoje
     // As leituras dos arquivos e dos scripts do workspace também: o título de cada seta de contêiner já as
     // diz (df-8x0m.23.47.14, df-8x0m.23.47.18).
     exclude
