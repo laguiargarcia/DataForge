@@ -15,6 +15,8 @@ Two halves, because CI has no bd (beads are local):
   deployment ids, with no model suffix. And when an unmarked component arrow of the target (an
   end is a component) has no twin in today's model: the arrow between the today twins of its ends
   (last segment with Hoje for Alvo, or GEMEOS), with the same title and codigo (df-8x0m.23.47.20).
+  And when a target component that is not #novo differs in codigo from its today twin (except the
+  renames and re-cuts of GEMEOS), or, unmarked, in title or description (df-35s5).
 - `marcas.py --bd` (local, with bd): also fails when a marked bead is closed or does
   not exist. The close hook (scripts/beads/check.py) refuses `bd close` of a bead origin/main still
   marks, with `marked_beads`.
@@ -154,13 +156,37 @@ def _twin_problem(r: dict, hoje: dict[str, str], today: dict[tuple, dict]) -> li
     return []
 
 
+def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, str]) -> list[str]:
+    """What is wrong with one target component that has a today twin (README, component rules): not
+    #novo, the same codigo, except a GEMEOS entry (renamed or re-cut, with its own codigo); unmarked,
+    also the same title and description (df-35s5)."""
+    tags = [t for t in e.get("tags") or () if t in TAGS]
+    twin = hoje_ids.get(_gemeo(e.get("id"), hoje) or "")
+    if twin is None or "novo" in tags:
+        return []
+    found = []
+    leaf = str(e.get("id")).rsplit(".", 1)[-1]
+    if leaf not in GEMEOS and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):
+        found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
+                     "copie o codigo de hoje (o re-corte é uma exceção de GEMEOS)")
+    if not tags:
+        for field, name in (("title", "o título"), ("description", "a descrição")):
+            if e.get(field) != twin.get(field):
+                found.append(f"{e.get('id')}: componente sem marca com {name.split(" ", 1)[1]} diferente do gêmeo de hoje "
+                             f"{twin.get('id')}; ponha a marca da mudança ou copie {name} de hoje")
+    return found
+
+
 def _twin_problems(model: dict) -> list[str]:
     """An unmarked component arrow of the target (an end is a component) is today's arrow as it is
     (README, "Marcas do alvo"): today has the arrow between the twins of its ends, with the same title
     and codigo (df-8x0m.23.47.20). Container arrows stay out: today keeps a container arrow only as
     the summary of several component arrows (README rule 5), the target keeps its own as the plan."""
     componentes, hoje, today = _twin_index(model)
-    return [p for r in model.get("relations") or ()
+    elements = model.get("elements") or ()
+    hoje_ids = {e.get("id"): e for e in elements if modelo.e_hoje(e.get("id"))}
+    return [p for e in elements if e.get("kind") == modelo.COMPONENTE and not modelo.e_hoje(e.get("id"))
+            for p in _element_twin_problem(e, hoje_ids, hoje)] + [p for r in model.get("relations") or ()
             if not modelo.e_hoje(r.get("source")) and not any(t in TAGS for t in r.get("tags") or ())
             and {r.get("source"), r.get("target")} & componentes
             for p in _twin_problem(r, hoje, today)]
