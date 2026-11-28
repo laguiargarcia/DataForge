@@ -139,15 +139,23 @@ counts as read, and so does one in a text that never runs: the message of `git c
 (`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are skipped), `git tag -m`, the
 `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and `gh pr merge`, the
 `--grep` of `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`, `printf`, `sh -c`,
-`xargs` and wrappers stay refused. No hit gets credit from the first `$(` or backtick outside
-single quotes to the end of the line (it runs, even inside a commit message, and where it ends is
-not parsed): `$(bd create ...)` and everything after a substitution are refused, a single-quoted
-citation of one passes; a grep or rg with `--pre` gets no pattern credit, and a flag's value
+`xargs` and wrappers stay refused. No hit gets credit from the first `$(`, backtick, process
+substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end of the line
+(it runs, even inside a commit message, and where it ends is not parsed): `$(bd create ...)` and
+everything after a substitution are refused, a single-quoted citation of one passes; a grep or rg with `--pre` gets no pattern credit, and a flag's value
 (`-A 3`, `-g glob`) is not taken for the pattern. Quotes and backslashes are dropped before
-counting, on the line and in the words alike, so `b""d close` and `'b''d close'` count as `bd close`. `"bd" close` and
-`\bd close` are read as direct calls and checked. Read-only verbs (`show`, `list`, `ready`,
-`search`, `memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or
-not.
+counting, on the line and in the words alike, so `b""d close` and `'b''d close'` count as
+`bd close`. `"bd" close` and `\bd close` are read as direct calls and checked. The count is per
+simple command (df-g1ko): in each, the hits of its own words joined must not pass its credit, and a
+direct call's credit never passes the hits of its own text with quotes, backslashes and
+redirections (`2>/dev/null`, `2>&1`, `>x`, `<x`) dropped. So a direct call the pattern misses
+(a global flag's value with a space, `bd --actor "a b" update ...`) lends no credit to a wrapped
+`timeout 3 bd close ...` in the same line. The line is counted twice, raw (the whole line, comments too) and on the
+lexer's tokens (redirections dropped), and both must hold. A redirection between bd and its verb
+(`bd 2>/dev/null close`) is refused: put it after the command. A line with `$'...'` (ANSI-C
+quotes) and a checked verb is refused, and so is a checked verb in a comment (`bd show x #
+bd close`): a heredoc body can make a comment out of a line that runs. Read-only verbs (`show`, `list`, `ready`, `search`,
+`memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or not.
 
 **Known limits:** `bd sql` and `bd import` write to the database directly and are not read by the
 hook, nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`), a computed

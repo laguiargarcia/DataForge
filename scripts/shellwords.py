@@ -16,26 +16,80 @@ PREFIX_WORDS = frozenset({"env", "command", "exec", "nohup", "time", "nice", "su
                           "else", "{", "!"})
 
 
-def split_commands(command: str) -> list[list[str]]:
-    """Simple commands of a shell line, as word lists. Operators and newlines split them;
-    redirections are dropped. Raises ValueError on a line shlex cannot read.
+REDIRECT = "\0redirect"  # a NUL never reaches a word of a real command line
+
+
+def drop_comments(command: str) -> str:
+    """The line without its comments: a `#` outside quotes at the start of a word, up to the end of
+    its line. An escaped character (`\\ `, `\\#`) belongs to the word, so `a\\ #b` is one word."""
+    out, single, double, boundary, i = [], False, False, True, 0
+    while i < len(command):
+        c = command[i]
+        if single:
+            single = c != "'"
+        elif c == "\\":
+            out.append(command[i:i + 2])
+            i += 2
+            boundary = False
+            continue
+        elif c == "'" and not double:
+            single = True
+        elif c == '"':
+            double = not double
+        elif c == "#" and not double and boundary:
+            end = command.find("\n", i)
+            if end < 0:
+                break
+            i = end
+            continue
+        boundary = not single and not double and c in " \t" + OPERATOR_CHARS
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _is_operator(tok: str) -> bool:
+    return bool(tok) and set(tok) <= set(OPERATOR_CHARS)
+
+
+def line_tokens(command: str, redirects: bool = False) -> list[str]:
+    """The tokens of a shell line, words and operators, without its comments and without its
+    redirections and their targets (`2>/dev/null`, `>| f`, `<> f`, `>&2`). Raises ValueError on a
+    line shlex cannot read. split_commands reads its words from here, and the bead check counts the
+    line on these tokens, so the two views of a line cannot disagree. With `redirects`, each
+    redirection leaves a REDIRECT token where it was. A carriage return is part of a word, as in
+    bash.
 
     Only a token made of operator characters is an operator: a quoted `"a -> b"` stays a word.
     shlex cannot tell a quoted argument made only of operators (`';'`) from the operator itself;
-    such an argument splits the command, which only makes a hook look at more commands."""
-    lex = shlex.shlex(command.replace("\\\n", " "), posix=True, punctuation_chars=OPERATOR_CHARS)
-    lex.whitespace = " \t\r"
+    such an argument splits the command, which only makes a hook look at more commands. As in bash,
+    only a `#` that starts a word starts a comment: `a#b` and `$#` are words."""
+    text = drop_comments(command.replace("\\\n", " "))
+    lex = shlex.shlex(text, posix=True, punctuation_chars=OPERATOR_CHARS)
+    lex.commenters = ""  # noqa: unused-attribute -- shlex reads it; comments are dropped above
+    lex.whitespace = " \t"
     lex.whitespace_split = True
-    out, cur, skip = [], [], False
+    out, skip = [], False
     for tok in lex:
-        operator = bool(tok) and set(tok) <= set(OPERATOR_CHARS)
         if skip:
             skip = False
-        elif operator and ("<" in tok or ">" in tok):
-            if cur and cur[-1].isdigit():
-                cur.pop()  # the fd of `2>&1`, split off by shlex
+        elif _is_operator(tok) and ("<" in tok or ">" in tok):
+            if out and out[-1].isdigit():
+                out.pop()  # the fd of `2>&1`, split off by shlex
+            if redirects:
+                out.append(REDIRECT)
             skip = True
-        elif operator:
+        else:
+            out.append(tok)
+    return out
+
+
+def split_commands(command: str) -> list[list[str]]:
+    """Simple commands of a shell line, as word lists (line_tokens split at its operators and
+    newlines). Raises ValueError on a line shlex cannot read."""
+    out, cur = [], []
+    for tok in line_tokens(command):
+        if _is_operator(tok):
             out.append(cur)
             cur = []
         else:
