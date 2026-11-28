@@ -765,6 +765,16 @@ def _resumo(relacao: dict, relacoes: list[dict], tipos: dict[str, str]) -> bool:
                and (r["source"], r["target"]) != (de, para) for r in relacoes)
 
 
+def _falta_codigo(relacao: dict, relacoes: list[dict], tipos: dict[str, str], pedidos: set,
+                  pede_codigo: bool) -> bool:
+    """Rule (11): the arrow has no codigo and nothing exempts it (rule (10) asks for it, or it is
+    neither a pair rule (3) asks for nor a container summary)."""
+    if codigo(relacao):
+        return False
+    par = (relacao["source"], relacao["target"])
+    return pede_codigo or not (par in pedidos or _resumo(relacao, relacoes, tipos))
+
+
 def checar_chamadas(resultado: Resultado, elementos: list[dict], relacoes: list[dict]) -> list[str]:
     """Rules (10) and (11): a hoje arrow between two code owners has an import from one to the
     other, or a chamada or kind leitura; a hoje arrow whose source owns code has metadata codigo,
@@ -788,8 +798,7 @@ def checar_chamadas(resultado: Resultado, elementos: list[dict], relacoes: list[
         chama = bool(chamadas) or relacao.get("kind") == LEITURA
         com_codigo = any(_sob(d, para) for d in donos)
         importa = any(_sob(a, de) and _sob(b, para) for a, b in pares)
-        isenta = (de, para) in pedidos or _resumo(relacao, relacoes, tipos)
-        if not codigo(relacao) and ((chama and com_codigo) or not isenta):
+        if _falta_codigo(relacao, relacoes, tipos, pedidos, chama and com_codigo):
             erros.append(f"{rotulo}: no metadata codigo: list the files where the call is")
             continue
         if chama or importa or not com_codigo:
