@@ -467,10 +467,11 @@ views {
       casaHoje.dataforgeHoje.apiHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
     include casaHoje.ninhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje with {
       title 'Lê no connections.yaml onde está o edicao.db e confere o workspace.yaml'
-    }    // O report lê o edicao.db (classify) e, só no finance_demo, a semente o grava: a leitura do classify
+    }
+    // O report lê o edicao.db (classify) e, só no finance_demo, a semente o grava: a leitura do classify
     // sai da vista e a aresta ganha um título que diz as duas (df-14lf).
     include casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje with {
-      title 'Lê categorias, regras e correções (classify); só no finance_demo, a semente grava categorias e regras'
+      title 'Lê categorias, regras e correções (classify); só no finance_demo, a semente cria as tabelas e grava categorias e regras'
     }
     exclude casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje where kind is leitura
   }
