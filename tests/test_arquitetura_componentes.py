@@ -669,3 +669,12 @@ def test_a_code_file_under_an_exempt_prefix_needs_no_owner(tmp_path):
     files = {"app/a/x.py": "", "app/b/y.py": "", "scripts/tool.py": "", "agenda/notas.md": ""}
     assert owned(tmp_path, files) == (0, [])
 
+
+
+def test_an_owner_in_the_alvo_only_does_not_count(tmp_path):
+    files = {"app/a/x.py": "", "app/b/y.py": "", "agenda/novo.py": AGENDA}
+    elements = [*two_components(), box("casaAlvo.agendaAlvo", ["agenda"]), el("casaAlvo.agendaAlvo.novoAlvo", ["agenda"])]
+    modelo = {"elements": elements, "relations": [], "deployment": {}}
+    codigo, linhas = componentes.rodar(modelo, tmp_path, write(tmp_path, files))
+    assert codigo == 1
+    assert "error: agenda/novo.py: a code file with no owner in the hoje: put it in the codigo of an element" in linhas
