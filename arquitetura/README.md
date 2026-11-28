@@ -145,7 +145,9 @@ Convenções:
   e, quando os títulos diferem, o título.
 - Todo componente, e todo contêiner com código, tem `metadata { codigo [...] }`: caminhos a partir da
   raiz do repositório, arquivo ou pasta. A seta entre componentes leva `metadata { codigo [...] }`
-  com os arquivos onde a chamada está, sem linha; o arquivo:linha vai nas notas do bead.
+  com os arquivos onde a chamada está, sem linha; o arquivo:linha vai nas notas do bead. A seta sem
+  import entre os donos leva também `chamada` (um ou mais de `http`, `cli`, `processo`, `arquivo`,
+  `carga`; regra 10).
 - Arquivo de código: `.py .ts .tsx .js .jsx .mjs .cjs .sh .ps1`. Fora (sem dono, imports não lidos):
   pastas `dist`, `node_modules`, `tests`, `test`, `__tests__`, `e2e`; `test_*.py`, `*_test.py`,
   `conftest.py`, `*.test.*`, `*.spec.*`; `*.config.{ts,js,mjs,cjs}` (vite, playwright).
@@ -182,6 +184,13 @@ da docstring dele:
 9. Todo arquivo de código versionado tem dono no hoje, salvo sob um prefixo de `EXEMPT` no script
    (hoje só `scripts/`, até o df-8x0m.23.44 desenhar o ferramental): uma pasta de produto nova fora
    do desenho falha no CI em vez de passar sem ser vista (df-hgo6).
+10. Uma seta do hoje cujas duas pontas têm código (cada uma é dona de arquivo ou ancestral de um
+   dono) tem import de um arquivo da origem (ou de um descendente) para um do destino (ou de um
+   descendente), ou diz como chama: `-[leitura]->`, ou `metadata { chamada ... }` com um ou mais de
+   `http` (pedido HTTP), `cli` (roda o comando `dataforge`), `processo` (lança outro processo
+   Python), `arquivo` (lê ou grava arquivos do destino) e `carga` (carrega o código do destino em
+   tempo de execução: `importlib`, `uvicorn "modulo:app"`). Sem isso uma seta sem código por trás
+   passava em todas as regras (df-cdk3). Uma `chamada` fora dessa lista é erro em qualquer seta.
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
 para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import delta_pool` roda
@@ -193,7 +202,7 @@ da base do import (com `app/b` no `sys.path`, `import y` é o `y` de topo). `exe
 só aquele arquivo.
 
 Hoje e alvo são dois desenhos no mesmo `modelo.json`: 2 a 5 valem por sistema (primeira parte do
-id), 6 vale nos dois, e 3, 4, 7, 8 e 9 só no hoje (sistema terminado em `Hoje`), porque o alvo desenha
+id), 6 vale nos dois, e 3, 4, 7, 8, 9 e 10 só no hoje (sistema terminado em `Hoje`), porque o alvo desenha
 código que ainda não existe. O script sai 1 com uma linha `error:` por problema (na regra 3, uma por
 linha e par de donos). Saem como `warning:`, sem falhar, a lista que o contestador confere à mão:
 importação dinâmica, subprocesso que pode rodar Python, o DataForge ou um shell, linha de

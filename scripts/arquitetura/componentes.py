@@ -18,7 +18,7 @@ the repo, a file or a folder. LikeC4 exports a list of one item as a string; bot
 The model holds two drawings, the hoje and the alvo. The system of an element is the first part of
 its id (casaHoje, casaAlvo, donoHoje); the hoje is every system whose name ends in "Hoje" (mother
 constraint 2 of df-8x0m.23.47). Rules (2) to (5) are per system, so the same path in a box of the
-hoje and in one of the alvo is no conflict. Rules (3), (4), (7), (8) and (9) run on the hoje only: the
+hoje and in one of the alvo is no conflict. Rules (3), (4), (7), (8), (9) and (10) run on the hoje only: the
 alvo draws code that does not exist yet.
 
 (1) Every codigo path, of any element, arrow or deployment item, in any system, is in normal form
@@ -52,6 +52,11 @@ alvo draws code that does not exist yet.
     rules (3), (4) and (6) cannot see it.
 (9) Every code file has an owner in the hoje, except under a prefix of EXEMPT: a new product
     folder outside the drawing fails instead of passing unseen (df-hgo6).
+(10) An arrow of the hoje whose two ends own code (each is an owner or an ancestor of one) has an
+    import from a file of the source (or of a descendant) to a file of the target (or of a
+    descendant), or says how else it calls: kind leitura, or `metadata { chamada ... }` with one or
+    more of CHAMADAS (df-cdk3). Without it an arrow with no code behind it passes every rule. A
+    chamada outside CHAMADAS is an error on any arrow.
 
 Code files: suffixes .py .ts .tsx .js .jsx .mjs .cjs .sh .ps1. Out of scope, so they need no owner,
 their imports are not read and an import of them is not checked: anything under a folder named
@@ -127,6 +132,11 @@ OUT_CONFIGS = (".config.ts", ".config.js", ".config.mjs", ".config.cjs")
 # Rule (9): prefixes whose code files may have no owner. scripts/ is the repo's tooling, not yet
 # drawn: df-8x0m.23.44 gives it boxes and then drops it from here.
 EXEMPT = ("scripts/",)
+# Rule (10): how an arrow with no import calls. http: a request; cli: runs the dataforge command;
+# processo: starts another Python process (a script, uvicorn); arquivo: reads or writes the
+# target's files; carga: loads the target's code at run time (importlib, uvicorn "module:app").
+CHAMADAS = ("http", "cli", "processo", "arquivo", "carga")
+LEITURA = "leitura"
 SUBPROCESS = frozenset({"run", "Popen", "call", "check_call", "check_output"})
 ASYNCIO = frozenset({"create_subprocess_exec", "create_subprocess_shell"})
 ALWAYS = frozenset({"system", "popen"})  # os.system and os.popen run a shell command line
@@ -195,8 +205,8 @@ def arquivos_do_repo(raiz: Path) -> list[str]:
     return sorted(f for f in saida.decode("utf-8").split("\0") if f and (raiz / f).is_file())
 
 
-def codigo(item: dict) -> list:
-    valor = (item.get("metadata") or {}).get("codigo")
+def codigo(item: dict, chave: str = "codigo") -> list:
+    valor = (item.get("metadata") or {}).get(chave)
     if valor is None:
         return []
     return [valor] if isinstance(valor, str) else list(valor)
@@ -733,6 +743,29 @@ def _posicao(linha: str) -> tuple[str, int]:
     return (achado[1], int(achado[2] or 0)) if achado else (linha, 0)
 
 
+def _sob(id_: str, pai: str) -> bool:
+    return id_ == pai or id_.startswith(pai + ".")
+
+
+def checar_chamadas(resultado: Resultado, relacoes: list[dict]) -> list[str]:
+    """Rule (10)."""
+    donos = set(resultado.donos.values())
+    pares = {(resultado.donos[arquivo], resultado.donos[alvo])
+             for arquivo, _, alvo, _ in resultado.imports if alvo in resultado.donos}
+    erros = []
+    for relacao in relacoes:
+        de, para, chamadas = relacao["source"], relacao["target"], codigo(relacao, "chamada")
+        rotulo = f"arrow {de} -> {para} {relacao.get('title')!r}"
+        erros += [f"{rotulo}: chamada {c!r} is not one of {', '.join(CHAMADAS)}" for c in chamadas if c not in CHAMADAS]
+        if (chamadas or relacao.get("kind") == LEITURA or not modelo.e_hoje(de)
+                or not all(any(_sob(d, ponta) for d in donos) for ponta in (de, para))
+                or any(_sob(a, de) and _sob(b, para) for a, b in pares)):
+            continue
+        erros.append(f"{rotulo}: no import from the code of {de} to the code of {para}: "
+                     f"give it metadata chamada ({', '.join(CHAMADAS)}) or kind {LEITURA}")
+    return erros
+
+
 def conferir(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXEMPT) -> Resultado:
     repo = Repo.de(raiz, arquivos)
     elementos = modelo_.get("elements") or []
@@ -741,7 +774,8 @@ def conferir(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXE
     por_arquivo = resultado.erros + checar_setas(resultado, elementos, modelo_.get("relations") or [])
     resultado.erros = (checar_caminhos(modelo_, repo) + checar_repetidos(elementos) + checar_dentro(elementos)
                        + checar_sem_codigo(elementos) + checar_sem_dono(resultado.donos, repo, isentos)
-                       + checar_componentes(resultado.donos, elementos) + sorted(por_arquivo, key=_posicao))
+                       + checar_componentes(resultado.donos, elementos)
+                       + checar_chamadas(resultado, modelo_.get("relations") or []) + sorted(por_arquivo, key=_posicao))
     resultado.avisos.sort(key=_posicao)
     return resultado
 

@@ -4561,7 +4561,12 @@
       "id": "casaHoje.dataforgeHoje -> casaHoje.financasHoje: Inicia e para o backend; repassa /apps/<ws>/financas/api com o token",
       "kind": null,
       "links": [],
-      "metadata": {},
+      "metadata": {
+        "chamada": [
+          "processo",
+          "http"
+        ]
+      },
       "source": "casaHoje.dataforgeHoje",
       "tags": [],
       "target": "casaHoje.financasHoje",
@@ -4573,7 +4578,12 @@
       "id": "casaHoje.dataforgeHoje -> casaHoje.pipelineHoje: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)",
       "kind": null,
       "links": [],
-      "metadata": {},
+      "metadata": {
+        "chamada": [
+          "arquivo",
+          "processo"
+        ]
+      },
       "source": "casaHoje.dataforgeHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje",
@@ -4747,6 +4757,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "dataforge/api/routers/apps.py"
       },
       "source": "casaHoje.dataforgeHoje.apiHoje",
@@ -4852,6 +4863,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/app_backends.py",
           "dataforge/app_backend_host.py"
@@ -4897,6 +4909,10 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": [
+          "carga",
+          "http"
+        ],
         "codigo": "dataforge/cli.py"
       },
       "source": "casaHoje.dataforgeHoje.cliHoje",
@@ -5079,6 +5095,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "dataforge/deploy/cli.py"
       },
       "source": "casaHoje.dataforgeHoje.deployHoje",
@@ -5128,6 +5145,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "arquivo",
         "codigo": [
           "dataforge/deploy/apply.py",
           "dataforge/deploy/rollback.py"
@@ -5145,6 +5163,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": [
           "dataforge/gui/main_window.py",
           "dataforge/gui/panels/jobs.py",
@@ -5291,6 +5310,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "dataforge/instance.py"
       },
       "source": "casaHoje.dataforgeHoje.instanciaHoje",
@@ -5305,6 +5325,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "cli",
         "codigo": "dataforge/instance.py"
       },
       "source": "casaHoje.dataforgeHoje.instanciaHoje",
@@ -5347,6 +5368,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "cli",
         "codigo": "dataforge/run_request.py"
       },
       "source": "casaHoje.dataforgeHoje.motorHoje",
@@ -5460,6 +5482,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "carga",
         "codigo": "dataforge/gui/daemon.py"
       },
       "source": "casaHoje.dataforgeHoje.segundoPlanoHoje",
@@ -5488,6 +5511,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "cli",
         "codigo": "dataforge/gui/background.py"
       },
       "source": "casaHoje.dataforgeHoje.segundoPlanoHoje",
@@ -5625,6 +5649,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/backup/job.yaml"
@@ -5642,6 +5667,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/finance_daily/job.yaml",
@@ -5662,6 +5688,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/finance_daily/job.yaml"
@@ -5679,6 +5706,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/finance_daily/job.yaml",
@@ -5697,6 +5725,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/finance_daily/job.yaml",
@@ -5716,6 +5745,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/finance_demo/job.yaml"
@@ -5733,6 +5763,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "workspaces/GetFinance/jobs/finance_daily/job.yaml",
@@ -5751,6 +5782,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": "dataforge/tasks/python_handler.py"
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -5817,6 +5849,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
       },
       "source": "casaHoje.financasHoje.rotasFinancasHoje",
@@ -5956,7 +5989,9 @@
       "id": "casaHoje.frontFinancasHoje -> casaHoje.dataforgeHoje: Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api",
       "kind": null,
       "links": [],
-      "metadata": {},
+      "metadata": {
+        "chamada": "http"
+      },
       "source": "casaHoje.frontFinancasHoje",
       "tags": [],
       "target": "casaHoje.dataforgeHoje",
@@ -5969,6 +6004,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "workspaces/GetFinance/apps/financas/dist/index.html"
       },
       "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
@@ -6039,6 +6075,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "workspaces/GetFinance/apps/financas/src/edicao.ts"
       },
       "source": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
@@ -6095,6 +6132,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": "workspaces/GetFinance/apps/financas/src/api.ts"
       },
       "source": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
@@ -6249,7 +6287,12 @@
       "id": "casaHoje.ninhoHoje -> casaHoje.pipelineHoje: Importa edicao e classificacao dos scripts (provisório, df-8x0m.23.14); lê o connections.yaml e confere o workspace.yaml",
       "kind": null,
       "links": [],
-      "metadata": {},
+      "metadata": {
+        "chamada": [
+          "carga",
+          "arquivo"
+        ]
+      },
       "source": "casaHoje.ninhoHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje",
@@ -6290,6 +6333,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "cli",
         "codigo": "ninho/financas/aplicar.py"
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",
@@ -6349,6 +6393,10 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": [
+          "carga",
+          "arquivo"
+        ],
         "codigo": [
           "ninho/financas/regras.py",
           "ninho/banco.py",
@@ -6631,6 +6679,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "cli",
         "codigo": [
           "workspaces/GetFinance/bin/run.sh",
           "workspaces/GetFinance/bin/run.ps1"
@@ -7046,6 +7095,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "processo",
         "codigo": [
           "workspaces/GetFinance/scripts/reprocess.py",
           "workspaces/GetFinance/scripts/functions/functions.py"
@@ -7118,7 +7168,9 @@
       "id": "casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje: Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale)",
       "kind": null,
       "links": [],
-      "metadata": {},
+      "metadata": {
+        "chamada": "http"
+      },
       "source": "casaHoje.telasNinhoHoje",
       "tags": [],
       "target": "casaHoje.ninhoHoje",
@@ -7131,6 +7183,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": [
           "ninho/telas/index.html",
           "ninho/telas/src/eu.ts",
@@ -7209,6 +7262,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/pedido.ts"
@@ -7226,6 +7280,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/pedido.ts"
@@ -7274,6 +7329,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": [
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/pedido.ts"
@@ -7309,6 +7365,7 @@
       "kind": null,
       "links": [],
       "metadata": {
+        "chamada": "http",
         "codigo": [
           "ninho/telas/src/lista/api.ts",
           "ninho/telas/src/pedido.ts"

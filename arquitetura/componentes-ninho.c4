@@ -114,11 +114,13 @@ model {
   // uma é o rótulo da vista de contêineres (README, Regras do desenho, 5).
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje 'Pede o job (run --detach) e acompanha (run-state --wait) pela CLI' {
     metadata {
+      chamada 'cli'
       codigo ['ninho/financas/aplicar.py']
     }
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje 'Carrega edicao (que importa classificacao) do scripts/report do workspace e abre o edicao.db e lê e grava as correções por ele (provisório, df-8x0m.23.14)' {
     metadata {
+      chamada ['carga', 'arquivo']
       codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/financas/edicoes.py']
     }
   }

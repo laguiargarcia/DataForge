@@ -147,6 +147,7 @@ model {
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje 'Lança o script de cada task python como processo, com o .env do job' {
     metadata {
+      chamada 'processo'
       codigo ['dataforge/tasks/python_handler.py']
     }
   }
@@ -175,11 +176,13 @@ model {
   }
   casaHoje.dataforgeHoje.deployHoje -> casaHoje.pipelineHoje 'Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)' {
     metadata {
+      chamada 'arquivo'
       codigo ['dataforge/deploy/apply.py', 'dataforge/deploy/rollback.py']
     }
   }
   casaHoje.dataforgeHoje.appsHoje -> casaHoje.financasHoje.rotasFinancasHoje 'Inicia e para o backend (processo uvicorn com token)' {
     metadata {
+      chamada 'processo'
       codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py']
     }
   }
@@ -190,6 +193,7 @@ model {
   }
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.financasHoje.rotasFinancasHoje 'Repassa /apps/<ws>/financas/api com o token' {
     metadata {
+      chamada 'http'
       codigo ['dataforge/api/routers/apps.py']
     }
   }
@@ -227,41 +231,49 @@ model {
   // Entre componentes do DataForge: HTTP e processos.
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje 'Os painéis, a presença e a janela do app chamam a API local' {
     metadata {
+      chamada 'http'
       codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/panels/deploy.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
     }
   }
   casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.apiHoje 'Sobe a API (serve); por HTTP pede o desligamento (stop) e avisa o fim de um scheduled-run' {
     metadata {
+      chamada ['carga', 'http']
       codigo ['dataforge/cli.py']
     }
   }
   casaHoje.dataforgeHoje.instanciaHoje -> casaHoje.dataforgeHoje.apiHoje 'Pergunta quem tem a porta (GET /health)' {
     metadata {
+      chamada 'http'
       codigo ['dataforge/instance.py']
     }
   }
   casaHoje.dataforgeHoje.instanciaHoje -> casaHoje.dataforgeHoje.cliHoje 'Inicia o segundo plano destacado (dataforge background)' {
     metadata {
+      chamada 'cli'
       codigo ['dataforge/instance.py']
     }
   }
   casaHoje.dataforgeHoje.motorHoje -> casaHoje.dataforgeHoje.cliHoje 'Lança o run pedido destacado (dataforge run-requested)' {
     metadata {
+      chamada 'cli'
       codigo ['dataforge/run_request.py']
     }
   }
   casaHoje.dataforgeHoje.segundoPlanoHoje -> casaHoje.dataforgeHoje.cliHoje 'Abre a janela admin destacada (dataforge gui)' {
     metadata {
+      chamada 'cli'
       codigo ['dataforge/gui/background.py']
     }
   }
   casaHoje.dataforgeHoje.segundoPlanoHoje -> casaHoje.dataforgeHoje.apiHoje 'Hospeda a API numa thread (uvicorn dataforge.api:app)' {
     metadata {
+      chamada 'carga'
       codigo ['dataforge/gui/daemon.py']
     }
   }
   casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.apiHoje 'Reconcilia os triggers do destino pela API (deploy na CLI)' {
     metadata {
+      chamada 'http'
       codigo ['dataforge/deploy/cli.py']
     }
   }

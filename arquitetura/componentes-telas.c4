@@ -108,26 +108,31 @@ model {
   // Chamadas HTTP ao servidor ninho (HTTPS pela Tailscale, com o cookie da sessão).
   casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje 'Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)' {
     metadata {
+      chamada 'http'
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje 'Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)' {
     metadata {
+      chamada 'http'
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.ninhoHoje.desejosHoje 'Lê, cria, edita e apaga desejos; anota e tira anotações; marca e desmarca presente (/api/desejos)' {
     metadata {
+      chamada 'http'
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Lê as pessoas da casa (/api/pessoas)' {
     metadata {
+      chamada 'http'
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Lê as transações do mês e as edições, corrige e desfaz, pede o aplicar e o acompanha (/api/financas)' {
     metadata {
+      chamada 'http'
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }

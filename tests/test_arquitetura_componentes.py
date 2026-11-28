@@ -223,7 +223,7 @@ def test_an_import_with_its_arrow_passes(tmp_path):
 
 def test_an_import_without_an_arrow_fails(tmp_path):
     files = {"app/a/x.py": "import app.b.y\n", "app/b/y.py": ""}
-    assert run(tmp_path, two_components(), files, relations=[rel(B, A)]) == (
+    assert run(tmp_path, two_components(), files, relations=[{**rel(B, A), "metadata": {"chamada": "http"}}]) == (
         1, [needs_arrow("app/a/x.py", 1, "app/b/y.py")])
 
 
@@ -676,3 +676,55 @@ def test_an_owner_in_the_alvo_only_does_not_count(tmp_path):
     modelo = {"elements": elements, "relations": [], "deployment": {}}
     assert componentes.rodar(modelo, tmp_path, write(tmp_path, files)) == (
         1, ["error: agenda/novo.py: a code file with no owner in the hoje: put it in the codigo of an element"])
+
+
+# (10) an arrow between owners of the hoje has an import or says how else it calls
+
+
+def test_an_arrow_without_import_and_without_chamada_fails(tmp_path):
+    """The break test of df-cdk3: a fake arrow compatHoje -> guiHoje with codigo but no import."""
+    compat, gui = f"{APP}.compatHoje", f"{APP}.guiHoje"
+    elements = [box(APP, ["app"]), el(compat, ["app/compat.py"]), el(gui, ["app/gui"])]
+    files = {"app/compat.py": "", "app/gui/x.py": ""}
+    relation = {**rel(compat, gui, ["app/compat.py"]), "title": "Seta falsa sem import"}
+    assert run(tmp_path, elements, files, relations=[relation]) == (1, [
+        f"error: arrow {compat} -> {gui} 'Seta falsa sem import': no import from the code of {compat} "
+        f"to the code of {gui}: give it metadata chamada (http, cli, processo, arquivo, carga) or kind leitura"])
+
+
+@pytest.mark.parametrize("extra", [{"metadata": {"chamada": "http"}}, {"metadata": {"chamada": ["cli", "arquivo"]}},
+                                   {"kind": "leitura"}])
+def test_an_arrow_with_a_chamada_or_kind_leitura_passes(tmp_path, extra):
+    files = {"app/a/x.py": "", "app/b/y.py": ""}
+    assert run(tmp_path, two_components(), files, relations=[{**rel(A, B), **extra}]) == (0, [])
+
+
+def test_an_import_of_a_descendant_covers_the_arrow_of_its_container(tmp_path):
+    lib = "casaHoje.libHoje"
+    files = {"app/a/x.py": "import lib.z\n", "app/b/y.py": "", "lib/z.py": ""}
+    relations = [rel(A, lib, ["app/a/x.py"]), rel(APP, lib)]
+    assert run(tmp_path, two_components([box(lib, ["lib"])]), files, relations=relations) == (0, [])
+
+
+def test_an_arrow_to_an_element_without_code_or_of_the_alvo_needs_no_chamada(tmp_path):
+    files = {"app/a/x.py": "", "app/b/y.py": ""}
+    relations = [rel(A, "casaHoje.bancoHoje"), rel("casaAlvo.xAlvo", "casaAlvo.yAlvo")]
+    elements = two_components([el("casaHoje.bancoHoje", kind="banco")])
+    assert run(tmp_path, elements, files, relations=relations) == (0, [])
+
+
+def test_an_unknown_chamada_fails(tmp_path):
+    files = {"app/a/x.py": "", "app/b/y.py": ""}
+    relation = {**rel(A, B, None), "title": "t", "metadata": {"chamada": "grpc"}}
+    assert run(tmp_path, two_components(), files, relations=[relation]) == (1, [
+        f"error: arrow {A} -> {B} 't': chamada 'grpc' is not one of http, cli, processo, arquivo, carga"])
+
+
+def test_an_import_to_another_owner_does_not_cover_the_arrow(tmp_path):
+    """A imports C, not B: the arrow A -> B still needs a chamada (both ends must match)."""
+    c = f"{APP}.cHoje"
+    files = {"app/a/x.py": "import app.c.z\n", "app/b/y.py": "", "app/c/z.py": ""}
+    relations = [rel(A, c, ["app/a/x.py"]), {**rel(A, B), "title": "t"}]
+    assert run(tmp_path, two_components([el(c, ["app/c"])]), files, relations=relations) == (1, [
+        f"error: arrow {A} -> {B} 't': no import from the code of {A} to the code of {B}: "
+        "give it metadata chamada (http, cli, processo, arquivo, carga) or kind leitura"])
