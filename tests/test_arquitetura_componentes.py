@@ -223,7 +223,7 @@ def test_an_import_with_its_arrow_passes(tmp_path):
 
 def test_an_import_without_an_arrow_fails(tmp_path):
     files = {"app/a/x.py": "import app.b.y\n", "app/b/y.py": ""}
-    assert run(tmp_path, two_components(), files, relations=[{**rel(B, A), "metadata": {"chamada": "http"}}]) == (
+    assert run(tmp_path, two_components(), files, relations=[{**rel(B, A), "metadata": {"chamada": "http", "codigo": ["app/b/y.py"]}}]) == (
         1, [needs_arrow("app/a/x.py", 1, "app/b/y.py")])
 
 
@@ -696,7 +696,20 @@ def test_an_arrow_without_import_and_without_chamada_fails(tmp_path):
                                    {"kind": "leitura"}])
 def test_an_arrow_with_a_chamada_or_kind_leitura_passes(tmp_path, extra):
     files = {"app/a/x.py": "", "app/b/y.py": ""}
-    assert run(tmp_path, two_components(), files, relations=[{**rel(A, B), **extra}]) == (0, [])
+    relation = rel(A, B, ["app/a/x.py"])
+    relation = {**relation, **extra, "metadata": {**relation["metadata"], **extra.get("metadata", {})}}
+    assert run(tmp_path, two_components(), files, relations=[relation]) == (0, [])
+
+
+@pytest.mark.parametrize("extra", [{"metadata": {"chamada": "http"}}, {"kind": "leitura"}])
+def test_an_arrow_with_a_chamada_or_kind_leitura_but_no_codigo_fails(tmp_path, extra):
+    """df-8ppz: the fake arrow compatHoje -> guiHoje with chamada http (or kind leitura) and no codigo."""
+    compat, gui = f"{APP}.compatHoje", f"{APP}.guiHoje"
+    elements = [box(APP, ["app"]), el(compat, ["app/compat.py"]), el(gui, ["app/gui"])]
+    files = {"app/compat.py": "", "app/gui/x.py": ""}
+    relation = {**rel(compat, gui), **extra, "title": "Seta falsa"}
+    assert run(tmp_path, elements, files, relations=[relation]) == (1, [
+        f"error: arrow {compat} -> {gui} 'Seta falsa': no metadata codigo: list the files where the call is"])
 
 
 def test_an_import_of_a_descendant_covers_the_arrow_of_its_container(tmp_path):
@@ -715,7 +728,7 @@ def test_an_arrow_to_an_element_without_code_or_of_the_alvo_needs_no_chamada(tmp
 
 def test_an_unknown_chamada_fails(tmp_path):
     files = {"app/a/x.py": "", "app/b/y.py": ""}
-    relation = {**rel(A, B, None), "title": "t", "metadata": {"chamada": "grpc"}}
+    relation = {**rel(A, B, None), "title": "t", "metadata": {"chamada": "grpc", "codigo": ["app/a/x.py"]}}
     assert run(tmp_path, two_components(), files, relations=[relation]) == (1, [
         f"error: arrow {A} -> {B} 't': chamada 'grpc' is not one of http, cli, processo, arquivo, carga"])
 

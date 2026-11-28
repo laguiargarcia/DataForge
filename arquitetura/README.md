@@ -190,7 +190,9 @@ da docstring dele:
    `http` (pedido HTTP), `cli` (roda o comando `dataforge`), `processo` (lança outro processo
    Python), `arquivo` (lê ou grava arquivos do destino) e `carga` (carrega o código do destino em
    tempo de execução: `importlib`, `uvicorn "modulo:app"`). Sem isso uma seta sem código por trás
-   passava em todas as regras (df-cdk3). Uma `chamada` fora dessa lista é erro em qualquer seta.
+   passava em todas as regras (df-cdk3). A seta com `chamada` ou `-[leitura]->` também tem
+   `metadata { codigo [...] }` com os arquivos onde a chamada está, conferidos no código: sem ele é
+   erro (df-8ppz). Uma `chamada` fora dessa lista é erro em qualquer seta.
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
 para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import delta_pool` roda
@@ -300,8 +302,18 @@ npx likec4@1.61.1 build arquitetura --output-single-file -o /tmp/likec4-out   # 
 
 `arquitetura/dist/` é ignorado pelo git, se preferir gerar a saída ali.
 
-O job `arquitetura` do CI (`.github/workflows/ci.yml`) roda o mesmo `validate`, e o check obrigatório
-`tests` depende dele: um `.c4` quebrado barra o merge.
+O job `arquitetura` do CI (`.github/workflows/ci.yml`) roda estes passos, nesta ordem, e o check
+obrigatório `tests` depende dele: um `.c4` quebrado barra o merge. Rode os mesmos antes do PR:
+
+```bash
+npx likec4@1.61.1 validate --max-warnings 0 arquitetura           # 1. sintaxe e semântica
+python3 scripts/arquitetura/modelo.py conferir                     # 2. modelo.json é o export dos .c4; arestas das vistas
+python3 scripts/arquitetura/marcas.py                              # 3. marcas do alvo
+python3 -S scripts/arquitetura/docs.py conferir                    # 4. doc de cada elemento
+python3 -S scripts/arquitetura/indice_docs.py conferir             # 5. docs/INDEX.md é o gerado
+uv run --no-project python scripts/arquitetura/componentes.py      # 6. componentes contra o código
+python3 scripts/arquitetura/fluxos.py                              # 7. fluxos e seus testes e2e
+```
 
 `modelo.json` é o modelo exportado, enxuto e ordenado, que os scripts em Python leem
 (`scripts/arquitetura/modelo.py`, cuja docstring dá a API e o formato). Mudou um `.c4`, rode
@@ -315,7 +327,7 @@ elementos, setas e vistas novos, removidos ou alterados (`scripts/arquitetura/di
 é editado a cada push e apagado quando o PR deixa de mudar o desenho. Para ver o mesmo texto antes do
 PR: `git show origin/main:arquitetura/modelo.json | python3 scripts/arquitetura/diff.py`.
 
-Ao trocar a versão do LikeC4, troque aqui, nos comandos de `docs/commands.md`, no `LIKEC4_VERSION`
-do job do CI e em `LIKEC4` de `modelo.py` (um teste confere os quatro).
+Ao trocar a versão do LikeC4, troque aqui, no `LIKEC4_VERSION` do job do CI e em `LIKEC4` de
+`modelo.py` (um teste confere os três).
 
 Repositório público: sem nomes reais de pessoas ("Dono da casa", "Outra pessoa da casa"), sem dados.

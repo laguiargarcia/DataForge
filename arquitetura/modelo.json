@@ -4565,6 +4565,11 @@
         "chamada": [
           "processo",
           "http"
+        ],
+        "codigo": [
+          "dataforge/app_backends.py",
+          "dataforge/app_backend_host.py",
+          "dataforge/api/routers/apps.py"
         ]
       },
       "source": "casaHoje.dataforgeHoje",
@@ -4582,6 +4587,12 @@
         "chamada": [
           "arquivo",
           "processo"
+        ],
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "dataforge/parser.py",
+          "dataforge/compat.py",
+          "dataforge/deploy/apply.py"
         ]
       },
       "source": "casaHoje.dataforgeHoje",
@@ -5990,7 +6001,12 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "chamada": "http"
+        "chamada": "http",
+        "codigo": [
+          "workspaces/GetFinance/apps/financas/dist/index.html",
+          "workspaces/GetFinance/apps/financas/src/api.ts",
+          "workspaces/GetFinance/apps/financas/src/edicao.ts"
+        ]
       },
       "source": "casaHoje.frontFinancasHoje",
       "tags": [],
@@ -6291,6 +6307,11 @@
         "chamada": [
           "carga",
           "arquivo"
+        ],
+        "codigo": [
+          "ninho/financas/regras.py",
+          "ninho/banco.py",
+          "ninho/servidor/app.py"
         ]
       },
       "source": "casaHoje.ninhoHoje",
@@ -7169,7 +7190,11 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "chamada": "http"
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/index.html",
+          "ninho/telas/src/pedido.ts"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje",
       "tags": [],

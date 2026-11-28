@@ -114,22 +114,26 @@ model {
   casaHoje.frontFinancasHoje -> casaHoje.dataforgeHoje 'Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api' {
     metadata {
       chamada 'http'
+      codigo ['workspaces/GetFinance/apps/financas/dist/index.html', 'workspaces/GetFinance/apps/financas/src/api.ts', 'workspaces/GetFinance/apps/financas/src/edicao.ts']
     }
   }
   casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale)' {
     metadata {
       chamada 'http'
+      codigo ['ninho/telas/index.html', 'ninho/telas/src/pedido.ts']
     }
   }
 
   casaHoje.dataforgeHoje -> casaHoje.financasHoje 'Inicia e para o backend; repassa /apps/<ws>/financas/api com o token' {
     metadata {
       chamada ['processo', 'http']
+      codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/api/routers/apps.py']
     }
   }
   casaHoje.dataforgeHoje -> casaHoje.pipelineHoje 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)' {
     metadata {
       chamada ['arquivo', 'processo']
+      codigo ['dataforge/tasks/python_handler.py', 'dataforge/parser.py', 'dataforge/compat.py', 'dataforge/deploy/apply.py']
     }
   }
   casaHoje.dataforgeHoje -> casaHoje.dbDataforgeHoje 'Lê e escreve o histórico de execuções'
@@ -145,6 +149,7 @@ model {
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa edicao e classificacao dos scripts (provisório, df-8x0m.23.14); lê o connections.yaml e confere o workspace.yaml' {
     metadata {
       chamada ['carga', 'arquivo']
+      codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/servidor/app.py']
     }
   }
 }

@@ -241,10 +241,10 @@ def test_the_committed_model_loads_by_default():
     assert all(r["target"] in ids for r in m["relations"])
 
 
-def test_the_readme_docs_commands_the_ci_job_and_modelo_use_the_same_likec4():
+def test_the_readme_the_ci_job_and_modelo_use_the_same_likec4():
     """ci.yml sets the version once, in the job's LIKEC4_VERSION; modelo.py pins it as a constant;
-    every command of arquitetura/README.md and docs/commands.md runs it, and their validate takes
-    the arguments the CI step runs."""
+    every command of arquitetura/README.md runs it, and its validate takes the arguments the CI
+    step runs. docs/commands.md only points to the README (df-8ppz)."""
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     job = yamlio.load(ci)["jobs"]["arquitetura"]
     assert job["env"]["LIKEC4_VERSION"] == modelo.LIKEC4
@@ -253,16 +253,15 @@ def test_the_readme_docs_commands_the_ci_job_and_modelo_use_the_same_likec4():
     (step,) = [s for s in job["steps"] if s.get("name") == "Validate the model"]
     (ci_args,) = re.findall(r'likec4@\$LIKEC4_VERSION"?\s+(.*?)\s+2>&1', step["run"])
     assert ci_args.split()[0] == "validate"
-    for doc in (ROOT / "arquitetura" / "README.md", ROOT / "docs" / "commands.md"):
-        text = doc.read_text(encoding="utf-8")
-        pins = re.findall(r"likec4@\S*", text, re.IGNORECASE)
-        assert pins, doc
-        assert set(pins) == {f"likec4@{modelo.LIKEC4}"}, doc
-        validates = re.findall(r"likec4(@\S+)?\s+(validate[^\n#]*)", text, re.IGNORECASE)
-        assert validates, doc
-        for pin, args in validates:
-            assert pin == f"@{modelo.LIKEC4}", (doc, pin, args)
-            assert args.split() == ci_args.split(), (doc, args)
+    text = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")
+    pins = re.findall(r"likec4@\S*", text, re.IGNORECASE)
+    assert pins
+    assert set(pins) == {f"likec4@{modelo.LIKEC4}"}
+    validates = re.findall(r"likec4(@\S+)?\s+(validate[^\n#]*)", text, re.IGNORECASE)
+    assert validates
+    for pin, args in validates:
+        assert pin == f"@{modelo.LIKEC4}", (pin, args)
+        assert args.split() == ci_args.split(), args
 
 
 def test_two_arrows_with_the_same_title_stop_gerar():
@@ -612,3 +611,22 @@ def test_rule_5_takes_the_deepest_node_of_each_end():
     assert modelo.regra5(raw) == [
         "view hoje-conteineres: p -> s has a direct arrow over one component arrow ('abre'): remove the direct "
         "arrow, the view shows that one's title (README rule 5)"]
+
+
+def test_the_readme_lists_every_step_of_the_ci_job_and_commands_md_only_points_to_it():
+    """df-8ppz: one place lists the job's steps; docs/commands.md repeats none of them."""
+    job = yamlio.load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]["arquitetura"]
+    scripts = [re.search(r"scripts/arquitetura/\S+\.py( conferir)?", s["run"]) for s in job["steps"] if "run" in s]
+    scripts = [m.group(0) for m in scripts if m]
+    assert len(scripts) == 6
+    readme = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")
+    steps = readme.split("Rode os mesmos antes do PR", 1)[1].split("```", 2)[1]
+    posicoes = [steps.find(s) for s in scripts]
+    assert -1 not in posicoes, scripts
+    assert posicoes == sorted(posicoes), scripts
+    commands = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
+    section = commands.split("## Architecture drawings", 1)[1].split("\n## ", 1)[0]
+    assert "arquitetura/README.md" in section
+    assert "likec4@" not in section
+    assert "scripts/arquitetura/" not in section
+    assert "/tmp/" not in section

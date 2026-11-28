@@ -545,28 +545,11 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
 
 The model is versioned in `arquitetura/` (`hoje.c4` = what prod runs today, `alvo.c4` = the v2
 target, `spec.c4` = element kinds and tags). Node runs it through `npx` with a fixed version; nothing
-is installed in the repo. From the repo root (or a worktree):
+is installed in the repo. Every command, and every step of the CI job `arquitetura` in order, is in
+`arquitetura/README.md` ("Comandos"); its rules and checks are in the sections above that. One place
+only: read them there.
 
-```bash
-npx likec4@1.61.1 start arquitetura        # live preview in the browser, reloads on save
-npx likec4@1.61.1 validate --max-warnings 0 arquitetura   # syntax and semantics; a warning also fails, as in CI
-npx likec4@1.61.1 build arquitetura --output-single-file -o /tmp/claude-1000/likec4-out   # one HTML
-```
-
-When prod changes shape, change `hoje.c4` in the same change. Each flow view of `fluxos.c4` links
-the e2e test that exercises it, and each of its steps is an arrow of the model; renaming that test
-means changing the link's title in the same PR, and a new step needs its arrow in `hoje.c4` or a
-`componentes-*.c4`, or `python3 scripts/arquitetura/fluxos.py` (CI job `arquitetura`) fails
-(`arquitetura/README.md`, "Fluxos").
-
-Every element links its doc under `docs/` (`arquitetura/README.md`, "Doc de cada elemento"):
-
-```bash
-python3 scripts/arquitetura/modelo.py gerar    # a new element: first regenerate modelo.json (esbocar reads it)
-python3 scripts/arquitetura/docs.py esbocar    # then writes its link in the .c4 and a sketch docs/caixas/<id>.md
-python3 scripts/arquitetura/modelo.py gerar    # and regenerate modelo.json with the new links
-python3 scripts/arquitetura/docs.py conferir   # what CI runs: a missing link, doc or front matter fails, naming the element
-```
+When prod changes shape, change `hoje.c4` in the same change.
 
 ## Workspace web apps (e.g. `workspaces/GetFinance/apps/financas`)
 
