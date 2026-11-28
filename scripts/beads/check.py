@@ -16,10 +16,11 @@ a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd
 the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
 ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function or alias that forwards
 to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd close'`). No hit from the
-first `$(` or backtick outside single quotes to the end of the line gets credit: it runs. The count is
-per simple command (df-g1ko): in each, its own hits (its words joined, quotes dropped) must not pass
-its credit, and a direct call's credit never passes the hits of its own text; the raw line's hits
-must not pass the line's credit either. The rules:
+first `$(`, backtick, `<(`, `>(` or `<<<` outside single quotes to the end of the line gets credit:
+bash runs it. The count is per simple command (df-g1ko): in each, its own hits (its text with quotes,
+backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
+passes the hits of that same text; the raw line's hits must not pass the line's credit either. The
+rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -371,16 +372,19 @@ def read_line(command: str) -> list[Step]:
     return read_commands(commands, line)
 
 
+RUNS_TEXT = ("$(", "<(", ">(", "<<<")
+
+
 def substituted(command: str) -> str:
-    """The line from its first command substitution (`$(` or a backtick outside single quotes) to the
-    end: it runs even inside double quotes, and where it ends cannot be told safely, so no hit there
-    gets credit."""
+    """The line from the first place bash runs text (`$(`, a backtick, a process substitution `<(` or
+    `>(`, or a here-string `<<<`, outside single quotes) to the end: it runs, the splitter drops or
+    misreads it, and where it ends cannot be told safely, so no hit there gets credit (df-g1ko)."""
     single, double, i = False, False, 0
     while i < len(command):
         c = command[i]
         if single:
             single = c != "'"
-        elif c == "`" or command.startswith("$(", i):
+        elif c == "`" or command.startswith(RUNS_TEXT, i):
             return command[i:]
         elif c == "\\":
             i += 1
@@ -395,8 +399,9 @@ def substituted(command: str) -> str:
 def credit(words: list[str]) -> int:
     """The `bd <verb>` hits the parser accounts for in one simple command: a checked bd call it reads
     and each hit inside its arguments (a reason that cites `bd close`), or each hit in a text that
-    never runs. A direct call gets no more than the hits of its own text: a call the regex misses (a
-    global flag's value with a space, `--actor "a b"`) lends nothing to another command (df-g1ko)."""
+    never runs. A direct call gets no more than the hits of its own text with quotes, backslashes and
+    redirections dropped (its words joined): a call the regex misses (a global flag's value with a
+    space, `--actor "a b"`) lends nothing to another command (df-g1ko)."""
     bare = strip_prefix(words)
     call = parse_bd(bare)
     if call is None:

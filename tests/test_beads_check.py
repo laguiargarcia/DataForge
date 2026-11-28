@@ -168,6 +168,26 @@ def test_a_direct_call_the_regex_misses_lends_no_credit_to_another_command(comma
     assert any(WRAPPER in m for m in refusals(command))
 
 
+@pytest.mark.parametrize("command", [
+    'bd 2>/dev/null update df-x --title t ; cat <(bd close df-y --reason x)',
+    "bd 2>/dev/null update df-x --title t ; bash <<< 'bd close df-y --reason x'",
+    "bd --actor 2>/dev/null x update df-x --title t ; tee >(sh) <<< 'bd close df-y'",
+    'bd >/dev/null update df-x --title t ; cat <(bd close df-y --reason x)',
+    "bd >/dev/null update df-x --title t ; bash <<< 'bd close df-y --reason x'",
+    "bd --actor >/dev/null x update df-x --title t ; tee >(sh) <<< 'bd close df-y'",
+    'bd 2>&1 update df-x --title t ; cat <(bd close df-y --reason x)',
+    "bd 2>&1 update df-x --title t ; bash <<< 'bd close df-y --reason x'",
+    "bd --actor 2>&1 x update df-x --title t ; tee >(sh) <<< 'bd close df-y'",
+])
+def test_a_bd_run_by_a_process_substitution_or_here_string_gets_no_credit(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("redirect", ["2>/dev/null", ">/dev/null", "2>&1"])
+def test_a_direct_call_with_a_redirect_before_the_verb_is_checked(redirect):
+    assert kinds(check.read_line(f"bd {redirect} close df-x --reason r")) == [("close", "df-x")]
+
+
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
     assert kinds(check.read_line('b""d close df-x --reason r')) == [("close", "df-x")]
 
