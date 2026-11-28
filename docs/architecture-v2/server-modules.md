@@ -52,7 +52,8 @@ has no pipeline at all.
 - `lint-imports` (`pyproject.toml`): ninho does not import dataforge, and the modules do not import
   one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista` and
   `ninho.desejos`; each new module joins that list).
-- Each module has its route tests in `tests/ninho/test_<modulo>.py`, including "401 without the
+- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`; finances
+  in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`), including "401 without the
   password" for every route.
 - The browser test (`ninho/telas/e2e`) opens each module from the bottom bar.
 
@@ -73,7 +74,8 @@ Lucas, 2026-11-24:
   what is hers" (df-8x0m.23.6) is a finance question only and no longer blocks this contract.
 - **The list starts thin:** add an item, mark it bought, delete it, clear the bought ones.
 - **The calendar starts inside the app only**, without Google (2026-11-23).
-- The one shared password stays for now; the name typed at login is only a label.
+- Each person logs in with their own password (`people-and-visibility.md`); the server knows who
+  is calling from the session.
 
 Still open: what the thin calendar has (df-8x0m.23.21), and working without a network
 (`mobile-client.md`, df-8x0m.23.8: list and calendar are the first candidates for the phone's queue).

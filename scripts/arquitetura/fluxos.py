@@ -1,7 +1,8 @@
 r"""Flows of the C4 model (df-8x0m.23.41): every dynamic view of arquitetura/*.c4 draws one flow of
 today, step by step, and names the end-to-end test that exercises it. This check only confirms that
-the linked file declares a test of that name; it does not run the test, so a flow whose test never
-runs (Playwright does not run in CI) still passes here. Each step is an arrow of the model
+the linked file declares a test of that name and does not mark it skipped in the forms of rule 5a;
+it does not run the test, so a flow whose test never runs for another reason (Playwright does not
+run in CI, a skip form rule 5a does not see) still passes here. Each step is an arrow of the model
 (df-8x0m.23.50), so a flow cannot draw a link the model lacks.
 
 The view names its test with a link (LikeC4 1.61.1 refuses a metadata block in a view, and a link's
@@ -34,8 +35,11 @@ Fails, one `error:` line per problem, when a dynamic view:
    string counts (a test invented). Keep such a literal out of an e2e file that a flow names;
 5a. links a test that never runs: a `test.skip(...)` or `test.fixme(...)` call in a spec, or in
    Python a `def test_` with a `@pytest.mark.skip` or `@pytest.mark.skipif` among the decorator
-   lines right above it (`xfail` runs, so it passes). A decorator split over several lines, a
-   module-level `pytestmark`, or a skip called inside the test body is not seen;
+   lines right above it (`xfail` runs, so it passes). Not seen: in a spec, `test.describe.skip` or
+   `.fixme`, a file-level `test.skip(cond)`, `test.describe.configure({ mode: 'skip' })`, a
+   `test.skip()` inside the test body; in Python, a decorator split over several lines, a comment
+   line between the decorator and the `def`, a mark on the class, `from pytest import mark`
+   (`@mark.skip`), a module-level `pytestmark`, a `pytest.skip()` inside the test body;
 6. has no steps, or a step with an end outside today's model (modelo.e_hoje): the tests run today's
    code, so the flow they exercise is today's;
 7. has a step that is not an arrow of the model (df-8x0m.23.50): a step a -> b needs an arrow

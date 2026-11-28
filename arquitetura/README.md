@@ -249,9 +249,12 @@ dinâmica sem link `e2e:`, com endereço fora da forma `../<caminho do repositó
 que não é teste de ponta a ponta (sem pasta `e2e/` no caminho e sem nome `*_e2e.py`), que não
 existe, ou que não declara o teste do título (`def test_...` no Python, `test('...')` no
 Playwright; o título de um `test.describe` não é teste), ou cujo teste nunca roda (`test.skip` ou
-`test.fixme` no Playwright, `@pytest.mark.skip` ou `skipif` logo acima do `def` no Python). Falha também numa vista sem passos ou com
-um passo que sai do modelo de hoje: o teste roda o código de hoje. Renomeou um teste e2e ligado a
-um fluxo, troque o título do link no mesmo PR.
+`test.fixme` no Playwright, `@pytest.mark.skip` ou `skipif` logo acima do `def` no Python; não vê
+`test.describe.skip`/`.fixme`, `test.skip(cond)` no nível do arquivo, `describe.configure` com
+`mode: 'skip'`, `test.skip()` dentro do teste, marca na classe, `from pytest import mark`, linha de
+comentário entre o decorador e o `def`, `pytestmark` nem `pytest.skip()` no corpo). Falha também
+numa vista sem passos ou com um passo que sai do modelo de hoje: o teste roda o código de hoje.
+Renomeou um teste e2e ligado a um fluxo, troque o título do link no mesmo PR.
 
 Cada passo é uma seta do modelo (df-8x0m.23.50): o passo `a -> b` pede, em `hoje.c4` ou num
 `componentes-*.c4`, uma seta de `a` (ou de um elemento dentro de `a`) para `b` (ou um elemento
