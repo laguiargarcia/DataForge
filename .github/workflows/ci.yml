@@ -280,15 +280,23 @@ jobs:
         # (.python-version), not the runner's python3, which refuses newer syntax.
         with: { enable-cache: true, cache-python: true }
       - name: The component model matches the code
-        # df-8x0m.23.47.2: every codigo path exists, a component owns each code file of a container
-        # with components, and each import between owners has its arrow. Standard library only.
+        # df-8x0m.23.47.2, rules 1-11 of arquitetura/README.md ("Regras do nível de componentes"):
+        # every codigo path is normal and tracked; a file's owner is the longest codigo holding it,
+        # never ambiguous, inside its ancestor's codigo; a container with components owns no file
+        # directly; every component and every tracked code file (outside EXEMPT) has its owner;
+        # each import between owners has its arrow, listing the importing file in its codigo; an
+        # arrow between two ends with code has an import or says how it calls (-[leitura]-> or a
+        # known chamada), and an arrow whose source has code carries codigo. Standard library only.
         shell: bash
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
           uv run --no-project python scripts/arquitetura/componentes.py 2>&1 | tee "$GITHUB_WORKSPACE/report/arquitetura-componentes.txt"
       - name: Every flow names its end-to-end test
-        # df-8x0m.23.41: each dynamic view links an e2e test file that exists and declares the test
-        # named in the link's title, and its steps are today's model. Standard library only.
+        # df-8x0m.23.41 and .50 (arquitetura/README.md, "Fluxos"): each dynamic view links, as
+        # '../<path>' 'e2e: <name>', an e2e test file (e2e/ folder or *_e2e.py) that exists in the
+        # repo, is UTF-8, declares that test and does not skip it (test.skip/.fixme, pytest skip
+        # mark); it has steps, all in today's model, and each step is an arrow of the model in the
+        # same direction (from or into elements inside its ends). Standard library only.
         shell: bash
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"

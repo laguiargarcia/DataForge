@@ -9,10 +9,12 @@ status: pronto
 
 # Server-modules contract: house server ↔ its modules
 
-A starting plan, not a frozen spec (see `README.md`). Today ninho has one module, finances, whose
-routes sit in the server file itself (`ninho/servidor/app.py`) and whose edits live in the finance
-workspace's `data/edicao.db`. The shopping list is the first module that is not finances
-(df-8x0m.23.20); the calendar follows in the same mould (df-8x0m.23.21).
+A starting plan, not a frozen spec (see `README.md`). Today ninho has three modules. Finances has
+its routes in the server file itself (`ninho/servidor/app.py`) and its edits in the finance
+workspace's `data/edicao.db`. The shopping list (`ninho/lista`, df-8x0m.23.20) and the wish list
+(`ninho/desejos`) already follow this contract: each is a folder with its own `APIRouter`
+(`/api/lista/`, `/api/desejos/`) that the server mounts behind the check that the person has the
+module. The calendar follows in the same mould (df-8x0m.23.21).
 
 ## What crosses
 
@@ -40,14 +42,18 @@ has no pipeline at all.
 
 - The server owns login, people, the app database file and the screen's shell (the navigation).
 - Each module owns its tables, its routes and its screen folder, and nothing outside them.
-- Nobody but the server process writes to `NINHO_BANCO`.
+- Target: nobody but the server process writes to `NINHO_BANCO`. Today the people CLI
+  (`python -m ninho pessoas`, `ninho/__main__.py`) opens the database directly, without the server,
+  to create people, change passwords and modules and end sessions (the model draws
+  `pessoasCliHoje -> bancoNinhoHoje`).
 
 ## Check
 
-- `lint-imports` (`pyproject.toml`): ninho does not import dataforge. A rule that one module does
-  not import another is added when the second Python module exists (the list): an import-linter
-  `independence` contract over `ninho.financas`, `ninho.lista`, later `ninho.agenda`.
-- Each module has its route tests in `tests/ninho/test_<modulo>.py`, including "401 without the
+- `lint-imports` (`pyproject.toml`): ninho does not import dataforge, and the modules do not import
+  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista` and
+  `ninho.desejos`; each new module joins that list).
+- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`; finances
+  in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`), including "401 without the
   password" for every route.
 - The browser test (`ninho/telas/e2e`) opens each module from the bottom bar.
 
@@ -68,7 +74,8 @@ Lucas, 2026-11-24:
   what is hers" (df-8x0m.23.6) is a finance question only and no longer blocks this contract.
 - **The list starts thin:** add an item, mark it bought, delete it, clear the bought ones.
 - **The calendar starts inside the app only**, without Google (2026-11-23).
-- The one shared password stays for now; the name typed at login is only a label.
+- Each person logs in with their own password (`people-and-visibility.md`); the server knows who
+  is calling from the session.
 
 Still open: what the thin calendar has (df-8x0m.23.21), and working without a network
 (`mobile-client.md`, df-8x0m.23.8: list and calendar are the first candidates for the phone's queue).

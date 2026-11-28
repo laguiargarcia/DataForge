@@ -26,6 +26,7 @@ test('abre a lista e adiciona um item', async ({ page }) => {})
 test.describe('edição', () => {
   test("regra nova muda a categoria", async () => {})
   test.skip(`um teste pulado`, async () => {})
+  test.fixme('um teste por consertar', async () => {})
 })
 test('o "Sair?" volta a "Sair" sozinho', async () => {})
 """
@@ -38,6 +39,22 @@ def test_alerta_de_falha(tmp_path):
 
 
 async def test_assincrono():
+    pass
+
+
+@pytest.mark.skip(reason="x")
+def test_pulado():
+    pass
+
+
+@pytest.mark.parametrize("x", [1])
+@pytest.mark.skipif(True, reason="x")
+def test_pulado_se(x):
+    pass
+
+
+@pytest.mark.xfail
+def test_que_roda():
     pass
 """
 
@@ -76,8 +93,14 @@ def model(*views, setas=(SETA,)):
 def test_declared_tests_of_a_playwright_spec_and_of_python():
     assert fluxos.declarados(SPEC_TEXT, ".ts") == {
         "abre a lista e adiciona um item", "regra nova muda a categoria", "um teste pulado",
-        'o "Sair?" volta a "Sair" sozinho'}
-    assert fluxos.declarados(PY_TEXT, ".py") == {"test_alerta_de_falha", "test_assincrono"}
+        "um teste por consertar", 'o "Sair?" volta a "Sair" sozinho'}
+    assert fluxos.declarados(PY_TEXT, ".py") == {"test_alerta_de_falha", "test_assincrono", "test_pulado",
+                                                 "test_pulado_se", "test_que_roda"}
+
+
+def test_skipped_tests_of_a_playwright_spec_and_of_python():
+    assert fluxos.pulados(SPEC_TEXT, ".ts") == {"um teste pulado", "um teste por consertar"}
+    assert fluxos.pulados(PY_TEXT, ".py") == {"test_pulado", "test_pulado_se"}
 
 
 def test_a_describe_is_not_a_test():
@@ -155,7 +178,8 @@ def test_a_test_after_a_comment_or_a_string_still_counts():
 
 def test_views_tied_to_existing_tests_pass(repo):
     good = model(view(links=[link(SPEC, "abre a lista e adiciona um item")]),
-                 view("fluxo-alerta", [link(PY, "test_alerta_de_falha"), link(SPEC, "regra nova muda a categoria")]),
+                 view("fluxo-alerta", [link(PY, "test_alerta_de_falha"), link(SPEC, "regra nova muda a categoria"),
+                                     link(PY, "test_que_roda")]),
                  view("hoje-conteineres", type_="element"))
     assert fluxos.problemas(good, repo) == []
 
@@ -171,6 +195,10 @@ def test_other_links_of_the_view_do_not_count(repo):
     ([link(SPEC, "um teste que ninguém escreveu")], f"{SPEC} não declara o teste 'um teste que ninguém escreveu'"),
     ([link(SPEC, "edição")], f"{SPEC} não declara o teste 'edição'"),
     ([link(PY, "helper")], f"{PY} não declara o teste 'helper'"),
+    ([link(SPEC, "um teste pulado")], f"{SPEC}: o teste 'um teste pulado' é pulado (skip/fixme)"),
+    ([link(SPEC, "um teste por consertar")], f"{SPEC}: o teste 'um teste por consertar' é pulado"),
+    ([link(PY, "test_pulado")], f"{PY}: o teste 'test_pulado' é pulado"),
+    ([link(PY, "test_pulado_se")], f"{PY}: o teste 'test_pulado_se' é pulado"),
     ([link("tests/test_unidade.py", "test_soma")], "tests/test_unidade.py não é um teste de ponta a ponta"),
     ([{"url": "../" + SPEC, "title": "e2e"}], "o título do link é 'e2e: <nome do teste>'"),
     ([{"url": "../" + SPEC, "title": "e2e:  "}], "o título do link é 'e2e: <nome do teste>'"),

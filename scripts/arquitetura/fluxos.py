@@ -1,7 +1,8 @@
 r"""Flows of the C4 model (df-8x0m.23.41): every dynamic view of arquitetura/*.c4 draws one flow of
 today, step by step, and names the end-to-end test that exercises it. This check only confirms that
-the linked file declares a test of that name; it does not run the test, so a flow whose test never
-runs (Playwright does not run in CI) still passes here. Each step is an arrow of the model
+the linked file declares a test of that name and does not mark it skipped in the forms of rule 5a;
+it does not run the test, so a flow whose test never runs for another reason (Playwright does not
+run in CI, a skip form rule 5a does not see) still passes here. Each step is an arrow of the model
 (df-8x0m.23.50), so a flow cannot draw a link the model lacks.
 
 The view names its test with a link (LikeC4 1.61.1 refuses a metadata block in a view, and a link's
@@ -32,6 +33,13 @@ Fails, one `error:` line per problem, when a dynamic view:
    A regex literal with a quote or a backtick in it (/'/, /`/) reads as a string start: it can
    miss a test, and can also read the text of a later string as code, so a test( inside that
    string counts (a test invented). Keep such a literal out of an e2e file that a flow names;
+5a. links a test that never runs: a `test.skip(...)` or `test.fixme(...)` call in a spec, or in
+   Python a `def test_` with a `@pytest.mark.skip` or `@pytest.mark.skipif` among the decorator
+   lines right above it (`xfail` runs, so it passes). Not seen: in a spec, `test.describe.skip` or
+   `.fixme`, a file-level `test.skip(cond)`, `test.describe.configure({ mode: 'skip' })`, a
+   `test.skip()` inside the test body; in Python, a decorator split over several lines, a comment
+   line between the decorator and the `def`, a mark on the class, `from pytest import mark`
+   (`@mark.skip`), a module-level `pytestmark`, a `pytest.skip()` inside the test body;
 6. has no steps, or a step with an end outside today's model (modelo.e_hoje): the tests run today's
    code, so the flow they exercise is today's;
 7. has a step that is not an arrow of the model (df-8x0m.23.50): a step a -> b needs an arrow
@@ -64,6 +72,9 @@ PREFIXO = f"{MARCA}: "
 RAIZ_LINK = "../"  # the .c4 files are in arquitetura/: a relative link starts one folder up
 LEGIVEIS = (".py", ".ts", ".tsx", ".js", ".jsx", ".mjs")
 TESTE_PY = re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+(test_\w+)[ \t]*\(", re.MULTILINE)
+# A skip mark on a decorator line right above a test (rule 5a) means it never runs.
+SKIP_PY = re.compile(r"@[ \t]*pytest\.mark\.skip(?:if)?\b")
+PULA_TS = ("skip", "fixme")
 # A JS/TS string: each character is one escape or one plain character, so the branches never overlap
 # and the match is linear (no backtracking).
 _TEXTO_TS = r"'(?:[^'\\\n]|\\[\s\S])*'|\"(?:[^\"\\\n]|\\[\s\S])*\"|`(?:[^`\\]|\\[\s\S])*`"
@@ -75,7 +86,7 @@ _PULA_TS = (r"//[^\n]*|/\*(?:[^*]|\*(?!/))*(?:\*/|\Z)"
             r"|`(?:[^`\\]|\\[\s\S])*(?:`|\\?\Z)")
 # Read left to right, a comment or a string is consumed whole, so a test( inside one never matches;
 # the lookbehind refuses a method (/x/.test(...)) or a longer name (contest, $test).
-TOKENS_TS = re.compile(r"(?<![.\w$])test(?:\.(?:only|skip|fixme|fail|slow))?\(\s*(?P<nome>" + _TEXTO_TS + r")|"
+TOKENS_TS = re.compile(r"(?<![.\w$])test(?:\.(?P<modo>only|skip|fixme|fail|slow))?\(\s*(?P<nome>" + _TEXTO_TS + r")|"
                        + _PULA_TS)
 ESCAPE = re.compile(r"\\([\s\S])")
 
@@ -91,6 +102,27 @@ def declarados(texto: str, sufixo: str) -> set[str]:
     if sufixo == ".py":
         return set(TESTE_PY.findall(texto))
     return {_sem_escape(m["nome"][1:-1]) for m in TOKENS_TS.finditer(texto) if m["nome"]}
+
+
+def pulados(texto: str, sufixo: str) -> set[str]:
+    """The test names a file of that suffix declares but never runs (rule 5a of the module docstring)."""
+    if sufixo == ".py":
+        return _pulados_py(texto)
+    return {_sem_escape(m["nome"][1:-1]) for m in TOKENS_TS.finditer(texto) if m["nome"] and m["modo"] in PULA_TS}
+
+
+def _pulados_py(texto: str) -> set[str]:
+    """Line by line: the decorator lines in a row right above a `def test_`, and whether one skips."""
+    nomes, pula = set(), False
+    for linha in texto.splitlines():
+        if linha.lstrip().startswith("@"):
+            pula = pula or bool(SKIP_PY.search(linha))
+            continue
+        teste = TESTE_PY.match(linha)
+        if teste and pula:
+            nomes.add(teste[1])
+        pula = False
+    return nomes
 
 
 def _caminho(url: str) -> str | None:
@@ -130,7 +162,7 @@ def _problema_do_link(repo: Path, link: dict) -> str | None:
 
 
 def _problema_do_teste(repo: Path, caminho: str, nome: str) -> str | None:
-    """Rules 3 to 5 of the module docstring, for one test named by its file and name."""
+    """Rules 3 to 5a of the module docstring, for one test named by its file and name."""
     if not _e_e2e(caminho):
         return f"{caminho} não é um teste de ponta a ponta (nem pasta {MARCA}/ nem nome *_{MARCA}.py)"
     arquivo = _arquivo(repo, caminho)
@@ -142,8 +174,15 @@ def _problema_do_teste(repo: Path, caminho: str, nome: str) -> str | None:
         texto = arquivo.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         return f"{caminho} não é texto UTF-8"
-    if nome not in declarados(texto, arquivo.suffix):
+    return _problema_do_nome(caminho, texto, arquivo.suffix, nome)
+
+
+def _problema_do_nome(caminho: str, texto: str, sufixo: str, nome: str) -> str | None:
+    """Rules 5 and 5a of the module docstring: the file declares the test and does not skip it."""
+    if nome not in declarados(texto, sufixo):
         return f"{caminho} não declara o teste {nome!r}"
+    if nome in pulados(texto, sufixo):
+        return f"{caminho}: o teste {nome!r} é pulado (skip/fixme), então o fluxo nunca roda"
     return None
 
 
