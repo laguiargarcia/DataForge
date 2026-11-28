@@ -253,16 +253,15 @@ def test_the_readme_the_ci_job_and_modelo_use_the_same_likec4():
     (step,) = [s for s in job["steps"] if s.get("name") == "Validate the model"]
     (ci_args,) = re.findall(r'likec4@\$LIKEC4_VERSION"?\s+(.*?)\s+2>&1', step["run"])
     assert ci_args.split()[0] == "validate"
-    for doc in (ROOT / "arquitetura" / "README.md",):
-        text = doc.read_text(encoding="utf-8")
-        pins = re.findall(r"likec4@\S*", text, re.IGNORECASE)
-        assert pins, doc
-        assert set(pins) == {f"likec4@{modelo.LIKEC4}"}, doc
-        validates = re.findall(r"likec4(@\S+)?\s+(validate[^\n#]*)", text, re.IGNORECASE)
-        assert validates, doc
-        for pin, args in validates:
-            assert pin == f"@{modelo.LIKEC4}", (doc, pin, args)
-            assert args.split() == ci_args.split(), (doc, args)
+    text = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")
+    pins = re.findall(r"likec4@\S*", text, re.IGNORECASE)
+    assert pins
+    assert set(pins) == {f"likec4@{modelo.LIKEC4}"}
+    validates = re.findall(r"likec4(@\S+)?\s+(validate[^\n#]*)", text, re.IGNORECASE)
+    assert validates
+    for pin, args in validates:
+        assert pin == f"@{modelo.LIKEC4}", (pin, args)
+        assert args.split() == ci_args.split(), args
 
 
 def test_two_arrows_with_the_same_title_stop_gerar():
@@ -621,7 +620,10 @@ def test_the_readme_lists_every_step_of_the_ci_job_and_commands_md_only_points_t
     scripts = [m.group(0) for m in scripts if m]
     assert len(scripts) == 6
     readme = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")
-    assert all(s in readme for s in scripts), scripts
+    steps = readme.split("Rode os mesmos antes do PR", 1)[1].split("```", 2)[1]
+    posicoes = [steps.find(s) for s in scripts]
+    assert -1 not in posicoes, scripts
+    assert posicoes == sorted(posicoes), scripts
     commands = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
     section = commands.split("## Architecture drawings", 1)[1].split("\n## ", 1)[0]
     assert "arquitetura/README.md" in section

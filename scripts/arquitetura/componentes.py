@@ -748,7 +748,9 @@ def _sob(id_: str, pai: str) -> bool:
 
 
 def checar_chamadas(resultado: Resultado, relacoes: list[dict]) -> list[str]:
-    """Rule (10)."""
+    """Rule (10): a hoje arrow between two code owners has an import from one to the other, or a
+    chamada or kind leitura; one with a chamada or kind leitura also needs metadata codigo, even when
+    an import covers it. A chamada outside CHAMADAS is an error on any arrow."""
     donos = set(resultado.donos.values())
     pares = {(resultado.donos[arquivo], resultado.donos[alvo])
              for arquivo, _, alvo, _ in resultado.imports if alvo in resultado.donos}
