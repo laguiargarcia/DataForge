@@ -387,20 +387,29 @@ RUNS_TEXT = ("$(", "<(", ">(", "<<<")
 def redirected_bd(command: str) -> bool:
     """A direct bd call with a redirection between bd and its verb (`bd 2>/dev/null close`): the
     pattern does not see that call on the raw line, so its credit would be spare (df-g1ko)."""
-    cur: list[str] = []
-    for tok in line_tokens(command, redirects=True) + [";"]:
+    return any(_redirect_before_verb(words) for words in _marked_commands(command))
+
+
+def _marked_commands(command: str) -> list[list[str]]:
+    """The simple commands of the line with a REDIRECT mark where each redirection was."""
+    out, cur = [], []
+    for tok in line_tokens(command, redirects=True):
         if tok and set(tok) <= set(OPERATOR_CHARS):
-            words = strip_prefix([w for w in cur if w != REDIRECT])
-            call = parse_bd(words)
-            if call is not None and call.sub in CHECKED_VERBS:
-                start = len(cur) - len(strip_prefix(cur))
-                head = cur[start:start + cur[start:].index(call.sub)] if call.sub in cur[start:] else cur
-                if REDIRECT in head:
-                    return True
+            out.append(cur)
             cur = []
         else:
             cur.append(tok)
-    return False
+    out.append(cur)
+    return out
+
+
+def _redirect_before_verb(cur: list[str]) -> bool:
+    call = parse_bd(strip_prefix([w for w in cur if w != REDIRECT]))
+    if call is None or call.sub not in CHECKED_VERBS:
+        return False
+    rest = cur[len(cur) - len(strip_prefix(cur)):]
+    head = rest[:rest.index(call.sub)] if call.sub in rest else cur
+    return REDIRECT in head
 
 
 def ansi_c_quoted(command: str) -> bool:
