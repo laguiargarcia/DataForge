@@ -302,7 +302,12 @@ class LineState:
             other = (call.values(flag) or [""])[-1]
             call.positionals = call.positionals[:1]  # bd takes one id; the reason is bd's own
             self.close(call, implied=f"{prefix} {other}")
-        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.dry_run():
+        else:
+            self.bulk(call)
+
+    def bulk(self, call: BdCall) -> None:
+        """The verbs that close or claim many beads at once: refused unless a dry run (or the help)."""
+        if call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.dry_run():
             self.refuse("`bd epic close-eligible` fecha vários épicos sem conferência. Feche cada um com "
                         "`bd close <id> --reason \"...\"`.")
         elif call.sub == "duplicates" and call.has("--auto-merge") and not call.dry_run():
