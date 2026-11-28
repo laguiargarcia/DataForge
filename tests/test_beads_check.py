@@ -195,6 +195,11 @@ def test_only_the_pattern_or_message_is_exempt(command):
     'grep "$(timeout 3 bd close df-x)" docs',
     'grep --pre "sh -c" "bd close" docs',
     'rg -g "bd close df-x" "x" docs',
+    "git commit -m \"$(echo ')' ; timeout 3 bd close df-x)\"",
+    'git commit -m "$(case x in x) ;; esac; timeout 3 bd close df-x)"',
+    'git commit -m "$(# )\ntimeout 3 bd close df-x)"',
+    'x=$(bd create "T" -l c4:transversal)',
+    'echo "$(date)" ; git commit -m "bd close df-x"',
 ])
 def test_a_hit_in_a_command_substitution_or_a_running_grep_gets_no_credit(command):
     assert any(WRAPPER in m for m in refusals(command))

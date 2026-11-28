@@ -15,8 +15,8 @@ arguments of a direct bd call (a reason that cites `bd close`) counts as read. R
 a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd import` write to
 the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
 ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function or alias that forwards
-to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd close'`). A hit inside
-`$(...)` or backticks gets no credit, even in a commit message: it runs. The rules:
+to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd close'`). No hit from the
+first `$(` or backtick outside single quotes to the end of the line gets credit: it runs. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -368,32 +368,17 @@ def read_line(command: str) -> list[Step]:
     return read_commands(commands, line)
 
 
-def _substitution_end(command: str, i: int) -> int:
-    """The index after the substitution that starts at `i` (`$(` or a backtick)."""
-    if command[i] == "`":
-        end = command.find("`", i + 1)
-        return len(command) if end < 0 else end + 1
-    depth = 0
-    for j in range(i + 1, len(command)):
-        depth += {"(": 1, ")": -1}.get(command[j], 0)
-        if not depth:
-            return j + 1
-    return len(command)
-
-
 def substituted(command: str) -> str:
-    """The text of the line's command substitutions (`$(...)`, backticks), which run even inside
-    double quotes: a hit there gets no credit. Single quotes outside them keep text literal."""
-    out, single, double, i = [], False, False, 0
+    """The line from its first command substitution (`$(` or a backtick outside single quotes) to the
+    end: it runs even inside double quotes, and where it ends cannot be told safely, so no hit there
+    gets credit."""
+    single, double, i = False, False, 0
     while i < len(command):
         c = command[i]
         if single:
             single = c != "'"
         elif c == "`" or command.startswith("$(", i):
-            end = _substitution_end(command, i)
-            out.append(command[i:end])
-            i = end
-            continue
+            return command[i:]
         elif c == "\\":
             i += 1
         elif c == "'" and not double:
@@ -401,7 +386,7 @@ def substituted(command: str) -> str:
         elif c == '"':
             double = not double
         i += 1
-    return " ".join(out)
+    return ""
 
 
 def read_mentions(commands: list[list[str]]) -> int:
