@@ -1139,3 +1139,12 @@ def test_main_contexto_dispatches_to_the_context(ctx, tmp_path, monkeypatch, cap
     assert check.main(["contexto"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert "docs/x.md" in out["hookSpecificOutput"]["additionalContext"]
+
+
+def test_two_boxes_are_ordered_tier_by_tier_box_by_box_each_share_by_id():
+    ids = ("p", "p.b", "p.b.y", "p.b.x", "q", "q.a", "q.a.w", "a", "m", "z")
+    model = {"elements": [{"id": i} for i in ids],
+             "relations": [{"source": "p.b", "target": "z"}, {"source": "p.b", "target": "m"},
+                           {"source": "q.a", "target": "a"}]}
+    assert check.ordered_boxes(model, ["p.b", "q.a"]) == [
+        "p.b", "q.a", "p", "q", "m", "z", "a", "p.b.x", "p.b.y", "q.a.w"]  # z before a: per box, not global

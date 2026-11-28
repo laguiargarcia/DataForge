@@ -162,7 +162,9 @@ each lifted to the outermost box outside the container that is not one of its an
 component of `casaHoje.pipelineHoje` calling `casaHoje.backupHoje.x` lists `casaHoje.backupHoje`).
 Without repeats, at most 16 lines plus `... e mais N`. The order is fixed: the bead's own boxes,
 then their parents, then the far ends of their own relations, then the lifted far ends, then their
-children (each group sorted by id), so the cut drops the inside of a container first: its doc
+children. Within each group the boxes go per box, in the order of the bead's `c4:` labels (sorted
+by id), and only each box's share is sorted by id, not the group as a whole (`p.b` with far ends `m`,
+`z` and `q.a` with far end `a` give `m, z, a`), so the cut drops the inside of a container first: its doc
 already covers it, the neighbours outside matter more. The container rule holds only after Lucas's
 next pull of the main checkout: the hook runs that checkout's `check.py` (df-5k5v). Each line: id,
 title, the doc path (`docs_por_elemento` of `scripts/arquitetura/docs.py`) and the `topic` /
