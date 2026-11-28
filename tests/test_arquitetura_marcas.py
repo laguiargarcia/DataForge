@@ -102,7 +102,7 @@ def test_a_marked_element_of_today_fails(tag, fqn):
     ("casaHoje.app", "casaHoje.servidor"), ("donoHoje", "casaAlvo.app"), ("casaAlvo.app", "pluggyHoje")])
 def test_a_marked_relation_with_an_end_in_today_fails(tag, source, target):
     found = marcas.problems(model(relations=[relation(source, target, [tag], {"bead": "df-a"})]))
-    assert len(found) == 1
+    assert len(found) == (1 if source.startswith("casaHoje") else 2)  # the others also cross models
     assert found[0].startswith(f"{source} -> {target}: usa: #{tag} no modelo de hoje")
 
 
@@ -147,9 +147,22 @@ def test_a_marked_deployment_instance_of_a_today_element_fails(tag, element_):
     assert found[0].startswith(f"prod.servidor (instância de {element_}): #{tag} no modelo de hoje")
 
 
-def test_a_marked_deployment_instance_of_a_target_element_passes():
-    deployed = {"instances": [instance("casaAlvo.servidorAlvo", ["novo"], {"bead": "df-a"})]}
-    assert marcas.problems({"deployment": deployed}) == []
+@pytest.mark.parametrize("tags", [(), ("novo",)])
+def test_a_deployment_instance_of_a_target_element_fails_marked_or_not(tags):
+    deployed = {"instances": [instance("casaAlvo.servidorAlvo", tags, {"bead": "df-a"} if tags else None)]}
+    found = marcas.problems({"deployment": deployed})
+    assert len(found) == 1
+    assert found[0].startswith("prod.servidor (instância de casaAlvo.servidorAlvo): a implantação é de hoje")
+
+
+@pytest.mark.parametrize("tags", [(), ("novo",)])
+@pytest.mark.parametrize(("source", "target"), [("casaAlvo.servidorAlvo", "casaHoje.lagoHoje"),
+                                                ("casaHoje.lagoHoje", "casaAlvo.servidorAlvo")])
+def test_a_relation_between_today_and_target_fails_marked_or_not(source, target, tags):
+    arrow = relation(source, target, tags, {"bead": "df-a"} if tags else None, title="leitura")
+    found = [p for p in marcas.problems(model(relations=[arrow])) if "seta entre o modelo de hoje e o alvo" in p]
+    assert found == [f"{source} -> {target}: leitura: seta entre o modelo de hoje e o alvo; "
+                     "cada seta liga dois elementos do mesmo modelo (df-q09j)"]
 
 
 def test_deployment_nodes_and_relations_stay_outside_the_today_rule():

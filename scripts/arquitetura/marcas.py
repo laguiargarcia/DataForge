@@ -102,7 +102,9 @@ def _today_problems(model: dict) -> list[str]:
     """Marks on today's model, and top-level elements that belong to neither model (df-8x0m.23.46).
     The export keeps no source file, so the model an item belongs to is its top-level id's suffix:
     an element's own id, a relation's ends, a deployment instance's element. Deployment nodes and
-    relations have deployment ids, with no suffix, and stay outside (df-8x0m.23.48)."""
+    relations have deployment ids, with no suffix, and stay outside (df-8x0m.23.48). A relation
+    between the two models, and a deployment instance of a target element, fail marked or not
+    (df-q09j): the deployment describes today."""
     hoje, alvo = modelo.HOJE, modelo.ALVO
     tops = dict.fromkeys(modelo.sistema(e.get("id")) for e in model.get("elements") or ())
     found = [f"elemento de topo {top!r}: o id termina em {hoje} (modelo de hoje: hoje.c4 e os arquivos que "
@@ -118,6 +120,15 @@ def _today_problems(model: dict) -> list[str]:
                 label = f"{item.get('id')} (instância de {item.get('element')})" if instances else item.get("id")
                 found.append(f"{label}: #{tags[0]} no modelo de hoje; as marcas ficam só no alvo "
                              f"(ids sob um elemento de topo ...{alvo})")
+    for r in model.get("relations") or ():
+        ends = (r.get("source"), r.get("target"))
+        if any(modelo.e_hoje(e) for e in ends) and any(modelo.sistema(e).endswith(alvo) for e in ends):
+            found.append(f"{r.get('id')}: seta entre o modelo de hoje e o alvo; cada seta liga dois "
+                         f"elementos do mesmo modelo (df-q09j)")
+    for i in deployment.get("instances") or ():
+        if modelo.sistema(i.get("element")).endswith(alvo):
+            found.append(f"{i.get('id')} (instância de {i.get('element')}): a implantação é de hoje; "
+                         f"instancia só elementos sob um topo ...{hoje} (df-q09j)")
     return found
 
 
