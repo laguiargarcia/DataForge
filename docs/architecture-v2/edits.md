@@ -12,9 +12,10 @@ A starting plan, not a frozen spec (see `README.md`). Today the finance edits li
 `data/edicao.db` (SQLite): categories, rules that map a text pattern to a category, per-transaction
 corrections, explanations of balance differences, and a version number. The Finanças backend writes
 it; the pipeline scripts (`classify`, the balance check, the backup) open the same file directly;
-the backend imports the rules by adding `scripts/report` to `sys.path`. The pipeline also writes
-there today: every open creates the file and its tables when missing, and a pipeline task
-(`carga_inicial_edicao`) seeds them.
+the backend imports the rules by adding `scripts/report` to `sys.path`. `classify` and the balance check
+open it read-only (`abrir_leitura`). Only the seed task `carga_inicial_edicao` writes from the
+pipeline: it opens with `abrir`, which creates the file and its tables when missing, and fills
+categories and rules when empty, on every `finance_demo` run; it does not run in prod.
 
 ## What crosses
 

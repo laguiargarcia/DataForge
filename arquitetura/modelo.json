@@ -1667,7 +1667,7 @@
       "title": "dataforge.db"
     },
     {
-      "description": "Edições de finanças (data/ do workspace). Dois escritores em prod: ninho (correções) e backend Finanças (categorias, regras, correções, explicações); a semente carga_inicial_edicao rodou uma vez (só no finance_demo)",
+      "description": "Edições de finanças (data/ do workspace). Dois escritores em prod: ninho (correções) e backend Finanças (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod",
       "id": "casaHoje.edicaoHoje",
       "kind": "banco",
       "links": [
@@ -6576,15 +6576,15 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje -> casaHoje.edicaoHoje: Lê categorias, regras, correções e explicações; o job backup copia",
-      "kind": "leitura",
+      "id": "casaHoje.pipelineHoje -> casaHoje.edicaoHoje: Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras",
+      "kind": null,
       "links": [],
       "metadata": {},
       "source": "casaHoje.pipelineHoje",
       "tags": [],
       "target": "casaHoje.edicaoHoje",
       "technology": null,
-      "title": "Lê categorias, regras, correções e explicações; o job backup copia"
+      "title": "Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras"
     },
     {
       "description": null,
@@ -6984,20 +6984,31 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje: Lê categorias, regras e correções (classify); só no finance_demo, a semente preenche categorias e regras do config/edicao quando vazias",
-      "kind": "leitura",
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje: A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod",
+      "kind": null,
       "links": [],
       "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py"
-        ]
+        "codigo": "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
       "target": "casaHoje.edicaoHoje",
       "technology": null,
-      "title": "Lê categorias, regras e correções (classify); só no finance_demo, a semente preenche categorias e regras do config/edicao quando vazias"
+      "title": "A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje: Lê categorias, regras e correções (classify)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "workspaces/GetFinance/scripts/report/classify.py"
+      },
+      "source": "casaHoje.pipelineHoje.reportHoje",
+      "tags": [],
+      "target": "casaHoje.edicaoHoje",
+      "technology": null,
+      "title": "Lê categorias, regras e correções (classify)"
     },
     {
       "description": null,

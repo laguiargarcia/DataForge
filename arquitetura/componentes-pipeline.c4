@@ -367,9 +367,14 @@ model {
       codigo ['workspaces/GetFinance/scripts/report/classify.py', 'workspaces/GetFinance/scripts/report/report_curated.py']
     }
   }
-  casaHoje.pipelineHoje.reportHoje -[leitura]-> casaHoje.edicaoHoje 'Lê categorias, regras e correções (classify); só no finance_demo, a semente preenche categorias e regras do config/edicao quando vazias' {
+  casaHoje.pipelineHoje.reportHoje -[leitura]-> casaHoje.edicaoHoje 'Lê categorias, regras e correções (classify)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/classify.py', 'workspaces/GetFinance/scripts/report/carga_inicial_edicao.py']
+      codigo ['workspaces/GetFinance/scripts/report/classify.py']
+    }
+  }
+  casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje 'A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod' {
+    metadata {
+      codigo ['workspaces/GetFinance/scripts/report/carga_inicial_edicao.py']
     }
   }
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.lagoHoje 'Conta e apaga a tabela do cleansed (Delta)' {
@@ -463,5 +468,11 @@ views {
     include casaHoje.ninhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje with {
       title 'Lê no connections.yaml onde está o edicao.db e confere o workspace.yaml'
     }
+    // O report lê o edicao.db (classify) e, só no finance_demo, a semente o grava: a leitura do classify
+    // sai da vista e a aresta ganha um título que diz as duas (df-14lf).
+    include casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje with {
+      title 'Lê categorias, regras e correções (classify); só no finance_demo, a semente cria as tabelas e grava categorias e regras'
+    }
+    exclude casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje where kind is leitura
   }
 }
