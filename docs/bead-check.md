@@ -128,8 +128,8 @@ quotes).
 --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
 `bd done` and `bd todo done <id>...` (each with its `--reason`), and `bd duplicate <id> --of <x>` and
 `bd supersede <id> --with <x>`, read as a close with reason `duplicado: de <x>` and `descartado:
-substituído por <x>`: no labels or note asked, as for a dropped bead, but the architecture mark check
-still applies.
+substituído por <x>` (only the hook's reading: bd stores its own reason text): no labels or note asked, as for a dropped bead, but the architecture mark check
+still applies. `--help`/`-h` of any of them passes, and so does `bd epic close-eligible --dry-run`.
 
 ## By hand
 

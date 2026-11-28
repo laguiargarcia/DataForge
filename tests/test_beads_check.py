@@ -169,8 +169,15 @@ def test_duplicate_and_supersede_close_with_a_no_work_reason(command, reason):
     assert check.close_exempt({"issue_type": "task"}, set(), steps[0].reason)
 
 
-def test_epic_close_eligible_is_refused():
-    assert any("bd close <id>" in m for m in refusals("bd epic close-eligible --dry-run"))
+def test_epic_close_eligible_is_refused_but_its_dry_run_passes():
+    assert any("bd close <id>" in m for m in refusals("bd epic close-eligible"))
+    assert check.read_line("bd epic close-eligible --dry-run") == []
+
+
+@pytest.mark.parametrize("command", [
+    "bd close --help", "bd close df-a -h", "bd todo done --help", "bd duplicate -h", "bd supersede df-a --help"])
+def test_the_help_of_a_close_verb_is_not_a_close(command):
+    assert check.read_line(command) == []
 
 
 @pytest.mark.parametrize("command", [

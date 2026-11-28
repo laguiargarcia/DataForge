@@ -247,6 +247,8 @@ class LineState:
                                batch=any(call.has(f) for f in BATCH_FLAGS)))
 
     def close(self, call: BdCall, implied: str = "") -> None:
+        if call.has("--help") or call.has("-h"):
+            return  # bd only prints the help
         if not call.positionals:
             self.refuse("`bd close` sem id fecha o último bead tocado. Diga qual: `bd close <id> ...`.")
             return
@@ -277,7 +279,7 @@ class LineState:
             other = (call.values(flag) or [""])[-1]
             call.positionals = call.positionals[:1]  # bd takes one id; the reason is bd's own
             self.close(call, implied=f"{prefix} {other}")
-        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"]:
+        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.has("--dry-run"):
             self.refuse("`bd epic close-eligible` fecha vários épicos sem conferência. Feche cada um com "
                         "`bd close <id> --reason \"...\"`.")
 
