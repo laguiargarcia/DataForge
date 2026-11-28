@@ -160,6 +160,14 @@ def test_quotes_that_split_the_word_do_not_hide_a_wrapped_call(command):
     assert any(WRAPPER in m for m in refusals(command))
 
 
+@pytest.mark.parametrize("command", [
+    'bd --actor "rev geral" update df-x --title t ; timeout 3 bd close df-y --reason x',
+    'bd --db "/tmp/a b/beads.db" update df-z --priority 2 && xargs bd close df-y < /dev/null',
+])
+def test_a_direct_call_the_regex_misses_lends_no_credit_to_another_command(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
     assert kinds(check.read_line('b""d close df-x --reason r')) == [("close", "df-x")]
 

@@ -16,7 +16,10 @@ a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd
 the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
 ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function or alias that forwards
 to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd close'`). No hit from the
-first `$(` or backtick outside single quotes to the end of the line gets credit: it runs. The rules:
+first `$(` or backtick outside single quotes to the end of the line gets credit: it runs. The count is
+per simple command (df-g1ko): in each, its own hits (its words joined, quotes dropped) must not pass
+its credit, and a direct call's credit never passes the hits of its own text; the raw line's hits
+must not pass the line's credit either. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -361,7 +364,7 @@ def read_line(command: str) -> list[Step]:
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
-    if mentions(command) > read_mentions(commands) - mentions(substituted(command)):
+    if hidden_mentions(commands) or mentions(command) > read_mentions(commands) - mentions(substituted(command)):
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
                     "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
@@ -389,18 +392,27 @@ def substituted(command: str) -> str:
     return ""
 
 
+def credit(words: list[str]) -> int:
+    """The `bd <verb>` hits the parser accounts for in one simple command: a checked bd call it reads
+    and each hit inside its arguments (a reason that cites `bd close`), or each hit in a text that
+    never runs. A direct call gets no more than the hits of its own text: a call the regex misses (a
+    global flag's value with a space, `--actor "a b"`) lends nothing to another command (df-g1ko)."""
+    bare = strip_prefix(words)
+    call = parse_bd(bare)
+    if call is None:
+        return sum(mentions(w) for w in message_args(bare))
+    own = (call.sub in CHECKED_VERBS) + sum(mentions(w) for w in bare[1:])
+    return min(own, mentions(" ".join(words)))
+
+
+def hidden_mentions(commands: list[list[str]]) -> bool:
+    """A simple command whose own hits (its words joined) pass its credit."""
+    return any(mentions(" ".join(words)) > credit(words) for words in commands)
+
+
 def read_mentions(commands: list[list[str]]) -> int:
-    """The `bd <verb>` hits the parser accounts for: each checked bd call it reads, and each hit
-    inside the arguments of a bd call it reads (a reason that cites `bd close`)."""
-    count = 0
-    for words in commands:
-        bare = strip_prefix(words)
-        call = parse_bd(bare)
-        if call is not None:
-            count += (call.sub in CHECKED_VERBS) + sum(mentions(w) for w in bare[1:])
-        else:
-            count += sum(mentions(w) for w in message_args(bare))
-    return count
+    """The credit of the whole line, against the hits of the raw line."""
+    return sum(credit(words) for words in commands)
 
 
 # Text arguments that never run: a commit message, a PR body, a search pattern. A `bd close` cited

@@ -144,10 +144,13 @@ single quotes to the end of the line (it runs, even inside a commit message, and
 not parsed): `$(bd create ...)` and everything after a substitution are refused, a single-quoted
 citation of one passes; a grep or rg with `--pre` gets no pattern credit, and a flag's value
 (`-A 3`, `-g glob`) is not taken for the pattern. Quotes and backslashes are dropped before
-counting, on the line and in the words alike, so `b""d close` and `'b''d close'` count as `bd close`. `"bd" close` and
-`\bd close` are read as direct calls and checked. Read-only verbs (`show`, `list`, `ready`,
-`search`, `memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or
-not.
+counting, on the line and in the words alike, so `b""d close` and `'b''d close'` count as
+`bd close`. `"bd" close` and `\bd close` are read as direct calls and checked. The count is per
+simple command (df-g1ko): in each, the hits of its own words joined must not pass its credit, and a
+direct call's credit never passes the hits of its own text. So a direct call the pattern misses
+(a global flag's value with a space, `bd --actor "a b" update ...`) lends no credit to a wrapped
+`timeout 3 bd close ...` in the same line. Read-only verbs (`show`, `list`, `ready`, `search`,
+`memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or not.
 
 **Known limits:** `bd sql` and `bd import` write to the database directly and are not read by the
 hook, nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`), a computed
