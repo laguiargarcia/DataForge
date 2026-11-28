@@ -11,7 +11,9 @@ Two halves, because CI has no bd (beads are local):
   an element whose top-level id ends in `Hoje`, a relation with an end there, or a deployment
   instance of such an element (df-8x0m.23.46, df-8x0m.23.48; the export keeps no source file, so
   the suffix says the model: modelo.e_hoje), and when a top-level element ends in neither `Hoje`
-  nor `Alvo`. Deployment nodes and deployment relations stay outside this rule: their ids are
+  nor `Alvo`. Also, marked or not, a relation with one end under `...Hoje` and the other under
+  `...Alvo`, and a deployment instance of a target element: the deployment is today's (df-q09j).
+  Deployment nodes and deployment relations stay outside this rule: their ids are
   deployment ids, with no model suffix. And when an unmarked component arrow of the target (an
   end is a component) has no twin in today's model: the arrow between the today twins of its ends
   (last segment with Hoje for Alvo, or GEMEOS), with the same title and codigo (df-8x0m.23.47.20).

@@ -98,11 +98,11 @@ def test_a_marked_element_of_today_fails(tag, fqn):
 
 
 @pytest.mark.parametrize("tag", marcas.TAGS)
-@pytest.mark.parametrize(("source", "target"), [
-    ("casaHoje.app", "casaHoje.servidor"), ("donoHoje", "casaAlvo.app"), ("casaAlvo.app", "pluggyHoje")])
-def test_a_marked_relation_with_an_end_in_today_fails(tag, source, target):
+@pytest.mark.parametrize(("source", "target", "count"), [  # count 2: the arrow also crosses models
+    ("casaHoje.app", "casaHoje.servidor", 1), ("donoHoje", "casaAlvo.app", 2), ("casaAlvo.app", "pluggyHoje", 2)])
+def test_a_marked_relation_with_an_end_in_today_fails(tag, source, target, count):
     found = marcas.problems(model(relations=[relation(source, target, [tag], {"bead": "df-a"})]))
-    assert len(found) == (1 if source.startswith("casaHoje") else 2)  # the others also cross models
+    assert len(found) == count
     assert found[0].startswith(f"{source} -> {target}: usa: #{tag} no modelo de hoje")
 
 
