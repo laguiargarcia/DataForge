@@ -14,8 +14,9 @@ direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide the cal
 arguments of a direct bd call (a reason that cites `bd close`) counts as read. Read-only verbs and
 a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd import` write to
 the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
-...`, `$BD close ...`), a computed verb (`bd $v df-x`) or a shell function or alias that forwards
-to bd. The rules:
+...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function or alias that forwards
+to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd close'`). A hit inside
+`$(...)` or backticks gets no credit, even in a commit message: it runs. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -360,11 +361,47 @@ def read_line(command: str) -> list[Step]:
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
-    if mentions(command) > read_mentions(commands):
+    if mentions(command) > read_mentions(commands) - mentions(substituted(command)):
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
                     "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
     return read_commands(commands, line)
+
+
+def _substitution_end(command: str, i: int) -> int:
+    """The index after the substitution that starts at `i` (`$(` or a backtick)."""
+    if command[i] == "`":
+        end = command.find("`", i + 1)
+        return len(command) if end < 0 else end + 1
+    depth = 0
+    for j in range(i + 1, len(command)):
+        depth += {"(": 1, ")": -1}.get(command[j], 0)
+        if not depth:
+            return j + 1
+    return len(command)
+
+
+def substituted(command: str) -> str:
+    """The text of the line's command substitutions (`$(...)`, backticks), which run even inside
+    double quotes: a hit there gets no credit. Single quotes outside them keep text literal."""
+    out, single, double, i = [], False, False, 0
+    while i < len(command):
+        c = command[i]
+        if single:
+            single = c != "'"
+        elif c == "`" or command.startswith("$(", i):
+            end = _substitution_end(command, i)
+            out.append(command[i:end])
+            i = end
+            continue
+        elif c == "\\":
+            i += 1
+        elif c == "'" and not double:
+            single = True
+        elif c == '"':
+            double = not double
+        i += 1
+    return " ".join(out)
 
 
 def read_mentions(commands: list[list[str]]) -> int:
@@ -404,10 +441,30 @@ def _flag_values(words: list[str], flags: tuple[str, ...], short_m: bool = False
     return out
 
 
-def _pattern(words: list[str]) -> list[str]:
-    """A grep's pattern: its -e values, or else its first operand."""
+GREP_VALUE_FLAGS = frozenset({"-A", "-B", "-C", "-m", "-f", "-d", "-D", "--include", "--exclude",
+                              "--exclude-dir", "--label", "--max-depth", "--max-count", "--file"})
+RG_VALUE_FLAGS = GREP_VALUE_FLAGS | {"-g", "--glob", "-t", "--type", "-T", "--type-not", "-M", "-j", "-r",
+                                     "--replace", "-E", "--encoding", "--max-columns", "--threads",
+                                     "--iglob", "--type-add", "--ignore-file", "--sort", "--sortr"}
+
+
+def _pattern(words: list[str], value_flags: frozenset[str] = GREP_VALUE_FLAGS) -> list[str]:
+    """A grep's pattern: its -e values, or else its first operand (a flag's value is skipped). None
+    with `--pre`, which runs a command on each file."""
+    if any(w == "--pre" or w.startswith("--pre=") for w in words):
+        return []
     given = _flag_values(words, GREP_FLAGS)
-    return given or [w for w in words if not w.startswith("-")][:1]
+    if given:
+        return given
+    words_ = iter(words)
+    for word in words_:
+        if word == "--":
+            return list(words_)[:1]
+        if not word.startswith("-"):
+            return [word]
+        if word in value_flags:
+            next(words_, None)
+    return []
 
 
 def message_args(words: list[str]) -> list[str]:
@@ -416,7 +473,7 @@ def message_args(words: list[str]) -> list[str]:
     if not words:
         return []
     if words[0] in GREP_PROGRAMS:
-        return _pattern(words[1:])
+        return _pattern(words[1:], RG_VALUE_FLAGS if words[0] == "rg" else GREP_VALUE_FLAGS)
     if words[0] == "gh":
         if words[1:2] in (["pr"], ["issue"]) and words[2:3] and words[2] in GH_TEXT_VERBS:
             return _flag_values(words[3:], GH_TEXT_FLAGS)

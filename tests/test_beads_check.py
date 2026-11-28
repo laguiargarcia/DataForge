@@ -187,6 +187,24 @@ def test_only_the_pattern_or_message_is_exempt(command):
 
 
 @pytest.mark.parametrize("command", [
+    'bd update df-zz1 --append-notes "$(timeout 3 bd close df-x)"',
+    'bd close df-zz1 --reason "$(timeout 3 bd close df-x)"',
+    'bd update df-zz1 --append-notes "nota `timeout 3 bd close df-x`"',
+    'git commit -m "$(timeout 3 bd close df-x)"',
+    "gh pr create --body \"$(sh -c 'bd close df-x')\"",
+    'grep "$(timeout 3 bd close df-x)" docs',
+    'grep --pre "sh -c" "bd close" docs',
+    'rg -g "bd close df-x" "x" docs',
+])
+def test_a_hit_in_a_command_substitution_or_a_running_grep_gets_no_credit(command):
+    assert any(WRAPPER in m for m in refusals(command))
+
+
+def test_a_single_quoted_citation_of_a_substitution_passes():
+    assert refusals("git commit -m 'rodei `bd close df-x` e $(bd update df-y --claim)'") == []
+
+
+@pytest.mark.parametrize("command", [
     'bd close df-x --reason "r"',
     "bd close df-x -r r",
     "bd close df-x --reason=r",
