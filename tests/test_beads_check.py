@@ -172,6 +172,35 @@ def test_duplicate_and_supersede_close_with_a_no_work_reason(command, reason):
 def test_epic_close_eligible_is_refused_but_its_dry_run_passes():
     assert any("bd close <id>" in m for m in refusals("bd epic close-eligible"))
     assert check.read_line("bd epic close-eligible --dry-run") == []
+    assert check.read_line("bd epic close-eligible --dry-run=true") == []
+    assert any("bd close <id>" in m for m in refusals("bd epic close-eligible --dry-run=false"))
+
+
+@pytest.mark.parametrize("command", [
+    "bd batch", "bd batch -f ops.txt", "bd batch --file=ops.txt", "cat ops.txt | bd batch"])
+def test_batch_whose_ops_are_not_on_the_line_is_refused(command):
+    assert any("linha de comando" in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("ops", [
+    r"close df-a feito", r"dep add df-a df-b\nupdate df-a status=closed",
+    r"update df-a priority=1 status=in_progress", r'update df-a "status=IN_PROGRESS"'])
+def test_batch_that_closes_or_claims_is_refused(ops):
+    messages = refusals(f"printf '{ops}\\n' | bd batch")
+    assert any("bd update <id> --claim" in m for m in messages)
+
+
+def test_batch_of_other_ops_on_the_line_passes():
+    assert check.read_line(r"printf 'dep add df-a df-b\nupdate df-a priority=1\n' | bd batch") == []
+    assert check.read_line("echo 'update df-a status=open' | bd batch -m msg") == []
+    assert check.read_line("bd batch --dry-run -f ops.txt") == []
+
+
+def test_duplicates_auto_merge_is_refused():
+    assert any("bd duplicate <id> --of" in m for m in refusals("bd duplicates --auto-merge"))
+    assert check.read_line("bd duplicates") == []
+    assert check.read_line("bd duplicates --auto-merge --dry-run") == []
+    assert refusals("bd duplicates --auto-merge --dry-run=false")
 
 
 @pytest.mark.parametrize("command", [

@@ -121,15 +121,22 @@ so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
 
 **Refused shortcuts:** `bd close` without an id (closes the last touched bead), `bd close
 --claim-next`, `bd update --status closed`, `bd epic close-eligible` (close each epic with `bd close`),
-an id from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced
-quotes).
+`bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), `bd batch` whose ops come
+from stdin or `-f` (only ops written on the line, `printf '...' | bd batch`, can be read) or that has a
+`close` or an `update <id> status=closed|in_progress` op (use `bd close` and `bd update --claim`), an id
+from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced quotes).
+`--dry-run` is read by its value: `--dry-run=false` is no dry run.
+
+**Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook.
 
 **Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update <id>
 --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
 `bd done` and `bd todo done <id>...` (each with its `--reason`), and `bd duplicate <id> --of <x>` and
 `bd supersede <id> --with <x>`, read as a close with reason `duplicado: de <x>` and `descartado:
-substituído por <x>` (only the hook's reading: bd stores its own reason text): no labels or note asked, as for a dropped bead, but the architecture mark check
-still applies. `--help`/`-h` of any of them passes, and so does `bd epic close-eligible --dry-run`.
+substituído por <x>` (only the hook's reading: bd stores its own reason text): no labels or note
+asked, as for a dropped bead, but the architecture mark check still applies. `--help`/`-h` of any of
+them passes, and so do `bd epic close-eligible --dry-run`, `bd duplicates --auto-merge --dry-run` and
+`bd batch --dry-run`.
 
 ## By hand
 

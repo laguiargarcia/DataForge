@@ -1,7 +1,13 @@
 """Conferência do bead (df-m60c): a bead starts with an acceptance criterion and closes with the
 labels and the note the measurement needs.
 
-Three bd commands are checked, nothing else:
+The verbs that create, claim or close are checked, nothing else: `bd create` (`new`, `q`), a claim
+(`bd update --claim` or `--status in_progress`), a close (`bd close`, `done`, `todo done`, `duplicate`,
+`supersede`), and the batch verbs, refused: `bd update --status closed`, `bd epic close-eligible` and
+`bd duplicates --auto-merge` (both pass with `--dry-run`, read by its value: `--dry-run=false` is no
+dry run), and `bd batch` whose ops are not written on the line (stdin, `-f`) or that closes or claims
+(`close`, `update ... status=closed|in_progress`). Known limit: `bd sql` and `bd import` write to the
+database directly and are not read. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -52,6 +58,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -103,6 +110,9 @@ SUBCOMMAND_BOOL_FLAGS = {
     "close": frozenset({"--claim-next", "--continue", "-f", "--force", "--no-auto", "--suggest-next"}),
     "update": frozenset({"--claim", "--allow-empty-description", "--ephemeral", "--history",
                          "--no-history", "--persistent", "--stdin"}),
+    "batch": frozenset({"--dry-run"}),
+    "duplicates": frozenset({"--auto-merge", "--dry-run"}),
+    "epic": frozenset({"--dry-run"}),
 }
 SHORT_FLAGS = {"-r": "--reason", "-s": "--status", "-f": "--force"}
 CREATE_SUBCOMMANDS = frozenset({"create", "new", "q"})
@@ -123,6 +133,9 @@ SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier 
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
 IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
+FEEDERS = frozenset({"echo", "printf"})  # a command before `bd batch` whose words are the batch's ops
+FALSE_WORDS = frozenset({"false", "0", "f", "no"})
+BATCH_STATUSES = frozenset({"closed", "in_progress"})
 
 
 # --------------------------------------------------------------------------- reading the command
@@ -139,6 +152,11 @@ class BdCall:
 
     def has(self, flag: str) -> bool:
         return flag in self.options
+
+    def dry_run(self) -> bool:
+        """`--dry-run` given and, read by its value (`--dry-run=false` is no dry run), on."""
+        values = self.values("--dry-run")
+        return bool(values) and values[-1].strip().lower() not in FALSE_WORDS
 
 
 def _read_args(call: BdCall, rest: list[str]) -> None:
@@ -198,6 +216,7 @@ class LineState:
         self.labels: dict[str, set[str]] = {}
         self.acceptance: set[str] = set()
         self.steps: list[Step] = []
+        self.before: list[str] = []  # the simple command before the one being fed, for `bd batch`
 
     def add_labels(self, beads: list[str], labels: list[str]) -> None:
         for bead in beads:
@@ -279,9 +298,35 @@ class LineState:
             other = (call.values(flag) or [""])[-1]
             call.positionals = call.positionals[:1]  # bd takes one id; the reason is bd's own
             self.close(call, implied=f"{prefix} {other}")
-        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.has("--dry-run"):
+        elif call.sub == "epic" and call.positionals[:1] == ["close-eligible"] and not call.dry_run():
             self.refuse("`bd epic close-eligible` fecha vários épicos sem conferência. Feche cada um com "
                         "`bd close <id> --reason \"...\"`.")
+        elif call.sub == "duplicates" and call.has("--auto-merge") and not call.dry_run():
+            self.refuse("`bd duplicates --auto-merge` fecha as duplicatas sem conferência. Feche cada uma "
+                        "com `bd duplicate <id> --of <outro>`.")
+        elif call.sub == "batch" and not call.dry_run() and not call.has("--help"):
+            self.batch(call)
+
+    def batch(self, call: BdCall) -> None:
+        """`bd batch` reads its ops from stdin or a file: only ops written on the line (`printf '...' |
+        bd batch`) can be read, and none of them may close or claim."""
+        feeder = strip_prefix(self.before)
+        if call.has("--file") or call.has("--force") or not feeder or feeder[0] not in FEEDERS:
+            self.refuse("`bd batch` com as operações fora da linha de comando (entrada padrão, `-f`) não "
+                        "dá para conferir. Escreva-as na linha (`printf 'dep add ...\\n' | bd batch`), ou "
+                        "rode cada uma com o comando dela: `bd close <id> --reason \"...\"`, "
+                        "`bd update <id> --claim`.")
+            return
+        text = " ".join(w for w in feeder[1:] if not w.startswith("-")).replace("\\n", "\n")
+        for op in text.splitlines():
+            try:
+                words = shlex.split(op)
+            except ValueError:
+                words = op.split()
+            statuses = {w.partition("=")[2].strip().lower() for w in words[2:] if w.lower().startswith("status=")}
+            if words[:1] == ["close"] or (words[:1] == ["update"] and statuses & BATCH_STATUSES):
+                self.refuse(f"`bd batch` com `{op.strip()}` fecha ou reivindica sem conferência. Feche com "
+                            "`bd close <id> --reason \"...\"` e reivindique com `bd update <id> --claim`.")
 
 
 def read_line(command: str) -> list[Step]:
@@ -292,7 +337,7 @@ def read_line(command: str) -> list[Step]:
     try:
         commands = split_commands(command)
     except ValueError:
-        if re.search(r"\bbd\s+(close|done|update|todo|duplicate|supersede|epic)\b", command):
+        if re.search(r"\bbd\s+(close|done|update|todo|duplicates?|supersede|epic|batch)\b", command):
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
@@ -306,6 +351,7 @@ def read_commands(commands: list[list[str]], line: LineState | None = None) -> l
         call = parse_bd(strip_prefix(words))
         if call is not None:
             line.feed(call)
+        line.before = words
     return line.steps
 
 
