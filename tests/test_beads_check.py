@@ -1142,9 +1142,9 @@ def test_main_contexto_dispatches_to_the_context(ctx, tmp_path, monkeypatch, cap
 
 
 def test_two_boxes_are_ordered_tier_by_tier_box_by_box_each_share_by_id():
-    ids = ("p", "p.b", "p.b.y", "p.b.x", "q", "q.a", "q.a.w", "a", "m", "z")
+    ids = ("p", "p.b", "p.b.z", "q", "q.a", "q.a.a", "a", "z", "la", "lz")
     model = {"elements": [{"id": i} for i in ids],
-             "relations": [{"source": "p.b", "target": "z"}, {"source": "p.b", "target": "m"},
-                           {"source": "q.a", "target": "a"}]}
+             "relations": [{"source": "p.b", "target": "z"}, {"source": "q.a", "target": "a"},
+                           {"source": "p.b.z", "target": "lz"}, {"source": "q.a.a", "target": "la"}]}
     assert check.ordered_boxes(model, ["p.b", "q.a"]) == [
-        "p.b", "q.a", "p", "q", "m", "z", "a", "p.b.x", "p.b.y", "q.a.w"]  # z before a: per box, not global
+        "p.b", "q.a", "p", "q", "z", "a", "lz", "la", "p.b.z", "q.a.a"]  # z before a: per box, not global
