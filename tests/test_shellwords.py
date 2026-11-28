@@ -23,6 +23,8 @@ _spec.loader.exec_module(shellwords)
     ("a \\\n b\nc", [["a", "b"], ["c"]]),
     ("echo a#b ; echo $# ; c", [["echo", "a#b"], ["echo", "$#"], ["c"]]),
     ("a # b ; c\nd", [["a"], ["d"]]),
+    ("echo a\\ #b ; c", [["echo", "a #b"], ["c"]]),
+    ("a >| f ; b <> g ; c 2>>'x y' d", [["a"], ["b"], ["c", "d"]]),
     ("echo '# x' \"#y\" \\#z", [["echo", "# x", "#y", "#z"]]),
 ])
 def test_split_commands(command, expected):

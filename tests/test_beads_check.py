@@ -201,8 +201,10 @@ def test_a_hash_inside_a_word_does_not_hide_a_wrapped_call(command):
     assert any(WRAPPER in m for m in refusals(command))
 
 
-def test_a_redirect_between_bd_and_its_verb_counts_on_the_line():
-    assert check.mentions(check.unredirected("bd 2>/dev/null update df-x")) == 1
+@pytest.mark.parametrize("redirect", [">| /tmp/f", ">&/dev/null", '2>>"/tmp/a b"', "<> /tmp/f"])
+def test_a_redirect_and_an_escaped_hash_leave_no_spare_credit(redirect):
+    command = f"bd {redirect} update df-x --title t ; echo a\\ #b ; timeout 3 bd close df-y"
+    assert any(WRAPPER in m for m in refusals(command))
 
 
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
