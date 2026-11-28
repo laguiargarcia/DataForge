@@ -740,39 +740,45 @@ def hook(event: dict, project: Path) -> dict | None:
 MAX_CONTEXT = 16  # lines of boxes per claim: a container's outside neighbours fit (df-675g)
 
 
+def relation_pairs(model: dict) -> list[tuple]:
+    """(source, target) of every relation of the model."""
+    return [(r.get("source"), r.get("target")) for r in model.get("relations") or () if isinstance(r, dict)]
+
+
+def lift(end: str, ids: set[str], ancestors: set[str]) -> str | None:
+    """The shortest prefix of `end` that is a box and not one of `ancestors`."""
+    parts = end.split(".")
+    heads = (".".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return next((h for h in heads if h in ids and h not in ancestors), None)
+
+
+def own_ends(pairs: list[tuple], box: str, ids: set[str]) -> set[str]:
+    """Both ends of every relation of `box` itself that are boxes."""
+    return {e for pair in pairs if box in pair for e in pair if e in ids}
+
+
+def lifted_ends(pairs: list[tuple], box: str, ids: set[str]) -> set[str]:
+    """The far ends outside `box` of its descendants' relations, each lifted out of it."""
+    inside = box + "."
+    ancestors = {box[:i] for i in range(len(box)) if box[i] == "."}
+    far = {b for pair in pairs for a, b in (pair, pair[::-1])
+           if isinstance(a, str) and a.startswith(inside) and b in ids and b != box and not b.startswith(inside)}
+    return {up for b in far if (up := lift(b, ids, ancestors))}
+
+
 def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[str], list[str]]:
     """The neighbours of `box` in four tiers: its parent, the far ends of its own relations, the far
     ends of its descendants' relations lifted to the outermost box that is outside `box` and not one
     of its ancestors, and its children last (its doc covers its inside). A component box has no
     last two."""
     ids = box_ids(model) or set()
+    pairs = relation_pairs(model)
     parent = box.rpartition(".")[0]
-    inside = box + "."
-    ancestors = {box[:i] for i in range(len(box)) if box[i] == "."}
-
-    def lift(end: str) -> str | None:
-        parts = end.split(".")
-        for i in range(1, len(parts) + 1):
-            head = ".".join(parts[:i])
-            if head in ids and head not in ancestors:
-                return head
-        return None
-
-    own, lifted = set(), set()
-    for r in model.get("relations") or ():
-        if not isinstance(r, dict):
-            continue
-        pair = (r.get("source"), r.get("target"))
-        if box in pair:
-            own.update(e for e in pair if e in ids)
-        for a, b in (pair, pair[::-1]):
-            if isinstance(a, str) and isinstance(b, str) and a.startswith(inside) \
-                    and b in ids and b != box and not b.startswith(inside) and (up := lift(b)):
-                lifted.add(up)
-    children = sorted(i for i in ids if i.startswith(inside) and "." not in i[len(inside):])
     parents = [parent] if parent in ids else []
-    ends = sorted(own - {box, *parents})
-    return parents, ends, sorted(lifted - {box, *parents, *ends}), children
+    ends = sorted(own_ends(pairs, box, ids) - {box, *parents})
+    lifted = sorted(lifted_ends(pairs, box, ids) - {box, *parents, *ends})
+    children = sorted(i for i in ids if i.rpartition(".")[0] == box)
+    return parents, ends, lifted, children
 
 
 def neighbours(model: dict, box: str) -> list[str]:
