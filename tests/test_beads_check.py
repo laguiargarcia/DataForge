@@ -1019,6 +1019,12 @@ def test_a_descendant_far_end_is_lifted_to_the_outermost_box_outside():
     assert check.neighbours(model, "r.k") == ["r.k", "r", "r.o", "r.k.c"]  # r is an ancestor: not lifted
 
 
+def test_a_descendant_far_end_outside_the_model_is_not_lifted():
+    model = {"elements": [{"id": i} for i in ("r", "r.k", "r.k.c", "r.o")],
+             "relations": [{"source": "r.k.c", "target": "r.o.ghost"}]}
+    assert check.neighbours(model, "r.k") == ["r.k", "r", "r.k.c"]  # r.o is a box, r.o.ghost is not
+
+
 def test_a_container_of_the_real_model_lists_its_children_and_lifted_ends():
     model = json.loads((SCRIPT.parents[2] / "arquitetura" / "modelo.json").read_text(encoding="utf-8"))
     box = "casaHoje.pipelineHoje"
@@ -1027,7 +1033,7 @@ def test_a_container_of_the_real_model_lists_its_children_and_lifted_ends():
     assert children
     assert set(children) <= set(found)
     for end in ("pluggyHoje", "backupHoje", "bancoNinhoHoje"):
-        assert any(b.split(".")[-1] == end for b in found), end
+        assert any(b.split(".")[-1] == end for b in found), f"{end} missing among the {len(found)} neighbours of {box}"
     assert found[:2] == [box, "casaHoje"]
     assert min(found.index(c) for c in children) > max(found.index(b) for b in found if b not in children)
 
