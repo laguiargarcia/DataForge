@@ -1222,3 +1222,14 @@ def test_parents_and_children_also_go_box_by_box():
     assert check.ordered_boxes(deep, ["a.b.c", "a.bz"]) == ["a.b.c", "a.bz", "a.b", "a"]  # not a, a.b
     nested = {"elements": [{"id": i} for i in ("a", "a.b", "a.c", "a.b.x")], "relations": []}
     assert check.ordered_boxes(nested, ["a", "a.b"]) == ["a", "a.b", "a.c", "a.b.x"]  # not a.b.x, a.c
+
+
+@pytest.mark.parametrize("command", ["bd close df-a --help=false", "bd batch -h=false", "bd batch --help=0"])
+def test_help_is_read_by_its_value(command):
+    assert refusals(command) or check.read_line(command)[0].kind == "close"
+
+
+@pytest.mark.parametrize("program", ["/usr/local/bin/bd", "~/.local/bin/bd", "./bd"])
+def test_bd_called_by_path_is_checked(program):
+    assert kinds(check.read_line(f"{program} close df-a --reason r")) == [("close", "df-a")]
+    assert refusals(f"cd x && {program} batch")

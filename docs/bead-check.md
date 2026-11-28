@@ -124,8 +124,10 @@ so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
 `bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), every `bd batch` (its
 ops come from stdin or a file, and reading them from the line before it cannot be made safe: `;`,
 `&&`, redirects, heredocs, `$VAR`, `$(...)` and printf escapes all hide a `close`; run each op as its
-own bd command, which the hook checks), an id from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced quotes).
-`--dry-run` is read by its value: `--dry-run=false` is no dry run.
+own bd command, which the hook checks), an id from a variable (`bd close "$ID"`), and a close or
+claim the script cannot read (unbalanced quotes). `--dry-run`, `--help` and `-h` are read by their
+value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by path (`./bd`,
+`~/.local/bin/bd`) gets the same checks.
 
 **Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook.
 

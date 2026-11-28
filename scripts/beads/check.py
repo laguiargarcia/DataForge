@@ -97,7 +97,7 @@ BD_TIMEOUT = 20
 GIT_TIMEOUT = 10
 MODEL_ON_MAIN = "origin/main:arquitetura/modelo.json"
 
-BD_WORD = re.compile(r"(?:^|[\s;&|(`])bd(?:$|\s)")
+BD_WORD = re.compile(r"(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|\s)")  # also by path: ./bd, ~/.local/bin/bd
 BEAD_ID = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)+(?:\.\d+)*$")
 NOTE_MARK = re.compile(r"\b(n[ãa]o\s+conferi|conferi|assumi)\s*:", re.IGNORECASE)
 NOTE_NAMES = {"conferi": "Conferi:", "nao conferi": "Não conferi:", "assumi": "Assumi:"}
@@ -150,10 +150,17 @@ class BdCall:
     def has(self, flag: str) -> bool:
         return flag in self.options
 
-    def dry_run(self) -> bool:
-        """`--dry-run` given and, read by its value (`--dry-run=false` is no dry run), on."""
-        values = self.values("--dry-run")
+    def on(self, flag: str) -> bool:
+        """The flag given and, read by its value (`--dry-run=false` is off), on."""
+        values = self.values(flag)
         return bool(values) and values[-1].strip().lower() not in FALSE_WORDS
+
+    def dry_run(self) -> bool:
+        return self.on("--dry-run")
+
+    def help(self) -> bool:
+        """bd only prints the help: `--help` or `-h`, read by value (`--help=false` is no help)."""
+        return self.on("--help") or self.on("-h")
 
 
 def _read_args(call: BdCall, rest: list[str]) -> None:
@@ -253,7 +260,7 @@ class LineState:
                         "etiquetas da mãe e a estimativa dela (`vol:`, `inc:`, `origem:`) passa por "
                         "estimativa da filha. Acrescente `--no-inherit-labels` e dê à filha as "
                         "etiquetas dela em `-l`.")
-        if call.has("--help") or call.has("-h"):
+        if call.help():
             return  # bd only prints the help
         labels = frozenset(lab.strip() for v in call.values("--labels") for lab in v.split(",") if lab.strip())
         types = call.values("--type")
@@ -262,7 +269,7 @@ class LineState:
                                batch=any(call.has(f) for f in BATCH_FLAGS)))
 
     def close(self, call: BdCall, implied: str = "") -> None:
-        if call.has("--help") or call.has("-h"):
+        if call.help():
             return  # bd only prints the help
         if not call.positionals:
             self.refuse("`bd close` sem id fecha o último bead tocado. Diga qual: `bd close <id> ...`.")
@@ -300,7 +307,7 @@ class LineState:
         elif call.sub == "duplicates" and call.has("--auto-merge") and not call.dry_run():
             self.refuse("`bd duplicates --auto-merge` fecha as duplicatas sem conferência. Feche cada uma "
                         "com `bd duplicate <id> --of <outro>`.")
-        elif call.sub == "batch" and not (call.dry_run() or call.has("--help") or call.has("-h")):
+        elif call.sub == "batch" and not (call.dry_run() or call.help()):
             self.refuse("`bd batch` lê as operações da entrada padrão ou de um arquivo, que não dá para "
                         "conferir antes de rodar. Rode cada operação com o comando dela, que o hook "
                         "confere: `bd close <id> --reason \"...\"`, `bd update <id> --claim`, "
