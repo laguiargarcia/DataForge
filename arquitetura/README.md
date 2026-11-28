@@ -195,9 +195,10 @@ da docstring dele:
    erro (df-8ppz). Uma `chamada` fora dessa lista é erro em qualquer seta.
 11. Uma seta do hoje cuja origem tem código (é dona de arquivo ou ancestral de um dono) tem
    `metadata { codigo [...] }`, qualquer que seja o destino (banco, sistema de fora): sem ele nada
-   aponta o código por trás da seta (df-2rj6). Fica de fora o resumo de contêiner da regra 5 (outra
-   seta liga um descendente da origem a um descendente do destino), salvo quando a regra 10 pede o
-   `codigo`; a seta coberta por import recebe o erro de `codigo` da regra 7.
+   aponta o código por trás da seta (df-2rj6). Fica de fora o resumo de contêiner da regra 5 do modelo,
+   acima (nenhuma ponta é componente, e outra seta liga um descendente da origem a um descendente
+   do destino), salvo quando a regra 10 pede o `codigo`; e a seta do par exato de um import que a
+   regra 3 pede, que recebe o erro de `codigo` da regra 7.
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
 para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import delta_pool` roda
