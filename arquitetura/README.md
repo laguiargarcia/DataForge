@@ -193,6 +193,11 @@ da docstring dele:
    passava em todas as regras (df-cdk3). A seta com `chamada` ou `-[leitura]->` também tem
    `metadata { codigo [...] }` com os arquivos onde a chamada está, conferidos no código: sem ele é
    erro (df-8ppz). Uma `chamada` fora dessa lista é erro em qualquer seta.
+11. Uma seta do hoje cuja origem tem código (é dona de arquivo ou ancestral de um dono) tem
+   `metadata { codigo [...] }`, qualquer que seja o destino (banco, sistema de fora): sem ele nada
+   aponta o código por trás da seta (df-2rj6). Fica de fora o resumo de contêiner da regra 5 (outra
+   seta liga um descendente da origem a um descendente do destino), salvo quando a regra 10 pede o
+   `codigo`; a seta coberta por import recebe o erro de `codigo` da regra 7.
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
 para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import delta_pool` roda
