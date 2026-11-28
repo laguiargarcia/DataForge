@@ -15,6 +15,9 @@ Two halves, because CI has no bd (beads are local):
   deployment ids, with no model suffix. And when an unmarked component arrow of the target (an
   end is a component) has no twin in today's model: the arrow between the today twins of its ends
   (last segment with Hoje for Alvo, or GEMEOS), with the same title and codigo (df-8x0m.23.47.20).
+  And when a target component that is not #novo differs in codigo from its today twin (except the
+  re-cuts of RECORTES), or, unmarked, in title or description, and when a target component
+  that is not #novo has no today twin (df-35s5).
 - `marcas.py --bd` (local, with bd): also fails when a marked bead is closed or does
   not exist. The close hook (scripts/beads/check.py) refuses `bd close` of a bead origin/main still
   marks, with `marked_beads`.
@@ -43,6 +46,9 @@ TAGS = modelo.MARCAS
 GEMEOS = {"nucleoAlvo": "servidorHoje", "historicoRunsAlvo": "historicoHoje", "rotaTabelasAlvo": "apiHoje",
           "appsAlvo": "apiHoje", "historicoAlvo": "dbDataforgeHoje", "bancoAppAlvo": "bancoNinhoHoje",
           "appCelularAlvo": "telasNinhoHoje"}
+# The re-cut of the API (README, component rules): the target splits these out of apiHoje, so their
+# codigo is a part of the twin's. The renamed GEMEOS keep today's codigo.
+RECORTES = frozenset({"appsAlvo", "rotaTabelasAlvo"})
 KEY = "bead"
 BEAD_ID = re.compile(r"df-[a-z0-9]+(?:\.\d+)*")  # used with fullmatch: no trailing newline
 BD_TIMEOUT = 20
@@ -154,13 +160,44 @@ def _twin_problem(r: dict, hoje: dict[str, str], today: dict[tuple, dict]) -> li
     return []
 
 
+def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, str]) -> list[str]:
+    """What is wrong with one target component (README, component rules, df-35s5): one not #novo
+    has a today twin; one with a twin and not #novo has its codigo, except a re-cut (RECORTES);
+    unmarked, also its title and description."""
+    tags = [t for t in e.get("tags") or () if t in TAGS]
+    if "novo" in tags:
+        return []
+    twin = hoje_ids.get(_gemeo(e.get("id"), hoje) or "")
+    if twin is None:
+        marca = f"#{tags[0]}" if tags else "sem marca"  # #muda and #sai say it exists today too
+        return [f"{e.get('id')}: componente {marca} sem gêmeo no hoje (o id com Hoje no lugar de Alvo, ou "
+                "GEMEOS); ponha #novo"]
+    found = []
+    leaf = str(e.get("id")).rsplit(".", 1)[-1]
+    if leaf not in RECORTES and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):
+        found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
+                     "copie o codigo de hoje (só o re-corte de RECORTES tem outro)")
+    return found if tags else found + _text_problems(e, twin)
+
+
+def _text_problems(e: dict, twin: dict) -> list[str]:
+    """An unmarked target component has the title and description of its today twin."""
+    return [f"{e.get('id')}: componente sem marca com {name} diferente do gêmeo de hoje "
+            f"{twin.get('id')}; ponha a marca da mudança ou copie {the_name} de hoje"
+            for field, name, the_name in (("title", "título", "o título"), ("description", "descrição", "a descrição"))
+            if e.get(field) != twin.get(field)]
+
+
 def _twin_problems(model: dict) -> list[str]:
     """An unmarked component arrow of the target (an end is a component) is today's arrow as it is
     (README, "Marcas do alvo"): today has the arrow between the twins of its ends, with the same title
     and codigo (df-8x0m.23.47.20). Container arrows stay out: today keeps a container arrow only as
     the summary of several component arrows (README rule 5), the target keeps its own as the plan."""
     componentes, hoje, today = _twin_index(model)
-    return [p for r in model.get("relations") or ()
+    elements = model.get("elements") or ()
+    hoje_ids = {e.get("id"): e for e in elements if modelo.e_hoje(e.get("id"))}
+    return [p for e in elements if e.get("kind") == modelo.COMPONENTE and not modelo.e_hoje(e.get("id"))
+            for p in _element_twin_problem(e, hoje_ids, hoje)] + [p for r in model.get("relations") or ()
             if not modelo.e_hoje(r.get("source")) and not any(t in TAGS for t in r.get("tags") or ())
             and {r.get("source"), r.get("target")} & componentes
             for p in _twin_problem(r, hoje, today)]

@@ -278,15 +278,22 @@ def test_the_versioned_model_is_fully_marked():
     assert marcas.problems(marcas.modelo.load()) == []
 
 
-def componente(fqn):
-    return {**element(fqn), "kind": "componente"}
+def componente(fqn, codigo=None, leaf=None):
+    """A component titled by its leaf without the model suffix (or `leaf`, for a GEMEOS twin), so the
+    Hoje and Alvo twins match."""
+    leaf = leaf or fqn.rsplit(".", 1)[-1].removesuffix("Hoje").removesuffix("Alvo")
+    return {**element(fqn, metadata={"codigo": codigo} if codigo else None), "kind": "componente",
+            "title": leaf, "description": f"o {leaf}"}
 
 
 ESPELHO = model(
-    [componente("casaHoje.dfHoje.apiHoje"), componente("casaHoje.dfHoje.motorHoje"),
+    [componente("casaHoje.dfHoje.apiHoje", ["api.py"]), componente("casaHoje.dfHoje.motorHoje", ["m.py"]),
      componente("casaHoje.ninhoHoje.servidorHoje"), element("casaHoje.dbDataforgeHoje"),
-     componente("casaAlvo.dfAlvo.apiAlvo"), componente("casaAlvo.dfAlvo.motorAlvo"),
-     componente("casaAlvo.dfAlvo.rotaTabelasAlvo"), componente("casaAlvo.servidorAlvo.nucleoAlvo"),
+     componente("casaAlvo.dfAlvo.apiAlvo", ["api.py"]), componente("casaAlvo.dfAlvo.motorAlvo", ["m.py"]),
+     componente("casaAlvo.dfAlvo.rotaTabelasAlvo", leaf="api"),
+     componente("casaAlvo.servidorAlvo.nucleoAlvo", leaf="servidor"),
+     componente("casaHoje.dfHoje.historicoHoje", ["h.py"]),
+     componente("casaAlvo.dfAlvo.historicoRunsAlvo", ["h.py"], leaf="historico"),
      element("casaAlvo.historicoAlvo")],
     [relation("casaHoje.dfHoje.apiHoje", "casaHoje.dfHoje.motorHoje", metadata={"codigo": ["a.py"]}),
      relation("casaHoje.ninhoHoje.servidorHoje", "casaHoje.dbDataforgeHoje", metadata={"codigo": ["n.py"]},
@@ -326,4 +333,75 @@ def test_a_today_leaf_name_used_twice_has_no_twin():
     broken = json.loads(json.dumps(ESPELHO))
     broken["elements"].append(componente("casaHoje.outroHoje.motorHoje"))
     assert [p.split(": ", 1)[0] for p in marcas.problems(broken)] == [
-        "casaAlvo.dfAlvo.apiAlvo -> casaAlvo.dfAlvo.motorAlvo", "casaAlvo.dfAlvo.rotaTabelasAlvo -> casaAlvo.dfAlvo.motorAlvo"]
+        "casaAlvo.dfAlvo.motorAlvo", "casaAlvo.dfAlvo.apiAlvo -> casaAlvo.dfAlvo.motorAlvo", "casaAlvo.dfAlvo.rotaTabelasAlvo -> casaAlvo.dfAlvo.motorAlvo"]
+
+
+def _componente_alvo(broken, fqn):
+    return next(e for e in broken["elements"] if e["id"] == fqn)
+
+
+@pytest.mark.parametrize(("change", "problem"), [
+    ({"metadata": {"codigo": ["dataforge/models.py"]}},
+     "componente com codigo diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; copie o codigo de hoje "
+     "(só o re-corte de RECORTES tem outro)"),
+    ({"description": "outra"}, "componente sem marca com descrição diferente do gêmeo de hoje "
+                               "casaHoje.dfHoje.motorHoje; ponha a marca da mudança ou copie a descrição de hoje"),
+    ({"title": "outro"}, "componente sem marca com título diferente do gêmeo de hoje "
+                         "casaHoje.dfHoje.motorHoje; ponha a marca da mudança ou copie o título de hoje"),
+])
+def test_a_target_component_out_of_step_with_its_today_twin_fails(change, problem):
+    """df-35s5: a component that exists keeps today's codigo; unmarked, also its title and description."""
+    broken = json.loads(json.dumps(ESPELHO))
+    _componente_alvo(broken, "casaAlvo.dfAlvo.motorAlvo").update(change)
+    assert marcas.problems(broken) == [f"casaAlvo.dfAlvo.motorAlvo: {problem}"]
+
+
+def test_a_marked_target_component_may_change_its_text_but_not_its_codigo():
+    broken = json.loads(json.dumps(ESPELHO))
+    motor = _componente_alvo(broken, "casaAlvo.dfAlvo.motorAlvo")
+    motor.update({"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["outro.py"]}, "description": "nova"})
+    assert [p.split(": ", 1)[1].split(";")[0] for p in marcas.problems(broken)] == [
+        "componente com codigo diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje"]
+    motor["metadata"]["codigo"] = ["m.py"]
+    assert marcas.problems(broken) == []
+
+
+def test_a_new_component_and_the_gemeos_recuts_stay_out_of_the_codigo_rule():
+    broken = json.loads(json.dumps(ESPELHO))
+    _componente_alvo(broken, "casaAlvo.dfAlvo.motorAlvo").update(
+        {"tags": ["novo"], "metadata": {"bead": "df-a.1"}, "title": "x", "description": "y"})
+    _componente_alvo(broken, "casaAlvo.dfAlvo.rotaTabelasAlvo").update(
+        {"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["dataforge/api/routers/tables.py"]}})
+    assert [p for p in marcas.problems(broken) if p.startswith(("casaAlvo.dfAlvo.motorAlvo:",
+                                                               "casaAlvo.dfAlvo.rotaTabelasAlvo:"))] == []
+
+
+@pytest.mark.parametrize(("fqn", "twin"), [("casaAlvo.servidorAlvo.nucleoAlvo", "casaHoje.ninhoHoje.servidorHoje"),
+                                           ("casaAlvo.dfAlvo.historicoRunsAlvo", "casaHoje.dfHoje.historicoHoje")])
+def test_a_renamed_gemeo_keeps_todays_codigo(fqn, twin):
+    """Only the re-cuts (RECORTES) have their own codigo; a renamed GEMEOS twin keeps today's."""
+    broken = json.loads(json.dumps(ESPELHO))
+    _componente_alvo(broken, fqn)["metadata"] = {"codigo": ["cortado.py"]}
+    assert [p.split(";")[0] for p in marcas.problems(broken)] == [
+        f"{fqn}: componente com codigo diferente do gêmeo de hoje {twin}"]
+
+
+def test_an_unmarked_target_component_without_a_today_twin_fails():
+    broken = json.loads(json.dumps(ESPELHO))
+    broken["elements"].append(componente("casaAlvo.dfAlvo.fantasmaAlvo"))
+    assert marcas.problems(broken) == [
+        "casaAlvo.dfAlvo.fantasmaAlvo: componente sem marca sem gêmeo no hoje (o id com Hoje no lugar de Alvo, "
+        "ou GEMEOS); ponha #novo"]
+    broken["elements"][-1].update({"tags": ["novo"], "metadata": {"bead": "df-a.1"}})
+    assert marcas.problems(broken) == []
+
+
+@pytest.mark.parametrize("tag", ["muda", "sai"])
+def test_a_changed_or_leaving_target_component_without_a_today_twin_fails(tag):
+    """#muda and #sai say the component exists today, so it has a twin there."""
+    broken = json.loads(json.dumps(ESPELHO))
+    broken["elements"].append({**componente("casaAlvo.dfAlvo.fantasmaAlvo"), "tags": [tag],
+                               "metadata": {"bead": "df-a.1"}})
+    assert marcas.problems(broken) == [
+        f"casaAlvo.dfAlvo.fantasmaAlvo: componente #{tag} sem gêmeo no hoje (o id com Hoje no lugar de Alvo, "
+        "ou GEMEOS); ponha #novo"]
