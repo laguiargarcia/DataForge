@@ -161,8 +161,9 @@ is the box; for a container box also its children and the far ends of its descen
 each lifted to the outermost box outside the container that is not one of its ancestors (so a
 component of `casaHoje.pipelineHoje` calling `casaHoje.backupHoje.x` lists `casaHoje.backupHoje`;
 df-675g). Without repeats, at most 12 lines plus `... e mais N`. The order is fixed: the bead's own
-boxes, then their parents, then the far ends of their own relations, then their children, then the
-lifted far ends (each group sorted by id), so the cut drops the inside of a container first. The
+boxes, then their parents, then the far ends of their own relations, then the lifted far ends,
+then their children (each group sorted by id), so the cut drops the inside of a container first:
+its doc already covers it, the neighbours outside matter more. The
 container rule holds only after Lucas's next pull of the main checkout: the hook runs that
 checkout's `check.py` (df-5k5v). Each line: id, title, the doc path (`docs_por_elemento` of `scripts/arquitetura/docs.py`) and
 the `topic` / `read_when` of its front matter. The model and the doc text come from origin/main

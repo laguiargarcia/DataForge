@@ -741,9 +741,10 @@ MAX_CONTEXT = 12  # lines of boxes per claim
 
 
 def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[str], list[str]]:
-    """The neighbours of `box` in four tiers: its parent, the far ends of its own relations, its
-    children, and the far ends of its descendants' relations lifted to the outermost box that is
-    outside `box` and not one of its ancestors. A component box has no last two."""
+    """The neighbours of `box` in four tiers: its parent, the far ends of its own relations, the far
+    ends of its descendants' relations lifted to the outermost box that is outside `box` and not one
+    of its ancestors, and its children last (its doc covers its inside). A component box has no
+    last two."""
     ids = box_ids(model) or set()
     parent = box.rpartition(".")[0]
     inside = box + "."
@@ -771,12 +772,12 @@ def neighbour_tiers(model: dict, box: str) -> tuple[list[str], list[str], list[s
     children = sorted(i for i in ids if i.startswith(inside) and "." not in i[len(inside):])
     parents = [parent] if parent in ids else []
     ends = sorted(own - {box, *parents})
-    return parents, ends, children, sorted(lifted - {box, *parents, *ends, *children})
+    return parents, ends, sorted(lifted - {box, *parents, *ends}), children
 
 
 def neighbours(model: dict, box: str) -> list[str]:
-    """`box`, its parent, the far ends of its own relations, then (for a container) its children and
-    its descendants' far ends lifted out of it, without repeats; [] for an unknown box."""
+    """`box`, its parent, the far ends of its own relations, then (for a container) its descendants'
+    far ends lifted out of it and its children, without repeats; [] for an unknown box."""
     if box not in (box_ids(model) or set()):
         return []
     return list(dict.fromkeys([box, *(b for tier in neighbour_tiers(model, box) for b in tier)]))
@@ -809,8 +810,8 @@ def box_line(model: dict, box: str, docs: dict[str, str], front: Callable[[str],
 
 def ordered_boxes(model: dict, values: list[str]) -> list[str]:
     """The neighbours of every box in `values`, in a fixed order: the boxes themselves, their
-    parents, the far ends of their own relations, then their children and lifted far ends; so the
-    cut at MAX_CONTEXT drops the inside of a container first."""
+    parents, the far ends of their own relations, then the lifted far ends, then their children; so
+    the cut at MAX_CONTEXT drops the inside of a container first."""
     tiers: list[list[str]] = [[], [], [], [], []]
     for value in values:
         if value not in (box_ids(model) or set()):
