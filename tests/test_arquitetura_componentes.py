@@ -265,7 +265,8 @@ def test_the_codigo_of_every_arrow_of_the_pair_counts(tmp_path):
 def test_an_arrow_at_the_container_does_not_cover_a_components_import(tmp_path):
     lib = "casaHoje.libHoje"
     files = {"app/a/x.py": "import lib.z\n", "app/b/y.py": "", "lib/z.py": "import app.b.y\n"}
-    assert run(tmp_path, two_components([box(lib, ["lib"])]), files, relations=[rel(APP, lib), rel(lib, APP)]) == (
+    relations = [rel(APP, lib, ["app/a/x.py"]), rel(lib, APP, ["lib/z.py"])]
+    assert run(tmp_path, two_components([box(lib, ["lib"])]), files, relations=relations) == (
         1, [needs_arrow("app/a/x.py", 1, "lib/z.py", A, lib), needs_arrow("lib/z.py", 1, "app/b/y.py", lib, B)])
 
 
@@ -721,9 +722,58 @@ def test_an_import_of_a_descendant_covers_the_arrow_of_its_container(tmp_path):
 
 def test_an_arrow_to_an_element_without_code_or_of_the_alvo_needs_no_chamada(tmp_path):
     files = {"app/a/x.py": "", "app/b/y.py": ""}
-    relations = [rel(A, "casaHoje.bancoHoje"), rel("casaAlvo.xAlvo", "casaAlvo.yAlvo")]
+    relations = [rel(A, "casaHoje.bancoHoje", ["app/a/x.py"]), rel("casaAlvo.xAlvo", "casaAlvo.yAlvo")]
     elements = two_components([el("casaHoje.bancoHoje", kind="banco")])
     assert run(tmp_path, elements, files, relations=relations) == (0, [])
+
+
+# (11) a hoje arrow whose source owns code has codigo, unless it is a rule-5 container summary
+
+
+def test_an_arrow_from_a_code_owner_to_a_system_outside_without_codigo_fails(tmp_path):
+    """The break test of df-2rj6: the fake arrow guiHoje -> pluggyHoje with no codigo."""
+    gui, pluggy = f"{APP}.guiHoje", "pluggyHoje"
+    elements = [box(APP, ["app"]), el(gui, ["app/gui"]), el(pluggy, kind="sistema")]
+    files = {"app/gui/x.py": ""}
+    relation = {**rel(gui, pluggy), "title": "Seta falsa"}
+    assert run(tmp_path, elements, files, relations=[relation]) == (1, [
+        f"error: arrow {gui} -> {pluggy} 'Seta falsa': no metadata codigo: list the files where the call is"])
+
+
+@pytest.mark.parametrize("extra", [{}, {"kind": "leitura"}])
+def test_a_container_summary_without_codigo_passes(tmp_path, extra):
+    files = {"app/a/x.py": "", "app/b/y.py": ""}
+    banco = "casaHoje.bancoHoje"
+    relations = [rel(A, banco, ["app/a/x.py"]), rel(B, banco, ["app/b/y.py"]), {**rel(APP, banco), **extra}]
+    assert run(tmp_path, two_components([el(banco, kind="banco")]), files, relations=relations) == (0, [])
+
+
+def test_an_import_between_containers_without_components_does_not_exempt_the_codigo(tmp_path):
+    """Rule (3) skips a pair with no componente, so rule (7) asks for no codigo: rule (11) does."""
+    x, y = "casaHoje.xHoje", "casaHoje.yHoje"
+    files = {"x/a.py": "import y.b\n", "y/b.py": ""}
+    relation = {**rel(x, y), "title": "t"}
+    assert run(tmp_path, [box(x, ["x"]), box(y, ["y"])], files, relations=[relation]) == (1, [
+        f"error: arrow {x} -> {y} 't': no metadata codigo: list the files where the call is"])
+
+
+def test_a_component_arrow_over_a_subcomponent_arrow_is_no_summary(tmp_path):
+    sub, banco = f"{A}.subHoje", "casaHoje.bancoHoje"
+    files = {"app/a/x.py": "", "app/a/sub/z.py": "", "app/b/y.py": ""}
+    elements = two_components([el(sub, ["app/a/sub"]), el(banco, kind="banco")])
+    relations = [{**rel(A, banco), "title": "t"}, rel(sub, banco, ["app/a/sub/z.py"])]
+    assert run(tmp_path, elements, files, relations=relations) == (1, [
+        f"error: arrow {A} -> {banco} 't': no metadata codigo: list the files where the call is"])
+
+
+def test_a_summary_between_code_owners_with_a_chamada_needs_codigo(tmp_path):
+    lib = "casaHoje.libHoje"
+    files = {"app/a/x.py": "", "app/b/y.py": "", "lib/z.py": ""}
+    relations = [{**rel(A, lib, ["app/a/x.py"]), "metadata": {"chamada": "http", "codigo": ["app/a/x.py"]}},
+                 {**rel(B, lib, ["app/b/y.py"]), "metadata": {"chamada": "http", "codigo": ["app/b/y.py"]}},
+                 {**rel(APP, lib), "title": "t", "metadata": {"chamada": "http"}}]
+    assert run(tmp_path, two_components([box(lib, ["lib"])]), files, relations=relations) == (1, [
+        f"error: arrow {APP} -> {lib} 't': no metadata codigo: list the files where the call is"])
 
 
 def test_an_unknown_chamada_fails(tmp_path):
@@ -737,7 +787,7 @@ def test_an_import_to_another_owner_does_not_cover_the_arrow(tmp_path):
     """A imports C, not B: the arrow A -> B still needs a chamada (both ends must match)."""
     c = f"{APP}.cHoje"
     files = {"app/a/x.py": "import app.c.z\n", "app/b/y.py": "", "app/c/z.py": ""}
-    relations = [rel(A, c, ["app/a/x.py"]), {**rel(A, B), "title": "t"}]
+    relations = [rel(A, c, ["app/a/x.py"]), {**rel(A, B, ["app/a/x.py"]), "title": "t"}]
     assert run(tmp_path, two_components([el(c, ["app/c"])]), files, relations=relations) == (1, [
         f"error: arrow {A} -> {B} 't': no import from the code of {A} to the code of {B}: "
         "give it metadata chamada (http, cli, processo, arquivo, carga) or kind leitura"])

@@ -55,8 +55,15 @@ alvo draws code that does not exist yet.
 (10) An arrow of the hoje whose two ends own code (each is an owner or an ancestor of one) has an
     import from a file of the source (or of a descendant) to a file of the target (or of a
     descendant), or says how else it calls: kind leitura, or `metadata { chamada ... }` with one or
-    more of CHAMADAS (df-cdk3). Without it an arrow with no code behind it passes every rule. A
-    chamada outside CHAMADAS is an error on any arrow.
+    more of CHAMADAS (df-cdk3). Without it an arrow with no code behind it passes every rule. An
+    arrow with a chamada or kind leitura also has metadata codigo, the files where the call is,
+    even when an import covers it (df-8ppz). A chamada outside CHAMADAS is an error on any arrow.
+(11) An arrow of the hoje whose source owns code (an owner or an ancestor of one) has metadata
+    codigo, whatever its target (a store, a system outside): without it nothing points at the code
+    behind the arrow (df-2rj6). Exempt: a container summary of README rule 5 of the model (neither
+    end is a componente, and another arrow links a descendant of its source to a descendant of its
+    target), unless rule (10) asks for its codigo; and an arrow of the exact pair of an import that
+    rule (3) asks for, which gets its codigo error from rule (7).
 
 Code files: suffixes .py .ts .tsx .js .jsx .mjs .cjs .sh .ps1. Out of scope, so they need no owner,
 their imports are not read and an import of them is not checked: anything under a folder named
@@ -747,25 +754,54 @@ def _sob(id_: str, pai: str) -> bool:
     return id_ == pai or id_.startswith(pai + ".")
 
 
-def checar_chamadas(resultado: Resultado, relacoes: list[dict]) -> list[str]:
-    """Rule (10): a hoje arrow between two code owners has an import from one to the other, or a
-    chamada or kind leitura; one with a chamada or kind leitura also needs metadata codigo, even when
-    an import covers it. A chamada outside CHAMADAS is an error on any arrow."""
+def _resumo(relacao: dict, relacoes: list[dict], tipos: dict[str, str]) -> bool:
+    """A container summary of rule 5 of the model, above: neither end is a componente, and another
+    arrow links a descendant of its source to a descendant of its target (modelo.py checks the rest
+    of rule 5)."""
+    de, para = relacao["source"], relacao["target"]
+    if COMPONENTE in (tipos.get(de), tipos.get(para)):
+        return False
+    return any(r is not relacao and _sob(r["source"], de) and _sob(r["target"], para)
+               and (r["source"], r["target"]) != (de, para) for r in relacoes)
+
+
+def _falta_codigo(relacao: dict, relacoes: list[dict], tipos: dict[str, str], pedidos: set,
+                  pede_codigo: bool) -> bool:
+    """Rule (11): the arrow has no codigo and nothing exempts it (rule (10) asks for it, or it is
+    neither a pair rule (3) asks for nor a container summary)."""
+    if codigo(relacao):
+        return False
+    par = (relacao["source"], relacao["target"])
+    return pede_codigo or not (par in pedidos or _resumo(relacao, relacoes, tipos))
+
+
+def checar_chamadas(resultado: Resultado, elementos: list[dict], relacoes: list[dict]) -> list[str]:
+    """Rules (10) and (11): a hoje arrow between two code owners has an import from one to the
+    other, or a chamada or kind leitura; a hoje arrow whose source owns code has metadata codigo,
+    whatever its target. Exempt from that codigo: a container summary of rule 5 of the model,
+    above, unless it has a chamada or kind leitura and its target owns code (rule 10); and an
+    arrow of the exact pair of an import rule (3) asks for, which gets its codigo error from rule
+    (7). A chamada outside CHAMADAS is an error on any arrow."""
+    tipos = {e["id"]: e["kind"] for e in elementos}
     donos = set(resultado.donos.values())
     pares = {(resultado.donos[arquivo], resultado.donos[alvo])
              for arquivo, _, alvo, _ in resultado.imports if alvo in resultado.donos}
+    pedidos = {(a, b) for a, b in pares
+               if a != b and not _parente(a, b) and COMPONENTE in (tipos.get(a), tipos.get(b))}
     erros = []
     for relacao in relacoes:
         de, para, chamadas = relacao["source"], relacao["target"], codigo(relacao, "chamada")
         rotulo = f"arrow {de} -> {para} {relacao.get('title')!r}"
         erros += [f"{rotulo}: chamada {c!r} is not one of {', '.join(CHAMADAS)}" for c in chamadas if c not in CHAMADAS]
-        if not modelo.e_hoje(de) or not all(any(_sob(d, ponta) for d in donos) for ponta in (de, para)):
+        if not modelo.e_hoje(de) or not any(_sob(d, de) for d in donos):
             continue
-        if chamadas or relacao.get("kind") == LEITURA:
-            if not codigo(relacao):
-                erros.append(f"{rotulo}: no metadata codigo: list the files where the call is")
+        chama = bool(chamadas) or relacao.get("kind") == LEITURA
+        com_codigo = any(_sob(d, para) for d in donos)
+        importa = any(_sob(a, de) and _sob(b, para) for a, b in pares)
+        if _falta_codigo(relacao, relacoes, tipos, pedidos, chama and com_codigo):
+            erros.append(f"{rotulo}: no metadata codigo: list the files where the call is")
             continue
-        if any(_sob(a, de) and _sob(b, para) for a, b in pares):
+        if chama or importa or not com_codigo:
             continue
         erros.append(f"{rotulo}: no import from the code of {de} to the code of {para}: "
                      f"give it metadata chamada ({', '.join(CHAMADAS)}) or kind {LEITURA}")
@@ -781,7 +817,8 @@ def conferir(modelo_: dict, raiz: Path, arquivos, isentos: tuple[str, ...] = EXE
     resultado.erros = (checar_caminhos(modelo_, repo) + checar_repetidos(elementos) + checar_dentro(elementos)
                        + checar_sem_codigo(elementos) + checar_sem_dono(resultado.donos, repo, isentos)
                        + checar_componentes(resultado.donos, elementos)
-                       + checar_chamadas(resultado, modelo_.get("relations") or []) + sorted(por_arquivo, key=_posicao))
+                       + checar_chamadas(resultado, elementos, modelo_.get("relations") or [])
+                       + sorted(por_arquivo, key=_posicao))
     resultado.avisos.sort(key=_posicao)
     return resultado
 
