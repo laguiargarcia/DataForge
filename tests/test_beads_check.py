@@ -184,8 +184,8 @@ def test_a_bd_run_by_a_process_substitution_or_here_string_gets_no_credit(comman
 
 
 @pytest.mark.parametrize("redirect", ["2>/dev/null", ">/dev/null", "2>&1"])
-def test_a_direct_call_with_a_redirect_before_the_verb_is_checked(redirect):
-    assert kinds(check.read_line(f"bd {redirect} close df-x --reason r")) == [("close", "df-x")]
+def test_a_redirect_before_the_verb_is_refused(redirect):
+    assert any("depois do comando bd" in m for m in refusals(f"bd {redirect} close df-x --reason r"))
 
 
 def test_a_hash_inside_a_word_does_not_hide_a_direct_close():
@@ -205,6 +205,26 @@ def test_a_hash_inside_a_word_does_not_hide_a_wrapped_call(command):
 def test_a_redirect_and_an_escaped_hash_leave_no_spare_credit(redirect):
     command = f"bd {redirect} update df-x --title t ; echo a\\ #b ; timeout 3 bd close df-y"
     assert any(WRAPPER in m for m in refusals(command))
+
+
+@pytest.mark.parametrize("command", [
+    "echo $'a\\' #' ; timeout 3 bd close df-y",
+    "echo a\r#b ; timeout 3 bd close df-y",
+])
+def test_ansi_c_quotes_and_a_carriage_return_hide_nothing(command):
+    assert refusals(command) != []
+
+
+def test_a_direct_bd_with_a_carriage_return_goes_to_the_close_checks():
+    assert ("close", "df-x") in kinds(check.read_line("echo a\r ; bd close df-x --reason r"))
+
+
+def test_a_redirect_after_the_verb_passes_to_the_close_checks():
+    assert kinds(check.read_line("bd close df-x --reason r 2>/dev/null")) == [("close", "df-x")]
+
+
+def test_a_checked_verb_in_a_comment_after_a_read_passes():
+    assert refusals("bd show df-x # depois bd close df-x") == []
 
 
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():

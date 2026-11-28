@@ -150,7 +150,10 @@ simple command (df-g1ko): in each, the hits of its own words joined must not pas
 direct call's credit never passes the hits of its own text with quotes, backslashes and
 redirections (`2>/dev/null`, `2>&1`, `>x`, `<x`) dropped. So a direct call the pattern misses
 (a global flag's value with a space, `bd --actor "a b" update ...`) lends no credit to a wrapped
-`timeout 3 bd close ...` in the same line. Read-only verbs (`show`, `list`, `ready`, `search`,
+`timeout 3 bd close ...` in the same line. The line is counted twice, raw (comments dropped) and on the
+lexer's tokens (redirections dropped), and both must hold. A redirection between bd and its verb
+(`bd 2>/dev/null close`) is refused: put it after the command. A line with `$'...'` (ANSI-C
+quotes) and a checked verb is refused. Read-only verbs (`show`, `list`, `ready`, `search`,
 `memories`, `dep tree`) and a bd that is only a path or a word in prose pass, wrapped or not.
 
 **Known limits:** `bd sql` and `bd import` write to the database directly and are not read by the

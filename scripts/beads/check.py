@@ -19,8 +19,9 @@ to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd cl
 first `$(`, backtick, `<(`, `>(` or `<<<` outside single quotes to the end of the line gets credit:
 bash runs it. The count is per simple command (df-g1ko): in each, its own hits (its text with quotes,
 backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
-passes the hits of that same text; the raw line's hits must not pass the line's credit either. The
-rules:
+passes the hits of that same text; the line's hits, raw (comments dropped) and on the lexer's
+tokens, must not pass the line's credit. A redirection before the verb of a direct call, and
+`$'...'` quotes next to a checked verb, are refused. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -82,7 +83,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: shellwords
 
 from arquitetura.marcas import marked_beads
-from shellwords import line_tokens, split_commands, strip_prefix
+from shellwords import OPERATOR_CHARS, REDIRECT, drop_comments, line_tokens, split_commands, strip_prefix
 
 try:  # the main checkout may lack it until the next pull: no doc context, nothing else changes
     from arquitetura import docs as arq_docs
@@ -365,8 +366,15 @@ def read_line(command: str) -> list[Step]:
             line.refuse("não consegui ler este comando (aspas sem par?). Passe o motivo entre aspas "
                         "simples ou duplas, sem heredoc: `bd close <id> --reason \"...\"`.")
         return line.steps
+    if ansi_c_quoted(command) and mentions(command):
+        line.refuse("a linha tem `$'...'` (aspas ANSI-C) e um `bd <verbo>` conferido: o hook não lê "
+                    "essas aspas. Rode o bd num comando só dele, com aspas simples ou duplas.")
+    if redirected_bd(command):
+        line.refuse("uma chamada bd tem um redirecionamento antes do verbo. Ponha o redirecionamento "
+                    "depois do comando bd: `bd close <id> --reason \"...\" 2>/dev/null`.")
     spare = read_mentions(commands) - mentions(substituted(command))
-    if hidden_mentions(commands) or mentions(" ".join(line_tokens(command))) > spare:
+    raw = mentions(drop_comments(command))
+    if hidden_mentions(commands) or max(raw, mentions(" ".join(line_tokens(command)))) > spare:
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
                     "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
@@ -376,17 +384,40 @@ def read_line(command: str) -> list[Step]:
 RUNS_TEXT = ("$(", "<(", ">(", "<<<")
 
 
-def substituted(command: str) -> str:
-    """The line from the first place bash runs text (`$(`, a backtick, a process substitution `<(` or
-    `>(`, or a here-string `<<<`, outside single quotes) to the end: it runs, the splitter drops or
-    misreads it, and where it ends cannot be told safely, so no hit there gets credit (df-g1ko)."""
+def redirected_bd(command: str) -> bool:
+    """A direct bd call with a redirection between bd and its verb (`bd 2>/dev/null close`): the
+    pattern does not see that call on the raw line, so its credit would be spare (df-g1ko)."""
+    cur: list[str] = []
+    for tok in line_tokens(command, redirects=True) + [";"]:
+        if tok and set(tok) <= set(OPERATOR_CHARS):
+            words = strip_prefix([w for w in cur if w != REDIRECT])
+            call = parse_bd(words)
+            if call is not None and call.sub in CHECKED_VERBS:
+                start = len(cur) - len(strip_prefix(cur))
+                head = cur[start:start + cur[start:].index(call.sub)] if call.sub in cur[start:] else cur
+                if REDIRECT in head:
+                    return True
+            cur = []
+        else:
+            cur.append(tok)
+    return False
+
+
+def ansi_c_quoted(command: str) -> bool:
+    """`$'...'` outside single quotes: bash reads backslash escapes there that shlex does not."""
+    return first_outside_single(command, ("$'",)) >= 0
+
+
+def first_outside_single(command: str, marks: tuple[str, ...]) -> int:
+    """Where the first of `marks` (or a backtick, for substitutions) starts outside single quotes,
+    or -1."""
     single, double, i = False, False, 0
     while i < len(command):
         c = command[i]
         if single:
             single = c != "'"
-        elif c == "`" or command.startswith(RUNS_TEXT, i):
-            return command[i:]
+        elif command.startswith(marks, i) or (marks is RUNS_TEXT and c == "`"):
+            return i
         elif c == "\\":
             i += 1
         elif c == "'" and not double:
@@ -394,7 +425,15 @@ def substituted(command: str) -> str:
         elif c == '"':
             double = not double
         i += 1
-    return ""
+    return -1
+
+
+def substituted(command: str) -> str:
+    """The line from the first place bash runs text (`$(`, a backtick, a process substitution `<(` or
+    `>(`, or a here-string `<<<`, outside single quotes) to the end: it runs, the splitter drops or
+    misreads it, and where it ends cannot be told safely, so no hit there gets credit (df-g1ko)."""
+    i = first_outside_single(command, RUNS_TEXT)
+    return command[i:] if i >= 0 else ""
 
 
 def credit(words: list[str]) -> int:
