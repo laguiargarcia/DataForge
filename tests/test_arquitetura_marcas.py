@@ -331,7 +331,7 @@ def test_a_today_leaf_name_used_twice_has_no_twin():
     broken = json.loads(json.dumps(ESPELHO))
     broken["elements"].append(componente("casaHoje.outroHoje.motorHoje"))
     assert [p.split(": ", 1)[0] for p in marcas.problems(broken)] == [
-        "casaAlvo.dfAlvo.apiAlvo -> casaAlvo.dfAlvo.motorAlvo", "casaAlvo.dfAlvo.rotaTabelasAlvo -> casaAlvo.dfAlvo.motorAlvo"]
+        "casaAlvo.dfAlvo.motorAlvo", "casaAlvo.dfAlvo.apiAlvo -> casaAlvo.dfAlvo.motorAlvo", "casaAlvo.dfAlvo.rotaTabelasAlvo -> casaAlvo.dfAlvo.motorAlvo"]
 
 
 def _componente_alvo(broken, fqn):
@@ -341,7 +341,7 @@ def _componente_alvo(broken, fqn):
 @pytest.mark.parametrize(("change", "problem"), [
     ({"metadata": {"codigo": ["dataforge/models.py"]}},
      "componente com codigo diferente do gêmeo de hoje casaHoje.dfHoje.motorHoje; copie o codigo de hoje "
-     "(o re-corte é uma exceção de GEMEOS)"),
+     "(só o re-corte de RECORTES tem outro)"),
     ({"description": "outra"}, "componente sem marca com descrição diferente do gêmeo de hoje "
                                "casaHoje.dfHoje.motorHoje; ponha a marca da mudança ou copie a descrição de hoje"),
     ({"title": "outro"}, "componente sem marca com título diferente do gêmeo de hoje "
@@ -372,3 +372,27 @@ def test_a_new_component_and_the_gemeos_recuts_stay_out_of_the_codigo_rule():
         {"tags": ["muda"], "metadata": {"bead": "df-a.1", "codigo": ["dataforge/api/routers/tables.py"]}})
     assert [p for p in marcas.problems(broken) if p.startswith(("casaAlvo.dfAlvo.motorAlvo:",
                                                                "casaAlvo.dfAlvo.rotaTabelasAlvo:"))] == []
+
+
+@pytest.mark.parametrize(("fqn", "twin"), [("casaAlvo.servidorAlvo.nucleoAlvo", "casaHoje.ninhoHoje.servidorHoje"),
+                                           ("casaAlvo.dfAlvo.historicoRunsAlvo", "casaHoje.dfHoje.historicoHoje")])
+def test_a_renamed_gemeo_keeps_todays_codigo(fqn, twin):
+    """Only the re-cuts (RECORTES) have their own codigo; a renamed GEMEOS twin keeps today's."""
+    broken = json.loads(json.dumps(ESPELHO))
+    if fqn not in {e["id"] for e in broken["elements"]}:
+        broken["elements"] += [componente("casaHoje.dfHoje.historicoHoje", ["h.py"]),
+                               componente(fqn, ["h.py"], leaf="historico")]
+        assert marcas.problems(broken) == []
+    _componente_alvo(broken, fqn)["metadata"] = {"codigo": ["cortado.py"]}
+    assert [p.split(";")[0] for p in marcas.problems(broken)] == [
+        f"{fqn}: componente com codigo diferente do gêmeo de hoje {twin}"]
+
+
+def test_an_unmarked_target_component_without_a_today_twin_fails():
+    broken = json.loads(json.dumps(ESPELHO))
+    broken["elements"].append(componente("casaAlvo.dfAlvo.fantasmaAlvo"))
+    assert marcas.problems(broken) == [
+        "casaAlvo.dfAlvo.fantasmaAlvo: componente sem marca sem gêmeo no hoje (o id com Hoje no lugar de Alvo, "
+        "ou GEMEOS); ponha #novo"]
+    broken["elements"][-1].update({"tags": ["novo"], "metadata": {"bead": "df-a.1"}})
+    assert marcas.problems(broken) == []

@@ -16,7 +16,8 @@ Two halves, because CI has no bd (beads are local):
   end is a component) has no twin in today's model: the arrow between the today twins of its ends
   (last segment with Hoje for Alvo, or GEMEOS), with the same title and codigo (df-8x0m.23.47.20).
   And when a target component that is not #novo differs in codigo from its today twin (except the
-  renames and re-cuts of GEMEOS), or, unmarked, in title or description (df-35s5).
+  re-cuts of RECORTES), or, unmarked, in title or description, and when an unmarked target
+  component has no today twin (df-35s5).
 - `marcas.py --bd` (local, with bd): also fails when a marked bead is closed or does
   not exist. The close hook (scripts/beads/check.py) refuses `bd close` of a bead origin/main still
   marks, with `marked_beads`.
@@ -45,6 +46,9 @@ TAGS = modelo.MARCAS
 GEMEOS = {"nucleoAlvo": "servidorHoje", "historicoRunsAlvo": "historicoHoje", "rotaTabelasAlvo": "apiHoje",
           "appsAlvo": "apiHoje", "historicoAlvo": "dbDataforgeHoje", "bancoAppAlvo": "bancoNinhoHoje",
           "appCelularAlvo": "telasNinhoHoje"}
+# The re-cut of the API (README, component rules): the target splits these out of apiHoje, so their
+# codigo is a part of the twin's. The renamed GEMEOS keep today's codigo.
+RECORTES = frozenset({"appsAlvo", "rotaTabelasAlvo"})
 KEY = "bead"
 BEAD_ID = re.compile(r"df-[a-z0-9]+(?:\.\d+)*")  # used with fullmatch: no trailing newline
 BD_TIMEOUT = 20
@@ -157,23 +161,26 @@ def _twin_problem(r: dict, hoje: dict[str, str], today: dict[tuple, dict]) -> li
 
 
 def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, str]) -> list[str]:
-    """What is wrong with one target component that has a today twin (README, component rules): not
-    #novo, the same codigo, except a GEMEOS entry (renamed or re-cut, with its own codigo); unmarked,
-    also the same title and description (df-35s5)."""
+    """What is wrong with one target component (README, component rules, df-35s5): an unmarked one
+    has a today twin; one with a twin and not #novo has its codigo, except a re-cut (RECORTES);
+    unmarked, also its title and description."""
     tags = [t for t in e.get("tags") or () if t in TAGS]
-    twin = hoje_ids.get(_gemeo(e.get("id"), hoje) or "")
-    if twin is None or "novo" in tags:
+    if "novo" in tags:
         return []
+    twin = hoje_ids.get(_gemeo(e.get("id"), hoje) or "")
+    if twin is None:
+        return [] if tags else [f"{e.get('id')}: componente sem marca sem gêmeo no hoje (o id com Hoje no "
+                                "lugar de Alvo, ou GEMEOS); ponha #novo"]
     found = []
     leaf = str(e.get("id")).rsplit(".", 1)[-1]
-    if leaf not in GEMEOS and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):
+    if leaf not in RECORTES and (e.get("metadata") or {}).get("codigo") != (twin.get("metadata") or {}).get("codigo"):
         found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
-                     "copie o codigo de hoje (o re-corte é uma exceção de GEMEOS)")
+                     "copie o codigo de hoje (só o re-corte de RECORTES tem outro)")
     if not tags:
-        for field, name in (("title", "o título"), ("description", "a descrição")):
+        for field, name, the_name in (("title", "título", "o título"), ("description", "descrição", "a descrição")):
             if e.get(field) != twin.get(field):
-                found.append(f"{e.get('id')}: componente sem marca com {name.split(" ", 1)[1]} diferente do gêmeo de hoje "
-                             f"{twin.get('id')}; ponha a marca da mudança ou copie {name} de hoje")
+                found.append(f"{e.get('id')}: componente sem marca com {name} diferente do gêmeo de hoje "
+                             f"{twin.get('id')}; ponha a marca da mudança ou copie {the_name} de hoje")
     return found
 
 
