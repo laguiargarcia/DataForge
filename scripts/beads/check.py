@@ -1,13 +1,13 @@
 """Conferência do bead (df-m60c): a bead starts with an acceptance criterion and closes with the
 labels and the note the measurement needs.
 
-The verbs that create, claim or close are checked, nothing else: `bd create` (`new`, `q`), a claim
-(`bd update --claim` or `--status in_progress`), a close (`bd close`, `done`, `todo done`, `duplicate`,
-`supersede`), and the batch verbs, refused: `bd update --status closed`, `bd epic close-eligible` and
-`bd duplicates --auto-merge` (both pass with `--dry-run`, read by its value: `--dry-run=false` is no
-dry run), and `bd batch` whose ops are not written on the line (stdin, `-f`) or that closes or claims
-(`close`, `update ... status=closed|in_progress`) or creates (`create`). Known limit: `bd sql` and `bd import` write to the
-database directly and are not read. The rules:
+The verbs that create, claim or close are checked, nothing else: `bd create` (`new`, `q`), a
+claim (`bd update --claim` or `--status in_progress`), a close (`bd close`, `done`, `todo done`,
+`duplicate`, `supersede`), and the verbs that close many at once, refused: `bd update --status
+closed`, `bd epic close-eligible` and `bd duplicates --auto-merge` (both pass with `--dry-run`, read
+by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops come from stdin or a
+file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
+Known limit: `bd sql` and `bd import` write to the database directly and are not read. The rules:
 
 - `bd create` (`bd new`, `bd q`): needs a `c4:` label, and each `c4:<v>` it carries names an element
   of the architecture model on origin/main (`arquitetura/modelo.json`, its fqn) or `transversal`; the
@@ -58,7 +58,6 @@ import functools
 import json
 import os
 import re
-import shlex
 import subprocess
 import sys
 import tempfile
@@ -133,9 +132,7 @@ SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier 
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
 IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
-FEEDERS = frozenset({"echo", "printf"})  # a command before `bd batch` whose words are the batch's ops
 FALSE_WORDS = frozenset({"false", "0", "f", "no"})
-BATCH_STATUSES = frozenset({"closed", "in_progress"})
 
 
 # --------------------------------------------------------------------------- reading the command
@@ -216,7 +213,6 @@ class LineState:
         self.labels: dict[str, set[str]] = {}
         self.acceptance: set[str] = set()
         self.steps: list[Step] = []
-        self.before: list[str] = []  # the simple command before the one being fed, for `bd batch`
 
     def add_labels(self, beads: list[str], labels: list[str]) -> None:
         for bead in beads:
@@ -304,32 +300,11 @@ class LineState:
         elif call.sub == "duplicates" and call.has("--auto-merge") and not call.dry_run():
             self.refuse("`bd duplicates --auto-merge` fecha as duplicatas sem conferência. Feche cada uma "
                         "com `bd duplicate <id> --of <outro>`.")
-        elif call.sub == "batch" and not call.dry_run() and not call.has("--help"):
-            self.batch(call)
-
-    def batch(self, call: BdCall) -> None:
-        """`bd batch` reads its ops from stdin or a file: only ops written on the line (`printf '...' |
-        bd batch`) can be read, and none of them may close or claim."""
-        feeder = strip_prefix(self.before)
-        if call.has("--file") or call.has("--force") or not feeder or feeder[0] not in FEEDERS:
-            self.refuse("`bd batch` com as operações fora da linha de comando (entrada padrão, `-f`) não "
-                        "dá para conferir. Escreva-as na linha (`printf 'dep add ...\\n' | bd batch`), ou "
-                        "rode cada uma com o comando dela: `bd close <id> --reason \"...\"`, "
-                        "`bd update <id> --claim`.")
-            return
-        text = " ".join(w for w in feeder[1:] if not w.startswith("-")).replace("\\n", "\n")
-        for op in text.splitlines():
-            try:
-                words = shlex.split(op)
-            except ValueError:
-                words = op.split()
-            statuses = {w.partition("=")[2].strip().lower() for w in words[2:] if w.lower().startswith("status=")}
-            if words[:1] == ["close"] or (words[:1] == ["update"] and statuses & BATCH_STATUSES):
-                self.refuse(f"`bd batch` com `{op.strip()}` fecha ou reivindica sem conferência. Feche com "
-                            "`bd close <id> --reason \"...\"` e reivindique com `bd update <id> --claim`.")
-            elif words[:1] == ["create"]:
-                self.refuse(f"`bd batch` com `{op.strip()}` cria sem etiquetas (`c4:`, `vol:`, `inc:`) nem "
-                            "conferência. Crie com `bd create \"Título\" -l c4:<caixa>,...`.")
+        elif call.sub == "batch" and not (call.dry_run() or call.has("--help") or call.has("-h")):
+            self.refuse("`bd batch` lê as operações da entrada padrão ou de um arquivo, que não dá para "
+                        "conferir antes de rodar. Rode cada operação com o comando dela, que o hook "
+                        "confere: `bd close <id> --reason \"...\"`, `bd update <id> --claim`, "
+                        "`bd create \"Título\" -l c4:<caixa>,...`, `bd dep add ...`.")
 
 
 def read_line(command: str) -> list[Step]:
@@ -354,7 +329,6 @@ def read_commands(commands: list[list[str]], line: LineState | None = None) -> l
         call = parse_bd(strip_prefix(words))
         if call is not None:
             line.feed(call)
-        line.before = words
     return line.steps
 
 

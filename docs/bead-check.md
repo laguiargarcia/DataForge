@@ -121,11 +121,10 @@ so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
 
 **Refused shortcuts:** `bd close` without an id (closes the last touched bead), `bd close
 --claim-next`, `bd update --status closed`, `bd epic close-eligible` (close each epic with `bd close`),
-`bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), `bd batch` whose ops come
-from stdin or `-f` (only ops written on the line, `printf '...' | bd batch`, can be read) or that has a
-`close` or an `update <id> status=closed|in_progress` op (use `bd close` and `bd update --claim`) or a
-`create` op (use `bd create`, which checks the labels and `c4:`), an id
-from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced quotes).
+`bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), every `bd batch` (its
+ops come from stdin or a file, and reading them from the line before it cannot be made safe: `;`,
+`&&`, redirects, heredocs, `$VAR`, `$(...)` and printf escapes all hide a `close`; run each op as its
+own bd command, which the hook checks), an id from a variable (`bd close "$ID"`), and a close or claim the script cannot read (unbalanced quotes).
 `--dry-run` is read by its value: `--dry-run=false` is no dry run.
 
 **Known limit:** `bd sql` and `bd import` write to the database directly and are not read by the hook.
@@ -136,8 +135,8 @@ from a variable (`bd close "$ID"`), and a close or claim the script cannot read 
 `bd supersede <id> --with <x>`, read as a close with reason `duplicado: de <x>` and `descartado:
 substituído por <x>` (only the hook's reading: bd stores its own reason text): no labels or note
 asked, as for a dropped bead, but the architecture mark check still applies. `--help`/`-h` of any of
-them passes, and so do `bd epic close-eligible --dry-run`, `bd duplicates --auto-merge --dry-run` and
-`bd batch --dry-run`.
+them passes, and so do `bd epic close-eligible --dry-run`, `bd duplicates --auto-merge --dry-run`,
+`bd batch --dry-run` and `bd batch --help`/`-h`.
 
 ## By hand
 
