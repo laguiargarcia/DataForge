@@ -65,7 +65,12 @@ Like the create rule, it is live only after Lucas's pull of the main checkout (d
 add`/`remove`; with any other dimension or label they pass. `tag` and `set-state` are checked verbs, so
 behind a wrapper they are refused. Known limit: `bd mol pour <proto>` and `bd promote <wisp>` create
 beads but take no label argument (pour copies the proto's labels, promote keeps the wisp's), so the
-hook does not read them; a bad `c4:` they carry is refused at the bead's next claim or close.
+hook does not read them. The gap is closed at claim and close instead: a bad `c4:` is refused there,
+and so is a bead created on or after 2026-11-28 (`C4_CUTOFF`, the merge of the create rule, #270) that
+has no `c4:` at all; session beads and the types that skip the claim or close check stay free. `bd tag`
+and `bd label add`/`remove` split their label on commas like `--add-label`, so every part is checked;
+`--help`/`-h` only prints the help. The `set-state` key matches in any case, with or without a `:`
+(`c4=`, `C4=`, `c4:=`).
 
 **One value per label (df-b89w):** `bd create --parent` copies the parent's labels to the child, so a
 child given its own estimate ends with two (`vol:1` and `vol:2`), and the claudemain measurement

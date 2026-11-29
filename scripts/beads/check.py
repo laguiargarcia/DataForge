@@ -33,8 +33,8 @@ tokens, must not pass the line's credit. A redirection before the verb of a dire
   removed on origin/main). Session beads are free; no model, no check (df-xlv6). `bd tag <id> <label>`
   is read as `bd update <id> --add-label`; `bd set-state <id> c4=<v>` and `bd label propagate <id>
   c4:<v>` are refused (use `bd label add|remove`). Known limit: `bd mol pour` and `bd promote` take no
-  label argument (they copy the proto's or the wisp's labels), so they are not read; the box check at
-  the next claim or close catches a bad `c4:` (df-5gto).
+  label argument (they copy the proto's or the wisp's labels), so they are not read; at the next claim
+  or close a bad `c4:` is refused, and so is a bead created from C4_CUTOFF on with no `c4:` (df-5gto).
 - `bd create --parent <id>`: needs `--no-inherit-labels`, so the child carries only the labels its
   creator typed and a missing estimate shows as missing instead of as the parent's (df-081f).
 - `bd update <id> --claim`: the bead needs an acceptance criterion (what `bd lint` asks of its type)
@@ -161,6 +161,11 @@ SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier 
 IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
 TAG_WORDS = 2  # `tag <id> <label>`
+STATE_C4 = re.compile(r"^\s*c4\s*:?\s*=", re.IGNORECASE)  # set-state's key: c4=, C4=, c4:=
+# Beads created from this day on must carry a `c4:` (the create rule, PR #270, df-8x0m.23.36): at claim
+# and close one without any is refused, which also covers beads bd makes without a label argument
+# (`bd mol pour`, `bd promote`; df-5gto).
+C4_CUTOFF = "2026-11-28"
 FALSE_WORDS = frozenset({"false", "0", "f", "no"})
 
 
@@ -343,12 +348,13 @@ class LineState:
     def feed(self, call: BdCall) -> None:
         if call.sub == "label" and call.positionals[:1] in (["add"], ["remove"]) \
                 and len(call.positionals) >= LABEL_ADD_WORDS and not call.help():
-            beads, label = call.positionals[1:-1], [call.positionals[-1]]
+            beads, label = call.positionals[1:-1], call.positionals[-1].split(",")
             adding = call.positionals[0] == "add"
             self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
-        elif call.sub == "tag" and len(call.positionals) == TAG_WORDS:  # shorthand of update --add-label
-            self.label_change(call.positionals[:1], call.positionals[1:], [], replace=False)
-        elif call.sub == "set-state" and any(p.strip().startswith("c4=") for p in call.positionals[1:]):
+        elif call.sub == "tag" and len(call.positionals) == TAG_WORDS and not call.help():
+            # bd's shorthand of update --add-label; split on commas like --add-label, so no part slips by
+            self.label_change(call.positionals[:1], call.positionals[1].split(","), [], replace=False)
+        elif call.sub == "set-state" and any(STATE_C4.match(p) for p in call.positionals[1:]):
             self.refuse_box_writer("bd set-state", call)
         elif call.sub == "label" and call.positionals[:1] == ["propagate"] \
                 and any(p.strip().startswith("c4:") for p in call.positionals[2:]):
@@ -832,10 +838,15 @@ def label_problems(step: Step, issue: dict | None, ids: set[str]) -> list[str]:
 
 def box_gaps(issue: dict, step: Step, ids: set[str] | None) -> list[str]:
     """At claim and close, every `c4:` of the bead names a box of the model (a box renamed or removed
-    on origin/main is caught here, df-xlv6); nothing without a model or for a session bead."""
+    on origin/main is caught here, df-xlv6), and a bead created from C4_CUTOFF on has one (df-5gto);
+    nothing without a model or for a session bead."""
     if ids is None or str(issue.get("issue_type") or "").lower() == "session":
         return []
-    wrong = wrong_boxes(line_view(issue, step, step.labels), ids)
+    labels = line_view(issue, step, step.labels)
+    if not label_values(labels, C4) and str(issue.get("created_at") or "")[:10] >= C4_CUTOFF:
+        return [f"o bead não tem `{C4}:` (criado por `bd mol pour`, `bd promote` ou sem a regra?). "
+                f"Ponha a caixa: `bd label add {issue['id']} {C4}:<caixa>`" + box_help(ids)]
+    wrong = wrong_boxes(labels, ids)
     if not wrong:
         return []
     olds = " ".join(f"{C4}:{v}" for v in wrong)
