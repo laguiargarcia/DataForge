@@ -30,7 +30,11 @@ tokens, must not pass the line's credit. A redirection before the verb of a dire
 - `bd label add|remove`, `bd update --add-label|--remove-label|--set-labels`: every `c4:` added
   names a box of the model or `transversal`, and the change may not take the bead's last `c4:` off;
   at claim and close every `c4:` the bead carries must still be a box of the model (a box renamed or
-  removed on origin/main). Session beads are free; no model, no check (df-xlv6).
+  removed on origin/main). Session beads are free; no model, no check (df-xlv6). `bd tag <id> <label>`
+  is read as `bd update <id> --add-label`; `bd set-state <id> c4=<v>` and `bd label propagate <id>
+  c4:<v>` are refused (use `bd label add|remove`). Known limit: `bd mol pour` and `bd promote` take no
+  label argument (they copy the proto's or the wisp's labels), so they are not read; the box check at
+  the next claim or close catches a bad `c4:` (df-5gto).
 - `bd create --parent <id>`: needs `--no-inherit-labels`, so the child carries only the labels its
   creator typed and a missing estimate shows as missing instead of as the parent's (df-081f).
 - `bd update <id> --claim`: the bead needs an acceptance criterion (what `bd lint` asks of its type)
@@ -119,7 +123,7 @@ BD_WORD = re.compile(r"""(?:^|[\s;&|(`])(?:[^\s;&|(`]*/)?bd(?:$|[\s"')])""")  # 
 # The word bd (bare, quoted, escaped, by path, anywhere: inside `sh -c "..."` too), global flags,
 # then a verb this script checks. Each hit must be a bd call the parser read (df-x7cm).
 CHECKED_VERBS = frozenset({"create", "new", "q", "update", "close", "done", "todo", "duplicate", "duplicates",
-                           "supersede", "batch", "epic", "label"})
+                           "supersede", "batch", "epic", "label", "tag", "set-state"})
 CHECKED_MENTION = re.compile(r"""(?<![\w.-])[\\"']*(?:[^\s;&|(`"'\\]*/)?bd[\\"']*\s+(?:-\S+\s+(?:[^\s-]\S*\s+)?)*?"""
                              r"(?:" + "|".join(sorted(CHECKED_VERBS)) + r")(?![\w-])")
 QUOTES = re.compile(r"[\"'\\]")
@@ -156,6 +160,7 @@ SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier 
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
 IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
+TAG_WORDS = 2  # `tag <id> <label>`
 FALSE_WORDS = frozenset({"false", "0", "f", "no"})
 
 
@@ -341,6 +346,13 @@ class LineState:
             beads, label = call.positionals[1:-1], [call.positionals[-1]]
             adding = call.positionals[0] == "add"
             self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
+        elif call.sub == "tag" and len(call.positionals) == TAG_WORDS:  # shorthand of update --add-label
+            self.label_change(call.positionals[:1], call.positionals[1:], [], replace=False)
+        elif call.sub == "set-state" and any(p.strip().startswith("c4=") for p in call.positionals[1:]):
+            self.refuse_box_writer("bd set-state", call)
+        elif call.sub == "label" and call.positionals[:1] == ["propagate"] \
+                and any(p.strip().startswith("c4:") for p in call.positionals[2:]):
+            self.refuse_box_writer("bd label propagate", call)
         elif call.sub == "update":
             self.update(call)
         elif call.sub in CREATE_SUBCOMMANDS:
@@ -357,6 +369,13 @@ class LineState:
             self.close(call, implied=f"{prefix} {other}")
         else:
             self.bulk(call)
+
+    def refuse_box_writer(self, verb: str, call: BdCall) -> None:
+        """set-state and propagate change a `c4:` without the model check (df-5gto)."""
+        if call.help():
+            return
+        self.refuse(f"`{verb}` troca o `c4:` sem conferir a caixa no modelo. Use "
+                    "`bd label add <id> c4:<caixa>` e `bd label remove <id> c4:<velha>`, que o hook confere.")
 
     def bulk(self, call: BdCall) -> None:
         """The verbs that close or claim many beads at once: refused unless a dry run (or the help)."""

@@ -1532,3 +1532,40 @@ def test_a_box_swapped_earlier_in_the_line_counts_at_claim_and_close(command, mo
 @pytest.mark.parametrize("command", ["bd label add df-x c4:naoExiste", "bd update df-x --add-label c4:naoExiste"])
 def test_a_session_bead_may_carry_any_box(command, monkeypatch):
     assert line_gaps(command, monkeypatch, {**BOXED, "issue_type": "session"}) == []
+
+
+# --------------------------------------------------------------------------- tag, set-state, propagate (df-5gto)
+
+
+def test_bd_tag_is_read_as_add_label(monkeypatch):
+    found = line_gaps("bd tag df-x c4:naoExiste", monkeypatch, BOXED)
+    assert found
+    assert found[0].startswith("[bd label df-x] `c4:naoExiste` não é caixa do modelo")
+    assert line_gaps("bd tag df-x c4:casaHoje", monkeypatch, BOXED) == []
+    assert line_gaps("bd tag df-x vol:2", monkeypatch, BOXED) == []
+
+
+@pytest.mark.parametrize("command", [
+    "bd set-state df-x c4=casaHoje",
+    "bd set-state df-x c4=naoExiste --reason \"x\"",
+    "bd label propagate df-x c4:casaHoje",
+])
+def test_set_state_and_propagate_of_a_box_are_refused(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert len(found) == 1
+    assert "bd label add" in found[0]
+    assert "bd label remove" in found[0]
+
+
+@pytest.mark.parametrize("command", ["bd set-state df-x patrol=muted", "bd label propagate df-x branch:a",
+                                     "bd set-state --help", "bd label propagate --help"])
+def test_set_state_and_propagate_of_other_labels_pass(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, BOXED) == []
+
+
+@pytest.mark.parametrize("command", ["timeout 5 bd tag df-x c4:casaHoje",
+                                     "sh -c 'bd set-state df-x c4=casaHoje'",
+                                     "xargs bd label propagate df-x c4:casaHoje"])
+def test_tag_set_state_and_propagate_behind_a_wrapper_are_refused(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert any("wrapper" in f for f in found)

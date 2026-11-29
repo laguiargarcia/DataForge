@@ -14,7 +14,7 @@ they run, from a PreToolUse hook on Bash. Every other command passes in ~30 ms, 
 | Command | Needs | Applies to |
 | --- | --- | --- |
 | `bd create` (or `bd new`, `bd q`) | at least one `c4:<box>`, and every `c4:` a box of `arquitetura/modelo.json` on `origin/main` or `transversal`; one bead at a time (`--file`/`--graph` refused) | every create but of a session bead; nothing when `origin/main` has no readable model |
-| `bd label add`/`remove`, `bd update --add-label`/`--remove-label`/`--set-labels` | every `c4:` added a box of the model or `transversal`; the change keeps at least one `c4:` on the bead | every bead but a session bead; nothing when `origin/main` has no readable model |
+| `bd label add`/`remove`, `bd tag`, `bd update --add-label`/`--remove-label`/`--set-labels` (`bd set-state c4=` and `bd label propagate c4:` refused) | every `c4:` added a box of the model or `transversal`; the change keeps at least one `c4:` on the bead | every bead but a session bead; nothing when `origin/main` has no readable model |
 | claim and close | every `c4:` the bead carries is still a box of the model (the refusal lists the valid ids and the `label add`/`label remove` that fix it) | every bead but session beads; not `descartado:`/`duplicado:`/waived closes; nothing without a model |
 | `bd create --parent <id>` (or `bd new`) | `--no-inherit-labels` | every create with a parent |
 | `bd update <id> --claim` | an acceptance criterion (the criteria `bd lint <id>` asks of the type; `--acceptance` in the same command counts) | beads created on or after the cutoff; not session beads |
@@ -58,6 +58,14 @@ still labelled with the old id are refused at claim and at close, with the valid
 otherwise the prod check (`served_hits`) would find no tagged box and pass silently. `label` is a
 checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c` is refused.
 Like the create rule, it is live only after Lucas's pull of the main checkout (df-5k5v).
+
+**The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update <id>
+--add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label propagate
+<parent> c4:<v>` change a `c4:` without the check, so they are refused with the advice to use `bd label
+add`/`remove`; with any other dimension or label they pass. `tag` and `set-state` are checked verbs, so
+behind a wrapper they are refused. Known limit: `bd mol pour <proto>` and `bd promote <wisp>` create
+beads but take no label argument (pour copies the proto's labels, promote keeps the wisp's), so the
+hook does not read them; a bad `c4:` they carry is refused at the bead's next claim or close.
 
 **One value per label (df-b89w):** `bd create --parent` copies the parent's labels to the child, so a
 child given its own estimate ends with two (`vol:1` and `vol:2`), and the claudemain measurement
@@ -144,7 +152,7 @@ value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by pat
 **Wrappers fail closed (df-x7cm):** a line with the word bd (bare, quoted, escaped or by path, in
 any position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`,
 `new`, `q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`,
-`epic`) that the parser does not read as a direct bd call is refused with "rode o bd direto, sem
+`epic`, `label`, `tag`, `set-state`) that the parser does not read as a direct bd call is refused with "rode o bd direto, sem
 wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd
 close`, `sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its
 reason) counts as read, and so does one in a text that never runs: the message of `git commit -m`
