@@ -129,9 +129,14 @@ Convenções:
 - Componente é o tipo `componente` do `spec.c4`. Ids com o sufixo do modelo: `<nome>Hoje` no hoje,
   `<nome>Alvo` no alvo. No hoje, um arquivo por contêiner, `componentes-<conteiner>.c4`, com
   `extend casaHoje.<conteiner> { ... }`, e uma vista por contêiner,
-  `view hoje-componentes-<conteiner> of casaHoje.<conteiner>`. A seta que sai de um componente para
+  `view hoje-componentes-<conteiner> of casaHoje.<conteiner>`. No nome do arquivo e da vista,
+  `<conteiner>` é o nome curto, sem o sufixo `Hoje`/`Alvo`; o `extend` usa o id inteiro
+  (`componentes-telas.c4` faz `extend casaHoje.telasNinhoHoje`). A seta que sai de um componente para
   outro contêiner fica no arquivo do contêiner de origem; `hoje.c4` só tem a seta de resumo do par
-  quando a regra 5 das Regras do desenho pede.
+  quando a regra 5 das Regras do desenho pede. Exceção: o app Finanças tem um arquivo só,
+  `componentes-app-financas.c4`, para os seus dois contêineres, com as vistas
+  `hoje-componentes-app-financas-backend` e `hoje-componentes-app-financas-front`
+  (df-8x0m.23.47.7).
 - No alvo, um arquivo só, `componentes-alvo.c4`, com um `extend casaAlvo.<conteiner>` e uma vista
   `alvo-componentes-<conteiner>` por contêiner que fica. Um só porque o alvo é um plano, lido e
   revisto de uma vez, e as suas setas cruzam os contêineres (o que sai de um entra noutro); cada
