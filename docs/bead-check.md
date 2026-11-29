@@ -59,107 +59,28 @@ otherwise the prod check (`served_hits`) would find no tagged box and pass silen
 checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c` is refused.
 Like the create rule, it is live only after Lucas's pull of the main checkout (df-5k5v).
 
-**The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update <id>
---add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label propagate
-<parent> c4:<v>` change a `c4:` without the check, so they are refused with the advice to use `bd label
-add`/`remove`; with any other dimension or label they pass. `tag` and `set-state` are checked verbs, so
-behind a wrapper they are refused. Known limit: `bd mol pour <proto>` and `bd promote <wisp>` create
-beads but take no label argument (pour copies the proto's labels, promote keeps the wisp's), so the
-hook does not read them. The gap is closed at claim and close instead: a bad `c4:` is refused there,
-and so is a bead created at or after 2026-11-28T10:49:16Z (`C4_CUTOFF`, the merge time of the create rule, #270;
-older beads without one stay free, their backfill is df-ylfe) that
-has no `c4:` at all; session beads and the types that skip the claim or close check stay free. `bd tag`
-and `bd label add`/`remove` split their label on commas like `--add-label`, so every part is checked;
+**The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update
+<id> --add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label
+propagate <parent> c4:<v>` change a `c4:` without the check, so they are refused with the advice to
+use `bd label add`/`remove`; with any other dimension or label they pass. `tag` and `set-state` are
+checked verbs, so behind a wrapper they are refused. Known limit: `bd mol pour <proto>` and `bd
+promote <wisp>` create beads but take no label argument (pour copies the proto's labels, promote
+keeps the wisp's), so the hook does not read them. The gap is closed at claim and close instead: a
+bad `c4:` is refused there, and so is a bead created at or after 2026-11-28T10:49:16Z (`C4_CUTOFF`,
+the merge time of the create rule, #270; older beads without one stay free, their backfill is
+df-ylfe) that has no `c4:` at all; session beads and the types that skip the claim or close check
+stay free. bd keeps the label of `bd tag` and `bd label add`/`remove` whole, with no comma split
+(df-q3hw), so the hook reads it whole too: `c4:casaHoje,foo` is one label and not a box, refused;
+`vol:1,c4:foo` is one label that is not a `c4:`, so it passes. Only `--add-label`,
+`--remove-label` and `--set-labels` of `bd update` split on commas, and each part is checked.
 `--help`/`-h` only prints the help. The `set-state` key matches in any case, with or without a `:`
 (`c4=`, `C4=`, `c4:=`).
-
-**One value per label (df-b89w):** `bd create --parent` copies the parent's labels to the child, so a
-child given its own estimate ends with two (`vol:1` and `vol:2`), and the claudemain measurement
-drops a bead with two estimates. The refusal shows the `bd label remove` that fixes one (run it in
-a command of its own, before the claim).
-
-**A child carries only its own labels (df-081f):** a child created without labels of its own keeps
-the parent's `vol:`/`inc:`/`origem:` and, by its labels, cannot be told from one that was estimated.
-So `bd create --parent` without `--no-inherit-labels` is refused, whatever labels it passes.
-
-**The claim asks for the estimate (df-ugnz):** a bead without `vol:`/`inc:` is not asked for
-`vol-real:`/`inc-real:` at close and never reaches the claudemain 3x3 table, silently. The create is
-not checked for it: the claim is the last moment before the work.
-
-The allowed values live in the script (`ORIGENS`, `CAMADAS`, `ACHADO_POR`, `ETAPAS`) and are
-printed in each refusal; `erro:` takes any value. Since df-ygqm `CAMADAS` is the claudemain base
-list (`teste`, `propriedade`, `gui`, `estatica`, `tipos`, `mutacao`, `fim-a-fim`, `sonar`, `nenhuma`);
-the old values `dados`, `crash`, `windows`, `instavel`, `dependencias` are kinds of error now,
-and closed bugs were moved to `erro:` once (camada: became the check that should have caught them).
-Each refusal also shows the `bd label add ...` that fixes it. When `furo-de:` is missing the
-refusal lists candidates: the beads cited by the last commits on `origin/main` of the files the bug
-changed (its commits, found by its id, plus its worktree's diff).
-
-**Pass without checks:** epics and session beads at close; a reason starting with `descartado:` or
-`duplicado:`; a bead labelled `fechamento:dispensado`, the escape hatch, used only when Lucas asks
-(the claudemain measurement counts these). Only the escape hatch skips the mark check below.
-
-**Architecture marks (df-8x0m.23.37):** every element or arrow of `arquitetura/alvo.c4` that differs
-from today carries `#novo`, `#muda` or `#sai` and the open bead of that change
-(`arquitetura/README.md`, "Marcas do alvo"). At `bd close` the hook reads
-`origin/main:arquitetura/modelo.json` (`model_on_main`) and refuses the close while a mark still
-names the bead, listing what it marks. Fix: in a PR, remove the mark from `alvo.c4` or move it to
-the bead that carries the change on, run `python3 scripts/arquitetura/modelo.py gerar`, merge, then
-`git fetch` and close. A dropped bead (`descartado:`) is checked too: its mark would point at a
-closed bead. With no `modelo.json` on `origin/main`, or one that is not a JSON object, nothing is
-checked (fail open). CI has no bd, so this is the half of the rule that knows open from closed; the
-CI job `arquitetura` checks only the marks' format (`scripts/arquitetura/marcas.py`), and
-`marcas.py --bd` checks every mark against bd at once.
-
-**Served by prod (df-8x0m.23.42):** what a screen or the API reads is done only after the prod
-server on Windows served it (CLAUDE.md, df-p0pu): dev, CI and reviewers run on Linux, and prod's
-Windows Python lacks things Linux has. The smallest elements that a screen or the API reads and that
-run on Windows carry the tag `servidoPelaProd` in `arquitetura/*.c4` (`arquitetura/README.md`): the
-components that serve or read (the DataForge API, the ninho routes, the Finanças backend routes), the
-front components that call a server, and the data stores a screen shows. At `bd close` the hook reads
-`origin/main:arquitetura/modelo.json` and asks for `Servido pela prod:` in the `--reason` when a
-`c4:` label of the bead is covered: the box is tagged, sits under a tagged element
-(`c4:casaHoje.ninhoHoje.listaHoje.x` under `listaHoje`), or holds one (`c4:casaHoje.ninhoHoje`, the
-container of the tagged `listaHoje`). A top box (`c4:casaHoje`, `c4:casaAlvo`) does not reach down,
-or every bead on the whole system would be asked.
-
-What counts: any `Servido pela prod:` (any case, any spacing) followed by text, up to the next mark
-of the note or of this rule. Write the command used and the status, e.g. `Servido pela prod:
-Invoke-WebRequest .../tables/<table> 200`, or the screen opened in the app; the hook only sees that
-there is text, so the honesty of the text is yours. A mark right after `não` (`Não servido pela prod:
-falta o deploy`) is not one. The refusal gives how to check: the `Invoke-WebRequest` command of
-CLAUDE.md on the DataForge port 8000 and the app shortcut, and for the ninho (port 8100, behind the
-login) opening the screen on the phone or the PC, or the route with a session (`docs/commands.md`).
-
-A mark in the reason, not a label, because it carries the proof. Passes: the exemptions above
-(epics, sessions, `descartado:`/`duplicado:`, the escape hatch), decisions (they serve nothing),
-beads created before the cutoff, beads with no covered box (`c4:transversal` included), and a bead
-whose changed files (its commits, found by its id, plus its worktree's diff, as for `furo-de:`) are
-all under `arquitetura/`: a change to the drawing only. No changed files found is not that: a bead
-without commits of its own is still asked. With no readable model, or no element tagged, nothing is
-checked (fail open). One `git show` per command line serves this check, the marks and `bd create`.
-
-**Cutoff:** `CUTOFF` in the script, 2026-11-16. Older beads are held only to the rules that predate
-it (real difficulty, origem, camada, erro), and their claims are not checked.
-
-**Same line counts:** `bd label add <id> achado-por:teste && bd close <id> --reason "..."` passes;
-so do `bd update --add-label/--set-labels/--acceptance` earlier in the line.
-
-**Refused shortcuts:** `bd close` without an id (closes the last touched bead), `bd close
---claim-next`, `bd update --status closed`, `bd epic close-eligible` (close each epic with `bd close`),
-`bd duplicates --auto-merge` (close each with `bd duplicate <id> --of <x>`), every `bd batch` (its
-ops come from stdin or a file, and reading them from the line before it cannot be made safe: `;`,
-`&&`, redirects, heredocs, `$VAR`, `$(...)` and printf escapes all hide a `close`; run each op as its
-own bd command, which the hook checks), an id from a variable (`bd close "$ID"`), and a close or
-claim the script cannot read (unbalanced quotes). `--dry-run`, `--help` and `-h` are read by their
-value: `--dry-run=false` is no dry run, `--help=false` no help. bd called by path (`./bd`,
-`~/.local/bin/bd`) gets the same checks.
 
 **Wrappers fail closed (df-x7cm):** a line with the word bd (bare, quoted, escaped or by path, in
 any position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`,
 `new`, `q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`,
-`epic`, `label`, `tag`, `set-state`) that the parser does not read as a direct bd call is refused with "rode o bd direto, sem
-wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd
+`epic`, `label`, `tag`, `set-state`) that the parser does not read as a direct bd call is refused
+with "rode o bd direto, sem wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd
 close`, `sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its
 reason) counts as read, and so does one in a text that never runs: the message of `git commit -m`
 (`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are skipped), `git tag -m`, the
@@ -263,8 +184,8 @@ An older `check.py` without the mode reads `contexto` as a bd subcommand and pri
 
 Wired in the same `.claude/settings.json`, from claudemain's published copy of its hooks
 (`~/claudemain/publicado/atual/catalogo/participar.py`, not this repo and not claudemain's working
-tree, so a half-done edit there never reaches a live session; df-c1dt): it records who took part in each bead in `~/claudemain/data/participantes.jsonl`
-(ids only) for the measurement.
+tree, so a half-done edit there never reaches a live session; df-c1dt): it records who took part
+in each bead in `~/claudemain/data/participantes.jsonl` (ids only) for the measurement.
 
 - PostToolUse and PostToolUseFailure, matcher `Bash`: a `bd update <id> --claim` or `bd close <id>`
   that ran. PostToolUse only fires when the command exits 0; a claim inside a command that ends

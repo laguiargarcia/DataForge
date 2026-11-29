@@ -1576,9 +1576,25 @@ def test_bd_tag_help_is_not_read(command, monkeypatch):
     assert line_gaps(command, monkeypatch, BOXED) == []
 
 
-@pytest.mark.parametrize("command", ["bd tag df-x vol:1,c4:naoExiste", "bd label add df-x vol:1,c4:naoExiste"])
-def test_tag_and_label_add_check_each_comma_part(command, monkeypatch):
-    found = line_gaps(command, monkeypatch, BOXED)
+WHOLE_LABEL_VERBS = ["bd tag df-x {}", "bd label add df-x {}"]
+
+
+@pytest.mark.parametrize("verb", WHOLE_LABEL_VERBS)
+def test_tag_and_label_add_remove_read_a_c4_label_whole(verb, monkeypatch):
+    """bd keeps the label of tag and label add/remove whole (df-q3hw): `c4:casaHoje,bogus` is one
+    label, and not a box."""
+    found = line_gaps(verb.format("c4:casaHoje,bogus"), monkeypatch, BOXED)
+    assert found
+    assert "`c4:casaHoje,bogus` não é caixa do modelo" in found[0]
+
+
+@pytest.mark.parametrize("verb", WHOLE_LABEL_VERBS)
+def test_tag_and_label_add_pass_a_whole_label_that_is_not_c4(verb, monkeypatch):
+    assert line_gaps(verb.format("vol:1,c4:naoExiste"), monkeypatch, BOXED) == []
+
+
+def test_update_add_label_still_splits_on_commas(monkeypatch):
+    found = line_gaps("bd update df-x --add-label vol:1,c4:naoExiste", monkeypatch, BOXED)
     assert found
     assert "`c4:naoExiste` não é caixa do modelo" in found[0]
 
