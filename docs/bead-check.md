@@ -7,9 +7,9 @@ transversal: true
 
 # Bead check
 
-`scripts/beads/check.py` (tests: `tests/test_beads_check.py`) checks bd's create, claim and close before
-they run, from a PreToolUse hook on Bash. Every other command passes in ~30 ms, untouched. Design:
-`~/claudemain/docs/superpowers/specs/2026-11-16-fechamento-do-bead-design.md`.
+`scripts/beads/check.py` (tests: `tests/test_beads_check.py`) checks bd's create, claim and close
+before they run, from a PreToolUse hook on Bash. Every other command passes in ~30 ms, untouched.
+Design: `~/claudemain/docs/superpowers/specs/2026-11-16-fechamento-do-bead-design.md`.
 
 | Command | Needs | Applies to |
 | --- | --- | --- |
@@ -28,36 +28,37 @@ they run, from a PreToolUse hook on Bash. Every other command passes in ~30 ms, 
 | `bd close <id>` | no `#novo`/`#muda`/`#sai` mark of `arquitetura/modelo.json` on `origin/main` still names the bead | every bead, `descartado:`/`duplicado:` closes too |
 | `bd close <id> --reason "..."` | `Servido pela prod:` with text in the reason (the command used and its status) | a bead whose `c4:` box is tagged `servidoPelaProd` on `origin/main`, sits under a tagged element, or (below the top level) holds one; beads created on or after the cutoff; not decisions, nor beads whose changes are all under `arquitetura/` |
 
-**Every bead points at a C4 box (df-8x0m.23.36):** the architecture model
-(`arquitetura/*.c4`, exported to `arquitetura/modelo.json`; `arquitetura/README.md`) is the map of the
-system, and each bead says where on it the work lands, so the drawing can show the open beads and the
-bugs (`camada:`, `erro:`) of each box. `bd create` without a `c4:` label, or with a `c4:` that is not
-an element id, is refused with the valid ids, grouped by first segment (`casaHoje.{ninhoHoje.{listaHoje}}`:
-each level is an id of its own, `casaHoje`, `casaHoje.ninhoHoje`, `casaHoje.ninhoHoje.listaHoje`).
-Which box: work on what runs today (a fix, a test, a refactor of existing code) points at a box of
-`hoje.c4` (ids ending in `Hoje`); work that builds the target points at a box of `alvo.c4` (ids
-ending in `Alvo`). Take the smallest box that holds the whole change; a bead that touches two boxes
-carries two `c4:` labels; how we work (hooks, rules, docs of the process) and work spread over the
-whole system is `c4:transversal`. Labels go in the create itself (`-l`, `--labels`, repeated or with
-commas); a session bead is free. A batch create (`--file`, `--graph`) is refused: its beads' labels
-are in a file the hook does not read, so create them one at a time.
+**Every bead points at a C4 box (df-8x0m.23.36):** the architecture model (`arquitetura/*.c4`,
+exported to `arquitetura/modelo.json`; `arquitetura/README.md`) is the map of the system, and each
+bead says where on it the work lands, so the drawing can show the open beads and the bugs
+(`camada:`, `erro:`) of each box. `bd create` without a `c4:` label, or with a `c4:` that is not an
+element id, is refused with the valid ids, grouped by first segment
+(`casaHoje.{ninhoHoje.{listaHoje}}`: each level is an id of its own, `casaHoje`,
+`casaHoje.ninhoHoje`, `casaHoje.ninhoHoje.listaHoje`). Which box: work on what runs today (a fix, a
+test, a refactor of existing code) points at a box of `hoje.c4` (ids ending in `Hoje`); work that
+builds the target points at a box of `alvo.c4` (ids ending in `Alvo`). Take the smallest box that
+holds the whole change; a bead that touches two boxes carries two `c4:` labels; how we work (hooks,
+rules, docs of the process) and work spread over the whole system is `c4:transversal`. Labels go in
+the create itself (`-l`, `--labels`, repeated or with commas); a session bead is free. A batch
+create (`--file`, `--graph`) is refused: its beads' labels are in a file the hook does not read, so
+create them one at a time.
 
-The ids come from `origin/main:arquitetura/modelo.json` (`model_on_main`), not from the checkout: the
-hook runs the main checkout's `check.py`, whose tree only moves on Lucas's pull, while `origin/main`
-moves with any `git fetch`. So a box created on your own branch only counts after it merges: until
-then, use its parent box or `c4:transversal`. With no `modelo.json` on `origin/main`, or one that is
-not a JSON object with element ids, the rule does not run (fail open). The main checkout's
-`check.py` itself only gets this rule at the pull after the merge.
+The ids come from `origin/main:arquitetura/modelo.json` (`model_on_main`), not from the checkout:
+the hook runs the main checkout's `check.py`, whose tree only moves on Lucas's pull, while
+`origin/main` moves with any `git fetch`. So a box created on your own branch only counts after it
+merges: until then, use its parent box or `c4:transversal`. With no `modelo.json` on `origin/main`,
+or one that is not a JSON object with element ids, the rule does not run (fail open). The main
+checkout's `check.py` itself only gets this rule at the pull after the merge.
 
 **The box stays valid after the create (df-xlv6):** the same check runs on every label change: `bd
 label add`, `bd update --add-label` and `--set-labels` with a `c4:` that is not an element id are
-refused, and so is a change that leaves the bead without any `c4:` (`bd label remove` of the last one,
-`--remove-label`, `--set-labels` without a `c4:`). To move a bead to another box, add the new one
-first, then remove the old. When an edit of `arquitetura/*.c4` renames or removes a box, the beads
-still labelled with the old id are refused at claim and at close, with the valid ids, until relabelled:
-otherwise the prod check (`served_hits`) would find no tagged box and pass silently. `label` is a
-checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c` is refused.
-Like the create rule, it is live only after Lucas's pull of the main checkout (df-5k5v).
+refused, and so is a change that leaves the bead without any `c4:` (`bd label remove` of the last
+one, `--remove-label`, `--set-labels` without a `c4:`). To move a bead to another box, add the new
+one first, then remove the old. When an edit of `arquitetura/*.c4` renames or removes a box, the
+beads still labelled with the old id are refused at claim and at close, with the valid ids, until
+relabelled: otherwise the prod check (`served_hits`) would find no tagged box and pass silently.
+`label` is a checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c`
+is refused. Like the create rule, it is live only after Lucas's pull of the main checkout (df-5k5v).
 
 **The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update
 <id> --add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label
@@ -111,10 +112,10 @@ verb (`bd $v df-x`), a command or verb built by brace, glob or `$IFS` expansion 
 `b? close ...`, `bd${IFS}close ...`), a shell function or alias that forwards to bd, or bd glued to
 a short option (`env -S'bd close ...'`, `git grep -O'bd close'`).
 
-**Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update <id>
---status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
-`bd done` and `bd todo done <id>...` (each with its `--reason`), and `bd duplicate <id> --of <x>` and
-`bd supersede <id> --with <x>`, read as a close with reason `duplicado: de <x>` and `descartado:
+**Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update
+<id> --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
+`bd done` and `bd todo done <id>...` (each with its `--reason`), and `bd duplicate <id> --of <x>`
+and `bd supersede <id> --with <x>`, read as a close with reason `duplicado: de <x>` and `descartado:
 substituído por <x>` (only the hook's reading: bd stores its own reason text): no labels or note
 asked, as for a dropped bead, but the architecture mark check still applies. `--help`/`-h` of any of
 them passes, and so do `bd epic close-eligible --dry-run`, `bd duplicates --auto-merge --dry-run`,
