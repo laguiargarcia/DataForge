@@ -116,9 +116,10 @@ bd:
 - `bd close <id>` (hook `scripts/beads/check.py`): recusa fechar um bead que o
   `arquitetura/modelo.json` do origin/main ainda marca. Para conferir tudo de uma vez, com bd:
   `python3 scripts/arquitetura/marcas.py --bd`.
-- portão de qualidade (`scripts/quality/gate.py check`, df-iy12): quando o
-  `arquitetura/modelo.json` do ramo difere do origin/main, roda `marcas.py --bd` e mostra o que ele
-  acha como aviso, sem falhar; sem bd ou sem origin/main, diz que pulou. Com o modelo igual, não roda.
+- pre-commit (hook `marcas-bd`, `scripts/arquitetura/marcas-bd.sh`, df-iy12): um commit que
+  muda um `.c4` ou `.json` de `arquitetura/` roda `marcas.py --bd`, que pergunta ao bd por todos os
+  beads das marcas numa chamada só, e o commit falha se uma marca cita um bead fechado ou que não
+  existe. Sem `bd` no PATH (o CI), o hook diz que pulou e deixa passar.
 
 ## Regras do nível de componentes (C4 nível 3, df-8x0m.23.47)
 

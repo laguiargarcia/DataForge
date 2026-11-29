@@ -232,13 +232,20 @@ def test_main_refuses_any_argument_but_bd(argv, monkeypatch, capsys):
     assert "argumento desconhecido" in capsys.readouterr().err
 
 
-def test_main_with_bd_asks_bd_for_each_bead(tmp_path, monkeypatch, capsys):
+def test_main_with_bd_asks_bd_once_for_all_beads(tmp_path, monkeypatch, capsys):
     path = tmp_path / "modelo.json"
     monkeypatch.setattr(marcas.modelo, "SAIDA", path)
     path.write_text(json.dumps(GOOD), encoding="utf-8")
-    monkeypatch.setattr(marcas, "bd_status", lambda bead: "closed" if bead == "df-b" else "open")
+    calls = []
+
+    def statuses(beads):
+        calls.append(beads)
+        return {b: "closed" if b == "df-b" else "open" for b in beads}
+
+    monkeypatch.setattr(marcas, "bd_statuses", statuses)
     assert marcas.main(["--bd"]) == 1
     assert "df-b" in capsys.readouterr().out
+    assert len(calls) == 1
 
 
 def fake_run(returncode=0, stdout="", stderr="", error=None):
@@ -249,16 +256,30 @@ def fake_run(returncode=0, stdout="", stderr="", error=None):
     return run
 
 
-def test_bd_status_reads_the_status(monkeypatch):
-    monkeypatch.setattr(marcas.subprocess, "run", fake_run(stdout='[{"id": "df-a", "status": "closed"}]'))
-    assert marcas.bd_status("df-a") == "closed"
+def test_bd_statuses_is_one_call_with_every_id(monkeypatch):
+    seen = []
+
+    def run(cmd, **_kwargs):
+        seen.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, '[{"id": "df-a", "status": "closed"}]',
+                                           'Error fetching df-x: no issue found matching "df-x"')
+
+    monkeypatch.setattr(marcas.subprocess, "run", run)
+    assert marcas.bd_statuses(["df-a", "df-x"]) == {"df-a": "closed"}
+    assert len(seen) == 1
+    assert seen[0][-2:] == ["df-a", "df-x"]
 
 
-def test_bd_status_of_an_unknown_bead_is_none(monkeypatch):
+def test_bd_statuses_of_no_bead_does_not_call_bd(monkeypatch):
+    monkeypatch.setattr(marcas.subprocess, "run", lambda *_a, **_k: pytest.fail("called bd"))
+    assert marcas.bd_statuses([]) == {}
+
+
+def test_bd_statuses_when_none_exists_is_empty(monkeypatch):
     out = '{"error": "no issues found matching the provided IDs"}'
     err = 'Error fetching df-x: no issue found matching "df-x"'
     monkeypatch.setattr(marcas.subprocess, "run", fake_run(1, out, err))
-    assert marcas.bd_status("df-x") is None
+    assert marcas.bd_statuses(["df-x"]) == {}
 
 
 @pytest.mark.parametrize("run", [
@@ -268,10 +289,66 @@ def test_bd_status_of_an_unknown_bead_is_none(monkeypatch):
     fake_run(error=FileNotFoundError("bd")),
     fake_run(error=subprocess.TimeoutExpired("bd", 20)),
 ])
-def test_bd_status_raises_when_bd_fails_instead_of_calling_the_bead_missing(monkeypatch, run):
+def test_bd_statuses_raises_when_bd_fails_instead_of_calling_the_bead_missing(monkeypatch, run):
     monkeypatch.setattr(marcas.subprocess, "run", run)
     with pytest.raises(marcas.BdUnavailable):
-        marcas.bd_status("df-a")
+        marcas.bd_statuses(["df-a"])
+
+
+HOOK = Path(__file__).resolve().parent.parent / "scripts" / "arquitetura" / "marcas-bd.sh"
+FAKE_BD = """#!{python}
+import json, sys
+ids = sys.argv[sys.argv.index("--") + 1:]
+open("{log}", "a").write(" ".join(ids) + "\\n")
+known = {{"df-a": "open", "df-c": "closed"}}
+print(json.dumps([{{"id": i, "status": known[i]}} for i in ids if i in known]))
+for i in ids:
+    if i not in known:
+        print(f'Error fetching {{i}}: no issue found matching "{{i}}"', file=sys.stderr)
+"""
+
+
+def run_hook(tmp_path, beads, with_bd=True):
+    """The pre-commit hook on a model marked with `beads`, PATH replaced by a dir with a fake bd."""
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    log = tmp_path / "bd.log"
+    if with_bd:
+        bd = bindir / "bd"
+        bd.write_text(FAKE_BD.format(python=sys.executable, log=log), encoding="utf-8")
+        bd.chmod(0o755)
+    repo = tmp_path / "repo"  # the hook and marcas.py copied, so they read this repo's model
+    (repo / "scripts" / "arquitetura").mkdir(parents=True)
+    for f in ("marcas-bd.sh", "marcas.py", "modelo.py", "__init__.py"):
+        src = HOOK.parent / f
+        if src.exists():
+            (repo / "scripts" / "arquitetura" / f).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    (repo / "arquitetura").mkdir()
+    (repo / "arquitetura" / "modelo.json").write_text(
+        json.dumps(model([element("xAlvo", ["muda"], {"bead": beads})])), encoding="utf-8")
+    env = {"PATH": str(bindir), "PYTHON": sys.executable}
+    r = subprocess.run(["/bin/bash", str(repo / "scripts" / "arquitetura" / "marcas-bd.sh")], env=env,
+                       capture_output=True, text=True, check=False)
+    return r, (log.read_text(encoding="utf-8").splitlines() if log.exists() else [])
+
+
+def test_hook_fails_on_a_missing_and_a_closed_bead_with_one_bd_call(tmp_path):
+    r, calls = run_hook(tmp_path, ["df-a", "df-c", "df-zzzz9"])
+    assert r.returncode == 1
+    assert "df-zzzz9 não existe no bd" in r.stdout
+    assert "df-c está fechado" in r.stdout
+    assert calls == ["df-a df-c df-zzzz9"]
+
+
+def test_hook_passes_on_open_beads(tmp_path):
+    r, _ = run_hook(tmp_path, ["df-a"])
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_hook_fails_open_without_bd(tmp_path):
+    r, _ = run_hook(tmp_path, ["df-zzzz9"], with_bd=False)
+    assert r.returncode == 0
+    assert "marcas: --bd check skipped (bd not on PATH)" in r.stdout
 
 
 def test_main_exits_2_when_bd_fails_and_still_prints_the_format_problems(tmp_path, monkeypatch, capsys):

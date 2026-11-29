@@ -20,8 +20,8 @@ Two halves, because CI has no bd (beads are local):
   And when a target component that is not #novo differs in codigo from its today twin (except the
   re-cuts of RECORTES), or, unmarked, in title or description, and when a target component
   that is not #novo has no today twin (df-35s5).
-- `marcas.py --bd` (local, with bd): also fails when a marked bead is closed or does
-  not exist. The close hook (scripts/beads/check.py) refuses `bd close` of a bead origin/main still
+- `marcas.py --bd` (local, with bd; the pre-commit hook runs it when arquitetura/ is committed):
+  also fails when a marked bead is closed or does not exist, asking bd once for all of them. The close hook (scripts/beads/check.py) refuses `bd close` of a bead origin/main still
   marks, with `marked_beads`.
 
 Both read arquitetura/modelo.json through modelo.load(); no argument names a path. Exit 0 when
@@ -302,24 +302,26 @@ def bd_problems(model: dict, status: Callable[[str], str | None]) -> list[str]:
     return found
 
 
-def bd_status(bead: str) -> str | None:
-    """The bead's status from bd, None when bd does not know it."""
+def bd_statuses(beads: list[str]) -> dict[str, str]:
+    """{bead: status} from one `bd show` of all the beads; a bead bd does not know is left out."""
+    if not beads:
+        return {}
     try:
-        r = subprocess.run(["bd", "show", "--json", "--readonly", "--", bead], capture_output=True,
+        r = subprocess.run(["bd", "show", "--json", "--readonly", "--", *beads], capture_output=True,
                            text=True, timeout=BD_TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError) as exc:
         raise BdUnavailable(str(exc)) from exc
     if r.returncode != 0:
         if NOT_FOUND in r.stderr or NOT_FOUND in r.stdout:
-            return None
-        raise BdUnavailable(f"bd show {bead} saiu com {r.returncode}: {r.stderr.strip()[:200]}")
+            return {}  # none of them exists
+        raise BdUnavailable(f"bd show saiu com {r.returncode}: {r.stderr.strip()[:200]}")
     try:
         data = json.loads(r.stdout)
     except ValueError as exc:
-        raise BdUnavailable(f"bd show {bead} não devolveu JSON") from exc
-    if not (isinstance(data, list) and data and isinstance(data[0], dict)):
-        raise BdUnavailable(f"bd show {bead} devolveu um JSON inesperado")
-    return data[0].get("status")
+        raise BdUnavailable("bd show não devolveu JSON") from exc
+    if not (isinstance(data, list) and data and all(isinstance(d, dict) for d in data)):
+        raise BdUnavailable("bd show devolveu um JSON inesperado")
+    return {d.get("id"): d.get("status") for d in data}
 
 
 def main(argv: list[str]) -> int:
@@ -332,7 +334,7 @@ def main(argv: list[str]) -> int:
     found = problems(model)
     if use_bd:
         try:
-            found += bd_problems(model, bd_status)
+            found += bd_problems(model, bd_statuses(sorted(marked_beads(model))).get)
         except BdUnavailable as exc:
             _report(found)
             sys.stderr.write(f"marcas: não consegui perguntar ao bd ({exc})\n")

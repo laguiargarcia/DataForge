@@ -26,7 +26,6 @@ import ast
 import io
 import json
 import re
-import shutil
 import subprocess
 import sys
 import sysconfig
@@ -547,7 +546,7 @@ def check(paths: list[str], base_ref: str | None, full: bool, stage: bool = Fals
     if rises:
         _report_rises(rises, findings)
     raised = bool(base_ref) and _baseline_raised(base_ref)
-    parados = _stale_docs() + _marks_warning()
+    parados = _stale_docs()
     if rises or raised:
         why = [f"{len(rises)} file/rule counts above the baseline"] * bool(rises) + ["baseline raised"] * raised
         print(f"\nquality gate: failed ({', '.join(why)})")
@@ -570,48 +569,6 @@ def _stale_docs() -> str:
     print("\n".join(lines))
     n = sum(line.startswith("warning:") for line in lines)
     return f"; {n} stale doc{'s' * (n != 1)}"
-
-
-MARKS_BASE = "origin/main"
-MODELO = "arquitetura/modelo.json"
-
-
-def _marks_skip() -> str | None:
-    """None when marcas --bd should run; "" when the model is unchanged; else why it is skipped."""
-    diff = subprocess.run(["git", "diff", "--quiet", MARKS_BASE, "--", MODELO], cwd=ROOT,
-                          capture_output=True, check=False)
-    if diff.returncode == 0:
-        return ""
-    if diff.returncode != 1 or not (ROOT / MODELO).is_file():
-        return f"no {MARKS_BASE} to compare {MODELO}"
-    return "bd not found" if shutil.which("bd") is None else None
-
-
-def _marks_warning() -> str:
-    """Run marcas.py --bd as a warning when the branch's modelo.json differs from MARKS_BASE (df-iy12).
-
-    Fails open: without bd, without the base, or when marcas cannot ask bd, it says it skipped.
-    Returns the suffix for the final line; never raises.
-    """
-    try:
-        skip = _marks_skip()
-        if skip is not None:
-            if skip:
-                print(f"marcas: --bd check skipped ({skip})")
-            return ""
-        r = subprocess.run([sys.executable, str(ROOT / "scripts" / "arquitetura" / "marcas.py"), "--bd"],
-                           cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace", check=False)
-    except Exception as error:  # noqa: BLE001 -- the warning is advisory so any failure is printed and not raised
-        print(f"marcas: --bd check failed: {error}")
-        return ""
-    if r.returncode == 0:
-        return ""
-    if r.returncode != 1:
-        print(f"marcas: --bd check skipped ({r.stderr.strip()[:200]})")
-        return ""
-    print(f"warning: marcas.py --bd found problems in {MODELO}:\n{r.stdout.rstrip()}")
-    n = sum(line.startswith("- ") for line in r.stdout.splitlines())
-    return f"; {n} mark problem{'s' * (n != 1)}"
 
 
 def update(allow_increase: bool) -> int:
