@@ -85,6 +85,7 @@ import sys
 import tempfile
 from collections import Counter
 from collections.abc import Callable
+from datetime import UTC, datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -165,7 +166,19 @@ STATE_C4 = re.compile(r"^\s*c4\s*:?\s*=", re.IGNORECASE)  # set-state's key: c4=
 # Beads created from this day on must carry a `c4:` (the create rule, PR #270, df-8x0m.23.36): at claim
 # and close one without any is refused, which also covers beads bd makes without a label argument
 # (`bd mol pour`, `bd promote`; df-5gto).
-C4_CUTOFF = "2026-11-28"
+C4_CUTOFF = "2026-11-28T10:49:16Z"  # the merge time of #270; earlier beads' backfill is df-ylfe
+
+
+def created_since(issue: dict, cutoff: str) -> bool:
+    """Whether the bead's created_at is at or after the cutoff, both read as UTC timestamps; a
+    missing or unreadable created_at is not."""
+    try:
+        created = datetime.fromisoformat(str(issue.get("created_at") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=UTC)
+    return created >= datetime.fromisoformat(cutoff.replace("Z", "+00:00"))
 FALSE_WORDS = frozenset({"false", "0", "f", "no"})
 
 
@@ -843,7 +856,7 @@ def box_gaps(issue: dict, step: Step, ids: set[str] | None) -> list[str]:
     if ids is None or str(issue.get("issue_type") or "").lower() == "session":
         return []
     labels = line_view(issue, step, step.labels)
-    if not label_values(labels, C4) and str(issue.get("created_at") or "")[:10] >= C4_CUTOFF:
+    if not label_values(labels, C4) and created_since(issue, C4_CUTOFF):
         return [f"o bead não tem `{C4}:` (criado por `bd mol pour`, `bd promote` ou sem a regra?). "
                 f"Ponha a caixa: `bd label add {issue['id']} {C4}:<caixa>`" + box_help(ids)]
     wrong = wrong_boxes(labels, ids)

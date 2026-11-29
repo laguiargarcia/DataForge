@@ -1590,7 +1590,7 @@ def test_set_state_matches_the_box_key_in_any_spelling(key, monkeypatch):
     assert "bd label add" in found[0]
 
 
-NEW_NO_BOX = {"id": "df-x", "issue_type": "task", "labels": ["vol:1", "inc:1"], "created_at": "2026-11-28"}
+NEW_NO_BOX = {"id": "df-x", "issue_type": "task", "labels": ["vol:1", "inc:1"], "created_at": "2026-11-28T10:49:16Z"}
 
 
 @pytest.mark.parametrize("command", ["bd update df-x --claim", 'bd close df-x --reason "feito"'])
@@ -1598,7 +1598,9 @@ def test_a_new_bead_without_any_box_is_refused_at_claim_and_close(command, monke
     found = [f for f in line_gaps(command, monkeypatch, NEW_NO_BOX) if "não tem `c4:`" in f]
     assert len(found) == 1
     assert "bd label add df-x c4:<caixa>" in found[0]
-    old = {**NEW_NO_BOX, "created_at": "2026-11-27"}
+    later = {**NEW_NO_BOX, "created_at": "2026-11-28T10:49:17Z"}
+    assert [f for f in line_gaps(command, monkeypatch, later) if "não tem `c4:`" in f]
+    old = {**NEW_NO_BOX, "created_at": "2026-11-28T10:49:15Z"}
     assert [f for f in line_gaps(command, monkeypatch, old) if "não tem `c4:`" in f] == []
     session = {**NEW_NO_BOX, "issue_type": "session"}
     assert [f for f in line_gaps(command, monkeypatch, session) if "não tem `c4:`" in f] == []

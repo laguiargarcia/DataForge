@@ -66,7 +66,8 @@ add`/`remove`; with any other dimension or label they pass. `tag` and `set-state
 behind a wrapper they are refused. Known limit: `bd mol pour <proto>` and `bd promote <wisp>` create
 beads but take no label argument (pour copies the proto's labels, promote keeps the wisp's), so the
 hook does not read them. The gap is closed at claim and close instead: a bad `c4:` is refused there,
-and so is a bead created on or after 2026-11-28 (`C4_CUTOFF`, the merge of the create rule, #270) that
+and so is a bead created at or after 2026-11-28T10:49:16Z (`C4_CUTOFF`, the merge time of the create rule, #270;
+older beads without one stay free, their backfill is df-ylfe) that
 has no `c4:` at all; session beads and the types that skip the claim or close check stay free. `bd tag`
 and `bd label add`/`remove` split their label on commas like `--add-label`, so every part is checked;
 `--help`/`-h` only prints the help. The `set-state` key matches in any case, with or without a `:`
