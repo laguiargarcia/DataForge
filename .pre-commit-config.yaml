@@ -38,6 +38,13 @@ repos:
         pass_filenames: false
         # pyproject.toml holds the rules, the contracts and the dependencies deptry checks.
         files: '\.py$|^pyproject\.toml$'
+      - id: marcas-bd
+        name: target marks name open beads (marcas.py --bd, df-iy12)
+        entry: scripts/arquitetura/marcas-bd.sh
+        language: unsupported_script
+        pass_filenames: false
+        files: '^arquitetura/.*\.(c4|json)$'
+        verbose: true
       - id: deploy-prod
         name: deploy main to prod (scripts/prod/deploy.sh, df-n8ac.11)
         entry: scripts/prod/deploy.sh
