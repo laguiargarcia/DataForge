@@ -118,8 +118,9 @@ bd:
   `python3 scripts/arquitetura/marcas.py --bd`.
 - pre-commit (hook `marcas-bd`, `scripts/arquitetura/marcas-bd.sh`, df-iy12): um commit que
   muda um `.c4` ou `.json` de `arquitetura/` roda `marcas.py --bd`, que pergunta ao bd por todos os
-  beads das marcas numa chamada só, e o commit falha se uma marca cita um bead fechado ou que não
-  existe. Sem `bd` no PATH (o CI), o hook diz que pulou e deixa passar.
+  beads das marcas numa chamada só (`bd list --id`), e o commit falha se uma marca cita um bead fechado ou que não
+  existe. Sem `bd` no PATH (o CI), ou quando o bd falha ou estoura o tempo, o hook diz que pulou e
+  deixa passar.
 
 ## Regras do nível de componentes (C4 nível 3, df-8x0m.23.47)
 

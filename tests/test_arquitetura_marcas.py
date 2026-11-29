@@ -261,13 +261,12 @@ def test_bd_statuses_is_one_call_with_every_id(monkeypatch):
 
     def run(cmd, **_kwargs):
         seen.append(cmd)
-        return subprocess.CompletedProcess(cmd, 0, '[{"id": "df-a", "status": "closed"}]',
-                                           'Error fetching df-x: no issue found matching "df-x"')
+        return subprocess.CompletedProcess(cmd, 0, '[{"id": "df-a", "status": "closed"}]', "")
 
     monkeypatch.setattr(marcas.subprocess, "run", run)
     assert marcas.bd_statuses(["df-a", "df-x"]) == {"df-a": "closed"}
     assert len(seen) == 1
-    assert seen[0][-2:] == ["df-a", "df-x"]
+    assert seen[0][-2:] == ["--id", "df-a,df-x"]
 
 
 def test_bd_statuses_of_no_bead_does_not_call_bd(monkeypatch):
@@ -276,16 +275,14 @@ def test_bd_statuses_of_no_bead_does_not_call_bd(monkeypatch):
 
 
 def test_bd_statuses_when_none_exists_is_empty(monkeypatch):
-    out = '{"error": "no issues found matching the provided IDs"}'
-    err = 'Error fetching df-x: no issue found matching "df-x"'
-    monkeypatch.setattr(marcas.subprocess, "run", fake_run(1, out, err))
+    monkeypatch.setattr(marcas.subprocess, "run", fake_run(0, "[]"))
     assert marcas.bd_statuses(["df-x"]) == {}
 
 
 @pytest.mark.parametrize("run", [
     fake_run(1, "", "database is locked"),
     fake_run(0, "not json"),
-    fake_run(0, "[]"),
+    fake_run(0, '{"a": 1}'),
     fake_run(error=FileNotFoundError("bd")),
     fake_run(error=subprocess.TimeoutExpired("bd", 20)),
 ])
@@ -298,14 +295,16 @@ def test_bd_statuses_raises_when_bd_fails_instead_of_calling_the_bead_missing(mo
 HOOK = Path(__file__).resolve().parent.parent / "scripts" / "arquitetura" / "marcas-bd.sh"
 FAKE_BD = """#!{python}
 import json, sys
-ids = sys.argv[sys.argv.index("--") + 1:]
+ids = sys.argv[sys.argv.index("--id") + 1].split(",")
 open("{log}", "a").write(" ".join(ids) + "\\n")
 known = {{"df-a": "open", "df-c": "closed"}}
+if "df-fail" in ids:
+    sys.exit("database is locked")
 print(json.dumps([{{"id": i, "status": known[i]}} for i in ids if i in known]))
-for i in ids:
-    if i not in known:
-        print(f'Error fetching {{i}}: no issue found matching "{{i}}"', file=sys.stderr)
 """
+
+
+on_windows = pytest.mark.skipif(sys.platform == "win32", reason="the hook is a bash script run by pre-commit on Linux")
 
 
 def run_hook(tmp_path, beads, with_bd=True):
@@ -332,6 +331,7 @@ def run_hook(tmp_path, beads, with_bd=True):
     return r, (log.read_text(encoding="utf-8").splitlines() if log.exists() else [])
 
 
+@on_windows
 def test_hook_fails_on_a_missing_and_a_closed_bead_with_one_bd_call(tmp_path):
     r, calls = run_hook(tmp_path, ["df-a", "df-c", "df-zzzz9"])
     assert r.returncode == 1
@@ -340,15 +340,24 @@ def test_hook_fails_on_a_missing_and_a_closed_bead_with_one_bd_call(tmp_path):
     assert calls == ["df-a df-c df-zzzz9"]
 
 
+@on_windows
 def test_hook_passes_on_open_beads(tmp_path):
     r, _ = run_hook(tmp_path, ["df-a"])
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+@on_windows
 def test_hook_fails_open_without_bd(tmp_path):
     r, _ = run_hook(tmp_path, ["df-zzzz9"], with_bd=False)
     assert r.returncode == 0
     assert "marcas: --bd check skipped (bd not on PATH)" in r.stdout
+
+
+@on_windows
+def test_hook_fails_open_when_bd_fails(tmp_path):
+    r, _ = run_hook(tmp_path, ["df-zzzz9", "df-fail"])
+    assert r.returncode == 0
+    assert "marcas: --bd check skipped (bd failed or timed out)" in r.stdout
 
 
 def test_main_exits_2_when_bd_fails_and_still_prints_the_format_problems(tmp_path, monkeypatch, capsys):
