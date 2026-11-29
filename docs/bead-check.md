@@ -80,9 +80,9 @@ stay free. bd keeps the label of `bd tag` and `bd label add`/`remove` whole, wit
 any position, inside a `sh -c "..."` string or an `echo` too) followed by a checked verb (`create`,
 `new`, `q`, `update`, `close`, `done`, `todo`, `duplicate`, `duplicates`, `supersede`, `batch`,
 `epic`, `label`, `tag`, `set-state`) that the parser does not read as a direct bd call is refused
-with "rode o bd direto, sem wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd ...`, `time -p bd ...`, `xargs bd
-close`, `sh -c "bd close ..."`. A `bd close` cited inside the arguments of a direct bd call (its
-reason) counts as read, and so does one in a text that never runs: the message of `git commit -m`
+with "rode o bd direto, sem wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`, `sudo -u x bd
+...`, `time -p bd ...`, `xargs bd close`, `sh -c "bd close ..."`. A `bd close` cited inside the
+arguments of a direct bd call (its reason) counts as read, and so does one in a text that never runs: the message of `git commit -m`
 (`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are skipped), `git tag -m`, the
 `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and `gh pr merge`, the `--grep` of
 `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`, `printf`, `sh -c`, `xargs` and
