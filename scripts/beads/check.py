@@ -367,22 +367,37 @@ class LineState:
     def label_writer(self, call: BdCall) -> bool:
         """The verbs that write labels outside `bd update`: `label add|remove`, `tag`, `set-state` and
         `label propagate`. True when the call was one of them and is taken care of."""
+        return self._label_add_remove(call) or self._tag(call) or self._set_state(call) or self._propagate(call)
+
+    def _label_add_remove(self, call: BdCall) -> bool:
         pos = call.positionals
-        if call.sub == "label" and pos[:1] in (["add"], ["remove"]) and len(pos) >= LABEL_ADD_WORDS:
-            if not call.help():
-                beads, label = pos[1:-1], pos[-1].split(",")
-                adding = pos[0] == "add"
-                self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
-        elif call.sub == "tag" and len(pos) == TAG_WORDS:
-            if not call.help():
-                # bd's shorthand of update --add-label; split on commas like --add-label, so no part slips by
-                self.label_change(pos[:1], pos[1].split(","), [], replace=False)
-        elif call.sub == "set-state" and any(state_key_is_box(a) for a in pos[1:]):
-            self.refuse_box_writer("bd set-state", call)
-        elif call.sub == "label" and pos[:1] == ["propagate"] and any(a.strip().startswith("c4:") for a in pos[2:]):
-            self.refuse_box_writer("bd label propagate", call)
-        else:
+        if call.sub != "label" or pos[:1] not in (["add"], ["remove"]) or len(pos) < LABEL_ADD_WORDS:
             return False
+        if not call.help():
+            beads, label = pos[1:-1], pos[-1].split(",")
+            adding = pos[0] == "add"
+            self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
+        return True
+
+    def _tag(self, call: BdCall) -> bool:
+        """bd's shorthand of update --add-label; split on commas like --add-label, so no part slips by."""
+        if call.sub != "tag" or len(call.positionals) != TAG_WORDS:
+            return False
+        if not call.help():
+            self.label_change(call.positionals[:1], call.positionals[1].split(","), [], replace=False)
+        return True
+
+    def _set_state(self, call: BdCall) -> bool:
+        if call.sub != "set-state" or not any(state_key_is_box(a) for a in call.positionals[1:]):
+            return False
+        self.refuse_box_writer("bd set-state", call)
+        return True
+
+    def _propagate(self, call: BdCall) -> bool:
+        pos = call.positionals
+        if call.sub != "label" or pos[:1] != ["propagate"] or not any(a.strip().startswith("c4:") for a in pos[2:]):
+            return False
+        self.refuse_box_writer("bd label propagate", call)
         return True
 
     def feed(self, call: BdCall) -> None:
