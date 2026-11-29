@@ -167,6 +167,7 @@ STATE_C4 = re.compile(r"^\s*c4\s*:?\s*=", re.IGNORECASE)  # set-state's key: c4=
 # and close one without any is refused, which also covers beads bd makes without a label argument
 # (`bd mol pour`, `bd promote`; df-5gto).
 C4_CUTOFF = "2026-11-28T10:49:16Z"  # the merge time of #270; earlier beads' backfill is df-ylfe
+FALSE_WORDS = frozenset({"false", "0", "f", "no"})
 
 
 def created_since(issue: dict, cutoff: str) -> bool:
@@ -179,7 +180,6 @@ def created_since(issue: dict, cutoff: str) -> bool:
     if created.tzinfo is None:
         created = created.replace(tzinfo=UTC)
     return created >= datetime.fromisoformat(cutoff.replace("Z", "+00:00"))
-FALSE_WORDS = frozenset({"false", "0", "f", "no"})
 
 
 # --------------------------------------------------------------------------- reading the command
