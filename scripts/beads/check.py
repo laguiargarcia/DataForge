@@ -9,15 +9,16 @@ by its value: `--dry-run=false` is no dry run), and every `bd batch` (its ops co
 file, which cannot be read safely before the command runs; `--dry-run`, `--help`, `-h` pass).
 Fail-closed (df-x7cm): a line with the word bd (bare, quoted, escaped, by path, anywhere, even
 inside a `sh -c "..."` string or an `echo`) followed by a checked verb (create, new, q, update,
-close, done, todo, duplicate, duplicates, supersede, batch, epic, label) that the parser does not read as a
-direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide the call. A hit inside the
-arguments of a direct bd call (a reason that cites `bd close`) counts as read. Read-only verbs and
-a bd that is only a path or a word in prose pass. Known limits: `bd sql` and `bd import` write to
-the database directly and are not read, nor is bd called by a computed command (`$(which bd) close
-...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function or alias that forwards
-to bd, or bd glued to a short option (`env -S'bd close ...'`, `git grep -O'bd close'`). No hit from the
-first `$(`, backtick, `<(`, `>(` or `<<<` outside single quotes to the end of the line gets credit:
-bash runs it. The count is per simple command (df-g1ko): in each, its own hits (its text with quotes,
+close, done, todo, duplicate, duplicates, supersede, batch, epic, label, tag, set-state) that the
+parser does not read as a direct bd call is refused: `timeout`, `xargs`, `sh -c` and the like hide
+the call. A hit inside the arguments of a direct bd call (a reason that cites `bd close`) counts as
+read. Read-only verbs and a bd that is only a path or a word in prose pass. Known limits: `bd sql`
+and `bd import` write to the database directly and are not read, nor is bd called by a computed
+command (`$(which bd) close ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function
+or alias that forwards to bd, or bd glued to a short option (`env -S'bd close ...'`,
+`git grep -O'bd close'`). No hit from the first `$(`, backtick, `<(`, `>(` or `<<<` outside single
+quotes to the end of the line gets credit: bash runs it. The count is per simple command (df-g1ko):
+in each, its own hits (its text with quotes,
 backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
 passes the hits of that same text; the line's hits, raw (the whole line) and on the lexer's
 tokens, must not pass the line's credit. A redirection before the verb of a direct call, and

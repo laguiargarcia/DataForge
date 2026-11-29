@@ -254,7 +254,8 @@ jobs:
           python3 scripts/arquitetura/modelo.py conferir 2>&1 | tee "$GITHUB_WORKSPACE/report/arquitetura-modelo.txt"
       - name: Every mark of the target carries a bead, and every unmarked component arrow mirrors today
         # df-8x0m.23.37: an element or arrow tagged novo, muda or sai has exactly one of them and a
-        # well-formed bead id. Whether that bead is still open is the close hook's half (no bd here).
+        # well-formed bead id. Whether that bead is still open is checked against bd by the close
+        # hook and by the pre-commit hook marcas-bd (marcas.py --bd); CI has no bd.
         # df-8x0m.23.47.20: an unmarked component arrow of the target has today's twin, same title and codigo.
         shell: bash
         run: |
