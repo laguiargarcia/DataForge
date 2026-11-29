@@ -162,12 +162,18 @@ SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier 
 IMPLIED_REASONS = {"duplicate": ("--of", "duplicado: de"), "supersede": ("--with", "descartado: substituído por")}
 LABEL_ADD_WORDS = 3  # `label add <id> <label>`: add, at least one id, the label
 TAG_WORDS = 2  # `tag <id> <label>`
-STATE_C4 = re.compile(r"^\s*c4\s*:?\s*=", re.IGNORECASE)  # set-state's key: c4=, C4=, c4:=
 # Beads created from this day on must carry a `c4:` (the create rule, PR #270, df-8x0m.23.36): at claim
 # and close one without any is refused, which also covers beads bd makes without a label argument
 # (`bd mol pour`, `bd promote`; df-5gto).
 C4_CUTOFF = "2026-11-28T10:49:16Z"  # the merge time of #270; earlier beads' backfill is df-ylfe
 FALSE_WORDS = frozenset({"false", "0", "f", "no"})
+
+
+def state_key_is_box(arg: str) -> bool:
+    """Whether a `bd set-state` argument sets the box: its key, in any case and with or without a
+    trailing `:`, is `c4` (`c4=`, `C4=`, `c4:=`)."""
+    key, eq, _ = arg.partition("=")
+    return bool(eq) and key.strip().lower().removesuffix(":").strip() == C4
 
 
 def created_since(issue: dict, cutoff: str) -> bool:
@@ -358,21 +364,31 @@ class LineState:
         for bead in call.positionals:
             self.step("close", bead, reason=reason)
 
-    def feed(self, call: BdCall) -> None:
-        if call.sub == "label" and call.positionals[:1] in (["add"], ["remove"]) \
-                and len(call.positionals) >= LABEL_ADD_WORDS and not call.help():
-            beads, label = call.positionals[1:-1], call.positionals[-1].split(",")
-            adding = call.positionals[0] == "add"
-            self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
-        elif call.sub == "tag" and len(call.positionals) == TAG_WORDS and not call.help():
-            # bd's shorthand of update --add-label; split on commas like --add-label, so no part slips by
-            self.label_change(call.positionals[:1], call.positionals[1].split(","), [], replace=False)
-        elif call.sub == "set-state" and any(STATE_C4.match(p) for p in call.positionals[1:]):
+    def label_writer(self, call: BdCall) -> bool:
+        """The verbs that write labels outside `bd update`: `label add|remove`, `tag`, `set-state` and
+        `label propagate`. True when the call was one of them and is taken care of."""
+        pos = call.positionals
+        if call.sub == "label" and pos[:1] in (["add"], ["remove"]) and len(pos) >= LABEL_ADD_WORDS:
+            if not call.help():
+                beads, label = pos[1:-1], pos[-1].split(",")
+                adding = pos[0] == "add"
+                self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
+        elif call.sub == "tag" and len(pos) == TAG_WORDS:
+            if not call.help():
+                # bd's shorthand of update --add-label; split on commas like --add-label, so no part slips by
+                self.label_change(pos[:1], pos[1].split(","), [], replace=False)
+        elif call.sub == "set-state" and any(state_key_is_box(a) for a in pos[1:]):
             self.refuse_box_writer("bd set-state", call)
-        elif call.sub == "label" and call.positionals[:1] == ["propagate"] \
-                and any(p.strip().startswith("c4:") for p in call.positionals[2:]):
+        elif call.sub == "label" and pos[:1] == ["propagate"] and any(a.strip().startswith("c4:") for a in pos[2:]):
             self.refuse_box_writer("bd label propagate", call)
-        elif call.sub == "update":
+        else:
+            return False
+        return True
+
+    def feed(self, call: BdCall) -> None:
+        if self.label_writer(call):
+            return
+        if call.sub == "update":
             self.update(call)
         elif call.sub in CREATE_SUBCOMMANDS:
             self.create(call)
