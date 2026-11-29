@@ -374,17 +374,18 @@ class LineState:
         if call.sub != "label" or pos[:1] not in (["add"], ["remove"]) or len(pos) < LABEL_ADD_WORDS:
             return False
         if not call.help():
-            beads, label = pos[1:-1], pos[-1].split(",")
+            beads, label = pos[1:-1], [pos[-1]]
             adding = pos[0] == "add"
             self.label_change(beads, label if adding else [], [] if adding else label, replace=False)
         return True
 
     def _tag(self, call: BdCall) -> bool:
-        """bd's shorthand of update --add-label; split on commas like --add-label, so no part slips by."""
+        """bd's shorthand of update --add-label, but bd keeps its label whole (no comma split, like
+        `label add`), so the hook reads it whole: a `c4:` label must be a box as a whole."""
         if call.sub != "tag" or len(call.positionals) != TAG_WORDS:
             return False
         if not call.help():
-            self.label_change(call.positionals[:1], call.positionals[1].split(","), [], replace=False)
+            self.label_change(call.positionals[:1], [call.positionals[1]], [], replace=False)
         return True
 
     def _set_state(self, call: BdCall) -> bool:
