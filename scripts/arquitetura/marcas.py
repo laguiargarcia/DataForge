@@ -59,8 +59,6 @@ BEAD_ID = re.compile(r"df-[a-z0-9]+(?:\.\d+)*")  # used with fullmatch: no trail
 BD_TIMEOUT = 20
 
 
-
-
 class BdUnavailable(RuntimeError):
     """bd is not installed, failed or answered something that is not its JSON."""
 
