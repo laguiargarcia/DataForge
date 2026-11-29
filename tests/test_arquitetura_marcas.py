@@ -304,7 +304,10 @@ print(json.dumps([{{"id": i, "status": known[i]}} for i in ids if i in known]))
 """
 
 
-posix_only = pytest.mark.skipif(sys.platform == "win32", reason="the hook is a bash script run by pre-commit on Linux")
+posix_only = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="the hook is a bash script run by pre-commit on Linux",
+)
 
 
 def run_hook(tmp_path, beads, with_bd=True):
