@@ -64,6 +64,18 @@ does not fail the gate.
 The warning never changes the exit code nor the baseline: read it, and update the doc when the
 change made it wrong. Tests: `tests/test_docs_parados.py`.
 
+## Target marks (a warning, never a failure)
+
+When the branch's `arquitetura/modelo.json` differs from `origin/main`'s (`git diff --quiet
+origin/main -- arquitetura/modelo.json`, committed or not), every `check` also runs
+`scripts/arquitetura/marcas.py --bd` (df-iy12): it catches a mark that cites a closed or unknown
+bead, which CI cannot see since it has no bd. Its problems print under `warning: marcas.py --bd
+found problems`, and the final line gets `; N mark problems`. With the model unchanged it does not
+run, so it does not nag every session. It fails open: without bd, without `origin/main`, or when
+marcas cannot ask bd (exit 2), it prints `marcas: --bd check skipped (...)` and goes on. Never
+changes the exit code. Rules of the marks: `arquitetura/README.md`, "Marcas do alvo". Tests:
+`tests/test_quality_gate_marcas.py`.
+
 ## The Claude Code hook
 
 `scripts/quality/hook.sh` hands each edited file to the gate **of the checkout that holds it**: a

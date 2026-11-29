@@ -51,8 +51,8 @@ API leem e roda no Windows põe a tag; ela vem junto das outras, no começo do c
    alguma juntada tem; o export não guarda as regras, então a cor dada pela vista se reconhece por
    não ser essa. A cor de cada marca vem da tag em `spec.c4`, que tem de ser a mesma das regras de
    tag das vistas. Os passos de uma vista dinâmica ficam fora: cada um tem o próprio título.
-4. Cada caixa, seta e rótulo tem fonte conferível (código com arquivo:linha, doc ou bead); o que
-   ainda falta cita o bead.
+4. Cada caixa, seta e rótulo tem fonte conferível: código (o arquivo em `metadata codigo`; a linha
+   nas notas do bead), doc ou bead; o que ainda falta cita o bead.
 5. No hoje, um par de nós da vista `hoje-conteineres` (contêiner, banco, pessoa ou sistema de fora)
    tem seta direta em `hoje.c4` só quando mais de uma seta de componente liga os descendentes dos
    dois, contando as que a vista exclui (df-8x0m.23.47.13). A seta direta é o resumo que a vista
@@ -116,6 +116,9 @@ bd:
 - `bd close <id>` (hook `scripts/beads/check.py`): recusa fechar um bead que o
   `arquitetura/modelo.json` do origin/main ainda marca. Para conferir tudo de uma vez, com bd:
   `python3 scripts/arquitetura/marcas.py --bd`.
+- portão de qualidade (`scripts/quality/gate.py check`, df-iy12): quando o
+  `arquitetura/modelo.json` do ramo difere do origin/main, roda `marcas.py --bd` e mostra o que ele
+  acha como aviso, sem falhar; sem bd ou sem origin/main, diz que pulou. Com o modelo igual, não roda.
 
 ## Regras do nível de componentes (C4 nível 3, df-8x0m.23.47)
 
