@@ -1532,3 +1532,78 @@ def test_a_box_swapped_earlier_in_the_line_counts_at_claim_and_close(command, mo
 @pytest.mark.parametrize("command", ["bd label add df-x c4:naoExiste", "bd update df-x --add-label c4:naoExiste"])
 def test_a_session_bead_may_carry_any_box(command, monkeypatch):
     assert line_gaps(command, monkeypatch, {**BOXED, "issue_type": "session"}) == []
+
+
+# --------------------------------------------------------------------------- tag, set-state, propagate (df-5gto)
+
+
+def test_bd_tag_is_read_as_add_label(monkeypatch):
+    found = line_gaps("bd tag df-x c4:naoExiste", monkeypatch, BOXED)
+    assert found
+    assert found[0].startswith("[bd label df-x] `c4:naoExiste` não é caixa do modelo")
+    assert line_gaps("bd tag df-x c4:casaHoje", monkeypatch, BOXED) == []
+    assert line_gaps("bd tag df-x vol:2", monkeypatch, BOXED) == []
+
+
+@pytest.mark.parametrize("command", [
+    "bd set-state df-x c4=casaHoje",
+    "bd set-state df-x c4=naoExiste --reason \"x\"",
+    "bd label propagate df-x c4:casaHoje",
+])
+def test_set_state_and_propagate_of_a_box_are_refused(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert len(found) == 1
+    assert "bd label add" in found[0]
+    assert "bd label remove" in found[0]
+
+
+@pytest.mark.parametrize("command", ["bd set-state df-x patrol=muted", "bd label propagate df-x branch:a",
+                                     "bd set-state --help", "bd label propagate --help"])
+def test_set_state_and_propagate_of_other_labels_pass(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, BOXED) == []
+
+
+@pytest.mark.parametrize("command", ["timeout 5 bd tag df-x c4:casaHoje",
+                                     "sh -c 'bd set-state df-x c4=casaHoje'",
+                                     "xargs bd label propagate df-x c4:casaHoje"])
+def test_tag_set_state_and_propagate_behind_a_wrapper_are_refused(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert any("wrapper" in f for f in found)
+
+
+@pytest.mark.parametrize("command", ["bd tag --help", "bd tag -h", "bd tag df-x c4:naoExiste --help"])
+def test_bd_tag_help_is_not_read(command, monkeypatch):
+    assert line_gaps(command, monkeypatch, BOXED) == []
+
+
+@pytest.mark.parametrize("command", ["bd tag df-x vol:1,c4:naoExiste", "bd label add df-x vol:1,c4:naoExiste"])
+def test_tag_and_label_add_check_each_comma_part(command, monkeypatch):
+    found = line_gaps(command, monkeypatch, BOXED)
+    assert found
+    assert "`c4:naoExiste` não é caixa do modelo" in found[0]
+
+
+@pytest.mark.parametrize("key", ["c4=", "C4=", "c4:=", " c4 ="])
+def test_set_state_matches_the_box_key_in_any_spelling(key, monkeypatch):
+    found = line_gaps(f"bd set-state df-x '{key}casaHoje'", monkeypatch, BOXED)
+    assert len(found) == 1
+    assert "bd label add" in found[0]
+
+
+NEW_NO_BOX = {"id": "df-x", "issue_type": "task", "labels": ["vol:1", "inc:1"], "created_at": "2026-11-28T10:49:16Z"}
+
+
+@pytest.mark.parametrize("command", ["bd update df-x --claim", 'bd close df-x --reason "feito"'])
+def test_a_new_bead_without_any_box_is_refused_at_claim_and_close(command, monkeypatch):
+    found = [f for f in line_gaps(command, monkeypatch, NEW_NO_BOX) if "não tem `c4:`" in f]
+    assert len(found) == 1
+    assert "bd label add df-x c4:<caixa>" in found[0]
+    later = {**NEW_NO_BOX, "created_at": "2026-11-28T10:49:17Z"}
+    assert [f for f in line_gaps(command, monkeypatch, later) if "não tem `c4:`" in f]
+    old = {**NEW_NO_BOX, "created_at": "2026-11-28T10:49:15Z"}
+    assert [f for f in line_gaps(command, monkeypatch, old) if "não tem `c4:`" in f] == []
+    session = {**NEW_NO_BOX, "issue_type": "session"}
+    assert [f for f in line_gaps(command, monkeypatch, session) if "não tem `c4:`" in f] == []
+    assert [f for f in line_gaps(command, monkeypatch, NEW_NO_BOX, model=None) if "não tem `c4:`" in f] == []
+    boxed = f"bd label add df-x c4:casaHoje && {command}"
+    assert [f for f in line_gaps(boxed, monkeypatch, NEW_NO_BOX) if "não tem `c4:`" in f] == []
