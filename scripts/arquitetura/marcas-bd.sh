@@ -9,7 +9,7 @@ if ! command -v bd >/dev/null 2>&1; then
 fi
 "${PYTHON:-python3}" "${0%/*}/marcas.py" --bd
 rc=$?
-if [ "$rc" -eq 2 ]; then
+if [[ "$rc" -eq 2 ]]; then
   echo "marcas: --bd check skipped (bd failed or timed out)"
   exit 0
 fi
