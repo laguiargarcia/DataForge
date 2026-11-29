@@ -1588,6 +1588,14 @@ def test_tag_and_label_add_remove_read_a_c4_label_whole(verb, monkeypatch):
     assert "`c4:casaHoje,bogus` não é caixa do modelo" in found[0]
 
 
+def test_tag_and_label_add_remove_read_a_c4_label_whole_on_remove(monkeypatch):
+    """`label remove` of `c4:casaHoje,vol:1` removes that one label, which the bead does not have,
+    so its `c4:casaHoje` stays and the bead is not left without a box."""
+    bead = {**BOXED, "labels": ["c4:casaHoje", "vol:1"]}
+    assert line_gaps("bd label remove df-x 'c4:casaHoje,vol:1'", monkeypatch, bead) == []
+    assert line_gaps("bd label remove df-x c4:casaHoje", monkeypatch, bead)
+
+
 @pytest.mark.parametrize("verb", WHOLE_LABEL_VERBS)
 def test_tag_and_label_add_pass_a_whole_label_that_is_not_c4(verb, monkeypatch):
     assert line_gaps(verb.format("vol:1,c4:naoExiste"), monkeypatch, BOXED) == []
