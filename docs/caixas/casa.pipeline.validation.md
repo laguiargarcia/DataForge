@@ -3,18 +3,51 @@ topic: "validation"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers"
 code:
   - workspaces/GetFinance/scripts/validation
-status: esboço
-gerado: sha256-83fd3b161754509db8f641cf705ff6ed0a4d6310d3932d2051117917709260d8
+status: pronto
 ---
 
 # validation
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The `data_warnings` task of `finance_daily` and `finance_demo`:
+`workspaces/GetFinance/scripts/validation/data_warnings.py` (ADR 0004, df-ahua.3). The checks
+themselves are not here: they are the `validate()` calls inside each writing script
+(`scripts/functions/functions.py:518-544`), which leave their suspicious findings in
+[achados](casa.pipeline.achados.md).
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje.validationHoje` | componente | Python |
+## What it does and does not do
 
-`casaHoje.pipelineHoje.validationHoje`: Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum: a rodada fica failed com os dados gravados (o alert_warnings, que os citaria, está inativo)
+- Reads every findings file (`read_findings`, `functions.py:547-553`), prints one line per finding
+  and exits 1 when there is any (`data_warnings.py:10-17`). With none it prints so and exits 0.
+- It never stops or undoes the data: the writes already happened (`data_warnings.py:5`).
+- It does not send anything: `alert_warnings`, the message task that would quote its last lines, is
+  inactive until the owner picks a channel (`jobs/finance_daily/job.yaml:274-289`, df-ahua.3.2).
 
-Code: `workspaces/GetFinance/scripts/validation`.
+## Rules and invariants
+
+- One attempt: a retry reads the same findings (`jobs/finance_daily/job.yaml:253-256`, df-ahua.3.4).
+- It runs whatever the check tasks before it ended with (`when: completed` / `skipped` edges,
+  `jobs/finance_daily/job.yaml:262-269`), so a failed balance check does not hide the other warnings.
+- Findings quote ids and dates only, never an amount, name or `account_uuid`
+  (`functions.py:521-523`).
+
+## Run and test
+
+- In the jobs only. Tests: `tests/test_validation.py` (the rules and `validate`),
+  `tests/test_job_wiring.py` (the edges).
+
+## Known traps
+
+- **A suspicious finding leaves the run `failed`** (exit 1) with the data written, while
+  `alert_warnings` is inactive (`jobs/finance_daily/job.yaml:315-323`). Whether to keep this wiring
+  is open: df-vlfl. `tests/test_job_wiring.py::test_finance_daily_warning_does_not_fail_the_run`
+  is an expected failure for that reason (`workspaces/GetFinance/README.md:247-248`).
+- When `report` did not succeed, this task is skipped; `job_failed` catches that case
+  (`jobs/finance_daily/job.yaml:261`, `:335`).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| DataForge tasks → validation: launches `data_warnings` | [engine-interface.md](../architecture-v2/engine-interface.md); run status in [engine](../subsystems/engine.md) |
+| validation → functions: `exec` (`data_warnings.py:8`) | [scripts-conventions.md](../scripts-conventions.md) |
+| validation → achados: reads them | [achados](casa.pipeline.achados.md) |

@@ -3,18 +3,53 @@ topic: "reprocess"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers"
 code:
   - workspaces/GetFinance/scripts/reprocess.py
-status: esboço
-gerado: sha256-059833f6e7ee1b203908be57ae33a007f84f28187e25ef9db6c7be8a4823e355
+status: pronto
 ---
 
 # reprocess
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+A manual script, outside every job: `workspaces/GetFinance/scripts/reprocess.py` (df-fmc). It drops
+a cleansed Delta table and runs its raw2cleansed transform again over all raw partitions, so a new
+column or rule applies to the whole history.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje.reprocessHoje` | componente | Python |
+## What it does and does not do
 
-`casaHoje.pipelineHoje.reprocessHoje`: Script manual, fora dos jobs: apaga uma tabela do cleansed e roda de novo a transformação dela sobre todo o raw
+- `--source raw --target cleansed --entity accounts|bills|transactions|investments|all`, with
+  `--dry-run` to print the drops and transforms only (`reprocess.py:11-12`, `:33-40`).
+- For each entity: counts and deletes the table directory, then runs the transform as a subprocess
+  with the job's argv (`:60-76`; `run_transform_subprocess`, `scripts/functions/functions.py:986-993`).
+- It never rebuilds curated (rebuilt every run anyway, `:24`).
 
-Code: `workspaces/GetFinance/scripts/reprocess.py`.
+## Rules and invariants
+
+- It refuses a `parquet_dir` target, the raw: the system of record is never rebuilt (`:42-47`).
+- `all` runs the entities in `ROUTING` order, bills before transactions, whose copy rule reads
+  `cleansed.bills` (`:23-31`, df-mk25).
+- Manual only, never scheduled: no trigger runs it (`:9`).
+
+## Run and test
+
+```bash
+cd workspaces/GetFinance
+python3 scripts/reprocess.py --source raw --target cleansed --entity all --dry-run
+```
+
+Test: `tests/test_reprocess.py` (temporary workspace, fake data). In prod it rewrites cleansed: it
+is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
+
+## Known traps
+
+- The docstring says raw partitions "are never rewritten" (`reprocess.py:7-9`); they are, on a
+  second fetch the same UTC day (df-fs58). History lost there is not recovered by reprocess.
+- A transform may decline to write (no raw partition); the script reports it instead of failing
+  (`:80-83`). For transactions this means the table stays dropped.
+- Its spec lives in gitignored history (`docs/superpowers/specs/`), main checkout only.
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| owner → reprocess: run by hand | none |
+| reprocess → functions: `exec` (`:21`) | [scripts-conventions.md](../scripts-conventions.md) |
+| reprocess → raw2cleansed: runs a transform as a process | [raw2cleansed](casa.pipeline.raw2cleansed.md) |
+| reprocess → lake: counts and deletes the cleansed table | none written |
