@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.conferenciaFinancas
 code:
   - workspaces/GetFinance/apps/financas/src/conferencia.ts
 status: esboço
+gerado: sha256-78843f8c286e06018e32cb9abd8bbf455155de2123609f80cbe1ea6c839e9406
 ---
 
 # Conferência

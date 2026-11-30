@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pi
 code:
   - workspaces/GetFinance/scripts/landing
 status: esboço
+gerado: sha256-dc04c7be396ad30b5a11922d274a88cf7dbc9251b6dae1b49b38a6b3643c10d9
 ---
 
 # landing

@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.resumoFinancasHoje 
 code:
   - workspaces/GetFinance/apps/financas/src/resumo.ts
 status: esboço
+gerado: sha256-595d9606a079c83a542e322f8a312f47021cb79c146047ecb43a0c513370f498
 ---
 
 # Resumo do mês

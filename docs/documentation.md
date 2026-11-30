@@ -62,9 +62,14 @@ status: pronto
   doc may add paths, and each one must exist. The model is the single source: change `codigo` in
   the `.c4`, then here.
 - `status`: `esboço` (a sketch) or `pronto` (a real doc). A box without a doc gets a sketch in
-  `docs/caixas/` from `python3 scripts/arquitetura/docs.py esbocar`, built from the model alone;
-  writing the real doc over it ends with `status: pronto`.
-- Other keys (`related_issues`, `last_synced_at`, `subsystem`) may stay.
+  `docs/caixas/` from `python3 scripts/arquitetura/docs.py esbocar`, built from the model alone
+  (a box whose Hoje/Alvo twin already links a doc gets that same doc instead). A sketch carries
+  `gerado: sha256-…`, the hash of its text without that line: while it matches, nobody edited the
+  sketch, and `esbocar` rewrites it when anything it is built from changes (title, kind, description,
+  technology or `codigo` of an element, or the set of ids sharing the sketch). Any
+  hand edit breaks the hash, so `esbocar` never touches that file again; writing the real doc over
+  it ends with `status: pronto` (and the `gerado` line can go).
+- Other keys (`related_issues`, `last_synced_at`, `subsystem`, a sketch's `gerado`) may stay.
 
 The block is a flat subset of YAML, read without a YAML library (the bead hook runs `python3 -S`):
 only `key: value` lines (plain, `"double-quoted"`, `'single-quoted'` or `[a, b]`) and `key:`

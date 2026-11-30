@@ -6,6 +6,7 @@ code:
   - ninho/telas/src/dados.ts
   - ninho/telas/src/pedido.ts
 status: esboço
+gerado: sha256-25665c09b5a7cf969f46b7dc960056687ed9c36c970e990f0420104f2ed522b1
 ---
 
 # Comum às telas

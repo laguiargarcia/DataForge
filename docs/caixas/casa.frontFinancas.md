@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje, casaAlvo.frontFina
 code:
   - workspaces/GetFinance/apps/financas
 status: esboço
+gerado: sha256-d1d4e43cdfdd42086e974238673f512b58d1715cc158a8b8b4f3570dd1010831
 ---
 
 # Front do app Finanças

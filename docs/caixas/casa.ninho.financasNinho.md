@@ -5,6 +5,7 @@ code:
   - ninho/banco.py
   - ninho/financas
 status: esboço
+gerado: sha256-9d45737f0b298ed5e54a585a69283682adbbd6d3129c63b3a3e23fadf9bd3b56
 ---
 
 # Finanças

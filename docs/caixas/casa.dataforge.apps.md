@@ -9,6 +9,7 @@ code:
   - dataforge/apps.py
   - dataforge/shortcut.py
 status: esboço
+gerado: sha256-758f600eff175b7abe9e6a4011449e4f1d823c09f2c8930a6db0f4994ea85df5
 ---
 
 # Hospedagem de apps

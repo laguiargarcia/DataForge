@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.telasFinancasHoje o
 code:
   - workspaces/GetFinance/apps/financas/src/components
 status: esboço
+gerado: sha256-ec08c3ca181d4d5c0a07832e8873b70cb7c0f967d5e28c11155ef616b0b36f2c
 ---
 
 # Telas

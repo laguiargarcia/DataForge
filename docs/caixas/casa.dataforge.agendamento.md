@@ -3,6 +3,7 @@ topic: "Agendamento"
 read_when: "Working on the C4 box casaAlvo.dataforgeAlvo.agendamentoAlvo or the code it covers"
 code: []
 status: esboço
+gerado: sha256-fee249c26576ba15d4aad1711ba446ab5ce0636b24842254f2baba88f7db4b0b
 ---
 
 # Agendamento

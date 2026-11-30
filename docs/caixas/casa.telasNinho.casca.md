@@ -10,6 +10,7 @@ code:
   - ninho/telas/src/index.css
   - ninho/telas/src/main.tsx
 status: esboço
+gerado: sha256-d4143ae70a4167c634a3d7a374a9bf05f3360e2216bb6128b3e0cd15eb9cd21f
 ---
 
 # Casca

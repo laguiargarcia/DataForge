@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.telasNinhoHoje.desejosTelasHoje, casa
 code:
   - ninho/telas/src/desejos
 status: esboço
+gerado: sha256-dbbb425d20040c563c10ea97c360bae9fe7fa58e75c731bef38a5f459dc34060
 ---
 
 # Tela dos desejos

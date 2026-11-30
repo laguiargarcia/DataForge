@@ -5,6 +5,7 @@ code:
   - dataforge/__main__.py
   - dataforge/cli.py
 status: esboço
+gerado: sha256-4b12d1f34c01e7f8355574a194d5106ba61b9b204ffcb8a2684ac6cc40aedaf5
 ---
 
 # CLI / CLI (interface pública)

@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.telasNinhoHoje.financasTelasHoje, cas
 code:
   - ninho/telas/src/financas
 status: esboço
+gerado: sha256-8e027674accbb9a87f813d02a0f378a9286932ffece4d7420a36b97e935ae18f
 ---
 
 # Tela de finanças
