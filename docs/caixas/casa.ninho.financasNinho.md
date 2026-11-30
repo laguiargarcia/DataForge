@@ -1,24 +1,86 @@
 ---
 topic: "Finanças"
-read_when: "Working on the C4 box casaHoje.ninhoHoje.financasNinhoHoje, casaAlvo.servidorAlvo.financasNinhoAlvo or the code it covers"
+read_when: "When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job"
 code:
   - ninho/banco.py
   - ninho/financas
-status: esboço
-gerado: sha256-9d45737f0b298ed5e54a585a69283682adbbd6d3129c63b3a3e23fadf9bd3b56
+status: pronto
 ---
 
 # Finanças
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The finance module of ninho: reads the tables the GetFinance pipeline publishes, writes the
+corrections of one transaction's category, and asks the engine to apply them. Its routes still live
+in `ninho/servidor/app.py:82-152` ([núcleo](casa.ninho.servidor.md)); this box is the work behind them.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.ninhoHoje.financasNinhoHoje` | componente | Python, polars, deltalake, SQLite |
-| `casaAlvo.servidorAlvo.financasNinhoAlvo` | componente | Python, polars, deltalake, SQLite |
+## What it does, what it does not
 
-`casaHoje.ninhoHoje.financasNinhoHoje`: O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica
+- Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
+  only the columns in `COLUNAS` (`ninho/financas/leitura.py:14-36`).
+- Reads the corrections, the categories and the edits version, and compares it with the version the
+  pipeline last applied (`edicao_aplicada`) to say whether an edit is pending
+  (`ninho/financas/edicoes.py:22-32`, `leitura.py:51-57`).
+- Writes and undoes a correction; a transaction that was never published is refused
+  (`edicoes.py:44-52`).
+- Asks for the job `reclassificar` with `dataforge run --detach` and follows it with
+  `run-state --wait` (`ninho/financas/aplicar.py:55-76`).
+- Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
+- Edits categories, rules or explanations: not yet; the PC app [Finanças](casa.financas.md) does
+  that (df-8x0m.23.19).
 
-`casaAlvo.servidorAlvo.financasNinhoAlvo`: O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o registro de pastas do DataForge (df-7cyk), pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; a regra do que cada pessoa vê (df-8x0m.23.6)
+## Rules and invariants
 
-Code: `ninho/banco.py`, `ninho/financas`.
+- Every write goes through the workspace's `edicao` rules, which validate, write and add 1 to the
+  version in one transaction (`edicoes.py:1-6`); a refusal keeps its reason (`invalido`, `conflito`,
+  `ausente`) and the route maps it to 422, 409, 404 (`app.py:44`, `97-98`).
+- The edits file is the `edicao` entry of the workspace's `connections.yaml`, the same entry the
+  pipeline reads, so the two can never name different files (`ninho/banco.py:18-23`).
+- Delta reads run on a pool of long-lived threads (`leitura.py:23`, `39-42`): on Windows a Delta
+  read on a thread that then ends crashes the process later (df-5lk8).
+- An engine that does not answer as the contract says is 502; the reason goes to the server log,
+  not the screen, since it may carry paths (`aplicar.py:21-22`, `app.py:128-131`).
+- A missing published table is 503, not an empty month (`leitura.py:26-27`, `app.py:88-89`).
+
+## Run and test
+
+Run and route shapes: `docs/commands.md`, "ninho house server".
+
+```bash
+pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py
+```
+
+`test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data).
+
+## Known traps
+
+- The rules are loaded from `<workspace>/scripts/report` by `sys.path` and kept per process
+  (`ninho/financas/regras.py:1-30`): a change there needs a server restart. Provisional until the
+  workspace moves to `ninho/financas` (df-8x0m.23.14).
+- The engine's home is taken as two folders above the workspace (`aplicar.py:41-43`); a workspace
+  elsewhere breaks the apply until the engine has a folder registry (df-7cyk).
+- `NINHO_DATAFORGE` overrides which `dataforge` runs; else the one next to this Python
+  (`aplicar.py:29-36`).
+- Sonar S6350 flags the `subprocess.run` of `_chamar` (`aplicar.py:45`) as command injection;
+  `workspace.name` comes from `NINHO_WORKSPACE`, not the request, so it is marked a false positive
+  (PR #199).
+- `ninho/banco.py` opens the finance edits file, not the app database; that is
+  `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).
+
+## Who it talks to
+
+| Arrow (`arquitetura/`) | Contract |
+| --- | --- |
+| [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
+| Here → DataForge CLI: `run --detach`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
+| Here → lake: reads `fact_transaction_classified`, `edicao_aplicada` | `docs/architecture-v2/published-tables.md` |
+| Here → `edicao.db`: reads and writes corrections | `docs/architecture-v2/edits.md` |
+| Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
+| Here → workspace files: `connections.yaml` | none written; `ninho/banco.py:18-23` |
+
+## In the target
+
+Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: does what the PC app does
+(df-8x0m.23.19) and becomes the only writer of the edits; reads published tables through domain
+routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed
+(df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
+person sees (df-8x0m.23.6).

@@ -8,9 +8,14 @@ transversal: true
 
 # Commands
 
-## Setup (dev home on the Linux disk; ADR 0005)
+## Setup (dev home on the Linux disk)
 
-The core is developed in `~/src/DataForge` (ext4), never in the Windows folder, which is prod only.
+Every session starts in `~/src/DataForge` (a clone on ext4) and works in a worktree of it with its
+own venv; the Windows folder is prod only: `workspaces/`, `dataforge.db` and `.venv-prod`, changed
+only by `scripts/prod/deploy.sh` ("Updating prod"). Nobody runs `git pull`, tests or code edits
+there. Why (decided in ADR 0005, df-7aut): WSL reaches `/mnt/c` over 9p, about twice as slow for
+tests and 100 times for `git worktree add`, and a pull there shipped untested code to prod. The bd
+database lives in the clone's `.beads`, backed up to C: by the `dataforge-beads-backup.timer`.
 
 ```bash
 # Once: the clone and its venv (uv; Python from .python-version, versions from uv.lock; ~2 s warm)
@@ -86,6 +91,12 @@ After a deploy that went through, it builds the C4 drawings of the same commit
 (`scripts/arquitetura/modelo.py html`, LikeC4 by `npx`) and copies the page to
 `<win>\arquitetura.html`: open that file on Windows to see the drawings of what is deployed
 (df-oa3j). A failed build only warns and leaves the previous page.
+
+One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
+`$PROD_TMP/df-deploy.state` (`PROD_TMP` of `prod.env`) says `running <sha> <time>` from the start and `finished <sha> <exit>` at
+the end; when the shell that ran the pull dies mid-deploy (a session closed during `git pull`), the
+next deploy says `did not reach its end` and starts over (df-4j83). Prod itself then is the release
+before, as `.venv-prod\dataforge-releases\current.json` shows.
 
 By hand, the engine only (the copy of update-prod in use lives in
 `.venv-prod\dataforge-releases\tooling\`):
@@ -307,7 +318,7 @@ with "Sair"); a plain `dataforge serve` waits for the whole job before it exits.
 plain `serve`; it is still normally stopped with Ctrl+C, and with `--reload` Ctrl+C is the only way. `serve`
 never shuts itself down: only the background process has the auto-shutdown.
 
-## ninho house server (ADR 0006; walking skeleton df-8x0m.23.13)
+## ninho house server (walking skeleton df-8x0m.23.13; the four pieces: `docs/architecture-v2/README.md`)
 
 The product's own server, in the `ninho/` package (it never imports `dataforge`; an import contract
 in `pyproject.toml` guards both ways). It reads the published tables of a workspace straight from

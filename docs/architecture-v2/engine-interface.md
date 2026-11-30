@@ -2,19 +2,25 @@
 topic: Execution contract (how a product asks DataForge for a run, follows it, and where a project lives)
 read_when: Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call
 related_issues: [df-8x0m.23.2, df-8x0m.23]
-transversal: true
+code:
+  - dataforge/cli.py
+status: pronto
 ---
 
 # Execution contract: the engine's public interface
 
-One of the contracts of `docs/adr/0006-architecture-v2-four-pieces.md`. It is the target, not
+One of the contracts of the four pieces (`README.md`). It is the target, not
 today's code. Today: `dataforge run <workspace> <job>` runs a job with no server up, waits for it to
 end, prints text for a person and never prints the run id, exits 1 when the run fails or the
-workspace is unknown, waits in a per-workspace queue (a file lock) when another run holds the
-workspace, and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a folder with a
-`workspace.yaml`). A job that does not exist ends in a traceback and leaves a `pending` row in the
-history that nothing finishes (df-8x0m.23.16). The OS scheduler calls `dataforge scheduled-run
-<workspace> <trigger>`, which runs the trigger's jobs the same way.
+workspace is unknown. `dataforge run --detach <workspace> <job>` records the run, starts it in a
+detached process and answers at once one JSON object with its run id (exit 2 on an invalid request;
+exit 1, with state `failed`, when the run process never started); `dataforge run-state <run id>
+[--wait] [--timeout s]` answers the run's state as JSON (exit 2 for an unknown id, 4 when
+`--timeout` runs out). Either way a run waits in a per-workspace queue (a file lock) when another
+run holds the workspace, and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a
+folder with a `workspace.yaml`). A job that does not exist ends in a traceback and leaves a
+`pending` row in the history that nothing finishes (df-8x0m.23.16). The OS scheduler calls
+`dataforge scheduled-run <workspace> <trigger>`, which runs the trigger's jobs the same way.
 
 ## What crosses
 
@@ -77,9 +83,6 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   unfinished run in the history;
 - a task of the synthetic job sees its `params` as arguments and the `env_file` values in its
   environment.
-
-The wall rule of ADR 0006 (the product does not import `dataforge`) will be a quality-gate rule; it
-does not exist yet (df-8x0m.23.14).
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Tests in
 `tests/test_cli_execution_contract.py` unless said otherwise:

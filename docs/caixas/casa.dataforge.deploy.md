@@ -1,23 +1,60 @@
 ---
 topic: "Deploy"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.deployHoje, casaAlvo.dataforgeAlvo.deployAlvo or the code it covers"
+read_when: "When using or changing dataforge deploy (workspace-to-workspace copy, ledger, rollback); not for the prod deploy"
 code:
   - dataforge/deploy
-status: esboço
-gerado: sha256-6e0329ea2c76baa0d7bc8895eec85d3a6e900696693904bbc4bd51923550e791
+status: pronto
 ---
 
 # Deploy
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The deploy of one workspace's files into another (`dataforge deploy`). It is **not** the prod
+deploy: that is `scripts/prod/deploy.sh` ([commands.md](../commands.md), "Updating prod"). Prod
+has one workspace, so this box has no use there today.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.dataforgeHoje.deployHoje` | componente | Python |
-| `casaAlvo.dataforgeAlvo.deployAlvo` | componente | Python |
+## What it does, and what not
 
-`casaHoje.dataforgeHoje.deployHoje`: Plano, aplicação e rollback do deploy de um workspace para outro, com o ledger; o subcomando deploy da CLI; sem uso em prod hoje: um workspace só
+- **Plan.** `build_plan` pairs source and target files of a pipeline and marks each add, modify,
+  delete, protected or ignored (`dataforge/deploy/plan.py`, `dataforge/deploy/models.py`;
+  `.deployignore` in `dataforge/deploy/ignore.py`).
+- **Apply and roll back.** `apply_plan` writes the plan and records it in the ledger
+  (`dataforge/deploy/apply.py:86`); `rollback_last` undoes the last entry
+  (`dataforge/deploy/rollback.py:22`). The ledger is a content-addressed blob store with an
+  append-only log in `<target>/deploy/.ledger/` (`dataforge/deploy/ledger.py:38-52`).
+- **Facade.** `service.py` is the entry for the CLI and the API (`dataforge/deploy/service.py:29-112`);
+  `deploy/cli.py` is the Typer sub-app. The GUI panel calls the API over HTTP and imports only the
+  plan's types (`dataforge/gui/panels/deploy.py:1-4`, `:30`).
+- After a deploy or rollback the CLI asks the running server to reconcile the touched triggers
+  with the OS scheduler; any failure of that call only warns, and with `quiet` (`run --json`)
+  nothing is shown (`dataforge/deploy/cli.py:24-58`).
 
-`casaAlvo.dataforgeAlvo.deployAlvo`: Plano, aplicação e rollback do deploy de um workspace para outro, com o ledger; o subcomando deploy da CLI; sem uso em prod hoje: um workspace só. Muda: candidato a sair ou congelar, a decidir em df-8x0m.23.3
+## Rules and invariants
 
-Code: `dataforge/deploy`.
+- Crash-safe: files are written atomically (temp + `os.replace`, `dataforge/deploy/ledger.py:11`)
+  and a failure mid-batch still records what was written (`bd memories dataforge-deploy-apply`).
+- The ledger is never a deploy or prune target (`dataforge/deploy/plan.py:51`).
+- Prune keeps every file the source has (df-gl6, `dataforge/deploy/plan.py:173-178`); with an
+  empty source it skips the prune and warns, and the rest of the plan applies
+  (`dataforge/deploy/plan.py:195-203`).
+
+## How to run and test
+
+`dataforge deploy --help`. Tests: `tests/test_deploy_*.py` (unit and `_properties`),
+`tests/test_crash_sweep_deploy.py`, `tests/test_gui_deploy.py`.
+
+## Known traps
+
+- df-gl6: a prune with source equal to target deleted every target file; fixed, and the tests that
+  relied on empty sources changed (`bd memories deploy-prune-gl6`).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Deploy → pipeline (copies jobs, scripts, config, triggers, apps) | none in `docs/architecture-v2/` |
+| Deploy → API (reconcile triggers) | [api](../subsystems/api.md) |
+| CLI, API → Deploy | none; Python import |
+| GUI → Deploy (plan types only) | none; Python import |
+| Deploy → definição (yamlio), compat | [compat](../subsystems/compat.md) |
+
+Target: a candidate to leave or freeze, open in df-8x0m.23.3.

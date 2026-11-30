@@ -12,7 +12,7 @@ Project-wide conventions that apply across all subsystems.
 
 ## Codebase exploration
 
-Explore the codebase with Grep/Glob/Read directly. This is a small, well-understood codebase; there is no knowledge graph (the graph-first mandate was retired — see `docs/adr/0002`).
+Explore the codebase with Grep/Glob/Read directly. This is a small, well-understood codebase; there is no knowledge graph (the graph-first mandate was retired, decided in ADR 0002).
 
 ## Audience principle (Obsidian-facing notes)
 

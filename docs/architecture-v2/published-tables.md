@@ -17,6 +17,9 @@ Finanças backend also reads curated tables straight from the Delta files: `fact
 `edicao_aplicada` (the edits version the pipeline last used), `conferencia_saldo`, `dim_account`,
 `extrato_saldos`. No schema is declared anywhere: a renamed column is found when a screen breaks.
 
+Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
+UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw.
+
 ## What crosses
 
 - **Published tables.** The pipeline publishes a named list of tables for the server. The list

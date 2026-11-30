@@ -2,7 +2,7 @@
 
 # INDEX
 
-Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the front matter of each doc. A box's doc is the `doc` link of its element; a doc that belongs to no box says `transversal: true` in its front matter. How to keep it: docs/documentation.md.
+Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the front matter of each doc. A box's docs are the `doc` and `doc extra` links of its element; a doc that belongs to no box says `transversal: true` in its front matter. How to keep it: docs/documentation.md.
 
 ## Boxes of the model
 
@@ -16,8 +16,8 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.appCelular.agendaTelas.md (esboço) | Tela da agenda | Working on the C4 box casaAlvo.appCelularAlvo.agendaTelasAlvo or the code it covers |
-| docs/caixas/casa.appCelular.copiaLocal.md (esboço) | Cópia local e fila | Working on the C4 box casaAlvo.appCelularAlvo.copiaLocalAlvo or the code it covers |
+| docs/caixas/casa.appCelular.agendaTelas.md | Tela da agenda | When building the agenda screen of the ninho app (df-8x0m.23.21) |
+| docs/caixas/casa.appCelular.copiaLocal.md | Cópia local e fila | When making the ninho app work without network: the on-device copy of what screens show and the queue of offline changes (df-8x0m.23.8) |
 
 #### Zips do backup
 
@@ -29,26 +29,28 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.bancoNinho.md (esboço) | ninho.db | Working on the C4 box casaHoje.bancoNinhoHoje or the code it covers |
+| docs/caixas/casa.bancoNinho.md | ninho.db | When changing, backing up or inspecting the app database of ninho: people, sessions, the list and the wishlist |
 
 #### DataForge
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/architecture.md | DataForge, DataForge (orquestrador) | When you need module responsibilities, key behaviors, and the cross-platform compat layer (cross-module deps/hubs: grep the code) |
-| docs/caixas/casa.dataforge.agendamento.md (esboço) | Agendamento | Working on the C4 box casaAlvo.dataforgeAlvo.agendamentoAlvo or the code it covers |
+| docs/caixas/casa.dataforge.agendamento.md | Agendamento | When moving the OS-scheduler registration out of dataforge/cli.py (df-2kia), or changing how a trigger becomes a scheduler task |
 | docs/subsystems/api.md | API HTTP, API de admin, Rota genérica de tabelas | When working on the HTTP / FastAPI surface (routers, the app backend proxy, `/health`, `/api/instance` presence and shutdown) |
-| docs/caixas/casa.dataforge.apps.md (esboço) | Hospedagem de apps | Working on the C4 box casaHoje.dataforgeHoje.appsHoje, casaAlvo.dataforgeAlvo.appsAlvo or the code it covers |
-| docs/caixas/casa.dataforge.cli.md (esboço) | CLI, CLI (interface pública) | Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers |
+| docs/caixas/casa.dataforge.apps.md | Hospedagem de apps | When an app of a workspace does not open, its backend does not start or stop, the proxy or token refuses a call, or when changing the desktop shortcut |
+| docs/caixas/casa.dataforge.cli.md | CLI, CLI (interface pública) | When adding or changing a dataforge command, its exit codes or JSON output, or how a product or the OS scheduler calls the engine |
+| docs/architecture-v2/engine-interface.md | CLI, CLI (interface pública) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
 | docs/subsystems/compat.md | Compat | Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL |
 | docs/workspace-layout.md | Definição do workspace | When dealing with workspace paths, per-workspace data, or YAML reference for workspace/job/task definitions; writing a workspace web app and its backend (`app.yaml`, env, lifetime, icon) |
-| docs/caixas/casa.dataforge.deltaPool.md (esboço) | Leituras Delta | Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo.dataforgeAlvo.deltaPoolAlvo or the code it covers |
-| docs/caixas/casa.dataforge.deploy.md (esboço) | Deploy | Working on the C4 box casaHoje.dataforgeHoje.deployHoje, casaAlvo.dataforgeAlvo.deployAlvo or the code it covers |
+| docs/caixas/casa.dataforge.deltaPool.md | Leituras Delta | When a server (the API or an app backend) reads a Delta table, or the gate refuses scan_delta/read_delta |
+| docs/caixas/casa.dataforge.deploy.md | Deploy | When using or changing dataforge deploy (workspace-to-workspace copy, ledger, rollback); not for the prod deploy |
 | docs/subsystems/gui.md | GUI admin e janela do app, Tela de admin, Segundo plano (API e bandeja) | When working on the PySide6 / Qt desktop surface |
 | docs/subsystems/db.md | Histórico de execuções, dataforge.db, Histórico e agendas | When changing schema or queries (SQLAlchemy ORM over SQLite: the execucoes, job_runs and schedules tables of dataforge.db) |
-| docs/caixas/casa.dataforge.instancia.md (esboço) | Instância e presença | Working on the C4 box casaHoje.dataforgeHoje.instanciaHoje, casaAlvo.dataforgeAlvo.instanciaAlvo or the code it covers |
+| docs/caixas/casa.dataforge.instancia.md | Instância e presença | When the server does not start, another program or DataForge holds the port, dataforge stop refuses, or the server stops by itself |
 | docs/subsystems/engine.md | Motor de execução | When working on DAG execution, task running, job orchestration, or the per-workspace run queue (and its WSL/Windows limit) |
-| docs/caixas/casa.dataforge.tasks.md (esboço) | Tipos de task | Working on the C4 box casaHoje.dataforgeHoje.tasksHoje, casaAlvo.dataforgeAlvo.tasksAlvo or the code it covers |
+| docs/caixas/casa.dataforge.tasks.md | Tipos de task | When adding a task type, or a python, job, error or message task behaves wrong |
+| docs/subsystems/tasks-message.md | Tipos de task | When configuring an alert, notification, or any `type: message` task |
 | docs/testing.md | Plugin de testes | When writing or debugging tests |
 
 #### edicao.db
@@ -95,50 +97,50 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/architecture-v2/server-modules.md | Servidor ninho, Servidor da casa (ninho) | Adding a module to ninho (list, calendar, a fourth one), moving the finance routes, deciding where a module's tables, routes or screen go, or asking whether list and calendar are built or adopted |
-| docs/caixas/casa.ninho.desejos.md (esboço) | Lista de desejos | Working on the C4 box casaHoje.ninhoHoje.desejosHoje, casaAlvo.servidorAlvo.desejosAlvo or the code it covers |
-| docs/caixas/casa.ninho.financasNinho.md (esboço) | Finanças | Working on the C4 box casaHoje.ninhoHoje.financasNinhoHoje, casaAlvo.servidorAlvo.financasNinhoAlvo or the code it covers |
-| docs/caixas/casa.ninho.lista.md (esboço) | Lista de compras | Working on the C4 box casaHoje.ninhoHoje.listaHoje, casaAlvo.servidorAlvo.listaAlvo or the code it covers |
+| docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
+| docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |
+| docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping list's routes (/api/lista) or the rules and table of its items |
 | docs/architecture-v2/people-and-visibility.md | CLI de pessoas | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
-| docs/caixas/casa.ninho.servidor.md (esboço) | Núcleo do servidor | Working on the C4 box casaHoje.ninhoHoje.servidorHoje, casaAlvo.servidorAlvo.nucleoAlvo or the code it covers |
+| docs/caixas/casa.ninho.servidor.md | Núcleo do servidor | When changing login, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served |
 
 #### Pipeline GetFinance
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.pipeline.md (esboço) | Pipeline GetFinance, Pipeline do módulo finanças | Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers |
-| docs/caixas/casa.pipeline.achados.md (esboço) | Achados das validações | Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers |
-| docs/caixas/casa.pipeline.arquivosWorkspace.md (esboço) | Arquivos do workspace: workspace.yaml, jobs, conexões e config | Working on the C4 box casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo or the code it covers |
-| docs/caixas/casa.pipeline.backupDados.md (esboço) | backup | Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlvo.pipelineAlvo.backupDadosAlvo or the code it covers |
-| docs/caixas/casa.pipeline.bin.md (esboço) | bin | Working on the C4 box casaHoje.pipelineHoje.binHoje, casaAlvo.pipelineAlvo.binAlvo or the code it covers |
-| docs/caixas/casa.pipeline.cleansed2curated.md (esboço) | cleansed2curated | Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers |
-| docs/caixas/casa.pipeline.conferencias.md (esboço) | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers |
-| docs/caixas/casa.pipeline.functions.md (esboço) | functions | Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers |
-| docs/caixas/casa.pipeline.landing.md (esboço) | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
-| docs/caixas/casa.pipeline.pastaScripts.md (esboço) | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers |
-| docs/caixas/casa.pipeline.publicadas.md (esboço) | Tabelas publicadas | Working on the C4 box casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers |
-| docs/caixas/casa.pipeline.raw2cleansed.md (esboço) | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers |
-| docs/caixas/casa.pipeline.regras.md (esboço) | Regras de edição e classificação | Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pipelineAlvo.regrasAlvo or the code it covers |
-| docs/caixas/casa.pipeline.report.md (esboço) | report | Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers |
-| docs/caixas/casa.pipeline.reprocess.md (esboço) | reprocess | Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers |
-| docs/caixas/casa.pipeline.synthetic.md (esboço) | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers |
-| docs/caixas/casa.pipeline.validation.md (esboço) | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers |
+| docs/caixas/casa.pipeline.md | Pipeline GetFinance, Pipeline do módulo finanças | Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers |
+| docs/caixas/casa.pipeline.achados.md | Achados das validações | Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers |
+| docs/caixas/casa.pipeline.arquivosWorkspace.md | Arquivos do workspace: workspace.yaml, jobs, conexões e config | Working on the C4 box casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo or the code it covers |
+| docs/caixas/casa.pipeline.backupDados.md | backup | Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlvo.pipelineAlvo.backupDadosAlvo or the code it covers |
+| docs/caixas/casa.pipeline.bin.md | bin | Working on the C4 box casaHoje.pipelineHoje.binHoje, casaAlvo.pipelineAlvo.binAlvo or the code it covers |
+| docs/caixas/casa.pipeline.cleansed2curated.md | cleansed2curated | Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers |
+| docs/caixas/casa.pipeline.conferencias.md | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers |
+| docs/caixas/casa.pipeline.functions.md | functions | Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers |
+| docs/caixas/casa.pipeline.landing.md | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
+| docs/caixas/casa.pipeline.pastaScripts.md | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers |
+| docs/caixas/casa.pipeline.publicadas.md | Tabelas publicadas | Working on the C4 box casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers |
+| docs/caixas/casa.pipeline.raw2cleansed.md | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers |
+| docs/caixas/casa.pipeline.regras.md | Regras de edição e classificação | Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pipelineAlvo.regrasAlvo or the code it covers |
+| docs/caixas/casa.pipeline.report.md | report | Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers |
+| docs/caixas/casa.pipeline.reprocess.md | reprocess | Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers |
+| docs/caixas/casa.pipeline.synthetic.md | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers |
+| docs/caixas/casa.pipeline.validation.md | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers |
 
 #### Servidor da casa (ninho)
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.servidor.agenda.md (esboço) | Agenda | Working on the C4 box casaAlvo.servidorAlvo.agendaAlvo or the code it covers |
+| docs/caixas/casa.servidor.agenda.md | Agenda | When building the agenda module of ninho (/api/agenda), which exists only in the target |
 
 #### Telas do ninho
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.telasNinho.md (esboço) | App no celular, Telas do ninho | Working on the C4 box casaHoje.telasNinhoHoje, casaAlvo.appCelularAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.casca.md (esboço) | Casca | Working on the C4 box casaHoje.telasNinhoHoje.cascaHoje, casaAlvo.appCelularAlvo.cascaAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.comumTelas.md (esboço) | Comum às telas | Working on the C4 box casaHoje.telasNinhoHoje.comumTelasHoje, casaAlvo.appCelularAlvo.comumTelasAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.desejosTelas.md (esboço) | Tela dos desejos | Working on the C4 box casaHoje.telasNinhoHoje.desejosTelasHoje, casaAlvo.appCelularAlvo.desejosTelasAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.financasTelas.md (esboço) | Tela de finanças | Working on the C4 box casaHoje.telasNinhoHoje.financasTelasHoje, casaAlvo.appCelularAlvo.financasTelasAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.listaTelas.md (esboço) | Tela da lista de compras | Working on the C4 box casaHoje.telasNinhoHoje.listaTelasHoje, casaAlvo.appCelularAlvo.listaTelasAlvo or the code it covers |
+| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho | When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Finanças), its build in ninho/telas/dist, or the ninho visual identity |
+| docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, or adding a module screen |
+| docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo |
+| docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screen of the ninho: its parts per person and Nós dois, editing a wish, notes and links, or the surprise gift |
+| docs/caixas/casa.telasNinho.financasTelas.md | Tela de finanças | When changing the Finanças screen of the ninho: the month's transactions, correcting a subcategory, the pending-edits notice, or applying and following the run |
+| docs/caixas/casa.telasNinho.listaTelas.md | Tela da lista de compras | When changing the Compras screen of the ninho: adding, marking, deleting or clearing items, or how it re-reads the shared list |
 
 ### Pessoas e sistemas externos
 
@@ -153,7 +155,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Topic | Read when |
 | --- | --- | --- |
-| docs/architecture-v2/engine-interface.md | Execution contract (how a product asks DataForge for a run, follows it, and where a project lives) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
 | docs/bead-check.md | Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves) | A "Conferência do bead" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a "Subagente sem bead" refusal (participants hook) |
 | docs/commands.md | Commands | When invoking project CLI / scripts, running tests, or the API server; running the GetFinance workspace's demo (`finance_demo`) or its tests; opening a workspace app (`dataforge app`, `--atalho`), `dataforge stop`, the background process and its auto-shutdown |
 | docs/conventions.md | Project-wide conventions (codebase exploration, audience principle) | Starting a new task that touches code; when deciding how to explore the codebase; when writing Obsidian-facing notes |
@@ -162,20 +163,19 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/quality-gate.md | Quality gate (lint, dead code, import contracts, dependency drift against a baseline) | A commit, CI run or Claude Code hook fails with "quality gate"; adding or tuning a lint rule; suppressing a finding; changing scripts/quality/ |
 | docs/scripts-conventions.md | Workspace Scripts Conventions | When writing workspace-level scripts (functions.py, argparse params, logging) |
 | docs/session-coordination.md | Session coordination (several Claude Code sessions in one repo) | Starting work while other sessions run; asking "whose worktree is this?"; a "Session guard" warning; the session hooks or the session beads (type session) misbehave |
-| docs/subsystems/tasks-message.md | Message task | When configuring an alert, notification, or any `type: message` task |
 
 ## Frozen ADRs
 
-docs/adr/ is frozen (df-883u): 0001-0003 are history; 0004-0006 hold rules in force until their content moves to the reference docs (df-cyjt).
+docs/adr/ is frozen (df-883u): all six are history; their rules in force moved to the reference docs (df-cyjt).
 
 | Doc | Status | Read when |
 | --- | --- | --- |
 | docs/adr/0001-adr-decision-layer-superpowers-execution-layer.md | History | Background only: how the ADR layer was adopted in 2026-06 |
 | docs/adr/0002-lean-solo-dev-environment.md | History | Background only: why graph tools, GSD, claude-mem and /sync were retired |
 | docs/adr/0003-graphify-local-structure.md | History | Background only: the local graphify structure report at SessionStart, superseded 2026-11-03 |
-| docs/adr/0004-automated-test-system.md | In force until df-cyjt | When designing or building automated tests (generators, mutation, branch map, test selection, data checks) |
-| docs/adr/0005-dev-on-linux-disk-windows-is-prod.md | In force until df-cyjt | Where to work (clone on ext4 vs the Windows prod folder), making a worktree with its venv, updating prod, migrating a session, the beads database flip |
-| docs/adr/0006-architecture-v2-four-pieces.md | In force until df-cyjt | When you need the target architecture: the four pieces (house server ninho, app database, lake, DataForge as orchestrator only), who owns each piece of data, which way dependencies point, the repository layout with walls |
+| docs/adr/0004-automated-test-system.md | History | Background only: why the test system is built as it is; the rules are in docs/testing.md |
+| docs/adr/0005-dev-on-linux-disk-windows-is-prod.md | History | Background only: why dev moved to the Linux disk and the migration; the rules are in CLAUDE.md (Where to work) and docs/commands.md |
+| docs/adr/0006-architecture-v2-four-pieces.md | History | Background only: why the four pieces; the rules are in docs/architecture-v2/README.md |
 
 ## History (main checkout only)
 

@@ -36,9 +36,42 @@ status: pronto
   -W always::pytest.PytestUnraisableExceptionWarning`; slow, so one module at a time). Remember that
   `-m 'not integration'` skips the real-data tests: run those files too when you touch what they cover.
 
+## How the test system works (decided in ADR 0004, df-886)
+
+Tools generate cases and judge; the LLM reads the gaps and proposes rules, and never decides
+whether something passed.
+
+- **Each check runs when its input changes**, and a finding fails a job or becomes a bead; no
+  report nobody reads, no nightly round (df-ahua.14). The working tree: `scripts/quality/gate.py
+  check` (Ruff, Vulture, import contracts, deptry, project rules; `docs/quality-gate.md`). A PR and
+  each push to main: CI, below. The world without a commit: Dependabot PRs. Real data: the
+  pipeline's own data checks on every run (`workspaces/GetFinance/docs/architecture.md`, "Data
+  checks": impossible data fails the task before the write, suspicious data is listed and alerts).
+- **Two tiers.** Deterministic tests use generated data or a synthetic dataset owned by the tests,
+  in `tmp_path`, and give the same result every run: no network, credentials or real values (in
+  fixtures, recordings, beads or reports). Real-data tests are marked `integration`, read the real
+  data read-only and check invariants.
+- **A test lives with the code it tests:** engine tests in `tests/`, GetFinance tests in
+  `workspaces/GetFinance/tests/`.
+- **No global coverage target.** What counts is changed code with no uncovered branch
+  (`diff-cover`, Sonar's new-code coverage) and mutants killed. Test selection was dropped for
+  pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
+- **Every bug is generalized** into the most general protection that fits (the bead rule in
+  `CLAUDE.md`); generated data for one-table transforms (Hypothesis, `polars.testing.parametric`),
+  a synthetic dataset for multi-table flows. A test never imports the production function as its
+  own oracle (it would validate itself): use properties and hand-calculated cases.
+- **Suspicions are beads** labelled `suspeita` (ranked and triaged by reading the code, never raw
+  tool output); they never block a change, and an accepted one becomes a normal bug or task.
+- **No repetition.** Only high-risk rules (values, signs, accumulation) leave flat scripts for
+  functions; reuse or extend a function of the same shape, make caller differences data
+  parameters, not flags; a function that needs per-caller branches holds separate rules, so split
+  it; one parametrized property suite, not a copy per caller.
+- **Pyright stays out** (df-ahua.9, 2026-11-13: 121 findings, 2 real, the rest SQLAlchemy `Column()`
+  and PySide6 noise). Measure again when the models move to `Mapped[]` (df-ahua.9.3).
+
 ## Test loop (find holes in a module's tests)
 
-Design and first-slice results: `docs/adr/0004-automated-test-system.md`.
+First-slice results (history): ADR 0004, "First slice".
 
 - Installed by `uv sync` (the `dev` group); run from the repo root; Linux or WSL only (`mutate` uses `os.killpg`).
 - `tests/test_testloop.py` (the CLI) is marked integration and takes about 15 minutes; `-m 'not integration'` skips it. The eval harness tests moved to `tests/test_testloop_evals.py`, gitignored with `scripts/testloop/evals/`.
@@ -53,7 +86,7 @@ Design and first-slice results: `docs/adr/0004-automated-test-system.md`.
 
 ## Crash sweep (kill at every write)
 
-ADR 0004 "Crash at every point". `tests/crash_sweep.py` runs a scenario in a child process and
+Decided in ADR 0004 ("Crash at every point"). `tests/crash_sweep.py` runs a scenario in a child process and
 kills it with `os._exit` (no `finally`, `except` or atexit runs) at the 1st, 2nd ... Nth write,
 then lets the test check what is left on disk. A dry run counts the N write points first; each
 child must die with exit code 113 at the same point the dry run saw there, or the sweep fails.

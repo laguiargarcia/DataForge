@@ -3,21 +3,29 @@ topic: "bin"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.binHoje, casaAlvo.pipelineAlvo.binAlvo or the code it covers"
 code:
   - workspaces/GetFinance/bin
-status: esboço
-gerado: sha256-f0fa69e5ca176080d416f5b479e907f987ec51a4b10bf04b1965b2c64f6fc7b1
+status: pronto
 ---
 
 # bin
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+`bin/run.sh` and `bin/run.ps1`: leftovers of the old GetFinance repository. Nobody runs them.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje.binHoje` | componente | Bash, PowerShell |
-| `casaAlvo.pipelineAlvo.binAlvo` | componente | Bash, PowerShell |
+## What it does and what it does not
 
-`casaHoje.pipelineHoje.binHoje`: Sobra do repositório antigo, sem mudança desde que o workspace entrou no repo: ativa um .venv que a prod não tem (lá é .venv-prod) e ninguém roda; apagar ou consertar é df-o0cc
+Each goes up to a project root, activates `.venv` and runs `dataforge jobs run finance_daily
+--workspace GetFinance` (`workspaces/GetFinance/bin/run.sh:4-8`, `bin/run.ps1:1-6`). Prod has no
+`.venv` (it is `.venv-prod`) and its trigger calls `dataforge scheduled-run`
+(`docs/architecture-v2/engine-interface.md`), so neither script is the real entry point.
 
-`casaAlvo.pipelineAlvo.binAlvo`: Sobra do repositório antigo, sem mudança desde que o workspace entrou no repo: ativa um .venv que a prod não tem (lá é .venv-prod) e ninguém roda; apagar ou consertar é df-o0cc
+## Rules, tests
 
-Code: `workspaces/GetFinance/bin`.
+None: no test covers them. Delete or fix them in df-o0cc (open).
+
+## Known traps
+
+- `bin/run.sh:4` goes three levels up, to the repo root, not the workspace, so it activates the
+  clone's dev `.venv`.
+
+## Who it talks to
+
+Would call the DataForge CLI (`arquitetura/componentes-pipeline.c4:318`); nothing calls them.

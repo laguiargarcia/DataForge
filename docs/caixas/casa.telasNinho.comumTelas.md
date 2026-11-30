@@ -1,25 +1,60 @@
 ---
 topic: "Comum às telas"
-read_when: "Working on the C4 box casaHoje.telasNinhoHoje.comumTelasHoje, casaAlvo.appCelularAlvo.comumTelasAlvo or the code it covers"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo"
 code:
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
   - ninho/telas/src/pedido.ts
-status: esboço
-gerado: sha256-25665c09b5a7cf969f46b7dc960056687ed9c36c970e990f0420104f2ed522b1
+status: pronto
 ---
 
 # Comum às telas
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.telasNinhoHoje.comumTelasHoje` | componente | React, TypeScript |
-| `casaAlvo.appCelularAlvo.comumTelasAlvo` | componente | React, TypeScript |
+- **`pedir`** (`src/pedido.ts:37-51`): one `fetch` with the browser's session cookie, relative
+  addresses, JSON body; a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
+  It never handles a password (`src/pedido.ts:1-5`).
+- **401.** Besides refusing, it calls the shell's listener so the screens give way to the login
+  (`src/pedido.ts:27-31`, `:46`).
+- **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts:33-35`).
+- **`useDados`** (`src/dados.ts:12-85`): read while the screen is `aberta`, re-read when the page
+  becomes visible again, `alterar` = change then re-read, `tentar` after a failed first load. Used by
+  [Compras](casa.telasNinho.listaTelas.md) and [Desejos](casa.telasNinho.desejosTelas.md);
+  [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
+- **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
+  (no recolour, stretch or split) (`src/Logo.tsx:1-8`).
+- No local store, no queue: needs the network (`src/dados.ts:3-6`).
 
-`casaHoje.telasNinhoHoje.comumTelasHoje`: O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, e o Logo, que importa o logo-ninho.svg de ninho/identidade
+## Rules and invariants
 
-`casaAlvo.appCelularAlvo.comumTelasAlvo`: O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, e o Logo, que importa o logo-ninho.svg de ninho/identidade
+- A 401 of a request sent under an older session warns nobody (`src/pedido.ts:17-25`, `:43-46`).
+- Only the latest read counts; a change also invalidates reads in flight (`src/dados.ts:18-21`,
+  `:64`).
+- A failed re-read keeps what is on screen and shows a notice; the error state with "Tentar de novo"
+  is for the first load only (`src/dados.ts:23-44`).
+- An optimistic change (`antes`) is undone when both the change and the re-read fail, e.g. offline
+  (`src/dados.ts:56-79`, df-8x0m.23.22.7).
 
-Code: `ninho/telas/src/Logo.tsx`, `ninho/telas/src/dados.ts`, `ninho/telas/src/pedido.ts`.
+## How to run and test
+
+`npm test` in `ninho/telas` runs `src/pedido.test.ts`; `useDados` is covered through the browser
+tests `e2e/tela.spec.ts:477-588` (offline, failed re-read, stale read); the `Logo` by `e2e/tela.spec.ts:638-649`. Commands:
+[commands.md, "The ninho screen"](../commands.md).
+
+## Known traps
+
+- `vite.config.ts:10-11`: `npm run dev` must be allowed to read `../identidade`, outside the folder,
+  or the logo breaks.
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Casca, Compras, Desejos, Finanças → Comum (TS import) | none |
+
+The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, `:109-137`).
+
+Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
+queue through `pedir` (df-8x0m.23.8).

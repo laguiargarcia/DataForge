@@ -14,6 +14,11 @@
 # After a deploy that went through, the C4 diagrams of that commit are built (modelo.py html, LikeC4
 # by npx) and copied to $PROD_HOME/arquitetura.html, the page to open on Windows (df-oa3j); a failed
 # build only warns, since prod is already deployed.
+#
+# One deploy at a time: a second one, while another holds the lock (the git dir's df-deploy.lock),
+# exits 3 and changes nothing. $PROD_TMP/df-deploy.state says "running <sha> <time>" from the start
+# and "finished <sha> <exit>" at the end, so a deploy that never reached its end (its shell was
+# killed mid-run, or a step before update-prod failed) is reported by the next one (df-4j83).
 # update-prod exit 3 means prod was busy and nothing changed: run this again later.
 # Exit 4 means the move to a new Python failed and update-prod put the old venv back as it was.
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
@@ -41,6 +46,19 @@ top=$(git rev-parse --show-toplevel)
 sha=$(git -C "$top" rev-parse HEAD)
 work="$PROD_TMP/df-deploy-${sha:0:12}"
 
+state="$PROD_TMP/df-deploy.state"
+exec 9>"$(git rev-parse --path-format=absolute --git-common-dir)/df-deploy.lock"
+if ! flock -n 9; then
+    echo "deploy: another deploy is running; nothing changed, run scripts/prod/deploy.sh again when it ends" >&2
+    exit 3
+fi
+mkdir -p "$PROD_TMP"
+if [[ -f $state ]] && read -r what prev when _ < "$state" && [[ $what == running ]]; then
+    echo "deploy: the deploy of ${prev:0:12} started at $when did not reach its end (killed, or a step before update-prod failed); this one starts over" >&2
+fi
+echo "running $sha $(date -Iseconds)" > "$state"
+finished() { echo "finished $sha $1" > "$state"; }
+
 rm -rf "$work"
 mkdir -p "$work/src"
 git -C "$top" archive "$sha" | tar -x -C "$work/src"
@@ -65,17 +83,21 @@ if [[ $rc == 0 ]]; then
         "$PROD_HOME/workspaces/GetFinance" "$work/workspace-backup" || rc=$?
 fi
 case $rc in
-    0) echo "deploy: ${sha:0:12} OK"
+    0) finished 0
+       echo "deploy: ${sha:0:12} OK"
        if python3 "$work/src/scripts/arquitetura/modelo.py" html; then
            cp -f "$work/src/arquitetura/dist/index.html" "$PROD_HOME/arquitetura.html"
        else
            echo "deploy: the C4 diagrams did not build; $PROD_HOME/arquitetura.html is the previous one" >&2
        fi ;;
-    3) echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2
+    3) finished 3
+       echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2
        exit 3 ;;
-    4) echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2
+    4) finished 4
+       echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2
        exit 4 ;;
     *) echo "deploy: ${sha:0:12} FAILED (exit $rc); rolling back to the previous release" >&2
        update_prod -Rollback || echo "deploy: the rollback failed too; prod needs a look" >&2
+       finished "$rc"
        exit "$rc" ;;
 esac
