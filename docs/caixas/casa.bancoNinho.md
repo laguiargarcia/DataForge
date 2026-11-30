@@ -42,7 +42,7 @@ people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.
 
 ## Known traps
 
-- In prod it is `<WIN>\ninho-dados\ninho.db`, outside the workspace (`docs/commands.md:120`).
+- In prod it is `<WIN>\ninho-dados\ninho.db`, outside the workspace (`docs/commands.md:131`).
   Read it there only read-only, or not at all: it cannot be rebuilt.
 - The weekly job `backup` copies it with SQLite's backup API, found as `../../ninho-dados/ninho.db`
   from the workspace (`workspaces/GetFinance/jobs/backup/job.yaml:6-14`,

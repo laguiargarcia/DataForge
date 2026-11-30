@@ -65,7 +65,7 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 - The screen route `/{caminho:path}` is declared last; a route added after it is never reached
   (`app.py:199-203`).
 - The 200 of a data route needs a real session, so its prod check is done on the owner's phone
-  (`docs/commands.md:120`).
+  (`docs/commands.md:131`).
 
 ## Who it talks to
 

@@ -62,6 +62,14 @@ whether something passed.
   own oracle (it would validate itself): use properties and hand-calculated cases.
 - **Suspicions are beads** labelled `suspeita` (ranked and triaged by reading the code, never raw
   tool output); they never block a change, and an accepted one becomes a normal bug or task.
+  Built: the test-loop skill files at most 5 per run, deferred, with `--external-ref
+  "<tool>:<rule>:<file>:<function>"` (no line number, so it survives edits), and skips any
+  reference already in `bd list -l suspeita --all` (closed ones too, so a rejected finding is
+  remembered and does not come back) (`.claude/skills/test-loop/SKILL.md:90-100`). Not built: an
+  issue following the code (a finding that disappears closing its issue); df-la7u.
+- **Reading the map** (test coverage crossed with coverage of real runs, the LLM triaging
+  "used, no test reaches it") was not built: `scripts/testloop/map_cmd.py:37-41` measures test
+  coverage only (`--cov-context=test`), with no real-run coverage to cross; df-la7u.
 - **No repetition.** Only high-risk rules (values, signs, accumulation) leave flat scripts for
   functions; reuse or extend a function of the same shape, make caller differences data
   parameters, not flags; a function that needs per-caller branches holds separate rules, so split

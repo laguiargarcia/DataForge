@@ -29,4 +29,4 @@ form raw takes, entering by the same path as Pluggy. Its doc will be
 
 | Arrow | Contract |
 | --- | --- |
-| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4:189`, `arquitetura/componentes-alvo.c4:916`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |
+| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4:189`, `arquitetura/componentes-alvo.c4:918`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |
