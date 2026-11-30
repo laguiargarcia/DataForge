@@ -94,14 +94,18 @@ sign, so GitHub still renders it.
 
 ## How to Update Docs
 
-- Update `docs/architecture.md` when a new architectural constraint is locked
+- When a decision is taken (a `decision` bead, above), write what it changes into the reference doc
+  of that part, in the same change
 - Update `docs/commands.md` when new CLI subcommands or API endpoints are added
 - After migrating content from CLAUDE.md, verify the source was removed
 - Regenerate `docs/INDEX.md` (above) in the same change
 
 ## What Stays in CLAUDE.md
 
-Only content that must be present in EVERY session regardless of task:
-- Workflow (how to use docs/)
-- GSD Planning (how to read planning artifacts)
-- Beads tracker and session completion protocol
+Only what every session needs whatever the task; everything else lives here and is reached through
+the INDEX. Today `CLAUDE.md` holds:
+- the working-mode block published by claudemain (beads, git, clean workbench, exploring), which is
+  never edited here (the `mudar-modo` skill);
+- where to work (the clone, worktrees, prod on Windows) and the hard rules of GetFinance and ninho;
+- where the docs live (`docs/INDEX.md`, decisions as beads, the history folders);
+- the build, test and run commands in short, the conventions, the bead labels, git and CI/Sonar.
