@@ -48,5 +48,5 @@ test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspa
 ## Who it talks to
 
 Every task script loads it (`arquitetura/componentes-pipeline.c4:216-255`); it reads
-`connections.yaml` ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), `:433`) and calls the
+`connections.yaml` ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), `functions.py:203`, constant at `:36`) and calls the
 Pluggy API (landing). No contract: all inside the pipeline.
