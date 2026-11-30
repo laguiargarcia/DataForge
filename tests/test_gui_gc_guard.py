@@ -94,7 +94,7 @@ _CRASHES_OFF_THREAD = tuple(int(n) for n in version("PySide6").split(".")[:2]) >
 @pytest.mark.skipif(not _CRASHES_OFF_THREAD,
                     reason="PySide6 before 6.12 does not crash on Qt garbage freed off the GUI thread")
 def test_qt_garbage_freed_by_a_worker_thread_crashes_without_the_guard():
-    # The control: where the bug exists the scenario reproduces it (30 of 30 runs crashed on 6.12),
+    # The control: where the bug exists the scenario reproduces it (with the scheduler panel as the garbage: 5 of 5 runs segfaulted on 6.12, rc 139),
     # so the guarded run below passing means something.
     assert _run_scenario("noguard").returncode != 0
 

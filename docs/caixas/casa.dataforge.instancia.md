@@ -32,7 +32,7 @@ status: pronto
 ## Rules and invariants
 
 - A stranger on the port is never POSTed to; only an older DataForge of the same home may still be
-  stopped (`dataforge/cli.py:782-788`).
+  stopped (`dataforge/cli.py:780-786`).
 - `dataforge stop` asks `POST /api/instance/shutdown`, which answers 409 while a job runs inside
   the server, unless `--force` (`dataforge/api/routers/instance.py:40-46`). It counts only jobs
   of the server (`server_jobs`): a `dataforge run` or `scheduled-run` in another process is not

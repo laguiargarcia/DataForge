@@ -759,18 +759,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
         with: { enable-cache: true }   # no cache-python: uv uses the runner's Python here, nothing to cache (df-jm78)
-      - name: Install runtime dependencies (prod's, from uv.lock, minus PySide6, which deploy never imports)
-        run: >
-          uv sync --frozen --no-default-groups
-          --no-install-package pyside6 --no-install-package pyside6-essentials
-          --no-install-package pyside6-addons --no-install-package shiboken6
       - name: Install like prod, which has no C compiler
         # This runner has MSVC and prod does not, so a dependency with no wheel for prod's Python
         # builds here and fails only at the deploy (df-gwjh, df-mvls). Runs update-prod.ps1 as
         # deploy.sh does, into a fresh venv, with pip refusing every source build but PyYAML's,
         # which update-prod makes pure Python (PYYAML_FORCE_LIBYAML=0). A pure-Python package with
         # no wheel joins the no-binary line; one that needs C needs a wheel before it can ship.
-        if: ${{ !cancelled() }}
         shell: pwsh
         env: { PIP_CONFIG_FILE: "${{ runner.temp }}/pip-no-compiler.ini" }
         run: |
@@ -789,10 +783,6 @@ jobs:
           Push-Location $work
           & "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; assert (TELAS / 'index.html').is_file() and any((TELAS / 'assets').iterdir()), TELAS"
           Pop-Location
-      - uses: actions/upload-artifact@v7
-        if: always()
-        # Read by the report job, which comments on the PR.
-        with: { name: report-windows-smoke, path: report/, if-no-files-found: ignore }
   report:
     # One comment on the PR with every job's result and output, edited on each push (scripts/ci_report.py).
     if: always() && github.event_name == 'pull_request'

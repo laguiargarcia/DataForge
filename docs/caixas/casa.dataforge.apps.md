@@ -29,7 +29,7 @@ status: pronto
   on a websocket), and refuses everything when the secret is missing: fail closed
   (`dataforge/app_guard.py:1-41`).
 - **Shortcut.** `dataforge app --atalho` makes a Windows Desktop `.lnk`; elsewhere it prints the
-  command (`dataforge/shortcut.py:74`, `dataforge/cli.py:666-694`).
+  command (`dataforge/shortcut.py:74`, `dataforge/cli.py:664-692`).
 - It does not know what an app does; the Finanças app is `workspaces/GetFinance/apps/financas`.
 
 ## Rules and invariants

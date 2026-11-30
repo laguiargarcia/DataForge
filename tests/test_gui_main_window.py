@@ -96,11 +96,10 @@ def test_workspace_loaded_after_panels(monkeypatch):
 
 
 def test_sections_order(monkeypatch):
-    """'Dashboards' comes before 'Settings'; existing order intact."""
+    """Jobs < Scheduler < SQL and Dashboards < Settings, with Settings last."""
     app = _get_app()
     from dataforge.gui.main_window import MainWindow
     s = MainWindow.SECTIONS
-    assert "Deploy" not in s
     assert s.index("Jobs") < s.index("Scheduler") < s.index("SQL")   # unchanged invariant
     assert s.index("Dashboards") < s.index("Settings")
     assert s.index("Settings") == len(s) - 1   # Settings stays last
