@@ -1,20 +1,45 @@
 ---
 topic: "Transações"
-read_when: "Working on the C4 box casaHoje.frontFinancasHoje.transacoesFinancasHoje or the code it covers"
+read_when: "When changing the Transações tab's search, filters or the state of a manual correction"
 code:
   - workspaces/GetFinance/apps/financas/src/transacoes.ts
-status: esboço
-gerado: sha256-76f8928552c7d73cbb17e5e9a2beb54cacfc58e6e9bfd03f0cba0ff4be3927df
+status: pronto
 ---
 
 # Transações
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+`src/transacoes.ts`: pure functions of the Transações tab, over `fact_transaction_classified` and the
+corrections of `GET /edicao`.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.frontFinancasHoje.transacoesFinancasHoje` | componente | TypeScript |
+## What it does, and what not
 
-`casaHoje.frontFinancasHoje.transacoesFinancasHoje`: Funções puras da aba Transações: busca, filtros e o estado da correção manual de cada linha
+- `filtrar`: month, category and a search that ignores case and accents over description and merchant;
+  newest first, ties by id (`src/transacoes.ts:11-23`).
+- `mesesDe`, `categoriasDe`, `textoContagem`, `dataCurta` (`src/transacoes.ts:25-44`).
+- `estadoCorrecao`: none, applied, to apply, or undone-to-apply, comparing the edit database with the
+  curated that has not been reclassified yet (`src/transacoes.ts:61-80`).
+- `orfas`: corrections whose transaction is no longer in the data (`src/transacoes.ts:84`).
+- It does not save: `TelaTransacoes` calls the [Cliente](casa.frontFinancas.clienteBackendFinancas.md).
 
-Code: `workspaces/GetFinance/apps/financas/src/transacoes.ts`.
+## Rules and invariants
+
+- A correction on a row marked automatically (investment, card payment) asks first, since it
+  overrides that mark after Apply (`src/transacoes.ts:47-58`); `aplicacao_automatica` is not one of
+  those marks yet (df-xaoq).
+- The list shows at most 300 rows (`src/transacoes.ts:7`).
+
+## How to run and test
+
+`npm test` (`src/transacoes.test.ts`).
+
+## Known traps
+
+- `marcacaoAutomatica` does not know `aplicacao_automatica`, so correcting such a row asks no
+  confirmation (`src/transacoes.ts:47-51`, df-xaoq).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Telas, Extratos → Transações | none; TS import |
+| Transações → Resumo (row type, month label), Cliente (correction type) | none; TS import |
