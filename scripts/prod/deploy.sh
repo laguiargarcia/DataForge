@@ -11,6 +11,9 @@
 # release's Python when it changed, installs, runs `pip check` and `dataforge --help`, and records
 # the release; last, scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit
 # over prod's, leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2).
+# After a deploy that went through, the C4 diagrams of that commit are built (modelo.py html, LikeC4
+# by npx) and copied to $PROD_HOME/arquitetura.html, the page to open on Windows (df-oa3j); a failed
+# build only warns, since prod is already deployed.
 # update-prod exit 3 means prod was busy and nothing changed: run this again later.
 # Exit 4 means the move to a new Python failed and update-prod put the old venv back as it was.
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
@@ -62,7 +65,12 @@ if [[ $rc == 0 ]]; then
         "$PROD_HOME/workspaces/GetFinance" "$work/workspace-backup" || rc=$?
 fi
 case $rc in
-    0) echo "deploy: ${sha:0:12} OK" ;;
+    0) echo "deploy: ${sha:0:12} OK"
+       if python3 "$work/src/scripts/arquitetura/modelo.py" html; then
+           cp -f "$work/src/arquitetura/dist/index.html" "$PROD_HOME/arquitetura.html"
+       else
+           echo "deploy: the C4 diagrams did not build; $PROD_HOME/arquitetura.html is the previous one" >&2
+       fi ;;
     3) echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2
        exit 3 ;;
     4) echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2

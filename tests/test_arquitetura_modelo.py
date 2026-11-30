@@ -321,6 +321,54 @@ def test_exportar_validates_before_it_exports(tmp_path, monkeypatch, validate_ex
     assert [re.sub(r" -o \S+ ", " -o <saida> ", call) for call in calls_made] == expected
 
 
+FAKE_BUILD = """#!/bin/sh
+echo "$* NO_COLOR=$NO_COLOR" >> "$NPX_LOG"
+if [ "$3" = validate ]; then exit "$NPX_VALIDATE_EXIT"; fi
+/bin/mkdir -p "$6"; echo page > "$6/index.html"; echo page > "$6/404.html"
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake npx is a sh script")
+@pytest.mark.parametrize(("validate_exit", "old_build"), [(0, True), (0, False), (1, True)])
+def test_html_validates_then_builds_one_page_into_a_clean_folder(tmp_path, monkeypatch, validate_exit,
+                                                                 old_build):
+    """The deploy copies arquitetura/dist/index.html to prod (df-oa3j): a page left by an older
+    build must not survive, the deploy's fresh tree has no dist/ yet, and an invalid model builds
+    nothing."""
+    npx = tmp_path / "bin" / "npx"
+    npx.parent.mkdir()
+    npx.write_text(FAKE_BUILD, encoding="utf-8")
+    npx.chmod(0o755)
+    log = tmp_path / "calls"
+    monkeypatch.setenv("PATH", str(npx.parent))  # only the fake: a mutant must never find a real npx
+    monkeypatch.setenv("NPX_LOG", str(log))
+    monkeypatch.setenv("NPX_VALIDATE_EXIT", str(validate_exit))
+    fonte, saida = tmp_path / "c4", tmp_path / "c4" / "dist" / "index.html"
+    fonte.mkdir()
+    if old_build:
+        saida.parent.mkdir()
+        (saida.parent / "stale.html").write_text("old\n", encoding="utf-8")
+    monkeypatch.setattr(modelo, "FONTE", fonte)
+    monkeypatch.setattr(modelo, "HTML", saida)
+    pin = f"--yes likec4@{modelo.LIKEC4}"
+    validate = f"{pin} validate --max-warnings 0 {fonte} NO_COLOR=1"
+    if validate_exit:
+        with pytest.raises(SystemExit, match="likec4 validate failed"):
+            modelo.main(["html"])
+        assert log.read_text(encoding="utf-8").splitlines() == [validate]
+        assert (saida.parent / "stale.html").exists()
+        return
+    assert modelo.main(["html"]) == 0
+    assert log.read_text(encoding="utf-8").splitlines() == [
+        validate, f"{pin} build --output-single-file -o {saida.parent} {fonte} NO_COLOR=1"]
+    assert sorted(f.name for f in saida.parent.iterdir()) == ["404.html", "index.html"]
+    assert saida.read_text(encoding="utf-8") == "page\n"
+
+
+def test_html_writes_into_arquitetura_dist():
+    assert modelo.HTML == modelo.FONTE / "dist" / "index.html"
+
+
 def test_exportar_without_npx_says_how_to_get_it(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(SystemExit) as stopped:
@@ -332,7 +380,7 @@ def test_exportar_without_npx_says_how_to_get_it(tmp_path, monkeypatch):
 def test_the_cli_takes_no_path(argv, monkeypatch):
     """A path from the command line would reach the npx call and the file write (Sonar S8705,
     S8707): the CLI only reads arquitetura/ and writes arquitetura/modelo.json. Its only actions
-    are gerar and conferir."""
+    are gerar, conferir and html."""
     monkeypatch.setattr(modelo, "exportar", lambda fonte: pytest.fail("the CLI ran an export"))
     with pytest.raises(SystemExit) as stopped:
         modelo.main(argv)

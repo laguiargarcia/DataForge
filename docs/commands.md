@@ -82,6 +82,11 @@ commit over prod's (df-bsb2.2.6.2):
   nothing and says so; the switch is df-bsb2.2.6.3;
 - a failed mirror puts the workspace back and the deploy rolls the engine back too.
 
+After a deploy that went through, it builds the C4 drawings of the same commit
+(`scripts/arquitetura/modelo.py html`, LikeC4 by `npx`) and copies the page to
+`<win>\arquitetura.html`: open that file on Windows to see the drawings of what is deployed
+(df-oa3j). A failed build only warns and leaves the previous page.
+
 By hand, the engine only (the copy of update-prod in use lives in
 `.venv-prod\dataforge-releases\tooling\`):
 
@@ -547,7 +552,8 @@ The model is versioned in `arquitetura/` (`hoje.c4` = what prod runs today, `alv
 target, `spec.c4` = element kinds and tags). Node runs it through `npx` with a fixed version; nothing
 is installed in the repo. Every command, and every step of the CI job `arquitetura` in order, is in
 `arquitetura/README.md` ("Comandos"); its rules and checks are in the sections above that. One place
-only: read them there.
+only: read them there. The page of the deployed commit is `<win>\arquitetura.html`, written by each
+deploy ("Updating prod").
 
 When prod changes shape, change `hoje.c4` in the same change.
 
