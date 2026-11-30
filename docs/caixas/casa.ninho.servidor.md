@@ -1,24 +1,87 @@
 ---
 topic: "Núcleo do servidor"
-read_when: "Working on the C4 box casaHoje.ninhoHoje.servidorHoje, casaAlvo.servidorAlvo.nucleoAlvo or the code it covers"
+read_when: "When changing login, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served"
 code:
   - ninho/__init__.py
   - ninho/servidor
-status: esboço
-gerado: sha256-cb270f1eec88eb4208c0a1c129e92b2c0654ba9cc44174dd61747931882887c0
+status: pronto
 ---
 
 # Núcleo do servidor
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The FastAPI app of the house (`uvicorn ninho.servidor.app:app`). It owns login and the people; each
+module brings its own routes and tables (`docs/architecture-v2/server-modules.md`).
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.ninhoHoje.servidorHoje` | componente | Python, FastAPI, SQLite |
-| `casaAlvo.servidorAlvo.nucleoAlvo` | componente | Python, FastAPI, SQLite |
+## What it does, what it does not
 
-`casaHoje.ninhoHoje.servidorHoje`: O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/financas, /api/eu e /api/pessoas, os routers da lista e dos desejos e o build das telas (ninho/telas/dist) em /; lê o NINHO_WORKSPACE, conferido pelo workspace.yaml da pasta, e passa a pasta às rotas de finanças; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO
+- Opens and ends sessions (`POST /api/entrar`, `POST /api/sair`; `ninho/servidor/app.py:177-196`)
+  and answers who is in (`/api/eu`) and the people of the house (`/api/pessoas`; `app.py:159-169`).
+- Gives every module's route the person of the session, the module check and a connection to the
+  app database (`ninho/servidor/dependencias.py:30-119`).
+- Mounts the list and wishlist routers behind their module (`app.py:155-156`) and, for now, holds
+  the `/api/financas` routes itself (`app.py:82-152`); the work behind them is
+  [Finanças](casa.ninho.financasNinho.md).
+- Serves the built screen `ninho/telas/dist` at `/` to anyone (`app.py:199-213`).
+- Does not create people or change passwords: only `python -m ninho pessoas` does
+  (`ninho/__main__.py:1-7`, documented in `docs/architecture-v2/people-and-visibility.md`).
+- Never imports `dataforge` (`ninho/__init__.py:1-2`).
 
-`casaAlvo.servidorAlvo.nucleoAlvo`: O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/financas, /api/eu e /api/pessoas, os routers da lista e dos desejos e o build das telas (ninho/telas/dist) em /; lê o NINHO_WORKSPACE, conferido pelo workspace.yaml da pasta, e passa a pasta às rotas de finanças; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO. Muda: as rotas /api/financas saem deste arquivo para um router do módulo finanças, como os outros módulos (server-modules.md; df-8x0m.23.19), e o router da agenda entra (df-8x0m.23.21); o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance (hoje confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace), muda quando o workspace vai para ninho/financas (df-8x0m.23.14)
+## Rules and invariants
 
-Code: `ninho/__init__.py`, `ninho/servidor`.
+- Every `/api/` route but `entrar` and `sair` answers 401 without a live session, with no `WWW-Authenticate`
+  header (`dependencias.py:5-8`, `82-94`); a module route answers 403 to a person without
+  that module (`dependencias.py:100-110`). The modules are `financas`, `lista`, `desejos`
+  (`ninho/servidor/pessoas.py:19`).
+- The person is read again on every request, so a module taken away stops answering at once
+  (`dependencias.py:9-10`).
+- The table `sessoes` keeps only the SHA-256 of the token; a session lives 90 days from its last
+  use and is pushed forward at most once a day (`ninho/servidor/sessoes.py:1-17`, `53-71`). The middleware sends the renewed cookie even on an error
+  (`app.py:53-61`).
+- Passwords are scrypt hashes with their parameters in the string; an unknown name costs one
+  scrypt like a wrong password (`pessoas.py:1-9`, `244-248`). A new password ends every session
+  (`pessoas.py:188-198`).
+- Without `NINHO_BANCO`, or with its folder missing, every `/api/` route answers 503 (the screen still opens, `tests/ninho/test_telas.py:33`); the server never
+  creates the folder (`ninho/servidor/banco.py:1-8`, `20-26`). `NINHO_WORKSPACE` must hold a
+  `workspace.yaml`, or the finance routes answer 503 (`app.py:72-79`).
+- No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a login (`app.py:46-47`).
+- A login body out of shape gets a fixed 422 that never echoes the password (`app.py:64-69`).
+
+The full session contract: `docs/architecture-v2/people-and-visibility.md`, "The session".
+
+## Run and test
+
+How to run it locally and what each route answers: `docs/commands.md`, "ninho house server".
+Tests (fake people `ana` and `beto`, `tests/ninho/conftest.py`):
+
+```bash
+pytest tests/ninho/test_login.py tests/ninho/test_sessao.py tests/ninho/test_pessoas.py tests/ninho/test_telas.py
+pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic run
+```
+
+## Known traps
+
+- In prod the running server holds the install: a deploy refuses while it runs, so stop it first
+  and start it again after (`docs/commands.md`, "Updating prod"; df-5dy3).
+- The screen route `/{caminho:path}` is declared last; a route added after it is never reached
+  (`app.py:199-203`).
+- The 200 of a data route needs a real session, so its prod check is done on the owner's phone
+  (`docs/commands.md:120`).
+
+## Who it talks to
+
+| Arrow (`arquitetura/`) | Contract |
+| --- | --- |
+| Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas`, `/api/financas` | `docs/architecture-v2/people-and-visibility.md` |
+| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md): mounts or serves their routes | `docs/architecture-v2/server-modules.md` |
+| Lista → here: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
+| Desejos → here: person of the session, people of the house, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
+| CLI de pessoas → here: the rules of `pessoas` and the opening of `banco` | `docs/architecture-v2/people-and-visibility.md` |
+| Here → [ninho.db](casa.bancoNinho.md): `pessoas`, `sessoes` | `docs/architecture-v2/people-and-visibility.md` |
+| Here → workspace files: checks `workspace.yaml` | none written; `app.py:72-79` |
+| Here → screen build `ninho/telas/dist` | none; `app.py:199-213` |
+
+## In the target
+
+Same box as `casaAlvo.servidorAlvo.nucleoAlvo`. Planned: the `/api/financas` routes move to a router
+of the finance module (`docs/architecture-v2/server-modules.md:12-13`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
+`NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14).
