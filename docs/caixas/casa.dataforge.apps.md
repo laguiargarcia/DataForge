@@ -8,20 +8,60 @@ code:
   - dataforge/app_guard.py
   - dataforge/apps.py
   - dataforge/shortcut.py
-status: esboço
+status: pronto
 ---
 
 # Hospedagem de apps
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.dataforgeHoje.appsHoje` | componente | Python, uvicorn |
-| `casaAlvo.dataforgeAlvo.appsAlvo` | componente | Python, uvicorn |
+- **Find.** An app is `workspaces/<ws>/apps/<name>/` with an `app.yaml` and a `dist/index.html`;
+  `backend` must look like `module:object` or the app is skipped (`dataforge/apps.py:70-121`).
+- **Serve.** `/apps/<ws>/<app>/` serves the build with `no-cache`, refusing unsafe paths, and
+  `/apps/<ws>/<app>/api/...` is proxied to the backend (`dataforge/api/routers/apps.py:34-158`).
+- **Run the backend.** `BackendSupervisor` starts one uvicorn process per app on a free port with
+  a fresh secret, restarts it when its code changes (checked every 3 s), and stops it when all its
+  windows closed or after 900 s idle (`dataforge/app_backends.py:26-30`, `:140-245`).
+  `app_backend_host` runs the backend and ends it when the parent's stdin closes
+  (`dataforge/app_backend_host.py:18-46`).
+- **Guard.** `AppTokenMiddleware` refuses any call without the secret header (403, or close 1008
+  on a websocket), and refuses everything when the secret is missing: fail closed
+  (`dataforge/app_guard.py:1-41`).
+- **Shortcut.** `dataforge app --atalho` makes a Windows Desktop `.lnk`; elsewhere it prints the
+  command (`dataforge/shortcut.py:74`, `dataforge/cli.py:666-694`).
+- It does not know what an app does; the Finanças app is `workspaces/GetFinance/apps/financas`.
 
-`casaHoje.dataforgeHoje.appsHoje`: Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge e o atalho do Windows
+## Rules and invariants
 
-`casaAlvo.dataforgeAlvo.appsAlvo`: Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge, o atalho do Windows e as rotas que servem o build e repassam ao backend (api/routers/apps.py). Sai: o DataForge não hospeda app (ADR 0006)
+- The proxy strips the token header from the request and hop-by-hop headers both ways
+  (`dataforge/api/routers/apps.py:58-63`); only the supervisor sends the token.
+- The backend gets the API address in `DATAFORGE_API` (`dataforge/app_backends.py:127`).
+- Backends stop with the server: the API lifespan calls `supervisor.stop_all`
+  (`dataforge/api/__init__.py:107`, `dataforge/gui/background.py:101-104`).
+- An app backend reads Delta through [Leituras Delta](casa.dataforge.deltaPool.md) (gate `DF003`).
 
-Code: `dataforge/api/routers/apps.py`, `dataforge/app_backend_host.py`, `dataforge/app_backends.py`, `dataforge/app_guard.py`, `dataforge/apps.py`, `dataforge/shortcut.py`.
+## How to run and test
+
+```bash
+dataforge serve          # prints each app's URL
+pytest tests/test_apps.py tests/test_apps_proxy.py tests/test_apps_static.py \
+  tests/test_app_backends.py tests/test_app_guard.py tests/test_shortcut.py
+```
+
+## Known traps
+
+- An orphan `-m uvicorn backend.main` whose server died is a leftover of an old release and may be
+  stopped by hand (`bd memories deploy-prod-busy`).
+- The desktop shortcuts and what each opens: `bd memories app-financas-atalho`.
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Apps → rotasFinancas (starts/stops the backend, token) | none in `docs/architecture-v2/` |
+| Apps → frontFinancas (reads `app.yaml`, finds `dist`) | none |
+| rotasFinancas → Apps (imports `app_guard`) | none; import |
+| CLI, API, GUI, segundo plano → Apps | none; Python import |
+| Apps → instância (presence), definição (yamlio), compat | [compat](../subsystems/compat.md) |
+
+Target: the box leaves; DataForge hosts no app (ADR 0006, `docs/adr/`).

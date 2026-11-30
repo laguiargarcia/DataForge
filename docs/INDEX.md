@@ -36,19 +36,19 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/architecture.md | DataForge, DataForge (orquestrador) | When you need module responsibilities, key behaviors, and the cross-platform compat layer (cross-module deps/hubs: grep the code) |
-| docs/caixas/casa.dataforge.agendamento.md (esboço) | Agendamento | Working on the C4 box casaAlvo.dataforgeAlvo.agendamentoAlvo or the code it covers |
+| docs/caixas/casa.dataforge.agendamento.md | Agendamento | Working on the C4 box casaAlvo.dataforgeAlvo.agendamentoAlvo or the code it covers |
 | docs/subsystems/api.md | API HTTP, API de admin, Rota genérica de tabelas | When working on the HTTP / FastAPI surface (routers, the app backend proxy, `/health`, `/api/instance` presence and shutdown) |
-| docs/caixas/casa.dataforge.apps.md (esboço) | Hospedagem de apps | Working on the C4 box casaHoje.dataforgeHoje.appsHoje, casaAlvo.dataforgeAlvo.appsAlvo or the code it covers |
-| docs/caixas/casa.dataforge.cli.md (esboço) | CLI, CLI (interface pública) | Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers |
+| docs/caixas/casa.dataforge.apps.md | Hospedagem de apps | Working on the C4 box casaHoje.dataforgeHoje.appsHoje, casaAlvo.dataforgeAlvo.appsAlvo or the code it covers |
+| docs/caixas/casa.dataforge.cli.md | CLI, CLI (interface pública) | Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers |
 | docs/subsystems/compat.md | Compat | Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL |
 | docs/workspace-layout.md | Definição do workspace | When dealing with workspace paths, per-workspace data, or YAML reference for workspace/job/task definitions; writing a workspace web app and its backend (`app.yaml`, env, lifetime, icon) |
-| docs/caixas/casa.dataforge.deltaPool.md (esboço) | Leituras Delta | Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo.dataforgeAlvo.deltaPoolAlvo or the code it covers |
-| docs/caixas/casa.dataforge.deploy.md (esboço) | Deploy | Working on the C4 box casaHoje.dataforgeHoje.deployHoje, casaAlvo.dataforgeAlvo.deployAlvo or the code it covers |
+| docs/caixas/casa.dataforge.deltaPool.md | Leituras Delta | Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo.dataforgeAlvo.deltaPoolAlvo or the code it covers |
+| docs/caixas/casa.dataforge.deploy.md | Deploy | Working on the C4 box casaHoje.dataforgeHoje.deployHoje, casaAlvo.dataforgeAlvo.deployAlvo or the code it covers |
 | docs/subsystems/gui.md | GUI admin e janela do app, Tela de admin, Segundo plano (API e bandeja) | When working on the PySide6 / Qt desktop surface |
 | docs/subsystems/db.md | Histórico de execuções, dataforge.db, Histórico e agendas | When changing schema or queries (SQLAlchemy ORM over SQLite: the execucoes, job_runs and schedules tables of dataforge.db) |
-| docs/caixas/casa.dataforge.instancia.md (esboço) | Instância e presença | Working on the C4 box casaHoje.dataforgeHoje.instanciaHoje, casaAlvo.dataforgeAlvo.instanciaAlvo or the code it covers |
+| docs/caixas/casa.dataforge.instancia.md | Instância e presença | Working on the C4 box casaHoje.dataforgeHoje.instanciaHoje, casaAlvo.dataforgeAlvo.instanciaAlvo or the code it covers |
 | docs/subsystems/engine.md | Motor de execução | When working on DAG execution, task running, job orchestration, or the per-workspace run queue (and its WSL/Windows limit) |
-| docs/caixas/casa.dataforge.tasks.md (esboço) | Tipos de task | Working on the C4 box casaHoje.dataforgeHoje.tasksHoje, casaAlvo.dataforgeAlvo.tasksAlvo or the code it covers |
+| docs/caixas/casa.dataforge.tasks.md | Tipos de task | Working on the C4 box casaHoje.dataforgeHoje.tasksHoje, casaAlvo.dataforgeAlvo.tasksAlvo or the code it covers |
 | docs/testing.md | Plugin de testes | When writing or debugging tests |
 
 #### edicao.db
