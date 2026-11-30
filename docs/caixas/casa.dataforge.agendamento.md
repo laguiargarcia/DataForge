@@ -1,6 +1,6 @@
 ---
 topic: "Agendamento"
-read_when: "Working on the C4 box casaAlvo.dataforgeAlvo.agendamentoAlvo or the code it covers"
+read_when: "When moving the OS-scheduler registration out of dataforge/cli.py (df-2kia), or changing how a trigger becomes a scheduler task"
 code: []
 status: pronto
 ---

@@ -1,6 +1,6 @@
 ---
 topic: "Tipos de task"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.tasksHoje, casaAlvo.dataforgeAlvo.tasksAlvo or the code it covers"
+read_when: "When adding a task type, or a python, job, error or message task behaves wrong"
 code:
   - dataforge/__init__.py
   - dataforge/tasks
@@ -35,15 +35,17 @@ status: pronto
 
 ## How to run and test
 
-`dataforge run GetFinance finance_demo` runs every built-in but `message`. Tests:
+`dataforge run GetFinance finance_demo` runs the `python` tasks; its `error` task (`job_failed`)
+runs only when something failed, and no job has a `job` task. Tests:
 `tests/test_tasks_registry.py`, `tests/test_registry.py`, `tests/test_python_handler.py`,
 `tests/test_job_handler.py`, `tests/test_error_handler.py`, `tests/test_message_*.py`,
 `tests/test_engine_message_e2e.py`.
 
 ## Known traps
 
-- The `__init__` ignores a repeated registration (`dataforge/__init__.py:7-11`): a second import
-  path does not raise, but a custom type with a built-in's name is silently not registered.
+- The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
+  reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
+  raises `ValueError` (`dataforge/tasks/__init__.py:21-22`).
 - While an alert task is inactive the engine drops edges to it, which changes the run's end state
   (comments in `workspaces/GetFinance/jobs/finance_daily/job.yaml:316-322`).
 

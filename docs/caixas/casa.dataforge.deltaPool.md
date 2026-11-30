@@ -1,6 +1,6 @@
 ---
 topic: "Leituras Delta"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo.dataforgeAlvo.deltaPoolAlvo or the code it covers"
+read_when: "When a server (the API or an app backend) reads a Delta table, or the gate refuses scan_delta/read_delta"
 code:
   - dataforge/delta_pool.py
 status: pronto

@@ -1,6 +1,6 @@
 ---
 topic: "Instância e presença"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.instanciaHoje, casaAlvo.dataforgeAlvo.instanciaAlvo or the code it covers"
+read_when: "When the server does not start, another program or DataForge holds the port, dataforge stop refuses, or the server stops by itself"
 code:
   - dataforge/instance.py
   - dataforge/presence.py
@@ -12,7 +12,8 @@ status: pronto
 ## What it does, and what not
 
 - **Who owns the port.** `probe` asks `GET /health` and answers `NONE`, `OURS`, `OTHER_PROGRAM`,
-  `OTHER_HOME` or `OTHER_VERSION` (`dataforge/instance.py:57-104`). Ours means the same
+  `OTHER_HOME` or `OTHER_VERSION`
+  (`Probe` at `dataforge/instance.py:57-62`, `probe` at `:69-94`). Ours means the same
   `DATAFORGE_HOME` and the same code fingerprint, a hash over the package's `.py` files
   (`dataforge/instance.py:27-55`, `:90-94`).
 - **Start it.** `ensure_server` returns the port of our DataForge or starts
@@ -31,7 +32,10 @@ status: pronto
 
 - A stranger on the port is never POSTed to; only an older DataForge of the same home may still be
   stopped (`dataforge/cli.py:782-788`).
-- `dataforge stop` asks `POST /api/instance/shutdown`, which refuses while a job runs unless `--force` (`dataforge/cli.py:769-796`).
+- `dataforge stop` asks `POST /api/instance/shutdown`, which answers 409 while a job runs inside
+  the server, unless `--force` (`dataforge/api/routers/instance.py:38-44`). It counts only jobs
+  of the server (`server_jobs`): a `dataforge run` or `scheduled-run` in another process is not
+  seen, so check `job_runs` before stopping prod (CLAUDE.md, "Prod is busy").
 
 ## How to run and test
 

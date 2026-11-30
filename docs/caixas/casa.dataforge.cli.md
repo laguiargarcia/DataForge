@@ -1,6 +1,6 @@
 ---
-topic: "CLI / CLI (interface pública)"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers"
+topic: "CLI"
+read_when: "When adding or changing a dataforge command, its exit codes or JSON output, or how a product or the OS scheduler calls the engine"
 code:
   - dataforge/__main__.py
   - dataforge/cli.py
@@ -34,8 +34,8 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 - With `--detach` and `run-state`, stdout carries one JSON object and nothing else; other output
   goes to stderr (`dataforge/cli.py:837-883`). Exit codes come from `run_request`
   ([engine-interface.md](../architecture-v2/engine-interface.md)).
-- A cron is stored in UTC and shifted to local time at registration (`:561-571`); a cron the
-  platform cannot register is refused before anything is saved (`:574-589`, df-vo3x.3).
+- How a cron becomes an OS task (UTC shift, what each platform takes): see
+  [Agendamento](casa.dataforge.agendamento.md).
 - Paths, DB URL and port come from `dataforge.compat` ([compat](../subsystems/compat.md)).
 
 ## How to run and test
@@ -59,6 +59,9 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | Arrow | Contract |
 | --- | --- |
 | ninho (financasNinho) → CLI: `run --detach`, `run-state --wait` | [engine-interface.md](../architecture-v2/engine-interface.md) |
+| dono → CLI (opens the app with `dataforge app`, administers) | none |
+| API → CLI (registers the trigger through the CLI's function, df-2kia) | none; Python import |
+| bin → CLI (`dataforge jobs run finance_daily`, unused leftover, df-o0cc) | none; process |
 | agendador → CLI: `scheduled-run`; CLI → agendador: register-triggers | none in `docs/architecture-v2/` |
 | CLI → API: `serve`; `stop` and the scheduled-run notice over HTTP | [api](../subsystems/api.md) |
 | CLI → motor, definição, histórico, banco | [engine](../subsystems/engine.md), [db](../subsystems/db.md) |

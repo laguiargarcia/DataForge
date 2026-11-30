@@ -1,6 +1,6 @@
 ---
 topic: "Hospedagem de apps"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.appsHoje, casaAlvo.dataforgeAlvo.appsAlvo or the code it covers"
+read_when: "When an app of a workspace does not open, its backend does not start or stop, the proxy or token refuses a call, or when changing the desktop shortcut"
 code:
   - dataforge/api/routers/apps.py
   - dataforge/app_backend_host.py
@@ -19,8 +19,9 @@ status: pronto
   `backend` must look like `module:object` or the app is skipped (`dataforge/apps.py:70-121`).
 - **Serve.** `/apps/<ws>/<app>/` serves the build with `no-cache`, refusing unsafe paths, and
   `/apps/<ws>/<app>/api/...` is proxied to the backend (`dataforge/api/routers/apps.py:34-158`).
-- **Run the backend.** `BackendSupervisor` starts one uvicorn process per app on a free port with
-  a fresh secret, restarts it when its code changes (checked every 3 s), and stops it when all its
+- **Run the backend.** `BackendSupervisor` starts one process per app,
+  `python -m dataforge.app_backend_host <module:obj> <port>` (`dataforge/app_backends.py:135`),
+  on a free port with a fresh secret, restarts it when its code changes (checked every 3 s), and stops it when all its
   windows closed or after 900 s idle (`dataforge/app_backends.py:26-30`, `:140-245`).
   `app_backend_host` runs the backend and ends it when the parent's stdin closes
   (`dataforge/app_backend_host.py:18-46`).
@@ -34,7 +35,8 @@ status: pronto
 ## Rules and invariants
 
 - The proxy strips the token header from the request and hop-by-hop headers both ways
-  (`dataforge/api/routers/apps.py:58-63`); only the supervisor sends the token.
+  (`dataforge/api/routers/apps.py:58-63`) and adds the secret it got from `supervisor.target`
+  (`dataforge/api/routers/apps.py:116`, `:126`).
 - The backend gets the API address in `DATAFORGE_API` (`dataforge/app_backends.py:127`).
 - Backends stop with the server: the API lifespan calls `supervisor.stop_all`
   (`dataforge/api/__init__.py:107`, `dataforge/gui/background.py:101-104`).
