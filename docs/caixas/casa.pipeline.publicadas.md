@@ -2,16 +2,38 @@
 topic: "Tabelas publicadas"
 read_when: "Working on the C4 box casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers"
 code: []
-status: esboço
-gerado: sha256-3675029109e3bfe37e6d59003f14a12bff7b72ed6fd218062f5c5a9017017867
+status: pronto
 ---
 
 # Tabelas publicadas
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+**Target only: there is no code yet.** The bead that builds it is df-8x0m.23.45 (open, `vol:3`, to
+be split first). The rule it implements is the reading contract,
+[published-tables.md](../architecture-v2/published-tables.md); read that, not this page, for the
+detail.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaAlvo.pipelineAlvo.publicadasAlvo` | componente | Python |
+## What it will be
 
-`casaAlvo.pipelineAlvo.publicadasAlvo`: A lista das tabelas que o pipeline publica para o servidor, com o esquema declarado no módulo finanças, e a task que, ao fim de cada job que escreve uma delas, compara as tabelas com o esquema e falha a rodada quando diferem
+- A named list of the tables the pipeline publishes for the house server, starting as every table
+  a Finanças screen or its backend reads today (published-tables.md, "What crosses").
+- The schema of each one (columns and types), declared once, in the finance module.
+- A task at the end of every job that writes a published table (today `finance_daily` and
+  `reclassificar`) that compares the tables with the declared schema and fails the run when they
+  differ (published-tables.md, "Check").
+- A quality-gate rule refusing a server route that reads a table outside the list (same bead).
+
+## Today
+
+No list and no schema exist: a renamed column shows up when a screen breaks
+(published-tables.md, first paragraph). The tables are written by
+[cleansed2curated](casa.pipeline.cleansed2curated.md) and [report](casa.pipeline.report.md).
+
+## Who it will talk to
+
+| Arrow | Contract |
+| --- | --- |
+| DataForge tasks → publicadas: launches the check at the end of each job | [engine-interface.md](../architecture-v2/engine-interface.md) |
+| publicadas → lake: reads the published tables, compares with the schema | [published-tables.md](../architecture-v2/published-tables.md) |
+
+The box is tagged `servidoPelaProd` in `arquitetura/componentes-alvo.c4:375`: closing its bead needs
+the prod-served check (CLAUDE.md, df-8x0m.23.42).

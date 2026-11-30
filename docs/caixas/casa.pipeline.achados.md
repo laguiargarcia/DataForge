@@ -1,17 +1,44 @@
 ---
 topic: "Achados das validações"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers"
-code: []
-status: esboço
-gerado: sha256-68543cdb8f34d629c85cb76db8e68e2a52c0fbf928f5d030247ebf4c49a90026
+code:
+  - workspaces/GetFinance/connections/connections.yaml
+status: pronto
 ---
 
 # Achados das validações
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+A folder of JSON files, `data/validation/` of the GetFinance workspace: the `validation` connection
+(`workspaces/GetFinance/connections/connections.yaml:14-18`). It holds no code; the writer and the
+reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions](casa.pipeline.functions.md)).
+`data/` is gitignored: the folder exists only where a job ran.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje.achadosHoje` | banco | Pasta de JSON (data/validation) |
+## What it holds
 
-`casaHoje.pipelineHoje.achadosHoje`: Um JSON por validação com os achados suspeitos (só ids e datas), regravado a cada rodada
+- One file per check, named after the check's `table` argument with any other character turned into
+  `_` (`functions.py:514-515`), e.g. `raw.transactions.json`.
+- Its content: `{"table": ..., "findings": [...]}`, each finding with `rule`, `severity`, `count`
+  and up to a sample of offending keys (`functions.py:533-538`). Only the **suspicious** findings
+  are stored; an impossible one raises instead (`:542-543`).
+- Keys are ids and dates only, never an amount, a name or `account_uuid` (`functions.py:521-523`).
+
+## Rules and invariants
+
+- Each `validate()` call rewrites its own file, with an empty list when clean, so a fixed problem
+  clears on the next run (`functions.py:524-525`, `:536-538`; test
+  `tests/test_validation.py::test_a_clean_run_clears_the_previous_findings`).
+- Nothing else writes here, and nothing deletes a file.
+
+## Known traps
+
+- A check that did not run this time (its task failed or was skipped) keeps its file from the last
+  run that reached it, and `read_findings` reads every file in the folder (`functions.py:547-553`):
+  an old finding can be reported again. Derived from the code; no bead tracks it yet.
+- Not backed up and not needed: it is rebuilt by the next run (`connections.yaml:15`).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| raw2cleansed, cleansed2curated, report → achados: `validate()` writes | [ADR 0004](../adr/0004-automated-test-system.md), data checks (`:127`, `:220`) |
+| validation → achados: `read_findings` | [ADR 0004](../adr/0004-automated-test-system.md) |
