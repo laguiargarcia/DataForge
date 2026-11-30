@@ -5,7 +5,9 @@ last_synced_at: "2026-06-04"
 related_issues: [df-6j6, df-1f1]
 code:
   - workspaces/GetFinance/config/institutions.yaml
+  - workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py
   - workspaces/GetFinance/scripts/functions/functions.py
+  - workspaces/GetFinance/scripts/landing/landing2raw.py
 status: pronto
 ---
 

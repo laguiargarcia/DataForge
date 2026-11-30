@@ -364,7 +364,8 @@ def _esboco(elements: list[dict]) -> str:
             lines += ["", f"`{e['id']}`: {e['description']}"]
     if code:
         lines += ["", "Code: " + ", ".join(f"`{p}`" for p in code) + "."]
-    lines.insert(lines.index("status: esboço") + 1, f"gerado: {_assinatura(chr(10).join(lines) + chr(10))}")
+    body = "\n".join(lines) + "\n"
+    lines.insert(lines.index("status: esboço") + 1, f"gerado: {_assinatura(body)}")
     return "\n".join(lines) + "\n"
 
 
@@ -375,7 +376,9 @@ def _assinatura(text: str) -> str:
 def _intocado(text: str) -> bool:
     """Whether `text` is a sketch exactly as `_esboco` wrote it: its `gerado:` line is the hash of the
     rest. A hash beats comparing against `_esboco` of the current model, which no longer knows the
-    text the sketch was written from."""
+    text the sketch was written from. It fails safe (the file is left alone) when any
+    byte changed, a CRLF or added \\r included (the hash no longer matches), and when a line of a
+    description also starts with `gerado: ` (more than one such line)."""
     lines = text.splitlines(keepends=True)
     assinadas = [i for i, line in enumerate(lines) if line.startswith("gerado: ")]
     if len(assinadas) != 1 or not text.startswith("---\n"):
@@ -385,8 +388,9 @@ def _intocado(text: str) -> bool:
 
 
 def esbocar(m: dict, raiz: Path = REPO, fonte: Path = FONTE) -> list[str]:
-    """Link every element without a `doc` link to its sketch path, then write every linked doc that
-    does not exist as a sketch. The messages, one line per thing done."""
+    """Link every element without a `doc` link to its twin's doc or its sketch path, then write every
+    linked doc that does not exist as a sketch and rewrite every untouched sketch (`_intocado`) the
+    model changed. The messages, one line per thing done."""
     por_id = {e["id"]: e for e in m["elements"]}
     messages = []
     linked = docs_por_elemento(m)

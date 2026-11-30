@@ -376,6 +376,32 @@ def test_esbocar_links_the_doc_of_the_twin(repo):
     assert "link ../docs/engine.md 'doc'" in (repo / "arquitetura" / "x.c4").read_text(encoding="utf-8")
 
 
+def test_esbocar_rewrites_the_twins_sketch_with_both_ids(repo):
+    (repo / "arquitetura").mkdir()
+    (repo / "arquitetura" / "x.c4").write_text(C4, encoding="utf-8")
+    hoje = _element("casaHoje.motorHoje", codigo=["pkg/engine.py"], url="../docs/caixas/casa.motor.md", title="Motor")
+    m = _model(hoje)
+    docs.esbocar(m, repo, repo / "arquitetura")
+    m["elements"].append(_element("casaAlvo.motorAlvo", codigo=["pkg/engine.py"], title="Motor novo"))
+    messages = docs.esbocar(m, repo, repo / "arquitetura")
+    assert messages[-1] == ("docs/caixas/casa.motor.md: sketch rewritten from the model for "
+                            "casaAlvo.motorAlvo, casaHoje.motorHoje")
+    assert docs.ler_front_matter(repo / "docs" / "caixas" / "casa.motor.md")["topic"] == "Motor / Motor novo"
+
+
+def test_twins_with_different_docs_fall_back_to_the_sketch_path(repo):
+    (repo / "arquitetura").mkdir()
+    (repo / "arquitetura" / "x.c4").write_text(C4, encoding="utf-8")
+    m = _model(_element("casaHoje.motorHoje", codigo=["pkg/engine.py"], url="../docs/engine.md"),
+               _element("casaAlvo.motorAlvo", codigo=["pkg/engine.py"], url="../docs/caixas/outro.md"),
+               _element("casaHoje", kind="sistema", title="Casa"))
+    m["elements"][1]["id"] = "casaAlvo.motor"  # same piece (casa.motor), a third box without a doc below
+    m["elements"].append(_element("casa.motorHoje", codigo=["pkg/engine.py"]))
+    messages = docs.esbocar(m, repo, repo / "arquitetura")
+    assert "casa.motorHoje: linked docs/caixas/casa.motor.md in x.c4" in messages
+    assert (repo / "docs" / "caixas" / "casa.motor.md").exists()
+
+
 def _sketched(repo):
     m = _model(_element("casaHoje.motorHoje", codigo=["pkg/engine.py"], url="../docs/caixas/casa.motor.md",
                         title="Motor", description="Roda"))

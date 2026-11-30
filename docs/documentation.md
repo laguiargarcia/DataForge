@@ -65,7 +65,8 @@ status: pronto
   `docs/caixas/` from `python3 scripts/arquitetura/docs.py esbocar`, built from the model alone
   (a box whose Hoje/Alvo twin already links a doc gets that same doc instead). A sketch carries
   `gerado: sha256-…`, the hash of its text without that line: while it matches, nobody edited the
-  sketch, and `esbocar` rewrites it when the model's description, title or `codigo` changes. Any
+  sketch, and `esbocar` rewrites it when anything it is built from changes (title, kind, description,
+  technology or `codigo` of an element, or the set of ids sharing the sketch). Any
   hand edit breaks the hash, so `esbocar` never touches that file again; writing the real doc over
   it ends with `status: pronto` (and the `gerado` line can go).
 - Other keys (`related_issues`, `last_synced_at`, `subsystem`, a sketch's `gerado`) may stay.
