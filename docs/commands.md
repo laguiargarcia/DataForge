@@ -14,7 +14,7 @@ Every session starts in `~/src/DataForge` (a clone on ext4) and works in a workt
 own venv; the Windows folder is prod only: `workspaces/`, `dataforge.db` and `.venv-prod`, changed
 only by `scripts/prod/deploy.sh` ("Updating prod"). Nobody runs `git pull`, tests or code edits
 there. Why (decided in ADR 0005, df-7aut): WSL reaches `/mnt/c` over 9p, about twice as slow for
-tests and 100 times for `git worktree add`, and a pull there shipped untested code to prod. The bd
+tests and 100 times for `git worktree add`, and a pull there was a deploy, and test leftovers landed in prod. The bd
 database lives in the clone's `.beads`, backed up to C: by the `dataforge-beads-backup.timer`.
 
 ```bash

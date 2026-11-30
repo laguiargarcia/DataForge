@@ -28,6 +28,10 @@ status: pronto
 
 ## Known traps
 
+- The route cuts at `limit`, which defaults to 100 000 rows (`dataforge/api/routers/tables.py:17`,
+  `:48`, `:80-82`). Since a truncated answer is an error here, a table past that size (the one that
+  grows is `fact_transaction_classified`) breaks the Resumo or Conferência screen instead of showing
+  part of it.
 - The route lives in DataForge, not in the app; the [published-tables](../architecture-v2/published-tables.md)
   contract moves this reading to the server's domain routes.
 

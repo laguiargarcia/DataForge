@@ -20,8 +20,10 @@ status: pronto
   [Finanças](casa.telasNinho.financasTelas.md).
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); its colours live as Tailwind tokens in `ninho/telas/src/index.css:13-30`.
-- It holds no data: every screen reads the server and needs the network (`src/dados.ts:3-6`;
-  offline is the target, below).
+- It keeps no local copy of the data: the screens read the server and need the network (Lista and
+  Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
+  run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts:87-105`,
+  `src/financas/Financas.tsx:36`).
 
 ## Rules and invariants
 

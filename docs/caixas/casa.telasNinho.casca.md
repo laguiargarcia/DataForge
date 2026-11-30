@@ -65,6 +65,7 @@ Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test
 | Casca → Comum às telas (request, 401, Logo) | none; TS import |
 | Casca → Compras, Desejos, Finanças (mounts them) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
+| The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4:143-152`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 
 Target (`cascaAlvo`): also mounts the [agenda screen](casa.appCelular.agendaTelas.md)
 (df-8x0m.23.21); knowing who is in and opening screens without network is df-8x0m.23.8.
