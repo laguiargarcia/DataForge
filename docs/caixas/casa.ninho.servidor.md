@@ -62,8 +62,8 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 
 - In prod the running server holds the install: a deploy refuses while it runs, so stop it first
   and start it again after (`docs/commands.md`, "Updating prod"; df-5dy3).
-- The screen route `/{caminho:path}` is declared last; a route added after it is never reached
-  (`app.py:199-203`).
+- The screen route `/{caminho:path}` is declared last and is a GET: a GET route added after it is never
+  reached; other methods still are (`app.py:199-203`).
 - The 200 of a data route needs a real session, so its prod check is done on the owner's phone
   (`docs/commands.md:131`).
 

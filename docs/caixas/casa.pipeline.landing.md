@@ -50,7 +50,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one scri
 - **A second run in the same UTC day replaces that day's partition** (df-fs58, open): what only the
   first fetch saw is lost. `reprocess.py`'s docstring still says raw is never rewritten; it is wrong.
 - On Windows `os.replace` fails while another process holds `data.parquet` open, and the task
-  fails (`functions.py:236-237`).
+  fails (`functions.py:235-236`).
 - `ingested_at` is day-granular on purpose (`landing2raw.py:24-28`).
 
 ## Who it talks to

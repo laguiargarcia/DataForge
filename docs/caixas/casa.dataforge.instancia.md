@@ -14,7 +14,8 @@ status: pronto
 - **Who owns the port.** `probe` asks `GET /health` and answers `NONE`, `OURS`, `OTHER_PROGRAM`,
   `OTHER_HOME` or `OTHER_VERSION`
   (`Probe` at `dataforge/instance.py:57-62`, `probe` at `:69-94`). Ours means the same
-  `DATAFORGE_HOME` and the same code fingerprint, a hash over the package's `.py` files
+  `DATAFORGE_HOME` and the same code fingerprint, a sha256 over the relative path, size and `mtime_ns` of
+  each `.py` of the package, not their content, so a reinstall or a `touch` reads as another version
   (`dataforge/instance.py:27-55`, `:90-94`).
 - **Start it.** `ensure_server` returns the port of our DataForge or starts
   `python -m dataforge background` detached, under a file lock so two callers start one

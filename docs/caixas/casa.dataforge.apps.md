@@ -21,7 +21,7 @@ status: pronto
   `/apps/<ws>/<app>/api/...` is proxied to the backend (`dataforge/api/routers/apps.py:34-158`).
 - **Run the backend.** `BackendSupervisor` starts one process per app,
   `python -m dataforge.app_backend_host <module:obj> <port>` (`dataforge/app_backends.py:135`),
-  on a free port with a fresh secret, restarts it when its code changes (checked every 3 s), and stops it when all its
+  on a free port with a fresh secret, restarts it when its code changes (checked on a proxied call, at most once every 3 s; no timer, `:170-174`), and stops it when all its
   windows closed or after 900 s idle (`dataforge/app_backends.py:26-30`, `:140-245`).
   `app_backend_host` runs the backend and ends it when the parent's stdin closes
   (`dataforge/app_backend_host.py:18-46`).
