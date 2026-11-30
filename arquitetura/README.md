@@ -11,7 +11,7 @@ Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: `docs/ar
 | `alvo-componentes-dataforge`, `-servidor`, `-app-celular`, `-pipeline` | `componentes-alvo.c4` | Os componentes do alvo nos contêineres que ficam: o que tem marca, o que as fontes do alvo nomeiam e o mínimo que os liga (abaixo). |
 | `index` | `alvo.c4` | Só os dois sistemas, hoje e alvo, como entrada. |
 | `fluxo-*` | `fluxos.c4` | Os fluxos principais de hoje, passo a passo, cada um ligado ao seu teste de ponta a ponta (abaixo). |
-| `implantacao` | `implantacao.c4` | Onde roda cada contêiner de hoje: o PC da casa (prod nativa no Windows, dev no WSL do mesmo PC), o CI no GitHub Actions (Ubuntu e Windows) e o celular. Fonte: CLAUDE.md ("Where to work") e ADR 0005; rótulos genéricos, nenhum caminho real. As setas da vista são as da implantação (deploy, push); as dos contêineres ficam nas vistas deles. |
+| `implantacao` | `implantacao.c4` | Onde roda cada contêiner de hoje: o PC da casa (prod nativa no Windows, dev no WSL do mesmo PC), o CI no GitHub Actions (Ubuntu e Windows) e o celular. Fonte: docs/commands.md ("Setup"); rótulos genéricos, nenhum caminho real. As setas da vista são as da implantação (deploy, push); as dos contêineres ficam nas vistas deles. |
 
 ## Servido pela prod (df-8x0m.23.42)
 

@@ -47,8 +47,9 @@ package with the business rules and the routes of its screens. In the target all
 - **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
   on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
-  and calendar live in the same app as finances; each person sees what is shared plus what is their own
-  (`people-and-visibility.md`).
+  and calendar live in the same app as finances; the second person sees what is shared plus what is their
+  own, and the exact rule inside finances still waits for Lucas (df-8x0m.23.6,
+  `people-and-visibility.md`).
 
 ## How to read them
 
