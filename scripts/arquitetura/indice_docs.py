@@ -33,7 +33,6 @@ INDICE = "docs/INDEX.md"
 HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/workbook-handoff.md")
 COMANDO = "python3 scripts/arquitetura/indice_docs.py gerar"
 FORA = "Pessoas e sistemas externos"
-EM_VIGOR = "In force until df-cyjt"
 SEPARADOR = "| --- | --- | --- |"
 # docs/adr/ is frozen (df-883u, no edits): its read when lives here. A new file there fails conferir.
 ADRS = {
@@ -44,15 +43,12 @@ ADRS = {
     "docs/adr/0003-graphify-local-structure.md":
         ("History", "Background only: the local graphify structure report at SessionStart, superseded 2026-11-03"),
     "docs/adr/0004-automated-test-system.md":
-        (EM_VIGOR, "When designing or building automated tests (generators, mutation, branch map, "
-         "test selection, data checks)"),
+        ("History", "Background only: why the test system is built as it is; the rules are in docs/testing.md"),
     "docs/adr/0005-dev-on-linux-disk-windows-is-prod.md":
-        (EM_VIGOR, "Where to work (clone on ext4 vs the Windows prod folder), making a worktree "
-         "with its venv, updating prod, migrating a session, the beads database flip"),
+        ("History", "Background only: why dev moved to the Linux disk and the migration; the rules are in "
+         "CLAUDE.md (Where to work) and docs/commands.md"),
     "docs/adr/0006-architecture-v2-four-pieces.md":
-        (EM_VIGOR, "When you need the target architecture: the four pieces (house server ninho, "
-         "app database, lake, DataForge as orchestrator only), who owns each piece of data, which way "
-         "dependencies point, the repository layout with walls"),
+        ("History", "Background only: why the four pieces; the rules are in docs/architecture-v2/README.md"),
 }
 
 
@@ -172,8 +168,8 @@ def gerar(m: dict, raiz: Path = REPO) -> str:
         if _transversal(raiz, path):
             out.append(f"| {path} | {_celula(fm.get('topic', ''))} | {_celula(fm.get('read_when', ''))} |")
     out += ["", "## Frozen ADRs", "",
-            "docs/adr/ is frozen (df-883u): 0001-0003 are history; 0004-0006 hold rules in force until "
-            "their content moves to the reference docs (df-cyjt).", "", "| Doc | Status | Read when |", SEPARADOR]
+            "docs/adr/ is frozen (df-883u): all six are history; their rules in force moved to the "
+            "reference docs (df-cyjt).", "", "| Doc | Status | Read when |", SEPARADOR]
     out += [f"| {p} | {ADRS[p][0]} | {_celula(ADRS[p][1])} |" for p in _todos(raiz) if p in ADRS]
     out += ["", "## History (main checkout only)", "",
             "Background only, not current instructions: " + ", ".join(f"`{h}`" for h in HISTORIA)

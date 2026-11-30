@@ -1,6 +1,6 @@
 # Arquitetura (C4 em LikeC4)
 
-Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: a ADR 0006 e os contratos de
+Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: `docs/architecture-v2/README.md` (as quatro peças), os contratos de
 `docs/architecture-v2/`, o código citado e os beads. As vistas, por arquivo de modelo:
 
 | Vista | Arquivo | O que mostra |
@@ -11,7 +11,7 @@ Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: a ADR 00
 | `alvo-componentes-dataforge`, `-servidor`, `-app-celular`, `-pipeline` | `componentes-alvo.c4` | Os componentes do alvo nos contêineres que ficam: o que tem marca, o que as fontes do alvo nomeiam e o mínimo que os liga (abaixo). |
 | `index` | `alvo.c4` | Só os dois sistemas, hoje e alvo, como entrada. |
 | `fluxo-*` | `fluxos.c4` | Os fluxos principais de hoje, passo a passo, cada um ligado ao seu teste de ponta a ponta (abaixo). |
-| `implantacao` | `implantacao.c4` | Onde roda cada contêiner de hoje: o PC da casa (prod nativa no Windows, dev no WSL do mesmo PC), o CI no GitHub Actions (Ubuntu e Windows) e o celular. Fonte: CLAUDE.md ("Where to work") e ADR 0005; rótulos genéricos, nenhum caminho real. As setas da vista são as da implantação (deploy, push); as dos contêineres ficam nas vistas deles. |
+| `implantacao` | `implantacao.c4` | Onde roda cada contêiner de hoje: o PC da casa (prod nativa no Windows, dev no WSL do mesmo PC), o CI no GitHub Actions (Ubuntu e Windows) e o celular. Fonte: docs/commands.md ("Setup"); rótulos genéricos, nenhum caminho real. As setas da vista são as da implantação (deploy, push); as dos contêineres ficam nas vistas deles. |
 
 ## Servido pela prod (df-8x0m.23.42)
 
@@ -141,7 +141,7 @@ Convenções:
   `alvo-componentes-<conteiner>` por contêiner que fica. Um só porque o alvo é um plano, lido e
   revisto de uma vez, e as suas setas cruzam os contêineres (o que sai de um entra noutro); cada
   arquivo do hoje é dono do código de um contêiner, o do alvo não é cobrado pelas regras 3, 4, 7
-  e 8. O alvo desenha só (a) o que tem marca, (b) o que a ADR 0006, um contrato de
+  e 8. O alvo desenha só (a) o que tem marca, (b) o que `docs/architecture-v2/README.md`, um contrato de
   `docs/architecture-v2/` ou um bead de decisão nomeia no alvo, e (c) o mínimo que liga (a) e (b).
   Sem caixa ou seta no alvo: segue como no hoje (vistas `hoje-componentes-*`). Os contêineres que
   saem inteiros ficam só no `alvo.c4`, sem componentes. Um componente que existe tem o id de hoje

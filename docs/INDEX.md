@@ -166,16 +166,16 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 ## Frozen ADRs
 
-docs/adr/ is frozen (df-883u): 0001-0003 are history; 0004-0006 hold rules in force until their content moves to the reference docs (df-cyjt).
+docs/adr/ is frozen (df-883u): all six are history; their rules in force moved to the reference docs (df-cyjt).
 
 | Doc | Status | Read when |
 | --- | --- | --- |
 | docs/adr/0001-adr-decision-layer-superpowers-execution-layer.md | History | Background only: how the ADR layer was adopted in 2026-06 |
 | docs/adr/0002-lean-solo-dev-environment.md | History | Background only: why graph tools, GSD, claude-mem and /sync were retired |
 | docs/adr/0003-graphify-local-structure.md | History | Background only: the local graphify structure report at SessionStart, superseded 2026-11-03 |
-| docs/adr/0004-automated-test-system.md | In force until df-cyjt | When designing or building automated tests (generators, mutation, branch map, test selection, data checks) |
-| docs/adr/0005-dev-on-linux-disk-windows-is-prod.md | In force until df-cyjt | Where to work (clone on ext4 vs the Windows prod folder), making a worktree with its venv, updating prod, migrating a session, the beads database flip |
-| docs/adr/0006-architecture-v2-four-pieces.md | In force until df-cyjt | When you need the target architecture: the four pieces (house server ninho, app database, lake, DataForge as orchestrator only), who owns each piece of data, which way dependencies point, the repository layout with walls |
+| docs/adr/0004-automated-test-system.md | History | Background only: why the test system is built as it is; the rules are in docs/testing.md |
+| docs/adr/0005-dev-on-linux-disk-windows-is-prod.md | History | Background only: why dev moved to the Linux disk and the migration; the rules are in CLAUDE.md (Where to work) and docs/commands.md |
+| docs/adr/0006-architecture-v2-four-pieces.md | History | Background only: why the four pieces; the rules are in docs/architecture-v2/README.md |
 
 ## History (main checkout only)
 

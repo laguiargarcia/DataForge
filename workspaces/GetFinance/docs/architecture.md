@@ -338,7 +338,7 @@ categories, rules and per-transaction corrections in `data/edicao.db` and asks D
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
 (history only; `docs/workbook.md` describes the old Power Pivot design).
 
-## Data checks (ADR 0004, DataForge df-ahua.3 and df-ahua.22)
+## Data checks (DataForge df-ahua.3 and df-ahua.22)
 
 Every run checks the data before the write it protects, with one function, `validate(df, table,
 rules, key)` in `functions.py`, and rule lists kept as data next to it (`RAW_*_RULES`,

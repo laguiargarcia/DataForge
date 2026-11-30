@@ -9,7 +9,7 @@ status: pronto
 
 # Execution contract: the engine's public interface
 
-One of the contracts of `docs/adr/0006-architecture-v2-four-pieces.md`. It is the target, not
+One of the contracts of the four pieces (`README.md`). It is the target, not
 today's code. Today: `dataforge run <workspace> <job>` runs a job with no server up, waits for it to
 end, prints text for a person and never prints the run id, exits 1 when the run fails or the
 workspace is unknown. `dataforge run --detach <workspace> <job>` records the run, starts it in a
@@ -83,9 +83,6 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   unfinished run in the history;
 - a task of the synthetic job sees its `params` as arguments and the `env_file` values in its
   environment.
-
-The wall rule of ADR 0006 (the product does not import `dataforge`) will be a quality-gate rule; it
-does not exist yet (df-8x0m.23.14).
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Tests in
 `tests/test_cli_execution_contract.py` unless said otherwise:
