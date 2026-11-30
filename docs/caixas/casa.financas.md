@@ -1,23 +1,51 @@
 ---
 topic: "Backend GetFinance"
-read_when: "Working on the C4 box casaHoje.financasHoje, casaAlvo.financasAlvo or the code it covers"
+read_when: "When changing the Finanças app backend process: how DataForge starts it, what it reads and writes, or its move to the ninho server"
 code:
   - workspaces/GetFinance/apps/financas/backend
-status: esboço
-gerado: sha256-395dd2a900c08e248eda699228459fea32cd31824e06b25fad6bfedf3e84a209
+status: pronto
 ---
 
 # Backend GetFinance
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The Finanças app's own process: a FastAPI app that DataForge starts on demand and proxies
+`/apps/<ws>/financas/api/...` to (`app.yaml:3`, [workspace-layout.md](../workspace-layout.md),
+"Writing a backend"). Its routes are the one component, [Rotas](casa.financas.rotasFinancas.md).
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.financasHoje` | conteiner | Python, FastAPI |
-| `casaAlvo.financasAlvo` | conteiner | Python, FastAPI |
+## What it does, and what not
 
-`casaHoje.financasHoje`: Processo do backend do app Finanças; importa internos do DataForge, que por sua vez o inicia e lhe repassa as chamadas: acoplamento nos dois sentidos, dor do ADR 0006
+- Edits `data/edicao.db` (categories, rules, corrections, explanations), with the validations of the
+  pipeline's `edicao.py` (`backend/main.py:1-12`, `:114-121`).
+- Takes the bank statement PDF, checks it with the pipeline's reader and stores it in `data/extratos`
+  (`backend/main.py:382-399`).
+- Asks DataForge's API for the jobs `reclassificar` and `extrato` (`backend/main.py:40-41`, `:249-263`).
+- It does not run the pipeline and does not write the lake: the curated is only read
+  (`backend/main.py:95-101`).
 
-`casaAlvo.financasAlvo`: O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.3)
+## Rules and invariants
 
-Code: `workspaces/GetFinance/apps/financas/backend`.
+- Answers only calls that came through DataForge: `AppTokenMiddleware`, fail-closed
+  (`backend/main.py:62`).
+- Lives only as long as the DataForge server that started it, and must not read stdin (df-xy7c).
+- Reads Delta only through `dataforge.delta_pool.read` (`backend/main.py:97`; df-5lk8, gate rule
+  DF003, df-vpo3).
+- Imports the pipeline's code from `scripts/report` by `sys.path`, no copy (`backend/main.py:34-38`).
+
+## How to run and test
+
+DataForge starts it at the first `/apps/<ws>/financas/api/` call; by hand it refuses everything
+(no token). Tests: `pytest workspaces/GetFinance/tests/test_backend_edicao.py
+workspaces/GetFinance/tests/test_backend_extratos.py` (fake data, CI job `tests-getfinance`).
+
+## Known traps
+
+- Coupled both ways with DataForge (it imports `dataforge.*`; DataForge starts and proxies it): the
+  pain in ADR 0006 that the target removes.
+- A second writer of `edicao.db` besides the ninho server ([edits.md](../architecture-v2/edits.md)).
+
+## Who it talks to
+
+See [Rotas](casa.financas.rotasFinancas.md#who-it-talks-to); every arrow leaves from there.
+
+Target: it leaves. What it does moves to the finance module of the ninho server (df-8x0m.23.19), and
+DataForge stops hosting apps (df-8x0m.23.3).

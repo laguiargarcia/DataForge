@@ -67,22 +67,22 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.financas.md (esboço) | Backend GetFinance | Working on the C4 box casaHoje.financasHoje, casaAlvo.financasAlvo or the code it covers |
-| docs/caixas/casa.financas.rotasFinancas.md (esboço) | Rotas do backend Finanças | Working on the C4 box casaHoje.financasHoje.rotasFinancasHoje or the code it covers |
+| docs/caixas/casa.financas.md | Backend GetFinance | When changing the Finanças app backend process: how DataForge starts it, what it reads and writes, or its move to the ninho server |
+| docs/caixas/casa.financas.rotasFinancas.md | Rotas do backend Finanças | When adding or changing a route of the Finanças backend (edits, apply, bank statement upload) |
 
 #### Front do app Finanças
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.frontFinancas.md (esboço) | Front do app Finanças | Working on the C4 box casaHoje.frontFinancasHoje, casaAlvo.frontFinancasAlvo or the code it covers |
-| docs/caixas/casa.frontFinancas.cascaFinancas.md (esboço) | Casca do app | Working on the C4 box casaHoje.frontFinancasHoje.cascaFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.clienteBackendFinancas.md (esboço) | Cliente do backend e edição | Working on the C4 box casaHoje.frontFinancasHoje.clienteBackendFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.conferenciaFinancas.md (esboço) | Conferência | Working on the C4 box casaHoje.frontFinancasHoje.conferenciaFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.extratosFinancas.md (esboço) | Extratos | Working on the C4 box casaHoje.frontFinancasHoje.extratosFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.resumoFinancas.md (esboço) | Resumo do mês | Working on the C4 box casaHoje.frontFinancasHoje.resumoFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.tabelasFinancas.md (esboço) | Leitura de tabelas | Working on the C4 box casaHoje.frontFinancasHoje.tabelasFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.telasFinancas.md (esboço) | Telas | Working on the C4 box casaHoje.frontFinancasHoje.telasFinancasHoje or the code it covers |
-| docs/caixas/casa.frontFinancas.transacoesFinancas.md (esboço) | Transações | Working on the C4 box casaHoje.frontFinancasHoje.transacoesFinancasHoje or the code it covers |
+| docs/caixas/casa.frontFinancas.md | Front do app Finanças | When changing the Finanças app's screens, its build, or how it reaches DataForge |
+| docs/caixas/casa.frontFinancas.cascaFinancas.md | Casca do app | When changing the Finanças app's tabs, its data loading or the reload after Apply |
+| docs/caixas/casa.frontFinancas.clienteBackendFinancas.md | Cliente do backend e edição | When changing how the Finanças front calls its backend, or the texts of a rule's effect and the pending strip |
+| docs/caixas/casa.frontFinancas.conferenciaFinancas.md | Conferência | When changing how the Conferência tab orders, groups or labels the balance check and the suspect entries |
+| docs/caixas/casa.frontFinancas.extratosFinancas.md | Extratos | When changing the bank statement PDF upload on the Finanças app or its texts |
+| docs/caixas/casa.frontFinancas.resumoFinancas.md | Resumo do mês | When changing the Resumo tab's numbers, the category list of a month or the money and month formats |
+| docs/caixas/casa.frontFinancas.tabelasFinancas.md | Leitura de tabelas | When changing how the Finanças front reads a curated table through DataForge's generic route |
+| docs/caixas/casa.frontFinancas.telasFinancas.md | Telas | When changing a React component of the Finanças app (cards, Conferência, Extratos, Categorias, Transações, the pending strip) |
+| docs/caixas/casa.frontFinancas.transacoesFinancas.md | Transações | When changing the Transações tab's search, filters or the state of a manual correction |
 
 #### Lago de dados
 

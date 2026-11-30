@@ -1,20 +1,39 @@
 ---
 topic: "Leitura de tabelas"
-read_when: "Working on the C4 box casaHoje.frontFinancasHoje.tabelasFinancasHoje or the code it covers"
+read_when: "When changing how the Finanças front reads a curated table through DataForge's generic route"
 code:
   - workspaces/GetFinance/apps/financas/src/api.ts
-status: esboço
-gerado: sha256-83aba6c4f807539a324d2c7672b7be0d087a81237dca4e8cddcd649488739f85
+status: pronto
 ---
 
 # Leitura de tabelas
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+`src/api.ts`: `lerTabela<T>(tabela)` reads one whole curated table by DataForge's generic route.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.frontFinancasHoje.tabelasFinancasHoje` | componente | TypeScript, fetch |
+## What it does, and what not
 
-`casaHoje.frontFinancasHoje.tabelasFinancasHoje`: lerTabela: lê uma tabela do curated pela rota genérica de tabelas do DataForge, com o workspace tirado da URL do app
+- The workspace comes from the page URL `/apps/<ws>/`; outside it (dev), from `VITE_WORKSPACE` or
+  `GetFinance` (`src/api.ts:3-10`).
+- 404 is `null` (table not built yet); another error or a truncated answer throws (`src/api.ts:12-18`).
+- It does not filter or page: it takes all rows.
 
-Code: `workspaces/GetFinance/apps/financas/src/api.ts`.
+## Rules and invariants
+
+- Never shows a partial table: `truncated` is an error (`src/api.ts:17`).
+
+## How to run and test
+
+`npm test` (`src/api.test.ts`). In prod the route must answer 200 for each table a screen reads
+(CLAUDE.md, df-p0pu).
+
+## Known traps
+
+- The route lives in DataForge, not in the app; the [published-tables](../architecture-v2/published-tables.md)
+  contract moves this reading to the server's domain routes.
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Casca, Telas (Conferência) → Leitura de tabelas | none; TS import |
+| Leitura de tabelas → API: `GET /api/workspaces/<ws>/tables/<tabela>` | [api](../subsystems/api.md), [published-tables.md](../architecture-v2/published-tables.md) |
