@@ -4,21 +4,49 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pip
 code:
   - workspaces/GetFinance/scripts/report/classificacao.py
   - workspaces/GetFinance/scripts/report/edicao.py
-status: esboço
-gerado: sha256-e05f2b9edd4cb863dd2a164ad8cbb3fa400fbacc0487cbe35bcc5b7dea72b3cc
+status: pronto
 ---
 
 # Regras de edição e classificação
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+Two flat modules in `scripts/report`, loaded by `sys.path`:
 
-| Element | Kind | Technology |
+- `classificacao.py`: pure functions that give each live transaction subcategory, category, Tipo and
+  side; no I/O (`scripts/report/classificacao.py:1-17`). `classificar` (`:122`), `efeito_da_regra`
+  (`:167`) for the edit screen's warning.
+- `edicao.py`: the edited tables in SQLite (categories, rules, corrections, explanations) and their
+  version (`scripts/report/edicao.py:1-8`, `:24-28`).
+
+## Rules and invariants
+
+- Precedence: the user's correction wins, then the structural `etl_tag`, then the longest matching
+  rule (case-insensitive contains, direction gate on the winner), then the side default, then the
+  dictionary (`classificacao.py:3-14`).
+- The ETL only reads, through `abrir_leitura`: a read-only URI connection; with no file yet, an empty
+  in-memory database, creating nothing (`edicao.py:78-91`; df-8x0m.23.13.3).
+- Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
+  write raises `Recusa` and changes nothing (`edicao.py:155`, `:174-189`).
+- A Tipo outside the lists is refused, else a rule would match no row (`edicao.py:208-209`; df-8uck).
+- `carga_inicial` fills only empty tables (`edicao.py:134-152`); it runs only in `finance_demo`.
+
+## How to test
+
+`pytest workspaces/GetFinance/tests/test_edicao.py test_classificacao.py
+test_classificacao_propriedades.py test_backend_edicao.py`; ninho's side: `tests/ninho/test_edicoes.py`.
+
+## Known traps
+
+- `edicao` imports `classificacao` by bare name, so a loader must put `scripts/report` on
+  `sys.path` and drop stale copies from `sys.modules` (`ninho/financas/regras.py:18-30`).
+
+## Who it talks to
+
+| From | Arrow | Contract |
 | --- | --- | --- |
-| `casaHoje.pipelineHoje.regrasHoje` | componente | Python, SQLite |
-| `casaAlvo.pipelineAlvo.regrasAlvo` | componente | Python, SQLite |
+| cleansed2curated, report, conferencias import them | `arquitetura/componentes-pipeline.c4:278,286,297` | none |
+| ninho's finance module loads `edicao` and writes corrections | `arquitetura/componentes-ninho.c4:121` | `docs/architecture-v2/edits.md` |
+| Finanças backend routes import them | `arquitetura/componentes-app-financas.c4:253` | `docs/architecture-v2/edits.md` |
 
-`casaHoje.pipelineHoje.regrasHoje`: edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o backend Finanças e o ninho também carregam por sys.path
+## Target
 
-`casaAlvo.pipelineAlvo.regrasAlvo`: edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o backend Finanças e o ninho também carregam por sys.path. Muda: viram um pacote importável do módulo finanças, que o pipeline e o servidor importam, sem sys.path (df-8x0m.23.14)
-
-Code: `workspaces/GetFinance/scripts/report/classificacao.py`, `workspaces/GetFinance/scripts/report/edicao.py`.
+An importable package of the finance module, imported without `sys.path` (df-8x0m.23.14).
