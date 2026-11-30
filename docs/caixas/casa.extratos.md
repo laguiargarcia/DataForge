@@ -1,17 +1,56 @@
 ---
 topic: "Extratos em PDF"
 read_when: "Working on the C4 box casaHoje.extratosHoje or the code it covers"
-code: []
-status: esboço
-gerado: sha256-ae1291576cfb2a81e0340ec06e361ba09c58a388b40a1e9003f5bc2b6d606ed7
+code:
+  - workspaces/GetFinance/connections/connections.yaml
+  - workspaces/GetFinance/apps/financas/backend/main.py
+  - workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py
+  - workspaces/GetFinance/scripts/backup/backup_dados.py
+status: pronto
 ---
 
 # Extratos em PDF
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The folder `data/extratos/` of the GetFinance workspace (connection `extratos`, type `pdf_dir`,
+`connections/connections.yaml:22`). It holds the bank's statement PDFs. The bank exports only PDF,
+and a PDF cannot be rebuilt (memory `getfinance-extrato-e-veredito-como-funciona`; df-z4fh.5).
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.extratosHoje` | banco | Pasta de arquivos (data/extratos) |
+## What it does, what it does not
 
-`casaHoje.extratosHoje`: PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela do app Finanças; não se refazem
+- Written only by the Finanças app's `POST /extratos` (df-7xk9.2, `apps/financas/backend/main.py:382`);
+  no pipeline script writes here (`connections/connections.yaml:20`).
+- Read by the task `extrato` into `curated.extrato`, `extrato_saldos`, `extrato_arquivos`
+  (`cleansed2curated_extrato.py:1`), and zipped by the backup (`backup_dados.py:53`).
+
+## Rules and invariants
+
+- An upload must read as a statement of the known layout and match exactly one BANK account, or
+  422 (`main.py:296`, `main.py:386`). A second PDF of the same account and period is refused
+  with 409 (`main.py:336`).
+- Writes are serialised by one lock; the file is named by its period (`main.py:47`, `main.py:348`).
+- Partial uploads older than a limit are deleted on the next upload, so the backup does not zip
+  them (`main.py:328`).
+- After saving, the app asks for the job `extrato`; if that fails the PDF stays and the answer is
+  502 (`main.py:369`).
+
+## How to run and test
+
+- Upload through the Finanças screen; then `dataforge run GetFinance extrato` reads the folder.
+- Tests: `workspaces/GetFinance/tests/test_backend_extratos.py`, `test_extrato.py`,
+  `test_veredito_extrato.py`.
+
+## Known traps
+
+- Real PDFs are read-only from here; never copy them into a test or the repo (CLAUDE.md, "No real
+  value leaves the machine"). Code that only reveals which bank the layout is, is allowed
+  (memory `getfinance-banco-pode-ser-identificado`, df-mdkf).
+- Matching Pluggy against the statement needs raw instants converted from UTC to local time
+  (memory `getfinance-extrato-e-veredito-como-funciona`).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Finanças routes → folder, write the PDF, reread for duplicates, clear temps (`arquitetura/componentes-app-financas.c4:280`) | none in v2; the route's responses are in `main.py:55` |
+| task `extrato` reads the PDFs (`arquitetura/componentes-pipeline.c4:360`) | `docs/architecture-v2/published-tables.md` for the curated tables it writes |
+| backup copies the PDFs (`arquitetura/componentes-pipeline.c4:400`) | see `casa.backup.md` |

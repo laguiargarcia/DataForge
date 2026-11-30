@@ -23,7 +23,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.backup.md (esboço) | Zips do backup | Working on the C4 box casaHoje.backupHoje or the code it covers |
+| docs/caixas/casa.backup.md | Zips do backup | Working on the C4 box casaHoje.backupHoje or the code it covers |
 
 #### ninho.db
 
@@ -61,7 +61,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.extratos.md (esboço) | Extratos em PDF | Working on the C4 box casaHoje.extratosHoje or the code it covers |
+| docs/caixas/casa.extratos.md | Extratos em PDF | Working on the C4 box casaHoje.extratosHoje or the code it covers |
 
 #### Backend GetFinance
 
@@ -144,9 +144,9 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/agendador.md (esboço) | Agendador do Windows | Working on the C4 box agendadorHoje, agendadorAlvo or the code it covers |
+| docs/caixas/agendador.md | Agendador do Windows | Working on the C4 box agendadorHoje, agendadorAlvo or the code it covers |
 | docs/architecture-v2/people-and-visibility.md | Dono da casa, Outra pessoa da casa | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
-| docs/caixas/outrasFontes.md (esboço) | Outras fontes | Working on the C4 box outrasFontesAlvo or the code it covers |
+| docs/caixas/outrasFontes.md | Outras fontes | Working on the C4 box outrasFontesAlvo or the code it covers |
 | docs/getfinance-pluggy-integration.md | Pluggy | When working on the GetFinance ETL or Pluggy integration; onboarding a new bank/account, debugging the GetFinance fetch, or when Pluggy item/account IDs change after a reconnect |
 
 ## Transversal docs

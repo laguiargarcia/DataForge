@@ -2,16 +2,31 @@
 topic: "Outras fontes"
 read_when: "Working on the C4 box outrasFontesAlvo or the code it covers"
 code: []
-status: esboço
-gerado: sha256-4987eeb4f59a17da5d905f278b541f97229f70984b62a2b01e1d818dba18e0de
+status: pronto
 ---
 
 # Outras fontes
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+**Target only, external, and not built.** A second data source for the pipeline, beside Pluggy
+(`arquitetura/alvo.c4:18`, tag `#novo`). No code exists. The decision bead df-8x0m.23.10 (open)
+defines it: raw becomes an archive that only grows, and a source is whatever delivers data in the
+form raw takes, entering by the same path as Pluggy. Its doc will be
+`docs/architecture-v2/raw-and-sources.md`, not written yet.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `outrasFontesAlvo` | sistemaExterno |  |
+## What it would do, what it does not
 
-`outrasFontesAlvo`: Segunda fonte de dados, que entra pelo mesmo lugar que o Pluggy
+- Deliver data the pipeline fetches into raw, like Pluggy's `fetch` task of `finance_daily`
+  (`arquitetura/alvo.c4:188`-`189`). The example in df-8x0m.23.10 is a statement imported by hand.
+- Today the bank statement PDFs do **not** come in this way: they go to their own folder and task
+  (`casa.extratos.md`).
+
+## Known traps
+
+- Today each `finance_daily` fetch replaces the raw partition of its UTC day (df-fs58), which the
+  append-only rule of df-8x0m.23.10 must end before a second source joins.
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4:189`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |
