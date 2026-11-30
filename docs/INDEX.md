@@ -29,7 +29,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.bancoNinho.md (esboço) | ninho.db | Working on the C4 box casaHoje.bancoNinhoHoje or the code it covers |
+| docs/caixas/casa.bancoNinho.md | ninho.db | When changing, backing up or inspecting the app database of ninho: people, sessions, the list and the wishlist |
 
 #### DataForge
 
@@ -95,11 +95,11 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/architecture-v2/server-modules.md | Servidor ninho, Servidor da casa (ninho) | Adding a module to ninho (list, calendar, a fourth one), moving the finance routes, deciding where a module's tables, routes or screen go, or asking whether list and calendar are built or adopted |
-| docs/caixas/casa.ninho.desejos.md (esboço) | Lista de desejos | Working on the C4 box casaHoje.ninhoHoje.desejosHoje, casaAlvo.servidorAlvo.desejosAlvo or the code it covers |
-| docs/caixas/casa.ninho.financasNinho.md (esboço) | Finanças | Working on the C4 box casaHoje.ninhoHoje.financasNinhoHoje, casaAlvo.servidorAlvo.financasNinhoAlvo or the code it covers |
-| docs/caixas/casa.ninho.lista.md (esboço) | Lista de compras | Working on the C4 box casaHoje.ninhoHoje.listaHoje, casaAlvo.servidorAlvo.listaAlvo or the code it covers |
+| docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
+| docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |
+| docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping list's routes (/api/lista) or the rules and table of its items |
 | docs/architecture-v2/people-and-visibility.md | CLI de pessoas | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
-| docs/caixas/casa.ninho.servidor.md (esboço) | Núcleo do servidor | Working on the C4 box casaHoje.ninhoHoje.servidorHoje, casaAlvo.servidorAlvo.nucleoAlvo or the code it covers |
+| docs/caixas/casa.ninho.servidor.md | Núcleo do servidor | When changing login, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served |
 
 #### Pipeline GetFinance
 
@@ -127,7 +127,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.servidor.agenda.md (esboço) | Agenda | Working on the C4 box casaAlvo.servidorAlvo.agendaAlvo or the code it covers |
+| docs/caixas/casa.servidor.agenda.md | Agenda | When building the agenda module of ninho (/api/agenda), which exists only in the target |
 
 #### Telas do ninho
 
