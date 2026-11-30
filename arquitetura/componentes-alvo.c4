@@ -4,7 +4,7 @@
 // alvo"); sem marca, roda em prod como está.
 //
 // O que entra (as razões estão nas notas do bead, lote A do revisor):
-// - Só (a) o que tem marca, (b) o que a ADR 0006, um contrato de docs/architecture-v2 ou um bead de
+// - Só (a) o que tem marca, (b) o que docs/architecture-v2/README.md, um contrato de docs/architecture-v2 ou um bead de
 //   decisão nomeia no alvo, e (c) o mínimo que liga (a) e (b). Sem caixa ou seta no alvo: segue como
 //   no hoje (vistas hoje-componentes-*). As regras 3, 4, 7 e 8 do checker não valem no alvo
 //   (README): um espelho inteiro do hoje ficaria solto do código e ficaria falso em silêncio.
@@ -21,7 +21,7 @@
 //   do app: as duas cópias do backup viram uma seta só.
 // - O que sai do DataForge vira componente #sai: a hospedagem de apps (com as rotas do build e do
 //   proxy, api/routers/apps.py), a rota genérica de tabelas (api/routers/tables.py) e as leituras
-//   Delta, que saem com os dois que as usam. O que a ADR 0006 só aponta como candidato (deploy, GUI,
+//   Delta, que saem com os dois que as usam. O que docs/architecture-v2/README.md só aponta como candidato (deploy, GUI,
 //   presença, segundo plano) fica #muda com df-8x0m.23.3, que decide.
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
 //   vista dá, depois das regras de tag, a cor (e o título, quando falta) da marca da seta daquele nível.

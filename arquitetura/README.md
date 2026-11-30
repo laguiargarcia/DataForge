@@ -1,6 +1,6 @@
 # Arquitetura (C4 em LikeC4)
 
-Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: a ADR 0006 e os contratos de
+Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: `docs/architecture-v2/README.md` (as quatro peças), os contratos de
 `docs/architecture-v2/`, o código citado e os beads. As vistas, por arquivo de modelo:
 
 | Vista | Arquivo | O que mostra |
@@ -141,7 +141,7 @@ Convenções:
   `alvo-componentes-<conteiner>` por contêiner que fica. Um só porque o alvo é um plano, lido e
   revisto de uma vez, e as suas setas cruzam os contêineres (o que sai de um entra noutro); cada
   arquivo do hoje é dono do código de um contêiner, o do alvo não é cobrado pelas regras 3, 4, 7
-  e 8. O alvo desenha só (a) o que tem marca, (b) o que a ADR 0006, um contrato de
+  e 8. O alvo desenha só (a) o que tem marca, (b) o que `docs/architecture-v2/README.md`, um contrato de
   `docs/architecture-v2/` ou um bead de decisão nomeia no alvo, e (c) o mínimo que liga (a) e (b).
   Sem caixa ou seta no alvo: segue como no hoje (vistas `hoje-componentes-*`). Os contêineres que
   saem inteiros ficam só no `alvo.c4`, sem componentes. Um componente que existe tem o id de hoje

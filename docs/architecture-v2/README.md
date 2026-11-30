@@ -19,11 +19,12 @@ contract does not name.
 | --- | --- | --- |
 | **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and login. Modules: finances, list, calendar, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
 | **App database** | Everything a person typed: people, list, calendar, the finance edits (`edits.md`). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
-| **Lake** | The pipeline's tables: raw in Parquet (in the target it only grows), cleansed and curated in Delta Lake, rebuilt from raw; the published tables are the curated ones the server reads (`published-tables.md`). Raw stays Parquet in the target too (Lucas, 2026-11-30, df-sgo8). | Take a write from the server. |
+| **Lake** | The pipeline's tables: raw in Parquet, today and in the target (Lucas, 2026-11-30, df-sgo8), which in the target only grows; cleansed and curated in Delta Lake, rebuilt from raw; the published tables are the curated ones the server reads (`published-tables.md`). | Take a write from the server. |
 | **DataForge** (`dataforge/`) | A generic orchestrator and nothing else: engine, scheduler, run history, CLI, an admin screen. It runs and ends. | Serve product data, host an app, know a user. |
 
-GetFinance is ninho's finance module: the pipeline (jobs DataForge runs, today
-`workspaces/GetFinance`), the business rules package and the routes of its screens (`ninho/financas`).
+GetFinance is ninho's finance module, in three parts: the pipeline (jobs DataForge runs), a
+package with the business rules and the routes of its screens. In the target all three live in
+`ninho/financas`; today the pipeline is still `workspaces/GetFinance`.
 
 - **Who writes what.** The app database: the server only; the pipeline reads the finance edits as
   input. The lake: the pipeline only; the server reads the published tables. Run history and
@@ -31,14 +32,22 @@ GetFinance is ninho's finance module: the pipeline (jobs DataForge runs, today
 - **Dependencies.** The product uses the engine only through its public interface, the CLI
   (`engine-interface.md`); the engine never imports the product and has no rule, route or job for
   one product only. "Apply" after an edit stays a job asked of the engine (`reclassificar`).
-- **One public repository, with walls:** engine and product in separate folders; the import-linter
-  contracts in `pyproject.toml` (run by the quality gate) keep `dataforge` and `ninho` from
-  importing each other and the ninho modules from importing one another; the product could move to
-  its own repository later. Data, local config and keys stay out of the repository.
+- **Without a network** the phone keeps working: it holds a local copy of what it shows and a
+  queue of the changes made meanwhile, sent when the network is back. The server stays the only
+  writer of the app database (df-8x0m.23.8).
+- **One public repository, with walls** (the target; df-8x0m.23.14 builds it). A wall is four
+  parts: (1) engine and product in separate folders, each with its own package and version;
+  (2) a quality-gate rule that the product uses only the engine's public interface; (3) CI runs
+  only the jobs of the part that changed; (4) the engine never imports the product. Today only the
+  import-linter contracts in `pyproject.toml` exist (run by the quality gate): `dataforge` and
+  `ninho` do not import each other, and the ninho modules do not import one another; there is one
+  package (`dataforge` in `[project]`), and the GetFinance app backend in `workspaces/` still
+  imports `dataforge`. With the walls, the product could move to its own repository later. Data,
+  local config and keys stay out of the repository.
 - **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
   on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
-  and calendar live in the same app as finances; she sees what is shared plus what is hers
+  and calendar live in the same app as finances; each person sees what is shared plus what is their own
   (`people-and-visibility.md`).
 
 ## How to read them

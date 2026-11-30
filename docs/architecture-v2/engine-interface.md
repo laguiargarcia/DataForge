@@ -78,9 +78,6 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
 - a task of the synthetic job sees its `params` as arguments and the `env_file` values in its
   environment.
 
-The wall (the product does not import `dataforge`, nor the engine `ninho`) is an import-linter
-contract in `pyproject.toml`, run by the quality gate.
-
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Tests in
 `tests/test_cli_execution_contract.py` unless said otherwise:
 

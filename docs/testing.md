@@ -58,12 +58,14 @@ whether something passed.
   pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
 - **Every bug is generalized** into the most general protection that fits (the bead rule in
   `CLAUDE.md`); generated data for one-table transforms (Hypothesis, `polars.testing.parametric`),
-  a synthetic dataset for multi-table flows.
+  a synthetic dataset for multi-table flows. A test never imports the production function as its
+  own oracle (it would validate itself): use properties and hand-calculated cases.
 - **Suspicions are beads** labelled `suspeita` (ranked and triaged by reading the code, never raw
   tool output); they never block a change, and an accepted one becomes a normal bug or task.
 - **No repetition.** Only high-risk rules (values, signs, accumulation) leave flat scripts for
   functions; reuse or extend a function of the same shape, make caller differences data
-  parameters, not flags; one parametrized property suite, not a copy per caller.
+  parameters, not flags; a function that needs per-caller branches holds separate rules, so split
+  it; one parametrized property suite, not a copy per caller.
 - **Pyright stays out** (df-ahua.9, 2026-11-13: 121 findings, 2 real, the rest SQLAlchemy `Column()`
   and PySide6 noise). Measure again when the models move to `Mapped[]` (df-ahua.9.3).
 
