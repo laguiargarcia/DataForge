@@ -3,7 +3,9 @@ topic: GetFinance ↔ Pluggy API Integration
 read_when: When working on the GetFinance ETL or Pluggy integration; onboarding a new bank/account, debugging the GetFinance fetch, or when Pluggy item/account IDs change after a reconnect
 last_synced_at: "2026-06-04"
 related_issues: [df-6j6, df-1f1]
-code: []
+code:
+  - workspaces/GetFinance/config/institutions.yaml
+  - workspaces/GetFinance/scripts/functions/functions.py
 status: pronto
 ---
 

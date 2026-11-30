@@ -3,6 +3,7 @@ topic: "Zips do backup"
 read_when: "Working on the C4 box casaHoje.backupHoje or the code it covers"
 code: []
 status: esboço
+gerado: sha256-c1101f4f5495ca7c55ba2d60015fb112dd8715b83cc42e34f472cd64fc497baf
 ---
 
 # Zips do backup

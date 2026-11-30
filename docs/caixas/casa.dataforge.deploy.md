@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.dataforgeHoje.deployHoje, casaAlvo.da
 code:
   - dataforge/deploy
 status: esboço
+gerado: sha256-6e0329ea2c76baa0d7bc8895eec85d3a6e900696693904bbc4bd51923550e791
 ---
 
 # Deploy

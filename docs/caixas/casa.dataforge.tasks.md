@@ -5,6 +5,7 @@ code:
   - dataforge/__init__.py
   - dataforge/tasks
 status: esboço
+gerado: sha256-e4d1e156615d04101affc53e2f67c0396269997c7506760a1c6637a37f3d65b8
 ---
 
 # Tipos de task

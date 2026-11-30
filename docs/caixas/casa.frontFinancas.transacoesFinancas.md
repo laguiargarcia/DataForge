@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.transacoesFinancasH
 code:
   - workspaces/GetFinance/apps/financas/src/transacoes.ts
 status: esboço
+gerado: sha256-76f8928552c7d73cbb17e5e9a2beb54cacfc58e6e9bfd03f0cba0ff4be3927df
 ---
 
 # Transações

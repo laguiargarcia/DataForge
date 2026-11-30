@@ -3,6 +3,7 @@ topic: "Tela da agenda"
 read_when: "Working on the C4 box casaAlvo.appCelularAlvo.agendaTelasAlvo or the code it covers"
 code: []
 status: esboço
+gerado: sha256-aa9a47319b4e54f4c731f93bcb5787148d946fb395bf6e846830bda90050e4c0
 ---
 
 # Tela da agenda

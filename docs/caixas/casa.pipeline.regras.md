@@ -5,6 +5,7 @@ code:
   - workspaces/GetFinance/scripts/report/classificacao.py
   - workspaces/GetFinance/scripts/report/edicao.py
 status: esboço
+gerado: sha256-e05f2b9edd4cb863dd2a164ad8cbb3fa400fbacc0487cbe35bcc5b7dea72b3cc
 ---
 
 # Regras de edição e classificação

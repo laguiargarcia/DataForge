@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo
 code:
   - dataforge/delta_pool.py
 status: esboço
+gerado: sha256-062244ec63eed790a4f87a8451819a40f7220e7bf9459541f777be7aa47b1667
 ---
 
 # Leituras Delta

@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.validationHoje or the co
 code:
   - workspaces/GetFinance/scripts/validation
 status: esboço
+gerado: sha256-83fd3b161754509db8f641cf705ff6ed0a4d6310d3932d2051117917709260d8
 ---
 
 # validation

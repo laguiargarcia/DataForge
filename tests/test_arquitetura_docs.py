@@ -332,6 +332,7 @@ def test_esbocar_links_and_sketches_and_is_idempotent(repo):
     assert "      #muda\n      link ../docs/caixas/casa.motor.md 'doc'\n      description 'Roda'" in c4
     sketch = repo / "docs" / "caixas" / "casa.motor.md"
     fm = docs.ler_front_matter(sketch)
+    assert fm.pop("gerado").startswith("sha256-")
     assert fm == {"topic": "Motor / Motor novo",
                   "read_when": "Working on the C4 box casaHoje.motorHoje, casaAlvo.motorAlvo or the code it covers",
                   "code": ["pkg/engine.py"], "status": "esboço"}
@@ -360,6 +361,49 @@ def test_esbocar_sketches_pass_conferir(repo):
         if not element["links"]:
             element["links"] = [{"url": "../" + docs._padrao(element["id"]), "title": "doc"}]
     assert docs.conferir(m, repo) == []
+
+
+def test_esbocar_links_the_doc_of_the_twin(repo):
+    (repo / "arquitetura").mkdir()
+    (repo / "arquitetura" / "x.c4").write_text(C4, encoding="utf-8")
+    m = _model(_element("casaHoje.motorHoje", codigo=["pkg/engine.py"], url="../docs/engine.md"),
+               _element("casaHoje", kind="sistema", title="Casa"))
+    m["elements"][0]["id"] = "casaAlvo.motorAlvo"  # the target's box links the doc; today's has none
+    m["elements"].append(_element("casaHoje.motorHoje", codigo=["pkg/engine.py"]))
+    messages = docs.esbocar(m, repo, repo / "arquitetura")
+    assert "casaHoje.motorHoje: linked docs/engine.md in x.c4" in messages
+    assert not (repo / "docs" / "caixas" / "casa.motor.md").exists()
+    assert "link ../docs/engine.md 'doc'" in (repo / "arquitetura" / "x.c4").read_text(encoding="utf-8")
+
+
+def _sketched(repo):
+    m = _model(_element("casaHoje.motorHoje", codigo=["pkg/engine.py"], url="../docs/caixas/casa.motor.md",
+                        title="Motor", description="Roda"))
+    docs.esbocar(m, repo, repo)
+    return m, repo / "docs" / "caixas" / "casa.motor.md"
+
+
+def test_esbocar_rewrites_an_untouched_sketch_when_the_model_changes(repo):
+    m, sketch = _sketched(repo)
+    m["elements"][0]["description"] = "Roda os jobs"
+    assert docs.esbocar(m, repo, repo) == [
+        "docs/caixas/casa.motor.md: sketch rewritten from the model for casaHoje.motorHoje"]
+    text = sketch.read_text(encoding="utf-8")
+    assert "`casaHoje.motorHoje`: Roda os jobs" in text
+    assert docs._intocado(text)
+    assert docs.esbocar(m, repo, repo) == []
+
+
+@pytest.mark.parametrize("edit", [lambda t: t.replace("Roda", "Roda à mão"),
+                                  lambda t: t + "\nNota escrita à mão.\n",
+                                  lambda t: t.replace("status: esboço", "status: pronto")])
+def test_esbocar_never_rewrites_a_sketch_edited_by_hand(repo, edit):
+    m, sketch = _sketched(repo)
+    sketch.write_text(edit(sketch.read_text(encoding="utf-8")), encoding="utf-8")
+    edited = sketch.read_bytes()
+    m["elements"][0]["description"] = "Roda os jobs"
+    assert docs.esbocar(m, repo, repo) == []
+    assert sketch.read_bytes() == edited
 
 
 def test_esbocar_keeps_an_existing_doc(repo):

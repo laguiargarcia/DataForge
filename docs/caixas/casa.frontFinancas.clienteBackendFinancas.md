@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.clienteBackendFinan
 code:
   - workspaces/GetFinance/apps/financas/src/edicao.ts
 status: esboço
+gerado: sha256-66eaabcebc83d2450b47dc073ed3d9d98c6cbdd09e5254eb15f89f1a6d1342c2
 ---
 
 # Cliente do backend e edição

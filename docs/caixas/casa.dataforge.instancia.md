@@ -5,6 +5,7 @@ code:
   - dataforge/instance.py
   - dataforge/presence.py
 status: esboço
+gerado: sha256-29053bb57378e962abe0101dd71e9faf0148e65637ffa0875a529bbb4312e648
 ---
 
 # Instância e presença

@@ -7,6 +7,7 @@ code:
   - workspaces/GetFinance/jobs
   - workspaces/GetFinance/workspace.yaml
 status: esboço
+gerado: sha256-ffc25ecdb7314006e90b78335e69d3e3de53ce7537be4f60b8e2952410960341
 ---
 
 # Arquivos do workspace: workspace.yaml, jobs, conexões e config

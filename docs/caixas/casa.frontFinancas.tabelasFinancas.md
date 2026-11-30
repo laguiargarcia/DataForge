@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.tabelasFinancasHoje
 code:
   - workspaces/GetFinance/apps/financas/src/api.ts
 status: esboço
+gerado: sha256-83aba6c4f807539a324d2c7672b7be0d087a81237dca4e8cddcd649488739f85
 ---
 
 # Leitura de tabelas
