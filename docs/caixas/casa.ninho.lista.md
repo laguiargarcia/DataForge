@@ -8,8 +8,8 @@ status: pronto
 
 # Lista de compras
 
-One shopping list shared by everyone in the house (df-8x0m.23.20). It is the smallest module and the
-mould the others copy (`docs/architecture-v2/server-modules.md`).
+One shopping list shared by everyone in the house (df-8x0m.23.20). It follows the module contract
+(`docs/architecture-v2/server-modules.md:14-17`); the agenda will take the same mould.
 
 ## What it does, what it does not
 
@@ -36,7 +36,7 @@ mould the others copy (`docs/architecture-v2/server-modules.md`).
 Routes and run commands: `docs/commands.md`, "The shopping list".
 
 ```bash
-pytest tests/ninho/test_lista.py   # ~2 s, fake people from tests/ninho/conftest.py
+pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 ```
 
 ## Known traps

@@ -28,6 +28,10 @@ mounted by the server behind the login and a new module `agenda` (which has to j
 
 Nothing to run yet.
 
+## Known traps
+
+None yet: no code.
+
 ## Who it will talk to
 
 | Arrow (`arquitetura/componentes-alvo.c4`) | Contract |

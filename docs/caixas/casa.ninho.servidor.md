@@ -28,7 +28,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 
 ## Rules and invariants
 
-- Every `/api/` route but `entrar` answers 401 without a live session, with no `WWW-Authenticate`
+- Every `/api/` route but `entrar` and `sair` answers 401 without a live session, with no `WWW-Authenticate`
   header (`dependencias.py:5-8`, `82-94`); a module route answers 403 to a person without
   that module (`dependencias.py:100-110`). The modules are `financas`, `lista`, `desejos`
   (`ninho/servidor/pessoas.py:19`).
@@ -40,7 +40,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 - Passwords are scrypt hashes with their parameters in the string; an unknown name costs one
   scrypt like a wrong password (`pessoas.py:1-9`, `244-248`). A new password ends every session
   (`pessoas.py:188-198`).
-- Without `NINHO_BANCO`, or with its folder missing, every route answers 503; the server never
+- Without `NINHO_BANCO`, or with its folder missing, every `/api/` route answers 503 (the screen still opens, `tests/ninho/test_telas.py:33`); the server never
   creates the folder (`ninho/servidor/banco.py:1-8`, `20-26`). `NINHO_WORKSPACE` must hold a
   `workspace.yaml`, or the finance routes answer 503 (`app.py:72-79`).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a login (`app.py:46-47`).
@@ -64,8 +64,6 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
   and start it again after (`docs/commands.md`, "Updating prod"; df-5dy3).
 - The screen route `/{caminho:path}` is declared last; a route added after it is never reached
   (`app.py:199-203`).
-- Sonar flags `workspace.name` (from `NINHO_WORKSPACE`) as command injection (S6350); it does not
-  come from the request, so it is marked a false positive (PR #199).
 - The 200 of a data route needs a real session, so its prod check is done on the owner's phone
   (`docs/commands.md:120`).
 
@@ -75,7 +73,8 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 | --- | --- |
 | Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas`, `/api/financas` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md): mounts or serves their routes | `docs/architecture-v2/server-modules.md` |
-| Lista, Desejos, CLI de pessoas → here: person, people, connection | `docs/architecture-v2/server-modules.md` |
+| Lista, Desejos → here: person, people of the house, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
+| CLI de pessoas → here: the rules of `pessoas` and the opening of `banco` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → [ninho.db](casa.bancoNinho.md): `pessoas`, `sessoes` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → workspace files: checks `workspace.yaml` | none written; `app.py:72-79` |
 | Here → screen build `ninho/telas/dist` | none; `app.py:199-213` |
@@ -83,5 +82,5 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 ## In the target
 
 Same box as `casaAlvo.servidorAlvo.nucleoAlvo`. Planned: the `/api/financas` routes move to a router
-of the finance module (df-8x0m.23.19), the agenda router comes in (df-8x0m.23.21), and
+of the finance module (`docs/architecture-v2/server-modules.md:12-13`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
 `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14).

@@ -60,8 +60,9 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
   elsewhere breaks the apply until the engine has a folder registry (df-7cyk).
 - `NINHO_DATAFORGE` overrides which `dataforge` runs; else the one next to this Python
   (`aplicar.py:29-36`).
-- Sonar S6350 flags `workspace.name` passed to the command; it comes from `NINHO_WORKSPACE`, not the
-  request, and is marked a false positive.
+- Sonar S6350 flags the `subprocess.run` of `_chamar` (`aplicar.py:45`) as command injection;
+  `workspace.name` comes from `NINHO_WORKSPACE`, not the request, so it is marked a false positive
+  (PR #199).
 - `ninho/banco.py` opens the finance edits file, not the app database; that is
   `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).
 

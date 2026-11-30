@@ -18,7 +18,7 @@ rebuilt.
 | --- | --- |
 | `pessoas`, `sessoes` | [núcleo](casa.ninho.servidor.md) (`ninho/servidor/pessoas.py:36-43`, `sessoes.py:19-26`) |
 | `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py:9-17`) |
-| `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py:26-48`) |
+| `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py:26-46`) |
 
 - Not the finance edits: those stay in the workspace's `data/edicao.db` until the workspace moves
   to `ninho/financas` (df-8x0m.23.14; `docs/architecture-v2/edits.md`).
@@ -37,8 +37,8 @@ rebuilt.
 ## Run and test
 
 Set `NINHO_BANCO=<a folder that exists>/ninho.db` (`docs/commands.md`, "ninho house server").
-Tests open a scratch file per test (`tests/ninho/conftest.py`); every `tests/ninho/test_*.py` but
-`test_leitura.py` uses it.
+The `banco` fixture of `tests/ninho/conftest.py:87-95` gives each test its own file with the fake
+people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.py:24-32`) and `test_esqueleto.py` one in the skeleton's folder (`tests/ninho/test_esqueleto.py:7`).
 
 ## Known traps
 
@@ -46,8 +46,8 @@ Tests open a scratch file per test (`tests/ninho/conftest.py`); every `tests/nin
   Read it there only read-only, or not at all: it cannot be rebuilt.
 - The weekly job `backup` copies it with SQLite's backup API, found as `../../ninho-dados/ninho.db`
   from the workspace (`workspaces/GetFinance/jobs/backup/job.yaml:6-14`,
-  `workspaces/GetFinance/scripts/backup/backup_dados.py:33-46`); a missing file is skipped silently,
-  not an error (`backup_dados.py:34`, `43`). No copy off this disk yet (df-8x0m.23.9).
+  `workspaces/GetFinance/scripts/backup/backup_dados.py:33-46`); a missing file is left out of the zip,
+  not an error, and the output line says `sem ninho.db` (`backup_dados.py:6`, `34`, `43`, `74-75`). No copy off this disk yet (df-8x0m.23.9).
 
 ## Who it talks to
 
