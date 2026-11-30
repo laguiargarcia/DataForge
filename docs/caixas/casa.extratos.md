@@ -15,7 +15,7 @@ The folder `data/extratos/` of the GetFinance workspace (connection `extratos`, 
 `connections/connections.yaml:22`). It holds the bank's statement PDFs. The bank exports only PDF,
 and a PDF cannot be rebuilt (`connections/connections.yaml:21`, "No rebuild"; df-z4fh.5).
 
-## What it does, what it does not
+## What it does, and what not
 
 - Written by the owner by hand, or by the Finanças app's `POST /extratos` (df-7xk9.2,
   `apps/financas/backend/main.py:382`); no pipeline script writes here

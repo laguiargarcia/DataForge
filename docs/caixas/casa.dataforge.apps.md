@@ -66,4 +66,4 @@ pytest tests/test_apps.py tests/test_apps_proxy.py tests/test_apps_static.py \
 | CLI, API, GUI, segundo plano → Apps | none; Python import |
 | Apps → instância (presence), definição (yamlio), compat | [compat](../subsystems/compat.md) |
 
-Target: the box leaves; DataForge hosts no app (ADR 0006, `docs/adr/`).
+Target: the box leaves; DataForge hosts no app (decided in ADR 0006; `docs/architecture-v2/README.md`).

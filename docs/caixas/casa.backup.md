@@ -12,7 +12,7 @@ status: pronto
 A folder of zip files, outside any repository, written only by the `backup` job of GetFinance
 (df-sgyf). It holds what cannot be rebuilt. It exists only in prod; there is no code in it.
 
-## What it does, what it does not
+## What it does, and what not
 
 - Each run writes one `getfinance-<UTC instant>.zip` with `data/raw`, a consistent copy of
   `edicao.db` and `ninho.db`, and `extratos/` (`backup_dados.py:38`, `:44`, `:59`). Cleansed and

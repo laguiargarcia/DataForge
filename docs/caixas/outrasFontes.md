@@ -20,6 +20,16 @@ form raw takes, entering by the same path as Pluggy. Its doc will be
 - Today the bank statement PDFs do **not** come in this way: they go to their own folder and task
   (`casa.extratos.md`).
 
+## Rules and invariants
+
+Proposed in the decision bead df-8x0m.23.10, not yet approved by Lucas: raw is an archive that only
+grows (nothing fetched is lost); a source is whatever delivers data in the form raw takes; a second
+source enters by the same path as Pluggy.
+
+## How to run and test
+
+Nothing to run: no code exists (df-8x0m.23.10).
+
 ## Known traps
 
 - Today each `finance_daily` fetch replaces the raw partition of its UTC day (df-fs58), which the

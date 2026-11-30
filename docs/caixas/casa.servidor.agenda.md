@@ -24,7 +24,7 @@ mounted by the server behind the login and a new module `agenda` (which has to j
 `MODULOS`, `ninho/servidor/pessoas.py:19`); its own tables; its screen under
 `ninho/telas/src/agenda/`, following `ninho/identidade/README.md` (df-mugj).
 
-## Run and test
+## How to run and test
 
 Nothing to run yet.
 

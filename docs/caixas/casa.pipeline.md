@@ -14,7 +14,7 @@ run. DataForge launches each task as its own Python process (`docs/subsystems/en
 pipeline owns no server and no scheduler. What the data is and how its tests work: the workspace's
 `README.md`.
 
-## What it does and what it does not
+## What it does, and what not
 
 - Writes the lake (raw, cleansed, curated, paths in `connections/connections.yaml:1-10`); it is
   the only writer of it (the target box says so, `arquitetura/alvo.c4`).
@@ -42,7 +42,7 @@ Paths starting with `scripts/` or `apps/` are relative to `workspaces/GetFinance
   (`docs/scripts-conventions.md`).
 - Data checks run before the write they protect: an `impossible` finding stops the task and
   yesterday's data stays; a `suspicious` one is recorded and the write goes on
-  (`scripts/functions/functions.py:339-340`; ADR 0004, df-ahua.3).
+  (`scripts/functions/functions.py:339-340`; decided in ADR 0004, df-ahua.3).
 - The rule modules in `scripts/report` are loaded by `sys.path`, by the tasks
   (`scripts/raw2cleansed/raw2cleansed.py:13`), the Finanças backend
   (`apps/financas/backend/main.py:35`) and ninho (`ninho/financas/regras.py:23`).

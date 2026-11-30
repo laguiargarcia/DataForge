@@ -33,7 +33,7 @@ It does not hold business rules of classification or edits: those are [regras](c
 - Findings quote only ids and dates, never amounts, names or `account_uuid` (`:520-522`).
 - Paths resolve from the workspace root, whatever the script depth (`:188-199`).
 
-## How to test
+## How to run and test
 
 `pytest workspaces/GetFinance/tests/test_validation.py test_pluggy_client.py test_functions_delta.py
 test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspace's `tests/`).
@@ -48,5 +48,7 @@ test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspa
 ## Who it talks to
 
 Every task script loads it (`arquitetura/componentes-pipeline.c4:216-255`); it reads
-`connections.yaml` ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), `functions.py:203`, constant at `:36`) and calls the
-Pluggy API (landing). No contract: all inside the pipeline.
+`connections.yaml` ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), `functions.py:203`, constant at `:36`) and holds the
+Pluggy client that the landing task runs once it loaded this file by `exec`: the model draws that
+call as landing → Pluggy (`arquitetura/componentes-pipeline.c4:330`), not from here. No contract:
+all inside the pipeline.

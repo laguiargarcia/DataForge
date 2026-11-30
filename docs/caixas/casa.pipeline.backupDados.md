@@ -11,7 +11,7 @@ status: pronto
 `scripts/backup/backup_dados.py`, the one task of the `backup` job (df-sgyf): a dated zip of what
 cannot be rebuilt.
 
-## What it does and what it does not
+## What it does, and what not
 
 - Zips `data/raw`, a copy of `data/edicao.db`, `data/extratos` (the PDFs, df-z4fh.5) and, when the
   file exists, ninho's `ninho.db` (df-8x0m.23.20.11) (`scripts/backup/backup_dados.py:41-60`).

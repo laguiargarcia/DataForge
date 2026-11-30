@@ -12,7 +12,7 @@ status: pronto
 The FastAPI app of the house (`uvicorn ninho.servidor.app:app`). It owns login and the people; each
 module brings its own routes and tables (`docs/architecture-v2/server-modules.md`).
 
-## What it does, what it does not
+## What it does, and what not
 
 - Opens and ends sessions (`POST /api/entrar`, `POST /api/sair`; `ninho/servidor/app.py:177-196`)
   and answers who is in (`/api/eu`) and the people of the house (`/api/pessoas`; `app.py:159-169`).
@@ -48,7 +48,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 
 The full session contract: `docs/architecture-v2/people-and-visibility.md`, "The session".
 
-## Run and test
+## How to run and test
 
 How to run it locally and what each route answers: `docs/commands.md`, "ninho house server".
 Tests (fake people `ana` and `beto`, `tests/ninho/conftest.py`):
@@ -80,8 +80,9 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 | Here → workspace files: checks `workspace.yaml` | none written; `app.py:72-79` |
 | Here → screen build `ninho/telas/dist` | none; `app.py:199-213` |
 
-## In the target
+## Target
 
 Same box as `casaAlvo.servidorAlvo.nucleoAlvo`. Planned: the `/api/financas` routes move to a router
-of the finance module (`docs/architecture-v2/server-modules.md:12-13`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
+of the finance module, as the list and the wishes already have (today they sit in `app.py`:
+`docs/architecture-v2/server-modules.md:12-16`; the target: `arquitetura/componentes-alvo.c4:220`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
 `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14).

@@ -25,7 +25,7 @@ module's docstring states its rule in full; read it before changing one.
 | `extrato.py` | reads the text of the bank's PDF statement into transactions and daily balances (df-z4fh.5) | `:1-31`; `LayoutDesconhecido` `:65` |
 | `veredito_extrato.py` | pairs every transaction with a statement line, then gives each suspect a verdict (df-z4fh.3) | `:1-33`; `TOLERANCIA_DIAS`, `FUSO` `:41-42` |
 
-## What it does and does not do
+## What it does, and what not
 
 - Measures and marks only: nothing here changes a transaction (`conferencia_saldo.py:27`,
   `lancamentos_suspeitos.py` header). The one exception in effect is `copias_pela_fatura`, whose
@@ -36,7 +36,23 @@ module's docstring states its rule in full; read it before changing one.
 - Classification rules are not here: `conferencia_saldo` and `lancamentos_suspeitos` import
   `eh_aplicacao_automatica` from [regras](casa.pipeline.regras.md) (`conferencia_saldo.py:31`).
 
-## Run and test
+## Rules and invariants
+
+- **Balance** (`conferencia_saldo.py:1-27`): between two snapshots of a BANK account, the balance
+  change must equal the sum of its transactions in `(de, ate]`, auto-investment moves left out. An
+  interval closes within `TOLERANCIA` 1.00 (`:37`, measured on the real data), alone or paired with
+  one neighbour; the newest one that does not close is `em_aberto`; an owner's explanation holds only
+  while the difference is the marked one.
+- **Card** (`conferencia_fatura.py:1-31`): each closed bill's total = previous unpaid balance + its
+  transactions, and = the bill payments within `JANELA_PAGAMENTO_DIAS` 10 of its due date; tolerance
+  0.01 (`:39`, `:48`). The payment's `billId` is not used: its meaning changed in 03/2026.
+- **Statement verdict** (`veredito_extrato.py:1-33`): every transaction, not only the suspects, is
+  paired one-to-one with a statement line of the same account and amount, at most `TOLERANCIA_DIAS` 4
+  days apart, closest first; a suspect is `FORA_DO_EXTRATO` only when every day its pair could sit is
+  inside one covered period.
+- All are pure functions with no I/O, and the raw `diferenca` always stays on the row.
+
+## How to run and test
 
 - No task of its own. Tests (pure, fake frames): `tests/test_conferencia_saldo.py`,
   `tests/test_conferencia_fatura.py`, `tests/test_lancamentos_suspeitos.py`, `tests/test_extrato.py`,

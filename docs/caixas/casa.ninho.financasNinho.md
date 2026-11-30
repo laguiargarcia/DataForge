@@ -13,7 +13,7 @@ The finance module of ninho: reads the tables the GetFinance pipeline publishes,
 corrections of one transaction's category, and asks the engine to apply them. Its routes still live
 in `ninho/servidor/app.py:82-152` ([núcleo](casa.ninho.servidor.md)); this box is the work behind them.
 
-## What it does, what it does not
+## What it does, and what not
 
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py:14-36`).
@@ -41,7 +41,7 @@ in `ninho/servidor/app.py:82-152` ([núcleo](casa.ninho.servidor.md)); this box 
   not the screen, since it may carry paths (`aplicar.py:21-22`, `app.py:128-131`).
 - A missing published table is 503, not an empty month (`leitura.py:26-27`, `app.py:88-89`).
 
-## Run and test
+## How to run and test
 
 Run and route shapes: `docs/commands.md`, "ninho house server".
 
@@ -77,7 +77,7 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py:18-23` |
 
-## In the target
+## Target
 
 Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: does what the PC app does
 (df-8x0m.23.19) and becomes the only writer of the edits; reads published tables through domain

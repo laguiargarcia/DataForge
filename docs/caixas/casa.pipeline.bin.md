@@ -10,7 +10,7 @@ status: pronto
 
 `bin/run.sh` and `bin/run.ps1`: leftovers of the old GetFinance repository. Nobody runs them.
 
-## What it does and what it does not
+## What it does, and what not
 
 Each goes up to a project root, activates `.venv` and runs `dataforge jobs run finance_daily
 --workspace GetFinance` (`workspaces/GetFinance/bin/run.sh:4-8`, `bin/run.ps1:1-6`). Prod has no

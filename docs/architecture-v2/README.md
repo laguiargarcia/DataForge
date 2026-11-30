@@ -19,7 +19,7 @@ contract does not name.
 | --- | --- | --- |
 | **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and login. Modules: finances, list, calendar, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
 | **App database** | Everything a person typed: people, list, calendar, the finance edits (`edits.md`). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
-| **Lake** | The pipeline's tables: raw in Parquet, today and in the target (Lucas, 2026-11-30, df-sgo8), which in the target only grows; cleansed and curated in Delta Lake, rebuilt from raw; the published tables are the curated ones the server reads (`published-tables.md`). | Take a write from the server. |
+| **Lake** | The pipeline's tables: raw in Parquet, today and in the target (Lucas, 2026-11-30, df-sgo8), which in the target only grows; cleansed and curated in Delta Lake, rebuilt from raw (except `fact_investment_position`, which accumulates); the published tables are the curated ones the server reads (`published-tables.md`). | Take a write from the server. |
 | **DataForge** (`dataforge/`) | A generic orchestrator and nothing else: engine, scheduler, run history, CLI, an admin screen. It runs and ends. | Serve product data, host an app, know a user. |
 
 GetFinance is ninho's finance module, in three parts: the pipeline (jobs DataForge runs), a
@@ -43,11 +43,12 @@ package with the business rules and the routes of its screens. In the target all
   `ninho` do not import each other, and the ninho modules do not import one another; there is one
   package (`dataforge` in `[project]`), and the GetFinance app backend in `workspaces/` still
   imports `dataforge`. With the walls, the product could move to its own repository later. Data,
-  local config and keys stay out of the repository.
+  names, local config and keys stay out of the repository.
 - **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
   on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
-  and calendar live in the same app as finances; the second person sees what is shared plus what is their
+  and calendar live in the same app as finances (open-source code or embedding was acceptable;
+  `server-modules.md` chose to build them inside ninho, and the calendar starts without Google); the second person sees what is shared plus what is their
   own, and the exact rule inside finances still waits for Lucas (df-8x0m.23.6,
   `people-and-visibility.md`).
 

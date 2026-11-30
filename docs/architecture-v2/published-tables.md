@@ -18,7 +18,8 @@ Finanças backend also reads curated tables straight from the Delta files: `fact
 `extrato_saldos`. No schema is declared anywhere: a renamed column is found when a screen breaks.
 
 Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
-UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw.
+UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, except
+`fact_investment_position`, which accumulates one snapshot per day and has no other source.
 
 ## What crosses
 
