@@ -50,6 +50,7 @@ model {
     cliAlvo = componente 'CLI (interface pública)' {
       #muda
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
+      link ../docs/architecture-v2/engine-interface.md 'doc extra'
       description 'O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho), e o resto a decidir em df-8x0m.23.3'
       technology 'Python, Typer'
       metadata {

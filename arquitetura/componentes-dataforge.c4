@@ -48,6 +48,7 @@ model {
     }
     tasksHoje = componente 'Tipos de task' {
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
+      link ../docs/subsystems/tasks-message.md 'doc extra'
       description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive'
       technology 'Python'
       metadata {

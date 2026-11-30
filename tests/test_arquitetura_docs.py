@@ -444,3 +444,49 @@ def test_the_ci_job_arquitetura_runs_conferir():
              if "python3 -S scripts/arquitetura/docs.py conferir" in s.get("run", "")]
     assert steps
     assert all(s.get("shell") == "bash" for s in steps)  # bash: pipefail keeps the exit code through tee
+
+
+def _com_extra(m, url="../docs/contrato.md"):
+    m["elements"][0]["links"].append({"url": url, "title": docs.EXTRA})
+    return m
+
+
+def test_a_box_with_a_doc_extra_passes_and_keeps_its_doc(repo):
+    # a doc extra need not cover the box's codigo: its `doc` does (df-q9r8)
+    (repo / "docs" / "contrato.md").write_text(FM.replace("pkg/engine.py", "pkg"), encoding="utf-8")
+    m = _com_extra(_com_extra(_ok_model()), "../docs/engine.md")
+    assert docs.conferir(m, repo) == []
+    assert docs.docs_por_elemento(m)["casaHoje.motorHoje"] == "docs/engine.md"
+    assert docs.extras_por_elemento(m) == {"casaHoje.motorHoje": ["docs/contrato.md", "docs/engine.md"]}
+
+
+def test_a_doc_extra_is_checked_like_a_doc(repo):
+    m = _com_extra(_ok_model())
+    assert docs.conferir(m, repo) == [
+        "error: casaHoje.motorHoje: links docs/contrato.md, which does not exist "
+        "(python3 scripts/arquitetura/docs.py esbocar writes a sketch)"]
+    (repo / "docs" / "contrato.md").write_text("---\ntopic: C\nread_when: r\ncode: []\n---\n", encoding="utf-8")
+    assert docs.conferir(m, repo) == [
+        "error: casaHoje.motorHoje: the front matter of docs/contrato.md has status (none), not one of esboço, pronto"]
+
+
+def test_a_doc_extra_outside_docs_fails(repo):
+    m = _com_extra(_ok_model(), "https://example.com/x.md")
+    assert docs.conferir(m, repo) == [
+        "error: casaHoje.motorHoje: doc extra link 'https://example.com/x.md' is not ../docs/<path>.md"]
+    assert docs.extras_por_elemento(m) == {}
+
+
+def test_a_sketch_linked_only_as_doc_extra_is_linked(repo):
+    (repo / "docs" / "caixas").mkdir()
+    (repo / "docs" / "caixas" / "outra.md").write_text(FM, encoding="utf-8")
+    assert docs.conferir(_com_extra(_ok_model(), "../docs/caixas/outra.md"), repo) == []
+
+
+def test_esbocar_does_not_count_a_doc_extra_as_the_doc(repo):
+    m = _model(_element("casaHoje.xHoje"))
+    m["elements"][0]["links"].append({"url": "../docs/engine.md", "title": docs.EXTRA})
+    fonte = repo / "arquitetura"
+    fonte.mkdir()
+    (fonte / "m.c4").write_text("    xHoje = componente 'X' {\n    }\n", encoding="utf-8")
+    assert docs.esbocar(m, repo, fonte)[0] == "casaHoje.xHoje: linked docs/caixas/casa.x.md in m.c4"

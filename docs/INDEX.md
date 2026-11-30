@@ -2,7 +2,7 @@
 
 # INDEX
 
-Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the front matter of each doc. A box's doc is the `doc` link of its element; a doc that belongs to no box says `transversal: true` in its front matter. How to keep it: docs/documentation.md.
+Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the front matter of each doc. A box's docs are the `doc` and `doc extra` links of its element; a doc that belongs to no box says `transversal: true` in its front matter. How to keep it: docs/documentation.md.
 
 ## Boxes of the model
 
@@ -40,6 +40,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/subsystems/api.md | API HTTP, API de admin, Rota genérica de tabelas | When working on the HTTP / FastAPI surface (routers, the app backend proxy, `/health`, `/api/instance` presence and shutdown) |
 | docs/caixas/casa.dataforge.apps.md (esboço) | Hospedagem de apps | Working on the C4 box casaHoje.dataforgeHoje.appsHoje, casaAlvo.dataforgeAlvo.appsAlvo or the code it covers |
 | docs/caixas/casa.dataforge.cli.md (esboço) | CLI, CLI (interface pública) | Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers |
+| docs/architecture-v2/engine-interface.md | CLI (interface pública) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
 | docs/subsystems/compat.md | Compat | Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL |
 | docs/workspace-layout.md | Definição do workspace | When dealing with workspace paths, per-workspace data, or YAML reference for workspace/job/task definitions; writing a workspace web app and its backend (`app.yaml`, env, lifetime, icon) |
 | docs/caixas/casa.dataforge.deltaPool.md (esboço) | Leituras Delta | Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo.dataforgeAlvo.deltaPoolAlvo or the code it covers |
@@ -49,6 +50,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.dataforge.instancia.md (esboço) | Instância e presença | Working on the C4 box casaHoje.dataforgeHoje.instanciaHoje, casaAlvo.dataforgeAlvo.instanciaAlvo or the code it covers |
 | docs/subsystems/engine.md | Motor de execução | When working on DAG execution, task running, job orchestration, or the per-workspace run queue (and its WSL/Windows limit) |
 | docs/caixas/casa.dataforge.tasks.md (esboço) | Tipos de task | Working on the C4 box casaHoje.dataforgeHoje.tasksHoje, casaAlvo.dataforgeAlvo.tasksAlvo or the code it covers |
+| docs/subsystems/tasks-message.md | Tipos de task | When configuring an alert, notification, or any `type: message` task |
 | docs/testing.md | Plugin de testes | When writing or debugging tests |
 
 #### edicao.db
@@ -153,7 +155,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Topic | Read when |
 | --- | --- | --- |
-| docs/architecture-v2/engine-interface.md | Execution contract (how a product asks DataForge for a run, follows it, and where a project lives) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
 | docs/bead-check.md | Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves) | A "Conferência do bead" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a "Subagente sem bead" refusal (participants hook) |
 | docs/commands.md | Commands | When invoking project CLI / scripts, running tests, or the API server; running the GetFinance workspace's demo (`finance_demo`) or its tests; opening a workspace app (`dataforge app`, `--atalho`), `dataforge stop`, the background process and its auto-shutdown |
 | docs/conventions.md | Project-wide conventions (codebase exploration, audience principle) | Starting a new task that touches code; when deciding how to explore the codebase; when writing Obsidian-facing notes |
@@ -162,7 +163,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/quality-gate.md | Quality gate (lint, dead code, import contracts, dependency drift against a baseline) | A commit, CI run or Claude Code hook fails with "quality gate"; adding or tuning a lint rule; suppressing a finding; changing scripts/quality/ |
 | docs/scripts-conventions.md | Workspace Scripts Conventions | When writing workspace-level scripts (functions.py, argparse params, logging) |
 | docs/session-coordination.md | Session coordination (several Claude Code sessions in one repo) | Starting work while other sessions run; asking "whose worktree is this?"; a "Session guard" warning; the session hooks or the session beads (type session) misbehave |
-| docs/subsystems/tasks-message.md | Message task | When configuring an alert, notification, or any `type: message` task |
 
 ## Frozen ADRs
 

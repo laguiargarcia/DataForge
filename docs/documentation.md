@@ -24,6 +24,12 @@ Every doc belongs to one part of the INDEX, or `conferir` fails naming it:
 - **A box's doc**: some element of the C4 model links it (`link ../docs/<path>.md 'doc'`). The
   INDEX lists it under its system and container with its `read_when`, once for today's and the
   target's box of the same piece.
+
+  A box may link more docs, for example a contract or a reference doc of that one box, each with
+  the title `doc extra` (`link ../docs/<path>.md 'doc extra'`, after its `doc` link). The INDEX
+  lists them in the box's table after its `doc`. The `doc` stays the box's doc: `esbocar` writes it,
+  and its `code:` must cover the box's `codigo`; a `doc extra` must exist with a full front matter
+  (its `code:` paths must exist, but need not cover the box).
 - **A transversal doc**: it covers no box (commands, test rules, the bead check, the quality gate,
   session coordination, conventions, this file...). Its front matter says `transversal: true`, and
   the INDEX lists its `topic` and `read_when`.

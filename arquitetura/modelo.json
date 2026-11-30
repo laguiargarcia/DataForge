@@ -600,6 +600,10 @@
         {
           "title": "doc",
           "url": "../docs/caixas/casa.dataforge.cli.md"
+        },
+        {
+          "title": "doc extra",
+          "url": "../docs/architecture-v2/engine-interface.md"
         }
       ],
       "metadata": {
@@ -1620,6 +1624,10 @@
         {
           "title": "doc",
           "url": "../docs/caixas/casa.dataforge.tasks.md"
+        },
+        {
+          "title": "doc extra",
+          "url": "../docs/subsystems/tasks-message.md"
         }
       ],
       "metadata": {
