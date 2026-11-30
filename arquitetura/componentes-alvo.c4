@@ -21,7 +21,7 @@
 //   do app: as duas cópias do backup viram uma seta só.
 // - O que sai do DataForge vira componente #sai: a hospedagem de apps (com as rotas do build e do
 //   proxy, api/routers/apps.py), a rota genérica de tabelas (api/routers/tables.py) e as leituras
-//   Delta, que saem com os dois que as usam. O que docs/architecture-v2/README.md só aponta como candidato (deploy, GUI,
+//   Delta, que saem com os dois que as usam. O que docs/architecture-v2/README.md só aponta como candidato (GUI,
 //   presença, segundo plano) fica #muda com df-8x0m.23.3, que decide.
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
 //   vista dá, depois das regras de tag, a cor (e o título, quando falta) da marca da seta daquele nível.
@@ -30,7 +30,7 @@ model {
     apiAlvo = componente 'API de admin' {
       #muda #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, deploy, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps; o que ela serve e quando existe, a decidir em df-8x0m.23.3'
+      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps; o que ela serve e quando existe, a decidir em df-8x0m.23.3'
       technology 'Python, FastAPI'
       metadata {
         bead 'df-8x0m.23.3'
@@ -86,20 +86,10 @@ model {
         codigo ['dataforge/delta_pool.py']
       }
     }
-    deployAlvo = componente 'Deploy' {
-      #muda
-      link ../docs/caixas/casa.dataforge.deploy.md 'doc'
-      description 'Plano, aplicação e rollback do deploy de um workspace para outro, com o ledger; o subcomando deploy da CLI; sem uso em prod hoje: um workspace só. Muda: candidato a sair ou congelar, a decidir em df-8x0m.23.3'
-      technology 'Python'
-      metadata {
-        bead 'df-8x0m.23.3'
-        codigo ['dataforge/deploy']
-      }
-    }
     guiAlvo = componente 'Tela de admin' {
       #muda #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'A janela admin com os painéis (jobs, editor de job, agenda, deploy), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app; quanto da GUI Qt fica, ou se pausa, a decidir em df-8x0m.23.3'
+      description 'A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app; quanto da GUI Qt fica, ou se pausa, a decidir em df-8x0m.23.3'
       technology 'Python, PySide6'
       metadata {
         bead 'df-8x0m.23.3'
@@ -467,11 +457,6 @@ model {
       codigo ['dataforge/cli.py']
     }
   }
-  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.deployAlvo 'Monta o subcomando deploy' {
-    metadata {
-      codigo ['dataforge/cli.py']
-    }
-  }
   casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.motorAlvo 'Roda o job, pede o run destacado, lê o estado' {
     metadata {
       codigo ['dataforge/cli.py']
@@ -494,11 +479,6 @@ model {
       codigo ['dataforge/parser.py']
     }
   }
-  casaAlvo.dataforgeAlvo.deployAlvo -> casaAlvo.pipelineAlvo 'Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)' {
-    metadata {
-      codigo ['dataforge/deploy/apply.py', 'dataforge/deploy/rollback.py']
-    }
-  }
   casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.historicoAlvo 'Lê o histórico; grava os runs que inicia' {
     metadata {
       codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/executions.py', 'dataforge/api/routers/jobs.py', 'dataforge/api/routers/workspaces.py']
@@ -508,7 +488,7 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.3'
-      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/panels/deploy.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
+      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
     }
   }
   casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha o app da janela' {

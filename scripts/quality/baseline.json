@@ -8,9 +8,6 @@
   "dataforge/api/routers/apps.py": {
     "B904": 1
   },
-  "dataforge/api/routers/deploy.py": {
-    "B904": 4
-  },
   "dataforge/api/routers/jobs.py": {
     "B904": 4,
     "PLR0913": 1
@@ -37,24 +34,10 @@
     "S110": 2,
     "TID251": 3
   },
-  "dataforge/deploy/cli.py": {
-    "B904": 3,
-    "BLE001": 2
-  },
-  "dataforge/deploy/plan.py": {
-    "PLR0913": 1
-  },
-  "dataforge/deploy/service.py": {
-    "B904": 5
-  },
   "dataforge/gui/main_window.py": {
     "BLE001": 1,
     "PLC0415": 1,
     "RUF012": 1
-  },
-  "dataforge/gui/panels/deploy.py": {
-    "BLE001": 5,
-    "PLR2004": 5
   },
   "dataforge/gui/panels/job_editor.py": {
     "BLE001": 5,
@@ -134,30 +117,6 @@
   },
   "tests/conftest.py": {
     "PLR0913": 1
-  },
-  "tests/test_deploy_api.py": {
-    "RUF059": 11
-  },
-  "tests/test_deploy_apply.py": {
-    "PLW1510": 1,
-    "RUF015": 1
-  },
-  "tests/test_deploy_apply_properties.py": {
-    "B007": 1,
-    "RUF059": 8
-  },
-  "tests/test_deploy_cli.py": {
-    "RUF012": 1,
-    "RUF059": 23
-  },
-  "tests/test_deploy_plan.py": {
-    "PLW1510": 1
-  },
-  "tests/test_deploy_plan_properties.py": {
-    "C901": 1
-  },
-  "tests/test_deploy_service.py": {
-    "RUF059": 5
   },
   "tests/test_engine.py": {
     "ERA001": 3

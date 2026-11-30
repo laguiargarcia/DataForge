@@ -82,10 +82,9 @@ workspaces/*/data/bridge/
 # Machine-specific schedules — each environment arms its own triggers; never shared
 workspaces/*/triggers/
 
-# Report scratch / deploy state (regenerated; never shared)
+# Report scratch (regenerated; never shared)
 workspaces/*/report/aux/
 workspaces/*/report/aux/backups/
-workspaces/*/deploy/.ledger/
 
 # Per-user holdings config (ship investments.example.yaml; GetFinance's demo map is
 # config/investments.synthetic.yaml, a different name, so it is tracked as is).

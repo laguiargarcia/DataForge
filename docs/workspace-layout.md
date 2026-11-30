@@ -91,11 +91,6 @@ blue square with a white "D", the same as the tray icon). An app without `backen
 
 Sources (`src/`, `package.json`, ...) live next to `dist/`; only `dist/` is served.
 
-To promote an app with `dataforge deploy`, add `{source: 'apps/**', target: 'apps/'}` to the
-pipeline's `pairs`. Files are copied byte-for-byte (binary assets included) with kind `app`.
-`node_modules/` and `test-results/` are deploy-ignored by default, as `__pycache__/` is.
-`dist/` does travel, so rebuild it in the source workspace before deploying.
-
 ### Writing a backend
 
 A `backend` runs as its own `uvicorn` process (`python -m dataforge.app_backend_host <module:object>

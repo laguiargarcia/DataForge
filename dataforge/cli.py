@@ -26,7 +26,6 @@ from dataforge.compat import (
 )
 from dataforge.cron import CRON_FIELDS, shift_cron
 from dataforge.dag import topological_levels
-from dataforge.deploy.cli import deploy_app
 from dataforge.parser import load_connections, load_jobs, load_triggers, load_workspace
 
 app = typer.Typer(help="DataForge — workspace local de engenharia de dados")
@@ -34,7 +33,6 @@ jobs_app = typer.Typer(help="Gerenciar jobs")
 execucoes_app = typer.Typer(help="Ver histórico de execuções")
 app.add_typer(jobs_app, name="jobs")
 app.add_typer(execucoes_app, name="execucoes")
-app.add_typer(deploy_app, name="deploy")
 
 console = Console()
 
@@ -220,7 +218,7 @@ def _upsert_and_get_enabled(workspace: str, job_name: str, cron: str) -> bool:
 
 def _check_scheduler_names(**names: str) -> None:
     """Raise ValueError unless every name is a valid_name. Called by every function that puts a
-    workspace, trigger or job name into an OS scheduler command: whatever the caller (API, deploy
+    workspace, trigger or job name into an OS scheduler command: whatever the caller (API
     reconcile, CLI), an unsafe name never reaches PowerShell, bash, crontab or a plist (df-utq8)."""
     for kind, value in names.items():
         if not valid_name(value):
@@ -704,7 +702,7 @@ def serve(
 ):
     """Inicia o servidor FastAPI via uvicorn."""
     import uvicorn
-    if port is None:   # df-oift: the same port the GUI panels and the deploy CLI call
+    if port is None:   # df-oift: the same port the GUI panels call
         try:
             port = api_port()
         except ValueError as e:   # df-yvgx

@@ -20,13 +20,13 @@ work is private functions of `dataforge/cli.py`, which the triggers API imports
 ## Rules it inherits from today's code
 
 - A cron is stored in UTC and shifted to local time when registered
-  (`dataforge/cli.py:561-571`); a DST change needs a new registration.
+  (`dataforge/cli.py:559-569`); a DST change needs a new registration.
 - A cron the platform cannot register is refused before anything is saved or removed
-  (`dataforge/cli.py:574-589`, df-vo3x.3). Task Scheduler takes daily and weekly only.
+  (`dataforge/cli.py:572-587`, df-vo3x.3). Task Scheduler takes daily and weekly only.
 - Workspace and trigger names are checked before they reach a scheduler
-  (`dataforge/cli.py:221`, `tests/test_scheduler_names.py`).
+  (`dataforge/cli.py:219`, `tests/test_scheduler_names.py`).
 - Windows/WSL goes to Task Scheduler through PowerShell, macOS to launchd, Linux to crontab
-  (`dataforge/cli.py:592-625`).
+  (`dataforge/cli.py:590-623`).
 
 ## How to run and test
 

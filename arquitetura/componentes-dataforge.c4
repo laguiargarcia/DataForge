@@ -6,7 +6,7 @@ model {
     cliHoje = componente 'CLI' {
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
       link ../docs/architecture-v2/engine-interface.md 'doc extra'
-      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, deploy, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema'
+      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema'
       technology 'Python, Typer'
       metadata {
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
@@ -15,7 +15,7 @@ model {
     apiHoje = componente 'API HTTP' {
       #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, deploy, tabelas do curated, presença e o stream de eventos; serve o build dos apps e repassa as chamadas ao backend deles'
+      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos; serve o build dos apps e repassa as chamadas ao backend deles'
       technology 'Python, FastAPI'
       metadata {
         codigo ['dataforge/api']
@@ -24,7 +24,7 @@ model {
     guiHoje = componente 'GUI admin e janela do app' {
       #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'A janela admin com os painéis (jobs, editor de job, agenda, deploy) e a janela de um app (dataforge gui ou dataforge app, que acham ou iniciam o segundo plano); cliente HTTP da API local'
+      description 'A janela admin com os painéis (jobs, editor de job, agenda) e a janela de um app (dataforge gui ou dataforge app, que acham ou iniciam o segundo plano); cliente HTTP da API local'
       technology 'Python, PySide6'
       metadata {
         codigo ['dataforge/gui']
@@ -80,14 +80,6 @@ model {
       technology 'Python'
       metadata {
         codigo ['dataforge/compat.py']
-      }
-    }
-    deployHoje = componente 'Deploy' {
-      link ../docs/caixas/casa.dataforge.deploy.md 'doc'
-      description 'Plano, aplicação e rollback do deploy de um workspace para outro, com o ledger; o subcomando deploy da CLI; sem uso em prod hoje: um workspace só'
-      technology 'Python'
-      metadata {
-        codigo ['dataforge/deploy']
       }
     }
     appsHoje = componente 'Hospedagem de apps' {
@@ -176,12 +168,6 @@ model {
       codigo ['dataforge/api/routers/jobs.py']
     }
   }
-  casaHoje.dataforgeHoje.deployHoje -> casaHoje.pipelineHoje 'Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)' {
-    metadata {
-      chamada 'arquivo'
-      codigo ['dataforge/deploy/apply.py', 'dataforge/deploy/rollback.py']
-    }
-  }
   casaHoje.dataforgeHoje.appsHoje -> casaHoje.financasHoje.rotasFinancasHoje 'Inicia e para o backend (processo uvicorn com token)' {
     metadata {
       chamada 'processo'
@@ -234,7 +220,7 @@ model {
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje 'Os painéis, a presença e a janela do app chamam a API local' {
     metadata {
       chamada 'http'
-      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/panels/deploy.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
+      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
     }
   }
   casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.apiHoje 'Sobe a API (serve); por HTTP pede o desligamento (stop) e avisa o fim de um scheduled-run' {
@@ -273,12 +259,6 @@ model {
       codigo ['dataforge/gui/daemon.py']
     }
   }
-  casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.apiHoje 'Reconcilia os triggers do destino pela API (deploy na CLI)' {
-    metadata {
-      chamada 'http'
-      codigo ['dataforge/deploy/cli.py']
-    }
-  }
 
   // Entre componentes do DataForge: imports.
   casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.motorHoje 'Roda o job, pede o run destacado, lê o estado' {
@@ -307,11 +287,6 @@ model {
     }
   }
   casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.appsHoje 'Acha os apps e cria o atalho' {
-    metadata {
-      codigo ['dataforge/cli.py']
-    }
-  }
-  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.deployHoje 'Monta o subcomando deploy' {
     metadata {
       codigo ['dataforge/cli.py']
     }
@@ -352,11 +327,6 @@ model {
       codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/apps.py']
     }
   }
-  casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.deployHoje 'Plano, aplicação e rollback pelo serviço' {
-    metadata {
-      codigo ['dataforge/api/routers/deploy.py']
-    }
-  }
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.deltaPoolHoje 'Lê o curated nas threads do pool' {
     metadata {
       codigo ['dataforge/api/routers/tables.py']
@@ -391,11 +361,6 @@ model {
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.historicoHoje 'Hora UTC da próxima execução na agenda' {
     metadata {
       codigo ['dataforge/gui/panels/scheduler.py']
-    }
-  }
-  casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.deployHoje 'Tipos do plano no painel de deploy' {
-    metadata {
-      codigo ['dataforge/gui/panels/deploy.py']
     }
   }
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.compatHoje 'Porta da API e pasta do perfil web' {
@@ -472,16 +437,6 @@ model {
     }
   }
 
-  casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.definicaoHoje 'YAML pelo yamlio' {
-    metadata {
-      codigo ['dataforge/deploy/apply.py', 'dataforge/deploy/pairing.py', 'dataforge/deploy/plan.py']
-    }
-  }
-  casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.compatHoje 'Pasta do workspace e porta da API' {
-    metadata {
-      codigo ['dataforge/deploy/cli.py', 'dataforge/deploy/service.py']
-    }
-  }
 
   casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.instanciaHoje 'Para o backend quando a janela do app fecha (presença)' {
     metadata {

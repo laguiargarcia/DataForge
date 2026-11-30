@@ -23,7 +23,6 @@ dependencies = [
     "shiboken6",
     "croniter>=2.0",
     "twilio>=8",
-    "pathspec>=0.12",
     # Imported by workspace scripts (scripts/functions/functions.py): the Pluggy HTTP calls and .env.
     "requests>=2.31",
     "python-dotenv>=1.0",
@@ -185,7 +184,7 @@ name = "Core does not import the surfaces (CLI, API, GUI)"
 type = "forbidden"
 source_modules = [
     "dataforge.engine", "dataforge.parser", "dataforge.dag", "dataforge.db", "dataforge.models",
-    "dataforge.compat", "dataforge.tasks", "dataforge.conditions", "dataforge.deploy", "dataforge.apps",
+    "dataforge.compat", "dataforge.tasks", "dataforge.conditions", "dataforge.apps",
     "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
     "dataforge.app_backends", "dataforge.app_guard", "dataforge.shortcut",
 ]
@@ -204,13 +203,12 @@ name = "The GUI talks to the daemon over HTTP, not to the core"
 type = "forbidden"
 source_modules = ["dataforge.gui"]
 forbidden_modules = [
-    "dataforge.engine", "dataforge.db", "dataforge.parser", "dataforge.deploy", "dataforge.tasks",
+    "dataforge.engine", "dataforge.db", "dataforge.parser", "dataforge.tasks",
     "dataforge.dag",
 ]
-# Small shared helpers, not core logic: a UTC clock and the deploy Action enum.
+# Small shared helpers, not core logic: a UTC clock.
 ignore_imports = [
     "dataforge.gui.panels.scheduler -> dataforge.db",
-    "dataforge.gui.panels.deploy -> dataforge.deploy.models",
 ]
 
 [[tool.importlinter.contracts]]
@@ -218,7 +216,7 @@ name = "Only the GUI imports Qt"
 type = "forbidden"
 source_modules = [
     "dataforge.engine", "dataforge.parser", "dataforge.dag", "dataforge.db", "dataforge.models",
-    "dataforge.compat", "dataforge.tasks", "dataforge.conditions", "dataforge.deploy",
+    "dataforge.compat", "dataforge.tasks", "dataforge.conditions",
     "dataforge.api", "dataforge.apps", "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
     "dataforge.app_backends", "dataforge.app_guard", "dataforge.shortcut",
 ]

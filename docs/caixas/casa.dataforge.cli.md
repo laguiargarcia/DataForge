@@ -14,25 +14,24 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 
 ## What it does, and what not
 
-- **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py:885-928`,
+- **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py:883-926`,
   df-h864). `run --detach` records the run, starts it detached and answers its id as one JSON
-  object; `run-state [--wait]` answers the state (`:842-883`). `scheduled-run`, which the OS
+  object; `run-state [--wait]` answers the state (`:840-881`). `scheduled-run`, which the OS
   scheduler calls, runs every job of a trigger in parallel, tells the server by
-  `POST /api/triggers/notify` and exits 1 if any failed (`:931-996`).
-- **Processes.** `serve` (uvicorn, `:697-755`), `background` (server and tray, `:758-765`), `gui`,
-  `app` and `app --atalho` (`:639-694`), `stop` (`:768-812`).
+  `POST /api/triggers/notify` and exits 1 if any failed (`:929-994`).
+- **Processes.** `serve` (uvicorn, `:695-753`), `background` (server and tray, `:756-763`), `gui`,
+  `app` and `app --atalho` (`:637-692`), `stop` (`:766-810`).
 - **Scheduler.** `register-triggers` and `schedule-sync` register each trigger or job schedule in
-  the OS scheduler (`:999-1085`). The registration functions are private here and the triggers
+  the OS scheduler (`:997-1083`). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
   [Agendamento](casa.dataforge.agendamento.md).
-- **Admin.** `validate`, `init`, `jobs list|run`, `execucoes list|logs`, and `deploy` (mounted from
-  [Deploy](casa.dataforge.deploy.md), `:37`).
+- **Admin.** `validate`, `init`, `jobs list|run`, and `execucoes list|logs`.
 - It does not hold run logic: the engine runs, the CLI records the run row and reports.
 
 ## Rules and invariants
 
 - With `--detach` and `run-state`, stdout carries one JSON object and nothing else; other output
-  goes to stderr (`dataforge/cli.py:837-883`). Exit codes come from `run_request`
+  goes to stderr (`dataforge/cli.py:835-881`). Exit codes come from `run_request`
   ([engine-interface.md](../architecture-v2/engine-interface.md)).
 - How a cron becomes an OS task (UTC shift, what each platform takes): see
   [Agendamento](casa.dataforge.agendamento.md).
@@ -65,7 +64,7 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | agendador → CLI: `scheduled-run`; CLI → agendador: register-triggers | none in `docs/architecture-v2/` |
 | CLI → API: `serve`; `stop` and the scheduled-run notice over HTTP | [api](../subsystems/api.md) |
 | CLI → motor, definição, histórico, banco | [engine](../subsystems/engine.md), [db](../subsystems/db.md) |
-| CLI → GUI, segundo plano, apps, deploy, instância, compat | none; Python import |
+| CLI → GUI, segundo plano, apps, instância, compat | none; Python import |
 | motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
 
 Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia),

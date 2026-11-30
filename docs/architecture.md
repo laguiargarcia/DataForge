@@ -33,7 +33,7 @@ status: pronto
 ## OS scheduler registration (df-18s6, df-muzy)
 
 `dataforge/cli.py` turns a trigger into an OS task (`_platform_register_trigger`; callers: the
-triggers API, deploy reconcile, `dataforge register-triggers`). Rules:
+triggers API, `dataforge register-triggers`). Rules:
 
 - **Command:** the DataForge that registers the task (`_dataforge_command`): the `dataforge`
   console script next to the running interpreter (`sysconfig` scripts dir), else
@@ -62,30 +62,6 @@ triggers API, deploy reconcile, `dataforge register-triggers`). Rules:
 - **Network not up yet (df-muzy):** retry inside DataForge, on the task that needs the network:
   `retry: {attempts: N, delay_seconds: S}` on that task in `job.yaml`. Only task-level `retry`
   takes effect (job-level `retry` is ignored today, df-a16k).
-
-## Deploy ledger — crash-safety contract
-
-`dataforge/deploy/ledger.py` keeps `<target>/deploy/.ledger/`: `objects/` (blobs named by their
-sha256) and `deploylog.jsonl` (one `DeployEntry` per line). What holds when the process dies at any
-write (checked by the crash sweep, `tests/test_crash_sweep_deploy.py`; df-ahua.5):
-
-- **Atomic files.** Targets, blobs and every log rewrite go through `ledger.atomic_write` (temp file
-  `.<name>.deploytmp` + `os.replace`): a path holds its old or its new content, never half.
-  A blob that does not match its name (left by older code) fails `has_blob` and is rewritten.
-- **Write-ahead apply.** `apply_plan` stores every blob the batch needs, appends the entry with
-  `status: in_progress` listing all planned items, writes the targets, then rewrites the last line as
-  `status: complete`. A write that raises leaves the entry with only the items written (D16); none
-  written → no entry.
-- **Unfinished entry** (the apply died): `rollback` undoes it as it stands (restoring the old content
-  over a target never reached is a no-op); the next `apply` first records it as a complete entry
-  holding only the items whose target no longer has the pre-deploy content (dropped if none), logs a
-  warning, then deploys on top (LIFO rollback walks back through both). CLI `status`/`rollback` and
-  the GUI provenance line add "not finished"; the API's entry payloads carry `status`.
-- **Log rewrites** (`drop_last`, `replace_last`) swap a whole new file in, never truncate in place.
-  A last line that does not parse (an append that died) is ignored with a warning and dropped by the
-  next write; a bad line before the last still raises. Old entries without `status` read as complete.
-- **Prune** ignores `.<name>.deploytmp` files (df-ahua.5.5); the write they belonged to replaces them.
-- Not covered: power loss (no `fsync`), and a second apply running while one is in progress.
 
 ---
 

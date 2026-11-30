@@ -7,8 +7,7 @@ GetFinance-Dev any more (archived in `projects/_archive/GetFinance-Dev-2026-11-1
 between workspaces.
 
 Why: GetFinance is not in real use yet. The Dev/prod split cost a deploy per change and two copies of
-the data, and protected nothing that cannot be rebuilt. A Dev workspace comes back (with
-`dataforge deploy`, which stays in the DataForge core) when the Finanças app is in daily use.
+the data, and protected nothing that cannot be rebuilt.
 
 ## Demo: the whole pipeline on synthetic data, no credentials
 

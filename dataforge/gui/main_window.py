@@ -34,7 +34,7 @@ class MainWindow(QMainWindow):
 
     workspace_changed = Signal(str)
 
-    SECTIONS: list[str] = ["Jobs", "Scheduler", "SQL", "Dashboards", "Deploy", "Settings"]
+    SECTIONS: list[str] = ["Jobs", "Scheduler", "SQL", "Dashboards", "Settings"]
 
     def __init__(self) -> None:
         super().__init__()
@@ -106,9 +106,9 @@ class MainWindow(QMainWindow):
         before _load_workspaces emits the first workspace name (Pitfall 4).
         """
         try:
-            from dataforge.gui.panels import dashboards, deploy, jobs, scheduler, settings, sql
+            from dataforge.gui.panels import dashboards, jobs, scheduler, settings, sql
 
-            for panel_mod in (jobs, scheduler, sql, dashboards, deploy, settings):
+            for panel_mod in (jobs, scheduler, sql, dashboards, settings):
                 panel = panel_mod.Panel()
                 self._stack.addWidget(panel)
                 if hasattr(panel, "set_workspace"):

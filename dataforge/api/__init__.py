@@ -17,7 +17,7 @@ from dataforge.presence import registry
 from dataforge.apps import discover_apps
 from dataforge.compat import allowed_hosts, global_db_url
 from dataforge.orphans import reconcile_or_log
-from .routers import workspaces, jobs, executions, stream, triggers, deploy, apps, tables, instance as instance_router
+from .routers import workspaces, jobs, executions, stream, triggers, apps, tables, instance as instance_router
 
 logger = logging.getLogger(__name__)
 
@@ -117,7 +117,6 @@ app.include_router(jobs.router, prefix=_WORKSPACES_PREFIX, tags=["jobs"])
 app.include_router(executions.router, prefix="/api/executions", tags=["executions"])
 app.include_router(stream.router, prefix=_WORKSPACES_PREFIX, tags=["stream"])
 app.include_router(triggers.router, prefix=_WORKSPACES_PREFIX, tags=["triggers"])
-app.include_router(deploy.router, prefix=_WORKSPACES_PREFIX, tags=["deploy"])
 app.include_router(apps.router, prefix="/apps", tags=["apps"])
 app.include_router(tables.router, prefix=_WORKSPACES_PREFIX, tags=["tables"])
 app.include_router(instance_router.router, prefix="/api/instance", tags=["instance"])

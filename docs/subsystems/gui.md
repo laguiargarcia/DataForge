@@ -51,7 +51,7 @@ appears when the task ends, since that is when the engine stores it. Before df-a
 never sent `output` and every log stayed empty. The panel closes the stream on `success`/`failed`.
 
 Panels under `dataforge/gui/panels/` each export `class Panel(QWidget)`:
-`dashboards`, `deploy`, `jobs`, `scheduler`, `settings`, `sql`. (`job_editor.py` exports
+`dashboards`, `jobs`, `scheduler`, `settings`, `sql`. (`job_editor.py` exports
 `JobEditorPanel` and is embedded inside the `jobs` panel — it is not a sidebar section.)
 <!-- MANUAL-END:how-to-use -->
 

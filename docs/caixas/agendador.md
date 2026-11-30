@@ -16,20 +16,20 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
 ## What it does, and what not
 
 - Runs `dataforge scheduled-run -- <workspace> <trigger>` at each trigger's time, one task per
-  enabled trigger (`dataforge/cli.py:475`, the action line at `dataforge/cli.py:484`).
-- `scheduled-run` (`dataforge/cli.py:932`) loads the trigger, skips it when disabled, and runs its
-  jobs; then pokes the API at `/api/triggers/notify` so an open GUI refreshes (`dataforge/cli.py:990`).
+  enabled trigger (`dataforge/cli.py:473`, the action line at `dataforge/cli.py:482`).
+- `scheduled-run` (`dataforge/cli.py:930`) loads the trigger, skips it when disabled, and runs its
+  jobs; then pokes the API at `/api/triggers/notify` so an open GUI refreshes (`dataforge/cli.py:988`).
 - It does **not** retry: Task Scheduler does not restart a task whose action exits non-zero
-  (df-muzy, `dataforge/cli.py:383`). It does **not** replay missed runs (df-413, decided no-op);
-  only `-StartWhenAvailable` runs a missed slot once the PC is on (`dataforge/cli.py:386`).
+  (df-muzy, `dataforge/cli.py:381`). It does **not** replay missed runs (df-413, decided no-op);
+  only `-StartWhenAvailable` runs a missed slot once the PC is on (`dataforge/cli.py:384`).
 
 ## Rules and invariants
 
-- Cron is stored in UTC; the OS task gets the local time (`dataforge/cli.py:564`).
+- Cron is stored in UTC; the OS task gets the local time (`dataforge/cli.py:562`).
 - Logon is S4U: runs logged on or not, no password, but no network shares, mapped drives or
-  DPAPI (`dataforge/cli.py:375`). Non-elevated registration gets UAC per trigger and may fall back
-  to "only when logged on" (`dataforge/cli.py:379`).
-- A disabled trigger file removes its task on `register-triggers` (`dataforge/cli.py:1068`).
+  DPAPI (`dataforge/cli.py:373`). Non-elevated registration gets UAC per trigger and may fall back
+  to "only when logged on" (`dataforge/cli.py:377`).
+- A disabled trigger file removes its task on `register-triggers` (`dataforge/cli.py:1066`).
 - Rules and costs in full: `docs/architecture.md`, "OS scheduler registration".
 
 ## How to run and test

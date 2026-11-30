@@ -9,8 +9,6 @@ from pathlib import Path
 
 from tests import _delta_util
 
-# Guard: tests that assert columns added in the fatura-panel spec are Dev-workspace only until
-# the changes are promoted to prod via 'dataforge deploy apply'.
 # df-s65 (A5 freeze) is now PROMOTED to prod: raw2cleansed derives + freezes
 # description_normalized/etl_merchant_key identically in BOTH workspaces, so the frozen-
 # derivation + A10 tests below run UNCONDITIONALLY (the transition gate is retired).
