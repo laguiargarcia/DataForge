@@ -1,16 +1,63 @@
 ---
 topic: "ninho.db"
-read_when: "Working on the C4 box casaHoje.bancoNinhoHoje or the code it covers"
-code: []
-status: esboço
+read_when: "When changing, backing up or inspecting the app database of ninho: people, sessions, the list and the wishlist"
+code:
+  - ninho/servidor/banco.py
+status: pronto
 ---
 
 # ninho.db
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The app database of ninho: one SQLite file named by `NINHO_BANCO`, holding what people typed that
+is not finance (`docs/architecture-v2/server-modules.md`). It is not in the repository and cannot be
+rebuilt.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.bancoNinhoHoje` | banco | SQLite |
+## What it holds, what it does not
 
-`casaHoje.bancoNinhoHoje`: Pessoas, lista de compras e desejos (fora do repositório; cópia semanal no job backup)
+| Tables | Owner |
+| --- | --- |
+| `pessoas`, `sessoes` | [núcleo](casa.ninho.servidor.md) (`ninho/servidor/pessoas.py:36-43`, `sessoes.py:19-26`) |
+| `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py:9-17`) |
+| `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py:26-48`) |
+
+- Not the finance edits: those stay in the workspace's `data/edicao.db` until the workspace moves
+  to `ninho/financas` (df-8x0m.23.14; `docs/architecture-v2/edits.md`).
+
+## Rules and invariants
+
+- Each module creates its own tables on first use and touches no other module's tables
+  (`docs/architecture-v2/server-modules.md`, "What crosses").
+- The server creates the file, never its folder: a mistyped path is a 503, not a new database
+  (`ninho/servidor/banco.py:1-8`, `20-26`).
+- Only the server and `python -m ninho pessoas` write to it, on the same machine
+  (`ninho/servidor/banco.py:1-4`).
+- A password is never stored, only its scrypt hash; a session token never, only its SHA-256
+  (`pessoas.py:1-9`, `sessoes.py:1-9`).
+
+## Run and test
+
+Set `NINHO_BANCO=<a folder that exists>/ninho.db` (`docs/commands.md`, "ninho house server").
+Tests open a scratch file per test (`tests/ninho/conftest.py`); every `tests/ninho/test_*.py` but
+`test_leitura.py` uses it.
+
+## Known traps
+
+- In prod it is `<WIN>\ninho-dados\ninho.db`, outside the workspace (`docs/commands.md:120`).
+  Read it there only read-only, or not at all: it cannot be rebuilt.
+- The weekly job `backup` copies it with SQLite's backup API, found as `../../ninho-dados/ninho.db`
+  from the workspace (`workspaces/GetFinance/jobs/backup/job.yaml:6-14`,
+  `workspaces/GetFinance/scripts/backup/backup_dados.py:33-46`); a missing file is skipped silently,
+  not an error (`backup_dados.py:34`, `43`). No copy off this disk yet (df-8x0m.23.9).
+
+## Who it talks to
+
+| Arrow (`arquitetura/`) | Contract |
+| --- | --- |
+| Núcleo, lista, desejos → here | `docs/architecture-v2/server-modules.md` (Tables) |
+| CLI de pessoas → here, without the server | `docs/architecture-v2/people-and-visibility.md` |
+| Backup job → here (read) | none written; `backup_dados.py:41-46` |
+
+## In the target
+
+Becomes part of the one app database (box `bancoAppAlvo`, doc `docs/architecture-v2/edits.md`),
+together with the finance edits (df-8x0m.23.14).

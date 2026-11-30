@@ -1,16 +1,38 @@
 ---
 topic: "Agenda"
-read_when: "Working on the C4 box casaAlvo.servidorAlvo.agendaAlvo or the code it covers"
+read_when: "When building the agenda module of ninho (/api/agenda), which exists only in the target"
 code: []
-status: esboço
+status: pronto
 ---
 
 # Agenda
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+A target-only box: there is no code yet. df-8x0m.23.21 builds it (open): events common to both
+people, inside the app, no Google at first (a Google study is df-b4d2).
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaAlvo.servidorAlvo.agendaAlvo` | componente | Python, FastAPI, SQLite |
+## What it will do, what it will not
 
-`casaAlvo.servidorAlvo.agendaAlvo`: Rotas /api/agenda e os eventos comuns aos dois, em tabelas do banco do app com o prefixo do módulo, no molde da lista; dentro do app, sem Google
+- Routes `/api/agenda` and the events, in tables of the app database with the module's prefix,
+  built in the mould of the [lista](casa.ninho.lista.md) (df-8x0m.23.21).
+- Still open, to ask before splitting the bead: what an event has (time, whole day, repeat,
+  reminder) and the view (next days or month) (df-8x0m.23.21).
+
+## Rules it must follow
+
+The module contract, `docs/architecture-v2/server-modules.md`: one router under `/api/agenda/`,
+mounted by the server behind the login and a new module `agenda` (which has to join
+`MODULOS`, `ninho/servidor/pessoas.py:19`); its own tables; its screen under
+`ninho/telas/src/agenda/`, following `ninho/identidade/README.md` (df-mugj).
+
+## Run and test
+
+Nothing to run yet.
+
+## Who it will talk to
+
+| Arrow (`arquitetura/componentes-alvo.c4`) | Contract |
+| --- | --- |
+| Núcleo → here: mounts the router for module `agenda` | `docs/architecture-v2/server-modules.md` |
+| Here → núcleo: person, connection | `docs/architecture-v2/server-modules.md` |
+| Here → app database: events | `docs/architecture-v2/server-modules.md` (Tables) |
+| Agenda screen and the phone's offline queue → here | `docs/architecture-v2/server-modules.md` |
