@@ -42,7 +42,6 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   every field the panel reads is one the stream sends.
 - `stream` — `GET /api/workspaces/{ws}/stream` (per-workspace SSE event feed).
 - `triggers` — under `/api/workspaces`: CRUD + `reconcile` for OS-scheduled triggers.
-- `deploy` — under `/api/workspaces`: pipelines, plan, status, `apply`, `rollback`.
 - `apps` — mounted at `/apps`: static publication of workspace web apps.
   `GET /apps/{workspace}/{app}` redirects (307) to the trailing-slash form;
   `GET /apps/{workspace}/{app}/{path}` serves the file from `<workspace>/apps/<app>/dist/`

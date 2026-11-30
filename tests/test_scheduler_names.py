@@ -1,7 +1,7 @@
 """Names that reach the OS scheduler (PowerShell, bash, crontab, launchd plist) are only ever
 letters, digits, '-' and '_' (df-utq8). Before, a trigger named "x'; Start-Process calc; '" broke
 out of the PowerShell literal when the daemon registered it, and 'a;Start-Process calc' ran when
-the task fired on native Windows; the deploy reconciled triggers by file name with no check at all.
+the task fired on native Windows; reconciling triggers by file name had no check at all.
 """
 import sys
 from pathlib import Path
@@ -100,26 +100,6 @@ def test_reconcile_never_hands_an_unsafe_trigger_name_to_the_scheduler(dataforge
     assert warning is not None
     assert "invalid trigger name" in warning
     triggers._platform_register_trigger.assert_not_called()      # conftest's MagicMock
-    triggers._platform_deregister_trigger.assert_not_called()
-
-
-def test_a_deploy_does_not_register_a_trigger_named_by_a_hostile_file(test_client, dataforge_home):
-    """The real path: a Dev trigger file whose name is a PowerShell payload, deployed to Prod."""
-    from dataforge.api.routers import triggers
-    bad = "x'; Start-Process calc; '"
-    dev, prod = (dataforge_home / "workspaces" / n for n in ("Dev", "Prod"))
-    for ws in (dev, prod):
-        ws.mkdir(parents=True)
-        (ws / "workspace.yaml").write_text(f"name: {ws.name}\n")
-    _hostile_trigger(dev, bad)
-    (dev / "deploy").mkdir()
-    (dev / "deploy" / "to-prod.yaml").write_text(
-        "target: Prod\npairs:\n  - {source: 'triggers/*.yaml', target: 'triggers/'}\n")
-    r = test_client.post("/api/workspaces/Dev/deploy/to-prod/apply", json={})
-    assert r.status_code == 200
-    assert (prod / "triggers" / f"{bad}.yaml").exists()           # the file itself is deployed
-    for call in triggers._platform_register_trigger.call_args_list:
-        assert bad not in call.args
     triggers._platform_deregister_trigger.assert_not_called()
 
 

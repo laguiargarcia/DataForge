@@ -544,7 +544,7 @@
       "title": "Agendamento"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, deploy, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps; o que ela serve e quando existe, a decidir em df-8x0m.23.3",
+      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps; o que ela serve e quando existe, a decidir em df-8x0m.23.3",
       "id": "casaAlvo.dataforgeAlvo.apiAlvo",
       "kind": "componente",
       "links": [
@@ -688,27 +688,7 @@
       "title": "Leituras Delta"
     },
     {
-      "description": "Plano, aplicação e rollback do deploy de um workspace para outro, com o ledger; o subcomando deploy da CLI; sem uso em prod hoje: um workspace só. Muda: candidato a sair ou congelar, a decidir em df-8x0m.23.3",
-      "id": "casaAlvo.dataforgeAlvo.deployAlvo",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.dataforge.deploy.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-8x0m.23.3",
-        "codigo": "dataforge/deploy"
-      },
-      "tags": [
-        "muda"
-      ],
-      "technology": "Python",
-      "title": "Deploy"
-    },
-    {
-      "description": "A janela admin com os painéis (jobs, editor de job, agenda, deploy), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app; quanto da GUI Qt fica, ou se pausa, a decidir em df-8x0m.23.3",
+      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app; quanto da GUI Qt fica, ou se pausa, a decidir em df-8x0m.23.3",
       "id": "casaAlvo.dataforgeAlvo.guiAlvo",
       "kind": "componente",
       "links": [
@@ -1371,7 +1351,7 @@
       "title": "DataForge"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, deploy, tabelas do curated, presença e o stream de eventos; serve o build dos apps e repassa as chamadas ao backend deles",
+      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos; serve o build dos apps e repassa as chamadas ao backend deles",
       "id": "casaHoje.dataforgeHoje.apiHoje",
       "kind": "componente",
       "links": [
@@ -1415,7 +1395,7 @@
       "title": "Hospedagem de apps"
     },
     {
-      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, deploy, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema",
+      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema",
       "id": "casaHoje.dataforgeHoje.cliHoje",
       "kind": "componente",
       "links": [
@@ -1499,24 +1479,7 @@
       "title": "Leituras Delta"
     },
     {
-      "description": "Plano, aplicação e rollback do deploy de um workspace para outro, com o ledger; o subcomando deploy da CLI; sem uso em prod hoje: um workspace só",
-      "id": "casaHoje.dataforgeHoje.deployHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.dataforge.deploy.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "dataforge/deploy"
-      },
-      "tags": [],
-      "technology": "Python",
-      "title": "Deploy"
-    },
-    {
-      "description": "A janela admin com os painéis (jobs, editor de job, agenda, deploy) e a janela de um app (dataforge gui ou dataforge app, que acham ou iniciam o segundo plano); cliente HTTP da API local",
+      "description": "A janela admin com os painéis (jobs, editor de job, agenda) e a janela de um app (dataforge gui ou dataforge app, que acham ou iniciam o segundo plano); cliente HTTP da API local",
       "id": "casaHoje.dataforgeHoje.guiHoje",
       "kind": "componente",
       "links": [
@@ -3019,7 +2982,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)",
+      "id": "casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -3027,7 +2990,7 @@
       "tags": [],
       "target": "casaAlvo.pipelineAlvo",
       "technology": null,
-      "title": "Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)"
+      "title": "Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)"
     },
     {
       "description": null,
@@ -3290,20 +3253,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.deployAlvo: Monta o subcomando deploy",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/cli.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
-      "tags": [],
-      "target": "casaAlvo.dataforgeAlvo.deployAlvo",
-      "technology": null,
-      "title": "Monta o subcomando deploy"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.motorAlvo: Roda o job, pede o run destacado, lê o estado",
       "kind": null,
       "links": [],
@@ -3363,23 +3312,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.deployAlvo -> casaAlvo.pipelineAlvo: Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "dataforge/deploy/apply.py",
-          "dataforge/deploy/rollback.py"
-        ]
-      },
-      "source": "casaAlvo.dataforgeAlvo.deployAlvo",
-      "tags": [],
-      "target": "casaAlvo.pipelineAlvo",
-      "technology": null,
-      "title": "Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.apiAlvo: Os painéis, a presença e a janela do app chamam a API local",
       "kind": null,
       "links": [],
@@ -3390,7 +3322,6 @@
           "dataforge/gui/panels/jobs.py",
           "dataforge/gui/panels/job_editor.py",
           "dataforge/gui/panels/scheduler.py",
-          "dataforge/gui/panels/deploy.py",
           "dataforge/gui/presence_client.py",
           "dataforge/gui/app_window.py"
         ]
@@ -4596,7 +4527,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje -> casaHoje.pipelineHoje: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)",
+      "id": "casaHoje.dataforgeHoje -> casaHoje.pipelineHoje: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4607,15 +4538,14 @@
         "codigo": [
           "dataforge/tasks/python_handler.py",
           "dataforge/parser.py",
-          "dataforge/compat.py",
-          "dataforge/deploy/apply.py"
+          "dataforge/compat.py"
         ]
       },
       "source": "casaHoje.dataforgeHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje",
       "technology": null,
-      "title": "Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)"
+      "title": "Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)"
     },
     {
       "description": null,
@@ -4693,20 +4623,6 @@
       "target": "casaHoje.dataforgeHoje.deltaPoolHoje",
       "technology": null,
       "title": "Lê o curated nas threads do pool"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.deployHoje: Plano, aplicação e rollback pelo serviço",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/api/routers/deploy.py"
-      },
-      "source": "casaHoje.dataforgeHoje.apiHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.deployHoje",
-      "technology": null,
-      "title": "Plano, aplicação e rollback pelo serviço"
     },
     {
       "description": null,
@@ -4992,20 +4908,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.deployHoje: Monta o subcomando deploy",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/cli.py"
-      },
-      "source": "casaHoje.dataforgeHoje.cliHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.deployHoje",
-      "technology": null,
-      "title": "Monta o subcomando deploy"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje: Abre a janela admin e a janela do app",
       "kind": null,
       "links": [],
@@ -5118,74 +5020,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.apiHoje: Reconcilia os triggers do destino pela API (deploy na CLI)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": "dataforge/deploy/cli.py"
-      },
-      "source": "casaHoje.dataforgeHoje.deployHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.apiHoje",
-      "technology": null,
-      "title": "Reconcilia os triggers do destino pela API (deploy na CLI)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.compatHoje: Pasta do workspace e porta da API",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "dataforge/deploy/cli.py",
-          "dataforge/deploy/service.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje.deployHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.compatHoje",
-      "technology": null,
-      "title": "Pasta do workspace e porta da API"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.deployHoje -> casaHoje.dataforgeHoje.definicaoHoje: YAML pelo yamlio",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "dataforge/deploy/apply.py",
-          "dataforge/deploy/pairing.py",
-          "dataforge/deploy/plan.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje.deployHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.definicaoHoje",
-      "technology": null,
-      "title": "YAML pelo yamlio"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.deployHoje -> casaHoje.pipelineHoje: Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "arquivo",
-        "codigo": [
-          "dataforge/deploy/apply.py",
-          "dataforge/deploy/rollback.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje.deployHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje",
-      "technology": null,
-      "title": "Copia jobs, scripts, config, triggers e apps de um workspace para outro (sem uso em prod)"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje: Os painéis, a presença e a janela do app chamam a API local",
       "kind": null,
       "links": [],
@@ -5196,7 +5030,6 @@
           "dataforge/gui/panels/jobs.py",
           "dataforge/gui/panels/job_editor.py",
           "dataforge/gui/panels/scheduler.py",
-          "dataforge/gui/panels/deploy.py",
           "dataforge/gui/presence_client.py",
           "dataforge/gui/app_window.py"
         ]
@@ -5252,20 +5085,6 @@
       "target": "casaHoje.dataforgeHoje.definicaoHoje",
       "technology": null,
       "title": "Converte o cron na agenda"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.deployHoje: Tipos do plano no painel de deploy",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/gui/panels/deploy.py"
-      },
-      "source": "casaHoje.dataforgeHoje.guiHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.deployHoje",
-      "technology": null,
-      "title": "Tipos do plano no painel de deploy"
     },
     {
       "description": null,

@@ -130,10 +130,10 @@ model {
       codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/api/routers/apps.py']
     }
   }
-  casaHoje.dataforgeHoje -> casaHoje.pipelineHoje 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job); o deploy copia o workspace (sem uso em prod)' {
+  casaHoje.dataforgeHoje -> casaHoje.pipelineHoje 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)' {
     metadata {
       chamada ['arquivo', 'processo']
-      codigo ['dataforge/tasks/python_handler.py', 'dataforge/parser.py', 'dataforge/compat.py', 'dataforge/deploy/apply.py']
+      codigo ['dataforge/tasks/python_handler.py', 'dataforge/parser.py', 'dataforge/compat.py']
     }
   }
   casaHoje.dataforgeHoje -> casaHoje.dbDataforgeHoje 'Lê e escreve o histórico de execuções'

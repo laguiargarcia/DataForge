@@ -4,17 +4,6 @@ pytest_args = ["-o", "addopts=", "-p", "no:cacheprovider", "-p", "no:randomly"]
 check_args = ["--hypothesis-profile=deterministic"]
 env = { QT_QPA_PLATFORM = "offscreen" }
 
-[targets."dataforge/deploy/plan.py"]
-tests = ["tests/test_deploy_plan*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# Lowest mutation score `gate` accepts; CI fails below it. Raise it when the score rises.
-min_score = 0.945
-
-[targets."dataforge/deploy/apply.py"]
-tests = ["tests/test_deploy_apply*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-min_score = 0.9715
-
 [targets."dataforge/engine.py"]
 tests = ["tests/test_engine*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
@@ -29,11 +18,6 @@ timeout_multiplier = 3
 tests = ["tests/test_dag*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 min_score = 0.9777
-
-[targets."dataforge/deploy/pairing.py"]
-tests = ["tests/test_deploy_pairing*.py", "tests/test_deploy_plan*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-min_score = 0.9548
 
 # The leak guard, split by part (df-n8ac.36): the command and four modules, each its own target. It was
 # one target of 936 mutants in four shards (df-n8ac.32). Each part's tests are its own file, plus the
@@ -138,12 +122,6 @@ tests = ["tests/test_conditions*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 min_score = 1.0
 
-[targets."dataforge/deploy/ignore.py"]
-tests = ["tests/test_deploy_ignore*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 1 survivor, equivalent: encoding "UTF-8" for "utf-8" (one codec).
-min_score = 0.9629
-
 [targets."dataforge/parser.py"]
 tests = ["tests/test_parser*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
@@ -167,32 +145,6 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # No survivors. The schema SQL lives in the module constant _ADDED_COLUMNS, which mutmut does not mutate
 # (nor the ORM class bodies): it mutates only the functions.
 min_score = 1.0
-
-[targets."dataforge/deploy/ledger.py"]
-tests = ["tests/test_deploy_ledger*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 11 survivors. Equivalent: split(":") variants in _hex (no sha the ledger writes or reads has a second
-# ':'), rsplit("/") variants in is_temp_name (still the last segment), a missing log read as not clean
-# (append rewrites an empty log first: same bytes), and encode "UTF-8" for "utf-8" (one codec; the
-# encoding is explicit, so no locale case for the Windows job). Declined: the torn-line warning's
-# wording (tests check it names the log file and the last line).
-min_score = 0.9333
-
-[targets."dataforge/deploy/rollback.py"]
-tests = ["tests/test_deploy_rollback*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 6 survivors, all equivalent: break -> return in _prune_empty_dirs (nothing follows the loop), and the
-# order rollback prunes emptied folders in (5 sort variants): each walk climbs while a folder is empty,
-# so the last walk through a shared parent removes it whatever the order (the LIFO property and the
-# several-folders test cover nested and sibling folders). The crash sweep adds nothing here.
-min_score = 0.85
-
-[targets."dataforge/deploy/service.py"]
-tests = ["tests/test_deploy_service*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 2 survivors, both equivalent: applied=0 and entry_id=None dropped from the nothing-to-apply result,
-# which are AutoDeployResult's defaults.
-min_score = 0.989
 
 [targets."dataforge/tasks/python_handler.py"]
 tests = ["tests/test_python_handler*.py", "tests/test_env_file*.py"]
@@ -256,11 +208,6 @@ min_score = 1.0
 
 [targets."dataforge/tasks/message/channels/twilio_whatsapp.py"]
 tests = ["tests/test_message_twilio*.py"]
-copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-min_score = 1.0
-
-[targets."dataforge/deploy/models.py"]
-tests = ["tests/test_deploy_models*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 min_score = 1.0
 

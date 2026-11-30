@@ -44,7 +44,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/subsystems/compat.md | Compat | Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL |
 | docs/workspace-layout.md | Definição do workspace | When dealing with workspace paths, per-workspace data, or YAML reference for workspace/job/task definitions; writing a workspace web app and its backend (`app.yaml`, env, lifetime, icon) |
 | docs/caixas/casa.dataforge.deltaPool.md | Leituras Delta | When a server (the API or an app backend) reads a Delta table, or the gate refuses scan_delta/read_delta |
-| docs/caixas/casa.dataforge.deploy.md | Deploy | When using or changing dataforge deploy (workspace-to-workspace copy, ledger, rollback); not for the prod deploy |
 | docs/subsystems/gui.md | GUI admin e janela do app, Tela de admin, Segundo plano (API e bandeja) | When working on the PySide6 / Qt desktop surface |
 | docs/subsystems/db.md | Histórico de execuções, dataforge.db, Histórico e agendas | When changing schema or queries (SQLAlchemy ORM over SQLite: the execucoes, job_runs and schedules tables of dataforge.db) |
 | docs/caixas/casa.dataforge.instancia.md | Instância e presença | When the server does not start, another program or DataForge holds the port, dataforge stop refuses, or the server stops by itself |

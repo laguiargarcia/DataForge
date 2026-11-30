@@ -429,8 +429,8 @@ jobs:
         # Read by the report job, which comments on the PR.
         with: { name: report-tests-getfinance-windows, path: report/, if-no-files-found: ignore }
   tests-windows:
-    # Required check: every Windows shard, the GetFinance tests on Windows and the deploy smoke
-    # passed. Merges the shards' durations for the next run.
+    # Required check: every Windows shard, the GetFinance tests on Windows and the install-like-prod
+    # smoke passed. Merges the shards' durations for the next run.
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke]
     if: always()
     runs-on: ubuntu-latest
@@ -752,9 +752,7 @@ jobs:
         # Read by the report job, which comments on the PR.
         with: { name: report-testloop-tools, path: report/, if-no-files-found: ignore }
   windows-smoke:
-    # Deploy path guards on native Windows (df-llmm): NTFS drops a trailing dot or space, reads ':'
-    # as a stream and ignores case, which no Linux test reproduces (scripts/smoke_deploy_windows.py).
-    # Then installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
+    # Installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -766,11 +764,6 @@ jobs:
           uv sync --frozen --no-default-groups
           --no-install-package pyside6 --no-install-package pyside6-essentials
           --no-install-package pyside6-addons --no-install-package shiboken6
-      - name: Deploy smoke
-        shell: bash   # pipefail: the smoke's exit code survives the tee
-        run: |
-          mkdir -p report
-          uv run --frozen --no-sync python scripts/smoke_deploy_windows.py 2>&1 | tee report/windows-smoke.txt
       - name: Install like prod, which has no C compiler
         # This runner has MSVC and prod does not, so a dependency with no wheel for prod's Python
         # builds here and fails only at the deploy (df-gwjh, df-mvls). Runs update-prod.ps1 as

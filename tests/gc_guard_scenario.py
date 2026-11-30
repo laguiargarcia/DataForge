@@ -1,6 +1,6 @@
 """Child process for test_gui_gc_guard.py (df-3yh): Qt garbage, then a worker thread allocating.
 
-Run as `python tests/gc_guard_scenario.py guard|noguard`. Dropped deploy panels sit in reference
+Run as `python tests/gc_guard_scenario.py guard|noguard`. Dropped scheduler panels sit in reference
 cycles, so only the cyclic GC frees them. A worker thread then makes cyclic garbage of its own.
 Without the guard the worker's collection frees the panels off the GUI thread and the process
 segfaults; with gc_guard.install() only the main thread collects and the process exits 0.
@@ -18,14 +18,13 @@ class _Cycle:
 def main(mode: str) -> None:
     from PySide6.QtWidgets import QApplication
     from dataforge.gui import gc_guard
-    from dataforge.gui.panels import deploy
+    from dataforge.gui.panels import scheduler
 
     app = QApplication.instance() or QApplication(["scenario", "-platform", "offscreen"])
-    deploy.Panel._load_pipelines = lambda self: None     # no network
     if mode == "guard":
         gc_guard.install(app)
     for _ in range(5):
-        panel = deploy.Panel()
+        panel = scheduler.Panel()
         panel.cycle = panel          # garbage only the cyclic GC can free
         del panel
 

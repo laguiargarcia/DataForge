@@ -66,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     for name, (_, add_options) in COMMANDS.items():
         p = sub.add_parser(name)
-        p.add_argument("module", help="repo-relative path, e.g. dataforge/deploy/plan.py")
+        p.add_argument("module", help="repo-relative path, e.g. dataforge/cron.py")
         add_options(p)
     for name, (_, add_options) in REPO_COMMANDS.items():
         add_options(sub.add_parser(name))

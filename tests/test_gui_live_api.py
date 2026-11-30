@@ -7,7 +7,7 @@ of tests/live_api.py, on a temporary DATAFORGE_HOME, and every test also checks 
 tests/gui_contract.py: each field the panel read from a response is one the server sent.
 
 One test per panel family: jobs (run detail live and from History, the job list and the editor),
-main window, scheduler and deploy. The server runs in a background thread; tests/conftest.py keeps
+main window, and scheduler. The server runs in a background thread; tests/conftest.py keeps
 the automatic garbage collector off, so it never destroys a widget off the GUI thread (df-3yh).
 """
 import time
@@ -54,8 +54,8 @@ def app():
 def gui(app):
     """The GUI modules, imported once a QApplication exists (docs/subsystems/gui.md)."""
     from dataforge.gui import main_window
-    from dataforge.gui.panels import deploy, job_editor, jobs, scheduler
-    return types.SimpleNamespace(main_window=main_window, deploy=deploy, job_editor=job_editor,
+    from dataforge.gui.panels import job_editor, jobs, scheduler
+    return types.SimpleNamespace(main_window=main_window, job_editor=job_editor,
                                  jobs=jobs, scheduler=scheduler)
 
 
@@ -71,7 +71,7 @@ def live(workspace_dir, monkeypatch):
 @pytest.fixture
 def reads(gui, monkeypatch):
     recorder = FieldReads()
-    recorder.install(monkeypatch, gui.jobs, gui.job_editor, gui.scheduler, gui.deploy,
+    recorder.install(monkeypatch, gui.jobs, gui.job_editor, gui.scheduler,
                      gui.main_window)
     monkeypatch.setattr(gui.jobs, "QSettings", _MemorySettings)
     monkeypatch.setattr(gui.main_window, "QSettings", _MemorySettings)
@@ -266,31 +266,3 @@ def test_scheduler_lists_a_trigger_and_opens_it_with_its_job_row(gui, scheduler_
 @pytest.mark.xfail(strict=True, reason="df-ahua.16.12: GET /{ws}/triggers sends no last_run")
 def test_scheduler_reads_only_fields_the_server_sends(scheduler_panel, reads):
     _assert_contract(reads)
-
-
-def test_deploy_shows_the_plan_and_the_last_deploy(gui, live, reads, dataforge_home, workspace_dir):
-    prod = dataforge_home / "workspaces" / "prod_ws"
-    prod.mkdir()
-    (prod / "workspace.yaml").write_bytes(b"name: prod_ws\n")
-    (workspace_dir / "deploy").mkdir()
-    (workspace_dir / "deploy" / "to-prod.yaml").write_bytes(
-        b"target: prod_ws\npairs:\n  - {source: 'scripts/**', target: 'scripts/'}\n")
-    applied = httpx.post(f"{live}/api/workspaces/{_WS}/deploy/to-prod/apply", json={}, timeout=10)
-    assert applied.status_code == 200
-    (workspace_dir / "scripts" / "new.py").write_bytes(b"print('new')\n")
-
-    panel = gui.deploy.Panel()
-    try:
-        panel.set_workspace(_WS)
-        _wait_for(lambda: "last:" in panel._status_label.text(), "the deploy status")
-        _wait_for(lambda: panel._tree.topLevelItemCount() > 0, "the plan")
-        assert panel._route_label.text() == f"{_WS} → prod_ws"
-        assert panel._status_label.text().startswith("1 pending · last: test_ws → prod_ws [to-prod]")
-        assert panel._rollback_btn.isEnabled()
-        planned = [panel._tree.topLevelItem(i).child(j).text(0)
-                   for i in range(panel._tree.topLevelItemCount())
-                   for j in range(panel._tree.topLevelItem(i).childCount())]
-        assert "scripts/new.py" in planned
-        _assert_contract(reads)
-    finally:
-        _close(panel)

@@ -70,11 +70,11 @@ def _deregister_os_trigger(ws: str, trigger_name: str) -> None:
 
 def reconcile_os_trigger(ws: str, name: str) -> str | None:
     """Make the OS scheduled task match the on-disk trigger definition: (re)register with its
-    current cron if the trigger exists and is enabled, else deregister. Used after a deploy/rollback
-    changes a trigger's definition — the daemon is the single OS-task writer. Idempotent; returns an
+    current cron if the trigger exists and is enabled, else deregister. Used after a trigger's
+    definition changes on disk — the daemon is the single OS-task writer. Idempotent; returns an
     optional registration warning.
 
-    The deploy calls this with names taken from trigger FILES, which no route validated: an
+    Callers may pass names taken from trigger FILES, which no route validated: an
     unsafe name is skipped with a warning, never handed to the OS scheduler (df-utq8)."""
     if not valid_name(name):
         logger.warning("reconcile_os_trigger: skipped a trigger with an invalid name")   # no raw name: S5145
@@ -147,8 +147,8 @@ def update_trigger(ws: str, name: str, trigger: TriggerModel):
 
 @router.post("/{ws}/triggers/{name}/reconcile")
 def reconcile_trigger(ws: str, name: str):
-    """Re-sync the OS scheduled task with the on-disk trigger definition (called after a deploy so
-    a definition change actually reaches the live schedule). The daemon is the single OS-task writer."""
+    """Re-sync the OS scheduled task with the on-disk trigger definition (so a definition change on
+    disk actually reaches the live schedule). The daemon is the single OS-task writer."""
     _validate_trigger_name(name)
     try:
         resolve_workspace(ws)  # 404 for an unknown workspace before touching the OS schedule

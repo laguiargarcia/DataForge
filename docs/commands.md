@@ -212,11 +212,6 @@ running, or one that printed nothing). Like `execucoes list`, it reads `<ws>/dat
 API are in `<ws>/dataforge.db` (df-ahua.16.14). Before df-ahua.16.2 it looked for a
 `logs/execucao_<id>_*.log` file that nothing writes, and always failed.
 
-## Cross-workspace deploy
-
-A `dataforge deploy` command group exists for cross-workspace deploy (e.g. promoting a
-workspace to prod). Run `dataforge deploy --help` for subcommands.
-
 ## CLI — from inside workspace dir (auto-detect)
 
 ```bash
