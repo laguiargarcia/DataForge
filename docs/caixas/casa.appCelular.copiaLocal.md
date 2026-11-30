@@ -1,17 +1,37 @@
 ---
 topic: "Cópia local e fila"
-read_when: "Working on the C4 box casaAlvo.appCelularAlvo.copiaLocalAlvo or the code it covers"
+read_when: "When making the ninho app work without network: the on-device copy of what screens show and the queue of offline changes (df-8x0m.23.8)"
 code: []
-status: esboço
-gerado: sha256-fe216c2b58f068d4d5a49a3089590ed1ae7f3afede10a8761624a305fe8bd065
+status: pronto
 ---
 
 # Cópia local e fila
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaAlvo.appCelularAlvo.copiaLocalAlvo` | componente | TypeScript |
+- A target box only: there is no code yet. Today every screen needs the network: no local store, no
+  queue (`ninho/telas/src/dados.ts:3-6`); offline, a change fails and the screen goes back to what
+  it showed (`ninho/telas/src/dados.ts:56-79`, df-8x0m.23.22.7).
+- What it will hold, how the queue syncs and which screens join is the open decision df-8x0m.23.8.
+- The only device storage today is small and unrelated: the Desejos part and the apply run id
+  ([Desejos](casa.telasNinho.desejosTelas.md), [Finanças](casa.telasNinho.financasTelas.md)).
 
-`casaAlvo.appCelularAlvo.copiaLocalAlvo`: Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (a última escrita vence, por item). A lista e a agenda com certeza; o que mais entra (as edições de finanças, a sessão sem rede) decide df-8x0m.23.8; o aplicar exige rede
+## Rules and invariants
+
+To be set by df-8x0m.23.8.
+
+## How to run and test
+
+Nothing to run yet.
+
+## Known traps
+
+None known yet.
+
+## Who it talks to
+
+| Arrow (target) | Contract |
+| --- | --- |
+| Compras, Agenda → Cópia local | df-8x0m.23.8 |
+| Cópia local → Comum às telas (`pedir`) | none |
+| Cópia local → [Lista de compras](casa.ninho.lista.md), [Agenda](casa.servidor.agenda.md) | [server-modules](../architecture-v2/server-modules.md); the client contract is df-8x0m.23.8 |

@@ -1,23 +1,52 @@
 ---
 topic: "Tela dos desejos"
-read_when: "Working on the C4 box casaHoje.telasNinhoHoje.desejosTelasHoje, casaAlvo.appCelularAlvo.desejosTelasAlvo or the code it covers"
+read_when: "When changing the Desejos screen of the ninho: its parts per person and Nós dois, editing a wish, notes and links, or the surprise gift"
 code:
   - ninho/telas/src/desejos
-status: esboço
-gerado: sha256-dbbb425d20040c563c10ea97c360bae9fe7fa58e75c731bef38a5f459dc34060
+status: pronto
 ---
 
 # Tela dos desejos
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.telasNinhoHoje.desejosTelasHoje` | componente | React, TypeScript |
-| `casaAlvo.appCelularAlvo.desejosTelasAlvo` | componente | React, TypeScript |
+- Reads `/api/desejos` and `/api/pessoas` together (`src/desejos/Desejos.tsx:18-22`); the parts are
+  one per person and "Nós dois" (`src/desejos/api.ts:62-69`).
+- Opens on the last part used on this device, else the part of who logged in, else Nós dois
+  (`src/desejos/api.ts:80-85`); the part is kept in `localStorage` key `ninho.desejos.parte`, and the
+  screen just forgets without storage (`src/desejos/api.ts:87-105`).
+- Create, edit title, move part, mark fulfilled, delete, add and delete notes, mark and unmark the
+  gift: the client is `src/desejos/api.ts:36-51`; the screen's description is
+  `src/desejos/Desejos.tsx:11-17`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+- Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 
-`casaHoje.telasNinhoHoje.desejosTelasHoje`: Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros
+## Rules and invariants
 
-`casaAlvo.appCelularAlvo.desejosTelasAlvo`: Os desejos de cada pessoa da casa e os dos dois (Nós dois): abre na última parte usada neste aparelho, senão na de quem entrou; criar, editar, mover de parte, marcar realizado, apagar, anotar e marcar presente nos desejos dos outros
+- A note is a link only when the server says so, and its text goes in `href` as text, never as built
+  HTML (`src/desejos/Desejos.tsx:39-46`).
+- The gift mark only shows what the server sends (`presente` is null for the owner) and is never
+  optimistic (`src/desejos/Desejos.tsx:53-54`, `src/desejos/api.ts:53-60`); the secret is the
+  server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
+  data").
+- The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts:31-34`).
 
-Code: `ninho/telas/src/desejos`.
+## How to run and test
+
+`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts:168-274` (create, link,
+move, fulfil, delete), `:276-375` (the gift, seen by two people) and `:377-475` (refused title, long
+text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
+
+## Known traps
+
+- An open card is keyed by id and fulfilled state, so a wish fulfilled by the other person closes
+  instead of opening inside the collapsed archive (`src/desejos/Desejos.tsx:234-236`).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
+| Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
+| Desejos → Comum às telas, Casca (`Eu`) | none; TS import |
+
+Target (`desejosTelasAlvo`): the same.
