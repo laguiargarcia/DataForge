@@ -1,7 +1,8 @@
 """scripts/prod/deploy.sh (df-n8ac.11): what the post-merge hook deploys, and when it rolls back.
 
 The script runs for real in a throwaway git repository; uv, wslpath and powershell.exe are stubs on
-PATH that record their arguments, so no test touches prod, Windows or the network.
+PATH that record their arguments, so no test touches prod, Windows or the network. npx (LikeC4) is a
+stub too: its build writes a placeholder page.
 """
 import os
 import shutil
@@ -17,6 +18,7 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="deploy.sh runs 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "prod" / "deploy.sh"
 MIRROR = SCRIPT.with_name("mirror_workspace.py")
+MODELO = SCRIPT.parents[1] / "arquitetura" / "modelo.py"
 
 _STUBS = {
     # uv build --wheel --out-dir DIR SRC / uv export ... --output-file FILE
@@ -38,6 +40,15 @@ n=$(grep -c '^ps ' "$STUB_LOG")
 rcs=($STUB_RCS)
 exit "${rcs[$((n-1))]:-0}"
 """,
+    # npx --yes likec4@V validate|build ... -o DIR SRC; every call exits STUB_NPX_RC (0 by default).
+    "npx": """#!/usr/bin/env bash
+echo "npx $*" >> "$STUB_LOG"
+[[ ${STUB_NPX_RC:-0} == 0 ]] || exit "$STUB_NPX_RC"
+while [[ $# -gt 0 ]]; do
+  [[ $1 == -o ]] && { mkdir -p "$2"; echo "<html>c4</html>" > "$2/index.html"; }
+  shift
+done
+""",
 }
 
 
@@ -47,6 +58,7 @@ def prod(tmp_path):
     repo = make_repo(tmp_path)
     write(repo / ".python-version", "3.14\n")
     write(repo / "scripts" / "prod" / "mirror_workspace.py", MIRROR.read_text(encoding="utf-8"))
+    write(repo / "scripts" / "arquitetura" / "modelo.py", MODELO.read_text(encoding="utf-8"))
     write(repo / "workspaces" / "GetFinance" / "scripts" / "a.py", "a = 1\n")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "release")
@@ -179,3 +191,33 @@ def test_a_failed_mirror_rolls_the_engine_back(prod):
     assert len(calls) == 2
     assert "-Rollback" in calls[1]
     assert "mirror: FAILED" in r.stderr
+
+
+def _page(prod) -> Path:
+    return prod["home"] / "arquitetura.html"
+
+
+def test_the_c4_diagrams_of_the_same_commit_are_built_into_prod(prod):
+    r = _deploy(prod["repo"], prod["env"])
+    assert r.returncode == 0, r.stderr
+    assert _page(prod).read_text(encoding="utf-8") == "<html>c4</html>\n"
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    src = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}" / "src" / "arquitetura"
+    npx = [line for line in prod["log"].read_text(encoding="utf-8").splitlines() if line.startswith("npx ")]
+    assert [line.split()[3] for line in npx] == ["validate", "build"]
+    assert all(line.endswith(f" {src}") for line in npx)   # the release's own .c4, not the checkout's
+
+
+def test_a_failed_c4_build_warns_and_keeps_the_deploy_and_the_previous_page(prod):
+    _page(prod).write_text("previous\n", encoding="utf-8")
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_NPX_RC": "1"})
+    assert r.returncode == 0
+    assert "did not build" in r.stderr
+    assert _page(prod).read_text(encoding="utf-8") == "previous\n"
+    assert len(_ps_calls(prod["log"])) == 1
+
+
+@pytest.mark.parametrize("rcs", ["3", "4", "1 0"])
+def test_no_c4_build_when_the_deploy_did_not_go_through(prod, rcs):
+    _deploy(prod["repo"], {**prod["env"], "STUB_RCS": rcs})
+    assert not _page(prod).exists()

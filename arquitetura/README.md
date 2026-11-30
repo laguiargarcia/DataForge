@@ -329,7 +329,12 @@ elemento liga. A docstring do script dá a API que os outros scripts usam (`docs
 npx likec4@1.61.1 start arquitetura        # prévia no navegador
 npx likec4@1.61.1 validate --max-warnings 0 arquitetura   # sintaxe e semântica; aviso também falha
 npx likec4@1.61.1 build arquitetura --output-single-file -o /tmp/likec4-out   # HTML único
+python3 scripts/arquitetura/modelo.py html  # valida e gera o HTML único em arquitetura/dist/index.html
 ```
+
+Cada deploy roda o `modelo.py html` do commit implantado e copia a página para
+`arquitetura.html` na pasta de prod do Windows (`docs/commands.md`, "Updating prod"; df-oa3j). Na
+vista `index`, as duas caixas dizem qual é o sistema de hoje (atual) e qual é o alvo.
 
 `arquitetura/dist/` é ignorado pelo git, se preferir gerar a saída ali.
 
