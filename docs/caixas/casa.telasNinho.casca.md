@@ -46,7 +46,7 @@ status: pronto
 ## How to run and test
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` (unit),
-`e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar) the bar tests of
+`e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar), the bar tests of
 `e2e/tela.spec.ts:51-106` and the logo and icons test `e2e/tela.spec.ts:638-649`.
 
 ## Known traps
