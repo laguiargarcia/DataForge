@@ -16,8 +16,8 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.appCelular.agendaTelas.md (esboço) | Tela da agenda | Working on the C4 box casaAlvo.appCelularAlvo.agendaTelasAlvo or the code it covers |
-| docs/caixas/casa.appCelular.copiaLocal.md (esboço) | Cópia local e fila | Working on the C4 box casaAlvo.appCelularAlvo.copiaLocalAlvo or the code it covers |
+| docs/caixas/casa.appCelular.agendaTelas.md | Tela da agenda | When building the agenda screen of the ninho app (df-8x0m.23.21) |
+| docs/caixas/casa.appCelular.copiaLocal.md | Cópia local e fila | When making the ninho app work without network: the on-device copy of what screens show and the queue of offline changes (df-8x0m.23.8) |
 
 #### Zips do backup
 
@@ -133,12 +133,12 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.telasNinho.md (esboço) | App no celular, Telas do ninho | Working on the C4 box casaHoje.telasNinhoHoje, casaAlvo.appCelularAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.casca.md (esboço) | Casca | Working on the C4 box casaHoje.telasNinhoHoje.cascaHoje, casaAlvo.appCelularAlvo.cascaAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.comumTelas.md (esboço) | Comum às telas | Working on the C4 box casaHoje.telasNinhoHoje.comumTelasHoje, casaAlvo.appCelularAlvo.comumTelasAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.desejosTelas.md (esboço) | Tela dos desejos | Working on the C4 box casaHoje.telasNinhoHoje.desejosTelasHoje, casaAlvo.appCelularAlvo.desejosTelasAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.financasTelas.md (esboço) | Tela de finanças | Working on the C4 box casaHoje.telasNinhoHoje.financasTelasHoje, casaAlvo.appCelularAlvo.financasTelasAlvo or the code it covers |
-| docs/caixas/casa.telasNinho.listaTelas.md (esboço) | Tela da lista de compras | Working on the C4 box casaHoje.telasNinhoHoje.listaTelasHoje, casaAlvo.appCelularAlvo.listaTelasAlvo or the code it covers |
+| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho | When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Finanças), its build in ninho/telas/dist, or the ninho visual identity |
+| docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, or adding a module screen |
+| docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo |
+| docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screen of the ninho: its parts per person and Nós dois, editing a wish, notes and links, or the surprise gift |
+| docs/caixas/casa.telasNinho.financasTelas.md | Tela de finanças | When changing the Finanças screen of the ninho: the month's transactions, correcting a subcategory, the pending-edits notice, or applying and following the run |
+| docs/caixas/casa.telasNinho.listaTelas.md | Tela da lista de compras | When changing the Compras screen of the ninho: adding, marking, deleting or clearing items, or how it re-reads the shared list |
 
 ### Pessoas e sistemas externos
 

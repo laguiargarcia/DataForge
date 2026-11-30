@@ -1,6 +1,6 @@
 ---
 topic: "Casca"
-read_when: "Working on the C4 box casaHoje.telasNinhoHoje.cascaHoje, casaAlvo.appCelularAlvo.cascaAlvo or the code it covers"
+read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, or adding a module screen"
 code:
   - ninho/telas/index.html
   - ninho/telas/public
@@ -9,21 +9,60 @@ code:
   - ninho/telas/src/eu.ts
   - ninho/telas/src/index.css
   - ninho/telas/src/main.tsx
-status: esboço
-gerado: sha256-d4143ae70a4167c634a3d7a374a9bf05f3360e2216bb6128b3e0cd15eb9cd21f
+status: pronto
 ---
 
 # Casca
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.telasNinhoHoje.cascaHoje` | componente | React, TypeScript |
-| `casaAlvo.appCelularAlvo.cascaAlvo` | componente | React, TypeScript |
+- **Page.** `index.html` (cream `theme-color`, the two icons of `public/`) loads `main.tsx`, which
+  mounts `App` with `index.css` (`index.html:1-16`, `src/main.tsx:1-10`). The colours and fonts in
+  `src/index.css:13-30` are those of `ninho/identidade/README.md`; titles fall back to a system
+  serif until Migra is licensed (`src/index.css:28-29`).
+- **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
+  the login form shows (`src/eu.ts:10-15`, `src/App.tsx:50-56`, `:99-101`).
+- **Login.** `Entrar` is a real `<form>` with `username` / `current-password` so iCloud Passwords
+  fill it; a wrong password clears the field and keeps the focus (`src/Entrar.tsx:5-8`, `:21-37`).
+  `entrar` calls `fetch` directly, not `pedir`: a 401 there is a wrong password, not a lost session
+  (`src/eu.ts:17-28`).
+- **Modules.** `MODULOS` lists the screens; only the person's modules show and mount
+  (`src/App.tsx:21-25`, `:84`, `src/eu.ts:33-36`). A person with none sees a notice and Sair
+  (`src/App.tsx:102-105`).
+- **Sair.** Two taps (the second within 4 s), then the page leaves at once, with or without the
+  server's answer, and drops the screen and month of who left (`src/App.tsx:28-29`, `:61-82`).
+- It does not read any module's data; each screen does.
 
-`casaHoje.telasNinhoHoje.cascaHoje`: A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair
+## Rules and invariants
 
-`casaAlvo.appCelularAlvo.cascaAlvo`: A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas, a decidir em df-8x0m.23.8
+- Every screen stays mounted and hidden; it gets `aberta` and `eu` (`src/App.tsx:18`, `:109-115`).
+- `?tela=` is the shell's only part of the address; a module the person lacks falls to the first
+  one they have (`src/App.tsx:85-97`, `src/eu.ts:38-41`).
+- Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
+  new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
+- A new module is one entry in `MODULOS` (`src/App.tsx:9-10`).
 
-Code: `ninho/telas/index.html`, `ninho/telas/public`, `ninho/telas/src/App.tsx`, `ninho/telas/src/Entrar.tsx`, `ninho/telas/src/eu.ts`, `ninho/telas/src/index.css`, `ninho/telas/src/main.tsx`.
+## How to run and test
+
+Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` (unit),
+`e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar) and the bar tests of
+`e2e/tela.spec.ts:51-106`.
+
+## Known traps
+
+- The two icons open without a session because Safari fetches the home-screen icon without it
+  (df-8x0m.23.29; [commands.md](../commands.md)).
+- The form replaced the browser's login box, which was slow and saved nothing in the iPhone app
+  (`src/Entrar.tsx:5-8`, df-8x0m.23.31.5).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
+| Casca → Comum às telas (request, 401, Logo) | none; TS import |
+| Casca → Compras, Desejos, Finanças (mounts them) | none; TS import |
+| Desejos → Casca (the `Eu` type) | none; TS import |
+
+Target (`cascaAlvo`): also mounts the [agenda screen](casa.appCelular.agendaTelas.md)
+(df-8x0m.23.21); knowing who is in and opening screens without network is df-8x0m.23.8.
