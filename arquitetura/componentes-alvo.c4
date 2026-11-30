@@ -148,6 +148,7 @@ model {
     tasksAlvo = componente 'Tipos de task' {
       #muda
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
+      link ../docs/subsystems/tasks-message.md 'doc extra'
       description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: quem é avisado quando o pipeline falha ou o dado diverge, a decidir em df-8x0m.23.9'
       technology 'Python'
       metadata {

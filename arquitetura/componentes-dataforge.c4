@@ -5,6 +5,7 @@ model {
   extend casaHoje.dataforgeHoje {
     cliHoje = componente 'CLI' {
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
+      link ../docs/architecture-v2/engine-interface.md 'doc extra'
       description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, deploy, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema'
       technology 'Python, Typer'
       metadata {

@@ -12,7 +12,10 @@ status: pronto
 One of the contracts of `docs/adr/0006-architecture-v2-four-pieces.md`. It is the target, not
 today's code. Today: `dataforge run <workspace> <job>` runs a job with no server up, waits for it to
 end, prints text for a person and never prints the run id, exits 1 when the run fails or the
-workspace is unknown, waits in a per-workspace queue (a file lock) when another run holds the
+workspace is unknown. `dataforge run --detach <workspace> <job>` records the run, starts it in a
+detached process and answers at once one JSON object with its run id (exit 2 on an invalid
+request); `dataforge run-state <run id> [--wait] [--timeout s]` answers the run's state as JSON
+(exit 2 for an unknown id, 4 when `--timeout` runs out). Either way a run waits in a per-workspace queue (a file lock) when another run holds the
 workspace, and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a folder with a
 `workspace.yaml`). A job that does not exist ends in a traceback and leaves a `pending` row in the
 history that nothing finishes (df-8x0m.23.16). The OS scheduler calls `dataforge scheduled-run

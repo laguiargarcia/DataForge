@@ -26,7 +26,9 @@ doc that covers more than one box. `conferir` fails, naming the element, when an
 exist, has no front matter or a front matter without topic, read_when, code or status (`esboço` or
 `pronto`), when its code: does not cover every metadata.codigo path of the elements that link it
 (a path is covered by itself or by a folder above it; the doc may add paths, and each code: path
-must exist), and when a file under docs/caixas/ is linked by no element.
+must exist), and when a file under docs/caixas/ is linked by no `doc` or `doc extra`. A `doc extra`
+fails the same way when its address is not ../docs/<path>.md or its doc is missing or has an
+incomplete front matter, but its code: need not cover the box.
 
 `esbocar` gives every element without a `doc` link the doc of its Hoje/Alvo twin, when the twin
 links one (the same piece: same id without the Hoje/Alvo suffix of each segment), or else the
@@ -295,17 +297,24 @@ def conferir(m: dict, raiz: Path = REPO) -> list[str]:
     linked = docs_por_elemento(m)
     for path, ids in sorted(_agrupar(linked).items()):
         problems += _problemas_doc(path, ids, por_id, raiz)
-    extras = defaultdict(list)
-    for eid, paths in sorted(extras_por_elemento(m).items()):
-        for path in paths:
-            extras[path].append(eid)
-    for path, ids in sorted(extras.items()):
-        problems += _problemas_doc(path, ids, por_id, raiz, cobrir=False)
+    extras = _agrupar_extras(m)
+    for path, ids in sorted(extras.items()):  # a doc that is also some box's `doc` was checked above
+        if path not in linked.values():
+            problems += _problemas_doc(path, ids, por_id, raiz, cobrir=False)
     caixas = raiz / CAIXAS
     if caixas.is_dir():
         problems += [f"error: {f.relative_to(raiz).as_posix()} is linked by no element of the model: remove it"
                      for f in sorted(caixas.rglob("*.md")) if f.relative_to(raiz).as_posix() not in {*linked.values(), *extras}]
     return problems
+
+
+def _agrupar_extras(m: dict) -> dict[str, list[str]]:
+    """{doc path: [element id]} of the `doc extra` links."""
+    grupos = defaultdict(list)
+    for eid, paths in sorted(extras_por_elemento(m).items()):
+        for path in paths:
+            grupos[path].append(eid)
+    return grupos
 
 
 def _agrupar(linked: dict[str, str]) -> dict[str, list[str]]:

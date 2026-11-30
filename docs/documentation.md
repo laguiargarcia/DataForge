@@ -29,7 +29,10 @@ Every doc belongs to one part of the INDEX, or `conferir` fails naming it:
   the title `doc extra` (`link ../docs/<path>.md 'doc extra'`, after its `doc` link). The INDEX
   lists them in the box's table after its `doc`. The `doc` stays the box's doc: `esbocar` writes it,
   and its `code:` must cover the box's `codigo`; a `doc extra` must exist with a full front matter
-  (its `code:` paths must exist, but need not cover the box).
+  (its `code:` paths must exist, but need not cover the box). Link it from today's and the
+  target's box alike when it is about both. Limit: the INDEX moves a box into the table of the
+  first box of its system that shares its `doc`, never by its `doc extra`, so an extra doc linked
+  by boxes under different containers is a row in each of their tables.
 - **A transversal doc**: it covers no box (commands, test rules, the bead check, the quality gate,
   session coordination, conventions, this file...). Its front matter says `transversal: true`, and
   the INDEX lists its `topic` and `read_when`.

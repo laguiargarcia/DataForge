@@ -40,7 +40,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/subsystems/api.md | API HTTP, API de admin, Rota genérica de tabelas | When working on the HTTP / FastAPI surface (routers, the app backend proxy, `/health`, `/api/instance` presence and shutdown) |
 | docs/caixas/casa.dataforge.apps.md (esboço) | Hospedagem de apps | Working on the C4 box casaHoje.dataforgeHoje.appsHoje, casaAlvo.dataforgeAlvo.appsAlvo or the code it covers |
 | docs/caixas/casa.dataforge.cli.md (esboço) | CLI, CLI (interface pública) | Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers |
-| docs/architecture-v2/engine-interface.md | CLI (interface pública) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
+| docs/architecture-v2/engine-interface.md | CLI, CLI (interface pública) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
 | docs/subsystems/compat.md | Compat | Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL |
 | docs/workspace-layout.md | Definição do workspace | When dealing with workspace paths, per-workspace data, or YAML reference for workspace/job/task definitions; writing a workspace web app and its backend (`app.yaml`, env, lifetime, icon) |
 | docs/caixas/casa.dataforge.deltaPool.md (esboço) | Leituras Delta | Working on the C4 box casaHoje.dataforgeHoje.deltaPoolHoje, casaAlvo.dataforgeAlvo.deltaPoolAlvo or the code it covers |
