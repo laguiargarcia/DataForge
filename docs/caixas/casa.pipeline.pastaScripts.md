@@ -3,6 +3,7 @@ topic: "Pasta dos scripts (scripts/)"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers"
 code: []
 status: esboço
+gerado: sha256-52b07021db97f7cf148a280227e82a72944aa1933e1c364918137d9cc3ca90f5
 ---
 
 # Pasta dos scripts (scripts/)

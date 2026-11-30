@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.frontFinancasHoje.extratosFinancasHoj
 code:
   - workspaces/GetFinance/apps/financas/src/extratos.ts
 status: esboço
+gerado: sha256-9bca2607be63de47b09d5999b2d4e9f4d31ffcb9bf2bc16a49ea7d2d80b530d9
 ---
 
 # Extratos

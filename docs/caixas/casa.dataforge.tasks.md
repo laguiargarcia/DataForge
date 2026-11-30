@@ -1,23 +1,62 @@
 ---
 topic: "Tipos de task"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.tasksHoje, casaAlvo.dataforgeAlvo.tasksAlvo or the code it covers"
+read_when: "When adding a task type, or a python, job, error or message task behaves wrong"
 code:
   - dataforge/__init__.py
   - dataforge/tasks
-status: esboço
+status: pronto
 ---
 
 # Tipos de task
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.dataforgeHoje.tasksHoje` | componente | Python |
-| `casaAlvo.dataforgeAlvo.tasksAlvo` | componente | Python |
+- **Registry.** `register` adds a handler class by its `type_name` and refuses a repeated name;
+  `get_handler` answers it or a `KeyError` naming the registered types
+  (`dataforge/tasks/__init__.py:16-30`). The engine asks it for each task
+  (`dataforge/engine.py:29`).
+- **Built-ins**, registered by the package `__init__` in every process that imports `dataforge`,
+  the app backend included (`dataforge/__init__.py:1-11`):
+  - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
+    params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py:24-60`).
+  - `job`: runs another job of the workspace and answers 0 only on success
+    (`dataforge/tasks/job_handler.py:6-17`).
+  - `error`: always forces the run to fail (`forces_run_failure = True`,
+    `dataforge/tasks/error_handler.py:9-12`; used by the engine at `dataforge/engine.py:82`).
+  - `message`: e-mail, SMS, WhatsApp; see [tasks-message.md](../subsystems/tasks-message.md). It is
+    off in today's jobs (`active: false`, `workspaces/GetFinance/jobs/finance_daily/job.yaml:279`).
+- It does not order tasks or decide skips: that is the [engine](../subsystems/engine.md).
 
-`casaHoje.dataforgeHoje.tasksHoje`: O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive
+## Rules and invariants
 
-`casaAlvo.dataforgeAlvo.tasksAlvo`: O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: quem é avisado quando o pipeline falha ou o dado diverge, a decidir em df-8x0m.23.9
+- `task.script` is relative to the workspace's `scripts/` ([scripts-conventions.md](../scripts-conventions.md)).
+- A handler is a `Protocol`: `type_name`, `required_fields`, `forces_run_failure`, `run(...) -> int`
+  (`dataforge/tasks/__init__.py:7-13`).
 
-Code: `dataforge/__init__.py`, `dataforge/tasks`.
+## How to run and test
+
+`dataforge run GetFinance finance_demo` runs the `python` tasks; its `error` task (`job_failed`)
+runs only when something failed, and no job has a `job` task. Tests:
+`tests/test_tasks_registry.py`, `tests/test_registry.py`, `tests/test_python_handler.py`,
+`tests/test_job_handler.py`, `tests/test_error_handler.py`, `tests/test_message_*.py`,
+`tests/test_engine_message_e2e.py`.
+
+## Known traps
+
+- The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
+  reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
+  raises `ValueError` (`dataforge/tasks/__init__.py:21-22`).
+- While an alert task is inactive the engine drops edges to it, which changes the run's end state
+  (comments in `workspaces/GetFinance/jobs/finance_daily/job.yaml:316-322`).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Tasks → pipeline (each `python` task as a process with the job's `.env`) | [engine-interface.md](../architecture-v2/engine-interface.md), "What a task gets" |
+| Tasks → banco do DataForge (task row) | [db](../subsystems/db.md) |
+| Motor → Tasks (handler per task); Tasks → Motor (`job` task) | [engine](../subsystems/engine.md) |
+| Tasks → definição, histórico, compat | none; Python import |
+| rotasFinancas → Tasks (importing `dataforge` registers the types) | none |
+
+Target: who is told when the pipeline fails or the data diverges is open in df-8x0m.23.9.

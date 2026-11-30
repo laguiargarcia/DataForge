@@ -6,6 +6,7 @@ code:
   - workspaces/GetFinance/apps/financas/src/App.tsx
   - workspaces/GetFinance/apps/financas/src/main.tsx
 status: esboço
+gerado: sha256-d46ff728ec295a661175b6d50c5b0457b9b67303c789a9e46180e4bafc1e90d5
 ---
 
 # Casca do app

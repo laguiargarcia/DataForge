@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, ca
 code:
   - workspaces/GetFinance/scripts/cleansed2curated
 status: esboço
+gerado: sha256-1e7563e1a49367c0579668fe8d514c3bb5093381e0a381fbefe55508d4d630d5
 ---
 
 # cleansed2curated

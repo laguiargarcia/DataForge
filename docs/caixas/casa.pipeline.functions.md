@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the cod
 code:
   - workspaces/GetFinance/scripts/functions
 status: esboço
+gerado: sha256-22c4ec03238d46d0f013fe450cac57163c2ef45493c565e5561fda55055e4ebe
 ---
 
 # functions

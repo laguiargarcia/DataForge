@@ -5,6 +5,7 @@ code:
   - ninho/identidade
   - ninho/telas
 status: esboço
+gerado: sha256-83533bb79eedea399bcf16b84b7842791b19412d4d6e10ff6df30debe645d198
 ---
 
 # Telas do ninho / App no celular

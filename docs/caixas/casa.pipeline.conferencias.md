@@ -8,6 +8,7 @@ code:
   - workspaces/GetFinance/scripts/report/lancamentos_suspeitos.py
   - workspaces/GetFinance/scripts/report/veredito_extrato.py
 status: esboço
+gerado: sha256-1c4e19e2ebd173c163282fdabe2812d61b8b9ee892467aef860080a6cdde706f
 ---
 
 # Regras de conferência e extrato

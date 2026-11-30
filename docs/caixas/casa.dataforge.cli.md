@@ -1,23 +1,72 @@
 ---
-topic: "CLI / CLI (interface pública)"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.cliHoje, casaAlvo.dataforgeAlvo.cliAlvo or the code it covers"
+topic: "CLI"
+read_when: "When adding or changing a dataforge command, its exit codes or JSON output, or how a product or the OS scheduler calls the engine"
 code:
   - dataforge/__main__.py
   - dataforge/cli.py
-status: esboço
+status: pronto
 ---
 
-# CLI / CLI (interface pública)
+# CLI
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs the same app
+(`dataforge/__main__.py`). The full list of commands is in [commands.md](../commands.md).
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.dataforgeHoje.cliHoje` | componente | Python, Typer |
-| `casaAlvo.dataforgeAlvo.cliAlvo` | componente | Python, Typer |
+## What it does, and what not
 
-`casaHoje.dataforgeHoje.cliHoje`: O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, deploy, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema
+- **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py:885-928`,
+  df-h864). `run --detach` records the run, starts it detached and answers its id as one JSON
+  object; `run-state [--wait]` answers the state (`:842-883`). `scheduled-run`, which the OS
+  scheduler calls, runs every job of a trigger in parallel, tells the server by
+  `POST /api/triggers/notify` and exits 1 if any failed (`:931-996`).
+- **Processes.** `serve` (uvicorn, `:697-755`), `background` (server and tray, `:758-765`), `gui`,
+  `app` and `app --atalho` (`:639-694`), `stop` (`:768-812`).
+- **Scheduler.** `register-triggers` and `schedule-sync` register each trigger or job schedule in
+  the OS scheduler (`:999-1085`). The registration functions are private here and the triggers
+  API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
+  [Agendamento](casa.dataforge.agendamento.md).
+- **Admin.** `validate`, `init`, `jobs list|run`, `execucoes list|logs`, and `deploy` (mounted from
+  [Deploy](casa.dataforge.deploy.md), `:37`).
+- It does not hold run logic: the engine runs, the CLI records the run row and reports.
 
-`casaAlvo.dataforgeAlvo.cliAlvo`: O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho), e o resto a decidir em df-8x0m.23.3
+## Rules and invariants
 
-Code: `dataforge/__main__.py`, `dataforge/cli.py`.
+- With `--detach` and `run-state`, stdout carries one JSON object and nothing else; other output
+  goes to stderr (`dataforge/cli.py:837-883`). Exit codes come from `run_request`
+  ([engine-interface.md](../architecture-v2/engine-interface.md)).
+- How a cron becomes an OS task (UTC shift, what each platform takes): see
+  [Agendamento](casa.dataforge.agendamento.md).
+- Paths, DB URL and port come from `dataforge.compat` ([compat](../subsystems/compat.md)).
+
+## How to run and test
+
+```bash
+export DATAFORGE_HOME=~/src/DataForge
+dataforge run GetFinance finance_demo
+pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_validate.py \
+  tests/test_cli_execucoes_logs.py tests/test_scheduler.py tests/test_windows_task_registration.py
+```
+
+## Known traps
+
+- An unguarded exception in a command still gives `exit_code == 1` in `CliRunner`, with no trace
+  (`bd memories typer-click`).
+- df-18s6 and df-q8j9 (open): how the Windows task is registered (logon mode, time limit).
+- `jobs run` is a leftover only `bin/` calls (df-o0cc).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| ninho (financasNinho) → CLI: `run --detach`, `run-state --wait` | [engine-interface.md](../architecture-v2/engine-interface.md) |
+| dono → CLI (opens the app with `dataforge app`, administers) | none |
+| API → CLI (registers the trigger through the CLI's function, df-2kia) | none; Python import |
+| bin → CLI (`dataforge jobs run finance_daily`, unused leftover, df-o0cc) | none; process |
+| agendador → CLI: `scheduled-run`; CLI → agendador: register-triggers | none in `docs/architecture-v2/` |
+| CLI → API: `serve`; `stop` and the scheduled-run notice over HTTP | [api](../subsystems/api.md) |
+| CLI → motor, definição, histórico, banco | [engine](../subsystems/engine.md), [db](../subsystems/db.md) |
+| CLI → GUI, segundo plano, apps, deploy, instância, compat | none; Python import |
+| motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
+
+Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia),
+the commands that serve an app leave; the rest is open in df-8x0m.23.3.

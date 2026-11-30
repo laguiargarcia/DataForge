@@ -5,6 +5,7 @@ code:
   - workspaces/GetFinance/apps/financas/backend/__init__.py
   - workspaces/GetFinance/apps/financas/backend/main.py
 status: esboço
+gerado: sha256-3330a269b7a958eeace77c3dfa5fefa99825f356279b06f29e781661aa6507b1
 ---
 
 # Rotas do backend Finanças

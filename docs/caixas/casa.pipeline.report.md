@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pip
 code:
   - workspaces/GetFinance/scripts/report
 status: esboço
+gerado: sha256-89d975bc06e3cd9101c66f3b5d796d3a435eaae128c3ddda9dd527c45e5a8974
 ---
 
 # report

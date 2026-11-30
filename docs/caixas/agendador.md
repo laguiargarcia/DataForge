@@ -3,6 +3,7 @@ topic: "Agendador do Windows"
 read_when: "Working on the C4 box agendadorHoje, agendadorAlvo or the code it covers"
 code: []
 status: esboço
+gerado: sha256-328376ab6f395cb9edf1616a592f1a1d68cddd3d88e553d87e8db6ee9eb6ff75
 ---
 
 # Agendador do Windows

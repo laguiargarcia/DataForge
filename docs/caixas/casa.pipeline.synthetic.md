@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the cod
 code:
   - workspaces/GetFinance/scripts/synthetic
 status: esboço
+gerado: sha256-48efe4bb45844fb89985ea028905b45c22a05db6d8b0e316148544d75bce8bb3
 ---
 
 # synthetic

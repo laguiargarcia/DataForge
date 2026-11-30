@@ -3,6 +3,7 @@ topic: "Tabelas publicadas"
 read_when: "Working on the C4 box casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers"
 code: []
 status: esboço
+gerado: sha256-3675029109e3bfe37e6d59003f14a12bff7b72ed6fd218062f5c5a9017017867
 ---
 
 # Tabelas publicadas

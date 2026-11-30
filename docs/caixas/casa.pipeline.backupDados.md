@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlv
 code:
   - workspaces/GetFinance/scripts/backup
 status: esboço
+gerado: sha256-c01df8d03b12a7f0a016834929372ab0826a04954e196fa5d237a1500f9257b6
 ---
 
 # backup
