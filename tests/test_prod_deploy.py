@@ -15,6 +15,7 @@ import pytest
 from tests.sessions_repo import add_worktree, git, make_repo, write
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="deploy.sh runs in WSL (bash, wslpath)")
+fcntl = pytest.importorskip("fcntl")  # POSIX only, like the whole module
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "prod" / "deploy.sh"
 MIRROR = SCRIPT.with_name("mirror_workspace.py")
@@ -221,3 +222,47 @@ def test_a_failed_c4_build_warns_and_keeps_the_deploy_and_the_previous_page(prod
 def test_no_c4_build_when_the_deploy_did_not_go_through(prod, rcs):
     _deploy(prod["repo"], {**prod["env"], "STUB_RCS": rcs})
     assert not _page(prod).exists()
+
+
+def _state(prod) -> str:
+    return (prod["tmp"] / "ctmp" / "df-deploy.state").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("rcs", "rc"), [("0", 0), ("3", 3), ("4", 4), ("1 0", 1)])
+def test_every_ending_is_recorded_as_finished(prod, rcs, rc):
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_RCS": rcs})
+    assert r.returncode == rc
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert _state(prod) == f"finished {sha} {rc}\n"
+    assert "did not reach its end" not in r.stderr
+
+
+def test_a_deploy_that_never_reached_its_end_is_reported_by_the_next(prod):
+    """df-4j83: a session closed mid-pull killed the post-merge deploy during the build, silently."""
+    (prod["tmp"] / "ctmp").mkdir()
+    (prod["tmp"] / "ctmp" / "df-deploy.state").write_text(
+        "running 369f19cd99430000 2026-11-30T14:43:26-03:00\n", encoding="utf-8")
+    r = _deploy(prod["repo"], prod["env"])
+    assert r.returncode == 0, r.stderr
+    assert ("the deploy of 369f19cd9943 started at 2026-11-30T14:43:26-03:00 did not reach its end"
+            in r.stderr)
+    assert _state(prod).startswith("finished ")
+
+
+def test_a_failed_build_leaves_the_deploy_running_for_the_next_to_report(prod):
+    env = {**prod["env"], "UV": "false"}
+    r = _deploy(prod["repo"], env)
+    assert r.returncode != 0
+    assert _state(prod).startswith("running ")
+    assert not prod["log"].exists() or not _ps_calls(prod["log"])   # update-prod never ran
+    assert "did not reach its end" in _deploy(prod["repo"], prod["env"]).stderr
+
+
+def test_a_second_deploy_while_one_runs_changes_nothing(prod):
+    lock = prod["repo"] / ".git" / "df-deploy.lock"
+    with lock.open("w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        r = _deploy(prod["repo"], prod["env"])
+    assert r.returncode == 3
+    assert "another deploy is running" in r.stderr
+    assert not prod["log"].exists()

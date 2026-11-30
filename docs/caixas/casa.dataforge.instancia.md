@@ -1,24 +1,60 @@
 ---
 topic: "Instância e presença"
-read_when: "Working on the C4 box casaHoje.dataforgeHoje.instanciaHoje, casaAlvo.dataforgeAlvo.instanciaAlvo or the code it covers"
+read_when: "When the server does not start, another program or DataForge holds the port, dataforge stop refuses, or the server stops by itself"
 code:
   - dataforge/instance.py
   - dataforge/presence.py
-status: esboço
-gerado: sha256-29053bb57378e962abe0101dd71e9faf0148e65637ffa0875a529bbb4312e648
+status: pronto
 ---
 
 # Instância e presença
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+## What it does, and what not
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.dataforgeHoje.instanciaHoje` | componente | Python, httpx |
-| `casaAlvo.dataforgeAlvo.instanciaAlvo` | componente | Python, httpx |
+- **Who owns the port.** `probe` asks `GET /health` and answers `NONE`, `OURS`, `OTHER_PROGRAM`,
+  `OTHER_HOME` or `OTHER_VERSION`
+  (`Probe` at `dataforge/instance.py:57-62`, `probe` at `:69-94`). Ours means the same
+  `DATAFORGE_HOME` and the same code fingerprint, a hash over the package's `.py` files
+  (`dataforge/instance.py:27-55`, `:90-94`).
+- **Start it.** `ensure_server` returns the port of our DataForge or starts
+  `python -m dataforge background` detached, under a file lock so two callers start one
+  (`dataforge/instance.py:126-168`). `spawn_detached` is also the launcher of `run --detach`
+  (`dataforge/instance.py:106`).
+- **When to stop.** The server stops itself when no window is open and no server job runs for
+  `DATAFORGE_GRACE_SECONDS` (default 60) (`dataforge/instance.py:171-177`); jobs are counted by
+  `begin_server_job`/`end_server_job` (`:188-214`). `request_shutdown` calls the handler the host
+  process set (`:217-232`).
+- **Presence.** Each window (admin or app) beats every 30 s; one silent for 120 s counts as closed
+  (`dataforge/presence.py:1-13`). In memory only, with the clock passed in.
+- It does not serve HTTP: the routes are `dataforge/api/routers/instance.py`.
 
-`casaHoje.dataforgeHoje.instanciaHoje`: Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas
+## Rules and invariants
 
-`casaAlvo.dataforgeAlvo.instanciaAlvo`: Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem; o que fica, a decidir em df-8x0m.23.3
+- A stranger on the port is never POSTed to; only an older DataForge of the same home may still be
+  stopped (`dataforge/cli.py:782-788`).
+- `dataforge stop` asks `POST /api/instance/shutdown`, which answers 409 while a job runs inside
+  the server, unless `--force` (`dataforge/api/routers/instance.py:38-44`). It counts only jobs
+  of the server (`server_jobs`): a `dataforge run` or `scheduled-run` in another process is not
+  seen, so check `job_runs` before stopping prod ([commands.md](../commands.md), "Prod is busy").
 
-Code: `dataforge/instance.py`, `dataforge/presence.py`.
+## How to run and test
+
+`pytest tests/test_instance.py tests/test_presence.py tests/test_gui_presence_client.py`.
+`dataforge stop` stops what runs on the port.
+
+## Known traps
+
+- Closing the app window leaves the background process alive, and prod's deploy then says "prod is
+  busy" (`bd memories deploy-prod-busy`; df-u6st).
+
+## Who it talks to
+
+| Arrow | Contract |
+| --- | --- |
+| Instância → API (`GET /health`) | none in `docs/architecture-v2/` |
+| Instância → CLI (starts `dataforge background`) | none; process |
+| Instância → Motor (runlock while starting) | none; file lock |
+| Instância → compat (port, home, logs) | [compat](../subsystems/compat.md) |
+| CLI, API, GUI, segundo plano, motor, apps → Instância | none; Python import |
+
+Target: the registry also counts app windows, which leave; what stays is open in df-8x0m.23.3.
