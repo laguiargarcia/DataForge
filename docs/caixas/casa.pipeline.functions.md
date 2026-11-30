@@ -21,7 +21,7 @@ and nothing imports it.
 | workspace root and connections | `_workspace_root`, `_connection_config`, `_connection_root` (`:188-212`) |
 | raw write (one parquet per entity and ingestion day, all text) | `write_parquet_partition` (`:218`) |
 | data checks: rules, `validate`, findings | `:333-555`, rule lists from `:577` |
-| Delta helpers and the reprocess subprocess | `run_transform_subprocess` (`:986`), `delta_table_path` (`:995`) |
+| Delta helpers and the reprocess subprocess | `run_transform_subprocess` (`:986`), `delta_table_path` (`:996`) |
 
 It does not hold business rules of classification or edits: those are [regras](casa.pipeline.regras.md).
 
@@ -30,7 +30,7 @@ It does not hold business rules of classification or edits: those are [regras](c
 - The raw write is atomic: temp file, `fsync`, `os.replace` (`:236-242`; df-ahua.10.5).
 - `validate` writes the check's findings file every time (an empty list when clean, so a fixed
   problem clears) and raises `DataValidationError` on any `impossible` finding (`:518-544`).
-- Findings quote only ids and dates, never amounts, names or `account_uuid` (`:522-525`).
+- Findings quote only ids and dates, never amounts, names or `account_uuid` (`:520-522`).
 - Paths resolve from the workspace root, whatever the script depth (`:188-199`).
 
 ## How to test
@@ -41,9 +41,9 @@ test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspa
 ## Known traps
 
 - The `exec` puts every name in the script's globals: a script name that clashes with one here
-  silently replaces it.
+  silently replaces it (the `exec` is at `scripts/backup/backup_dados.py:15`, the same in every task script).
 - On Windows `os.replace` fails while another process holds `data.parquet` open; the task then fails
-  (`:239-240`).
+  (`:235-236`).
 
 ## Who it talks to
 

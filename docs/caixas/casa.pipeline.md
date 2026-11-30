@@ -34,6 +34,9 @@ pipeline owns no server and no scheduler. What the data is and how its tests wor
 
 ## Rules and invariants
 
+Paths starting with `scripts/` or `apps/` are relative to `workspaces/GetFinance`; `ninho/` and
+`arquitetura/` are relative to the repo.
+
 - A script is flat, top to bottom, and loads `functions.py` by `exec`
   (`scripts/backup/backup_dados.py:15`); `task.script` is relative to `scripts/`
   (`docs/scripts-conventions.md`).
@@ -60,10 +63,12 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 
 | Link | Contract |
 | --- | --- |
-| DataForge launches each task (`arquitetura/componentes-pipeline.c4:198`) | `docs/architecture-v2/engine-interface.md` |
+| DataForge launches each task (`arquitetura/hoje.c4:133`) | `docs/architecture-v2/engine-interface.md` |
 | writes the lake (`arquitetura/hoje.c4:144`) | `docs/architecture-v2/published-tables.md` (what the server reads) |
 | reads `edicao.db` (`arquitetura/hoje.c4:145`) | `docs/architecture-v2/edits.md` |
-| server and backend import the rules | `docs/architecture-v2/server-modules.md`, `edits.md` |
+| reads the bank statements (`arquitetura/hoje.c4:146`) | none |
+| the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4:330`; target `alvo.c4:188`) | `docs/getfinance-pluggy-integration.md` |
+| server and backend import the rules (`arquitetura/hoje.c4:142`, `:149`) | `docs/architecture-v2/server-modules.md`, `edits.md` |
 
 ## Target
 

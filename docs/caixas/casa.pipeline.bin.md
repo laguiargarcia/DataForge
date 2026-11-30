@@ -21,6 +21,11 @@ Each goes up to a project root, activates `.venv` and runs `dataforge jobs run f
 
 None: no test covers them. Delete or fix them in df-o0cc (open).
 
+## Known traps
+
+- `bin/run.sh:4` goes three levels up, to the repo root, not the workspace, so it activates the
+  clone's dev `.venv`.
+
 ## Who it talks to
 
 Would call the DataForge CLI (`arquitetura/componentes-pipeline.c4:318`); nothing calls them.

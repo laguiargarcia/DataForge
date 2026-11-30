@@ -3,7 +3,6 @@ topic: "Pasta dos scripts (scripts/)"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers"
 code:
   - workspaces/GetFinance/scripts
-  - dataforge/api/routers/jobs.py
 status: pronto
 ---
 
@@ -18,12 +17,22 @@ looks at.
 - The API lists every `.py` under `scripts/` (recursive, skipping `__pycache__`), as bare paths
   relative to `scripts/`, for the job editor; a missing folder returns an empty list
   (`dataforge/api/routers/jobs.py:205-222`).
-- The API checks that each task's script exists (`arquitetura/componentes-dataforge.c4:172`;
-  `docs/subsystems/api.md`).
+- When a job is saved, the API checks that each task's script exists, as a warning only
+  (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:172`).
 
 ## Rules
 
 `task.script` is relative to `scripts/` (`docs/scripts-conventions.md`). Nothing writes here at run time.
+
+## How to test
+
+The API side is `tests/test_jobs_crud.py:410-455` (nested, `__pycache__`, no folder, no workspace);
+the missing-script warning is `tests/test_jobs_crud.py:162`; the GUI side is
+`tests/test_gui_job_editor.py:438-499`.
+
+## Known traps
+
+- A missing script only warns on save; the job fails at run time (`jobs.py:85-88`).
 
 ## Target
 

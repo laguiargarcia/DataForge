@@ -37,7 +37,7 @@ no deploy touches them (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3).
 ## How to test
 
 `tests/test_job_wiring.py` and `tests/test_finance_daily_dag.py` of the workspace check the jobs;
-the backup job's prod path is pinned by `tests/test_backup.py:134`.
+the backup job's `ninho` path is pinned by `tests/test_backup.py:134`.
 
 ## Who it talks to (all read, except Definição)
 

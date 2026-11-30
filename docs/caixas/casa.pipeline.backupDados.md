@@ -24,7 +24,8 @@ cannot be rebuilt.
 - SQLite files are copied with the SQLite backup API from a read-only connection, not a file copy, so
   a copy is consistent while the app writes (`:42-49`).
 - Fails, creating nothing, if raw or `edicao.db` is missing (`:28-31`); a missing statements folder
-  or `ninho.db` is no error, and the output says so (`:33-34`, `:53`, `:74-76`).
+  or `ninho.db` is no error: the output says `sem ninho.db`, and a missing statements folder shows
+  as 0 extratos (`:33-34`, `:53`, `:74-76`).
 - Skips the temp file of a partition write that died (`RAW_PARTITION_TEMP`, `:52`; df-ahua.10.5).
 - Writes `<name>.zip.parcial`, checks it with `testzip`, then renames: a zip with the final name is
   always complete (`:62-67`).

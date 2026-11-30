@@ -26,7 +26,7 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
   in-memory database, creating nothing (`edicao.py:78-91`; df-8x0m.23.13.3).
 - Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
   write raises `Recusa` and changes nothing (`edicao.py:155`, `:174-189`).
-- A Tipo outside the lists is refused, else a rule would match no row (`edicao.py:20-22`; df-8uck).
+- A Tipo outside the lists is refused, else a rule would match no row (`edicao.py:208-209`; df-8uck).
 - `carga_inicial` fills only empty tables (`edicao.py:134-152`); it runs only in `finance_demo`.
 
 ## How to test
