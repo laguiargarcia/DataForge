@@ -108,22 +108,22 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/caixas/casa.pipeline.md (esboço) | Pipeline GetFinance, Pipeline do módulo finanças | Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers |
-| docs/caixas/casa.pipeline.achados.md (esboço) | Achados das validações | Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers |
+| docs/caixas/casa.pipeline.achados.md | Achados das validações | Working on the C4 box casaHoje.pipelineHoje.achadosHoje or the code it covers |
 | docs/caixas/casa.pipeline.arquivosWorkspace.md (esboço) | Arquivos do workspace: workspace.yaml, jobs, conexões e config | Working on the C4 box casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo or the code it covers |
 | docs/caixas/casa.pipeline.backupDados.md (esboço) | backup | Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlvo.pipelineAlvo.backupDadosAlvo or the code it covers |
 | docs/caixas/casa.pipeline.bin.md (esboço) | bin | Working on the C4 box casaHoje.pipelineHoje.binHoje, casaAlvo.pipelineAlvo.binAlvo or the code it covers |
-| docs/caixas/casa.pipeline.cleansed2curated.md (esboço) | cleansed2curated | Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers |
-| docs/caixas/casa.pipeline.conferencias.md (esboço) | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers |
+| docs/caixas/casa.pipeline.cleansed2curated.md | cleansed2curated | Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers |
+| docs/caixas/casa.pipeline.conferencias.md | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers |
 | docs/caixas/casa.pipeline.functions.md (esboço) | functions | Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers |
-| docs/caixas/casa.pipeline.landing.md (esboço) | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
+| docs/caixas/casa.pipeline.landing.md | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
 | docs/caixas/casa.pipeline.pastaScripts.md (esboço) | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers |
-| docs/caixas/casa.pipeline.publicadas.md (esboço) | Tabelas publicadas | Working on the C4 box casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers |
-| docs/caixas/casa.pipeline.raw2cleansed.md (esboço) | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers |
+| docs/caixas/casa.pipeline.publicadas.md | Tabelas publicadas | Working on the C4 box casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers |
+| docs/caixas/casa.pipeline.raw2cleansed.md | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers |
 | docs/caixas/casa.pipeline.regras.md (esboço) | Regras de edição e classificação | Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pipelineAlvo.regrasAlvo or the code it covers |
-| docs/caixas/casa.pipeline.report.md (esboço) | report | Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers |
-| docs/caixas/casa.pipeline.reprocess.md (esboço) | reprocess | Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers |
-| docs/caixas/casa.pipeline.synthetic.md (esboço) | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers |
-| docs/caixas/casa.pipeline.validation.md (esboço) | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers |
+| docs/caixas/casa.pipeline.report.md | report | Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers |
+| docs/caixas/casa.pipeline.reprocess.md | reprocess | Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers |
+| docs/caixas/casa.pipeline.synthetic.md | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers |
+| docs/caixas/casa.pipeline.validation.md | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers |
 
 #### Servidor da casa (ninho)
 
