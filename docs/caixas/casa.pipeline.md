@@ -3,21 +3,69 @@ topic: "Pipeline GetFinance / Pipeline do módulo finanças"
 read_when: "Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers"
 code:
   - workspaces/GetFinance
-status: esboço
-gerado: sha256-0c3b1c9d0f8c156d000f6e032765a0086b9d53a003165d09c87acc78f8859470
+status: pronto
 ---
 
 # Pipeline GetFinance / Pipeline do módulo finanças
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+The finance pipeline: the jobs of `workspaces/GetFinance` (`finance_daily`, `finance_demo`,
+`extrato`, `reclassificar`, `backup`, each a `jobs/<job>/job.yaml`) and the scripts their tasks
+run. DataForge launches each task as its own Python process (`docs/subsystems/engine.md`); the
+pipeline owns no server and no scheduler. What the data is and how its tests work: the workspace's
+`README.md`.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje` | conteiner | Python, polars, deltalake; um processo por task, lançado pelo DataForge |
-| `casaAlvo.pipelineAlvo` | conteiner | Python, polars, deltalake; um processo por task, lançado pelo DataForge |
+## What it does and what it does not
 
-`casaHoje.pipelineHoje`: As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o backend e o ninho importam, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config
+- Writes the lake (raw, cleansed, curated, paths in `connections/connections.yaml:1-10`); it is
+  the only writer of it (the target box says so, `arquitetura/alvo.c4`).
+- Reads the app's edits from `data/edicao.db` and never writes it from the ETL: it opens it with
+  `edicao.abrir_leitura` (`scripts/report/edicao.py:78`; contract `docs/architecture-v2/edits.md`).
+  The exception is the `finance_demo` seed (`scripts/report/carga_inicial_edicao.py:33`).
+- Does not schedule itself: the triggers live only in prod, outside git (see
+  [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)).
 
-`casaAlvo.pipelineAlvo`: As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: sai de workspaces/GetFinance para ninho/financas, e as regras viram um pacote importável no lugar de scripts/report carregado por sys.path
+## Parts
 
-Code: `workspaces/GetFinance`.
+| Box | Doc |
+| --- | --- |
+| task scripts | [landing](casa.pipeline.landing.md), [synthetic](casa.pipeline.synthetic.md), [raw2cleansed](casa.pipeline.raw2cleansed.md), [cleansed2curated](casa.pipeline.cleansed2curated.md), [report](casa.pipeline.report.md), [validation](casa.pipeline.validation.md), [reprocess](casa.pipeline.reprocess.md), [backup](casa.pipeline.backupDados.md) |
+| shared code | [functions](casa.pipeline.functions.md), [regras](casa.pipeline.regras.md), [conferencias](casa.pipeline.conferencias.md) |
+| files | [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), [pastaScripts](casa.pipeline.pastaScripts.md), [achados](casa.pipeline.achados.md), [bin](casa.pipeline.bin.md) |
+
+## Rules and invariants
+
+- A script is flat, top to bottom, and loads `functions.py` by `exec`
+  (`scripts/backup/backup_dados.py:15`); `task.script` is relative to `scripts/`
+  (`docs/scripts-conventions.md`).
+- Data checks run before the write they protect: an `impossible` finding stops the task and
+  yesterday's data stays; a `suspicious` one is recorded and the write goes on
+  (`scripts/functions/functions.py:339-340`; ADR 0004, df-ahua.3).
+- The rule modules in `scripts/report` are loaded by `sys.path`, by the tasks
+  (`scripts/raw2cleansed/raw2cleansed.py:13`), the Finanças backend
+  (`apps/financas/backend/main.py:35`) and ninho (`ninho/financas/regras.py:23`).
+
+## How to run and test
+
+`docs/commands.md`, section "GetFinance workspace": `dataforge run GetFinance finance_demo` (synthetic,
+no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tests-getfinance`, and
+`tests-getfinance-windows`).
+
+## Known traps
+
+- Each `finance_daily` fetch replaces the raw partition of its UTC day, so a second run in a day
+  drops what only the first one saw (CLAUDE.md; target fix df-8x0m.23.10).
+- The job-level `retry:` does not reach tasks (df-a16k); `fetch` has its own (`jobs/finance_daily/job.yaml`).
+
+## Who it talks to
+
+| Link | Contract |
+| --- | --- |
+| DataForge launches each task (`arquitetura/componentes-pipeline.c4:198`) | `docs/architecture-v2/engine-interface.md` |
+| writes the lake (`arquitetura/hoje.c4:144`) | `docs/architecture-v2/published-tables.md` (what the server reads) |
+| reads `edicao.db` (`arquitetura/hoje.c4:145`) | `docs/architecture-v2/edits.md` |
+| server and backend import the rules | `docs/architecture-v2/server-modules.md`, `edits.md` |
+
+## Target
+
+Moves from `workspaces/GetFinance` to `ninho/financas`, and the rules become an importable package
+instead of `sys.path` (df-8x0m.23.14).

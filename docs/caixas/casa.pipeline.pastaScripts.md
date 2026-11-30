@@ -1,17 +1,30 @@
 ---
 topic: "Pasta dos scripts (scripts/)"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers"
-code: []
-status: esboço
-gerado: sha256-52b07021db97f7cf148a280227e82a72944aa1933e1c364918137d9cc3ca90f5
+code:
+  - workspaces/GetFinance/scripts
+  - dataforge/api/routers/jobs.py
+status: pronto
 ---
 
 # Pasta dos scripts (scripts/)
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+`workspaces/GetFinance/scripts` seen as files, not as running code. The code of each `.py` belongs
+to the pipeline's components (see [Pipeline](casa.pipeline.md)); this box is the folder DataForge
+looks at.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje.pastaScriptsHoje` | banco | Pasta de arquivos .py |
+## What reads it
 
-`casaHoje.pipelineHoje.pastaScriptsHoje`: workspaces/GetFinance/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline
+- The API lists every `.py` under `scripts/` (recursive, skipping `__pycache__`), as bare paths
+  relative to `scripts/`, for the job editor; a missing folder returns an empty list
+  (`dataforge/api/routers/jobs.py:205-222`).
+- The API checks that each task's script exists (`arquitetura/componentes-dataforge.c4:172`;
+  `docs/subsystems/api.md`).
+
+## Rules
+
+`task.script` is relative to `scripts/` (`docs/scripts-conventions.md`). Nothing writes here at run time.
+
+## Target
+
+No box in the target model; the folder moves with the workspace to `ninho/financas` (df-8x0m.23.14).

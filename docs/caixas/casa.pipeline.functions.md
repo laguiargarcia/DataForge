@@ -3,18 +3,50 @@ topic: "functions"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers"
 code:
   - workspaces/GetFinance/scripts/functions
-status: esboço
-gerado: sha256-22c4ec03238d46d0f013fe450cac57163c2ef45493c565e5561fda55055e4ebe
+status: pronto
 ---
 
 # functions
 
-Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbocar` from the C4 model (`arquitetura/`). Write the real doc over it and set `status: pronto`.
+`scripts/functions/functions.py`: the library every task loads with
+`exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(...))`
+(`scripts/backup/backup_dados.py:15`), so its names land in the script's globals. It is not a module
+and nothing imports it.
 
-| Element | Kind | Technology |
-| --- | --- | --- |
-| `casaHoje.pipelineHoje.functionsHoje` | componente | Python, requests, polars, deltalake |
+## What it holds
 
-`casaHoje.pipelineHoje.functionsHoje`: Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta, regras de validação e o subprocesso do reprocess
+| Part | Where |
+| --- | --- |
+| Pluggy HTTP client, credentials from `.env` (`load_dotenv` at load) | `functions.py:17-185` |
+| workspace root and connections | `_workspace_root`, `_connection_config`, `_connection_root` (`:188-212`) |
+| raw write (one parquet per entity and ingestion day, all text) | `write_parquet_partition` (`:218`) |
+| data checks: rules, `validate`, findings | `:333-555`, rule lists from `:577` |
+| Delta helpers and the reprocess subprocess | `run_transform_subprocess` (`:986`), `delta_table_path` (`:995`) |
 
-Code: `workspaces/GetFinance/scripts/functions`.
+It does not hold business rules of classification or edits: those are [regras](casa.pipeline.regras.md).
+
+## Rules and invariants
+
+- The raw write is atomic: temp file, `fsync`, `os.replace` (`:236-242`; df-ahua.10.5).
+- `validate` writes the check's findings file every time (an empty list when clean, so a fixed
+  problem clears) and raises `DataValidationError` on any `impossible` finding (`:518-544`).
+- Findings quote only ids and dates, never amounts, names or `account_uuid` (`:522-525`).
+- Paths resolve from the workspace root, whatever the script depth (`:188-199`).
+
+## How to test
+
+`pytest workspaces/GetFinance/tests/test_validation.py test_pluggy_client.py test_functions_delta.py
+test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspace's `tests/`).
+
+## Known traps
+
+- The `exec` puts every name in the script's globals: a script name that clashes with one here
+  silently replaces it.
+- On Windows `os.replace` fails while another process holds `data.parquet` open; the task then fails
+  (`:239-240`).
+
+## Who it talks to
+
+Every task script loads it (`arquitetura/componentes-pipeline.c4:216-255`); it reads
+`connections.yaml` ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), `:433`) and calls the
+Pluggy API (landing). No contract: all inside the pipeline.
