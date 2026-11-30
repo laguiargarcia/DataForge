@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.binHoje, casaAlvo.pipeli
 code:
   - workspaces/GetFinance/bin
 status: esboço
+gerado: sha256-f0fa69e5ca176080d416f5b479e907f987ec51a4b10bf04b1965b2c64f6fc7b1
 ---
 
 # bin

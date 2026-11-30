@@ -316,6 +316,12 @@ views {
 views {
   view index {
     title 'Índice'
-    include casaHoje, casaAlvo
+    // As duas caixas se chamam 'Sistema da casa' no modelo; aqui o título diz qual é qual (df-9co8).
+    include casaHoje with {
+      title 'Sistema da casa: hoje (atual)'
+    }
+    include casaAlvo with {
+      title 'Sistema da casa: alvo v2'
+    }
   }
 }

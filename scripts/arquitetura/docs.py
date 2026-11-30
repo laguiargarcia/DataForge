@@ -20,13 +20,17 @@ exist, has no front matter or a front matter without topic, read_when, code or s
 (a path is covered by itself or by a folder above it; the doc may add paths, and each code: path
 must exist), and when a file under docs/caixas/ is linked by no element.
 
-`esbocar` gives every element without a `doc` link the sketch docs/caixas/<id>.md, where <id> is the
-element id without the Hoje/Alvo suffix of each segment (casaHoje.dataforgeHoje.motorHoje ->
-casa.dataforge.motor, so today's and the target's box of the same piece share it), and writes the
+`esbocar` gives every element without a `doc` link the doc of its Hoje/Alvo twin, when the twin
+links one (the same piece: same id without the Hoje/Alvo suffix of each segment), or else the
+sketch docs/caixas/<id>.md, where <id> is that id without suffixes (casaHoje.dataforgeHoje.motorHoje
+-> casa.dataforge.motor, so today's and the target's box of the same piece share it), and writes the
 link line into the element's definition in arquitetura/*.c4 (or prints it, when the definition is
 not found exactly once). Then it writes every linked doc that does not exist yet as a sketch, from
-the model only (titles, kind, descriptions, technology, codigo): status esboço. It never rewrites
-an existing doc or link, so a second run changes nothing. It reads arquitetura/modelo.json: after
+the model only (titles, kind, descriptions, technology, codigo): status esboço, with the key
+`gerado: <sha256 of the sketch without that line>`. A doc whose `gerado` still matches its text was
+not edited by hand, so it is rewritten from the model when the model changed; any other existing doc
+(edited, `status: pronto`, no `gerado`) and every link are never rewritten, so a second run changes
+nothing. It reads arquitetura/modelo.json: after
 it changes a .c4, run `python3 scripts/arquitetura/modelo.py gerar`.
 
 Front matter: the first line of the file is `---`, and the block ends at the next `---`. It is a
@@ -60,6 +64,7 @@ standard library:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -359,27 +364,55 @@ def _esboco(elements: list[dict]) -> str:
             lines += ["", f"`{e['id']}`: {e['description']}"]
     if code:
         lines += ["", "Code: " + ", ".join(f"`{p}`" for p in code) + "."]
+    body = "\n".join(lines) + "\n"
+    lines.insert(lines.index("status: esboço") + 1, f"gerado: {_assinatura(body)}")
     return "\n".join(lines) + "\n"
 
 
+def _assinatura(text: str) -> str:
+    return "sha256-" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _intocado(text: str) -> bool:
+    """Whether `text` is a sketch exactly as `_esboco` wrote it: its `gerado:` line is the hash of the
+    rest. A hash beats comparing against `_esboco` of the current model, which no longer knows the
+    text the sketch was written from. It fails safe (the file is left alone) when any
+    byte changed, a CRLF or added \\r included (the hash no longer matches), and when a line of a
+    description also starts with `gerado: ` (more than one such line)."""
+    lines = text.splitlines(keepends=True)
+    assinadas = [i for i, line in enumerate(lines) if line.startswith("gerado: ")]
+    if len(assinadas) != 1 or not text.startswith("---\n"):
+        return False
+    stored = lines[assinadas[0]].removeprefix("gerado: ").strip()
+    return stored == _assinatura("".join(lines[: assinadas[0]] + lines[assinadas[0] + 1:]))
+
+
 def esbocar(m: dict, raiz: Path = REPO, fonte: Path = FONTE) -> list[str]:
-    """Link every element without a `doc` link to its sketch path, then write every linked doc that
-    does not exist as a sketch. The messages, one line per thing done."""
+    """Link every element without a `doc` link to its twin's doc or its sketch path, then write every
+    linked doc that does not exist as a sketch and rewrite every untouched sketch (`_intocado`) the
+    model changed. The messages, one line per thing done."""
     por_id = {e["id"]: e for e in m["elements"]}
     messages = []
     linked = docs_por_elemento(m)
+    gemeos = defaultdict(set)
+    for eid, path in linked.items():
+        gemeos[peca(eid)].add(path)
     for eid, element in sorted(por_id.items()):
         if not _links_doc(element):
-            linked[eid] = _padrao(eid)
+            twin = gemeos[peca(eid)]
+            linked[eid] = next(iter(twin)) if len(twin) == 1 else _padrao(eid)
             messages.append(_ligar(element, linked[eid], fonte))
     for path, ids in sorted(_agrupar(linked).items()):
         file = raiz / path
+        # today's box first: the sketch describes what exists, then what the target changes
+        elements = sorted((por_id[i] for i in ids), key=lambda e: (not modelo.e_hoje(e["id"]), e["id"]))
         if not file.exists():
             file.parent.mkdir(parents=True, exist_ok=True)
-            # today's box first: the sketch describes what exists, then what the target changes
-            elements = sorted((por_id[i] for i in ids), key=lambda e: (not modelo.e_hoje(e["id"]), e["id"]))
             file.write_text(_esboco(elements), encoding="utf-8")
             messages.append(f"{path}: sketch written for {', '.join(ids)}")
+        elif _intocado(old := file.read_text(encoding="utf-8")) and old != (new := _esboco(elements)):
+            file.write_text(new, encoding="utf-8")
+            messages.append(f"{path}: sketch rewritten from the model for {', '.join(ids)}")
     return messages
 
 

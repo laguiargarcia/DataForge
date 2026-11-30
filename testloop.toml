@@ -336,10 +336,10 @@ shards = 2
 # alone on it).
 tests = ["tests/test_arquitetura_modelo.py"]
 copy = ["arquitetura/README.md", "arquitetura/modelo.json", "docs/commands.md", ".github/workflows/ci.yml", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 665 mutants, 654 killed on a laptop (16 s). The 11 survivors are Equivalent:
+# 1001 mutants, 985 killed on a laptop (31 s; df-oa3j). Survivors: regra5 37 and 38, not yet read (df-gvt3), and these Equivalent:
 #   _likec4 check=None / dropped: check=False is subprocess.run's default.
 #   exportar "XXlikec4.jsonXX" / "LIKEC4.JSON": the export's name inside a temporary folder of its own.
 #   texto ensure_ascii=None: json.dumps reads it as False.
 #   load, gerar, conferir and exportar with encoding "UTF-8": the same codec as "utf-8".
 #   sistema split(".") / split(".", 2): [0] is the text before the first dot at any maxsplit.
-min_score = 0.9861
+min_score = 0.9869

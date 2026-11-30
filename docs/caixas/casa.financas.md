@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.financasHoje, casaAlvo.financasAlvo o
 code:
   - workspaces/GetFinance/apps/financas/backend
 status: esboço
+gerado: sha256-395dd2a900c08e248eda699228459fea32cd31824e06b25fad6bfedf3e84a209
 ---
 
 # Backend GetFinance

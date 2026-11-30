@@ -5,6 +5,7 @@ code:
   - ninho/__init__.py
   - ninho/servidor
 status: esboço
+gerado: sha256-cb270f1eec88eb4208c0a1c129e92b2c0654ba9cc44174dd61747931882887c0
 ---
 
 # Núcleo do servidor

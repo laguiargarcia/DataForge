@@ -3,6 +3,7 @@ topic: "ninho.db"
 read_when: "Working on the C4 box casaHoje.bancoNinhoHoje or the code it covers"
 code: []
 status: esboço
+gerado: sha256-b4626a9520b7b7599de4f63876c6a1fdb53363b7145d4df8b8488c8324b6f003
 ---
 
 # ninho.db
@@ -13,4 +14,4 @@ Sketch (`status: esboço`), written by `python3 scripts/arquitetura/docs.py esbo
 | --- | --- | --- |
 | `casaHoje.bancoNinhoHoje` | banco | SQLite |
 
-`casaHoje.bancoNinhoHoje`: Pessoas, lista de compras e desejos (fora do repositório; cópia semanal no job backup)
+`casaHoje.bancoNinhoHoje`: Pessoas, sessões, lista de compras e desejos (fora do repositório; cópia semanal no job backup)

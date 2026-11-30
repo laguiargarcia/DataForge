@@ -8,9 +8,12 @@ Python instead of running LikeC4: the hook cannot run npx on every `bd create`. 
     python3 scripts/arquitetura/modelo.py conferir   # exit 1 when it is stale (with a diff), a
                                                      # view edge is ambiguous (arestas_ambiguas) or
                                                      # hoje-conteineres breaks README rule 5 (regra5)
+    python3 scripts/arquitetura/modelo.py html       # validate, then build the diagrams as one HTML
+                                                     # page, arquitetura/dist/index.html (HTML); the
+                                                     # deploy copies it to prod (df-oa3j)
 
 The command line takes no paths: it always reads arquitetura/ and writes arquitetura/modelo.json
-(FONTE and SAIDA), so no argument reaches the npx call or a file write. The functions take other
+(FONTE and SAIDA) or arquitetura/dist/ (HTML), so no argument reaches the npx call or a file write. The functions take other
 paths, for the tests. Only the standard library; LikeC4 runs through npx at LIKEC4 (the same
 version as arquitetura/README.md and LIKEC4_VERSION of the CI job). The validate
 fails on any warning (--max-warnings 0), as in the CI job.
@@ -74,6 +77,7 @@ LIKEC4 = "1.61.1"
 REPO = Path(__file__).resolve().parents[2]
 FONTE = REPO / "arquitetura"
 SAIDA = FONTE / "modelo.json"
+HTML = FONTE / "dist" / "index.html"
 VIEW_TYPES = ("element", "dynamic", "deployment")
 # Suffix of every top-level element id: the model it belongs to. Today's model is hoje.c4 and the
 # files that extend its elements (componentes-*.c4); the export keeps no source file (df-8x0m.23.46).
@@ -128,6 +132,14 @@ def exportar(fonte: Path) -> dict:
         saida = Path(tmp) / "likec4.json"
         _likec4("export", "json", "--skip-layout", "-o", str(saida), str(fonte))
         return json.loads(saida.read_text(encoding="utf-8"))
+
+
+def html(fonte: Path, saida: Path) -> None:
+    """Validate `fonte`, then `likec4 build --output-single-file` it into `saida`'s folder, which
+    holds only that page afterwards (the build writes index.html there)."""
+    _likec4("validate", "--max-warnings", "0", str(fonte))
+    shutil.rmtree(saida.parent, ignore_errors=True)
+    _likec4("build", "--output-single-file", "-o", str(saida.parent), str(fonte))
 
 
 def _text(value) -> str | None:
@@ -371,11 +383,14 @@ def conferir(fonte: Path = FONTE, saida: Path = SAIDA) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("acao", choices=("gerar", "conferir"))
+    parser.add_argument("acao", choices=("gerar", "conferir", "html"))
     acao = parser.parse_args(argv).acao
     try:
         if acao == "gerar":
             gerar(FONTE, SAIDA)
+            return 0
+        if acao == "html":
+            html(FONTE, HTML)
             return 0
         problems = conferir(FONTE, SAIDA)
     except ValueError as error:  # a model normalizar refuses: the message, not a traceback, in CI

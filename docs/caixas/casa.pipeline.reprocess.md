@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the cod
 code:
   - workspaces/GetFinance/scripts/reprocess.py
 status: esboço
+gerado: sha256-059833f6e7ee1b203908be57ae33a007f84f28187e25ef9db6c7be8a4823e355
 ---
 
 # reprocess

@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.ninhoHoje.listaHoje, casaAlvo.servido
 code:
   - ninho/lista
 status: esboço
+gerado: sha256-91eff5ba0e182e833a0d8dd33476107dad96ebd74f84208c0f2ef8a53b27514c
 ---
 
 # Lista de compras

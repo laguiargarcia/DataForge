@@ -3,6 +3,7 @@ topic: "Cópia local e fila"
 read_when: "Working on the C4 box casaAlvo.appCelularAlvo.copiaLocalAlvo or the code it covers"
 code: []
 status: esboço
+gerado: sha256-fe216c2b58f068d4d5a49a3089590ed1ae7f3afede10a8761624a305fe8bd065
 ---
 
 # Cópia local e fila

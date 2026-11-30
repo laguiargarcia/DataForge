@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.ninhoHoje.desejosHoje, casaAlvo.servi
 code:
   - ninho/desejos
 status: esboço
+gerado: sha256-a08709506d8bd67ccddab9cbd9fac48f7e19555574274e1422110af0b7bb7227
 ---
 
 # Lista de desejos

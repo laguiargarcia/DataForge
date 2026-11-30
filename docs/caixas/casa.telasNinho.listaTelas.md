@@ -4,6 +4,7 @@ read_when: "Working on the C4 box casaHoje.telasNinhoHoje.listaTelasHoje, casaAl
 code:
   - ninho/telas/src/lista
 status: esboço
+gerado: sha256-b128a74a1524984b210932b0346301fe720aac40868b3d3b9f6c7b6c7a68bb75
 ---
 
 # Tela da lista de compras
