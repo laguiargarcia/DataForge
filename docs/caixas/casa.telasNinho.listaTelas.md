@@ -44,6 +44,7 @@ mark, clear), `:477-521` (offline) and `:523-588` (failed re-read). Commands:
 
 | Arrow | Contract |
 | --- | --- |
+| [Casca](casa.telasNinho.casca.md) → Compras: mounts the screen (`arquitetura/componentes-telas.c4:67`) | none; TS import |
 | Compras → [Lista de compras](casa.ninho.lista.md) (`/api/lista`) | [server-modules](../architecture-v2/server-modules.md) |
 | Compras → Comum às telas (TS import) | none |
 

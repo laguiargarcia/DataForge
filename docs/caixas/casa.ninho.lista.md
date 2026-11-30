@@ -11,7 +11,7 @@ status: pronto
 One shopping list shared by everyone in the house (df-8x0m.23.20). It follows the module contract
 (`docs/architecture-v2/server-modules.md:14-17`); the agenda will take the same mould.
 
-## What it does, what it does not
+## What it does, and what not
 
 - Lists, adds, marks bought or not, deletes, and clears the bought items
   (`ninho/lista/rotas.py:29-62`, rules in `ninho/lista/itens.py:50-99`).
@@ -31,7 +31,7 @@ One shopping list shared by everyone in the house (df-8x0m.23.20). It follows th
 - The table `lista_itens` of `NINHO_BANCO` is created on first use (`itens.py:9-17`, `33-34`).
 - An unknown id is 404 (`rotas.py:25-26`).
 
-## Run and test
+## How to run and test
 
 Routes and run commands: `docs/commands.md`, "The shopping list".
 
@@ -53,7 +53,7 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 | Here → núcleo: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
 | Here → [ninho.db](casa.bancoNinho.md): `lista_itens` | `docs/architecture-v2/server-modules.md` (Tables) |
 
-## In the target
+## Target
 
 Same box as `casaAlvo.servidorAlvo.listaAlvo`; the target adds a phone-side queue that sends
 changes made offline when the network comes back (box `copiaLocalAlvo` in

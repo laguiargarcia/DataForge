@@ -11,7 +11,7 @@ status: pronto
 The wishlist (df-8x0m.23.22): wishes in three parts, one per person and one of both, seen and edited
 by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m.23.23).
 
-## What it does, what it does not
+## What it does, and what not
 
 - Lists, creates, edits (title, owner, fulfilled) and deletes wishes; adds and removes notes; marks
   and unmarks "vou dar" (`ninho/desejos/rotas.py:48-125`, rules in `ninho/desejos/desejos.py`).
@@ -36,7 +36,7 @@ by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m
 - Tables `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` of `NINHO_BANCO`, created on
   first use (`desejos.py:1-4`, `78-81`).
 
-## Run and test
+## How to run and test
 
 Routes and shapes: `docs/commands.md`, "The wishlist".
 
@@ -59,6 +59,6 @@ pytest tests/ninho/test_desejos.py   # fake people ana and beto, tests/ninho/con
 | Here → núcleo: person, people of the house, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
 | Here → [ninho.db](casa.bancoNinho.md): wishes, notes, marks | `docs/architecture-v2/server-modules.md` (Tables) |
 
-## In the target
+## Target
 
 Same box as `casaAlvo.servidorAlvo.desejosAlvo`, unchanged.

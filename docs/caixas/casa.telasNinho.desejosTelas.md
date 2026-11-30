@@ -45,6 +45,7 @@ text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../comm
 
 | Arrow | Contract |
 | --- | --- |
+| [Casca](casa.telasNinho.casca.md) → Desejos: mounts the screen (`arquitetura/componentes-telas.c4:72`) | none; TS import |
 | Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |

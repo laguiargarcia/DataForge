@@ -11,7 +11,7 @@ status: pronto
 The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one script,
 `workspaces/GetFinance/scripts/landing/landing2raw.py`. Paths below are under `workspaces/GetFinance/`.
 
-## What it does and does not do
+## What it does, and what not
 
 - For each Pluggy item in `ITEM_IDS` it lists accounts, their transactions, the bills of CREDIT
   accounts and the item's investments (`scripts/landing/landing2raw.py:37-60`), tags transactions
@@ -35,7 +35,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one scri
   [synthetic](casa.pipeline.synthetic.md).
 - An entity with no records writes no partition (`:65-76`).
 
-## Run and test
+## How to run and test
 
 - Runs only in prod, from the trigger or by hand (see CLAUDE.md, "Any session may run any prod
   job"); needs `.env` with the Pluggy credentials and `ITEM_IDS` (`functions.py:21`).

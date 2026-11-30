@@ -13,7 +13,7 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 [landing](casa.pipeline.landing.md) with no credential and no network. Paths below are under
 `workspaces/GetFinance/`.
 
-## What it does and does not do
+## What it does, and what not
 
 - Builds fabricated accounts (one BANK, one CREDIT), transactions, bills and three fixed-income
   holdings in the shape of the Pluggy payloads, and writes one raw partition per entity with the
@@ -33,7 +33,7 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
   task of the demo waits for `fetch`, so on a checkout with real data the job writes nothing and
   ends failed (`jobs/finance_demo/job.yaml:6-8`).
 
-## Run and test
+## How to run and test
 
 ```bash
 export DATAFORGE_HOME=~/src/DataForge

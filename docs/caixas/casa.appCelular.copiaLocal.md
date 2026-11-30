@@ -9,8 +9,9 @@ status: pronto
 
 ## What it does, and what not
 
-- A target box only: there is no code yet. Today every screen needs the network: no local store, no
-  queue (`ninho/telas/src/dados.ts:3-6`); offline, a change fails and the screen goes back to what
+- A target box only: there is no code yet. Today every screen needs the network, with no local copy
+  of the data and no queue: Lista and Desejos read through `ninho/telas/src/dados.ts:3-6`, Finanças
+  through `ninho/telas/src/financas/api.ts:39-44`, all by `fetch` (`ninho/telas/src/pedido.ts:39-44`); offline, a change fails and the screen goes back to what
   it showed (`ninho/telas/src/dados.ts:56-79`, df-8x0m.23.22.7).
 - What it will hold, how the queue syncs and which screens join is the open decision df-8x0m.23.8.
 - The only device storage today is small and unrelated: the Desejos part and the apply run id

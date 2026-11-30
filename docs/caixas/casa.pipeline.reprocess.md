@@ -12,7 +12,7 @@ A manual script, outside every job: `workspaces/GetFinance/scripts/reprocess.py`
 a cleansed Delta table and runs its raw2cleansed transform again over all raw partitions, so a new
 column or rule applies to the whole history.
 
-## What it does and does not do
+## What it does, and what not
 
 - `--source raw --target cleansed --entity accounts|bills|transactions|investments|all`, with
   `--dry-run` to print the drops and transforms only (`reprocess.py:11-12`, `:33-40`).
@@ -27,7 +27,7 @@ column or rule applies to the whole history.
   `cleansed.bills` (`:23-31`, df-mk25).
 - Manual only, never scheduled: no trigger runs it (`:9`).
 
-## Run and test
+## How to run and test
 
 ```bash
 cd workspaces/GetFinance

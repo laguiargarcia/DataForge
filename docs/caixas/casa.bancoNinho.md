@@ -34,7 +34,7 @@ rebuilt.
 - A password is never stored, only its scrypt hash; a session token never, only its SHA-256
   (`pessoas.py:1-9`, `sessoes.py:1-9`).
 
-## Run and test
+## How to run and test
 
 Set `NINHO_BANCO=<a folder that exists>/ninho.db` (`docs/commands.md`, "ninho house server").
 The `banco` fixture of `tests/ninho/conftest.py:89-97` gives each test its own file with the fake
@@ -57,7 +57,7 @@ people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.
 | CLI de pessoas → here, without the server | `docs/architecture-v2/people-and-visibility.md` |
 | Backup job → here (read) | none written; `backup_dados.py:41-46` |
 
-## In the target
+## Target
 
 Becomes part of the one app database (box `bancoAppAlvo`, doc `docs/architecture-v2/edits.md`),
 together with the finance edits (df-8x0m.23.14).

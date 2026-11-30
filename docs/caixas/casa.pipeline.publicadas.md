@@ -22,15 +22,30 @@ detail.
   differ (published-tables.md, "Check").
 - A quality-gate rule refusing a server route that reads a table outside the list (same bead).
 
+## Rules and invariants
+
+From [published-tables.md](../architecture-v2/published-tables.md), "Owners" and "Check":
+- The pipeline is the only writer of the lake and owns the list and the schema; the server only
+  reads, and never an internal table.
+- A schema change goes into the declaration, the pipeline and the server's route in the same change.
+- A table outside the list is internal and may change freely.
+
 ## Today
 
 No list and no schema exist: a renamed column shows up when a screen breaks
 (published-tables.md, first paragraph). The tables are written by
 [cleansed2curated](casa.pipeline.cleansed2curated.md) and [report](casa.pipeline.report.md).
 
-## Run and test
+## How to run and test
 
 Nothing to run yet (df-8x0m.23.45).
+
+## Known traps
+
+- Until the check exists, a renamed or dropped column breaks a screen, not a run. The one route
+  already on the target path (`GET /api/financas/transacoes`) fails the read when a column it hands
+  out is missing (`COLUNAS` in `ninho/financas/leitura.py`), but no test pins that by name yet
+  (published-tables.md, "Covered by").
 
 ## Who it will talk to
 

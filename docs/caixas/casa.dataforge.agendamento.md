@@ -28,7 +28,7 @@ work is private functions of `dataforge/cli.py`, which the triggers API imports
 - Windows/WSL goes to Task Scheduler through PowerShell, macOS to launchd, Linux to crontab
   (`dataforge/cli.py:592-625`).
 
-## How to test
+## How to run and test
 
 Not built. The tests that move with the code are `tests/test_scheduler.py`,
 `tests/test_windows_task_registration.py`, `tests/test_scheduler_names.py` and

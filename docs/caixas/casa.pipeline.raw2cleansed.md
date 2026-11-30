@@ -18,7 +18,7 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
 | `transform_investments` | `raw2cleansed_investments.py` | `investments` | overwrite (`:74`) |
 | `transform` | `raw2cleansed.py` | `transactions` | delete + merge, accumulates (`:328-329`) |
 
-## What it does and does not do
+## What it does, and what not
 
 - Reads every raw partition, types the text columns and keeps the latest state of each id.
 - `transform` also freezes `description_normalized` and the merchant key from
@@ -29,7 +29,7 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
 
 ## Rules and invariants
 
-- **Check before write** (ADR 0004, df-ahua.3): `validate()` on the raw (`raw2cleansed.py:193`) and
+- **Check before write** (decided in ADR 0004, df-ahua.3): `validate()` on the raw (`raw2cleansed.py:193`) and
   on what is about to be merged (`:319`). An impossible finding raises and cleansed keeps yesterday's
   rows; a suspicious one is recorded in [achados](casa.pipeline.achados.md) and the write goes on.
   After the write, `layer_totals` checks that no row was lost (`:338-342`).
@@ -40,7 +40,7 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml:63-104`;
   `scripts/reprocess.py:23-25`).
 
-## Run and test
+## How to run and test
 
 - Inside the jobs, or rebuilt over all of raw with [reprocess](casa.pipeline.reprocess.md).
 - Tests: `tests/test_raw2cleansed.py`, `tests/test_raw2cleansed_accounts.py`,

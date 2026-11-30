@@ -34,7 +34,7 @@ no deploy touches them (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3).
 - The job's comments are the record of why a param has its value (e.g. `fetch` retry,
   `jobs/finance_daily/job.yaml`, df-muzy).
 
-## How to test
+## How to run and test
 
 `tests/test_job_wiring.py` and `tests/test_finance_daily_dag.py` of the workspace check the jobs;
 the backup job's `ninho` path is pinned by `tests/test_backup.py:134`.

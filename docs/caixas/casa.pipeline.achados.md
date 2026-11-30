@@ -20,7 +20,7 @@ reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions
 - Its content: `{"table": ..., "findings": [...]}`, each finding with `rule`, `severity`, `count`
   and up to a sample of offending keys (`functions.py:533-538`). Only the **suspicious** findings
   are stored; an impossible one raises instead (`:542-543`).
-- Keys are ids and dates only, never an amount, a name or `account_uuid` (`functions.py:521-523`).
+- Keys are ids and dates only, never an amount, a name or `account_uuid` (`functions.py:520-522`).
 
 ## Rules and invariants
 
@@ -29,7 +29,7 @@ reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions
   `tests/test_validation.py::test_a_clean_run_clears_the_previous_findings`).
 - Nothing else writes here, and nothing deletes a file.
 
-## Run and test
+## How to run and test
 
 No task of its own: every `validate()` writes it, the `data_warnings` task reads it. Tests:
 `tests/test_validation.py`.

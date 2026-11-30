@@ -9,12 +9,12 @@ status: pronto
 # validation
 
 The `data_warnings` task of `finance_daily` and `finance_demo`:
-`workspaces/GetFinance/scripts/validation/data_warnings.py` (ADR 0004, df-ahua.3). The checks
+`workspaces/GetFinance/scripts/validation/data_warnings.py` (decided in ADR 0004, df-ahua.3). The checks
 themselves are not here: they are the `validate()` calls inside each writing script
 (`scripts/functions/functions.py:518-544`), which leave their suspicious findings in
 [achados](casa.pipeline.achados.md).
 
-## What it does and does not do
+## What it does, and what not
 
 - Reads every findings file (`read_findings`, `functions.py:547-553`), prints one line per finding
   and exits 1 when there is any (`data_warnings.py:10-17`). With none it prints so and exits 0.
@@ -28,9 +28,9 @@ themselves are not here: they are the `validate()` calls inside each writing scr
 - It runs whatever the check tasks before it ended with (`when: completed` / `skipped` edges,
   `jobs/finance_daily/job.yaml:262-269`), so a failed balance check does not hide the other warnings.
 - Findings quote ids and dates only, never an amount, name or `account_uuid`
-  (`functions.py:521-523`).
+  (`functions.py:520-522`).
 
-## Run and test
+## How to run and test
 
 - In the jobs only. Tests: `tests/test_validation.py` (the rules and `validate`),
   `tests/test_job_wiring.py` (the edges).

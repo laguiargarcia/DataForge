@@ -13,7 +13,7 @@ the scheduler; DataForge only registers tasks in it and is called by it. Today a
 same box (`agendadorHoje`, `agendadorAlvo`); in the target, registration moves out of the CLI into
 its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/componentes-alvo.c4:600`).
 
-## What it does, what it does not
+## What it does, and what not
 
 - Runs `dataforge scheduled-run -- <workspace> <trigger>` at each trigger's time, one task per
   enabled trigger (`dataforge/cli.py:475`, the action line at `dataforge/cli.py:484`).

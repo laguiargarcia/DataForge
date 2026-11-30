@@ -19,7 +19,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 | `report` | `report_curated.py` | six curated tables (`:24-29`) | `report_saude`, `report_saude_categoria`, `report_parcelas`, `report_fatura_itens`, `report_liquidity`, `report_cartao`, `report_investimentos` (`:41-51`) |
 | `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` | `edicao.db` |
 
-## What it does and does not do
+## What it does, and what not
 
 - `classify` routes every live transaction to a category with the dictionary, the rules and the
   per-transaction corrections of `edicao.db` (`classify.py:24-30`), then records the edits version
@@ -38,7 +38,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 - The seed runs only in `finance_demo`, after `fetch`, so it does not run where the demo's fetch
   refused (`jobs/finance_demo/job.yaml:157-165`); it never runs in prod.
 
-## Run and test
+## How to run and test
 
 - After an edit in the Finanças app, "Aplicar" runs `reclassificar` (classify, report, the balance check and
   the suspects, `jobs/reclassificar/job.yaml`), with no Pluggy call.

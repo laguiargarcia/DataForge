@@ -24,7 +24,7 @@ looks at.
 
 `task.script` is relative to `scripts/` (`docs/scripts-conventions.md`). Nothing writes here at run time.
 
-## How to test
+## How to run and test
 
 The API side is `tests/test_jobs_crud.py:410-455` (nested, `__pycache__`, no folder, no workspace);
 the missing-script warning is `tests/test_jobs_crud.py:163`; the GUI side is

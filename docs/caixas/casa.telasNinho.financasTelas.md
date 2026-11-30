@@ -49,6 +49,7 @@ status: pronto
 
 | Arrow | Contract |
 | --- | --- |
+| [Casca](casa.telasNinho.casca.md) → Finanças: mounts the screen (`arquitetura/componentes-telas.c4:77`) | none; TS import |
 | Finanças → [ninho server](casa.ninho.servidor.md) (`/api/financas`), which hands it to [Finanças no ninho](casa.ninho.financasNinho.md) (`arquitetura/componentes-ninho.c4:77`) | [server-modules](../architecture-v2/server-modules.md); corrections: [edits](../architecture-v2/edits.md); the run: [engine-interface](../architecture-v2/engine-interface.md) |
 | Finanças → Comum às telas (TS import) | none |
 

@@ -29,7 +29,7 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 | `veredito_suspeitos` | `cleansed2curated_veredito_suspeitos.py` | `veredito_suspeitos`, `extrato_sem_lancamento`, `acerto_por_motivo` |
 | `conferencia_fatura` | `cleansed2curated_conferencia_fatura.py` | `conferencia_fatura` |
 
-## What it does and does not do
+## What it does, and what not
 
 - The check tasks are thin: the rules are pure functions in [conferencias](casa.pipeline.conferencias.md).
   They only measure or mark; none changes a transaction (header of each check script, e.g.
@@ -44,8 +44,10 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 
 - **Curated is rebuilt every run** (`write_delta_overwrite`, `scripts/functions/functions.py:1008-1013`),
   so it needs no reprocess (`scripts/reprocess.py:24`). The one exception accumulates:
-  `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py:72`).
-- **Check before write** with `validate()` (ADR 0004): an impossible finding fails the task and
+  `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py:72`)
+  and is never dropped, because a past position has no source (`:53-54`): `reprocess.py` does not
+  rebuild it, and losing it loses that history.
+- **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every dependent is skipped, so curated keeps yesterday's tables (`jobs/finance_daily/job.yaml:242-245`).
 - One curated writer at a time, through `depends_on` edges, several only for serialization
   (`jobs/finance_daily/job.yaml:12-15`).
@@ -53,7 +55,7 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
   (`cleansed2curated_conferencia_saldo.py:17,:32`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
 
-## Run and test
+## How to run and test
 
 - In the jobs; `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
   (`jobs/reclassificar/job.yaml:22-29`), `extrato` in its own job `extrato`.
