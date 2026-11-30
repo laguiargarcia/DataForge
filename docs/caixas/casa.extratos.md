@@ -13,12 +13,13 @@ status: pronto
 
 The folder `data/extratos/` of the GetFinance workspace (connection `extratos`, type `pdf_dir`,
 `connections/connections.yaml:22`). It holds the bank's statement PDFs. The bank exports only PDF,
-and a PDF cannot be rebuilt (memory `getfinance-extrato-e-veredito-como-funciona`; df-z4fh.5).
+and a PDF cannot be rebuilt (`connections/connections.yaml:21`, "No rebuild"; df-z4fh.5).
 
 ## What it does, what it does not
 
-- Written only by the Finanças app's `POST /extratos` (df-7xk9.2, `apps/financas/backend/main.py:382`);
-  no pipeline script writes here (`connections/connections.yaml:20`).
+- Written by the owner by hand, or by the Finanças app's `POST /extratos` (df-7xk9.2,
+  `apps/financas/backend/main.py:382`); no pipeline script writes here
+  (`connections/connections.yaml:19`-`21`).
 - Read by the task `extrato` into `curated.extrato`, `extrato_saldos`, `extrato_arquivos`
   (`cleansed2curated_extrato.py:1`), and zipped by the backup (`backup_dados.py:53`).
 
@@ -54,3 +55,4 @@ and a PDF cannot be rebuilt (memory `getfinance-extrato-e-veredito-como-funciona
 | Finanças routes → folder, write the PDF, reread for duplicates, clear temps (`arquitetura/componentes-app-financas.c4:280`) | none in v2; the route's responses are in `main.py:55` |
 | task `extrato` reads the PDFs (`arquitetura/componentes-pipeline.c4:360`) | `docs/architecture-v2/published-tables.md` for the curated tables it writes |
 | backup copies the PDFs (`arquitetura/componentes-pipeline.c4:400`) | see `casa.backup.md` |
+| owner → folder, drops the PDFs by hand: missing from the model (df-h60r) | none; the folder rules above |

@@ -29,7 +29,8 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 - A zip appears under its final name only when complete and `testzip` passed; a corrupt one is
   not written (`backup_dados.py:62`-`67`).
 - The raw partition's temp file is not zipped (`backup_dados.py:52`); a missing `extratos` folder
-  or `ninho.db` (dev) only drops that part, and the output says so (`backup_dados.py:4`-`6`).
+  or `ninho.db` (dev) only drops that part (`backup_dados.py:34`, `:43`, `:53`); the output shows the
+  extrato count and says `sem ninho.db` (`backup_dados.py:74`-`75`).
 
 ## How to run and test
 

@@ -11,7 +11,7 @@ status: pronto
 An **external system**: the Windows Task Scheduler of the house PC. No code of this repository is
 the scheduler; DataForge only registers tasks in it and is called by it. Today and target are the
 same box (`agendadorHoje`, `agendadorAlvo`); in the target, registration moves out of the CLI into
-its own module (df-2kia, `casa.dataforge.agendamento.md`).
+its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/componentes-alvo.c4:598`).
 
 ## What it does, what it does not
 
@@ -42,7 +42,7 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`).
 ## Known traps
 
 - The daily trigger runs `finance_daily` around 06:00; do not run jobs or deploy between 05:30 and
-  06:30, nor near the Sunday backup (CLAUDE.md; memory `wsl-jobs-avoid-daily-window`).
+  06:30, nor near the Sunday backup (CLAUDE.md, "Any session may run any prod job").
 - A job run from WSL is outside the Windows job queue (df-1mdh.10): it can collide with the
   scheduled run on the same tables.
 
@@ -50,5 +50,5 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`).
 
 | Arrow | Contract |
 | --- | --- |
-| agendador → CLI, `dataforge scheduled-run` (`arquitetura/componentes-dataforge.c4:131`, `arquitetura/alvo.c4:152`) | `docs/architecture-v2/engine-interface.md` (scheduled-run runs the trigger's jobs like `run`) |
-| CLI → agendador, registers and removes each trigger (`arquitetura/componentes-dataforge.c4:143`, `arquitetura/alvo.c4:153`) | no v2 contract; the rules are `docs/architecture.md`, "OS scheduler registration"; target module in df-2kia |
+| agendador → CLI, `dataforge scheduled-run` (`arquitetura/componentes-dataforge.c4:131`, `arquitetura/alvo.c4:152`, `arquitetura/componentes-alvo.c4:924`) | `docs/architecture-v2/engine-interface.md` (scheduled-run runs the trigger's jobs like `run`) |
+| CLI → agendador, registers and removes each trigger (`arquitetura/componentes-dataforge.c4:143`, `arquitetura/alvo.c4:153`, `arquitetura/componentes-alvo.c4:449`, `:598`) | no v2 contract; the rules are `docs/architecture.md`, "OS scheduler registration"; target module in df-2kia |
