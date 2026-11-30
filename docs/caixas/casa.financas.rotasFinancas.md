@@ -18,7 +18,7 @@ is empty (it makes `backend.main` importable).
 | --- | --- |
 | `GET /edicao` | categories, rules, corrections (each with `encontrada`), explanations, types, `versao`, `aplicada`, `pendente` (`:137-155`) |
 | `POST/PUT/DELETE /categorias`, `/regras` | write through `edicao.salvar_*`/`excluir_*`; a rule answers its effect on today's data (`:158-189`, `:124-134`) |
-| `PUT/DELETE /correcoes/{id}` | a correction; PUT only for an id the classified curated knows (`:194-196`), DELETE checks none (`:192-204`) |
+| `PUT/DELETE /correcoes/{id}` | a correction; PUT only for an id the classified curated knows (`:194-196`), DELETE checks none (`:201-203`) |
 | `PUT/DELETE /explicacoes/{conta}/{ate}` | marks a balance-check interval as explained, with its current difference (`:218-237`, df-y26v) |
 | `POST /aplicar`, `GET /aplicar/{id}` | asks for `reclassificar` and reads its state from `/executions` (`:260-273`) |
 | `POST /extratos`, `GET /extratos` | the PDF upload, then the `extrato` job; the stored list (`:382-416`, df-7xk9.2) |
