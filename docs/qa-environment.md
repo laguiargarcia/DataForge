@@ -33,7 +33,7 @@ Do not run git operations in it.
 ## Purpose & KEEP-CLEAN rule
 
 - Runs the **production** report workbook (`Relatorio_Financeiro.xlsx`) against a **second
-  Pluggy item** — the test bank item, separate from the real prod bank — so the report
+  Pluggy item** — the **Inter** test bank, separate from the real prod bank — so the report
   can be validated with independent, real bank data. (Despite the workspace's old Show name,
   its `fetch` task is the real `landing/landing2raw.py` + live Pluggy creds in `.env`, **not**
   the synthetic generator.)
@@ -50,7 +50,7 @@ Do not run git operations in it.
 | Role | development | validation |
 | Git | tracked (`main`) | untracked (unzipped copy) |
 | Workbook | `workspaces/GetFinance-Dev/report/resumo.xlsx` (v2, model-free) + `develop.xlsx` (both gone since df-sgyf) | `workspaces/<qa>/report/Relatorio_Financeiro.xlsx` (the shipped prod workbook) |
-| Data source | Dev curated / synthetic demo | the real test bank's Pluggy item |
+| Data source | Dev curated / synthetic demo | real **Inter** Pluggy item |
 | Findings docs | live HERE (`docs/`) | none — kept clean |
 
 At setup (2026-07-01) the QA `workspaces/<qa>/scripts/` were **byte-identical** to the dev
