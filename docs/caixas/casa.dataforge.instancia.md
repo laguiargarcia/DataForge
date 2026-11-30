@@ -20,7 +20,7 @@ status: pronto
   `python -m dataforge background` detached, under a file lock so two callers start one
   (`dataforge/instance.py:126-168`). `spawn_detached` is also the launcher of `run --detach`
   (`dataforge/instance.py:106`).
-- **When to stop.** The server stops itself when no window is open and no job runs for
+- **When to stop.** The server stops itself when no window is open and no server job runs for
   `DATAFORGE_GRACE_SECONDS` (default 60) (`dataforge/instance.py:171-177`); jobs are counted by
   `begin_server_job`/`end_server_job` (`:188-214`). `request_shutdown` calls the handler the host
   process set (`:217-232`).
@@ -35,7 +35,7 @@ status: pronto
 - `dataforge stop` asks `POST /api/instance/shutdown`, which answers 409 while a job runs inside
   the server, unless `--force` (`dataforge/api/routers/instance.py:38-44`). It counts only jobs
   of the server (`server_jobs`): a `dataforge run` or `scheduled-run` in another process is not
-  seen, so check `job_runs` before stopping prod (CLAUDE.md, "Prod is busy").
+  seen, so check `job_runs` before stopping prod ([commands.md](../commands.md), "Prod is busy").
 
 ## How to run and test
 
