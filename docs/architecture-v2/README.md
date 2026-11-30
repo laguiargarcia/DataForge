@@ -8,10 +8,38 @@ status: pronto
 
 # Architecture v2 contracts
 
-`docs/adr/0006-architecture-v2-four-pieces.md` says what the four pieces are and which way the
-dependencies point. This folder holds one file per boundary between them. A contract says what two
+The target split into four pieces (Lucas, 2026-11-24, df-8x0m; decided in ADR 0006, now history),
+then one file per boundary between them. A contract says what two
 pieces agree on, not how either is built inside: whoever builds a piece is free in everything the
 contract does not name.
+
+## The four pieces
+
+| Piece | What it is | What it never does |
+| --- | --- | --- |
+| **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and login. Modules: finances, list, calendar, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
+| **App database** | Everything a person typed: people, list, calendar, the finance edits (`edits.md`). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
+| **Lake** | The pipeline's tables: raw in Parquet (in the target it only grows), cleansed and curated in Delta Lake, rebuilt from raw; the published tables are the curated ones the server reads (`published-tables.md`). Raw stays Parquet in the target too (Lucas, 2026-11-30, df-sgo8). | Take a write from the server. |
+| **DataForge** (`dataforge/`) | A generic orchestrator and nothing else: engine, scheduler, run history, CLI, an admin screen. It runs and ends. | Serve product data, host an app, know a user. |
+
+GetFinance is ninho's finance module: the pipeline (jobs DataForge runs, today
+`workspaces/GetFinance`), the business rules package and the routes of its screens (`ninho/financas`).
+
+- **Who writes what.** The app database: the server only; the pipeline reads the finance edits as
+  input. The lake: the pipeline only; the server reads the published tables. Run history and
+  schedules: DataForge; the server follows a run it asked for (`engine-interface.md`).
+- **Dependencies.** The product uses the engine only through its public interface, the CLI
+  (`engine-interface.md`); the engine never imports the product and has no rule, route or job for
+  one product only. "Apply" after an edit stays a job asked of the engine (`reclassificar`).
+- **One public repository, with walls:** engine and product in separate folders; the import-linter
+  contracts in `pyproject.toml` (run by the quality gate) keep `dataforge` and `ninho` from
+  importing each other and the ninho modules from importing one another; the product could move to
+  its own repository later. Data, local config and keys stay out of the repository.
+- **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
+  report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
+  on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
+  and calendar live in the same app as finances; she sees what is shared plus what is hers
+  (`people-and-visibility.md`).
 
 ## How to read them
 

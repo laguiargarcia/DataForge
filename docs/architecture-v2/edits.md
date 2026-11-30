@@ -31,7 +31,7 @@ categories and rules when empty, on every `finance_demo` run; it does not run in
 - **"Apply".** After editing, the server asks the engine for the job that redoes the categories and
   the numbers (`engine-interface.md`). Nothing else triggers it.
 - **The rules.** Classification and editing rules live in one importable package inside the
-  finance module of ninho (the house app, ADR 0006). The pipeline scripts and the server both import it; neither keeps a copy.
+  finance module of ninho (the house app, `README.md`). The pipeline scripts and the server both import it; neither keeps a copy.
 
 ## Owners
 

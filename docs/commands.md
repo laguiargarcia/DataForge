@@ -8,9 +8,14 @@ transversal: true
 
 # Commands
 
-## Setup (dev home on the Linux disk; ADR 0005)
+## Setup (dev home on the Linux disk)
 
-The core is developed in `~/src/DataForge` (ext4), never in the Windows folder, which is prod only.
+Every session starts in `~/src/DataForge` (a clone on ext4) and works in a worktree of it with its
+own venv; the Windows folder is prod only: `workspaces/`, `dataforge.db` and `.venv-prod`, changed
+only by `scripts/prod/deploy.sh` ("Updating prod"). Nobody runs `git pull`, tests or code edits
+there. Why (decided in ADR 0005, df-7aut): WSL reaches `/mnt/c` over 9p, about twice as slow for
+tests and 100 times for `git worktree add`, and a shared checkout made every pull a deploy. The bd
+database lives in the clone's `.beads`, backed up to C: by the `dataforge-beads-backup.timer`.
 
 ```bash
 # Once: the clone and its venv (uv; Python from .python-version, versions from uv.lock; ~2 s warm)
@@ -307,7 +312,7 @@ with "Sair"); a plain `dataforge serve` waits for the whole job before it exits.
 plain `serve`; it is still normally stopped with Ctrl+C, and with `--reload` Ctrl+C is the only way. `serve`
 never shuts itself down: only the background process has the auto-shutdown.
 
-## ninho house server (ADR 0006; walking skeleton df-8x0m.23.13)
+## ninho house server (walking skeleton df-8x0m.23.13; the four pieces: `docs/architecture-v2/README.md`)
 
 The product's own server, in the `ninho/` package (it never imports `dataforge`; an import contract
 in `pyproject.toml` guards both ways). It reads the published tables of a workspace straight from
