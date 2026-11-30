@@ -34,10 +34,11 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
   rows; a suspicious one is recorded in [achados](casa.pipeline.achados.md) and the write goes on.
   After the write, `layer_totals` checks that no row was lost (`:338-342`).
 - **Transactions only accumulate**: with no raw partition the task exits 0 and leaves cleansed
-  intact, never an empty overwrite (`raw2cleansed.py:183-188`, A11). Accounts, by contrast, write an
-  empty typed table (`raw2cleansed_accounts.py:44-54`).
+  intact, never an empty overwrite (`raw2cleansed.py:183-188`, A11). The three snapshot entities
+  (accounts, bills, investments) instead write an empty typed table (`raw2cleansed_accounts.py:47-54`,
+  `raw2cleansed_bills.py:37-42`, `raw2cleansed_investments.py:41-46`).
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml:63-104`;
-  `scripts/reprocess.py:118-120`).
+  `scripts/reprocess.py:23-25`).
 
 ## Run and test
 
@@ -62,4 +63,5 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
 | raw2cleansed → conferencias: imports `copias_pela_fatura` (`raw2cleansed.py:13-14`) | none (same workspace) |
 | raw2cleansed → lake: reads raw, writes cleansed | none written yet (df-8x0m.23.10 for raw) |
 | raw2cleansed → achados: `validate()` | [achados](casa.pipeline.achados.md) |
+| raw2cleansed → arquivosWorkspace: reads `config/merchant_normalization.yaml` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
 | reprocess → raw2cleansed: runs a transform as a process | [reprocess](casa.pipeline.reprocess.md) |

@@ -28,6 +28,10 @@ No list and no schema exist: a renamed column shows up when a screen breaks
 (published-tables.md, first paragraph). The tables are written by
 [cleansed2curated](casa.pipeline.cleansed2curated.md) and [report](casa.pipeline.report.md).
 
+## Run and test
+
+Nothing to run yet (df-8x0m.23.45).
+
 ## Who it will talk to
 
 | Arrow | Contract |

@@ -14,7 +14,7 @@ status: pronto
 
 Pure functions (polars, no I/O) that the check tasks of
 [cleansed2curated](casa.pipeline.cleansed2curated.md) load, and that the Finanças backend also
-imports to read an uploaded PDF. Paths below are under `workspaces/GetFinance/scripts/report/`. Each
+imports to read an uploaded PDF. Bare file names below are under `workspaces/GetFinance/scripts/report/`; paths with a folder are from the workspace root, unless they start with `workspaces/`. Each
 module's docstring states its rule in full; read it before changing one.
 
 | Module | Judges | Rule in |
@@ -31,8 +31,8 @@ module's docstring states its rule in full; read it before changing one.
   `lancamentos_suspeitos.py` header). The one exception in effect is `copias_pela_fatura`, whose
   answer `raw2cleansed` uses to drop card copies (`scripts/raw2cleansed/raw2cleansed.py:292-316`).
 - Reads no file and no PDF: `extrato.ler` takes the page texts (`extrato.py:148`); the PDF is opened
-  by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py:28`,
-  `apps/financas/backend/main.py:293`).
+  by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py:28,:55`,
+  `workspaces/GetFinance/apps/financas/backend/main.py:293`).
 - Classification rules are not here: `conferencia_saldo` and `lancamentos_suspeitos` import
   `eh_aplicacao_automatica` from [regras](casa.pipeline.regras.md) (`conferencia_saldo.py:31`).
 

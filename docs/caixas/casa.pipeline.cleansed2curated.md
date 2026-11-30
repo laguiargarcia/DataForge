@@ -36,21 +36,21 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
   `scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py:1-4`).
 - Classification and the app's report tables are not here ([report](casa.pipeline.report.md)).
 - Accounts and investments read `config/institutions.yaml` and `config/investments.yaml`
-  (`cleansed2curated_accounts.py:21`, `cleansed2curated_investments.py:21-25`); the demo passes
+  (`cleansed2curated_accounts.py:20-22`, `cleansed2curated_investments.py:21-25`); the demo passes
   `config/investments.synthetic.yaml` (`jobs/finance_demo/job.yaml:92`). `config/investments.yaml`
   exists only in prod.
 
 ## Rules and invariants
 
 - **Curated is rebuilt every run** (`write_delta_overwrite`, `scripts/functions/functions.py:1008-1013`),
-  so it needs no reprocess (`scripts/reprocess.py:118-119`). The one exception accumulates:
+  so it needs no reprocess (`scripts/reprocess.py:24`). The one exception accumulates:
   `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py:72`).
 - **Check before write** with `validate()` (ADR 0004): an impossible finding fails the task and
   every dependent is skipped, so curated keeps yesterday's tables (`jobs/finance_daily/job.yaml:242-245`).
 - One curated writer at a time, through `depends_on` edges, several only for serialization
   (`jobs/finance_daily/job.yaml:12-15`).
 - `conferencia_saldo` reads the explained differences from `data/edicao.db` read-only
-  (`cleansed2curated_conferencia_saldo.py:17`, df-y26v), governed by
+  (`cleansed2curated_conferencia_saldo.py:17,:32`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
 
 ## Run and test
@@ -83,6 +83,7 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 | cleansed2curated → edicao.db: reads explanations | [edits.md](../architecture-v2/edits.md) |
 | cleansed2curated → extratos: reads the PDFs | none written |
 | cleansed2curated → achados: `validate()` | [achados](casa.pipeline.achados.md) |
+| cleansed2curated → arquivosWorkspace: reads institutions and the investments map in `config/` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
 
 The target box (`cleansed2curatedAlvo`) is the same code; the edits reach it from the app database
 of ninho instead of `edicao.db` ([edits.md](../architecture-v2/edits.md)).

@@ -29,11 +29,16 @@ reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions
   `tests/test_validation.py::test_a_clean_run_clears_the_previous_findings`).
 - Nothing else writes here, and nothing deletes a file.
 
+## Run and test
+
+No task of its own: every `validate()` writes it, the `data_warnings` task reads it. Tests:
+`tests/test_validation.py`.
+
 ## Known traps
 
 - A check that did not run this time (its task failed or was skipped) keeps its file from the last
   run that reached it, and `read_findings` reads every file in the folder (`functions.py:547-553`):
-  an old finding can be reported again. Derived from the code; no bead tracks it yet.
+  an old finding can be reported again. Tracked in df-k98z.
 - Not backed up and not needed: it is rebuilt by the next run (`connections.yaml:15`).
 
 ## Who it talks to
