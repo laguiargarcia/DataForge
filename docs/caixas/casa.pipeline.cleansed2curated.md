@@ -68,8 +68,6 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were
   (`cleansed2curated_extrato.py:8`, `:40`); a bad PDF is left out and the task fails after writing
   the good ones, with one attempt (`jobs/finance_daily/job.yaml:187-207`).
-- The PDF layout must not let a reader deduce which bank it is (public repo; memory
-  `getfinance-banco-pode-ser-identificado`).
 
 ## Who it talks to
 
