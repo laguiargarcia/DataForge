@@ -25,7 +25,7 @@ status: pronto
 ## Rules and invariants
 
 - `LIMITE` (200) mirrors `LIMITE` of `ninho/lista/itens.py` and caps the field
-  (`src/lista/api.ts:16-17`, `src/lista/Lista.tsx:75`).
+  (`src/lista/api.ts:16-17`, `src/lista/Lista.tsx:76`).
 - The confirmation of "Limpar comprados" is dropped when nothing is bought any more
   (`src/lista/Lista.tsx:63-65`).
 

@@ -12,7 +12,6 @@ status: pronto
 - A target box only: there is no code yet. `src/App.tsx:21-25` has no agenda module. The bead that
   builds it is df-8x0m.23.21 (open): the two see and create common events inside the app, no Google,
   in the mould of the list module.
-- Planned: see and create the events, in the mould of [Compras](casa.telasNinho.listaTelas.md).
 
 ## Rules and invariants
 

@@ -18,7 +18,8 @@ status: pronto
 
 - **Page.** `index.html` (cream `theme-color`, the two icons of `public/`) loads `main.tsx`, which
   mounts `App` with `index.css` (`index.html:1-16`, `src/main.tsx:1-10`). The colours and fonts in
-  `src/index.css:13-30` are those of `ninho/identidade/README.md`; titles fall back to a system
+  `src/index.css:13-30` are those of `ninho/identidade/README.md`, plus three surface tones of the
+  screens (`faixa`, `linha`, `ativa`, `src/index.css:22-24`) the identity does not list yet (df-f1x0); titles fall back to a system
   serif until Migra is licensed (`src/index.css:28-29`).
 - **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
   the login form shows (`src/eu.ts:10-15`, `src/App.tsx:50-56`, `:99-101`).
@@ -45,13 +46,14 @@ status: pronto
 ## How to run and test
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` (unit),
-`e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar) and the bar tests of
-`e2e/tela.spec.ts:51-106`.
+`e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar) the bar tests of
+`e2e/tela.spec.ts:51-106` and the logo and icons test `e2e/tela.spec.ts:638-649`.
 
 ## Known traps
 
-- The two icons open without a session because Safari fetches the home-screen icon without it
-  (df-8x0m.23.29; [commands.md](../commands.md)).
+- Every file of the build, the page and both icons included, opens without a session: the login
+  form is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py:198-213`,
+  tested in `tests/ninho/test_telas.py:26`). History: df-8x0m.23.29, from the old login.
 - The form replaced the browser's login box, which was slow and saved nothing in the iPhone app
   (`src/Entrar.tsx:5-8`, df-8x0m.23.31.5).
 

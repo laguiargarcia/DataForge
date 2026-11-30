@@ -12,8 +12,8 @@ status: pronto
 ## What it does, and what not
 
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
-  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:41`,
-  `vite.config.ts:5-11` builds with `base: './'`).
+  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:198-213`;
+  `vite.config.ts:8` builds with `base: './'`).
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md),
@@ -36,7 +36,7 @@ status: pronto
 The commands (`npm ci`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dev`) and what the
 browser test needs are in [commands.md, "The ninho screen"](../commands.md). Unit tests sit next to
 the code (`src/**/*.test.ts`); the browser tests are `e2e/entrar.spec.ts` and `e2e/tela.spec.ts`,
-local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:52-56`).
+local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
 
 ## Known traps
 
@@ -49,10 +49,12 @@ local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:52-56`).
 
 | Arrow | Contract |
 | --- | --- |
-| ninho server → telas (serves `dist` at `/`) | [server-modules](../architecture-v2/server-modules.md) |
-| telas → ninho server (`/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
-| telas → modules (`/api/lista`, `/api/desejos`, `/api/financas`) | each module's box doc, linked from the screen docs |
+| owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4:143-148`) | none |
+| telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4:120`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
+| telas → modules (`/api/lista`, `/api/desejos`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
-Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen, with a
+Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
+reads and serves the build (`arquitetura/componentes-alvo.c4:704`) and the app reads and sends the
+queue of changes (`arquitetura/alvo.c4:133`); with a
 [local copy and queue](casa.appCelular.copiaLocal.md) and an [agenda screen](casa.appCelular.agendaTelas.md);
 how it works offline is the open decision df-8x0m.23.8.

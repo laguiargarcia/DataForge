@@ -39,7 +39,7 @@ status: pronto
 ## How to run and test
 
 `npm test` in `ninho/telas` runs `src/pedido.test.ts`; `useDados` is covered through the browser
-tests `e2e/tela.spec.ts:477-588` (offline, failed re-read, stale read). Commands:
+tests `e2e/tela.spec.ts:477-588` (offline, failed re-read, stale read); the `Logo` by `e2e/tela.spec.ts:638-649`. Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
@@ -52,7 +52,9 @@ tests `e2e/tela.spec.ts:477-588` (offline, failed re-read, stale read). Commands
 | Arrow | Contract |
 | --- | --- |
 | Casca, Compras, Desejos, Finanças → Comum (TS import) | none |
-| Comum → ninho server (every `/api` call) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
+
+The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, `:109-137`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
 queue through `pedir` (df-8x0m.23.8).
