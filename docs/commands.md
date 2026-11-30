@@ -92,6 +92,12 @@ After a deploy that went through, it builds the C4 drawings of the same commit
 `<win>\arquitetura.html`: open that file on Windows to see the drawings of what is deployed
 (df-oa3j). A failed build only warns and leaves the previous page.
 
+One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
+`$PROD_TMP/df-deploy.state` (`PROD_TMP` of `prod.env`) says `running <sha> <time>` from the start and `finished <sha> <exit>` at
+the end; when the shell that ran the pull dies mid-deploy (a session closed during `git pull`), the
+next deploy says `did not reach its end` and starts over (df-4j83). Prod itself then is the release
+before, as `.venv-prod\dataforge-releases\current.json` shows.
+
 By hand, the engine only (the copy of update-prod in use lives in
 `.venv-prod\dataforge-releases\tooling\`):
 

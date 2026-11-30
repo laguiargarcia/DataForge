@@ -102,3 +102,13 @@ def test_docs_sort_as_posix_strings_on_any_os(tmp_path):
     for name in ("adr/0001.md", "CURRENT.md", "a.md"):
         (tmp_path / "docs" / name).write_text("# x\n", encoding="utf-8")
     assert indice_docs._todos(tmp_path) == ["docs/CURRENT.md", "docs/a.md", "docs/adr/0001.md"]
+
+
+def test_a_doc_extra_is_a_row_of_its_box_not_left_out(repo):
+    raiz, model = repo
+    (raiz / "docs" / "contrato.md").write_text(BOX.replace("the engine", "the contract"), encoding="utf-8")
+    model["elements"][1]["links"].append({"url": "../docs/contrato.md", "title": "doc extra"})
+    text = indice_docs.gerar(model, raiz)
+    motor = text.split("#### Motor", 1)[1].split("###", 1)[0]
+    assert motor.index("| docs/engine.md |") < motor.index("| docs/contrato.md | Motor | When working on the contract |")
+    assert indice_docs.fora_do_indice(model, raiz) == []
