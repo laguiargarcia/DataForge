@@ -37,12 +37,12 @@ rebuilt.
 ## Run and test
 
 Set `NINHO_BANCO=<a folder that exists>/ninho.db` (`docs/commands.md`, "ninho house server").
-The `banco` fixture of `tests/ninho/conftest.py:87-95` gives each test its own file with the fake
+The `banco` fixture of `tests/ninho/conftest.py:89-97` gives each test its own file with the fake
 people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.py:24-32`) and `test_esqueleto.py` one in the skeleton's folder (`tests/ninho/test_esqueleto.py:7`).
 
 ## Known traps
 
-- In prod it is `<WIN>\ninho-dados\ninho.db`, outside the workspace (`docs/commands.md:120`).
+- In prod it is `<WIN>\ninho-dados\ninho.db`, outside the workspace (`docs/commands.md:131`).
   Read it there only read-only, or not at all: it cannot be rebuilt.
 - The weekly job `backup` copies it with SQLite's backup API, found as `../../ninho-dados/ninho.db`
   from the workspace (`workspaces/GetFinance/jobs/backup/job.yaml:6-14`,

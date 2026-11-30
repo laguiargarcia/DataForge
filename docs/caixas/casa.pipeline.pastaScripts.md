@@ -18,7 +18,7 @@ looks at.
   relative to `scripts/`, for the job editor; a missing folder returns an empty list
   (`dataforge/api/routers/jobs.py:205-222`).
 - When a job is saved, the API checks that each task's script exists, as a warning only
-  (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:172`).
+  (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:174`).
 
 ## Rules
 
@@ -27,7 +27,7 @@ looks at.
 ## How to test
 
 The API side is `tests/test_jobs_crud.py:410-455` (nested, `__pycache__`, no folder, no workspace);
-the missing-script warning is `tests/test_jobs_crud.py:162`; the GUI side is
+the missing-script warning is `tests/test_jobs_crud.py:163`; the GUI side is
 `tests/test_gui_job_editor.py:438-499`.
 
 ## Known traps

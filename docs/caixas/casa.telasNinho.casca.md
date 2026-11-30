@@ -52,7 +52,7 @@ Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test
 ## Known traps
 
 - Every file of the build, the page and both icons included, opens without a session: the login
-  form is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py:198-213`,
+  form is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py:199-213`,
   tested in `tests/ninho/test_telas.py:26`). History: df-8x0m.23.29, from the old login.
 - The form replaced the browser's login box, which was slow and saved nothing in the iPhone app
   (`src/Entrar.tsx:5-8`, df-8x0m.23.31.5).

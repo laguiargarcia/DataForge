@@ -39,5 +39,5 @@ Nothing to run yet (df-8x0m.23.45).
 | DataForge tasks → publicadas: launches the check at the end of each job | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | publicadas → lake: reads the published tables, compares with the schema | [published-tables.md](../architecture-v2/published-tables.md) |
 
-The box is tagged `servidoPelaProd` in `arquitetura/componentes-alvo.c4:375`: closing its bead needs
+The box is tagged `servidoPelaProd` in `arquitetura/componentes-alvo.c4:377`: closing its bead needs
 the prod-served check (CLAUDE.md, df-8x0m.23.42).

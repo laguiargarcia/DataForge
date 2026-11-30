@@ -12,7 +12,7 @@ status: pronto
 ## What it does, and what not
 
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
-  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:198-213`;
+  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:199-213`;
   `vite.config.ts:8` builds with `base: './'`).
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
@@ -54,7 +54,7 @@ local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
 | telas → modules (`/api/lista`, `/api/desejos`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
 Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
-reads and serves the build (`arquitetura/componentes-alvo.c4:704`) and the app reads and sends the
+reads and serves the build (`arquitetura/componentes-alvo.c4:706`) and the app reads and sends the
 queue of changes (`arquitetura/alvo.c4:133`); with a
 [local copy and queue](casa.appCelular.copiaLocal.md) and an [agenda screen](casa.appCelular.agendaTelas.md);
 how it works offline is the open decision df-8x0m.23.8.
