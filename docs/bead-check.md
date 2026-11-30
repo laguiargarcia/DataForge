@@ -136,6 +136,10 @@ of CLAUDE.md on the DataForge port 8000 and the app shortcut, and for the ninho 
 the login) opening the screen on the phone or the PC, or the route with a session
 (`docs/commands.md`).
 
+A bead that changed only docs on a covered box still writes the mark, saying why nothing was
+served: `Servido pela prod: não se aplica, só docs` (Lucas, 2026-11-30; df-fdy5). The rule keeps no
+exemption for it, so the hook stays as it is.
+
 A mark in the reason, not a label, because it carries the proof. Passes: the exemptions above
 (epics, sessions, `descartado:`/`duplicado:`, the escape hatch), decisions (they serve nothing),
 beads created before the cutoff, beads with no covered box (`c4:transversal` included), and a bead

@@ -44,8 +44,9 @@ module's docstring states its rule in full; read it before changing one.
 
 ## Known traps
 
-- Public repo: the statement layout and its tests must not let a reader deduce which bank it is;
-  every example is fake (memory `getfinance-banco-pode-ser-identificado`). How extrato and veredito
+- Public repo: the bank's name and its statement layout may show (df-mdkf), but every value in an
+  example is fake: no account, amount, description or person (memory
+  `getfinance-banco-pode-ser-identificado`). How extrato and veredito
   fit: memory `getfinance-extrato-e-veredito-como-funciona`.
 - Transaction times come from raw (`conferencia_saldo.instantes`): cleansed keeps only the day, and
   without the hour a late transaction falls on the wrong side of a same-day sync

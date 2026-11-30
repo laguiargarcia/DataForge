@@ -18,8 +18,8 @@ status: pronto
 
 - **Page.** `index.html` (cream `theme-color`, the two icons of `public/`) loads `main.tsx`, which
   mounts `App` with `index.css` (`index.html:1-16`, `src/main.tsx:1-10`). The colours and fonts in
-  `src/index.css:13-30` are those of `ninho/identidade/README.md`, plus three surface tones of the
-  screens (`faixa`, `linha`, `ativa`, `src/index.css:22-24`) the identity does not list yet (df-f1x0); titles fall back to a system
+  `src/index.css:13-30` are those of `ninho/identidade/README.md`, its surface tones `faixa`, `linha`
+  and `ativa` included (`src/index.css:22-24`; df-f1x0); titles fall back to a system
   serif until Migra is licensed (`src/index.css:28-29`).
 - **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
   the login form shows (`src/eu.ts:10-15`, `src/App.tsx:50-56`, `:99-101`).
