@@ -65,7 +65,7 @@ whether something passed.
   Built: the test-loop skill files at most 5 per run, deferred, with `--external-ref
   "<tool>:<rule>:<file>:<function>"` (no line number, so it survives edits), and skips any
   reference already in `bd list -l suspeita --all` (closed ones too, so a rejected finding is
-  remembered and does not come back) (`.claude/skills/test-loop/SKILL.md:90-100`). Not built: an
+  remembered and does not come back) (`.claude/skills/test-loop/SKILL.md:90-101`). Not built: an
   issue following the code (a finding that disappears closing its issue); df-la7u.
 - **Reading the map** (test coverage crossed with coverage of real runs, the LLM triaging
   "used, no test reaches it") was not built: `scripts/testloop/map_cmd.py:37-41` measures test

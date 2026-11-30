@@ -12,7 +12,7 @@ status: pronto
 ## What it does, and what not
 
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
-  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:198-213`;
+  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:199-213`;
   `vite.config.ts:8` builds with `base: './'`).
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per

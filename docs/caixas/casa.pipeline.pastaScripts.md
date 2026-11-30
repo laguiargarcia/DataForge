@@ -27,7 +27,7 @@ looks at.
 ## How to test
 
 The API side is `tests/test_jobs_crud.py:410-455` (nested, `__pycache__`, no folder, no workspace);
-the missing-script warning is `tests/test_jobs_crud.py:162`; the GUI side is
+the missing-script warning is `tests/test_jobs_crud.py:163`; the GUI side is
 `tests/test_gui_job_editor.py:438-499`.
 
 ## Known traps
