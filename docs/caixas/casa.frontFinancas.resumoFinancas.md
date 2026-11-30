@@ -19,7 +19,8 @@ loads, plus the shared row types and formats.
   (`src/resumo.ts:127-161`).
 - Each category's transactions: the same cut as `report_saude_categoria` (cash rows of the month, of
   the type and category; `src/resumo.ts:113-125`).
-- It computes no total: every number is a report column.
+- It computes no total: every number is a report column; it computes only the shares and bar widths
+  (`src/resumo.ts:145-146`).
 
 ## Rules and invariants
 
@@ -33,7 +34,7 @@ loads, plus the shared row types and formats.
 ## Known traps
 
 - The tests do not tell numeric from default sort order (df-tlgp).
-- The Investido card is `report_investimentos.posicao` (`bd memories getfinance`, Investido).
+- The Investido card is `report_investimentos.posicao` (`bd memories getfinance-investido-composicao`).
 
 ## Who it talks to
 

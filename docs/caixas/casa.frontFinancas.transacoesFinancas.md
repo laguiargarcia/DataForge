@@ -24,12 +24,18 @@ corrections of `GET /edicao`.
 ## Rules and invariants
 
 - A correction on a row marked automatically (investment, card payment) asks first, since it
-  overrides that mark after Apply (`src/transacoes.ts:47-58`).
+  overrides that mark after Apply (`src/transacoes.ts:47-58`); `aplicacao_automatica` is not one of
+  those marks yet (df-xaoq).
 - The list shows at most 300 rows (`src/transacoes.ts:7`).
 
 ## How to run and test
 
 `npm test` (`src/transacoes.test.ts`).
+
+## Known traps
+
+- `marcacaoAutomatica` does not know `aplicacao_automatica`, so correcting such a row asks no
+  confirmation (`src/transacoes.ts:47-51`, df-xaoq).
 
 ## Who it talks to
 

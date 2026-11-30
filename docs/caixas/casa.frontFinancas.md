@@ -28,7 +28,8 @@ Parts: [Casca](casa.frontFinancas.cascaFinancas.md), [Telas](casa.frontFinancas.
 - Paths are relative to the page (`base: './'`, `vite.config.ts:8`), so the same build works under any
   `/apps/<ws>/financas/`; `npm run dev` proxies the routes (`vite.config.ts:11`).
 - `dist/` is committed with every change to `src/`; CI job `app-financas` fails when it differs from
-  the build ([commands.md](../commands.md), "Workspace web apps").
+  the build ([commands.md](../commands.md), "Workspace web apps"). Tailwind also scans the committed
+  `dist/`, so the output depends on the previous build and that diff can fail with `src/` fine (df-4h48).
 - Logic lives in pure functions tested with vitest; there is no component test library
   (`bd memories financas-app-e2e-edicao`; App.tsx has no test, df-tlgp).
 
@@ -42,9 +43,10 @@ npm run build              # tsc + vite build into dist/ (commit it)
 npm run test:e2e           # Playwright, after `dataforge run GetFinance finance_demo` in this worktree
 ```
 
-The e2e needs `DATAFORGE_BIN=<worktree>/.venv/bin/dataforge` and refuses to start without the demo's
-`data/raw/SYNTHETIC` (`playwright.config.ts:7-11`); its edit block writes the demo's `edicao.db`,
-runs `reclassificar` for real and undoes what it created (`bd memories financas-app-e2e-edicao`).
+The e2e runs `DATAFORGE_BIN`, by default `<worktree>/.venv/bin/dataforge`, and refuses to start without the demo's
+`data/raw/SYNTHETIC` (`playwright.config.ts:5-11`); its edit block writes the demo's `edicao.db`,
+runs `reclassificar` for real and undoes what it created (`bd memories financas-app-e2e-edicao`). CI does not run the e2e: job
+`app-financas` runs only `npm test`, the build and the `dist` diff (`.github/workflows/ci.yml:179-189`).
 
 ## Known traps
 

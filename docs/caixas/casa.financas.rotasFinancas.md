@@ -18,7 +18,7 @@ is empty (it makes `backend.main` importable).
 | --- | --- |
 | `GET /edicao` | categories, rules, corrections (each with `encontrada`), explanations, types, `versao`, `aplicada`, `pendente` (`:137-155`) |
 | `POST/PUT/DELETE /categorias`, `/regras` | write through `edicao.salvar_*`/`excluir_*`; a rule answers its effect on today's data (`:158-189`, `:124-134`) |
-| `PUT/DELETE /correcoes/{id}` | a correction, only for an id the classified curated knows (`:192-204`) |
+| `PUT/DELETE /correcoes/{id}` | a correction; PUT only for an id the classified curated knows (`:194-196`), DELETE checks none (`:192-204`) |
 | `PUT/DELETE /explicacoes/{conta}/{ate}` | marks a balance-check interval as explained, with its current difference (`:218-237`, df-y26v) |
 | `POST /aplicar`, `GET /aplicar/{id}` | asks for `reclassificar` and reads its state from `/executions` (`:260-273`) |
 | `POST /extratos`, `GET /extratos` | the PDF upload, then the `extrato` job; the stored list (`:382-416`, df-7xk9.2) |
@@ -32,12 +32,14 @@ It does not classify and does not compute the balance check: those are the pipel
 - Saving writes the official `edicao.db` directly, with no draft; Apply only queues the job, which
   waits if another job of the workspace runs (`:4-7`, `:262`).
 - Paths come from the workspace's `connections/connections.yaml` (`:84-92`), the same the scripts use.
-- Upload: raw `application/pdf`, max 20 MB, 413 past it (`:42`, `:277-289`); exactly one BANK account
+- Upload: the raw body as the PDF (the client sends `application/pdf`; the route does not check the
+  Content-Type, `:402-405`), max 20 MB, 413 past it (`:42`, `:277-289`); exactly one BANK account
   must match (`:386-388`); a duplicate (same bytes, or same period and account) is 409 (`:336-345`);
   written to a temp file and hard-linked under a free name, so the task never reads half a PDF and no
   name is overwritten (`:348-366`); temps older than an hour are removed (`:44`, `:328-333`).
 - No refusal carries a value, an account or the sent file's name (`:11-12`, `:296-309`).
-- If the PDF was stored but the job request failed, the 502 says the file is stored (`:369-379`).
+- If the PDF was stored but the job request failed, the 502 says the file is stored (`:369-379`);
+  nothing asks for the job again, so the verdict waits for the next daily run (df-ye8f).
 
 ## How to run and test
 
@@ -52,7 +54,6 @@ End to end through the screens: `npm run test:e2e` in the app folder, after `fin
 
 - `andamento` looks for the run among the last 100 executions only (`:268`): an older id is 404.
 - Path segments with `/` or `.` must be encoded by the client (`src/edicao.ts:38-40`).
-- Sonar S6350 flags route parameters passed to commands (`bd memories sonar-s6350-depends-de-rota`).
 
 ## Who it talks to
 

@@ -19,10 +19,11 @@ mounts `App` in `StrictMode`) and `App` (`src/App.tsx`).
 - Loads six curated tables at once: `report_saude`, `report_saude_categoria`,
   `fact_transaction_classified`, `report_liquidity`, `report_investimentos`, `report_cartao`
   (`src/App.tsx:26-36`); and the edit database by `lerEdicao` (`:63-69`).
-- The Resumo tab: month list, previous/next, the chosen category (`src/App.tsx:73-88`), computed by
+- The Resumo tab: month list, previous/next, the chosen category (`src/App.tsx:73-88`, buttons `:133-153`), computed by
   [Resumo](casa.frontFinancas.resumoFinancas.md).
-- After Apply it reloads both the tables and the edit database (`src/App.tsx:71-72`); after any
-  save only the edit database, so the pending strip updates (`:63-69`, `:156-172`).
+- After Apply it reloads both the tables and the edit database (`src/App.tsx:71-72`); after a save
+  in Conferência, Categorias or Transações only the edit database, so the pending strip updates
+  (`:167`, `:170`, `:172`); after an upload in Extratos, the tables (`:169`).
 - It does not draw the other tabs: [Telas](casa.frontFinancas.telasFinancas.md) does.
 
 ## Rules and invariants
@@ -32,12 +33,13 @@ mounts `App` in `StrictMode`) and `App` (`src/App.tsx`).
 
 ## How to run and test
 
-No unit test (df-tlgp); covered by the Playwright e2e ([Front](casa.frontFinancas.md#how-to-run-and-test)).
+No unit test (df-tlgp); only the Playwright e2e covers it, and it runs by hand, not in CI
+([Front](casa.frontFinancas.md#how-to-run-and-test)).
 
 ## Known traps
 
 - A missing table reads as `null`, not an error ([Leitura de tabelas](casa.frontFinancas.tabelasFinancas.md)):
-  the Resumo then shows a dash, not a failure (`src/App.tsx:91`).
+  the Resumo then shows a dash, not a failure (`src/App.tsx:90-92`).
 
 ## Who it talks to
 

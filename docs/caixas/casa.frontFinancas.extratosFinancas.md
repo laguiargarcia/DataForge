@@ -31,6 +31,8 @@ status: pronto
 
 ## Known traps
 
+- After a 502 nothing asks for the `extrato` job again; the verdict comes with the next daily run
+  (`src/extratos.ts:94`, df-ye8f).
 - How the statement and the verdict work: `bd memories getfinance-extrato-e-veredito-como-funciona`.
 
 ## Who it talks to

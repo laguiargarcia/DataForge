@@ -17,12 +17,12 @@ status: pronto
   account, the intervals sorted by state then newest, and the suspects grouped under their interval
   (`src/conferencia.ts:169-211`).
 - It does not decide whether an interval closes or what is suspect: those are the pipeline's rules
-  (`getfinance-saldo-e-extrato-sao-o-juiz`, `bd memories getfinance`).
+  (`scripts/report/conferencia_saldo.py`; `bd memories getfinance-conferencia-saldo-armadilhas`).
 
 ## Rules and invariants
 
 - A suspect with no interval (card) or of an interval the check lacks goes to `semIntervalo`, never
-  vanishes (`src/conferencia.ts:182-187`).
+  vanishes (`src/conferencia.ts:181-185`).
 - Only `nao_fecha` and `em_aberto` can be explained (`src/conferencia.ts:207`); the backend also takes
   `explicado` to edit it (`backend/main.py:207`).
 - An unknown state shows its raw name and does not count as closing (`src/conferencia.ts:103`).
@@ -35,6 +35,8 @@ status: pronto
 
 - The instant keeps microseconds from Delta; `Date.parse` needs it cut to milliseconds
   (`src/conferencia.ts:94`).
+- An interval that closes shows `-R$ 0,00` when the difference comes as `-0.0` (`brlSinal`,
+  `src/resumo.ts:84-86`; df-y536 F1).
 
 ## Who it talks to
 

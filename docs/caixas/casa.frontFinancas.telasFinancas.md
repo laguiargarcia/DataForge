@@ -32,7 +32,7 @@ state, call them and draw.
 
 ## How to run and test
 
-No component tests (`bd memories financas-app-e2e-edicao`); the Playwright e2e covers them, with
+No component tests (`bd memories financas-app-e2e-edicao`); only the Playwright e2e covers them, run by hand and not in CI, with
 reference screenshots in `e2e/referencia/` ([Front](casa.frontFinancas.md#how-to-run-and-test)).
 
 ## Known traps
