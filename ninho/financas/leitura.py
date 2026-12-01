@@ -5,6 +5,7 @@ under ``<workspace>/data/curated``. Every read runs on a pool whose threads live
 process: on Windows a Delta read on a thread that then ends crashes the process tens of reads later
 (df-5lk8), and the server's request threads end when idle.
 """
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
@@ -57,8 +58,8 @@ def resumo(workspace: Path, mes: date) -> dict:
     Does the arithmetic the PC app's ``resumirMes`` did: ``parcela`` is the category's fraction of
     what went out (None when nothing went out), ``largura`` its fraction of the biggest category.
     Money is in the published unit, as in the transactions route; a figure the month has no row for
-    is None. Categories come biggest first, ties by name; each lists its cash transactions, newest
-    first (``valor`` positive: what went out).
+    is None. Categories come biggest first, ties by name as a person reads it (accents and case do
+    not count); each lists its cash transactions, newest first (``valor`` positive: what went out).
     """
     anomes = mes.year * 100 + mes.month
     curated = workspace / "data" / "curated"
@@ -72,8 +73,8 @@ def resumo(workspace: Path, mes: date) -> dict:
 
     saude = do_mes(SAUDE, ["entradas", "saidas_total", "sobra"]).to_dicts()
     saude = saude[0] if saude else {"entradas": None, "saidas_total": None, "sobra": None}
-    saidas = do_mes(SAUDE_CATEGORIA, ["grupo", "categoria", "valor"]).filter(
-        pl.col("grupo") != GRUPO_ENTRADAS).sort(["valor", "categoria"], descending=[True, False]).to_dicts()
+    saidas = sorted(do_mes(SAUDE_CATEGORIA, ["grupo", "categoria", "valor"]).filter(
+        pl.col("grupo") != GRUPO_ENTRADAS).to_dicts(), key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
     caixa = _ler(curated / TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag")).select(
         "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
     ).sort(["date", "id"], descending=[True, False])).to_dicts()
@@ -92,10 +93,20 @@ def resumo(workspace: Path, mes: date) -> dict:
             "na_conta": figura(NA_CONTA), "investido": figura(INVESTIDO), "categorias": categorias}
 
 
+def _alfabetica(nome: str) -> tuple[str, str]:
+    """The sort key of a name in reading order: without accents and case first, the name itself to
+    settle what is left (the PC app sorted with the pt-BR collation)."""
+    sem_acento = "".join(c for c in unicodedata.normalize("NFD", nome) if not unicodedata.combining(c))
+    return sem_acento.casefold(), nome
+
+
 def _ler(caminho: Path, consulta) -> pl.DataFrame:
     if not (caminho / "_delta_log").is_dir():
         raise TabelaAusente(str(caminho))
-    return _POOL.submit(lambda: consulta(pl.scan_delta(str(caminho))).collect()).result()  # noqa: TID251 -- ninho cannot import dataforge.delta_pool; this pool is its own
+    try:
+        return _POOL.submit(lambda: consulta(pl.scan_delta(str(caminho))).collect()).result()  # noqa: TID251 -- ninho cannot import dataforge.delta_pool; this pool is its own
+    except pl.exceptions.ColumnNotFoundError as erro:   # still a failed read; the error names the table
+        raise pl.exceptions.ColumnNotFoundError(f"{caminho.name}: {erro}") from erro
 
 
 def existe(workspace: Path, transacao_id: str) -> bool:

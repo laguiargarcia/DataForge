@@ -59,7 +59,7 @@ the raw daily `investments` partitions hold it (df-0xtw).
   `test_transacoes_vem_da_mais_recente_para_a_mais_antiga`, `test_mes_sem_transacao_devolve_lista_vazia`,
   `test_sem_a_tabela_publicada_responde_503`; the months that exist: `test_meses_sao_os_que_existem_do_mais_recente_ao_mais_antigo`; with the server as a process over HTTP,
   `tests/ninho/test_esqueleto.py`.
-- the summary of a month: `test_resumo_do_mes_confere_com_a_conta_feita_a_mao` (fake rows, hand arithmetic), `test_resumo_de_mes_sem_dados_responde_vazio`, `test_resumo_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela` (each of the six tables), `test_resumo_com_coluna_faltando_falha_a_leitura`.
+- the summary of a month: `test_resumo_do_mes_confere_com_a_conta_feita_a_mao` (fake rows, hand arithmetic), `test_resumo_de_mes_sem_dados_responde_vazio`, `test_resumo_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela` (each of the six tables), `test_resumo_com_coluna_faltando_falha_a_leitura` (the error names the table), `test_resumo_empate_de_valor_segue_a_ordem_de_leitura_dos_nomes`.
 - the server only reads: `test_a_leitura_nao_escreve_no_lago`.
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
   (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
