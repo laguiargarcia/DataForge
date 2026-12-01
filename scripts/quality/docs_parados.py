@@ -17,6 +17,10 @@ scripts/arquitetura/docs.py, which also reads the citations):
 - .ts/.tsx/.js/.jsx/.mjs/.cjs: a declaration from its line through the indented lines after it and
   the `}`, `)` or `]` at column 0 that closes it; an `export { ... }` name, the lines of that list.
 
+A changed doc line = a line a hunk of the doc's diff touches (a mode change alone touches none); every
+line of an untracked doc counts as changed, so it never warns. The gate's final line counts the
+warnings and the citations of a changed symbol on changed doc lines (Relatorio).
+
 Only the changed files of those kinds are read, and the docs only when one of their symbols changed,
 so the check stays cheap on the hook that runs at each edit.
 """
@@ -27,6 +31,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: arquitetura.docs
 
@@ -97,41 +102,65 @@ def simbolos_mudados(root: Path, mb: str, changed: set[str]) -> dict[str, tuple[
 
 
 def linhas_mudadas(root: Path, mb: str, doc: str) -> set[int] | None:
-    """The lines of `doc` the branch added or changed; None for all of them (a doc git does not diff:
-    untracked)."""
+    """The lines of `doc` the branch added or changed: the ones a hunk of its diff touches (none when
+    only its mode changed); None for all of them when git does not track the doc (untracked)."""
     diff = _run(root, "diff", "-U0", "--no-renames", mb, "--", doc) or ""
     hunks = list(_HUNK.finditer(diff))
-    if not hunks:
+    if not hunks and _run(root, "ls-files", "--error-unmatch", "--", doc) is None:
         return None
     return {n for h in hunks for n in range(int(h["de"]), int(h["de"]) + int(h["n"] or 1))}
 
 
-def a_ler(root: Path, mb: str, changed: set[str]) -> list[str]:
-    """One warning per doc line that cites a changed symbol, when the branch left that line as it was."""
+class Relatorio(NamedTuple):
+    """What the gate prints, and the two counts of its final line: the citations of a changed symbol on
+    doc lines the branch left as they were (to read) and on lines it changed too (updated)."""
+    linhas: list[str]
+    a_ler: int = 0
+    mexidas: int = 0
+
+
+def _mexida(c: docs.Citacao, mudou: dict, linhas_de) -> bool | None:
+    """None when the citation's symbol did not change; else whether the branch changed its doc line too."""
+    velho, alterados = mudou.get(c.arquivo, (set(), set()))
+    if docs.simbolo_de(c.nome, velho) not in alterados:
+        return None
+    linhas = linhas_de(c.doc)
+    return linhas is None or c.linha in linhas
+
+
+def a_ler(root: Path, mb: str, changed: set[str]) -> tuple[list[str], int]:
+    """One warning per doc line that cites a changed symbol, when the branch left that line as it was;
+    and how many such citations sit on doc lines the branch changed too."""
     mudou = simbolos_mudados(root, mb, changed)
     if not any(nomes for _, nomes in mudou.values()):
-        return []
-    linhas: dict[str, set[int] | None] = {}
-    avisos = []
-    for c in docs.citacoes_de_simbolo(root):
-        if c.arquivo not in mudou or docs.simbolo_de(c.nome, mudou[c.arquivo][0]) not in mudou[c.arquivo][1]:
-            continue
-        if c.doc in changed:
-            if c.doc not in linhas:
-                linhas[c.doc] = linhas_mudadas(root, mb, c.doc)
-            if linhas[c.doc] is None or c.linha in linhas[c.doc]:
-                continue
-        avisos.append(f"warning: {c.doc}:{c.linha} cites {c.arquivo}::{c.nome}, which this branch changed: "
-                      "read the sentence")
-    return list(dict.fromkeys(avisos))
+        return [], 0
+    cache: dict[str, set[int] | None] = {}
+
+    def linhas_de(doc: str) -> set[int] | None:
+        if doc not in changed:
+            return set()
+        if doc not in cache:
+            cache[doc] = linhas_mudadas(root, mb, doc)
+        return cache[doc]
+
+    avisos, mexidas = [], 0
+    for c in dict.fromkeys(docs.citacoes_de_simbolo(root)):
+        mexida = _mexida(c, mudou, linhas_de)
+        if mexida:
+            mexidas += 1
+        elif mexida is not None:
+            avisos.append(f"warning: {c.doc}:{c.linha} cites {c.arquivo}::{c.nome}, which this branch changed: "
+                          "read the sentence")
+    return avisos, mexidas
 
 
-def relatorio(root: Path, base: str | None = None) -> list[str]:
-    """The lines the gate prints: the sketch count and one warning per doc citation to read."""
+def relatorio(root: Path, base: str | None = None) -> Relatorio:
+    """The lines the gate prints (the sketch count and one warning per doc citation to read) and the counts."""
     base = base or BASE
     fms = ler_docs(root)
     lines = [f"docs: {sum(fm.get('status') == 'esboço' for fm in fms.values())} of {len(fms)} in sketch (status esboço)"]
     mb = merge_base(root, base)
     if mb is None:
-        return [*lines, f"docs: no merge-base with {base}; stale-doc check skipped"]
-    return lines + a_ler(root, mb, mudados(root, mb))
+        return Relatorio([*lines, f"docs: no merge-base with {base}; stale-doc check skipped"])
+    avisos, mexidas = a_ler(root, mb, mudados(root, mb))
+    return Relatorio(lines + avisos, len(avisos), mexidas)

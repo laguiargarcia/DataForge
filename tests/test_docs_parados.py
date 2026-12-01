@@ -75,7 +75,7 @@ def edit(repo, old, new, path="pkg/run.py"):
 
 
 def warnings(repo):
-    return [line for line in dp.relatorio(repo, "main") if line.startswith("warning:")]
+    return [line for line in dp.relatorio(repo, "main").linhas if line.startswith("warning:")]
 
 
 def warned(repo):
@@ -172,12 +172,77 @@ def test_what_each_kind_of_file_spans(arquivo, texto, esperado):
     assert dp.docs.textos_simbolos(arquivo, texto) == esperado
 
 
+def commit_main(repo, files):
+    """Add `files` ({path: text}) to main and start a new branch from it."""
+    for path, text in files.items():
+        f = repo / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "more")
+    git(repo, "checkout", "-q", "-B", "main")
+    git(repo, "checkout", "-qb", "feat2")
+
+
+def test_short_c4_arrow_warns_through_its_full_ends(repo):
+    commit_main(repo, {"pkg/m.c4": "model {\n  s = sistema 'S' {\n    a = componente 'A'\n    b = componente 'B'\n  }\n"
+                                   "  s.a -> s.b\n}\n",
+                       "docs/m.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/m.c4::a->b` reads.\n"})
+    edit(repo, "s.a -> s.b", "s.a -[leitura]-> s.b", path="pkg/m.c4")
+    assert warned(repo) == ["docs/m.md:5"]
+
+
+def test_changed_decorator_warns(repo):
+    commit_main(repo, {"pkg/d.py": "@um\ndef f():\n    pass\n",
+                       "docs/d.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/d.py::f` runs.\n"})
+    edit(repo, "@um", "@dois", path="pkg/d.py")
+    assert warned(repo) == ["docs/d.md:5"]
+
+
+def test_later_line_of_a_multiline_assignment_warns(repo):
+    commit_main(repo, {"pkg/a.py": "X = [\n    1,\n    2,\n]\n",
+                       "docs/a.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/a.py::X` lists.\n"})
+    edit(repo, "2,", "3,", path="pkg/a.py")
+    assert warned(repo) == ["docs/a.md:5"]
+
+
+def test_line_separator_above_the_symbol_keeps_its_span(repo):
+    commit_main(repo, {"pkg/s.py": 'S = "a\u2028b"\n\n\ndef f():\n    return 1\n',
+                       "docs/s.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/s.py::f` returns.\n"})
+    edit(repo, "return 1", "return 2", path="pkg/s.py")
+    assert warned(repo) == ["docs/s.md:5"]
+
+
+def test_same_citation_twice_on_a_line_warns_once(repo):
+    commit_main(repo, {"docs/t.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/run.py::parar`, again `pkg/run.py::parar`.\n"})
+    edit(repo, "def parar():\n    return 0", "def parar():\n    return 9")
+    assert warned(repo) == ["docs/t.md:5", "docs/x.md:12"]
+
+
+def test_cited_file_deleted_in_the_branch_warns_its_citations(repo):
+    (repo / "pkg" / "run.py").unlink()
+    assert warned(repo) == ["docs/x.md:10", "docs/x.md:12", "docs/x.md:14", "docs/x.md:16"]
+
+
+def test_doc_whose_mode_only_changed_still_warns(repo):
+    (repo / "docs" / "x.md").chmod(0o755)
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert warned(repo) == ["docs/x.md:10", "docs/x.md:16"]
+
+
+def test_counts_citations_to_read_and_updated(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    edit(repo, "starts it.", "starts it, now with 2.", path="docs/x.md")
+    r = dp.relatorio(repo, "main")
+    assert (r.a_ler, r.mexidas) == (1, 1)
+
+
 def test_sketch_count_shown(repo):
-    assert dp.relatorio(repo, "main")[0] == "docs: 1 of 2 in sketch (status esboço)"
+    assert dp.relatorio(repo, "main").linhas[0] == "docs: 1 of 2 in sketch (status esboço)"
 
 
 def test_no_merge_base_skips(repo):
-    assert "stale-doc check skipped" in dp.relatorio(repo, "nope")[-1]
+    assert "stale-doc check skipped" in dp.relatorio(repo, "nope").linhas[-1]
 
 
 def load_gate(repo, monkeypatch):
@@ -199,14 +264,14 @@ def test_gate_check_exits_zero_with_warning(repo, monkeypatch, capsys):
     assert gate.check([], None, full=False) == 0
     out = capsys.readouterr().out
     assert "warning: docs/x.md:10 cites pkg/run.py::rodar, which this branch changed" in out
-    assert "none new; 2 doc citations to read)" in out
+    assert "none new; 2 doc citations to read, 0 updated)" in out
 
 
 def test_gate_final_line_says_one_citation(repo, monkeypatch, capsys):
     gate = load_gate(repo, monkeypatch)
     edit(repo, "desligar(self):\n        return 0", "desligar(self):\n        return -1")
     assert gate.check([], None, full=False) == 0
-    assert "none new; 1 doc citation to read)" in capsys.readouterr().out
+    assert "none new; 1 doc citation to read, 0 updated)" in capsys.readouterr().out
 
 
 def test_gate_check_survives_a_failing_report(repo, monkeypatch, capsys):

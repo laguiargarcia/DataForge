@@ -542,6 +542,19 @@ def _abrir_fechar(limpa: str, aberta: _Chave, numero: int, pilha: list[_Chave]) 
             trecho[1] = numero
 
 
+def _definicao_c4(definicao: re.Match, pilha: list[_Chave], numero: int, trechos: dict) -> _Chave:
+    """Keep the stretch of the element a line defines, under its id and its name alone; the entry its
+    first `{` opens (an `extend` nests its body but names no element)."""
+    pai = next((p + "." for p, _ in reversed(pilha) if p), "")
+    rotulo = definicao["extend"] or pai + definicao["nome"]
+    if not definicao["nome"]:
+        return rotulo, None
+    trecho = [numero, numero]
+    for nome in dict.fromkeys((rotulo, definicao["nome"])):
+        _guardar(trechos, nome, trecho)
+    return rotulo, trecho
+
+
 def _trechos_c4(text: str) -> Trechos:
     """The id of each element (nested under its parents and `extend`) and its name alone, from its
     line to the `}` that closes its body; each arrow `source->target` as written, its line."""
@@ -551,12 +564,7 @@ def _trechos_c4(text: str) -> Trechos:
         limpa = _sem_aspas(line)
         aberta: _Chave = (None, None)
         if definicao := _C4_DEF.match(limpa):
-            pai = next((p + "." for p, _ in reversed(pilha) if p), "")
-            rotulo = definicao["extend"] or pai + definicao["nome"]
-            trecho = [numero, numero] if definicao["nome"] else None
-            for nome in dict.fromkeys((rotulo, definicao["nome"])) if trecho else ():
-                _guardar(trechos, nome, trecho)
-            aberta = (rotulo, trecho)
+            aberta = _definicao_c4(definicao, pilha, numero, trechos)
         elif seta := _C4_SETA.match(limpa):
             _guardar(trechos, f"{seta['de']}->{seta['para']}", [numero, numero])
         _abrir_fechar(limpa, aberta, numero, pilha)
@@ -584,30 +592,53 @@ def _empilhar(coluna: int, pilha: list[tuple[int, list[int]]], ultima: int) -> N
         pilha.pop()[1][1] = ultima
 
 
+class _LeitorYaml:
+    """The state of _trechos_yaml as it reads a file line by line."""
+
+    def __init__(self) -> None:
+        self.trechos: dict[str, list[list[int]]] = {}
+        self.pilha: list[tuple[int, list[int]]] = []  # the open keys above this line: column, stretch
+        self.caminho: list[tuple[int, str]] = []  # the keys above this line: column, name
+        self.bloco: int | None = None  # the indentation a block scalar's text runs deeper than
+        self.ultima = 0  # the last non-blank line
+
+    def _no_bloco(self, line: str) -> bool:
+        return self.bloco is not None and (not line.strip() or len(line) - len(line.lstrip()) > self.bloco)
+
+    def _chave(self, chave: tuple[int, str, str], numero: int) -> None:
+        coluna, nome, valor = chave
+        _empilhar(coluna, self.pilha, self.ultima)
+        self.caminho = [*(c for c in self.caminho if c[0] < coluna), (coluna, nome)]
+        trecho = [numero, numero]
+        self.pilha.append((coluna, trecho))
+        for chamado in dict.fromkeys((nome, ".".join(k for _, k in self.caminho))):
+            _guardar(self.trechos, chamado, trecho)
+        self.bloco = coluna if _YAML_BLOCO.fullmatch(valor) else None
+
+    def linha(self, numero: int, line: str) -> None:
+        if not self._no_bloco(line):
+            chave = _chave_yaml(line)
+            if chave:
+                self._chave(chave, numero)
+            else:
+                self.bloco = None
+        if line.strip():
+            self.ultima = numero
+
+    def fim(self) -> Trechos:
+        _empilhar(0, self.pilha, self.ultima)
+        return _fixos(self.trechos)
+
+
 def _trechos_yaml(text: str) -> Trechos:
     """Each key, alone and as its dotted path from the top (a list item's keys hang on the list's
     key), from its line to the last non-blank line before the next key at its column or left of it;
     the lines of a | or > block are text. A key of a flow mapping ({a: 1}) or an unquoted key with a
     space is not read."""
-    trechos: dict[str, list[list[int]]] = {}
-    pilha: list[tuple[int, list[int]]] = []  # the open keys above this line: column, stretch
-    caminho: list[tuple[int, str]] = []
-    bloco, ultima = None, 0  # the indentation a block scalar's text runs deeper than; the last non-blank line
+    leitor = _LeitorYaml()
     for numero, line in enumerate(text.splitlines(), start=1):
-        dentro = bloco is not None and (not line.strip() or len(line) - len(line.lstrip()) > bloco)
-        if not dentro and (chave := _chave_yaml(line)):
-            coluna, nome, valor = chave
-            _empilhar(coluna, pilha, ultima)
-            caminho[:] = [*(c for c in caminho if c[0] < coluna), (coluna, nome)]
-            pilha.append((coluna, trecho := [numero, numero]))
-            for chamado in dict.fromkeys((nome, ".".join(k for _, k in caminho))):
-                _guardar(trechos, chamado, trecho)
-            bloco = coluna if _YAML_BLOCO.fullmatch(valor) else None
-        elif not dentro:
-            bloco = None
-        ultima = numero if line.strip() else ultima
-    _empilhar(0, pilha, ultima)
-    return _fixos(trechos)
+        leitor.linha(numero, line)
+    return leitor.fim()
 
 
 _TOML_TABELA = re.compile(r"\s*\[\[?\s*(?P<nome>[^\]]+?)\s*\]\]?\s*(?:#.*)?")
@@ -630,25 +661,42 @@ def _chave_toml(line: str) -> str | None:
     return None
 
 
+def _fora_de_strings_toml(text: str):
+    """Each line with its number and whether it starts outside a multi-line string."""
+    dentro = False
+    for numero, line in enumerate(text.splitlines(), start=1):
+        yield numero, line, not dentro
+        dentro ^= (line.count('"""') + line.count("'''")) % 2 == 1
+
+
+def _tabela_toml(nome: str, numero: int, trechos: dict) -> tuple[str, list[int]]:
+    """The table a header opens and its stretch, kept under its path and the tables above it."""
+    tabela, aberta = _sem_aspas_toml(nome), [numero, numero]
+    partes = tabela.split(".")
+    for n in range(1, len(partes) + 1):  # [a.b] defines a too
+        _guardar(trechos, ".".join(partes[:n]), aberta)
+    return tabela, aberta
+
+
+def _chave_toml_em(nome: str, tabela: str, numero: int, trechos: dict) -> None:
+    for chamado in dict.fromkeys((nome, f"{tabela}.{nome}" if tabela else nome)):
+        _guardar(trechos, chamado, [numero, numero])
+
+
 def _trechos_toml(text: str) -> Trechos:
     """Each table (and the tables above it), from its header to the last non-blank line before the
     next header; each key alone and with its table, its line. The text of a multi-line string is not
     read."""
     trechos: dict[str, list[list[int]]] = {}
-    tabela, dentro, aberta, ultima = "", False, [0, 0], 0
-    for numero, line in enumerate(text.splitlines(), start=1):
-        fora = not dentro
-        dentro ^= (line.count('"""') + line.count("'''")) % 2 == 1
+    tabela, aberta, ultima = "", [0, 0], 0
+    for numero, line, fora in _fora_de_strings_toml(text):
         if fora and (cabeca := _TOML_TABELA.fullmatch(line)):
             aberta[1] = ultima
-            tabela, aberta = _sem_aspas_toml(cabeca["nome"]), [numero, numero]
-            partes = tabela.split(".")
-            for n in range(1, len(partes) + 1):  # [a.b] defines a too
-                _guardar(trechos, ".".join(partes[:n]), aberta)
+            tabela, aberta = _tabela_toml(cabeca["nome"], numero, trechos)
         elif fora and (nome := _chave_toml(line)):
-            for chamado in dict.fromkeys((nome, f"{tabela}.{nome}" if tabela else nome)):
-                _guardar(trechos, chamado, [numero, numero])
-        ultima = numero if line.strip() else ultima
+            _chave_toml_em(nome, tabela, numero, trechos)
+        if line.strip():
+            ultima = numero
     aberta[1] = ultima
     return _fixos(trechos)
 
@@ -722,13 +770,17 @@ def _setas(curta: str, nomes: set[str]) -> list[str]:
                   and _ponta(de, n.partition("->")[0]) and _ponta(para, n.partition("->")[2]))
 
 
+_LINHA_AST = re.compile(r"\r\n|\r|\n")
+
+
 def textos_simbolos(arquivo: str, texto: str) -> dict[str, str]:
     """{name: the text of the lines that define it} of a file of a kind SIMBOLOS reads ({} of any other
     kind); a SyntaxError for a .py that does not parse."""
     ler = SIMBOLOS.get(PurePosixPath(arquivo).suffix)
     if ler is None:
         return {}
-    lines = texto.splitlines()
+    # the line numbers of each reader: ast counts only \n, \r\n and \r; the others count as splitlines does
+    lines = _LINHA_AST.split(texto) if ler is _trechos_py else texto.splitlines()
     return {nome: "\n".join(line for de, ate in pares for line in lines[de - 1:ate])
             for nome, pares in ler(texto).items()}
 
