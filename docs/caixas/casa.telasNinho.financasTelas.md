@@ -55,7 +55,7 @@ status: pronto
 ## How to run and test
 
 `npm test` runs `src/financas/{api,aplicar,filtro,formato,Linha}.test.ts`; browser tests
-`e2e/tela.spec.ts:41-168` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:709-755` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
+`e2e/tela.spec.ts:41-169` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:710-756` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
 (after Sair nothing asks about the run). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

@@ -47,7 +47,7 @@ status: pronto
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` (unit),
 `e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar), the bar tests of
-`e2e/tela.spec.ts:170-225` and the logo and icons test `e2e/tela.spec.ts:757-768`.
+`e2e/tela.spec.ts:171-226` and the logo and icons test `e2e/tela.spec.ts:758-769`.
 
 ## Known traps
 
