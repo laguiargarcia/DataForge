@@ -101,7 +101,7 @@ Worked example: in a 2-task DAG `landing → notify_on_failure`, when
 `landing` fails and `notify_on_failure` (the message leaf) succeeds, the
 template renders `{status}: failed` (because landing failed). The
 engine then finalizes the run as `success`, because `notify_on_failure`
-(`when: failed`) ran and took the failure over (`engine.py:66-84`, df-h864). This is intentional: the *alert* says "the pipeline
+(`when: failed`) ran and took the failure over (`dataforge/engine.py::run_status`, df-h864). This is intentional: the *alert* says "the pipeline
 failed", the *run record* says "the alerting did its job".
 
 To force the run failed, place an `error`-type task downstream of the

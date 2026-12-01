@@ -22,7 +22,7 @@ workspaces/<name>/
   jobs/<job_name>/
     job.yaml          # name + env_file + tasks list (inline), each task with its own retry
   triggers/<name>.yaml   # when jobs run (below); in GetFinance only in prod, outside git
-  scripts/<layer>/<name>.py   # task.script is relative to scripts/ (python_handler.py:34-36)
+  scripts/<layer>/<name>.py   # task.script is relative to scripts/ (scripts-conventions.md)
   apps/<app>/         # optional web apps (see below)
     app.yaml
     dist/index.html   # compiled bundle served by `dataforge serve`
@@ -32,8 +32,8 @@ workspaces/<name>/
 
 A task's output goes to the run history, not to a per-task log file (`docs/testing.md`, df-ahua.16.2).
 
-`--workspace <name>` resolves to `$DATAFORGE_HOME/workspaces/<name>` (`dataforge/compat.py:133-139`).
-When omitted, the cwd is used if `workspace.yaml` exists there.
+How `--workspace <name>`, or no name, finds the workspace: `resolve_workspace` in
+[compat](subsystems/compat.md).
 
 ## Task YAML — inline in `job.yaml`
 
@@ -56,7 +56,7 @@ tasks:
     depends_on: []
     active: true        # optional, default true; false = left out of the run, its edges stripped
     retry:              # optional; without it the task gets 3 attempts, 30 s apart
-      attempts: 2       # (RetryConfig, models.py:18-20; engine.py:41-46)
+      attempts: 2       # (dataforge/models.py::RetryConfig, dataforge/engine.py::run_task_with_retry)
       delay_seconds: 5
 
   - name: raw2cleansed_accounts
@@ -75,7 +75,7 @@ tasks:
 
 ## Trigger YAML — `triggers/<name>.yaml`
 
-A trigger says when jobs run (`dataforge/models.py:126-136`, read by `dataforge/parser.py:127-154`):
+A trigger says when jobs run (`dataforge/models.py::TriggerModel`, read by `dataforge/parser.py::load_trigger`):
 
 ```yaml
 name: daily              # the file name without .yaml
@@ -88,8 +88,8 @@ jobs:
 ```
 
 `dataforge register-triggers <ws>` registers each one, and the OS task runs `dataforge scheduled-run
--- <ws> <name>`, which starts every job of the list (`dataforge/cli.py:950-972`): `params` are merged
-under each task's `params`, so a task's own value wins (`:966-969`).
+-- <ws> <name>`, which starts every job of the list (`dataforge/cli.py::scheduled_run`): `params` are merged
+under each task's `params`, so a task's own value wins (`::scheduled_run`).
 
 ## Web apps — `apps/<app>/`
 
@@ -111,8 +111,8 @@ backend: backend.main:app # optional: the backend's ASGI app, as module:object
 ```
 
 An `icon` that is missing or resolves outside the app folder is ignored with a logged warning
-(the app stays valid). Without a usable `icon` the app window shows the DataForge default icon (a
-blue square with a white "D", the same as the tray icon). An app without `backend` stays static.
+(the app stays valid). Without a usable `icon` the app window shows the DataForge default icon
+([gui.md](subsystems/gui.md)). An app without `backend` stays static.
 
 Sources (`src/`, `package.json`, ...) live next to `dist/`; only `dist/` is served.
 
@@ -139,10 +139,8 @@ app.add_middleware(AppTokenMiddleware)
 **fails closed**: started without `DATAFORGE_APP_TOKEN` in its environment (e.g. run by hand with
 `uvicorn`), it refuses every call.
 
-- **Read Delta through `dataforge.delta_pool.read(path)`**, not `pl.read_delta`/`pl.scan_delta`: a
-  backend reads on request threads that end, and on Windows a Delta read on a thread that ends crashes
-  the process a few dozen reads later (df-5lk8; `docs/subsystems/api.md`, Subsystem-specific rules).
-  The quality gate refuses `read_delta`/`scan_delta` under `backend/` (DF003, df-vpo3).
+- **Read Delta through `dataforge.delta_pool.read`**, not `pl.read_delta`/`pl.scan_delta`: why, and
+  the gate rule that refuses them under `backend/`, in [Leituras Delta](caixas/casa.dataforge.deltaPool.md).
 - **Do not write files under the app's own `backend/` folder.** The supervisor fingerprints every file
   there (path, size, mtime; `__pycache__` excluded), checks it at most every 3 s on a call, and restarts
   the backend when it changes. A backend that writes into `backend/` (a cache, a sqlite file, a log) makes
