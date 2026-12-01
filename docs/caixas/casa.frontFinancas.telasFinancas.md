@@ -15,20 +15,20 @@ state, call them and draw.
 
 - Resumo: `CartaoResumo`, `ListaCategorias`, `CartaoDetalhe`.
 - Conferência: `TelaConferencia` reads `conferencia_saldo` and `lancamentos_suspeitos`
-  (`src/components/TelaConferencia.tsx:14-15`) and draws `CartaoConferencia`, `ListaIntervalos`,
-  `CartaoIntervalo` (explain / undo, `src/components/CartaoIntervalo.tsx:3`), `ListaSuspeitos`, `SeloEstado`.
-- Extratos: `TelaExtratos` (upload, list, polls the job, `src/components/TelaExtratos.tsx:39`).
+  (`src/components/TelaConferencia.tsx::carregar`) and draws `CartaoConferencia`, `ListaIntervalos`,
+  `CartaoIntervalo` (explain / undo, `src/components/CartaoIntervalo.tsx::Explicacao`), `ListaSuspeitos`, `SeloEstado`.
+- Extratos: `TelaExtratos` (upload, list, polls the job, `src/components/TelaExtratos.tsx::TelaExtratos`).
 - Categorias: `TelaCategorias` on `TabelaEditavel` (create, edit, delete with confirm,
-  `src/components/TabelaEditavel.tsx:57`).
+  `src/components/TabelaEditavel.tsx::TabelaEditavel`).
 - Transações: `TelaTransacoes` (filters, correction; confirms before overriding an automatic mark,
-  `src/components/TelaTransacoes.tsx:31`; shows at most `LIMITE_LINHAS`, `:92`).
+  `src/components/TelaTransacoes.tsx::TelaTransacoes`; shows at most `src/transacoes.ts::LIMITE_LINHAS`).
 - `FaixaPendencia`: the "edits not applied" strip with Apply, polling the run
-  (`src/components/FaixaPendencia.tsx:37`); `FalhaCarga`.
+  (`src/components/FaixaPendencia.tsx::FaixaPendencia`); `FalhaCarga`.
 
 ## Rules and invariants
 
 - After a save a screen calls `onMudou`, and the [Casca](casa.frontFinancas.cascaFinancas.md) rereads
-  (`src/App.tsx:167-172`).
+  (`src/App.tsx::App`).
 
 ## How to run and test
 

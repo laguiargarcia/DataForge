@@ -13,7 +13,7 @@ committed `dist/` (`app.yaml`; [workspace-layout.md](../workspace-layout.md), "W
 
 ## What it does, and what not
 
-Tabs Resumo, Conferência, Extratos, Categorias, Transações (`src/App.tsx:20-23`). It reads curated
+Tabs Resumo, Conferência, Extratos, Categorias, Transações (`src/App.tsx::TELAS`). It reads curated
 tables by DataForge's generic route ([Leitura de tabelas](casa.frontFinancas.tabelasFinancas.md))
 and talks to its backend by the proxy ([Cliente do backend](casa.frontFinancas.clienteBackendFinancas.md)).
 It holds no finance rule: the numbers come ready from the pipeline; its `.ts` modules only pick,
@@ -44,9 +44,9 @@ npm run test:e2e           # Playwright, after `dataforge run GetFinance finance
 ```
 
 The e2e runs `DATAFORGE_BIN`, by default `<worktree>/.venv/bin/dataforge`, and refuses to start without the demo's
-`data/raw/SYNTHETIC` (`playwright.config.ts:5-11`); its edit block writes the demo's `edicao.db`,
+`data/raw/SYNTHETIC` (`playwright.config.ts::bin`, `::marca`); its edit block writes the demo's `edicao.db`,
 runs `reclassificar` for real and undoes what it created (`bd memories financas-app-e2e-edicao`). CI does not run the e2e: job
-`app-financas` runs only `npm test`, the build and the `dist` diff (`.github/workflows/ci.yml:179-189`).
+`app-financas` runs only `npm test`, the build and the `dist` diff (`.github/workflows/ci.yml::jobs.app-financas`).
 
 ## Known traps
 

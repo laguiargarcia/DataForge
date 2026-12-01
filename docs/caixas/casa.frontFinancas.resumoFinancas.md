@@ -13,19 +13,18 @@ loads, plus the shared row types and formats.
 
 ## What it does, and what not
 
-- `meses`, `rotuloMes` (`src/resumo.ts:71-78`); `brl`, `brlSinal` (BRL, pt-BR; `:66`, `:80-86`).
 - `resumirMes(mes, dados)`: Entrou/Saiu/Sobrou from `report_saude`, the card, cash and invested from
   their reports, and the spending categories biggest first with their share and bar width
-  (`src/resumo.ts:127-161`).
+  (`src/resumo.ts::resumirMes`).
 - Each category's transactions: the same cut as `report_saude_categoria` (cash rows of the month, of
-  the type and category; `src/resumo.ts:113-125`).
-- It computes no total: only the shares and bar widths (`src/resumo.ts:145-146`); the rest are report
+  the type and category; `src/resumo.ts::transacoesDaCategoria`).
+- It computes no total: only the shares and bar widths (`src/resumo.ts::resumirMes`); the rest are report
   columns.
 
 ## Rules and invariants
 
-- The `Entradas` group is left out of the spending list (`src/resumo.ts:59`, `:131-133`).
-- A month with no row gives `null`, shown as a dash, never zero (`src/resumo.ts:109-111`, `:153-159`).
+- The `Entradas` group is left out of the spending list (`src/resumo.ts::GRUPO_ENTRADAS`, `::resumirMes`).
+- A month with no row gives `null`, shown as a dash, never zero (`src/resumo.ts::doMes`, `::resumirMes`).
 
 ## How to run and test
 
