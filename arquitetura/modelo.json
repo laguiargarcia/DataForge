@@ -509,11 +509,16 @@
         {
           "title": "doc",
           "url": "../docs/architecture.md"
+        },
+        {
+          "title": "doc extra",
+          "url": "../docs/architecture-v2/engine-scope.md"
         }
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.62",
+          "df-8x0m.23.63",
           "df-8x0m.23.14"
         ],
         "codigo": "dataforge"
@@ -544,7 +549,7 @@
       "title": "Agendamento"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps; o que ela serve e quando existe, a decidir em df-8x0m.23.3",
+      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps (df-8x0m.23.62); existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)",
       "id": "casaAlvo.dataforgeAlvo.apiAlvo",
       "kind": "componente",
       "links": [
@@ -554,7 +559,10 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": [
+          "df-8x0m.23.62",
+          "df-8x0m.23.63"
+        ],
         "codigo": "dataforge/api"
       },
       "tags": [
@@ -575,7 +583,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/apps.py",
           "dataforge/app_backends.py",
@@ -593,7 +601,7 @@
       "title": "Hospedagem de apps"
     },
     {
-      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho), e o resto a decidir em df-8x0m.23.3",
+      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho; df-8x0m.23.62)",
       "id": "casaAlvo.dataforgeAlvo.cliAlvo",
       "kind": "componente",
       "links": [
@@ -610,7 +618,7 @@
         "bead": [
           "df-7cyk",
           "df-2kia",
-          "df-8x0m.23.3"
+          "df-8x0m.23.62"
         ],
         "codigo": [
           "dataforge/cli.py",
@@ -677,7 +685,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/delta_pool.py"
       },
       "tags": [
@@ -688,7 +696,7 @@
       "title": "Leituras Delta"
     },
     {
-      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app; quanto da GUI Qt fica, ou se pausa, a decidir em df-8x0m.23.3",
+      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app (df-8x0m.23.62); saem os três painéis vazios (df-8x0m.23.60); fica em Qt, pausada: só correções até a migração acabar (engine-scope.md)",
       "id": "casaAlvo.dataforgeAlvo.guiAlvo",
       "kind": "componente",
       "links": [
@@ -698,7 +706,10 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": [
+          "df-8x0m.23.60",
+          "df-8x0m.23.62"
+        ],
         "codigo": "dataforge/gui"
       },
       "tags": [
@@ -733,7 +744,7 @@
       "title": "Histórico de execuções"
     },
     {
-      "description": "Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem; o que fica, a decidir em df-8x0m.23.3",
+      "description": "Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem: passa a contar só as janelas de admin (df-8x0m.23.62)",
       "id": "casaAlvo.dataforgeAlvo.instanciaAlvo",
       "kind": "componente",
       "links": [
@@ -743,7 +754,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/instance.py",
           "dataforge/presence.py"
@@ -790,7 +801,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api/routers/tables.py"
       },
       "tags": [
@@ -801,7 +812,7 @@
       "title": "Rota genérica de tabelas"
     },
     {
-      "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia. Muda: hoje fica ligado também por causa do app; se fica e quando, a decidir em df-8x0m.23.3",
+      "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia. Muda: hoje fica ligado também por causa do app; passa a existir só com uma janela de admin aberta ou um job dela em curso (df-8x0m.23.62)",
       "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
       "kind": "componente",
       "links": [
@@ -811,7 +822,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/gui/background.py",
           "dataforge/gui/daemon.py"
@@ -852,7 +863,7 @@
       "title": "Tipos de task"
     },
     {
-      "description": "O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.3)",
+      "description": "O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.62); apagado, não movido (engine-scope.md, df-8x0m.23.61)",
       "id": "casaAlvo.financasAlvo",
       "kind": "conteiner",
       "links": [
@@ -863,7 +874,7 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.61",
           "df-8x0m.23.19"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/backend"
@@ -876,7 +887,7 @@
       "title": "Backend GetFinance"
     },
     {
-      "description": "As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.3)",
+      "description": "As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.62, df-8x0m.23.63); apagado (df-8x0m.23.61)",
       "id": "casaAlvo.frontFinancasAlvo",
       "kind": "conteiner",
       "links": [
@@ -888,7 +899,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.19",
-          "df-8x0m.23.3"
+          "df-8x0m.23.61"
         ],
         "codigo": "workspaces/GetFinance/apps/financas"
       },
@@ -2941,7 +2952,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.61"
       },
       "source": "casaAlvo.dataforgeAlvo",
       "tags": [
@@ -2969,7 +2980,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.63"
       },
       "source": "casaAlvo.dataforgeAlvo",
       "tags": [
@@ -3029,7 +3040,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/api/__init__.py"
       },
       "source": "casaAlvo.dataforgeAlvo.apiAlvo",
@@ -3063,7 +3074,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api/__init__.py"
       },
       "source": "casaAlvo.dataforgeAlvo.apiAlvo",
@@ -3099,7 +3110,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/apps.py",
           "dataforge/app_backends.py",
@@ -3120,7 +3131,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/apps.py"
       },
       "source": "casaAlvo.dataforgeAlvo.appsAlvo",
@@ -3137,7 +3148,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/app_backends.py"
       },
       "source": "casaAlvo.dataforgeAlvo.appsAlvo",
@@ -3154,7 +3165,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.61",
         "codigo": [
           "dataforge/app_backends.py",
           "dataforge/app_backend_host.py",
@@ -3175,7 +3186,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.61",
         "codigo": "dataforge/apps.py"
       },
       "source": "casaAlvo.dataforgeAlvo.appsAlvo",
@@ -3225,7 +3236,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/cli.py"
       },
       "source": "casaAlvo.dataforgeAlvo.cliAlvo",
@@ -3315,7 +3326,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/gui/main_window.py",
           "dataforge/gui/panels/jobs.py",
@@ -3339,7 +3350,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/gui/app_window.py"
       },
       "source": "casaAlvo.dataforgeAlvo.guiAlvo",
@@ -3454,7 +3465,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api/routers/tables.py"
       },
       "source": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
@@ -3471,7 +3482,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api/routers/tables.py"
       },
       "source": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
@@ -3488,7 +3499,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api/routers/tables.py"
       },
       "source": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
@@ -3519,7 +3530,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3",
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/gui/background.py"
       },
       "source": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
@@ -3639,7 +3650,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.61"
       },
       "source": "casaAlvo.financasAlvo",
       "tags": [
@@ -3656,7 +3667,7 @@
       "links": [],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.61",
           "df-8x0m.23.19"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
@@ -3676,7 +3687,7 @@
       "links": [],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.61",
           "df-8x0m.23.19"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
@@ -3696,7 +3707,7 @@
       "links": [],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.61",
           "df-8x0m.23.19"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
@@ -3716,7 +3727,7 @@
       "links": [],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.61",
           "df-8x0m.23.19"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
@@ -3735,7 +3746,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.61"
       },
       "source": "casaAlvo.financasAlvo",
       "tags": [
@@ -3751,7 +3762,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.61"
       },
       "source": "casaAlvo.financasAlvo",
       "tags": [
@@ -3768,7 +3779,7 @@
       "links": [],
       "metadata": {
         "bead": [
-          "df-8x0m.23.3",
+          "df-8x0m.23.61",
           "df-8x0m.23.19"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
@@ -3787,7 +3798,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.61"
       },
       "source": "casaAlvo.financasAlvo",
       "tags": [
@@ -3805,7 +3816,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.19",
-          "df-8x0m.23.3"
+          "df-8x0m.23.61"
         ],
         "codigo": [
           "workspaces/GetFinance/apps/financas/dist/index.html",
@@ -3828,7 +3839,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.19",
-          "df-8x0m.23.3"
+          "df-8x0m.23.61"
         ],
         "codigo": "workspaces/GetFinance/apps/financas/src/api.ts"
       },
@@ -3848,7 +3859,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.19",
-          "df-8x0m.23.3"
+          "df-8x0m.23.61"
         ]
       },
       "source": "casaAlvo.frontFinancasAlvo",
@@ -7311,7 +7322,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.62"
       },
       "source": "donoAlvo",
       "tags": [
@@ -7327,7 +7338,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.62"
       },
       "source": "donoAlvo",
       "tags": [
@@ -7343,7 +7354,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.3"
+        "bead": "df-8x0m.23.62"
       },
       "source": "donoAlvo",
       "tags": [

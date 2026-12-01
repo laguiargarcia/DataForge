@@ -75,9 +75,8 @@ made for it, the routes and their shapes, caching.
 
 ## Decision
 
-Lucas, 2026-11-23: the server only reads. Part of the plan, not yet his decision: the product's
-data stops going through DataForge's generic tables route (whether that route leaves the engine is
-`engine-scope.md`, df-8x0m.23.3). Lucas, 2026-12-01: inside finances each person sees only
+Lucas, 2026-11-23: the server only reads. Lucas, 2026-12-01: the product's data stops going
+through DataForge's generic tables route, which is deleted (`engine-scope.md`, df-8x0m.23.63). Lucas, 2026-12-01: inside finances each person sees only
 their own, with no "shared" (`people-and-visibility.md`). **Open:** where the owner's mark lives
 (df-8x0m.23.6.8). Until it is built, every person who has the finance module sees everything; the
 mark enters this contract when its place is decided.
