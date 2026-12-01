@@ -33,7 +33,7 @@ Every doc belongs to one part of the INDEX, or `conferir` fails naming it:
   target's box alike when it is about both. Limit: the INDEX moves a box into the table of the
   first box of its system that shares its `doc`, never by its `doc extra`, so an extra doc linked
   by boxes under different containers is a row in each of their tables.
-- **A transversal doc**: it covers no box (commands, test rules, the bead check, the quality gate,
+- **A transversal doc**: it covers no box (commands, the bead check, the quality gate,
   session coordination, conventions, this file...). Its front matter says `transversal: true`, and
   the INDEX lists its `topic` and `read_when`.
 - **A frozen ADR** (`docs/adr/`): no front matter (no edits); its status and read when come from the
