@@ -18,6 +18,7 @@ from .compat import data_dir, db_url, global_db_url, logs_dir, resolve_workspace
 from .db import ExecucaoORM, JobRunORM, ScheduleORM, init_db, utcnow
 from .engine import run_job
 from .orphans import reconcile_or_log
+from .run_states import REFUSED
 from .runlock import WorkspaceBusy
 from .liveness import current_owner_text
 from .parser import load_job
@@ -46,7 +47,6 @@ _REASON_CHARS = 500
 # job_runs.status of a request refused because the workspace was busy; its reason is REFUSED_PREFIX
 # + the holding run's id and job, so the answer can name the run to follow. The row is born and
 # ended refused: it is never a started run.
-REFUSED = "refused"
 REFUSED_PREFIX = "workspace_busy:"
 _HOLDER_SECONDS = 5.0  # a run that just took the lock may not have marked itself running yet
 
@@ -158,8 +158,8 @@ def _set_reason(run_id: str, reason: str | None) -> None:
 def find_holder(workspace: str, own_run_id: str, seconds: float | None = None) -> tuple[str, str] | None:
     """(run id, job) of the newest live run holding the workspace, or None when none shows up in `seconds`."""
     deadline = time.monotonic() + (_HOLDER_SECONDS if seconds is None else seconds)
+    reconcile_or_log(workspace)  # a row left by a dead process is not the holder
     while True:
-        reconcile_or_log(workspace)  # a row left by a dead process is not the holder
         with Session(init_db(global_db_url())) as session:
             row = session.scalars(
                 select(JobRunORM).where(

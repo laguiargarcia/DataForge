@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from dataforge.compat import api_port
-from dataforge.run_states import RUN_END_STATES
+from dataforge.run_states import REFUSED, RUN_END_STATES
 from dataforge.gui.panels.job_editor import JobEditorPanel
 
 SETTINGS_ORG = "DataForge"
@@ -623,7 +623,7 @@ class Panel(QWidget):
             return "#2d7a3a"
         if status == "failed":
             return "#a32929"
-        if status == "refused":
+        if status == REFUSED:
             return "#b8860b"
         if status == "skipped":
             return "#7a7a7a"

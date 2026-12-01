@@ -10,6 +10,7 @@ from dataforge.db import JobRunORM, init_db
 from dataforge.parser import load_jobs
 from dataforge.compat import global_db_url, list_workspaces
 from dataforge.orphans import reconcile_or_log
+from dataforge.run_states import REFUSED
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -22,7 +23,7 @@ def _serialize_dt(dt: datetime | None) -> str | None:
 def _get_last_run_status(session: Session, workspace_name: str, job_name: str) -> str | None:
     run = (
         session.query(JobRunORM)
-        .filter(JobRunORM.workspace == workspace_name, JobRunORM.job == job_name, JobRunORM.status != "refused")
+        .filter(JobRunORM.workspace == workspace_name, JobRunORM.job == job_name, JobRunORM.status != REFUSED)
         .order_by(desc(JobRunORM.started_at))
         .first()
     )

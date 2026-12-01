@@ -722,7 +722,8 @@
         "codigo": [
           "dataforge/db.py",
           "dataforge/liveness.py",
-          "dataforge/orphans.py"
+          "dataforge/orphans.py",
+          "dataforge/run_states.py"
         ]
       },
       "tags": [
@@ -1511,7 +1512,8 @@
         "codigo": [
           "dataforge/db.py",
           "dataforge/liveness.py",
-          "dataforge/orphans.py"
+          "dataforge/orphans.py",
+          "dataforge/run_states.py"
         ]
       },
       "tags": [
@@ -5088,17 +5090,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.historicoHoje: Hora UTC da próxima execução na agenda",
+      "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.historicoHoje: Hora UTC da próxima execução na agenda; os estados em que um run acabou",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "dataforge/gui/panels/scheduler.py"
+        "codigo": [
+          "dataforge/gui/panels/scheduler.py",
+          "dataforge/gui/panels/jobs.py"
+        ]
       },
       "source": "casaHoje.dataforgeHoje.guiHoje",
       "tags": [],
       "target": "casaHoje.dataforgeHoje.historicoHoje",
       "technology": null,
-      "title": "Hora UTC da próxima execução na agenda"
+      "title": "Hora UTC da próxima execução na agenda; os estados em que um run acabou"
     },
     {
       "description": null,

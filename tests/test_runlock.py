@@ -14,8 +14,7 @@ from dataforge.runlock import LockBusy, WorkspaceBusy, file_lock, workspace_run_
 _CHILD = """
 import sys, time
 from pathlib import Path
-from dataforge.compat import run_lock_path
-from dataforge.runlock import LockBusy, WorkspaceBusy, file_lock, workspace_run_lock
+from dataforge.runlock import workspace_run_lock
 ws, out, hold = Path(sys.argv[1]), Path(sys.argv[2]), float(sys.argv[3])
 with workspace_run_lock(ws, "child", poll_seconds=0.05):
     inicio = time.time()

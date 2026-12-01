@@ -20,6 +20,7 @@ from rich import print as rprint
 from rich.markup import escape as rich_escape
 from dataforge import instance
 from dataforge.apps import discover_apps
+from dataforge.run_states import REFUSED
 from dataforge.compat import (
     ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
     list_workspaces, set_data_dir, valid_name,
@@ -851,7 +852,7 @@ def _request_run(workspace: str, job: str, if_busy: str) -> None:
     _print_json(answer)
     if answer["state"] == "failed":  # the run process never started
         raise typer.Exit(1)
-    if answer["state"] == run_request.REFUSED:
+    if answer["state"] == REFUSED:
         raise typer.Exit(run_request.EXIT_BUSY)
 
 
@@ -1196,7 +1197,7 @@ def execucoes_list(
     table.add_column("Início")
     table.add_column("Duração (s)")
 
-    status_color = {"success": "green", "failed": "red", "running": "yellow", "pending": "dim", "refused": "magenta"}
+    status_color = {"success": "green", "failed": "red", "running": "yellow", "pending": "dim", REFUSED: "magenta"}
     for row in rows:
         color = status_color.get(row.status, "white")
         table.add_row(

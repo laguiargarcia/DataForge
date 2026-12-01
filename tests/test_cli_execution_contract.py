@@ -228,16 +228,30 @@ def _running_row(run_id, owner, started_at, job="diario"):
         session.commit()
 
 
-def test_o_titular_nunca_e_uma_execucao_morta_que_ainda_nao_foi_varrida(tmp_path, monkeypatch):
-    """A `running` row left by a killed process is older and not yet swept: it is not the holder."""
-    ws = _workspace(tmp_path, monkeypatch)
-    now = run_request.utcnow()
-    _running_row("morto", dead_owner_text(), now - timedelta(hours=1), job="velho")
-    _running_row("vivo", current_owner_text(), now - timedelta(minutes=1))
+def _holder_asked(ws):
     with workspace_run_lock(ws, "vivo"):
         asked = subprocess.run([*CLI, "run", "ws", "j", "--detach", "--if-busy", "refuse"],
                                capture_output=True, text=True, timeout=60, check=False)
-    assert json.loads(asked.stdout)["held_by"] == {"run_id": "vivo", "job": "diario"}
+    return json.loads(asked.stdout)["held_by"]
+
+
+def test_o_titular_nunca_e_uma_execucao_morta_ainda_nao_varrida_mesmo_a_mais_nova(tmp_path, monkeypatch):
+    """A `running` row left by a killed process, newer than the live one and not yet swept: only the
+    sweep keeps it from being named."""
+    ws = _workspace(tmp_path, monkeypatch)
+    now = run_request.utcnow()
+    _running_row("vivo", current_owner_text(), now - timedelta(hours=1))
+    _running_row("morto", dead_owner_text(), now - timedelta(minutes=1), job="velho")
+    assert _holder_asked(ws) == {"run_id": "vivo", "job": "diario"}
+
+
+def test_com_duas_execucoes_vivas_o_titular_e_a_mais_nova(tmp_path, monkeypatch):
+    """Two live-looking `running` rows (the older one's process outlived its lock): the newest holds."""
+    ws = _workspace(tmp_path, monkeypatch)
+    now = run_request.utcnow()
+    _running_row("antigo", current_owner_text(), now - timedelta(hours=1), job="velho")
+    _running_row("vivo", current_owner_text(), now - timedelta(minutes=1))
+    assert _holder_asked(ws) == {"run_id": "vivo", "job": "diario"}
 
 
 def test_sem_titular_conhecido_held_by_e_null_no_json(tmp_path, monkeypatch):
