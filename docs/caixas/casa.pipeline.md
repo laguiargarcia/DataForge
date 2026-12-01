@@ -70,7 +70,7 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 | reads `edicao.db` (`arquitetura/hoje.c4::pipelineHoje->edicaoHoje`) | `docs/architecture-v2/edits.md` |
 | reads the bank statements (`arquitetura/hoje.c4::pipelineHoje->extratosHoje`) | none |
 | the backup task copies `ninho.db` weekly, through SQLite's backup API (`arquitetura/componentes-pipeline.c4::backupDadosHoje->bancoNinhoHoje`; [backupDados](casa.pipeline.backupDados.md)) | none |
-| the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`; [Zips do backup](casa.backup.md)) | none; df-8x0m.23.9 |
+| the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`; [Zips do backup](casa.backup.md)) | none; df-8x0m.19 |
 | the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4::landingHoje->pluggyHoje`; target `arquitetura/alvo.c4::pipelineAlvo->pluggyAlvo`) | `docs/getfinance-pluggy-integration.md` |
 | target: fetches from other sources (`arquitetura/alvo.c4::pipelineAlvo->outrasFontesAlvo`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
 | server and backend import the rules (`arquitetura/hoje.c4::financasHoje->pipelineHoje`, `::ninhoHoje->pipelineHoje`) | `docs/architecture-v2/server-modules.md`, `edits.md` |

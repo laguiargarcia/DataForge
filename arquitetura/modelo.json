@@ -489,7 +489,6 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.14",
-          "df-8x0m.23.9",
           "df-8x0m.19",
           "df-8x0m.23.35"
         ]
@@ -836,7 +835,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: quem é avisado quando o pipeline falha ou o dado diverge, a decidir em df-8x0m.23.9",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: a task de mensagem ganha um canal de arquivo, que a tela de finanças do ninho mostra; nenhuma mensagem sai da casa (operations.md, df-hsey, df-ahua.3.2)",
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo",
       "kind": "componente",
       "links": [
@@ -850,7 +849,10 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.9",
+        "bead": [
+          "df-hsey",
+          "df-ahua.3.2"
+        ],
         "codigo": [
           "dataforge/tasks",
           "dataforge/__init__.py"
@@ -996,7 +998,7 @@
       "title": "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
     },
     {
-      "description": "Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco, a decidir em df-8x0m.23.9",
+      "description": "Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
       "id": "casaAlvo.pipelineAlvo.backupDadosAlvo",
       "kind": "componente",
       "links": [
@@ -1006,10 +1008,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.9",
-          "df-8x0m.19"
-        ],
+        "bead": "df-8x0m.19",
         "codigo": "workspaces/GetFinance/scripts/backup"
       },
       "tags": [
@@ -1140,19 +1139,24 @@
       "title": "report"
     },
     {
-      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra",
+      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra; passa a subir com a máquina e a voltar sozinho depois de cair, hoje é iniciado à mão (operations.md, df-8x0m.23.66)",
       "id": "casaAlvo.servidorAlvo",
       "kind": "conteiner",
       "links": [
         {
           "title": "doc",
           "url": "../docs/architecture-v2/server-modules.md"
+        },
+        {
+          "title": "doc extra",
+          "url": "../docs/architecture-v2/operations.md"
         }
       ],
       "metadata": {
         "bead": [
           "df-8x0m.23.19",
-          "df-8x0m.23.21"
+          "df-8x0m.23.21",
+          "df-8x0m.23.66"
         ],
         "codigo": "ninho"
       },
