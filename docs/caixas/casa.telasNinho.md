@@ -23,7 +23,7 @@ status: pronto
 - It keeps no local copy of the data: the screens read the server and need the network (Lista and
   Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
   run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`,
-  `src/financas/Financas.tsx::Financas`).
+  `src/financas/Transacoes.tsx::Transacoes`).
 
 ## Rules and invariants
 

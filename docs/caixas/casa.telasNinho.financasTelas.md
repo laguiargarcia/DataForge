@@ -10,9 +10,21 @@ status: pronto
 
 ## What it does, and what not
 
-- The month's transactions; `?mes=AAAA-MM` opens a month, else today's
-  (`src/financas/Financas.tsx::mesInicial`). `Linha` opens one row to correct or undo its subcategory
-  (`src/financas/Linha.tsx::Linha`).
+- The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
+  (`::PARTES`: Transações and Resumo today; Categorias, Conferência and Extratos enter as one more item)
+  and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
+  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
+  Transações stay mounted (hidden) while the Resumo shows, so an apply in progress and the pending edits
+  survive.
+- Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to
+  correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
+- Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
+  "Próxima fatura", and "Para onde foi", the categories biggest first; tapping one opens its detail (its
+  cash transactions, its share of what went out) and "Resumo do mês" goes back
+  (`src/financas/Resumo.tsx::Resumo`). The server does the arithmetic (`GET /api/financas/resumo`); the screen
+  only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
+  null hides the share; the bar's `largura` (0 to 1, floor 0) gets a minimum visible width of 3 %
+  (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
   if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
   `::opcoesDeMes`). Moving to another month clears the search and filters.
@@ -20,10 +32,10 @@ status: pronto
   applied on the device over the loaded month (`src/financas/filtro.ts::filtrar`, `::categoriasDe`,
   `::contasDe`), as in the PC app (`workspaces/GetFinance/apps/financas/src/transacoes.ts`).
 - "Há edições não aplicadas" shows while the edits are pending, nothing is applying and no apply error
-  shows (`src/financas/Financas.tsx::Financas`).
+  shows (`src/financas/Transacoes.tsx::Transacoes`).
 - "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
-- Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses` to `::andamento`. Money arrives in reais as a JSON number
-  and is rounded only on screen (`src/financas/api.ts::Transacao`, `src/financas/formato.ts`).
+- Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses`, `::lerResumo` to `::andamento`. Money arrives in reais as a JSON number
+  and is rounded only on screen (`src/financas/api.ts::Transacao`, `::Resumo`, `src/financas/formato.ts`).
 - It has its own loading, not `useDados`; it uses `pedir` and `Logo` from
   [Comum às telas](casa.telasNinho.comumTelas.md). It does not do what the PC Finanças app does
   beyond this (df-8x0m.23.19).
@@ -34,16 +46,16 @@ status: pronto
   (`src/financas/aplicar.ts::Aplicador`), and a follow error retries the same id (its `aoFalhar`,
   called by `seguir`).
 - The run id is kept in `localStorage` (`ninho.aplicar.run_id`) until the end, so a reloaded page
-  resumes it (`src/financas/Financas.tsx::Financas`, `src/financas/aplicar.ts::guardaLocal`).
+  resumes it (`src/financas/Transacoes.tsx::Transacoes`, `src/financas/aplicar.ts::guardaLocal`).
 - A 401 stops following (no retry without a session); a 404 or 422 forgets the id
   (`src/financas/aplicar.ts::desconhecida`, `::semSessao`). Switching to another module does not stop it: the screen stays
   mounted (`src/App.tsx::App`). Logging out or losing the session stops following; the id stays,
-  and the run goes on on the server (`src/financas/Financas.tsx::Financas`, `src/financas/aplicar.ts::Fim`).
+  and the run goes on on the server (`src/financas/Transacoes.tsx::Transacoes`, `src/financas/aplicar.ts::Fim`).
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,filtro,formato,Linha}.test.ts`; browser test
-`e2e/tela.spec.ts:590-636` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
+`npm test` runs `src/financas/{api,aplicar,filtro,formato,Linha}.test.ts`; browser tests
+`e2e/tela.spec.ts:41-118` (month, Resumo and its detail, filters, month switcher) and `:659-705` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
 (after Sair nothing asks about the run). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

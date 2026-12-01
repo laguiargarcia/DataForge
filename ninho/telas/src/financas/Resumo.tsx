@@ -1,0 +1,126 @@
+import { useCallback, useEffect, useState } from 'react'
+import { lerResumo, type CategoriaDoResumo, type Resumo as DoMes } from './api'
+import { mensagem } from './aplicar'
+import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
+
+// A parte Resumo do módulo finanças (df-8x0m.23.19.3), com o desenho do app do PC: o que sobrou no
+// mês, o que entrou e saiu, as três faixas (na conta, investido, próxima fatura) e "Para onde foi",
+// a lista por categoria, que ao tocar abre o detalhe com as transações dela. As contas vêm prontas
+// do servidor (ninho/financas/leitura.py::resumo); aqui só se mostra, e um número null é "—".
+
+type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: DoMes }
+
+const dinheiro = (valor: number | null) => (valor === null ? '—' : brl(valor))
+const chave = (c: CategoriaDoResumo) => `${c.grupo}/${c.categoria}`
+
+function Faixa({ rotulo, valor }: Readonly<{ rotulo: string; valor: number | null }>) {
+  return (
+    <div className="bg-faixa rounded-[20px] py-3 px-4 flex justify-between gap-4">
+      <span className="text-secundario">{rotulo}</span>
+      <span className="font-semibold tabular-nums">{dinheiro(valor)}</span>
+    </div>
+  )
+}
+
+function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void }>) {
+  const n = c.transacoes.length
+  return (
+    <section className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-4" aria-label={`Detalhe de ${c.categoria}`}>
+      <button type="button" onClick={voltar}
+        className="self-start min-h-11 pl-3 pr-4 rounded-[999px] bg-faixa text-acento font-semibold flex items-center gap-1.5">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        Resumo do mês
+      </button>
+      <div className="flex flex-col gap-1">
+        <h2 className="m-0 text-[16px] font-medium text-secundario">
+          {c.categoria} · {c.grupo} · {n === 1 ? '1 transação' : `${n} transações`}
+          {c.parcela !== null && ` · ${percentual(c.parcela)} do que saiu`}
+        </h2>
+        <span className="text-[34px] leading-none font-semibold tracking-[-0.02em] text-acento tabular-nums">{brl(c.valor)}</span>
+      </div>
+      <ul className="m-0 p-0 list-none flex flex-col">
+        {c.transacoes.map(t => (
+          <li key={t.id} className="flex justify-between gap-4 py-3 border-t border-linha">
+            <span className="flex flex-col min-w-0">
+              <span className="break-words">{t.nome}</span>
+              <span className="text-[14px] text-secundario">{diaMes(t.date)} · {tipoConta(t.conta)}</span>
+            </span>
+            <span className="font-semibold whitespace-nowrap tabular-nums">{brl(t.valor)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function Resumo({ mes }: Readonly<{ mes: string }>) {
+  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
+  const [aberta, setAberta] = useState<string | null>(null)
+
+  const carregar = useCallback((cancelado: () => boolean) => {
+    setCarga({ fase: 'carregando' })
+    setAberta(null)
+    lerResumo(mes).then(
+      valor => { if (!cancelado()) setCarga({ fase: 'ok', valor }) },
+      e => { if (!cancelado()) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
+    )
+  }, [mes])
+  useEffect(() => {
+    let fim = false
+    carregar(() => fim)
+    return () => { fim = true }
+  }, [carregar])
+
+  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'erro') {
+    return (
+      <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
+        <p className="m-0">Não foi possível carregar o resumo: {carga.mensagem}</p>
+        <button type="button" className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold" onClick={() => carregar(() => false)}>
+          Tentar de novo
+        </button>
+      </div>
+    )
+  }
+
+  const r = carga.valor
+  const escolhida = r.categorias.find(c => chave(c) === aberta)
+  if (escolhida) return <Detalhe categoria={escolhida} voltar={() => setAberta(null)} />
+
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="rounded-[20px] bg-cartao px-4 py-5 flex flex-col gap-4" aria-label="Totais do mês">
+        <div className="flex flex-col gap-1">
+          <span className="text-secundario">Sobrou este mês</span>
+          <span className="text-[40px] leading-none font-semibold tracking-[-0.03em] text-acento tabular-nums">{dinheiro(r.sobrou)}</span>
+          <div className="flex gap-5 flex-wrap text-secundario mt-1">
+            <span>Entrou <b className="text-texto font-semibold tabular-nums">{dinheiro(r.entrou)}</b></span>
+            <span>Saiu <b className="text-texto font-semibold tabular-nums">{dinheiro(r.saiu)}</b></span>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2">
+          <Faixa rotulo="Na conta" valor={r.na_conta} />
+          <Faixa rotulo="Investido" valor={r.investido} />
+          <Faixa rotulo="Próxima fatura" valor={r.fatura} />
+        </div>
+      </section>
+
+      <section className="rounded-[20px] bg-cartao py-3 px-2 flex flex-col" aria-label="Para onde foi">
+        <h2 className="m-0 mx-2 mb-2 text-[16px] font-semibold">Para onde foi</h2>
+        {r.categorias.length === 0 && <p className="m-0 px-2 py-3 text-secundario">Nada saiu neste mês.</p>}
+        {r.categorias.map(c => (
+          <button key={chave(c)} type="button" onClick={() => setAberta(chave(c))}
+            className="w-full min-h-14 py-2.5 px-2 rounded-[16px] flex flex-col justify-center gap-2">
+            <span className="flex justify-between gap-4 items-baseline">
+              <span className="font-medium break-words min-w-0">{c.categoria}</span>
+              <span className="font-semibold whitespace-nowrap tabular-nums">{brl(c.valor)}</span>
+            </span>
+            <span className="block h-2 rounded-[999px] bg-linha overflow-hidden">
+              <span className="block h-2 rounded-[999px] bg-acento" style={{ width: larguraDaBarra(c.largura) }} />
+            </span>
+          </button>
+        ))}
+      </section>
+    </div>
+  )
+}

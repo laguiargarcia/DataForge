@@ -49,6 +49,34 @@ test('abre no mês do endereço, cabe na largura do iPhone e troca de mês', asy
   await expect(linhas(page).first()).toBeVisible()
 })
 
+test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai às Transações', async ({ page }) => {
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('Sobrou este mês')).toBeVisible()
+  await expect(page.getByText('Próxima fatura')).toBeVisible()
+  const categorias = page.getByRole('region', { name: 'Para onde foi' }).getByRole('button')
+  await expect(categorias.first()).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  const nome = (await categorias.first().locator('span').first().innerText()).split('\n')[0]
+  await categorias.first().click()
+  const detalhe = page.getByRole('region', { name: `Detalhe de ${nome}` })
+  await expect(detalhe).toBeVisible()
+  await expect(detalhe.getByRole('listitem').first()).toBeVisible()
+  await detalhe.getByRole('button', { name: 'Resumo do mês' }).click()
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
+
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Transações' }).click()
+  await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(mes(page)).toHaveValue('2026-05')
+  await expect(page).toHaveURL(/\?mes=2026-05$/)
+})
+
 test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
   await expect(linhas(page).first()).toBeVisible()
