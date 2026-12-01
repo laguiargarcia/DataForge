@@ -54,6 +54,10 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
   `tests/test_finance_demo.py` keeps them equal (`jobs/finance_demo/job.yaml:4-6`).
 - The seed resolves relative CSV paths from the workspace root, not the caller's directory
   (`carga_inicial_edicao.py:24-27`).
+- `classify` fails when `edicao.db` is missing or its `categorias` table is empty: `ler_tabelas`
+  raises `RuntimeError` (`edicao.py:123-131`, called at `classify.py:24-25`), and `report` and the
+  balance check after it in `finance_daily` fail too. The seed never runs in prod, so a prod
+  workspace without its `edicao.db` (a new machine, `data/` restored without it) fails every daily run.
 
 ## Who it talks to
 

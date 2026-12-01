@@ -31,7 +31,8 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
   rule (case-insensitive contains, direction gate on the winner), then the side default, then the
   dictionary (`classificacao.py:3-14`).
 - The ETL only reads, through `abrir_leitura`: a read-only URI connection; with no file yet, an empty
-  in-memory database, creating nothing (`edicao.py:78-91`; df-8x0m.23.13.3).
+  in-memory database, creating nothing (`edicao.py:78-91`; df-8x0m.23.13.3). That database has no
+  categories, so `classify` then fails (`edicao.py:123-131`; [report](casa.pipeline.report.md)).
 - Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
   write raises `Recusa` and changes nothing (`edicao.py:155`, `:174-189`).
 - A Tipo outside the lists is refused, else a rule would match no row (`edicao.py:208-209`; df-8uck).

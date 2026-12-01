@@ -47,6 +47,10 @@ runs only when something failed, and no job has a `job` task. Tests:
   (`dataforge/tasks/python_handler.py:56-60`), so a hung script keeps the run `running` and the
   workspace queue held. In prod the scheduler's 72 h limit and `IgnoreNew` then skip days of runs
   (df-q8j9, open).
+- A `job` task runs the nested job with the parent's run id (`dataforge/tasks/job_handler.py:17`).
+  The nested run writes `running`, and at its end its own status and `finished_at`, into the
+  parent's `job_runs` row (`dataforge/engine.py:186`, `:197`): the GUI and API show the parent
+  finished while it still runs (df-9saq, open).
 - The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
   reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
   raises `ValueError` (`dataforge/tasks/__init__.py:21-22`).
