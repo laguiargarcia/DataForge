@@ -14,18 +14,16 @@ texts that go with it.
 ## What it does, and what not
 
 - `pedir(metodo, caminho, corpo)`: `fetch` of `api/<caminho>`, relative to the page; a non-2xx becomes
-  `ErroEdicao` with the backend's `detail` and the status; 204 answers `undefined` (`src/edicao.ts:36`, `:49-56`).
-- The calls: `lerEdicao`, categories, rules (answers the effect), corrections, explanations,
-  `aplicar`, `andamento` (`src/edicao.ts:58-89`).
-- Texts: a rule's effect (`textoEfeito`, `:97`), the pending strip (`textoFaixa`, `:118-129`) and the
-  next strip state from a run (`faseDoAndamento`, `:131-135`).
+  `ErroEdicao` with the backend's `detail` and the status; 204 answers `undefined` (`src/edicao.ts::endereco`, `::pedir`).
+- Texts: a rule's effect (`src/edicao.ts::textoEfeito`), the pending strip (`::textoFaixa`) and the
+  next strip state from a run (`::faseDoAndamento`).
 - It does not decide what is valid: the backend refuses.
 
 ## Rules and invariants
 
 - A typed value becomes one path segment: `encodeURIComponent` plus `.` → `%2E`, so `.`/`..` never
-  route elsewhere (`src/edicao.ts:38-40`).
-- A `Blob` goes raw with its own Content-Type (the PDF); anything else goes as JSON (`src/edicao.ts:42-47`).
+  route elsewhere (`src/edicao.ts::seg`).
+- A `Blob` goes raw with its own Content-Type (the PDF); anything else goes as JSON (`src/edicao.ts::envelope`).
 
 ## How to run and test
 
@@ -33,7 +31,7 @@ texts that go with it.
 
 ## Known traps
 
-- The relative `api/` only works under a page URL ending in `/` (`src/edicao.ts:34-35`).
+- The relative `api/` only works under a page URL ending in `/` (`src/edicao.ts::endereco`).
 
 ## Who it talks to
 

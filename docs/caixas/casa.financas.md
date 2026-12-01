@@ -9,25 +9,25 @@ status: pronto
 # Backend GetFinance
 
 The Finanças app's own process: a FastAPI app that DataForge starts on demand and proxies
-`/apps/<ws>/financas/api/...` to (`app.yaml:3`, [workspace-layout.md](../workspace-layout.md),
+`/apps/<ws>/financas/api/...` to (`app.yaml::backend`, [workspace-layout.md](../workspace-layout.md),
 "Writing a backend"). Its routes are the one component, [Rotas](casa.financas.rotasFinancas.md).
 
 ## What it does, and what not
 
 - Edits `data/edicao.db` (categories, rules, corrections, explanations), with the validations of the
-  pipeline's `edicao.py` (`backend/main.py:1-12`, `:114-121`).
+  pipeline's `edicao.py` (the docstring of `backend/main.py`; `backend/main.py::_gravar`).
 - Takes the bank statement PDF, checks it with the pipeline's reader and stores it in `data/extratos`
-  (`backend/main.py:382-399`).
-- Asks DataForge's API for the jobs `reclassificar` and `extrato` (`backend/main.py:40-41`, `:249-263`).
+  (`backend/main.py::_guardar_extrato`).
+- Asks DataForge's API for the jobs `reclassificar` and `extrato` (`backend/main.py::JOB_APLICAR`, `::JOB_EXTRATO`, `::_pedir`).
 - It does not run the pipeline and does not write the lake: the curated and cleansed
-  `accounts` are only read (`backend/main.py:95-101`, `:384`).
+  `accounts` are only read (`backend/main.py::_tabela`, `::_guardar_extrato`).
 
 ## Rules and invariants
 
 - Answers only calls that came through DataForge: `AppTokenMiddleware`, fail-closed
-  (`backend/main.py:62`).
+  (`dataforge/app_guard.py::AppTokenMiddleware`; installed on `backend/main.py::app`).
 - Lives only as long as the DataForge server that started it, and must not read stdin (df-xy7c).
-- Reads Delta only through `dataforge.delta_pool.read` (`backend/main.py:97`; df-5lk8, gate rule
+- Reads Delta only through `dataforge.delta_pool.read` (`backend/main.py::_tabela`; df-5lk8, gate rule
   DF003, df-vpo3).
 - Imports the pipeline's code from `scripts/report` by `sys.path`, no copy (`backend/main.py:34-38`).
 
