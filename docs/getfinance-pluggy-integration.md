@@ -37,34 +37,29 @@ Two token types, both derived from the dashboard `CLIENT_ID` / `CLIENT_SECRET`:
 | **Connect Token** | `POST /connect_token` (needs an API Key) | 30 min | Frontend only (the Connect widget). **Cannot read product data.** |
 
 Every data request sends the API Key in the `X-API-KEY` header. GetFinance caches the
-token for 7200 s (`functions.get_api_token`). Credentials live in
-`workspaces/GetFinance/.env`:
-
-```
-CLIENT_ID=...
-CLIENT_SECRET=...
-ITEM_IDS=<item-uuid>[,<item-uuid>...]   # comma-separated; one entry per connection
-```
+token for 7200 s (`functions.get_api_token`). The credentials and `ITEM_IDS` (one item id per
+connection) live in the workspace's `.env`: `workspaces/GetFinance/docs/commands.md`, "Configuration".
 
 ---
 
 ## 2. Endpoints GetFinance calls
 
-| Endpoint | Wrapper in `functions.py` | Notes |
-|----------|---------------------------|-------|
-| `POST /auth` | `get_api_token()` | 2 h cache |
+| Endpoint | Wrapper | Notes |
+|----------|---------|-------|
+| `POST /auth` | `functions.py::get_api_token` | 2 h cache |
 | `GET /items/{id}` | (probe only) | item status + `connector` block |
-| `GET /accounts?itemId={id}` | `list_accounts(item_id)` | all accounts for one connection |
-| `GET /v2/transactions?accountId={id}` | `list_transactions(account_id)` | cursor: follows `next` until `null` (`functions.py:77-118`) |
-| `GET /bills?accountId={id}&pageSize=500&page=N` | `list_bills(account_id)` | CREDIT accounts only; page-based (`functions.py:144-163`) |
-| `GET /investments?itemId={id}&pageSize=500&page=N` | `list_investments(item_id)` | page-based (`functions.py:166`) |
+| `GET /accounts?itemId={id}` | `functions.py::list_accounts` | all accounts for one connection |
+| `GET /v2/transactions?accountId={id}` | `functions.py::list_transactions` | cursor: follows `next` until `null` |
+| `GET /bills?accountId={id}&pageSize=500&page=N` | `functions.py::list_bills` | CREDIT accounts only; page-based |
+| `GET /investments?itemId={id}&pageSize=500&page=N` | `functions.py::list_investments` | page-based |
 
-The fetch loop (`landing2raw.py:37-60`) is: **for each `item_id` in `ITEM_IDS`** → list
-accounts → per account list transactions, and bills when the account is CREDIT; then list
-investments. Empty results are tolerated (an empty account contributes nothing downstream). Any
-answer other than 200 raises (`functions.py:42-48`); every fetch comes before any write, so the
-task writes nothing (`landing2raw.py:35-36`), and the task retry covers a `429`: `fetch` has 7
-attempts 300 s apart (`jobs/finance_daily/job.yaml:22-29`). The client itself never sleeps or backs off.
+Which calls the fetch loop makes, and that every fetch comes before any write:
+[landing](caixas/casa.pipeline.landing.md). Empty results are tolerated (an empty account contributes
+nothing downstream). Any answer other than 200 raises, naming the route and the status only, never the
+key or the body, which may hold personal data (`functions.py::_require_ok`). So the task writes nothing,
+and its retry ([landing](caixas/casa.pipeline.landing.md), "How to run and test") covers a `429`; when
+every attempt fails, the tasks after it are skipped and the run ends `failed`. The client itself
+never sleeps or backs off.
 
 ### Transactions use the cursor endpoint `GET /v2/transactions` (df-1f1, done)
 
@@ -73,11 +68,14 @@ The page-based `GET /transactions?…&page=N` is deprecated by Pluggy and remove
 follows:
 
 - Request: `GET /v2/transactions?accountId={id}`, with **no** `pageSize`: v2 answers 400
-  "property pageSize should not exist" (`functions.py:84-86`).
+  "property pageSize should not exist" (the comment in `functions.py::list_transactions`).
 - Response: `{ "results": [...], "next": "<query-string or URL>" | null }`.
 - Loop: follow `next` until it is `null`. A repeated cursor, more than `PLUGGY_MAX_PAGES` pages,
   or a full `next` URL off `https://api.pluggy.ai` raise instead of looping or sending the key
-  elsewhere (`functions.py:88-116`). Bills and investments still take `pageSize` and `page`.
+  elsewhere (`functions.py::list_transactions`, `::PLUGGY_MAX_PAGES`).
+- Bills and investments still take `pageSize` and `page`: they stop once `total` rows are in, and
+  also on an empty page (a `WARNING` line; the rows read are kept), and raise after `PLUGGY_MAX_PAGES`
+  pages (`functions.py::_last_numbered_page`).
 
 ### Related endpoints (available, not yet wired)
 
@@ -99,7 +97,7 @@ real-world account); **Churns** = a fresh Pluggy UUID is minted on re-create.
 | `id` | `11111111-…` | **Churns** | Pluggy account UUID |
 | `itemId` | `22222222-…` | **Churns** | Pluggy connection UUID |
 | `type` | `BANK` / `CREDIT` | Stable | top-level kind |
-| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py:26`, `:85`); sets the `kind` of `account_uuid` (`cleansed2curated_accounts.py:52-59`, `:124`) |
+| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`cleansed2curated_accounts.py::_kind`, `::kind`) |
 | `number` | `00012345-6` (bank) / `1234` (card last-4) | **Stable** | account / card number |
 | `name` | `itau` | semi | connector-supplied label |
 | `marketingName` | `null` | semi | product name |
@@ -173,27 +171,29 @@ than trusting the per-account fields.
 ### How accounts are linked today (done in df-6j6, closed 2026-06-04)
 
 - `config/institutions.yaml` holds only `banks:`, the COMPE code → display name, set once per
-  bank (`config/institutions.yaml:1-22`).
+  bank (`config/institutions.yaml::banks`).
 - A BANK account's institution is its bank code from `transferNumber`; a code missing from
   `banks:` gives `unknown-<code>`, and no code gives `unknown`
-  (`cleansed2curated_accounts.py:62`, `:110-116`). A CREDIT account takes the institution of
+  (`cleansed2curated_accounts.py::_bank_code`, `::institution`). A CREDIT account takes the institution of
   a BANK account of the same item.
 - `account_uuid` is `<institution slug>-<kind>-<last4>`: `kind` from `type`/`subtype`, last 4
-  from `number`, or from the account segment of `transferNumber` (`:120-129`). A new
+  from `number`, or from the account segment of `transferNumber`
+  (`cleansed2curated_accounts.py::_last4`, `::_account_segment`, `::account_uuid`). A new
   `account.id` after a churn gets the same `account_uuid` as the old one; today that is the trap below.
-- No account is filtered out: every account flows to `dim_account` (`:150`).
+- No account is filtered out: every account flows to `dim_account` (the comment over
+  `cleansed2curated_accounts.py::dim`).
 - Holdings are not derived: they stay keyed by `pluggy_holding_id` in `investments.yaml`
   (natural key deferred to df-rir). So a reconnect captures the new `item_id` (see §5) and
   each new `pluggy_holding_id` (§9, step 3).
 
 **Known trap: a delete-and-recreate stops `finance_daily` at `dim_accounts` (df-plnmm, open).**
 `cleansed.accounts` keeps the latest row per `id` over every raw partition
-(`raw2cleansed_accounts.py:55-61`), so after a re-create it holds the old and the new
+(`raw2cleansed_accounts.py::files`, `functions.py::latest_by_key`), so after a re-create it holds the old and the new
 `account.id` of the same account. Both get the same `account_uuid`, and the rule
-"account_uuid is not unique" is impossible (`functions.py:732-740`): `dim_accounts`
+"account_uuid is not unique" is impossible (`functions.py::DIM_ACCOUNT_RULES`): `dim_accounts`
 fails and every task after it is skipped, every day, until someone fixes it by hand. Even past that,
 transactions may double: the old account is absent from the latest fetch, so its ids are never judged
-gone (`functions.py:281-282`), while the new item brings the same transactions under new ids. Until
+gone (`functions.py::gone_from_latest_fetch`), while the new item brings the same transactions under new ids. Until
 df-plnmm is fixed, do not reconnect by editing `ITEM_IDS` alone.
 
 ---
@@ -325,7 +325,7 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 
 Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
 `cleansed.investments_unmapped` and never reach curated
-(`cleansed2curated_investments.py:112-126`).
+(`cleansed2curated_investments.py::unmapped`).
 
 ---
 
