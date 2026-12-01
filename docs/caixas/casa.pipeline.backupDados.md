@@ -15,7 +15,7 @@ cannot be rebuilt.
 
 - Zips `data/raw`, a copy of `data/edicao.db`, `data/extratos` (the PDFs, df-z4fh.5) and, when the
   file exists, ninho's `ninho.db` (df-8x0m.23.20.11) (`scripts/backup/backup_dados.py:41-60`).
-- Leaves out cleansed (rebuilt from raw) and curated (rebuilt each run) (`:2-4`), including
+- Leaves out cleansed (rebuilt from raw) and curated (`:2-4`). Curated is rebuilt each run, all but
   `fact_investment_position`, which accumulates and no job rebuilds: a restore loses its history
   (df-0xtw; zip it or rebuild it from raw is df-nuyz).
 - Does not restore and does not copy off this disk: the zips stay on the same disk
