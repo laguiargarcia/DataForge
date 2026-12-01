@@ -45,24 +45,44 @@ uv sync                                              # the pinned tools (`qualit
 
 ## Stale docs (a warning, never a failure)
 
-Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39.3):
+Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39.3, df-knuto):
 
 - `docs: N of M in sketch (status esboço)`: the docs under `docs/` with a front matter, and how
   many are still sketches.
-- `warning: <doc> was not changed, but the code it covers was: <files>` when the branch changed a
-  file that the doc's `code:` covers and did not change the doc. Changed = the diff against the
-  merge-base with `origin/main`, committed or not, plus untracked files. A file covered by several
-  docs warns only the most specific one, the doc whose matching `code:` path is the longest
-  (df-ev4u): a container doc with `code: [dataforge]` stays quiet when a component doc covers the
-  file. Without a merge-base the check says it was skipped.
+- `warning: <doc>:<line> cites <path>::<name>, which this branch changed: read the sentence`, for
+  each doc line that cites a symbol (`path::name`, or a bare `::<name>` of the file cited before it;
+  "Citing code" in `docs/documentation.md`) whose definition the branch changed, when the branch did
+  not change that doc line too. The path is the file the citation resolves to. Changed files = the
+  diff against the merge-base with `origin/main`, committed or not, plus untracked files. A symbol
+  changed when the text of its definition at the merge-base differs from the working tree's: its
+  body changed, or it was removed or renamed (a removed or renamed name also fails `docs.py
+  conferir`). A name that only moved to other lines, with the same text, does not warn; a file new
+  in the branch, a file of another kind and a `.py` that does not parse yet warn nothing. Without a
+  merge-base the check says it was skipped.
 
-The final gate line carries the count: `quality gate: ok (N findings, none new; K stale docs)`
-(`1 stale doc` when there is one), so the CI report and the PR comment show it. If the check itself
+What the definition of a name spans, per kind of file:
+
+| Kind | A name's definition |
+|---|---|
+| `.py` | a `def` or `class` from its first decorator to its last line, so a class citation warns when one of its methods changed; an assignment, its lines |
+| `.c4` | an element from its line to the `}` that closes its body (a parent holds its children); an arrow, its line |
+| `.yaml`, `.yml` | a key from its line to the next key at its column or left of it (a parent key holds its children) |
+| `.toml` | a table from its header to the next header (`tool` holds every `[tool.*]`); a key, its line only (not the rest of a multi-line value) |
+| `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` | a declaration from its line through the indented lines after it and the `}`, `)` or `]` at column 0 that closes it; a name of `export { ... }`, the lines of that list |
+
+The check reads only the changed files of those kinds, and the docs only when one of their symbols
+changed, so it costs nothing on the hook when no cited kind changed. The citations come from the
+same reader as `docs.py conferir` (`scripts/arquitetura/docs.py::citacoes_de_simbolo`) and the
+spans from its symbol readers (`scripts/arquitetura/docs.py::textos_simbolos`).
+
+The final gate line carries the count: `quality gate: ok (N findings, none new; K doc citations to
+read)` (`1 doc citation to read` when there is one), so the CI report and the PR comment show, per
+PR, how many doc sentences cite code the PR changed and left as they were. If the check itself
 errors, the gate prints `docs: stale-doc check failed: <error>`, drops the suffix and goes on: it
 does not fail the gate.
 
-The warning never changes the exit code nor the baseline: read it, and update the doc when the
-change made it wrong. Tests: `tests/test_docs_parados.py`.
+The warning never changes the exit code nor the baseline: read each sentence it names, and fix it
+when the change made it false. Tests: `tests/test_docs_parados.py`.
 
 ## The Claude Code hook
 

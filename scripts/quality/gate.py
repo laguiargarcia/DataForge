@@ -556,7 +556,8 @@ def check(paths: list[str], base_ref: str | None, full: bool, stage: bool = Fals
 
 
 def _stale_docs() -> str:
-    """Print the stale-doc report (warnings only); the suffix for the final line. Never raises."""
+    """Print the stale-doc report (warnings only); the suffix for the final line, the count of doc
+    citations to read. Never raises."""
     try:
         if str(HERE) not in sys.path:
             sys.path.insert(0, str(HERE))
@@ -568,7 +569,7 @@ def _stale_docs() -> str:
         return ""
     print("\n".join(lines))
     n = sum(line.startswith("warning:") for line in lines)
-    return f"; {n} stale doc{'s' * (n != 1)}"
+    return f"; {n} doc citation{'s' * (n != 1)} to read"
 
 
 def update(allow_increase: bool) -> int:

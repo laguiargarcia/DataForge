@@ -181,6 +181,10 @@ code has no end, so:
 
 - **A PR reviews its own diff.** A change to a doc is reviewed like code, on what it changed, and
   each fact it adds or edits is checked against the code in that review.
+- **The gate points at the sentences to read.** `gate.py check` prints `warning: <doc>:<line> cites
+  <path>::<name>, which this branch changed` for each doc line that cites a symbol the branch
+  changed and left as it was (`docs/quality-gate.md`, "Stale docs"): the author and the reviewer
+  of the diff read those lines.
 - **What a script can check, a script checks.** A kind of finding that shows up twice becomes a
   check in `docs.py conferir` or the quality gate, not a note for the next reviewer.
 - **A general review happens only when Lucas asks for one**, with a named scope (which docs, which
@@ -188,7 +192,7 @@ code has no end, so:
   and its minor findings become beads. No second general round is launched to confirm the first.
 - **A doc sentence the code made false is counted** (df-ubr35, until 2026-12-15). The box docs
   still describe what the code does, and no check can tell whether such a sentence is still true.
-  Whoever finds one, in the review of a diff, from the gate's stale-doc warning or by chance, fixes
+  Whoever finds one, in the review of a diff, from the gate's doc-citation warning or by chance, fixes
   it and files a bead with the label `doc-velho` and the doc's name in the title. The count decides
   whether the "What it does" sections are cut down to contract, why and traps.
 

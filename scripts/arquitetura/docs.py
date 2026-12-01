@@ -96,6 +96,13 @@ standard library:
                                   # code (list of str), status ('esboço' | 'pronto'), plus any other
                                   # key as written. {} when the file has no front matter;
                                   # ValueError on a line outside the subset above
+    docs.citacoes_de_simbolo(raiz) # [Citacao(doc, linha, arquivo, nome)]: each path::name or bare
+                                  # ::name of the docs conferir reads, whose path resolves to one file
+    docs.textos_simbolos(arquivo, texto)  # {name: the text of the lines that define it}, for the
+                                  # kinds of SIMBOLOS (module docstring of docs_parados.py says
+                                  # what each kind spans); {} for another kind; SyntaxError for a
+                                  # .py that does not parse
+    docs.simbolo_de(nome, nomes)  # the name of `nomes` a citation means (an arrow by its short ends), or None
 """
 
 from __future__ import annotations
@@ -480,58 +487,80 @@ def _blocos(node: ast.stmt) -> list[ast.stmt]:
     return [stmt for corpo in corpos for stmt in corpo]
 
 
-def _nomes_py_em(corpo: list[ast.stmt], prefixo: str, nomes: set[str]) -> None:
+# A file's symbols: {name: [(first line, last line)]}, 1-based, one pair per place that defines it.
+Trechos = dict[str, list[tuple[int, int]]]
+
+
+def _guardar(trechos: dict, nome: str, trecho) -> None:
+    trechos.setdefault(nome, []).append(trecho)
+
+
+def _trechos_py_em(corpo: list[ast.stmt], prefixo: str, trechos: Trechos) -> None:
     for node in corpo:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            nomes.add(prefixo + node.name)
+            de = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+            _guardar(trechos, prefixo + node.name, (de, node.end_lineno))
             if isinstance(node, ast.ClassDef):
-                _nomes_py_em(node.body, f"{prefixo}{node.name}.", nomes)
+                _trechos_py_em(node.body, f"{prefixo}{node.name}.", trechos)
         elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-            nomes.update(prefixo + n for n in _nomes_alvo(node))
+            for nome in _nomes_alvo(node):
+                _guardar(trechos, prefixo + nome, (node.lineno, node.end_lineno))
         elif isinstance(node, ast.TypeAlias):
-            nomes.add(prefixo + node.name.id)
+            _guardar(trechos, prefixo + node.name.id, (node.lineno, node.end_lineno))
         else:  # if / try / with / for / while at this level still define names of it; a def's body does not
-            _nomes_py_em(_blocos(node), prefixo, nomes)
+            _trechos_py_em(_blocos(node), prefixo, trechos)
 
 
-def _nomes_py(text: str) -> set[str]:
-    """def, class and assignment of the module (also under if/try/with), and Class.name of their bodies."""
-    nomes: set[str] = set()
-    _nomes_py_em(ast.parse(text).body, "", nomes)
-    return nomes
+def _trechos_py(text: str) -> Trechos:
+    """def, class and assignment of the module (also under if/try/with), and Class.name of their bodies:
+    each from its first decorator, or its first line, to its last line."""
+    trechos: Trechos = {}
+    _trechos_py_em(ast.parse(text).body, "", trechos)
+    return trechos
+
+
+def _fixos(trechos: dict[str, list[list[int]]]) -> Trechos:
+    return {nome: [(de, ate) for de, ate in pares] for nome, pares in trechos.items()}
 
 
 _C4_DEF = re.compile(r"\s*(?:(?P<nome>[A-Za-z_]\w*)\s*=\s*[A-Za-z_]\w*|extend\s+(?P<extend>[\w.]+))(?![\w.])")
 _C4_SETA = re.compile(r"\s*(?P<de>[\w.]+)\s+(?:-\[[\w-]*\])?->\s*(?P<para>[\w.]+)")
 
 
-def _abrir_fechar(limpa: str, rotulo: str | None, pilha: list[str | None]) -> None:
-    """Push one entry per `{` of the line (the first one nests under `rotulo`), pop one per `}`."""
+# Per open brace: the id its body nests under (or None), and the stretch its `}` closes (or None).
+_Chave = tuple[str | None, list[int] | None]
+
+
+def _abrir_fechar(limpa: str, aberta: _Chave, numero: int, pilha: list[_Chave]) -> None:
+    """Push one entry per `{` of the line (the first one is `aberta`), pop one per `}`, ending the
+    stretch of the element it closes at line `numero`."""
     for char in limpa:
         if char == "{":
-            pilha.append(rotulo)
-            rotulo = None
-        elif char == "}" and pilha:
-            pilha.pop()
+            pilha.append(aberta)
+            aberta = (None, None)
+        elif char == "}" and pilha and (trecho := pilha.pop()[1]) is not None:
+            trecho[1] = numero
 
 
-def _nomes_c4(text: str) -> set[str]:
-    """The id of each element (nested under its parents and `extend`), its name alone, and each arrow
-    `source->target` as written."""
-    nomes: set[str] = set()
-    pilha: list[str | None] = []  # per open brace: the id its body nests under, or None
-    for line in text.splitlines():
+def _trechos_c4(text: str) -> Trechos:
+    """The id of each element (nested under its parents and `extend`) and its name alone, from its
+    line to the `}` that closes its body; each arrow `source->target` as written, its line."""
+    trechos: dict[str, list[list[int]]] = {}
+    pilha: list[_Chave] = []
+    for numero, line in enumerate(text.splitlines(), start=1):
         limpa = _sem_aspas(line)
-        rotulo = None
+        aberta: _Chave = (None, None)
         if definicao := _C4_DEF.match(limpa):
-            pai = next((p + "." for p in reversed(pilha) if p), "")
+            pai = next((p + "." for p, _ in reversed(pilha) if p), "")
             rotulo = definicao["extend"] or pai + definicao["nome"]
-            if definicao["nome"]:
-                nomes.update((rotulo, definicao["nome"]))
+            trecho = [numero, numero] if definicao["nome"] else None
+            for nome in dict.fromkeys((rotulo, definicao["nome"])) if trecho else ():
+                _guardar(trechos, nome, trecho)
+            aberta = (rotulo, trecho)
         elif seta := _C4_SETA.match(limpa):
-            nomes.add(f"{seta['de']}->{seta['para']}")
-        _abrir_fechar(limpa, rotulo, pilha)
-    return nomes
+            _guardar(trechos, f"{seta['de']}->{seta['para']}", [numero, numero])
+        _abrir_fechar(limpa, aberta, numero, pilha)
+    return _fixos(trechos)
 
 
 _YAML_CHAVE = re.compile(r"(?P<chave>[\w.-]+|\"[^\"]*\"|'[^']*')[ \t]*:(?P<valor>.*)")
@@ -549,30 +578,36 @@ def _chave_yaml(line: str) -> tuple[int, str, str] | None:
     return len(line) - len(resto), chave["chave"].strip("'\""), chave["valor"].strip()
 
 
-def _empilhar(chave: tuple[int, str, str], pilha: list[tuple[int, str]], nomes: set[str]) -> int | None:
-    """Put a key on the path of the keys above it; the column a block scalar opened by it runs deeper
-    than, or None."""
-    coluna, nome, valor = chave
+def _empilhar(coluna: int, pilha: list[tuple[int, list[int]]], ultima: int) -> None:
+    """Close the stretches of the keys at `coluna` or deeper, at line `ultima`: a new key ends them."""
     while pilha and pilha[-1][0] >= coluna:
-        pilha.pop()
-    pilha.append((coluna, nome))
-    nomes.update((nome, ".".join(k for _, k in pilha)))
-    return coluna if _YAML_BLOCO.fullmatch(valor) else None
+        pilha.pop()[1][1] = ultima
 
 
-def _nomes_yaml(text: str) -> set[str]:
+def _trechos_yaml(text: str) -> Trechos:
     """Each key, alone and as its dotted path from the top (a list item's keys hang on the list's
-    key); the lines of a | or > block are text. A key of a flow mapping ({a: 1}) or an unquoted key
-    with a space is not read."""
-    nomes: set[str] = set()
-    pilha: list[tuple[int, str]] = []
-    bloco = None  # the indentation a block scalar's text runs deeper than
-    for line in text.splitlines():
-        if bloco is not None and (not line.strip() or len(line) - len(line.lstrip()) > bloco):
-            continue
-        chave = _chave_yaml(line)
-        bloco = _empilhar(chave, pilha, nomes) if chave else None
-    return nomes
+    key), from its line to the last non-blank line before the next key at its column or left of it;
+    the lines of a | or > block are text. A key of a flow mapping ({a: 1}) or an unquoted key with a
+    space is not read."""
+    trechos: dict[str, list[list[int]]] = {}
+    pilha: list[tuple[int, list[int]]] = []  # the open keys above this line: column, stretch
+    caminho: list[tuple[int, str]] = []
+    bloco, ultima = None, 0  # the indentation a block scalar's text runs deeper than; the last non-blank line
+    for numero, line in enumerate(text.splitlines(), start=1):
+        dentro = bloco is not None and (not line.strip() or len(line) - len(line.lstrip()) > bloco)
+        if not dentro and (chave := _chave_yaml(line)):
+            coluna, nome, valor = chave
+            _empilhar(coluna, pilha, ultima)
+            caminho[:] = [*(c for c in caminho if c[0] < coluna), (coluna, nome)]
+            pilha.append((coluna, trecho := [numero, numero]))
+            for chamado in dict.fromkeys((nome, ".".join(k for _, k in caminho))):
+                _guardar(trechos, chamado, trecho)
+            bloco = coluna if _YAML_BLOCO.fullmatch(valor) else None
+        elif not dentro:
+            bloco = None
+        ultima = numero if line.strip() else ultima
+    _empilhar(0, pilha, ultima)
+    return _fixos(trechos)
 
 
 _TOML_TABELA = re.compile(r"\s*\[\[?\s*(?P<nome>[^\]]+?)\s*\]\]?\s*(?:#.*)?")
@@ -595,23 +630,27 @@ def _chave_toml(line: str) -> str | None:
     return None
 
 
-def _nomes_toml(text: str) -> set[str]:
-    """Each table (and the tables above it), and each key alone and with its table; the text of a
-    multi-line string is not read."""
-    nomes: set[str] = set()
-    tabela, dentro = "", False
-    for line in text.splitlines():
+def _trechos_toml(text: str) -> Trechos:
+    """Each table (and the tables above it), from its header to the last non-blank line before the
+    next header; each key alone and with its table, its line. The text of a multi-line string is not
+    read."""
+    trechos: dict[str, list[list[int]]] = {}
+    tabela, dentro, aberta, ultima = "", False, [0, 0], 0
+    for numero, line in enumerate(text.splitlines(), start=1):
         fora = not dentro
         dentro ^= (line.count('"""') + line.count("'''")) % 2 == 1
-        if not fora:
-            continue
-        if cabeca := _TOML_TABELA.fullmatch(line):
-            tabela = _sem_aspas_toml(cabeca["nome"])
+        if fora and (cabeca := _TOML_TABELA.fullmatch(line)):
+            aberta[1] = ultima
+            tabela, aberta = _sem_aspas_toml(cabeca["nome"]), [numero, numero]
             partes = tabela.split(".")
-            nomes.update(".".join(partes[:n]) for n in range(1, len(partes) + 1))  # [a.b] defines a too
-        elif nome := _chave_toml(line):
-            nomes.update((nome, f"{tabela}.{nome}" if tabela else nome))
-    return nomes
+            for n in range(1, len(partes) + 1):  # [a.b] defines a too
+                _guardar(trechos, ".".join(partes[:n]), aberta)
+        elif fora and (nome := _chave_toml(line)):
+            for chamado in dict.fromkeys((nome, f"{tabela}.{nome}" if tabela else nome)):
+                _guardar(trechos, chamado, [numero, numero])
+        ultima = numero if line.strip() else ultima
+    aberta[1] = ultima
+    return _fixos(trechos)
 
 
 _JS_DEF = re.compile(r"^(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?"
@@ -620,18 +659,41 @@ _JS_DEF = re.compile(r"^(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:abstract\
 _JS_EXPORTA = re.compile(r"^export\s+(?:type\s+)?\{(?P<nomes>[^}]*)\}", re.MULTILINE)
 
 
-def _nomes_js(text: str) -> set[str]:
+def _fim_js(lines: list[str], linha: int) -> int:
+    """The last line of the declaration at `linha` (1-based): the indented or blank lines after it,
+    up to a `}`, `)` or `]` at column 0 that closes it, without the blank ones at its end."""
+    fim = linha
+    for numero, line in enumerate(lines[linha:], start=linha + 1):
+        if line[:1].isspace() or not line:
+            fim = numero if line.strip() else fim
+            continue
+        return numero if line[0] in "})]" else fim
+    return fim
+
+
+def _linha_js(text: str, inicio: int) -> int:
+    return len(text[:inicio].splitlines()) + 1
+
+
+def _trechos_js(text: str) -> Trechos:
     """function, class, const/let/var, interface, type and enum at column 0 (after export, export
-    default, declare, abstract, async), and the names of an `export { a, b as c }` list (a, b and c)
-    there; text of a block comment or template string at column 0 is read too."""
-    nomes = {m["nome"] for m in _JS_DEF.finditer(text)}
+    default, declare, abstract, async), from their line to the end _fim_js finds, and the names of an
+    `export { a, b as c }` list (a, b and c) there, the lines of the list; text of a block comment or
+    template string at column 0 is read too."""
+    lines, trechos = text.splitlines(), {}
+    for m in _JS_DEF.finditer(text):
+        linha = _linha_js(text, m.start())
+        _guardar(trechos, m["nome"], (linha, _fim_js(lines, linha)))
     for lista in _JS_EXPORTA.finditer(text):
-        nomes.update(n for item in lista["nomes"].split(",") for n in item.replace(" as ", " ").split())
-    return nomes
+        linha = _linha_js(text, lista.start())
+        for item in lista["nomes"].split(","):
+            for nome in item.replace(" as ", " ").split():
+                _guardar(trechos, nome, (linha, linha + lista[0].count("\n")))
+    return trechos
 
 
-SIMBOLOS = {".py": _nomes_py, ".c4": _nomes_c4, ".yaml": _nomes_yaml, ".yml": _nomes_yaml,
-            ".toml": _nomes_toml, **dict.fromkeys((".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"), _nomes_js)}
+SIMBOLOS = {".py": _trechos_py, ".c4": _trechos_c4, ".yaml": _trechos_yaml, ".yml": _trechos_yaml,
+            ".toml": _trechos_toml, **dict.fromkeys((".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"), _trechos_js)}
 
 
 def _simbolos(arquivo: str, raiz: Path) -> set[str] | str:
@@ -643,7 +705,7 @@ def _simbolos(arquivo: str, raiz: Path) -> set[str] | str:
         return (f"the symbols of a {tipo} file are not read "
                 f"(cite a {', '.join(tipos)} or {ultimo} file by symbol, or this one by line)")
     try:
-        return ler(_texto(raiz, arquivo))
+        return set(ler(_texto(raiz, arquivo)))
     except SyntaxError as error:
         return f"{arquivo} does not parse as Python ({error.msg}, line {error.lineno})"
 
@@ -658,6 +720,25 @@ def _setas(curta: str, nomes: set[str]) -> list[str]:
     de, _, para = curta.partition("->")
     return sorted(n for n in nomes if "->" in n
                   and _ponta(de, n.partition("->")[0]) and _ponta(para, n.partition("->")[2]))
+
+
+def textos_simbolos(arquivo: str, texto: str) -> dict[str, str]:
+    """{name: the text of the lines that define it} of a file of a kind SIMBOLOS reads ({} of any other
+    kind); a SyntaxError for a .py that does not parse."""
+    ler = SIMBOLOS.get(PurePosixPath(arquivo).suffix)
+    if ler is None:
+        return {}
+    lines = texto.splitlines()
+    return {nome: "\n".join(line for de, ate in pares for line in lines[de - 1:ate])
+            for nome, pares in ler(texto).items()}
+
+
+def simbolo_de(nome: str, nomes: set[str] | dict) -> str | None:
+    """The name of `nomes` a citation of `nome` means: itself, or the one arrow its short ends fit."""
+    if nome in nomes:
+        return nome
+    setas = _setas(nome, set(nomes)) if "->" in nome else []
+    return setas[0] if len(setas) == 1 else None
 
 
 def _simbolo_errado(alvo: _Simbolo, raiz: Path, cache: dict) -> str | None:
@@ -704,13 +785,15 @@ def _longe_do_arquivo(match: re.Match, aqui: tuple, citado_em: tuple | None) -> 
     return None
 
 
-def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], cache: dict) -> list[str]:
+def _lidas(doc: str, raiz: Path, arquivos: set[str]):
+    """Each citation of `doc`, in order: its line number, the match, the problem of a bare ::name far
+    from its file (or None), and what to check (None, a problem, a _Linhas or a _Simbolo)."""
     try:
         code = ler_front_matter(raiz / doc).get("code")
     except ValueError:
         code = None
     code = code if isinstance(code, list) else []
-    problems, ultimo, citado_em = [], None, None
+    ultimo, citado_em = None, None
     for number, trecho, line in _trechos((raiz / doc).read_text(encoding="utf-8").splitlines()):
         for match in _CITACAO.finditer(line):
             aqui = (trecho, line.count("|", 0, match.start()) if line.startswith("|") else 0)
@@ -718,9 +801,30 @@ def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], cache: dict) -> list[
             ultimo, alvo = _ler_citacao(match, ultimo, lambda p: _resolver(p, doc, code, arquivos))
             if ultimo is not antes:
                 citado_em = aqui
-            if problema := _longe_do_arquivo(match, aqui, citado_em) or _problema(alvo, raiz, cache):
-                problems.append(f"error: {doc}:{number}: {problema}")
-    return problems
+            yield number, _longe_do_arquivo(match, aqui, citado_em), alvo
+
+
+def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], cache: dict) -> list[str]:
+    return [f"error: {doc}:{number}: {problema}" for number, longe, alvo in _lidas(doc, raiz, arquivos)
+            if (problema := longe or _problema(alvo, raiz, cache))]
+
+
+class Citacao(NamedTuple):
+    """A symbol citation of a doc: the doc, its line, the file the path resolved to, the name."""
+    doc: str
+    linha: int
+    arquivo: str
+    nome: str
+
+
+def citacoes_de_simbolo(raiz: Path = REPO) -> list[Citacao]:
+    """Each path::name and bare ::name of the docs conferir reads whose path resolves to one tracked
+    file, whether or not that file defines the name; [] when git cannot list the files."""
+    arquivos = _arquivos(raiz)
+    if arquivos is None:
+        return []
+    return [Citacao(doc, number, alvo.arquivo, alvo.nome) for doc in _docs_com_citacoes(raiz)
+            for number, _, alvo in _lidas(doc, raiz, arquivos) if isinstance(alvo, _Simbolo)]
 
 
 def conferir_citacoes(raiz: Path = REPO) -> list[str]:
