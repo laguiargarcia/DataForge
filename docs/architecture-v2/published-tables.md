@@ -22,7 +22,8 @@ ends when the backend leaves (df-8x0m.23.19; `arquitetura/alvo.c4:219`). No sche
 
 Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
 UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, except
-`fact_investment_position`, which accumulates one snapshot per day and has no other source.
+`fact_investment_position`, which accumulates one snapshot per day; no code rebuilds it, though
+the raw daily `investments` partitions hold it (df-0xtw).
 
 ## What crosses
 
