@@ -8,6 +8,7 @@ code:
   - dataforge/db.py
   - dataforge/liveness.py
   - dataforge/orphans.py
+  - dataforge/run_states.py
 status: pronto
 ---
 
@@ -48,6 +49,8 @@ uses `NullPool` (df-n8ac.19): a connection closes when its session or `with` blo
 stays open holding the file. An in-memory URL keeps SQLAlchemy's default pool (the database is the
 connection). Do not add `engine.dispose()` after a session, and close a raw `sqlite3` connection
 with `contextlib.closing` (sqlite3's own `with` only ends the transaction).
+
+**End states of a run.** `run_states.RUN_END_STATES` (`success`, `failed`, `refused`) is the one list of the `job_runs.status` values after which a run is over; the run stream, the API and the GUI read it. `refused` is a request that never ran (workspace busy, `--if-busy refuse`; [engine-interface](../architecture-v2/engine-interface.md)).
 
 **Where the rows live.** `job_runs` is in the global `<DATAFORGE_HOME>/dataforge.db`. `execucoes` has
 two stores per workspace: `<ws>/dataforge.db` (written by `run`, `scheduled-run` and the API; read

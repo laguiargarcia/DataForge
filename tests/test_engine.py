@@ -1,3 +1,4 @@
+import pytest
 from pathlib import Path
 from dataforge.engine import run_task_with_retry, run_job
 from dataforge.models import Task, Job, RetryConfig
@@ -41,6 +42,14 @@ def test_retry_exhaustion(tmp_path, db_url):
     job = Job(name="test_job", tasks=[task], retry=RetryConfig(attempts=1, delay_seconds=0))
     rc = run_task_with_retry(task, job, tmp_path, db_url)
     assert rc != 0
+
+
+def test_a_task_with_no_attempts_never_runs_and_counts_as_failed(tmp_path, db_url):
+    """With attempts=0 the loop does not run: the answer is the failure code 1, not success."""
+    write_script(tmp_path, "ok.py", "print('ok')\n")
+    task = make_task("no_attempts", "ok.py", attempts=0)
+    job = Job(name="test_job", tasks=[task], retry=RetryConfig(attempts=1, delay_seconds=0))
+    assert run_task_with_retry(task, job, tmp_path, db_url) == 1
 
 
 def test_downstream_skipped_when_parent_fails(tmp_path, db_url):
@@ -287,6 +296,23 @@ def test_run_job_avisa_quando_espera_a_trava(dataforge_home, db_url):
     assert waits == [1]
     run_job(job, ws, db_url, on_wait=on_wait)  # free: no call
     assert waits == [1]
+
+
+def test_run_job_sem_esperar_recusa_com_a_trava_ocupada_e_nao_roda_nada(dataforge_home, db_url):
+    """df-8x0m.23.56: wait=False raises WorkspaceBusy at once while another run holds the workspace,
+    runs no task, and does not call on_wait or on_running; with the lock free it runs as usual."""
+    from dataforge.runlock import WorkspaceBusy, workspace_run_lock
+
+    ws = dataforge_home / "workspaces" / "busy_ws"
+    write_script(ws, "ok.py", "print('ok')\n")
+    (ws / "logs").mkdir()
+    job = Job(name="j", tasks=[make_task("t1", "ok.py")], retry=RetryConfig(attempts=1, delay_seconds=0))
+    calls = []
+    with workspace_run_lock(ws, "outro-run"), pytest.raises(WorkspaceBusy):
+        run_job(job, ws, db_url, on_wait=lambda: calls.append("wait"),
+                on_running=lambda: calls.append("running"), wait=False)
+    assert calls == []
+    assert run_job(job, ws, db_url, wait=False) == {"t1": 0}  # free: wait=False changes nothing
 
 
 def test_a_queued_run_stays_pending_then_ends_failed_under_the_lock(dataforge_home, db_url, global_engine):

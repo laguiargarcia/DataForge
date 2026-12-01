@@ -102,7 +102,7 @@ model {
       description 'As tabelas do dataforge.db (runs, tasks, agendas), o dono de cada linha e a correção dos runs cujo processo morreu'
       technology 'Python, SQLAlchemy'
       metadata {
-        codigo ['dataforge/db.py', 'dataforge/liveness.py', 'dataforge/orphans.py']
+        codigo ['dataforge/db.py', 'dataforge/liveness.py', 'dataforge/orphans.py', 'dataforge/run_states.py']
       }
     }
     instanciaAlvo = componente 'Instância e presença' {

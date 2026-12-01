@@ -17,7 +17,8 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 
 - **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py::run`,
   df-h864). `run --detach` records the run, starts it detached and answers its id as one JSON
-  object; `run-state [--wait]` answers the state (`::_request_run`, `::run_state_cmd`). `scheduled-run`, which the OS
+  object; `--if-busy refuse` (either form) is refused with exit 3 when another run holds the
+  workspace, naming it in `held_by` (default `wait`: queue; df-8x0m.23.56); `run-state [--wait]` answers the state (`::_request_run`, `::run_state_cmd`). `scheduled-run`, which the OS
   scheduler calls, starts every job of a trigger in its own thread (how jobs of one workspace still
   queue: [engine](../subsystems/engine.md), "Per-workspace job queue"), tells the server by
   `POST /api/triggers/notify` and exits 1 if any failed (`dataforge/cli.py::scheduled_run`).

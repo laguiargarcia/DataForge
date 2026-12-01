@@ -10,6 +10,7 @@ from sqlalchemy import asc
 from sqlalchemy.orm import Session
 
 from dataforge.db import ExecucaoORM, JobRunORM, init_db
+from dataforge.run_states import RUN_END_STATES
 from dataforge.compat import data_dir, db_url, global_db_url
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ async def _sse_event_generator(run_id: str) -> AsyncGenerator[str, None]:
         snapshot = {"run_id": run_id, "status": run_status, "tasks": tasks_data}
         yield f"data: {json.dumps(snapshot)}\n\n"
 
-        if run_status in ("success", "failed"):
+        if run_status in RUN_END_STATES:
             break
 
         await asyncio.sleep(1)
@@ -87,7 +88,7 @@ async def _sse_event_generator(run_id: str) -> AsyncGenerator[str, None]:
 @router.get("/{run_id}/stream")
 async def stream_execution(run_id: str):
     """SSE stream of job run state. Full snapshot per tick (a task's output only when it changed).
-    Closes on success/failed."""
+    Closes on an end state (success, failed, refused)."""
     global_engine = init_db(global_db_url())
 
     with Session(global_engine) as session:

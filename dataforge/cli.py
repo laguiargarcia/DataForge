@@ -20,12 +20,14 @@ from rich import print as rprint
 from rich.markup import escape as rich_escape
 from dataforge import instance
 from dataforge.apps import discover_apps
+from dataforge.run_states import REFUSED
 from dataforge.compat import (
     ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
     list_workspaces, set_data_dir, valid_name,
 )
 from dataforge.cron import CRON_FIELDS, shift_cron
 from dataforge.dag import topological_levels
+from dataforge.runlock import WorkspaceBusy
 from dataforge.parser import load_connections, load_jobs, load_triggers, load_workspace
 
 app = typer.Typer(help="DataForge — workspace local de engenharia de dados")
@@ -837,27 +839,32 @@ def _print_json(payload: dict) -> None:
     typer.echo(json.dumps(payload, ensure_ascii=False))
 
 
-def _request_run(workspace: str, job: str) -> None:
+def _request_run(workspace: str, job: str, if_busy: str) -> None:
     """`run --detach`: record the run, start it detached, answer its id at once (df-8x0m.23.13.1)."""
     from dataforge import run_request  # noqa: PLC0415 -- lazy: keeps CLI startup fast
 
     try:
         with contextlib.redirect_stdout(sys.stderr):  # stdout carries the JSON object and nothing else
-            answer = run_request.request_run(workspace, job, _dataforge_command())
+            answer = run_request.request_run(workspace, job, _dataforge_command(), if_busy=if_busy)
     except run_request.InvalidRequest as e:
         _print_json({"error": str(e)})
         raise typer.Exit(run_request.EXIT_INVALID_REQUEST) from e
     _print_json(answer)
     if answer["state"] == "failed":  # the run process never started
         raise typer.Exit(1)
+    if answer["state"] == REFUSED:
+        raise typer.Exit(run_request.EXIT_BUSY)
 
 
 @app.command("run-requested", hidden=True)
-def run_requested(workspace: str, job: str, run_id: str) -> None:
+def run_requested(
+    workspace: str, job: str, run_id: str,
+    if_busy: Annotated[str, typer.Option("--if-busy")] = "wait",
+) -> None:
     """The detached process of `run --detach`: runs what the request recorded."""
     from dataforge import run_request  # noqa: PLC0415 -- lazy: keeps CLI startup fast
 
-    run_request.execute_requested(workspace, job, run_id)
+    run_request.execute_requested(workspace, job, run_id, if_busy)
 
 
 @app.command("run-state")
@@ -888,10 +895,23 @@ def run(
     detach: Annotated[bool, typer.Option(
         "--detach",
         help="Answer the run id as JSON at once and let the run go on by itself; follow it with `run-state`.")] = False,
+    if_busy: Annotated[str, typer.Option(
+        "--if-busy",
+        help="When another run holds the workspace: `wait` in the queue (default) or `refuse` at once "
+             "(exit 3, naming the run that holds it).")] = "wait",
 ):
     """Run a job directly without the HTTP server. Used by OS-level schedulers."""
+    from dataforge import run_request  # noqa: PLC0415 -- lazy: keeps CLI startup fast
+
+    if if_busy not in (run_request.IF_BUSY_WAIT, run_request.IF_BUSY_REFUSE):
+        message = f"--if-busy must be 'wait' or 'refuse', not '{if_busy}'."
+        if detach:
+            _print_json({"error": message})
+        else:
+            rprint(f"[red]{message}[/red]")
+        raise typer.Exit(run_request.EXIT_INVALID_REQUEST)
     if detach:
-        _request_run(workspace, job)
+        _request_run(workspace, job, if_busy)
         return
     from dataforge.parser import load_job
     from dataforge.engine import run_job, run_status
@@ -909,6 +929,7 @@ def run(
     ws_db_url = db_url(workspace_path / _DB_FILE)
     global_engine = init_db(global_db_url)
     run_id = str(uuid.uuid4())
+    refusable = if_busy == run_request.IF_BUSY_REFUSE  # a refused request stamps nothing: nothing ran
 
     with Session(global_engine) as session:
         session.add(JobRunORM(
@@ -916,13 +937,22 @@ def run(
             status="pending", started_at=utcnow(), owner_id="system",
             trigger="manual",
         ))
-        sched = session.get(ScheduleORM, f"{workspace}:{job}")
+        sched = None if refusable else session.get(ScheduleORM, f"{workspace}:{job}")
         if sched:
             sched.last_run_at = utcnow()
         session.commit()
 
     loaded_job = load_job(workspace_path, job)
-    results = run_job(loaded_job, workspace_path, ws_db_url, run_id, on_wait=_say_waiting)
+    try:
+        results = run_job(
+            loaded_job, workspace_path, ws_db_url, run_id, on_wait=_say_waiting,
+            on_running=(lambda: run_request.stamp_schedule(workspace, job)) if refusable else None,
+            wait=if_busy != run_request.IF_BUSY_REFUSE,
+        )
+    except WorkspaceBusy:
+        run_request.record_refused(workspace, run_id)
+        rprint(f"[red]Refused: {(run_request.run_state(run_id) or {}).get('reason')}[/red]")
+        raise typer.Exit(run_request.EXIT_BUSY) from None
     _report_results(results, run_status(loaded_job, results))
 
 
@@ -1167,7 +1197,7 @@ def execucoes_list(
     table.add_column("Início")
     table.add_column("Duração (s)")
 
-    status_color = {"success": "green", "failed": "red", "running": "yellow", "pending": "dim"}
+    status_color = {"success": "green", "failed": "red", "running": "yellow", "pending": "dim", REFUSED: "magenta"}
     for row in rows:
         color = status_color.get(row.status, "white")
         table.add_row(

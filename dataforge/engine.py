@@ -156,6 +156,7 @@ def run_job(  # noqa: PLR0913 -- on_running and on_wait are the two optional cal
     run_id: str | None = None,
     on_running: Callable[[], None] | None = None,
     on_wait: Callable[[], None] | None = None,
+    wait: bool = True,
 ) -> dict[str, TaskResult]:
     # Synthesize run_id when caller didn't provide one (B-F1). Allows handlers
     # to filter ExecucaoORM rows by run_id even on local CLI runs. JobRunORM
@@ -165,7 +166,8 @@ def run_job(  # noqa: PLR0913 -- on_running and on_wait are the two optional cal
         run_id = f"local-{uuid.uuid4().hex[:12]}"
 
     # on_wait: called once if another job of this workspace holds the run lock (the CLI says so).
-    with workspace_run_lock(workspace_dir, run_id, on_wait=on_wait):
+    # wait=False: raises runlock.WorkspaceBusy instead of queueing (the caller asked to be refused).
+    with workspace_run_lock(workspace_dir, run_id, on_wait=on_wait, wait=wait):
         return _run_job_locked(job, workspace_dir, db_url, run_id, on_running)
 
 

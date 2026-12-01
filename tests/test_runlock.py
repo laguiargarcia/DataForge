@@ -8,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from dataforge.runlock import workspace_run_lock
+from dataforge.compat import run_lock_path
+from dataforge.runlock import LockBusy, WorkspaceBusy, file_lock, workspace_run_lock
 
 _CHILD = """
 import sys, time
@@ -164,3 +165,14 @@ def test_on_wait_nunca_quando_livre(ws):
             workspace_run_lock(ws, "r1", poll_seconds=0.05, on_wait=lambda: calls.append(2)):  # reentrant
         pass
     assert calls == []
+
+
+def test_sem_esperar_o_workspace_ocupado_levanta_workspace_busy_e_a_trava_generica_levanta_lock_busy(ws, tmp_path):
+    """df-8x0m.23.56: the generic lock says LockBusy; only the workspace's lock says WorkspaceBusy."""
+    with workspace_run_lock(ws, "um"):
+        with pytest.raises(WorkspaceBusy), workspace_run_lock(ws, "dois", wait=False):
+            pytest.fail("the lock was not ours")
+        with pytest.raises(LockBusy), file_lock(run_lock_path(ws), wait=False):
+            pytest.fail("the lock was not ours")
+    with workspace_run_lock(ws, "dois", wait=False):  # free again, and a refusal left nothing behind
+        pass

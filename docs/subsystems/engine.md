@@ -146,6 +146,9 @@ run_id)`.
   (`gui/panels/jobs.py`). The API publishes the `pending` event when it accepts the run. Exception:
   `dataforge jobs run` inserts no `job_runs` row (it runs under a synthesized `local-...` run_id), so a
   queued `jobs run` is not visible in the Jobs panel at all.
+- **Refusing instead of waiting (df-8x0m.23.56).** `run_job(..., wait=False)` / `workspace_run_lock(wait=False)`
+  raise `WorkspaceBusy` when the first non-blocking try finds the lock taken; `dataforge run --if-busy refuse`
+  uses it and ends the request's row `refused`. Contract: [engine-interface](../architecture-v2/engine-interface.md).
 - **Telling the terminal.** `run_job(..., on_wait=...)` passes `on_wait` to `workspace_run_lock` /
   `file_lock`, which call it **once**, when the first non-blocking try finds the lock taken (never when
   it is free, never on reentry). `dataforge run` and `dataforge jobs run` pass a callback that prints

@@ -70,7 +70,7 @@ model {
       description 'As tabelas do dataforge.db (runs, tasks, agendas), o dono de cada linha e a correção dos runs cujo processo morreu'
       technology 'Python, SQLAlchemy'
       metadata {
-        codigo ['dataforge/db.py', 'dataforge/liveness.py', 'dataforge/orphans.py']
+        codigo ['dataforge/db.py', 'dataforge/liveness.py', 'dataforge/orphans.py', 'dataforge/run_states.py']
       }
     }
     compatHoje = componente 'Compat' {
@@ -358,9 +358,9 @@ model {
       codigo ['dataforge/gui/panels/scheduler.py']
     }
   }
-  casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.historicoHoje 'Hora UTC da próxima execução na agenda' {
+  casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.historicoHoje 'Hora UTC da próxima execução na agenda; os estados em que um run acabou' {
     metadata {
-      codigo ['dataforge/gui/panels/scheduler.py']
+      codigo ['dataforge/gui/panels/scheduler.py', 'dataforge/gui/panels/jobs.py']
     }
   }
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.compatHoje 'Porta da API e pasta do perfil web' {
