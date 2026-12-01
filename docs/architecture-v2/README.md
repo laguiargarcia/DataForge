@@ -85,7 +85,7 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `people-and-visibility.md` | Who logs in, how, and what does each person see in the data? | df-8x0m.23.6 | (where the owner's mark lives inside finances is open, df-8x0m.23.6.8) |
 | `server-modules.md` | What is a module of the server, what is common to all, and are list and calendar built, adapted or embedded? | df-8x0m.23.7 | |
 | `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
-| `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, where does the backup go off this disk, and who is told when the pipeline fails? | df-8x0m.23.9 | |
+| `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, and who is told when the pipeline fails? (The backup off this disk is put off: df-8x0m.19.) | df-8x0m.23.9 | |
 | `raw-and-sources.md` | How does raw only grow, what is a source, and how does a second one come in? | df-8x0m.23.10 | |
 | `migration-order.md` | Which steps lead from today's code to v2, with prod working after each one? | df-8x0m.23.11 | df-8x0m.23.2, .3, .4, .5, .9 |
 
@@ -97,8 +97,8 @@ after df-8x0m.23.11).
 ## First test on a phone (df-8x0m.23.13.7, 2026-11-24)
 
 The skeleton's screen was opened on Lucas's iPhone, over the private network, against prod: he listed
-a month, corrected a category and applied, and all three worked. What it took, for the two contracts
-not written yet (`operations.md`, df-8x0m.23.9; `mobile-client.md`, df-8x0m.23.8):
+a month, corrected a category and applied, and all three worked. What it took, for `operations.md`
+(written since, df-8x0m.23.9) and for `mobile-client.md` (not written yet, df-8x0m.23.8):
 
 - **Where it ran.** On Windows, from prod's own install (`.venv-prod`, `python -m uvicorn
   ninho.servidor.app:app --host 127.0.0.1 --port 8100`, `NINHO_WORKSPACE` = the prod workspace). Lucas
@@ -112,7 +112,8 @@ not written yet (`operations.md`, df-8x0m.23.9; `mobile-client.md`, df-8x0m.23.8
   (`ninho/telas/dist`) had to become package data (df-8x0m.23.13.11).
 - **What operations still has to answer.** The server was started by hand and does not survive a
   reboot; while it runs from `.venv-prod`, a deploy stops at "prod is busy"; one shared password
-  stands in for login (df-8x0m.23.6).
+  stands in for login (df-8x0m.23.6). Answered since: `operations.md` (df-8x0m.23.66, df-8x0m.23.67)
+  and `people-and-visibility.md`.
 - **What the client still has to answer.** The screen is a small part of today's Finanças app; the
   gap is listed in df-8x0m.23.19. Only Chromium at iPhone size runs in the browser test (df-dffr).
 
@@ -128,7 +129,7 @@ way as the first phone test. What it added, for `operations.md` (df-8x0m.23.9):
 - **A deploy has to stop the ninho server first.** It runs from `.venv-prod`, so `update-prod`
   refuses with "prod is busy"; `dataforge stop` does not know it. It was stopped by process id and
   started again by hand after the deploy, with a new password (the environment of the old process is
-  lost with it).
+  lost with it). The deploy is to do this by itself: `operations.md` (df-8x0m.23.67).
 - **Checked on the Windows server after the deploy:** the page, `/api/lista/itens` and the finance
   routes answer 200 with the password and 401 without; `/docs` and `/openapi.json` are gone; one
   item added and deleted.

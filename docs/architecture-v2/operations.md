@@ -22,13 +22,13 @@ stays on the same disk; and when the daily job fails nobody is told (the two `me
 
 | Thing | Agreed |
 | --- | --- |
-| **The server stays on** | One task of the Windows Task Scheduler, registered by the deploy, starts the ninho server when the machine starts (not "when the user logs on": df-18s6) and starts it again when it dies. No new service manager: the scheduler already fires the jobs. |
+| **The server stays on** | One task of the Windows Task Scheduler starts the ninho server when the machine starts (not "when the user logs on": df-18s6) and starts it again when it dies. The deploy installs the start script and the command that registers the task; Lucas runs that command once at a real Windows console when it needs his credentials. No new service manager: the scheduler already fires the jobs. |
 | **Its configuration** | One file in the prod folder that no deploy writes (beside `ninho-dados/`), with the three values the server reads: `NINHO_WORKSPACE`, `NINHO_BANCO`, `NINHO_DATAFORGE`. The task runs a start script that the deploy installs and that reads this file. No value of it is in the repository. |
 | **A deploy with the server up** | The deploy does it all by itself: refuses inside the closed windows (05:30 to 06:30, Sunday near 10:00) and while a job runs; stops the server through its task; installs; starts it; then runs the smoke test. A failed smoke test rolls back to the release before and starts that one. The server is down for about a minute. |
 | **The smoke test** | From Windows, with nobody's password: `/` answers 200, `/api/eu` and one route of each module answer 401. It is the check a session does by hand today. |
 | **Dev and prod** | The same code; only the configuration differs. Dev is a worktree with the synthetic data of `finance_demo` and a throwaway app database; prod is the Windows folder with the real ones. No third environment: a new screen is tried on prod (Lucas, 2026-11-24). |
 | **Backup** | Stays as it is: the weekly zip (raw, the app database, the edits, the statements) on the same disk. A copy off this disk waits until v2 is stable (df-8x0m.19). |
-| **Notice of a failure** | The pipeline writes what went wrong (a failed run, a data warning) to a file channel (df-hsey); the ninho finance screen shows it at the top until the next good run. Nothing is sent outside the house network. |
+| **Notice of a failure** | The pipeline writes what went wrong to a file channel inside the workspace: a data warning (df-hsey) and a failed run (df-ahua.3.2). The ninho finance screen shows what is pending at the top (df-8x0m.23.68). The pipeline is the only writer, so it is also the one that clears a notice, on the next good run. Nothing is sent outside the house network. |
 
 ## Owners
 
@@ -67,5 +67,6 @@ Lucas, 2026-12-01:
 - **No backup off the disk for now**: "backup so quando tudo tiver estavel e funcionando". The
   weekly zip on the same disk stays; the copy elsewhere is asked again when v2 is stable
   (df-8x0m.19).
-- **A notice inside the app is enough** ("ok"): the pipeline writes it (df-hsey), the finance
-  screen shows it (df-8x0m.23.68); no message leaves the house.
+- **A notice inside the app is enough** ("ok"): the pipeline writes it (df-hsey for a data
+  warning, df-ahua.3.2 for a failed run), the finance screen shows it (df-8x0m.23.68); no message
+  leaves the house.
