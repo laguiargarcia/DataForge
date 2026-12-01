@@ -12,8 +12,9 @@ The tasks that build the curated layer (Delta) of `finance_daily` and `finance_d
 facts and the checks. Paths below are under `workspaces/GetFinance/`; the task order and every data
 dependency are commented in `jobs/finance_daily/job.yaml::tasks`.
 
-Each task names its script (under `scripts/cleansed2curated/`) in the job's `tasks`; what each
-curated table holds and which script writes it: `docs/architecture.md` of the workspace, "curated".
+Each task names its script (under `scripts/cleansed2curated/`) in the job's `tasks`, which is
+where to look up the script that writes a table; what each curated table holds:
+`docs/architecture.md` of the workspace, "curated".
 
 ## What it does, and what not
 
@@ -29,7 +30,7 @@ curated table holds and which script writes it: `docs/architecture.md` of the wo
 ## Rules and invariants
 
 - **Curated is rebuilt every run** (`scripts/functions/functions.py::write_delta_overwrite`),
-  so it needs no reprocess (header of `scripts/reprocess.py`). The one exception accumulates:
+  so it needs no reprocess (the comment over `scripts/reprocess.py::ROUTING`). The one exception accumulates:
   `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py`)
   and is never dropped (the code comment says a past position has no source, but the raw
   daily `investments` partitions hold it, `landing/landing2raw.py::all_investments`). No code rebuilds

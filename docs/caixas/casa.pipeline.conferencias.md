@@ -56,7 +56,7 @@ module's docstring states its rule in full; read it before changing one.
   fit: memory `getfinance-extrato-e-veredito-como-funciona`.
 - Transaction times come from raw (`conferencia_saldo.py::instantes`): cleansed keeps only the day, and
   without the hour a late transaction falls on the wrong side of a same-day sync
-  (its docstring).
+  (the module's docstring).
 - A change to a rule changes tables the Finanças screens read (`conferencia_saldo`,
   `lancamentos_suspeitos`): check them served by prod (CLAUDE.md, df-p0pu).
 

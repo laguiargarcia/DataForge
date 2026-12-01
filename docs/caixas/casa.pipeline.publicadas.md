@@ -24,8 +24,9 @@ detail.
 
 ## Rules and invariants
 
-[published-tables.md](../architecture-v2/published-tables.md), "Owners" and "Check": who writes and
-owns the list and the schema, and how a schema change travels.
+[published-tables.md](../architecture-v2/published-tables.md): "What crosses" (a table outside the
+list is internal and may change freely), "Owners" and "Check" (who writes and owns the list and the
+schema, and how a schema change travels).
 
 ## Today
 

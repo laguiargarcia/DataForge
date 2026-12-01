@@ -17,8 +17,8 @@ cannot be rebuilt.
   file exists, ninho's `ninho.db` (df-8x0m.23.20.11).
 - Leaves out cleansed (rebuilt from raw) and curated (the header comment of
   `scripts/backup/backup_dados.py`). The one curated table that accumulates and no job rebuilds is
-  in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (zip it or
-  rebuild it from raw is df-nuyz).
+  in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (df-0xtw; zip it
+  or rebuild it from raw is df-nuyz).
 - Does not restore and does not copy off this disk: the zips stay on the same disk
   ([Zips do backup](casa.backup.md); target to be decided in df-8x0m.23.9).
 
