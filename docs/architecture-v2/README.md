@@ -48,8 +48,8 @@ package with the business rules and the routes of its screens. In the target all
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
   on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
   and calendar live in the same app as finances (open-source code or embedding was acceptable;
-  `server-modules.md` chose to build them inside ninho, and the calendar starts without Google); the second person sees what is shared plus what is their
-  own, and the exact rule inside finances still waits for Lucas (df-8x0m.23.6,
+  `server-modules.md` chose to build them inside ninho, and the calendar starts without Google); list and calendar are shared by both, and inside finances each person
+  sees only their own (Lucas, 2026-12-01; where the owner's mark lives is open, df-8x0m.23.6.8,
   `people-and-visibility.md`).
 
 ## How to read them
@@ -82,7 +82,7 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `engine-scope.md` | What leaves DataForge, where does each part go, and what do the admin screen and API become? | df-8x0m.23.3 | |
 | `published-tables.md` | Which tables does the pipeline publish to the server, where is their schema declared, and who checks it? | df-8x0m.23.4 | (the visibility rule enters later, df-8x0m.23.6) |
 | `edits.md` | What is the app database, how does the pipeline read the finance edits, and where do the business rules live? | df-8x0m.23.5 | |
-| `people-and-visibility.md` | Who logs in, how, and what does "what is shared plus what is hers" mean in the data? | df-8x0m.23.6 | (the rule inside finances still waits for Lucas) |
+| `people-and-visibility.md` | Who logs in, how, and what does each person see in the data? | df-8x0m.23.6 | (where the owner's mark lives inside finances is open, df-8x0m.23.6.8) |
 | `server-modules.md` | What is a module of the server, what is common to all, and are list and calendar built, adapted or embedded? | df-8x0m.23.7 | |
 | `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
 | `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, where does the backup go off this disk, and who is told when the pipeline fails? | df-8x0m.23.9 | |

@@ -33,6 +33,11 @@ only a label. This contract replaces it with people.
   the hash, never the modules of someone else.
 - **Marking data as someone's.** A module that separates data by person stores the person's id, or
   nothing for "shared by both" (first user: the wishlist's three parts, df-8x0m.23.22).
+- **Inside finances there is no "shared".** Each person sees only their own bank accounts and what
+  comes from them. Where the owner's mark lives (the bank connection, the account, the
+  transaction; a column of the published tables or a table of the app database) is not decided
+  (df-8x0m.23.6.8). The rule is of the routes and the screen: whoever administers the machine can
+  still read the files, and Lucas accepts that.
 - **Data a person may not see** (first one: the wishlist's surprise gift, df-8x0m.23.23). The
   server hides it, never only the screen; see the next section.
 
@@ -139,5 +144,13 @@ Lucas, 2026-11-24:
   on Lucas's user only.
 - The wishlist waits for people; the surprise gift (df-8x0m.23.23) comes after both.
 
-Still open, waiting for Lucas: the finance rule "what is shared plus what is hers" (which accounts,
-which transactions she sees). Until then the split is by module, not inside finances.
+Lucas, 2026-12-01, the rule inside finances, for now:
+
+- No "shared" in finances any more ("nao tem comum mais"): each person sees only their own bank,
+  and she sees only hers. This replaces "what is shared plus what is hers".
+- She may fire "apply".
+- He is the admin and has access to the data, so in practice he can see hers: not a problem.
+
+Still open (df-8x0m.23.6.8): where the owner's mark lives (he is not sure yet), and whether the
+category dictionary and the rules are one for both or one per person. Until it is built the split
+stays by module: only Lucas's accounts enter the pipeline and only his user has finances.

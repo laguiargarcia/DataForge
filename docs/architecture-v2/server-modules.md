@@ -70,8 +70,8 @@ Lucas, 2026-11-24:
 - **Built by us, inside ninho.** List and calendar are our own modules (tables, routes, screen, same
   login), not KitchenOwl or Grocy beside it: that is the only way they are really "in the same app".
 - **List first, calendar after**, in the same mould.
-- **List and calendar are fully shared.** No private item or event. The rule "what is shared plus
-  what is hers" (df-8x0m.23.6) is a finance question only and no longer blocks this contract.
+- **List and calendar are fully shared.** No private item or event. Who sees what is a finance
+  question only (there, each person sees only their own: `people-and-visibility.md`).
 - **The list starts thin:** add an item, mark it bought, delete it, clear the bought ones.
 - **The calendar starts inside the app only**, without Google (2026-11-23).
 - Each person logs in with their own password (`people-and-visibility.md`); the server knows who
