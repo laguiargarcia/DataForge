@@ -264,13 +264,23 @@ def _refused_reason(held_by: dict | None) -> str:
     return f"Workspace busy: run {held_by['run_id']} ({held_by['job']}) holds it."
 
 
+def _reason(run: JobRunORM, held_by: dict | None) -> str | None:
+    """What a person reads about the run: who holds the workspace for a refused one, nothing while
+    it waits in the queue (the state already says so), else the reason recorded on the row."""
+    if run.status == REFUSED:
+        return _refused_reason(held_by)
+    if run.reason == WAITING:
+        return None
+    return run.reason
+
+
 def _answer(run: JobRunORM) -> dict:
     """The fixed-field object of one run row; a refused run's also has `held_by` (null when no live
     run is known to hold the workspace)."""
     refused = run.status == REFUSED
     held_by = _held_by(run) if refused else None
     failed_task, output = _failure(run.workspace, run.id) if run.status == "failed" else (None, None)
-    reason = _refused_reason(held_by) if refused else (None if run.reason == WAITING else run.reason)
+    reason = _reason(run, held_by)
     answer = {
         "run_id": run.id,
         "workspace": run.workspace,
