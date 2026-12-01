@@ -32,8 +32,8 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts:237-341` (create, link,
-move, fulfil, delete), `:345-435` (the gift, seen by two people) and `:446-544` (refused title, long
+`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts:287-391` (create, link,
+move, fulfil, delete), `:395-485` (the gift, seen by two people) and `:496-594` (refused title, long
 text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerResumo, type CategoriaDoResumo, type Resumo as DoMes } from './api'
 import { mensagem } from './aplicar'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
@@ -57,18 +57,21 @@ export function Resumo({ mes }: Readonly<{ mes: string }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [aberta, setAberta] = useState<string | null>(null)
 
-  const carregar = useCallback((cancelado: () => boolean) => {
+  // Cada leitura (a primeira, a de outro mês, a de "Tentar de novo") tem o seu número: só a última
+  // vale, e sair da tela invalida a que estiver no ar.
+  const leitura = useRef(0)
+  const carregar = useCallback(() => {
+    const minha = ++leitura.current
     setCarga({ fase: 'carregando' })
     setAberta(null)
     lerResumo(mes).then(
-      valor => { if (!cancelado()) setCarga({ fase: 'ok', valor }) },
-      e => { if (!cancelado()) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
+      valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
+      e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
   }, [mes])
   useEffect(() => {
-    let fim = false
-    carregar(() => fim)
-    return () => { fim = true }
+    carregar()
+    return () => { leitura.current++ }
   }, [carregar])
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
@@ -76,7 +79,7 @@ export function Resumo({ mes }: Readonly<{ mes: string }>) {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
         <p className="m-0">Não foi possível carregar o resumo: {carga.mensagem}</p>
-        <button type="button" className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold" onClick={() => carregar(() => false)}>
+        <button type="button" className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold" onClick={carregar}>
           Tentar de novo
         </button>
       </div>

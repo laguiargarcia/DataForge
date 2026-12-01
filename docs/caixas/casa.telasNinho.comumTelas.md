@@ -38,7 +38,7 @@ status: pronto
 ## How to run and test
 
 `npm test` in `ninho/telas` runs `src/pedido.test.ts`; `useDados` is covered through the browser
-tests `e2e/tela.spec.ts:546-657` (offline, failed re-read, stale read); the `Logo` by `e2e/tela.spec.ts:707-718`. Commands:
+tests `e2e/tela.spec.ts:596-707` (offline, failed re-read, stale read); the `Logo` by `e2e/tela.spec.ts:757-768`. Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

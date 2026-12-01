@@ -77,6 +77,57 @@ test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai �
   await expect(page).toHaveURL(/\?mes=2026-05$/)
 })
 
+const RESUMO_VAZIO = { mes: MES, entrou: null, saiu: null, sobrou: null, fatura: null, na_conta: null, investido: null, categorias: [] }
+const resumoDe = (mes: string, categoria: string, parcela: number | null) => ({
+  ...RESUMO_VAZIO, mes, entrou: 100, saiu: 50, sobrou: 50, fatura: 10, na_conta: 20, investido: 30,
+  categorias: [{ grupo: 'Fixo', categoria, valor: 50, parcela, largura: 0, transacoes: [] }],
+})
+
+test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async ({ page }) => {
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: RESUMO_VAZIO }))
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
+})
+
+test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await page.getByRole('button', { name: /Mercado/ }).click()
+  await expect(page.getByRole('region', { name: 'Detalhe de Mercado' })).toBeVisible()
+  await expect(page.getByText('do que saiu')).toHaveCount(0)
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', 0.5) }))
+  await page.reload()
+  await page.getByRole('button', { name: /Mercado/ }).click()
+  await expect(page.getByText('50% do que saiu')).toBeVisible()
+})
+
+test('o Resumo que falha oferece Tentar de novo, e uma resposta velha não troca o mês na tela', async ({ page }) => {
+  let falhar = true
+  const velha: { soltar: () => void } = { soltar: () => {} }
+  await page.route('**/api/financas/resumo?*', async r => {
+    const mesPedido = new URL(r.request().url()).searchParams.get('mes')!
+    if (mesPedido === MES && falhar) return r.fulfill({ status: 500, json: { detail: 'quebrou' } })
+    if (mesPedido === MES) {
+      // A releitura do mês antigo só responde depois da troca de mês.
+      await new Promise<void>(ok => { velha.soltar = ok })
+      return r.fulfill({ json: resumoDe(MES, 'DoMesVelho', 0.5) })
+    }
+    return r.fulfill({ json: resumoDe(mesPedido, 'DoMesNovo', 0.5) })
+  })
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByText('Não foi possível carregar o resumo')).toBeVisible()
+  falhar = false
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(page.getByRole('button', { name: /DoMesNovo/ })).toBeVisible()
+  velha.soltar()
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('button', { name: /DoMesNovo/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /DoMesVelho/ })).toHaveCount(0)
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
+})
+
 test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
   await expect(linhas(page).first()).toBeVisible()
