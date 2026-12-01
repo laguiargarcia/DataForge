@@ -249,28 +249,41 @@ def run_state(run_id: str) -> dict | None:
             # A run whose process died says pending or running forever: end it before answering.
             reconcile_or_log(run.workspace)
             session.refresh(run)
-        state = "waiting" if run.status == "pending" and run.reason == WAITING else run.status
-        failed_task, output = _failure(run.workspace, run_id) if run.status == "failed" else (None, None)
-        reason = None if run.reason == WAITING else run.reason
-        held_by = None
-        if run.status == REFUSED:
-            holder_id, _, holder_job = (run.reason or "")[len(REFUSED_PREFIX):].partition(":")
-            held_by = {"run_id": holder_id, "job": holder_job} if holder_id else None
-            reason = (f"Workspace busy: run {holder_id} ({holder_job}) holds it." if held_by
-                      else "Workspace busy: another run holds it.")
-        answer = {
-            "run_id": run.id,
-            "workspace": run.workspace,
-            "job": run.job,
-            "state": state,
-            "started_at": run.started_at.isoformat() if run.started_at else None,
-            "finished_at": run.finished_at.isoformat() if run.finished_at else None,
-            "failed_task": failed_task,
-            "reason": reason or output,
-        }
-        if run.status == REFUSED:
-            answer["held_by"] = held_by  # {"run_id", "job"} of the run to follow, or null if it ended meanwhile
-        return answer
+        return _answer(run)
+
+
+def _held_by(run: JobRunORM) -> dict | None:
+    """The {"run_id", "job"} a refused run names as holding the workspace, or None when unknown."""
+    holder_id, _, holder_job = (run.reason or "")[len(REFUSED_PREFIX):].partition(":")
+    return {"run_id": holder_id, "job": holder_job} if holder_id else None
+
+
+def _refused_reason(held_by: dict | None) -> str:
+    if held_by is None:
+        return "Workspace busy: another run holds it."
+    return f"Workspace busy: run {held_by['run_id']} ({held_by['job']}) holds it."
+
+
+def _answer(run: JobRunORM) -> dict:
+    """The fixed-field object of one run row; a refused run's also has `held_by` (null when no live
+    run is known to hold the workspace)."""
+    refused = run.status == REFUSED
+    held_by = _held_by(run) if refused else None
+    failed_task, output = _failure(run.workspace, run.id) if run.status == "failed" else (None, None)
+    reason = _refused_reason(held_by) if refused else (None if run.reason == WAITING else run.reason)
+    answer = {
+        "run_id": run.id,
+        "workspace": run.workspace,
+        "job": run.job,
+        "state": "waiting" if run.status == "pending" and run.reason == WAITING else run.status,
+        "started_at": run.started_at.isoformat() if run.started_at else None,
+        "finished_at": run.finished_at.isoformat() if run.finished_at else None,
+        "failed_task": failed_task,
+        "reason": reason or output,
+    }
+    if refused:
+        answer["held_by"] = held_by
+    return answer
 
 
 def wait_for_end(run_id: str, timeout: float | None = None, poll_seconds: float = 0.5) -> dict | None:
