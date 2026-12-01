@@ -155,9 +155,14 @@ def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
 
 @app.post("/api/financas/aplicar", status_code=status.HTTP_202_ACCEPTED, dependencies=_FINANCAS)
 def pedir_aplicar(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
-    """Ask the engine to redo the categories and the numbers; answers the run to follow."""
+    """Ask the engine to redo the categories and the numbers; answers the run to follow, which is
+    the apply already running when there is one. 409 while another job holds the workspace."""
     try:
         return aplicar.pedir(workspace)
+    except aplicar.Ocupado as ocupado:
+        qual = f"o job {ocupado.job}" if ocupado.job else "outra execução"
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"{qual} está rodando; tente de novo quando acabar") from ocupado
     except aplicar.SemMotor as erro:
         raise _sem_motor(erro) from erro
 

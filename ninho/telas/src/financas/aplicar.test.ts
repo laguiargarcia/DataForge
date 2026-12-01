@@ -79,6 +79,33 @@ describe('Aplicador.iniciar', () => {
     expect(motor.pedirAplicar).toHaveBeenCalledTimes(2)
   })
 
+  // A resposta do pedido se perdeu (rede caiu) e a execução começou: ao tentar de novo, o servidor
+  // devolve a que já roda e a tela segue essa.
+  it('resposta perdida, tentar de novo: segue a execução que o servidor diz que já roda', async () => {
+    const motor = {
+      pedirAplicar: vi.fn().mockRejectedValueOnce(new TypeError('Load failed')).mockResolvedValue(exec('running')),
+      andamento: vi.fn(async (_id: string, _esperar: number) => exec('success', FIM)),
+    }
+    const { aplicador, guarda, vistos } = montar(motor)
+    const guardou = vi.spyOn(guarda, 'guardar')
+    expect((await aplicador.iniciar())?.tipo).toBe('naoComecou')
+    expect(guarda.id).toBeNull()
+    expect(await aplicador.iniciar()).toEqual({ tipo: 'acabou', execucao: exec('success', FIM) })
+    expect(guardou).toHaveBeenCalledWith('r1')
+    expect(motor.andamento.mock.calls).toEqual([['r1', ESPERA]])
+    expect(vistos).toEqual(['running', 'success'])
+  })
+
+  it('o workspace ocupado por outro job (409) diz o que o servidor disse e deixa tentar de novo', async () => {
+    const ocupado = new ErroPedido('o job finance_daily está rodando; tente de novo quando acabar', 409)
+    const motor = { pedirAplicar: vi.fn().mockRejectedValueOnce(ocupado).mockResolvedValue(exec('success', FIM)), andamento: vi.fn() }
+    const { aplicador, guarda } = montar(motor)
+    const fim = await aplicador.iniciar()
+    expect(textoFim(fim!)).toBe('O aplicar não começou: o job finance_daily está rodando; tente de novo quando acabar')
+    expect(guarda.id).toBeNull()
+    expect((await aplicador.iniciar())?.tipo).toBe('acabou')
+  })
+
   // Caso 1: toque duplo em "Aplicar" ou em "Tentar de novo".
   it('um segundo toque antes de o pedido responder não pede outra execução', async () => {
     const pedido = adiado<Execucao>()

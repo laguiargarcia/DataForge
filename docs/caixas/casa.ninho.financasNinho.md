@@ -23,7 +23,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
 - Writes and undoes a correction; a transaction that was never published is refused
   (`edicoes.py::corrigir`, `::desfazer`).
-- Asks for the job `reclassificar` with `dataforge run --detach` and follows it with
+- Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
 - Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
 - Edits categories, rules or explanations: not yet; the PC app [Finanças](casa.financas.md) does
@@ -38,6 +38,12 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   pipeline reads, so the two can never name different files (`ninho/banco.py::caminho`).
 - Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
   read on a thread that then ends crashes the process later (df-5lk8).
+- An apply never queues and never becomes two (df-8x0m.23.57): when the engine refuses the request
+  because an apply already holds the workspace, `POST /api/financas/aplicar` answers 202 with that
+  run's id (`run_id`, `job`, `state: running`), so a lost answer or a second tab follows the same
+  run; when another job holds it (the daily one), or the engine cannot say which run, it answers
+  409 with a text the screen shows (`ninho/financas/aplicar.py::pedir`, `::Ocupado`,
+  `ninho/servidor/app.py::pedir_aplicar`).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
   not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/servidor/app.py::_sem_motor`).
 - A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/servidor/app.py::transacoes`, `::resumo`).
@@ -54,6 +60,12 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 
 ## Known traps
 
+- A second apply follows the run already going, so an edit made after that run read the edits is
+  not in it: the run ends "applied" and the pending notice comes back, to apply again
+  (`ninho/financas/aplicar.py::pedir`).
+- When the run that held the workspace ends before the engine can name it (`held_by` null), the
+  apply answers 409 "outra execução está rodando" though nothing runs any more; trying again
+  starts an apply (df-8x0m.23.57).
 - The rules are loaded from `<workspace>/scripts/report` by `sys.path` and kept per process
   (`ninho/financas/regras.py::edicao`): a change there needs a server restart. Provisional until the
   workspace moves to `ninho/financas` (df-8x0m.23.14).
@@ -76,7 +88,7 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
-| Here → DataForge CLI: `run --detach`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
+| Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `edicao_aplicada` | `docs/architecture-v2/published-tables.md` |
 | Here → `edicao.db`: reads and writes corrections | `docs/architecture-v2/edits.md` |
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
