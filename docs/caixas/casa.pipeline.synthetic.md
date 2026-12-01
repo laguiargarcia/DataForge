@@ -22,12 +22,12 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
   the anchor day (`:44-45`).
 - It does not change the transforms: a field they need is added here (`:7-9`).
 - Holding ids must match `config/investments.synthetic.yaml` so they reach `dim_investment`
-  (`:9-10`, `:207`).
+  (`generate_synthetic_data.py:9-10`, `:207`).
 
 ## Rules and invariants
 
 - **Writes only into an empty raw or one it wrote**: otherwise it exits 1 before a byte
-  (`:35-40`). It then leaves a `SYNTHETIC` marker file (`:41-42`), which makes
+  (`generate_synthetic_data.py:35-40`). It then leaves a `SYNTHETIC` marker file (`:41-42`), which makes
   [landing](casa.pipeline.landing.md) refuse that raw (`scripts/landing/landing2raw.py:12-20`).
 - One attempt: the refusal is deterministic (`jobs/finance_demo/job.yaml:22-31`). Every writing
   task of the demo waits for `fetch`, so on a checkout with real data the job writes nothing and

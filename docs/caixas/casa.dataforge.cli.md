@@ -20,12 +20,12 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
   object; `run-state [--wait]` answers the state (`:840-881`). `scheduled-run`, which the OS
   scheduler calls, starts every job of a trigger in its own thread (jobs of one workspace still run
   one at a time: `run_job` takes the workspace's run lock, `dataforge/engine.py:168`), tells the server by
-  `POST /api/triggers/notify` and exits 1 if any failed (`:929-994`).
+  `POST /api/triggers/notify` and exits 1 if any failed (`cli.py:929-994`).
 - **Processes.** `serve` (uvicorn, `:695-753`), `background` (server and tray, `:756-763`), `gui`,
   `app` and `app --atalho` (`:637-692`), `stop` (`:766-810`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
   launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
-  only, through `powershell.exe` (`:997-1083`): from WSL it works (the task runs `wsl.exe` with the
+  only, through `powershell.exe` (`:997-1035`): from WSL it works (the task runs `wsl.exe` with the
   interactive logon, `:436-445`); on plain Linux it fails with a traceback (df-ilh5), and a trigger's cron is UTC while
   a `schedule:` is taken as local time ([agendador](agendador.md)). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
@@ -64,7 +64,7 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 - df-q8j9 (open): the Windows task's time limit. The logon mode is settled: a task is registered S4U, so it runs whether or not the user is logged on, except
   from WSL or after a declined UAC prompt: those fall back to "only when logged on" and say so
   (`dataforge/cli.py:436-470`; df-18s6, closed).
-- `jobs run` is a leftover only `bin/` calls (df-o0cc).
+- Only `bin/` calls `jobs run` in this repo (df-o0cc).
 
 ## Who it talks to
 

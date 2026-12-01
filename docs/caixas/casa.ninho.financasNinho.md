@@ -63,6 +63,10 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 - Sonar S6350 flags the `subprocess.run` of `_chamar` (`aplicar.py:45`) as command injection;
   `workspace.name` comes from `NINHO_WORKSPACE`, not the request, so it is marked a false positive
   (PR #199).
+- ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
+  `GET /api/financas/edicoes`: `ninho/banco.py:26-33` calls the workspace's `edicao.abrir`
+  (`workspaces/GetFinance/scripts/report/edicao.py:70-75`; `ninho/financas/edicoes.py:25-26`). The
+  opposite of `ninho.db`, whose folder the server never creates ([ninho.db](casa.bancoNinho.md)).
 - `ninho/banco.py` opens the finance edits file, not the app database; that is
   `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).
 
@@ -81,6 +85,6 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 
 Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: does what the PC app does
 (df-8x0m.23.19) and becomes the only writer of the edits; reads published tables through domain
-routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed
-(df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
+routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed from
+its own package, not the workspace's (df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
 person sees (df-8x0m.23.6).

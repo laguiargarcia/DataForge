@@ -40,8 +40,8 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
 
 ## How to run and test
 
-`pytest workspaces/GetFinance/tests/test_edicao.py test_classificacao.py
-test_classificacao_propriedades.py test_backend_edicao.py`; ninho's side: `tests/ninho/test_edicoes.py`.
+`pytest workspaces/GetFinance/tests/test_edicao.py workspaces/GetFinance/tests/test_classificacao.py
+workspaces/GetFinance/tests/test_classificacao_propriedades.py workspaces/GetFinance/tests/test_backend_edicao.py`; ninho's side: `tests/ninho/test_edicoes.py`.
 
 ## Known traps
 

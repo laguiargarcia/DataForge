@@ -20,8 +20,7 @@ column or rule applies to the whole history.
   with the job's argv (`:60-76`; `run_transform_subprocess`, `scripts/functions/functions.py:986-993`).
 - It never rebuilds curated, which is rebuilt every run anyway (`reprocess.py:24`). The exception,
   `fact_investment_position`, accumulates and no code rebuilds it; the raw daily `investments`
-  partitions hold it (df-0xtw)
-  ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
+  partitions hold it (df-0xtw; [cleansed2curated](casa.pipeline.cleansed2curated.md)).
 
 ## Rules and invariants
 
