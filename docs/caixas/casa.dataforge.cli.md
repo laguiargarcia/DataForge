@@ -24,7 +24,8 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
   `app` and `app --atalho` (`:637-692`), `stop` (`:766-810`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
   launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
-  only, through `powershell.exe` (`:997-1083`): elsewhere it fails, and a trigger's cron is UTC while
+  only, through `powershell.exe` (`:997-1083`): from WSL it works (the task runs `wsl.exe` with the
+  interactive logon, `:436-445`); on plain Linux it fails with a traceback (df-ilh5), and a trigger's cron is UTC while
   a `schedule:` is taken as local time ([agendador](agendador.md)). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
   [Agendamento](casa.dataforge.agendamento.md).

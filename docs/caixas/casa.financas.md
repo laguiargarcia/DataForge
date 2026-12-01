@@ -19,8 +19,8 @@ The Finanças app's own process: a FastAPI app that DataForge starts on demand a
 - Takes the bank statement PDF, checks it with the pipeline's reader and stores it in `data/extratos`
   (`backend/main.py:382-399`).
 - Asks DataForge's API for the jobs `reclassificar` and `extrato` (`backend/main.py:40-41`, `:249-263`).
-- It does not run the pipeline and does not write the lake: the curated is only read
-  (`backend/main.py:95-101`).
+- It does not run the pipeline and does not write the lake: the curated and cleansed
+  `accounts` are only read (`backend/main.py:95-101`, `:384`).
 
 ## Rules and invariants
 

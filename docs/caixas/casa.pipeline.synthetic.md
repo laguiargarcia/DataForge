@@ -41,7 +41,7 @@ dataforge run GetFinance finance_demo        # whole pipeline on synthetic data,
 ```
 
 Tests: `tests/test_finance_demo.py` (the demo run, and its tasks equal to `finance_daily`'s but
-for `fetch`, the seed and the holdings map; `jobs/finance_demo/job.yaml:4-6`).
+for `fetch`, the seed and the holdings map, and `calendar` waits for `fetch`; `jobs/finance_demo/job.yaml:4-6`).
 
 ## Known traps
 

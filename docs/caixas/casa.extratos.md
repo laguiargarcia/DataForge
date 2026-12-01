@@ -29,8 +29,9 @@ and a PDF cannot be rebuilt (`connections/connections.yaml:21`, "No rebuild"; df
   422 (`main.py:296`, `main.py:386`). A second PDF of the same account and period is refused
   with 409 (`main.py:336`).
 - Writes are serialised by one lock; the file is named by its period (`main.py:47`, `main.py:348`).
-- Partial uploads older than a limit are deleted on the next upload, so the backup does not zip
-  them (`main.py:328`).
+- Partial uploads older than an hour are deleted at the next upload (`main.py:44`, `main.py:328`,
+  `main.py:393`); until then the backup zips them, since it zips the whole folder. Only a killed
+  process leaves one: `_gravar_pdf` removes its temp in `finally`.
 - After saving, the app asks for the job `extrato`; if that fails the PDF stays and the answer is
   502 (`main.py:369`).
 
