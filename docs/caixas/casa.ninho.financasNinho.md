@@ -17,7 +17,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
-- Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (`ninho/financas/leitura.py::resumo`).
+- Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0) (`ninho/financas/leitura.py::resumo`).
 - Reads the corrections, the categories and the edits version, and compares it with the version the
   pipeline last applied (`edicao_aplicada`) to say whether an edit is pending
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).

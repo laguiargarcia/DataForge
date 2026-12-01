@@ -412,7 +412,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esper
   "categoria", "valor", "parcela", "largura", "transacoes": [{"id", "date", "nome", "valor", "conta"}]}]}`.
   Money is a number as in the transactions route; a figure the month has no row for is `null` (a month
   with no data is 200 with every figure `null` and `categorias: []`). `parcela` is the category's
-  fraction of `saiu` (`null` if nothing went out), `largura` its fraction of the biggest category;
+  fraction of `saiu` (`null` if nothing went out), `largura` its fraction of the biggest category (never below 0: a category with a negative `valor`, a refund larger than the spend, is 0);
   categories come biggest first. Reads `report_saude`, `report_saude_categoria`, `report_liquidity`,
   `report_investimentos`, `report_cartao` and `fact_transaction_classified`. Same 401, 403, 422 as
   the routes above; 503 names the first table that does not exist.

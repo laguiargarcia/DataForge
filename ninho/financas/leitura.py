@@ -83,7 +83,7 @@ def resumo(workspace: Path, mes: date) -> dict:
     categorias = [{
         "grupo": c["grupo"], "categoria": c["categoria"], "valor": c["valor"],
         "parcela": c["valor"] / total if total else None,
-        "largura": c["valor"] / maior if maior > 0 else 0,
+        "largura": max(c["valor"] / maior, 0) if maior > 0 else 0,
         "transacoes": [{"id": t["id"], "date": t["date"], "nome": t["etl_merchant_key"],
                         "valor": -t["amount_signed"], "conta": t["account_type"]}
                        for t in caixa if t["Tipo"] == c["grupo"] and t["categoria"] == c["categoria"]],

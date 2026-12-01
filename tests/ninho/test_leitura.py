@@ -148,16 +148,16 @@ def _workspace_falso(tmp_path):
     gravar("report_investimentos", {"anomes_key": [202603], "posicao": [None]})
     gravar("report_cartao", {"anomes_key": [202603], "proxima_fatura": [321.0]})
     gravar(leitura.TABELA, {
-        "id": ["a", "b", "c", "d", "e", "f", "g"],
+        "id": ["a", "b", "c", "d", "e", "f", "g", "h"],
         "date": [date(2026, 3, 5), date(2026, 3, 9), date(2026, 3, 9), date(2026, 3, 2), date(2026, 3, 3),
-                 date(2026, 3, 4), date(2026, 3, 6)],
-        "anomes_key": [202603] * 7,
-        "etl_merchant_key": ["feira", "mercadao", None, "onibus", "cinema", "loja", "mercadinho"],
-        "amount_signed": [-120.0, -50.0, -30.0, -100.0, -50.0, -50.0, -999.0],
-        "account_type": ["CREDIT", "BANK", "BANK", "BANK", "CREDIT", "BANK", "BANK"],
-        "cash_flag": [True, True, True, True, True, True, False],
-        "Tipo": ["Essencial"] * 4 + ["Não Essencial"] * 2 + ["Essencial"],
-        "categoria": ["Mercado", "Mercado", "Mercado", "Transporte", "Lazer", "Compras", "Mercado"]})
+                 date(2026, 3, 4), date(2026, 3, 6), date(2026, 2, 28)],
+        "anomes_key": [202603] * 7 + [202602],   # h: the month before, same category, left out
+        "etl_merchant_key": ["feira", "mercadao", None, "onibus", "cinema", "loja", "mercadinho", "padaria"],
+        "amount_signed": [-120.0, -50.0, -30.0, -100.0, -50.0, -50.0, -999.0, -77.0],
+        "account_type": ["CREDIT", "BANK", "BANK", "BANK", "CREDIT", "BANK", "BANK", "BANK"],
+        "cash_flag": [True, True, True, True, True, True, False, True],
+        "Tipo": ["Essencial"] * 4 + ["Não Essencial"] * 2 + ["Essencial"] * 2,
+        "categoria": ["Mercado", "Mercado", "Mercado", "Transporte", "Lazer", "Compras", "Mercado", "Mercado"]})
     return tmp_path
 
 
@@ -180,6 +180,26 @@ def test_resumo_do_mes_confere_com_a_conta_feita_a_mao(cliente, monkeypatch, tmp
         {"id": "c", "date": "2026-03-09", "nome": None, "valor": 30.0, "conta": "BANK"},
         {"id": "a", "date": "2026-03-05", "nome": "feira", "valor": 120.0, "conta": "CREDIT"}]
     assert [t["id"] for t in corpo["categorias"][3]["transacoes"]] == ["e"]
+
+
+def test_resumo_nao_traz_transacao_de_outro_mes(cliente, monkeypatch, tmp_path):
+    monkeypatch.setenv("NINHO_WORKSPACE", str(_workspace_falso(tmp_path)))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
+    todas = [t["id"] for c in corpo["categorias"] for t in c["transacoes"]]
+    assert "h" not in todas
+    assert all(t["valor"] != 77.0 for c in corpo["categorias"] for t in c["transacoes"])
+
+
+def test_resumo_largura_nunca_fica_negativa(cliente, monkeypatch, tmp_path):
+    workspace = _workspace_falso(tmp_path)
+    pl.DataFrame({"anomes_key": [202605], "entradas": [0.0], "saidas_total": [60.0], "sobra": [-60.0]}).write_delta(
+        str(workspace / "data" / "curated" / "report_saude"), mode="append")
+    pl.DataFrame({"anomes_key": [202605] * 2, "grupo": ["Essencial"] * 2, "categoria": ["Mercado", "Estorno"],
+                  "valor": [60.0, -20.0]}).write_delta(
+        str(workspace / "data" / "curated" / "report_saude_categoria"), mode="append")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-05"}, auth=AUTH).json()
+    assert [(c["categoria"], c["largura"]) for c in corpo["categorias"]] == [("Mercado", 1.0), ("Estorno", 0)]
 
 
 def test_resumo_de_mes_sem_dados_responde_vazio(cliente, monkeypatch, tmp_path):

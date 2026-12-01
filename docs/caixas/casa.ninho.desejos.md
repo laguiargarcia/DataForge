@@ -18,7 +18,7 @@ by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m
 - Never reads the people itself: the route hands it the caller's id and the people of the house
   (`desejos.py:5-9`, `rotas.py::_nomes`).
 - Does not check who calls: mounted behind the login and the module `desejos`
-  (`ninho/servidor/app.py:156`).
+  (`ninho/servidor/app.py:178`).
 
 ## Rules and invariants
 
