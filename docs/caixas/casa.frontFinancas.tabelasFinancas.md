@@ -30,8 +30,9 @@ status: pronto
 
 - The route cuts at `limit`, which defaults to 100 000 rows (`dataforge/api/routers/tables.py:17`,
   `:48`, `:80-82`). Since a truncated answer is an error here, a table past that size (the one that
-  grows is `fact_transaction_classified`) breaks the Resumo or Conferência screen instead of showing
-  part of it.
+  grows is `fact_transaction_classified`) breaks what the shell loads at start, the Resumo and
+  Transações screens (`src/App.tsx:26-36`), instead of showing part of it; the Conferência reads
+  other tables (`src/components/TelaConferencia.tsx:14-15`). df-wb1z.
 - The route lives in DataForge, not in the app; the [published-tables](../architecture-v2/published-tables.md)
   contract moves this reading to the server's domain routes.
 

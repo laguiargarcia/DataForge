@@ -41,7 +41,7 @@ uv sync                                              # the pinned tools (`qualit
 | Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |
 | CI job `quality` | full gate, plus `--base-ref origin/<base>` on PRs | fails if the PR raised the committed baseline; the `report` job comments every job's result on the PR (`scripts/ci_report.py`) |
-| CI job `sonar` | SonarQube Cloud (`sonar-project.properties`), with the `coverage.xml` from the `tests` job | a complement, not a replacement: coverage of new code, cognitive complexity, duplication, history. Not required yet; skipped when `SONAR_TOKEN` is absent (df-ahua.1). The workflow runs one at a time per ref (`concurrency`): main runs queue so Sonar gets their analyses in commit order, since it refuses an older commit's analysis after a newer one (df-huj7) |
+| CI job `sonar` | SonarQube Cloud (`sonar-project.properties`), with the `coverage.xml` from the `coverage` job | a complement, not a replacement: coverage of new code, cognitive complexity, duplication, history. Required on main (repo ruleset, df-ahua.1.6): a failed gate blocks the merge. Without `SONAR_TOKEN` (fork PRs) only the scan step is skipped (`.github/workflows/ci.yml`, job `sonar`). The workflow runs one at a time per ref (`concurrency`): main runs queue so Sonar gets their analyses in commit order, since it refuses an older commit's analysis after a newer one (df-huj7) |
 
 ## Stale docs (a warning, never a failure)
 
