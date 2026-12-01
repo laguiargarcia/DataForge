@@ -12,7 +12,7 @@ status: pronto
 ## What it does, and what not
 
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
-  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py:199-213`;
+  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py::tela`;
   `vite.config.ts:8` builds with `base: './'`).
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
@@ -22,13 +22,13 @@ status: pronto
   what is still open); its colours live as Tailwind tokens in `ninho/telas/src/index.css:13-30`.
 - It keeps no local copy of the data: the screens read the server and need the network (Lista and
   Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
-  run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts:87-105`,
-  `src/financas/Financas.tsx:36`).
+  run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`,
+  `src/financas/Financas.tsx::Financas`).
 
 ## Rules and invariants
 
 - The committed `dist/` must be the build of `src/`: CI job `telas-ninho` fails otherwise
-  (`.github/workflows/ci.yml:194-224`). Run `npm run build` and commit `dist/` with any `src/` change.
+  (`.github/workflows/ci.yml::jobs.telas-ninho`). Run `npm run build` and commit `dist/` with any `src/` change.
 - Tailwind scans only `src/`, never the committed `dist/` (`src/index.css:7-8`).
 - Brand blue is never text; text uses the derived dark tones (`ninho/identidade/README.md`, "Text
   needs a darker colour").
@@ -43,7 +43,7 @@ local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
 ## Known traps
 
 - The browser test runs Chromium with the iPhone size; WebKit needs system libraries this machine
-  lacks (`playwright.config.ts:5-7`).
+  lacks (`playwright.config.ts::navegador`).
 - A new front makes Sonar fail on new-code coverage: `bd memories sonar-front-novo-cobertura-e-e2e`.
 - What a screen reads is done only after the prod server served it (df-p0pu).
 
@@ -51,12 +51,12 @@ local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
 
 | Arrow | Contract |
 | --- | --- |
-| owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4:143-148`) | none |
-| telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4:120`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
+| owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | none |
+| telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4::telasNinhoHoje->ninhoHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
 | telas → modules (`/api/lista`, `/api/desejos`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
 Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
-reads and serves the build (`arquitetura/componentes-alvo.c4:686`) and the app reads and sends the
-queue of changes (`arquitetura/alvo.c4:133`); with a
+reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the
+queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`); with a
 [local copy and queue](casa.appCelular.copiaLocal.md) and an [agenda screen](casa.appCelular.agendaTelas.md);
 how it works offline is the open decision df-8x0m.23.8.

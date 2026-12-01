@@ -21,7 +21,7 @@ people, inside the app, no Google at first (a Google study is df-b4d2).
 
 The module contract, `docs/architecture-v2/server-modules.md`: one router under `/api/agenda/`,
 mounted by the server behind the login and a new module `agenda` (which has to join
-`MODULOS`, `ninho/servidor/pessoas.py:19`); its own tables; its screen under
+`MODULOS`, `ninho/servidor/pessoas.py::MODULOS`); its own tables; its screen under
 `ninho/telas/src/agenda/`, following `ninho/identidade/README.md` (df-mugj).
 
 ## How to run and test

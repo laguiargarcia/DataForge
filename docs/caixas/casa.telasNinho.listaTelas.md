@@ -10,12 +10,12 @@ status: pronto
 
 ## What it does, and what not
 
-- The screen titled "Compras" (module id `lista`, `src/App.tsx:23`): a field with "Adicionar", the
+- The screen titled "Compras" (module id `lista`, `src/App.tsx::MODULOS`): a field with "Adicionar", the
   items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
-  "Limpar comprados" asks once on screen (`src/lista/Lista.tsx:20-40`, `:60-80`, `:109-133`).
+  "Limpar comprados" asks once on screen (`src/lista/Lista.tsx::Linha`, `::Lista`).
 - The field clears at once and keeps the focus for the next item; a refusal puts the text back
-  (`src/lista/Lista.tsx:48-60`).
-- `src/lista/api.ts:19-33` is the client of `/api/lista`; `separar` splits to-buy and bought in the
+  (`src/lista/Lista.tsx::Lista`).
+- `src/lista/api.ts`, `::lerItens` to `::limparComprados`, is the client of `/api/lista`; `::separar` splits to-buy and bought in the
   server's order.
 - Loading, re-reading on open and on page visible, and the optimistic mark/delete come from
   `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)). The behaviour in full:
@@ -25,14 +25,14 @@ status: pronto
 ## Rules and invariants
 
 - `LIMITE` (200) mirrors `LIMITE` of `ninho/lista/itens.py` and caps the field
-  (`src/lista/api.ts:16-17`, `src/lista/Lista.tsx:76`).
+  (`src/lista/api.ts::LIMITE`, `src/lista/Lista.tsx::Lista`).
 - The confirmation of "Limpar comprados" is dropped when nothing is bought any more
-  (`src/lista/Lista.tsx:63-65`).
+  (`src/lista/Lista.tsx::Lista`).
 
 ## How to run and test
 
 `npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts:108-166` (add, reload,
-mark, clear), `:477-521` (offline) and `:523-588` (failed re-read). Commands:
+mark, clear), `:477-519` (offline) and `:523-588` (failed re-read). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
@@ -44,7 +44,7 @@ mark, clear), `:477-521` (offline) and `:523-588` (failed re-read). Commands:
 
 | Arrow | Contract |
 | --- | --- |
-| [Casca](casa.telasNinho.casca.md) → Compras: mounts the screen (`arquitetura/componentes-telas.c4:67`) | none; TS import |
+| [Casca](casa.telasNinho.casca.md) → Compras: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->listaTelasHoje`) | none; TS import |
 | Compras → [Lista de compras](casa.ninho.lista.md) (`/api/lista`) | [server-modules](../architecture-v2/server-modules.md) |
 | Compras → Comum às telas (TS import) | none |
 

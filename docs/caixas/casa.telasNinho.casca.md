@@ -22,26 +22,26 @@ status: pronto
   and `ativa` included (`src/index.css:22-24`; df-f1x0); titles fall back to a system
   serif until Migra is licensed (`src/index.css:28-29`).
 - **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
-  the login form shows (`src/eu.ts:10-15`, `src/App.tsx:50-56`, `:99-101`).
+  the login form shows (`src/eu.ts::lerEuOuNinguem`, `src/App.tsx::App`).
 - **Login.** `Entrar` is a real `<form>` with `username` / `current-password` so iCloud Passwords
-  fill it; a wrong password clears the field and keeps the focus (`src/Entrar.tsx:5-8`, `:21-37`).
+  fill it; a wrong password clears the field and keeps the focus (`src/Entrar.tsx::Entrar`).
   `entrar` calls `fetch` directly, not `pedir`: a 401 there is a wrong password, not a lost session
-  (`src/eu.ts:17-28`).
+  (`src/eu.ts::entrar`).
 - **Modules.** `MODULOS` lists the screens; only the person's modules show and mount
-  (`src/App.tsx:21-25`, `:84`, `src/eu.ts:33-36`). A person with none sees a notice and Sair
-  (`src/App.tsx:102-105`).
+  (`src/App.tsx::MODULOS`, `::App`, `src/eu.ts::permitidos`). A person with none sees a notice and Sair
+  (`src/App.tsx::App`).
 - **Sair.** Two taps (the second within 4 s), then the page leaves at once, with or without the
-  server's answer, and drops the screen and month of who left (`src/App.tsx:28-29`, `:61-82`).
+  server's answer, and drops the screen and month of who left (`src/App.tsx::PRAZO_SAIR`, `::App`).
 - It does not read any module's data; each screen does.
 
 ## Rules and invariants
 
-- Every screen stays mounted and hidden; it gets `aberta` and `eu` (`src/App.tsx:18`, `:109-115`).
+- Every screen stays mounted and hidden; it gets `aberta` and `eu` (`src/App.tsx::Modulo`, `::App`).
 - `?tela=` is the shell's only part of the address; a module the person lacks falls to the first
-  one they have (`src/App.tsx:85-97`, `src/eu.ts:38-41`).
+  one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
-- A new module is one entry in `MODULOS` (`src/App.tsx:9-10`).
+- A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
 
 ## How to run and test
 
@@ -52,8 +52,8 @@ Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test
 ## Known traps
 
 - Every file of the build, the page and both icons included, opens without a session: the login
-  form is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py:199-213`,
-  tested in `tests/ninho/test_telas.py:26`). History: df-8x0m.23.29, from the old login.
+  form is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py::tela`,
+  tested in `tests/ninho/test_telas.py::test_a_tela_abre_sem_login`). History: df-8x0m.23.29, from the old login.
 - The form replaced the browser's login box, which was slow and saved nothing in the iPhone app
   (`src/Entrar.tsx:5-8`, df-8x0m.23.31.5).
 
@@ -65,7 +65,7 @@ Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test
 | Casca → Comum às telas (request, 401, Logo) | none; TS import |
 | Casca → Compras, Desejos, Finanças (mounts them) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
-| The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4:143-152`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
+| The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 
 Target (`cascaAlvo`): also mounts the [agenda screen](casa.appCelular.agendaTelas.md)
 (df-8x0m.23.21); knowing who is in and opening screens without network is df-8x0m.23.8.

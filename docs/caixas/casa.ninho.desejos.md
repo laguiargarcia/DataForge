@@ -13,28 +13,25 @@ by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m
 
 ## What it does, and what not
 
-- Lists, creates, edits (title, owner, fulfilled) and deletes wishes; adds and removes notes; marks
-  and unmarks "vou dar" (`ninho/desejos/rotas.py:48-125`, rules in `ninho/desejos/desejos.py`).
+- Serves `/api/desejos` (`ninho/desejos/rotas.py::rotas`; what each route takes and answers:
+  `docs/commands.md`, "The wishlist"), with the rules in `ninho/desejos/desejos.py`.
 - Never reads the people itself: the route hands it the caller's id and the people of the house
-  (`desejos.py:5-9`, `rotas.py:44-51`).
+  (`desejos.py:5-9`, `rotas.py::_nomes`).
 - Does not check who calls: mounted behind the login and the module `desejos`
   (`ninho/servidor/app.py:156`).
 
 ## Rules and invariants
 
 - **The owner never learns of a gift.** Every wish leaves the module through `_vista`, which gives
-  the owner `presente: None` whatever the mark (`desejos.py:139-148`); the mark's rules refuse the
-  owner before reading the mark (`desejos.py:264-273`). A wish of both has no gift. The contract:
+  the owner `presente: None` whatever the mark (`ninho/desejos/desejos.py::_vista`); the mark's rules refuse the
+  owner before reading the mark (`::_marcavel`). A wish of both has no gift. The contract:
   `docs/architecture-v2/people-and-visibility.md`, "The first hidden data: the surprise gift".
-- At most one mark per wish (`desejos_presentes.desejo_id` is the key, `desejos.py:42-43`); marking
-  a wish someone else marked, or unmarking theirs, is refused (`desejos.py:276-300`).
-- Moving a wish to another owner deletes its mark: the giver may be the new owner (`desejos.py:196-227`).
-- `de_quem` is a person of the house or empty for both (`desejos.py:113-119`).
-- A note that is one whole http or https address with a host is a link (`desejos.py:122-130`).
-- Limits: title 200, note 2000 characters, 50 notes per wish (`desejos.py:22-24`).
-- The list order never looks at the marks (`desejos.py:158-167`).
-- Tables `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` of `NINHO_BANCO`, created on
-  first use (`desejos.py:1-4`, `78-81`).
+- At most one mark per wish (`desejos_presentes.desejo_id` is the key, `ninho/desejos/desejos.py::_TABELAS`); marking
+  a wish someone else marked, or unmarking theirs, is refused (`::marcar`, `::desmarcar`).
+- Moving a wish to another owner deletes its mark: the giver may be the new owner (`desejos.py::editar`).
+- The list order never looks at the marks (`desejos.py::listar`).
+- What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
+  The tables: [ninho.db](casa.bancoNinho.md).
 
 ## How to run and test
 
