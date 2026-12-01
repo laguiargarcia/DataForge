@@ -15,20 +15,35 @@ status: pronto
 
 ## Modules
 
-- `cli.py` — Typer app. Subapps `jobs_app` and `execucoes_app`. Entry point `dataforge` via `pyproject.toml`. `--workspace` optional — auto-detects from `workspace.yaml` in cwd.
-- `models.py` — `Task` (script XOR job, validated), `Job` (list of tasks + optional `env_file`), `Workspace`, `RetryConfig`, `Connection`, `Execucao`. `Task` validator raises if both or neither `script`/`job` set.
-- `parser.py` — `load_workspace()`, `load_jobs()`, `load_job(workspace_dir, job_name)`, `load_connections()`. Tasks loaded inline from `job.yaml`.
-- `dag.py` — `topological_levels(tasks)` — generic, works on any list with `name` + `depends_on`. Raises `ValueError` on cycles or unknown deps.
-- `db.py` — `ExecucaoORM` with columns `job`, `task`, `status`, `inicio`, `fim`, `duracao_segundos`. `init_db(db_url)`.
-- `engine.py` — `run_task()`, `run_task_with_retry()`, `run_job()`. `run_job` returns `dict[str, int | None]`.
+Each module of `dataforge/` belongs to a box of the C4 model, and its doc is the box's doc
+(`docs/caixas/casa.dataforge.*.md`, listed in `docs/INDEX.md`). The subsystem docs hold the detailed
+rules: `docs/subsystems/engine.md` (DAG run, edge conditions, run status, the per-workspace queue,
+task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
+
+- `cli.py`: the Typer app (`dataforge`); `--workspace` is optional and auto-detects from
+  `workspace.yaml` in the cwd.
+- `models.py`: `Task`, `Job`, `Workspace`, `RetryConfig`, `Connection`, `DependencyEdge`, the
+  trigger models. A `Task` without `type:` infers it from exactly one of `script:` (python) or
+  `job:`; with `type:` (an `error` or `message` task, for instance) neither is needed
+  (`models.py:88-99`).
+- `parser.py`: loads the workspace, its jobs (tasks inline in `job.yaml`) and connections.
+- `dag.py`: `topological_levels(tasks)`; raises `ValueError` on cycles or unknown deps.
+- `db.py`: three tables, `execucoes` (one row per task run), `job_runs` (one per job run) and
+  `schedules` (`db.py:24-60`); `init_db(db_url)`.
+- `engine.py`: `run_task`, `run_task_with_retry`, `run_job`, which returns each task's
+  `TaskResult` (`int | str | None`, `engine.py:19`).
 
 ## Key behaviors
 
-- `run_task` is thread-safe: each call creates its own `Session`. Safe for `ThreadPoolExecutor`.
-- Inactive tasks (`active: false`) excluded from execution; their deps are stripped from dependents before DAG resolution.
-- Abort: if any task in a level fails after all retries, remaining tasks get `None` and never execute.
-- `db_url` resolved via `workspace_path.resolve()` — always absolute path.
-- `env_file` on `Job` is relative to workspace root; loaded by `_load_env_file()` in `engine.py`.
+- `run_task` is thread-safe: each call creates its own `Session`, so levels run in a thread pool.
+- Inactive tasks (`active: false`) are left out, and their edges are stripped from dependents before
+  the DAG is resolved (`_prune_inactive`).
+- A failed task does not abort the run: each edge's condition decides whether a dependent runs, a
+  dependent that does not run gets a `skipped` row (`engine.py:190-195`), and `run_status`
+  (`engine.py:66-83`) decides the run's status (`docs/subsystems/engine.md`, "Per-edge conditions"
+  and "Outcome rule").
+- `env_file` on `Job` is relative to the workspace root; `tasks/python_handler.py` loads it
+  (`_load_env_file`, `:13`) into the task's environment.
 
 ## OS scheduler registration (df-18s6, df-muzy)
 
@@ -112,7 +127,8 @@ Always use `from dataforge.compat import data_dir, db_url` for any path/URL cons
 
 Before any Windows-facing release, verify the following manually:
 
-1. `pip install -e .` in cmd.exe creates `C:\Users\<user>\AppData\Local\DataForge\`
+1. A prod install (`scripts/prod/deploy.sh`, `docs/commands.md`, "Updating prod") leaves a
+   working `.venv-prod\Scripts\dataforge.exe`
 2. `dataforge gui` launches without SQLite errors
 3. `dataforge run <ws> <job>` completes and writes DB
 4. `dataforge validate` resolves workspace from `DATAFORGE_HOME`
@@ -121,7 +137,7 @@ Before any Windows-facing release, verify the following manually:
 ## Past learnings
 
 <!-- LEARNINGS:AUTO -->
-- 2026-05-19: DuckDB is opened `read_only=True` from all API endpoints; subprocesses own writes. <!-- obs:918 -->
 - 2026-05-19: `run_job()` is always invoked via `asyncio.to_thread`, never directly in route handlers. <!-- obs:918 -->
-- 2026-05-19: The FastAPI daemon runs embedded in the PySide6 app process (not standalone); panels talk to it over localhost HTTP. <!-- obs:918 -->
+- The API server runs in the background process (`dataforge background`, `gui/background.py`),
+  not in the admin window, which is a client of it (`dataforge/gui/__init__.py`). Nothing uses DuckDB.
 <!-- LEARNINGS:AUTO-END -->
