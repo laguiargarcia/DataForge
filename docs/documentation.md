@@ -93,6 +93,24 @@ only `key: value` lines (plain, `"double-quoted"`, `'single-quoted'` or `[a, b]`
 followed by `- item` lines; nothing nested. Quote a value that holds `: ` or starts with a YAML
 sign, so GitHub still renders it.
 
+## What goes in a box doc (df-uo2l3)
+
+A doc that repeats the code goes stale every time the code changes, and a fact written in two docs
+ends up different in each. So a box doc holds what the code cannot say:
+
+- why the box exists and why it is made this way (with the `decision` bead, when there is one);
+- its contract: what it takes, what it gives, and to whom it talks;
+- the traps: what has broken, what is easy to get wrong, with the bead;
+- where to start reading: the few symbols that open the box, cited as below.
+
+It leaves out what only repeats the code: the list of a module's functions, a step-by-step of what
+a function does, default values, the columns of a table, the flags of a command (`--help` and
+`docs/commands.md` have them).
+
+One fact lives in one doc, the one of the box that owns it. Another doc that needs it links there
+and does not say it again. Before writing a fact, search `docs/` for it; when two docs already hold
+it, keep it in the owner and turn the other into a link.
+
 ## Citing code (df-chz0m, df-m6mm)
 
 Cite code by symbol: `path::name`. It stays right when lines move above the name, so prefer it to
@@ -145,6 +163,20 @@ from the nearest folder at or above a `code:` path of the doc (the workspace roo
 doc), else by its end under a `code:` folder, else by its end anywhere; when two files fit, write
 more of the path. The check cannot tell a line that moved but is still inside the file, which is
 why a symbol is preferred: after changing code cited by line, read the citations again.
+
+## Reviewing the docs (df-uo2l3)
+
+Twenty-nine general reviews in a row (2026-11-30 and 12-01, PRs #320 to #355) each found something,
+and several findings came from the fix of the round before. A wide re-read of prose that repeats
+code has no end, so:
+
+- **A PR reviews its own diff.** A change to a doc is reviewed like code, on what it changed, and
+  each fact it adds or edits is checked against the code in that review.
+- **What a script can check, a script checks.** A kind of finding that shows up twice becomes a
+  check in `docs.py conferir` or the quality gate, not a note for the next reviewer.
+- **A general review happens only when Lucas asks for one**, with a named scope (which docs, which
+  question). It is one round: its blocking findings are fixed and checked on the diff of that fix,
+  and its minor findings become beads. No second general round is launched to confirm the first.
 
 ## How to Write Docs
 
