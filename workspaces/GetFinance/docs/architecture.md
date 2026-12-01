@@ -14,11 +14,11 @@ Pluggy API
    │  landing/landing2raw.py    (fetch: accounts + transactions + investments, all VARCHAR)
    ▼
 data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON flattened to strings)
-   │  raw2cleansed/raw2cleansed{,_accounts,_investments}.py
+   │  raw2cleansed/raw2cleansed{,_accounts,_bills,_investments}.py
    │      (transform: dedupe by id, type-cast, rename accountName→account)
    ▼
-data/cleansed/<table>/   (Delta tables: transactions, accounts, investments,
-                          accounts_unmapped, investments_unmapped)
+data/cleansed/<table>/   (Delta tables: transactions, accounts, bills, investments,
+                          investments_unmapped)
    │  cleansed2curated/*.py     (build star schema: conformed dims + accumulating facts)
    ▼
 data/curated/<table>/    (Delta tables: dim_account, dim_investment, dim_calendar,
@@ -64,8 +64,9 @@ How the fetch fails and writes (df-ahua.10):
   replace fails while another process holds `data.parquet` open; the task then fails.
 
 ### cleansed — Delta tables
-Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `investments`,
-`accounts_unmapped`, `investments_unmapped`.
+Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
+(`raw2cleansed/raw2cleansed_bills.py:80`), `investments`, `investments_unmapped`. No account is
+quarantined since df-6j6: every account flows to `dim_account`.
 
 `transactions` key columns:
 ```

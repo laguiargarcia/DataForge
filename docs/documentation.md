@@ -53,7 +53,9 @@ no new ADRs, no edits.
 
 Each element of the C4 model (`arquitetura/*.c4`) links one doc here, and that doc opens with a
 front matter. `python3 scripts/arquitetura/docs.py conferir` (CI job `arquitetura`) fails when one
-is missing or incomplete:
+is missing or incomplete. It also fails on a file under `docs/caixas/` that no element links (by
+`doc` or `doc extra`), and on an element with two `doc` links: remove a box's doc with the box
+(`scripts/arquitetura/docs.py:291-292`, `:304-307`). The front matter:
 
 ```yaml
 ---

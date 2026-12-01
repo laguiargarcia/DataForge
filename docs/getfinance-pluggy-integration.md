@@ -1,21 +1,22 @@
 ---
 topic: GetFinance ↔ Pluggy API Integration
 read_when: When working on the GetFinance ETL or Pluggy integration; onboarding a new bank/account, debugging the GetFinance fetch, or when Pluggy item/account IDs change after a reconnect
-last_synced_at: "2026-06-04"
+last_synced_at: "2026-12-01"
 related_issues: [df-6j6, df-1f1]
 code:
   - workspaces/GetFinance/config/institutions.yaml
   - workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py
   - workspaces/GetFinance/scripts/functions/functions.py
   - workspaces/GetFinance/scripts/landing/landing2raw.py
+  - workspaces/GetFinance/scripts/raw2cleansed/raw2cleansed_accounts.py
 status: pronto
 ---
 
 # GetFinance ↔ Pluggy Integration
 
 How GetFinance ingests bank data from the [Pluggy](https://pluggy.ai) API, the shape of
-that data, and — most importantly — **how to link an account to its stable identity so
-that Pluggy's churning UUIDs stop forcing manual re-mapping on every reconnect.**
+that data, and how an account is linked to its stable identity so that Pluggy's churning
+UUIDs need no re-mapping on a reconnect (done in df-6j6, §4).
 
 > All facts here are verified against the **live API** (sandbox `MeuPluggy` connector,
 > 2026-06-04) and the official docs. AI agents: Pluggy publishes an LLM-friendly index at
@@ -54,23 +55,26 @@ ITEM_IDS=<item-uuid>[,<item-uuid>...]   # comma-separated; one entry per connect
 | `POST /auth` | `get_api_token()` | 2 h cache |
 | `GET /items/{id}` | (probe only) | item status + `connector` block |
 | `GET /accounts?itemId={id}` | `list_accounts(item_id)` | all accounts for one connection |
-| `GET /transactions?accountId={id}&pageSize=500&page=N` | `list_transactions(account_id)` | ⚠️ **deprecated** (page-based) — removed after **2026-12-31**; migrate to `GET /v2/transactions` (see below). Loops until `len ≥ total` |
-| `GET /investments?itemId={id}&pageSize=500&page=N` | `list_investments(item_id)` | paginated |
+| `GET /v2/transactions?accountId={id}` | `list_transactions(account_id)` | cursor: follows `next` until `null` (`functions.py:77-118`) |
+| `GET /bills?accountId={id}&pageSize=500&page=N` | `list_bills(account_id)` | CREDIT accounts only; page-based (`functions.py:144-163`) |
+| `GET /investments?itemId={id}&pageSize=500&page=N` | `list_investments(item_id)` | page-based (`functions.py:166`) |
 
-The fetch loop (`landing2raw.py`) is: **for each `item_id` in `ITEM_IDS`** → list accounts →
-per account list transactions; then list investments. Empty results are tolerated (an empty
-account contributes nothing downstream).
+The fetch loop (`landing2raw.py:37-60`) is: **for each `item_id` in `ITEM_IDS`** → list
+accounts → per account list transactions, and bills when the account is CREDIT; then list
+investments. Empty results are tolerated (an empty account contributes nothing downstream).
 
-### ⚠️ Transactions pagination is deprecated — migrate to `GET /v2/transactions` (df-1f1)
+### Transactions use the cursor endpoint `GET /v2/transactions` (df-1f1, done)
 
-`list_transactions` uses the **page-based** `GET /transactions?…&page=N`. Pluggy has
-**deprecated** this endpoint and will **remove it after 2026-12-31** in favour of
-**cursor-based** `GET /v2/transactions`. The new contract:
+The page-based `GET /transactions?…&page=N` is deprecated by Pluggy and removed after
+2026-12-31; `list_transactions` moved off it in df-1f1 (closed 2026-06-20). The contract it
+follows:
 
-- Request: `GET /v2/transactions?accountId={id}&pageSize=500` (500 is the max/default).
-- Response: `{ "results": [...], "next": "<query-string>" | null }`.
-- Loop: follow `next` (a ready-made query string) until it is `null` — do **not** compute
-  `page=N` or compare `len ≥ total`. (`GET /investments` is still page-based today.)
+- Request: `GET /v2/transactions?accountId={id}`, with **no** `pageSize`: v2 answers 400
+  "property pageSize should not exist" (`functions.py:84-86`).
+- Response: `{ "results": [...], "next": "<query-string or URL>" | null }`.
+- Loop: follow `next` until it is `null`. A repeated cursor, more than `PLUGGY_MAX_PAGES` pages,
+  or a full `next` URL off `https://api.pluggy.ai` raise instead of looping or sending the key
+  elsewhere (`functions.py:88-116`). Bills and investments still take `pageSize` and `page`.
 
 ### Related endpoints (available, not yet wired)
 
@@ -92,7 +96,7 @@ real-world account); **Churns** = a fresh Pluggy UUID is minted on re-create.
 | `id` | `11111111-…` | **Churns** | Pluggy account UUID |
 | `itemId` | `22222222-…` | **Churns** | Pluggy connection UUID |
 | `type` | `BANK` / `CREDIT` | Stable | top-level kind |
-| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | (not carried past raw — A17) |
+| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py:26`, `:85`); sets the `kind` of `account_uuid` (`cleansed2curated_accounts.py:52-59`, `:124`) |
 | `number` | `00012345-6` (bank) / `1234` (card last-4) | **Stable** | account / card number |
 | `name` | `itau` | semi | connector-supplied label |
 | `marketingName` | `null` | semi | product name |
@@ -114,8 +118,9 @@ The `itemId` also carries a **`connector`** block (from `GET /items/{id}`):
 
 ## 4. ⭐ ID churn and stable linking — the core problem
 
-**Pain:** every time a connection is deleted and re-created, `item_id` and every
-`account.id` change, forcing a manual edit of `config/institutions.yaml`.
+**Pain (before df-6j6):** every time a connection is deleted and re-created, `item_id` and
+every `account.id` change; the old account map, keyed by `account.id`, then needed a manual edit.
+Today the account identity is derived from the natural key below, so only `ITEM_IDS` changes.
 
 ### When do IDs actually change?
 
@@ -160,14 +165,21 @@ is the authoritative source for the holder: it returns `document`, `taxNumber`, 
 the full name, and contact info for the whole item. Use it to enrich the natural key rather
 than trusting the per-account fields.
 
-### Proposed redesign (not yet implemented)
+### How accounts are linked today (done in df-6j6, closed 2026-06-04)
 
-Re-key `config/institutions.yaml` (and `investments.yaml`) by the **natural key** instead of
-`pluggy_account_id`, and resolve the surrogate `account_uuid` from it. Then on any churn the
-new `account.id` auto-relinks to the same `account_uuid` (history in the curated Delta
-tables continues seamlessly) and the institution derives from the bank code / `connector` —
-**no manual YAML edit needed**. The only thing that still must be captured per connection is
-the new `item_id` (see §5).
+- `config/institutions.yaml` holds only `banks:`, the COMPE code → display name, set once per
+  bank (`config/institutions.yaml:1-23`).
+- A BANK account's institution is its bank code from `transferNumber`; a code missing from
+  `banks:` gives `unknown-<code>`, and no code gives `unknown`
+  (`cleansed2curated_accounts.py:62`, `:110-116`). A CREDIT account takes the institution of
+  a BANK account of the same item.
+- `account_uuid` is `<institution slug>-<kind>-<last4>`: `kind` from `type`/`subtype`, last 4
+  from `number`, or from the account segment of `transferNumber` (`:120-129`). A new
+  `account.id` after a churn lands on the same `account_uuid`, so curated history continues.
+- No account is filtered out: every account flows to `dim_account` (`:150`).
+- Holdings are not derived: they stay keyed by `pluggy_holding_id` in `investments.yaml`
+  (natural key deferred to df-rir). The only thing still captured per connection is the new
+  `item_id` (see §5).
 
 ---
 
@@ -186,7 +198,7 @@ hand-copying:
   via `POST /webhooks`. Pluggy `POST`s JSON; you must reply `2xx` within 5 s (retries up to 9×).
 - **Reality for this local tool**: no public HTTPS endpoint → webhooks are impractical;
   capture the `item_id` once from the dashboard / widget and append it to `ITEM_IDS`. The
-  natural-key linking (§4) removes the *institutions.yaml* churn, which is the bulk of the pain.
+  natural-key linking (§4) removed the account-map churn, which was the bulk of the pain.
 
 `clientUserId` can tag items at creation (carried from the connect token), but does **not**
 enable listing them.
@@ -242,7 +254,7 @@ Per-IP, per-minute, counted independently per endpoint; exceeding → `429 Too M
 | Endpoint | Max req/min |
 |----------|-------------|
 | `POST /auth` | 360 |
-| `GET /transactions` (+ `/{id}`) | 360 |
+| `GET /transactions` (+ `/{id}`; GetFinance calls `/v2/transactions`) | 360 |
 | `GET /investments` (+ `/{id}`) | 360 |
 | `GET /investments/{id}/transactions` | 360 |
 | `PATCH /items` | 20 (user-triggered updates only) |
@@ -274,20 +286,19 @@ redirect flow (create item → open returned URL → user logs in at the bank �
 
 ---
 
-## 9. How GetFinance onboards a new bank *today* (current manual process)
+## 9. How GetFinance onboards a new bank today
 
-Three coordinated edits (until the §4 redesign lands):
+1. `workspaces/GetFinance/.env` → append the new `item_id` to `ITEM_IDS`. This is the only
+   edit a reconnect needs.
+2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
+   without it the account still flows, named `unknown-<code>`.
+3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → map each
+   new holding: `"<pluggy_holding_id>": {holding_uuid, alias}`. On a reconnect, repoint the new
+   `pluggy_holding_id` to the same `holding_uuid`.
 
-1. `workspaces/GetFinance/.env` → append the new `item_id` to `ITEM_IDS`.
-2. `config/institutions.yaml` → add `institutions:` `"<item_id>": <Bank Name>`.
-3. `config/institutions.yaml` → add `accounts:` `"<pluggy_account_id>": {account_uuid, alias}`.
-   (Investments: `config/investments.yaml`, keyed by `pluggy_holding_id`.)
-
-Accounts/holdings **not** mapped are quarantined into `cleansed.accounts_unmapped` /
-`cleansed.investments_unmapped` (anti-join in `cleansed2curated_accounts.py`) and never reach
-curated/facts — a *mapped* account whose `itemId` is missing from `institutions:` instead
-fails the job loudly. See `config/institutions.yaml` (the LOCKED source-of-truth header) for the
-reconnect re-point convention.
+Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
+`cleansed.investments_unmapped` and never reach curated
+(`cleansed2curated_investments.py:112-126`).
 
 ---
 
@@ -308,6 +319,7 @@ reconnect re-point convention.
   [Accounts coverage](https://docs.pluggy.ai/docs/accounts-coverage) ·
   [llms.txt index](https://docs.pluggy.ai/llms.txt)
 - Code: `scripts/functions/functions.py`, `scripts/landing/landing2raw.py`,
+  `scripts/raw2cleansed/raw2cleansed_accounts.py`,
   `scripts/cleansed2curated/cleansed2curated_accounts.py`, `config/institutions.yaml`.
 </content>
 </invoke>
