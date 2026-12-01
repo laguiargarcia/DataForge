@@ -16,9 +16,9 @@ generic route for whole tables of the curated layer (`/api/workspaces/<ws>/table
 Finanças backend also reads curated tables straight from the Delta files: `fact_transaction`,
 `fact_transaction_classified`, `edicao_aplicada` (the edits version the pipeline last used),
 `conferencia_saldo`, `dim_account`, `extrato`, `extrato_saldos`, `extrato_arquivos`
-(`workspaces/GetFinance/apps/financas/backend/main.py:110-415`). It also reads one internal table,
-`cleansed.accounts` (`main.py:384`), against the "never an internal table" rule below; that read
-ends when the backend leaves (df-8x0m.23.19; `arquitetura/alvo.c4:219`). No schema is declared anywhere: a renamed column is found when a screen breaks.
+(every call of `workspaces/GetFinance/apps/financas/backend/main.py::_curated`). It also reads one internal table,
+`cleansed.accounts` (`workspaces/GetFinance/apps/financas/backend/main.py::_guardar_extrato`), against the "never an internal table" rule below; that read
+ends when the backend leaves (df-8x0m.23.19; `arquitetura/alvo.c4::financasAlvo->lagoAlvo`). No schema is declared anywhere: a renamed column is found when a screen breaks.
 
 Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
 UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, except

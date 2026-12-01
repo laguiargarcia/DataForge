@@ -88,7 +88,7 @@ whether something passed.
   purpose: an issue following the code (a finding that disappears closing its issue); the owner
   decided not to build the suspicion automation while nothing feeds it (df-ahua.17, closed).
 - **Reading the map** (test coverage crossed with coverage of real runs, the LLM triaging
-  "used, no test reaches it") was not built: `scripts/testloop/map_cmd.py:37-41` measures test
+  "used, no test reaches it") was not built: `scripts/testloop/map_cmd.py::run` measures test
   coverage only (`--cov-context=test`), with no real-run coverage to cross. It was measured once by hand (2026-11-13) and decided not
   to become a permanent tool: new code is already covered by diff-cover and Sonar (df-ahua.16, closed).
 - **No repetition.** Only high-risk rules (values, signs, accumulation) leave flat scripts for
@@ -131,7 +131,7 @@ statement (7 points, 14 crashes) must leave the whole edit with the version bump
 child imports the scenarios as `workspaces.GetFinance.tests.getfinance_crash_scenarios`. A SQLite
 write point is a method of a Python subclass of `sqlite3.Connection` (`factory=`): the C type's own
 methods cannot be patched. The landing task's raw partition has its own sweep, with its own
-helper (`workspaces/GetFinance/tests/_landing_crash.py`, `test_landing2raw_fake_pluggy.py:863-955`,
+helper (`workspaces/GetFinance/tests/_landing_crash.py`, `workspaces/GetFinance/tests/test_landing2raw_fake_pluggy.py::sweep` and the `test_crash_sweep_*` tests after it,
 df-ahua.10): a crash at any point leaves older partitions untouched, each partition whole, and a
 rerun ends as a run that never crashed.
 

@@ -20,7 +20,7 @@ exit 1, with state `failed`, when the run process never started); `dataforge run
 run holds the workspace, and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a
 folder with a `workspace.yaml`). A job that does not exist ends in a traceback and leaves a
 `pending` row until the next reconcile fails it as interrupted, a misleading reason (the row
-records its owner process, `dataforge/db.py:54`; `dataforge/orphans.py:77-103`; df-8x0m.23.16). The OS scheduler calls
+records its owner process, `dataforge/db.py::JobRunORM.owner_process`; `dataforge/orphans.py::reconcile`; df-8x0m.23.16). The OS scheduler calls
 `dataforge scheduled-run <workspace> <trigger>`, which runs the trigger's jobs the same way.
 
 ## What crosses
@@ -57,7 +57,7 @@ started from WSL and one started on Windows do not see each other. Prod runs onl
 **What a task gets.** Unchanged, as `docs/workspace-layout.md` describes it: a task is a script
 started as a process; it receives its own `params` as `--key value` arguments; its environment is
 the caller's (it carries `DATAFORGE_HOME` only when the caller set it) plus the workspace's
-`env_file` (`dataforge/tasks/python_handler.py:48-50`).
+`env_file` (`dataforge/tasks/python_handler.py::PythonHandler.run`).
 
 ## Owners
 
