@@ -35,7 +35,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/architecture.md | DataForge, DataForge (orquestrador) | When you need module responsibilities, key behaviors, and the cross-platform compat layer (cross-module deps/hubs: grep the code) |
+| docs/architecture.md | DataForge, DataForge (orquestrador) | When you need module responsibilities, key behaviors, or the OS scheduler registration rules (cross-module deps/hubs: grep the code) |
 | docs/caixas/casa.dataforge.agendamento.md | Agendamento | When moving the OS-scheduler registration out of dataforge/cli.py (df-2kia), or changing how a trigger becomes a scheduler task |
 | docs/subsystems/api.md | API HTTP, API de admin, Rota genérica de tabelas | When working on the HTTP / FastAPI surface (routers, the app backend proxy, `/health`, `/api/instance` presence and shutdown) |
 | docs/caixas/casa.dataforge.apps.md | Hospedagem de apps | When an app of a workspace does not open, its backend does not start or stop, the proxy or token refuses a call, or when changing the desktop shortcut |

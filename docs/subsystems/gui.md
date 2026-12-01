@@ -76,8 +76,7 @@ Panels under `dataforge/gui/panels/` each export `class Panel(QWidget)`:
   restart. Downloads (e.g. CSV export) are accepted into the user's Downloads folder with a status-bar
   message: "Baixado: <name>" when the download completed, "Falha ao baixar: <name>" when it was
   interrupted or cancelled.
-  Icon: `info.icon`, else `gui/icons.py` `default_icon()` (blue square, white "D"), the same icon as
-  the background tray.
+  Icon: `info.icon`, else `gui/icons.py` `default_icon()`, the background tray's icon (above).
   Geometry is saved in `QSettings("DataForge", "apps/<ws>/<app>")` on close and on `aboutToQuit`
   (Ctrl+C). Presence: `start_presence()`/`stop_presence()` drive a `PresenceHeartbeat(kind="app")`.
   Server notice: `loadFinished(False)` does NOT show the banner (a refused link, 404 or 503 is not a
@@ -87,7 +86,7 @@ Panels under `dataforge/gui/panels/` each export `class Panel(QWidget)`:
   the `QApplication` exists (QtWebEngine requirement), then creates it before validating the app: an
   unknown workspace or app shows `QMessageBox.critical` (and prints to stderr when there is one), since
   under `pythonw` (the desktop shortcut) a stderr message would be invisible.
-- The job editor's "Retry attempts" and delay fields (`panels/job_editor.py:112-119`) edit the
+- The job editor's "Retry attempts" and delay fields (`dataforge/gui/panels/job_editor.py::JobEditorPanel.__init__`) edit the
   job-level `retry`, which the engine ignores: only a task's `retry` counts (df-a16k).
 <!-- MANUAL-END:rules -->
 

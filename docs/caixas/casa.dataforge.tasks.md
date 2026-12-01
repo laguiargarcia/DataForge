@@ -13,16 +13,17 @@ status: pronto
 
 - **Registry.** `register` adds a handler class by its `type_name` and refuses a repeated name;
   `get_handler` answers it or a `KeyError` naming the registered types
-  (`dataforge/tasks/__init__.py:16-30`). The engine asks it for each task
-  (`dataforge/engine.py:29`).
+  (`dataforge/tasks/__init__.py::register`, `::get_handler`). The engine asks it for each task
+  (`dataforge/engine.py::run_task`).
 - **Built-ins**, registered by the package `__init__` in every process that imports `dataforge`,
   the app backend included (`dataforge/__init__.py:1-11`):
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
-    params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py:24-60`).
+    params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
   - `job`: runs another job of the workspace and answers 0 only on success
-    (`dataforge/tasks/job_handler.py:6-17`).
-  - `error`: always forces the run to fail (`forces_run_failure = True`,
-    `dataforge/tasks/error_handler.py:9-12`; used by the engine at `dataforge/engine.py:82`).
+    (`dataforge/tasks/job_handler.py::JobHandler.run`).
+  - `error`: writes a `failed` task row, returns 1 and always forces the run to fail
+    (`forces_run_failure = True`, `dataforge/tasks/error_handler.py::ErrorHandler`; used by the
+    engine in `dataforge/engine.py::run_status`).
   - `message`: e-mail, SMS, WhatsApp; see [tasks-message.md](../subsystems/tasks-message.md). It is
     off in today's jobs (`active: false`, `workspaces/GetFinance/jobs/finance_daily/job.yaml:279`).
 - It does not order tasks or decide skips: that is the [engine](../subsystems/engine.md).
@@ -31,7 +32,7 @@ status: pronto
 
 - `task.script` is relative to the workspace's `scripts/` ([scripts-conventions.md](../scripts-conventions.md)).
 - A handler is a `Protocol`: `type_name`, `required_fields`, `forces_run_failure`, `run(...) -> int`
-  (`dataforge/tasks/__init__.py:7-13`).
+  (`dataforge/tasks/__init__.py::Handler`).
 
 ## How to run and test
 
@@ -44,16 +45,16 @@ runs only when something failed, and no job has a `job` task. Tests:
 ## Known traps
 
 - A python task has no time limit: the handler waits on `proc.communicate()` with no timeout
-  (`dataforge/tasks/python_handler.py:56-60`), so a hung script keeps the run `running` and the
+  (`dataforge/tasks/python_handler.py::PythonHandler.run`), so a hung script keeps the run `running` and the
   workspace queue held. In prod the scheduler's 72 h limit and `IgnoreNew` then skip days of runs
   (df-q8j9, open).
-- A `job` task runs the nested job with the parent's run id (`dataforge/tasks/job_handler.py:17`).
+- A `job` task runs the nested job with the parent's run id (`dataforge/tasks/job_handler.py::JobHandler.run`).
   The nested run writes `running`, and at its end its own status and `finished_at`, into the
-  parent's `job_runs` row (`dataforge/engine.py:186`, `:197`): the GUI and API show the parent
+  parent's `job_runs` row (`dataforge/engine.py::_run_job_locked`): the GUI and API show the parent
   finished while it still runs (df-9saq, open).
 - The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
   reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
-  raises `ValueError` (`dataforge/tasks/__init__.py:21-22`).
+  raises `ValueError` (`dataforge/tasks/__init__.py::register`).
 - While an alert task is inactive the engine drops edges to it, which changes the run's end state
   (comments in `workspaces/GetFinance/jobs/finance_daily/job.yaml:316-322`).
 
@@ -66,6 +67,6 @@ runs only when something failed, and no job has a `job` task. Tests:
 | Motor → Tasks (handler per task); Tasks → Motor (`job` task) | [engine](../subsystems/engine.md) |
 | Tasks → definição, histórico, compat | none; Python import |
 | rotasFinancas → Tasks (importing `dataforge` registers the types) | none |
-| Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4:600`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
+| Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4::tasksAlvo->publicadasAlvo`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
 
 Target: who is told when the pipeline fails or the data diverges is open in df-8x0m.23.9.

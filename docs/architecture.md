@@ -1,6 +1,6 @@
 ---
 topic: Architecture — Layer Responsibilities
-read_when: "When you need module responsibilities, key behaviors, and the cross-platform compat layer (cross-module deps/hubs: grep the code)"
+read_when: "When you need module responsibilities, key behaviors, or the OS scheduler registration rules (cross-module deps/hubs: grep the code)"
 last_synced_at: "2026-05-23T01:13:02Z"
 related_issues: []
 code:
@@ -20,37 +20,34 @@ Each module of `dataforge/` belongs to a box of the C4 model, and its doc is the
 rules: `docs/subsystems/engine.md` (DAG run, edge conditions, run status, the per-workspace queue,
 task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 
-- `cli.py`: the Typer app (`dataforge`); `--workspace` is optional and auto-detects from
-  `workspace.yaml` in the cwd.
+- `cli.py`: the Typer app (`dataforge`); `--workspace` is optional, and without it the workspace
+  is found as `resolve_workspace` says ([compat](subsystems/compat.md)).
 - `models.py`: `Task`, `Job`, `Workspace`, `RetryConfig`, `Connection`, `DependencyEdge`, the
   trigger models. A `Task` without `type:` infers it from exactly one of `script:` (python) or
   `job:`; with `type:` (an `error` or `message` task, for instance) neither is needed
-  (`models.py:88-99`).
+  (`dataforge/models.py::Task._infer_type_and_validate`).
 - `parser.py`: loads the workspace, its jobs (tasks inline in `job.yaml`) and connections.
 - `dag.py`: `topological_levels(tasks)`; raises `ValueError` on cycles or unknown deps.
-- `db.py`: three tables, `execucoes` (one row per task run), `job_runs` (one per job run) and
-  `schedules` (`db.py:24-60`); `init_db(db_url)`.
+- `db.py`: the run history tables and `init_db(db_url)` ([db.md](subsystems/db.md)).
 - `engine.py`: `run_task`, `run_task_with_retry`, `run_job`, which returns each task's
-  `TaskResult` (`int | str | None`, `engine.py:19`).
+  `TaskResult` (`int | str | None`, `dataforge/engine.py::TaskResult`).
 
 ## Key behaviors
 
 - `run_task` is thread-safe: each call creates its own `Session`, so levels run in a thread pool.
 - Inactive tasks (`active: false`) are left out, and their edges are stripped from dependents before
   the DAG is resolved (`_prune_inactive`).
-- A failed task does not abort the run: each edge's condition decides whether a dependent runs, a
-  dependent that does not run gets a `skipped` row (`engine.py:190-195`), and `run_status`
-  (`engine.py:66-83`) decides the run's status (`docs/subsystems/engine.md`, "Per-edge conditions"
-  and "Outcome rule").
+- A failed task does not abort the run: how each edge's condition and `run_status` decide what runs
+  and the run's status is in `docs/subsystems/engine.md`, "Per-edge conditions" and "Outcome rule".
 - `env_file` on `Job` is relative to the workspace root; `tasks/python_handler.py` loads it
-  (`_load_env_file`, `:13`) into the task's environment.
+  (`dataforge/tasks/python_handler.py::_load_env_file`) into the task's environment.
 
 ## OS scheduler registration (df-18s6, df-muzy)
 
 `dataforge/cli.py` turns a trigger into an OS task (`_platform_register_trigger`; callers: the
 triggers API, `dataforge register-triggers`), and `dataforge schedule-sync` turns each job's
-`schedule:` into one (`_register_windows_task`), with the same logon and settings but no UTC shift: a trigger's cron is UTC and
-registered as local time, a job's `schedule:` is registered as written (`cli.py:599`, `:626-632`).
+`schedule:` into one (`_register_windows_task`), with the same logon and settings but no UTC shift
+(how each cron reaches local time: [Agendamento](caixas/casa.dataforge.agendamento.md)).
 The two can double a run: see `docs/caixas/agendador.md`. Rules:
 
 - **Command:** the DataForge that registers the task (`_dataforge_command`): the `dataforge`
@@ -83,46 +80,10 @@ The two can double a run: see `docs/caixas/agendador.md`. Rules:
 
 ---
 
-## dataforge.compat — Cross-Platform Path and URL Module
+## dataforge.compat
 
-### Purpose
-
-`dataforge/compat.py` is the single authority for all platform-sensitive path logic and SQLite
-URL construction. It exists to fix two concrete Windows bugs:
-
-1. **SQLite URL backslash corruption** — `f"sqlite:///{Path(base).resolve()}/..."` produces
-   backslash-separated paths on Windows that SQLAlchemy cannot parse. `db_url()` fixes this via
-   `path.resolve().as_posix()`, producing forward slashes on all platforms.
-2. **`DATAFORGE_HOME` defaulting to `"."` (CWD)** — unpredictable when launching from a GUI
-   shortcut. `data_dir()` uses `platformdirs.user_data_dir("DataForge", appauthor=False)` as the
-   default, giving a stable platform-appropriate directory.
-
-### Public API
-
-```python
-def data_dir() -> Path: ...
-def db_url(path: Path) -> str: ...
-def resolve_db(db: Optional[str], workspace_path: Path) -> str: ...
-def resolve_workspace(name: Optional[str]) -> Path: ...
-def list_workspaces() -> list[Path]: ...
-```
-
-- `data_dir()` — Returns `DATAFORGE_HOME` env var as Path if set; otherwise
-  `platformdirs.user_data_dir("DataForge", appauthor=False)`. Creates directory on first call
-  with a one-line stdout notice. Linux: `~/.local/share/DataForge`. Windows:
-  `C:\Users\<user>\AppData\Local\DataForge`.
-- `db_url(path)` — Returns `sqlite:///` URL with forward slashes via `path.resolve().as_posix()`.
-  Windows-safe. Always pass the full path including filename (e.g. `db_url(data_dir() / "dataforge.db")`).
-- `resolve_db(db, workspace_path)` — Returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_path / "data" / "dataforge.db")`, creating `data/` (`compat.py:108-119`; `dataforge run` and the API write `<ws>/dataforge.db` instead, df-ahua.16.14).
-- `resolve_workspace(name)` — Returns `data_dir() / "workspaces" / name` if name given; otherwise
-  checks CWD for `workspace.yaml`; raises `ValueError` if neither.
-- `list_workspaces()` — Scans `data_dir() / "workspaces/"` and returns the workspace paths whose folder name is a valid workspace name (others are skipped with a warning).
-
-### compat.py Rule
-
-All path and database URL logic goes through `dataforge/compat.py`. No raw
-`os.environ.get('DATAFORGE_HOME')` or inline `sqlite:///` f-strings elsewhere in the codebase.
-Always use `from dataforge.compat import data_dir, db_url` for any path/URL construction.
+Why it exists, its public API and the rule that every path and database URL goes through it:
+[compat](subsystems/compat.md).
 
 ---
 
@@ -140,7 +101,6 @@ Before any Windows-facing release, verify the following manually:
 ## Past learnings
 
 <!-- LEARNINGS:AUTO -->
-- 2026-05-19: `run_job()` is always invoked via `asyncio.to_thread`, never directly in route handlers. <!-- obs:918 -->
 - The API server runs in the background process (`dataforge background`, `gui/background.py`),
   not in the admin window, which is a client of it (`dataforge/gui/__init__.py`). Nothing uses DuckDB.
 <!-- LEARNINGS:AUTO-END -->

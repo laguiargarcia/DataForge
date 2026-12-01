@@ -15,19 +15,18 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 
 ## What it does, and what not
 
-- **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py:883-926`,
+- **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py::run`,
   df-h864). `run --detach` records the run, starts it detached and answers its id as one JSON
-  object; `run-state [--wait]` answers the state (`:840-881`). `scheduled-run`, which the OS
-  scheduler calls, starts every job of a trigger in its own thread (jobs of one workspace still run
-  one at a time: `run_job` takes the workspace's run lock, `dataforge/engine.py:168`), tells the server by
-  `POST /api/triggers/notify` and exits 1 if any failed (`cli.py:929-994`).
-- **Processes.** `serve` (uvicorn, `:695-753`), `background` (server and tray, `:756-763`), `gui`,
-  `app` and `app --atalho` (`:637-692`), `stop` (`:766-810`).
+  object; `run-state [--wait]` answers the state (`::_request_run`, `::run_state_cmd`). `scheduled-run`, which the OS
+  scheduler calls, starts every job of a trigger in its own thread (how jobs of one workspace still
+  queue: [engine](../subsystems/engine.md), "Per-workspace job queue"), tells the server by
+  `POST /api/triggers/notify` and exits 1 if any failed (`dataforge/cli.py::scheduled_run`).
+- **Processes.** `serve` (uvicorn, `dataforge/cli.py::serve`), `background` (server and tray, `::background`), `gui`,
+  `app` and `app --atalho` (`::gui`, `::app_window_cmd`, `::_app_shortcut`), `stop` (`::stop`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
   launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
-  only, through `powershell.exe` (`:997-1035`): from WSL it works (the task runs `wsl.exe` with the
-  interactive logon, `:436-445`); on plain Linux it fails with a traceback (df-ilh5), and a trigger's cron is UTC while
-  a `schedule:` is taken as local time ([agendador](agendador.md)). The registration functions are private here and the triggers
+  only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`; its
+  logon: [architecture.md](../architecture.md), "OS scheduler registration"); on plain Linux it fails with a traceback (df-ilh5). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
   [Agendamento](casa.dataforge.agendamento.md).
 - **Admin.** `validate`, `init`, `jobs list|run`, and `execucoes list|logs`.
@@ -36,7 +35,7 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 ## Rules and invariants
 
 - With `--detach` and `run-state`, stdout carries one JSON object and nothing else; other output
-  goes to stderr (`dataforge/cli.py:835-881`). Exit codes come from `run_request`
+  goes to stderr (`dataforge/cli.py::_print_json`, `::_request_run`, `::run_state_cmd`). Exit codes come from `run_request`
   ([engine-interface.md](../architecture-v2/engine-interface.md)).
 - How a cron becomes an OS task (UTC shift, what each platform takes): see
   [Agendamento](casa.dataforge.agendamento.md).
@@ -53,18 +52,18 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 
 ## Known traps
 
-- `execucoes list` and `execucoes logs` read `<ws>/data/dataforge.db` (`dataforge/compat.py:108-119`),
-  but `run`, `scheduled-run` and the API write `<ws>/dataforge.db` (`dataforge/cli.py:909`): after a real
-  run they miss the task or show another row with the same id. Pass the SQLAlchemy URL of that file,
-  `--db "sqlite:///$DATAFORGE_HOME/workspaces/<ws>/dataforge.db"` (an absolute path: `--db` is used as a URL as it is, `dataforge/compat.py:115-116`; a
+- `execucoes list` and `execucoes logs` read another store of `execucoes` than the one `run`,
+  `scheduled-run` and the API write ([db](../subsystems/db.md), "Where the rows live"): after a real
+  run they miss the task or show another row with the same id. Pass the SQLAlchemy URL of the store `run` writes,
+  `--db "sqlite:///$DATAFORGE_HOME/workspaces/<ws>/dataforge.db"` (an absolute path; how `--db` is
+  read: `resolve_db` in [compat](../subsystems/compat.md); a
   bare path fails with `ArgumentError`) (df-ahua.16.14, open; `docs/commands.md`).
-- `jobs list` prints the job-level `retry` (`dataforge/cli.py:1100-1111`), which the engine ignores:
+- `jobs list` prints the job-level `retry` (`dataforge/cli.py::jobs_list`), which the engine ignores:
   only a task's `retry` counts (df-a16k).
 - An unguarded exception in a command still gives `exit_code == 1` in `CliRunner`, with no trace
   (`bd memories typer-click`).
-- df-q8j9 (open): the Windows task's time limit. The logon mode is settled: a task is registered S4U, so it runs whether or not the user is logged on, except
-  from WSL or after a declined UAC prompt: those fall back to "only when logged on" and say so
-  (`dataforge/cli.py:436-470`; df-18s6, closed).
+- df-q8j9 (open): the Windows task's time limit. The logon mode is settled (S4U, df-18s6, closed):
+  [architecture.md](../architecture.md), "OS scheduler registration".
 - Only `bin/` calls `jobs run` in this repo (df-o0cc).
 
 ## Who it talks to

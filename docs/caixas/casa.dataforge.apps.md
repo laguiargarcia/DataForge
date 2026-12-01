@@ -15,31 +15,26 @@ status: pronto
 
 ## What it does, and what not
 
-- **Find.** An app is `workspaces/<ws>/apps/<name>/` with an `app.yaml` and a `dist/index.html`;
-  `backend` must look like `module:object` or the app is skipped (`dataforge/apps.py:70-121`).
-- **Serve.** `/apps/<ws>/<app>/` serves the build with `no-cache`, refusing unsafe paths, and
-  `/apps/<ws>/<app>/api/...` is proxied to the backend (`dataforge/api/routers/apps.py:34-158`).
-- **Run the backend.** `BackendSupervisor` starts one process per app,
-  `python -m dataforge.app_backend_host <module:obj> <port>` (`dataforge/app_backends.py:135`),
-  on a free port with a fresh secret, restarts it when its code changes (checked on a proxied call, at most once every 3 s; no timer, `:170-174`), and stops it when all its
-  windows closed or after 900 s idle (`dataforge/app_backends.py:26-30`, `:140-245`).
-  `app_backend_host` runs the backend and ends it when the parent's stdin closes
-  (`dataforge/app_backend_host.py:18-46`).
-- **Guard.** `AppTokenMiddleware` refuses any call without the secret header (403, or close 1008
-  on a websocket), and refuses everything when the secret is missing: fail closed
-  (`dataforge/app_guard.py:1-41`).
+- **Find.** `dataforge/apps.py::discover_apps` and `::load_app` find the valid apps of every
+  workspace; what makes an app valid (`app.yaml`, `dist/index.html`, `backend`, `icon`):
+  [workspace-layout.md](../workspace-layout.md), "Web apps".
+- **Serve.** `/apps/<ws>/<app>/` serves the build and `/apps/<ws>/<app>/api/...` is proxied to the
+  backend (`dataforge/api/routers/apps.py::app_file`, `::app_api`); the rules of both, the headers the
+  proxy drops and the secret it adds: [api](../subsystems/api.md), the `apps` router and "App
+  backend proxy".
+- **Run the backend.** `dataforge/app_backends.py::BackendSupervisor` starts one process per app
+  (`::_spawn`, under `dataforge/app_backend_host.py::main`), restarts it when its code changed
+  (`dataforge/app_backends.py::BackendSupervisor._usable`) and stops it; its command, environment,
+  lifetime and log, and why it never outlives the server: [workspace-layout.md](../workspace-layout.md),
+  "Writing a backend".
+- **Guard.** `dataforge/app_guard.py::AppTokenMiddleware`, which the backend adds; what it refuses
+  and why it fails closed: [workspace-layout.md](../workspace-layout.md), "Writing a backend".
 - **Shortcut.** `dataforge app --atalho` makes a Windows Desktop `.lnk`; elsewhere it prints the
-  command (`dataforge/shortcut.py:74`, `dataforge/cli.py:664-692`).
+  command (`dataforge/shortcut.py::create_app_shortcut`, `dataforge/cli.py::_app_shortcut`).
 - It does not know what an app does; the Finanças app is `workspaces/GetFinance/apps/financas`.
 
 ## Rules and invariants
 
-- The proxy strips the token header from the request and hop-by-hop headers both ways
-  (`dataforge/api/routers/apps.py:58-63`) and adds the secret it got from `supervisor.target`
-  (`dataforge/api/routers/apps.py:116`, `:126`).
-- The backend gets the API address in `DATAFORGE_API` (`dataforge/app_backends.py:127`).
-- Backends stop with the server: the API lifespan calls `supervisor.stop_all`
-  (`dataforge/api/__init__.py:107`, `dataforge/gui/background.py:101-104`).
 - An app backend reads Delta through [Leituras Delta](casa.dataforge.deltaPool.md) (gate `DF003`).
 
 ## How to run and test
