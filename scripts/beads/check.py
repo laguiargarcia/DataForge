@@ -145,6 +145,7 @@ SUBCOMMAND_BOOL_FLAGS = {
     "epic": frozenset({"--dry-run"}),
 }
 SHORT_FLAGS = {"-r": "--reason", "-s": "--status", "-f": "--force"}
+SHORT_FLAG_LEN = 2  # `-l`: a longer single-dash word is short flags run together (`-lc4:x`, `-qv`)
 CREATE_SUBCOMMANDS = frozenset({"create", "new", "q"})
 CREATE_SHORT_FLAGS = {"-f": "--file", "-l": "--labels", "-t": "--type"}  # `-f` is `--force` everywhere else
 BATCH_FLAGS = ("--file", "--graph")  # beads come from a file: their labels cannot be read here
@@ -217,6 +218,21 @@ class BdCall:
         return self.on("--help") or self.on("-h")
 
 
+def _read_shorthand(call: BdCall, word: str, short_flags: dict[str, str], bool_flags: frozenset[str],
+                    words) -> None:
+    """Short flags run together, as bd's flag parser reads them (df-8x0m.23.51): each letter a bool
+    flag is on, and the first one that takes a value takes the rest of the word (`-lc4:x`), or the
+    next word when nothing is left (`-ql vol:1`)."""
+    for i, letter in enumerate(word[1:], start=1):
+        flag = short_flags.get(f"-{letter}", f"-{letter}")
+        if flag in bool_flags:
+            call.options.setdefault(flag, []).append("")
+            continue
+        value = word[i + 1 :] or next(words, "")
+        call.options.setdefault(flag, []).append(value)
+        return
+
+
 def _read_args(call: BdCall, rest: list[str]) -> None:
     """Fill the call's positionals and options from the words after its subcommand."""
     create = call.sub in CREATE_SUBCOMMANDS
@@ -228,6 +244,8 @@ def _read_args(call: BdCall, rest: list[str]) -> None:
             call.positionals += list(words)
         elif not word.startswith("-") or word == "-":
             call.positionals.append(word)
+        elif word[1] != "-" and len(word) > SHORT_FLAG_LEN and word[SHORT_FLAG_LEN] != "=":
+            _read_shorthand(call, word, short_flags, bool_flags, words)
         else:
             flag, eq, value = word.partition("=")
             flag = short_flags.get(flag, flag)
@@ -414,6 +432,11 @@ class LineState:
         elif call.sub == "todo" and call.positionals[:1] == ["done"]:
             call.positionals = call.positionals[1:]
             self.close(call)
+        elif call.sub == "todo" and call.positionals[:1] == ["add"]:
+            if not call.help():
+                self.refuse("`bd todo add` cria uma task sem etiquetas (não aceita `-l`), e todo bead precisa "
+                            "de `c4:`, `vol:`, `inc:`, `origem:` e critério de aceite. Use `bd create \"Título\" "
+                            "-t task -l c4:<caixa>,vol:<n>,inc:<n>,origem:<o> --acceptance \"...\"`.")
         elif call.sub in IMPLIED_REASONS:
             flag, prefix = IMPLIED_REASONS[call.sub]
             other = (call.values(flag) or [""])[-1]
