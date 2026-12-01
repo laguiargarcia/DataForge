@@ -21,8 +21,8 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 - Keeps the 8 newest and deletes the rest (`scripts/backup/backup_dados.py::antigos`; `manter: 8` in
   `jobs/backup/job.yaml::tasks.params.manter`).
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,
-  same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk is open: df-8x0m.19, and the
-  planned `docs/architecture-v2/operations.md` (df-8x0m.23.9).
+  same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk waits until v2 is stable (Lucas,
+  2026-12-01; `docs/architecture-v2/operations.md`, df-8x0m.19).
 - Restoring is unzipping by hand: the backup job writes zips only (`backup_dados.py`).
 
 ## Rules and invariants
@@ -45,5 +45,5 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 | Arrow | Contract |
 | --- | --- |
-| backup task → this folder, writes the zip and deletes old ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`) | no v2 contract yet; df-8x0m.23.9 (`operations.md`) |
+| backup task → this folder, writes the zip and deletes old ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`) | `docs/architecture-v2/operations.md`: stays on this disk for now (df-8x0m.19) |
 | backup task reads the PDFs that also go in the zip (`arquitetura/componentes-pipeline.c4::backupDadosHoje->extratosHoje`) | see `casa.extratos.md` |

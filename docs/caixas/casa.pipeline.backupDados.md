@@ -20,7 +20,7 @@ cannot be rebuilt.
   in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (df-0xtw; zip it
   or rebuild it from raw is df-nuyz).
 - Does not restore and does not copy off this disk: the zips stay on the same disk
-  ([Zips do backup](casa.backup.md); target to be decided in df-8x0m.23.9).
+  ([Zips do backup](casa.backup.md); a copy off this disk waits until v2 is stable: df-8x0m.19).
 
 ## Rules and invariants
 

@@ -138,10 +138,10 @@ model {
       #muda
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
       link ../docs/subsystems/tasks-message.md 'doc extra'
-      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: quem é avisado quando o pipeline falha ou o dado diverge, a decidir em df-8x0m.23.9'
+      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: a task de mensagem ganha um canal de arquivo, que a tela de finanças do ninho mostra; nenhuma mensagem sai da casa (operations.md, df-hsey, df-ahua.3.2)'
       technology 'Python'
       metadata {
-        bead 'df-8x0m.23.9'
+        bead ['df-hsey', 'df-ahua.3.2']
         codigo ['dataforge/tasks', 'dataforge/__init__.py']
       }
     }
@@ -307,10 +307,10 @@ model {
     backupDadosAlvo = componente 'backup' {
       #muda
       link ../docs/caixas/casa.pipeline.backupDados.md 'doc'
-      description 'Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco, a decidir em df-8x0m.23.9'
+      description 'Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)'
       technology 'Python'
       metadata {
-        bead ['df-8x0m.23.9', 'df-8x0m.19']
+        bead 'df-8x0m.19'
         codigo ['workspaces/GetFinance/scripts/backup']
       }
     }

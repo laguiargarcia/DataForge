@@ -1,0 +1,72 @@
+---
+topic: Operations contract (how the ninho server stays on, how a deploy stops and starts it, how dev and prod differ, who is told when the pipeline fails)
+read_when: Changing how the ninho server starts on the prod machine, what a deploy does to a running server, where a backup is written, or how a failed job or a data warning reaches a person; building the automatic deploy
+related_issues: [df-8x0m.23.9, df-8x0m.23.66, df-8x0m.23.67, df-8x0m.23.68, df-8x0m.23.58, df-8x0m.19, df-hsey, df-ahua.3.2, df-8x0m.23]
+code:
+  - scripts/prod
+status: pronto
+---
+
+# Operations contract: the prod machine ↔ what runs on it
+
+A starting plan, not a frozen spec (see `README.md`). Decided by Lucas on 2026-12-01
+(df-8x0m.23.9); the last section names the beads that build it.
+
+Today (`docs/commands.md`, "Prod is busy"; `README.md`, the three prod notes): the ninho server is
+started by hand from `.venv-prod` and does not come back after a reboot; a deploy stops at "prod is
+busy" until a session stops the server, runs the deploy and starts it again; the weekly backup zip
+stays on the same disk; and when the daily job fails nobody is told (the two `message` tasks of
+`finance_daily` are inactive, df-ahua.3.2).
+
+## What crosses
+
+| Thing | Agreed |
+| --- | --- |
+| **The server stays on** | One task of the Windows Task Scheduler starts the ninho server when the machine starts (not "when the user logs on": df-18s6) and starts it again when it dies. The deploy installs the start script and the command that registers the task; Lucas runs that command once at a real Windows console when it needs his credentials. No new service manager: the scheduler already fires the jobs. |
+| **Its configuration** | One file in the prod folder that no deploy writes (beside `ninho-dados/`), with the three values the server reads: `NINHO_WORKSPACE`, `NINHO_BANCO`, `NINHO_DATAFORGE`. The task runs a start script that the deploy installs and that reads this file. No value of it is in the repository. |
+| **A deploy with the server up** | The deploy does it all by itself: refuses inside the closed windows (05:30 to 06:30, Sunday near 10:00) and while a job runs; stops the server through its task; installs; starts it; then runs the smoke test. A failed smoke test rolls back to the release before and starts that one. The server is down for about a minute. |
+| **The smoke test** | From Windows, with nobody's password: `/` answers 200, `/api/eu` and one route of each module answer 401. It is the check a session does by hand today. |
+| **Dev and prod** | The same code; only the configuration differs. Dev is a worktree with the synthetic data of `finance_demo` and a throwaway app database; prod is the Windows folder with the real ones. No third environment: a new screen is tried on prod (Lucas, 2026-11-24). |
+| **Backup** | Stays as it is: the weekly zip (raw, the app database, the edits, the statements) on the same disk. A copy off this disk waits until v2 is stable (df-8x0m.19). |
+| **Notice of a failure** | The pipeline writes what went wrong to a file channel inside the workspace: a data warning (df-hsey) and a failed run (df-ahua.3.2). The ninho finance screen shows what is pending at the top (df-8x0m.23.68). The pipeline is the only writer, so it is also the one that clears a notice, on the next good run. Nothing is sent outside the house network. |
+
+## Owners
+
+- The deploy (`scripts/prod`) owns the server's task, its start script, the stop and start around
+  an install, and the smoke test.
+- Lucas owns the configuration file and the people; no deploy and no session writes them.
+- The pipeline owns the notice file; the server only reads it.
+- DataForge knows none of this: it still runs and ends (`engine-scope.md`).
+
+## Check
+
+Built with each part:
+
+- A test of the deploy with a fake server: it is stopped before the install and started after, a
+  failing smoke test rolls back, and a deploy inside a closed window or with a job running does
+  nothing and exits with its own code (df-8x0m.23.67).
+- The smoke test itself runs at the end of every deploy (df-8x0m.23.67).
+- A test that a failed run and a data warning each leave a notice the finance route returns
+  (df-8x0m.23.68).
+
+## Left to the implementer
+
+The name of the task and of the files, how the start script reads the configuration, how the
+rollback keeps the release before, and the format of the notice file.
+
+## Decision
+
+Lucas, 2026-12-01:
+
+- **The server starts with the machine, by the Task Scheduler**, and comes back by itself after a
+  crash ("ok"; df-8x0m.23.66). He registers the task once at a real Windows console if it needs
+  his credentials.
+- **The deploy stops and starts the server by itself** ("sim"), with about a minute down, a smoke
+  test and a rollback (df-8x0m.23.67). The automatic deploy comes after it (df-8x0m.23.58).
+- **No third environment** ("isso"): dev on synthetic data, new screens tried on prod.
+- **No backup off the disk for now**: "backup so quando tudo tiver estavel e funcionando". The
+  weekly zip on the same disk stays; the copy elsewhere is asked again when v2 is stable
+  (df-8x0m.19).
+- **A notice inside the app is enough** ("ok"): the pipeline writes it (df-hsey for a data
+  warning, df-ahua.3.2 for a failed run), the finance screen shows it (df-8x0m.23.68); no message
+  leaves the house.

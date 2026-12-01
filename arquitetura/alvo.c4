@@ -45,10 +45,11 @@ model {
     servidorAlvo = conteiner 'Servidor da casa (ninho)' {
       #muda
       link ../docs/architecture-v2/server-modules.md 'doc'
-      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra'
+      link ../docs/architecture-v2/operations.md 'doc extra'
+      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra; passa a subir com a máquina e a voltar sozinho depois de cair, hoje é iniciado à mão (operations.md, df-8x0m.23.66)'
       technology 'Python, FastAPI'
       metadata {
-        bead ['df-8x0m.23.19', 'df-8x0m.23.21']
+        bead ['df-8x0m.23.19', 'df-8x0m.23.21', 'df-8x0m.23.66']
         codigo ['ninho']
       }
     }
@@ -58,7 +59,7 @@ model {
       description 'O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o workspace ir para ninho/financas; falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)'
       technology 'SQLite'
       metadata {
-        bead ['df-8x0m.23.14', 'df-8x0m.23.9', 'df-8x0m.19']
+        bead ['df-8x0m.23.14', 'df-8x0m.19']
       }
     }
     extratosAlvo = banco 'Extratos em PDF' {

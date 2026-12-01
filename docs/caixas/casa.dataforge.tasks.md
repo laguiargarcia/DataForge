@@ -69,4 +69,4 @@ runs only when something failed, and no job has a `job` task. Tests:
 | rotasFinancas → Tasks (importing `dataforge` registers the types) | none |
 | Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4::tasksAlvo->publicadasAlvo`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
 
-Target: who is told when the pipeline fails or the data diverges is open in df-8x0m.23.9.
+Target: a failed run or a data warning goes to a file channel that the ninho finance screen shows; no message leaves the house (`docs/architecture-v2/operations.md`; df-hsey, df-ahua.3.2).
