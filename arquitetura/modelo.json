@@ -696,7 +696,7 @@
       "title": "Leituras Delta"
     },
     {
-      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app (df-8x0m.23.62); saem os três painéis vazios (df-8x0m.23.60); fica em Qt, pausada: só correções até a migração acabar (engine-scope.md)",
+      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app (df-8x0m.23.62); fica em Qt, pausada: só correções até a migração acabar (engine-scope.md)",
       "id": "casaAlvo.dataforgeAlvo.guiAlvo",
       "kind": "componente",
       "links": [
@@ -706,10 +706,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.60",
-          "df-8x0m.23.62"
-        ],
+        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/gui"
       },
       "tags": [
