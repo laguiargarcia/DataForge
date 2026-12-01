@@ -585,6 +585,15 @@ def test_rule_5_passes_a_summary_over_several_and_none_over_one(raw):
     assert modelo.regra5(raw) == []
 
 
+def test_rule_5_pairs_only_two_different_nodes_of_the_view():
+    """df-gvt3: a relation with an end outside the view, or with both ends in one node, makes no pair
+    beside the pair the view does draw."""
+    raw = _conteineres(RESUMO, UMA, ("d", "p.x", "fora", "sai"), ("e", "p.x", "p.w", "chama"), label="resume")
+    assert modelo.regra5(raw) == [
+        "view hoje-conteineres: p -> s has a direct arrow over one component arrow ('abre'): remove the direct "
+        "arrow, the view shows that one's title (README rule 5)"]
+
+
 def test_conferir_reports_rule_5(tmp_path, monkeypatch, capsys):
     raw = _conteineres(RESUMO, UMA, label="resume")
     monkeypatch.setattr(modelo, "exportar", lambda fonte: raw)
