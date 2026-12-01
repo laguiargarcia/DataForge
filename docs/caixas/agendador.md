@@ -11,7 +11,7 @@ status: pronto
 An **external system**: the Windows Task Scheduler of the house PC. No code of this repository is
 the scheduler; DataForge only registers tasks in it and is called by it. Today and target are the
 same box (`agendadorHoje`, `agendadorAlvo`); in the target, registration moves out of the CLI into
-its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/componentes-alvo.c4:600`).
+its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/componentes-alvo.c4:580`).
 
 ## What it does, and what not
 
@@ -50,5 +50,5 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
 
 | Arrow | Contract |
 | --- | --- |
-| agendador → CLI, `dataforge scheduled-run` (`arquitetura/componentes-dataforge.c4:133`, `arquitetura/alvo.c4:152`, `arquitetura/componentes-alvo.c4:926`) | `docs/architecture-v2/engine-interface.md` (scheduled-run runs the trigger's jobs like `run`) |
-| CLI → agendador, registers and removes each trigger (`arquitetura/componentes-dataforge.c4:145`, `arquitetura/alvo.c4:153`, `arquitetura/componentes-alvo.c4:451`, `:600`) | no v2 contract; the rules are `docs/architecture.md`, "OS scheduler registration"; target module in df-2kia |
+| agendador → CLI, `dataforge scheduled-run` (`arquitetura/componentes-dataforge.c4:125`, `arquitetura/alvo.c4:152`, `arquitetura/componentes-alvo.c4:906`) | `docs/architecture-v2/engine-interface.md` (scheduled-run runs the trigger's jobs like `run`) |
+| CLI → agendador, registers and removes each trigger (`arquitetura/componentes-dataforge.c4:137`, `arquitetura/alvo.c4:153`, `arquitetura/componentes-alvo.c4:441`, `:580`) | no v2 contract; the rules are `docs/architecture.md`, "OS scheduler registration"; target module in df-2kia |

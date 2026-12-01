@@ -36,8 +36,10 @@ Not built. The tests that move with the code are `tests/test_scheduler.py`,
 
 ## Known traps
 
-- A task registered only "when the user is logged on" missed a run (df-18s6, closed): every task is
-  now registered S4U (`dataforge/cli.py:370-375`); S4U has no network credentials.
+- A task registered only "when the user is logged on" missed a run (df-18s6, closed): a task is now
+  registered S4U, so it runs whether or not the user is logged on, except
+  from WSL or after a declined UAC prompt: those fall back to "only when logged on" and say so
+  (`dataforge/cli.py:436-470`; df-18s6, closed). S4U has no network credentials (`dataforge/cli.py:370-374`).
 - df-q8j9 (open): the task's default 72 h limit and `IgnoreNew` let one stuck run block days of runs.
 
 ## Who it talks to

@@ -39,4 +39,4 @@ Nothing to run: no code exists (df-8x0m.23.10).
 
 | Arrow | Contract |
 | --- | --- |
-| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4:189`, `arquitetura/componentes-alvo.c4:918`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |
+| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4:189`, `arquitetura/componentes-alvo.c4:898`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |

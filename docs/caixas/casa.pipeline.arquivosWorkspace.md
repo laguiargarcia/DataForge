@@ -49,9 +49,9 @@ the backup job's `ninho` path is pinned by `tests/test_backup.py:134`.
 
 | From | Arrow | Contract |
 | --- | --- | --- |
-| DataForge Definição: reads workspace and connections, reads and writes jobs and triggers | `arquitetura/componentes-dataforge.c4:158` | `docs/subsystems/compat.md` |
-| DataForge compat: finds and lists workspaces by `workspace.yaml` | `arquitetura/componentes-dataforge.c4:163` | `docs/architecture-v2/engine-interface.md` |
-| DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4:168` | `docs/subsystems/api.md` |
+| DataForge Definição: reads workspace and connections, reads and writes jobs and triggers | `arquitetura/componentes-dataforge.c4:150` | `docs/subsystems/compat.md` |
+| DataForge compat: finds and lists workspaces by `workspace.yaml` | `arquitetura/componentes-dataforge.c4:155` | `docs/architecture-v2/engine-interface.md` |
+| DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4:160` | `docs/subsystems/api.md` |
 | functions, raw2cleansed, cleansed2curated, report (seed) | `arquitetura/componentes-pipeline.c4:433-451` | none (same container) |
 | ninho: finds `edicao.db`; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4:127,132` | `docs/architecture-v2/edits.md` |
 | Finanças backend: finds lake, `edicao.db`, statements | `arquitetura/componentes-app-financas.c4:265` | none |

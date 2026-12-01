@@ -40,7 +40,7 @@ themselves are not here: they are the `validate()` calls inside each writing scr
 - **A suspicious finding leaves the run `failed`** (exit 1) with the data written, while
   `alert_warnings` is inactive (`jobs/finance_daily/job.yaml:315-323`). Whether to keep this wiring
   is open: df-vlfl. `tests/test_job_wiring.py::test_finance_daily_warning_does_not_fail_the_run`
-  is an expected failure for that reason (`workspaces/GetFinance/README.md:247-248`).
+  is an expected failure for that reason (`workspaces/GetFinance/README.md:246-247`).
 - When `report` did not succeed, this task is skipped; `job_failed` catches that case
   (`jobs/finance_daily/job.yaml:261`, `:335`).
 

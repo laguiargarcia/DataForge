@@ -54,5 +54,5 @@ status: pronto
 | Finanças → Comum às telas (TS import) | none |
 
 Target (`financasTelasAlvo`): the arrow goes straight to the finance module
-(`arquitetura/componentes-alvo.c4:771`); it gets what the PC Finanças app has, in the order the owner chooses
+(`arquitetura/componentes-alvo.c4:751`); it gets what the PC Finanças app has, in the order the owner chooses
 (df-8x0m.23.19); whether edits work offline is df-8x0m.23.8.

@@ -20,7 +20,7 @@ status: pronto
 ## Rules and invariants
 
 - Every Delta read of a server goes through `read`. The gate enforces it: ruff `TID251` bans
-  `polars.scan_delta`/`read_delta` in the package (`pyproject.toml:120-121`) and gate rule
+  `polars.scan_delta`/`read_delta` in the package (`pyproject.toml:119-120`) and gate rule
   `DF003` does the same in app backends (`scripts/quality/gate.py:56-58`, `:279`).
 - Why: on Windows, deltalake imported first on a thread that later ends crashes the process with
   an access violation tens of reads later (df-5lk8; `bd memories delta-leitura`).

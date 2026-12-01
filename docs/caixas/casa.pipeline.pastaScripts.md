@@ -20,7 +20,7 @@ No arrow leaves it; DataForge's API reads it:
   relative to `scripts/`, for the job editor; a missing folder returns an empty list
   (`dataforge/api/routers/jobs.py:205-222`).
 - When a job is saved, the API checks that each task's script exists, as a warning only
-  (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:174`).
+  (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:166`).
 
 ## Rules and invariants
 

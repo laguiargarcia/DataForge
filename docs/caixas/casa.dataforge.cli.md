@@ -40,7 +40,7 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 ## How to run and test
 
 ```bash
-export DATAFORGE_HOME=~/src/DataForge
+export DATAFORGE_HOME=$PWD                   # the worktree you work in
 dataforge run GetFinance finance_demo
 pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_validate.py \
   tests/test_cli_execucoes_logs.py tests/test_scheduler.py tests/test_windows_task_registration.py
@@ -50,8 +50,9 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 
 - An unguarded exception in a command still gives `exit_code == 1` in `CliRunner`, with no trace
   (`bd memories typer-click`).
-- df-q8j9 (open): the Windows task's time limit. The logon mode is settled: every task is registered
-  S4U, so it runs whether or not the user is logged on (`dataforge/cli.py:370-375`; df-18s6, closed).
+- df-q8j9 (open): the Windows task's time limit. The logon mode is settled: a task is registered S4U, so it runs whether or not the user is logged on, except
+  from WSL or after a declined UAC prompt: those fall back to "only when logged on" and say so
+  (`dataforge/cli.py:436-470`; df-18s6, closed).
 - `jobs run` is a leftover only `bin/` calls (df-o0cc).
 
 ## Who it talks to
