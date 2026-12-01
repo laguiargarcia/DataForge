@@ -69,4 +69,4 @@ End to end through the screens: `npm run test:e2e` in the app folder, after `fin
 | Rotas → arquivos do workspace (`connections.yaml`) | [workspace-layout.md](../workspace-layout.md) |
 | Rotas → lago: reads curated and cleansed `accounts` | [published-tables.md](../architecture-v2/published-tables.md) |
 | Rotas → edição (`edicao.db`): reads and writes | [edits.md](../architecture-v2/edits.md) |
-| Rotas → extratos (`data/extratos`): writes the PDF, rereads, cleans temps | none |
+| Rotas → extratos (`ninho-dados/extratos`): writes the PDF, rereads, cleans temps | none |

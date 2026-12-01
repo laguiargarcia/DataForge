@@ -13,7 +13,7 @@ cannot be rebuilt.
 
 ## What it does, and what not
 
-- Zips `data/raw`, a copy of `data/edicao.db`, `data/extratos` (the PDFs, df-z4fh.5) and, when the
+- Zips `data/raw`, a copy of `data/edicao.db`, the `extratos` connection's folder, `ninho-dados/extratos` (the PDFs, df-z4fh.5) and, when the
   file exists, ninho's `ninho.db` (df-8x0m.23.20.11).
 - Leaves out cleansed (rebuilt from raw) and curated (the header comment of
   `scripts/backup/backup_dados.py`). The one curated table that accumulates and no job rebuilds is

@@ -64,10 +64,10 @@ model {
     extratosAlvo = banco 'Extratos em PDF' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Muda: saem de data/extratos do workspace para uma pasta do servidor ao lado do banco do app (ninho-dados/extratos), que entra no mesmo backup; o servidor grava, o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). A cópia dos PDFs que já existem é df-qut6.2'
+      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: quem grava passa a ser o servidor, no lugar do backend do app Finanças do PC'
       technology 'Pasta de arquivos (ninho-dados/extratos)'
       metadata {
-        bead ['df-qut6.1', 'df-qut6.2']
+        bead 'df-8x0m.23.19.8'
       }
     }
     lagoAlvo = banco 'Lago' {
@@ -201,12 +201,7 @@ model {
       bead 'df-8x0m.23.14'
     }
   }
-  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'O job extrato lê os PDFs como entrada; o job backup copia' {
-    #muda
-    metadata {
-      bead 'df-qut6.1'
-    }
-  }
+  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'O job extrato lê os PDFs como entrada; o job backup copia'
   casaAlvo.pipelineAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)'
   casaAlvo.pipelineAlvo -> outrasFontesAlvo 'Busca dados' {
     #novo

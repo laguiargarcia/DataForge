@@ -19,6 +19,8 @@ connections:
   # The bank statement PDFs (df-z4fh.5): the bank only exports PDF. The owner drops them here by hand or
   # uploads them through the Finanças app (its backend's POST /extratos writes here, df-7xk9.2). Read by the
   # task `extrato`; no pipeline script writes here. No rebuild: the backup job zips it with raw.
+  # A folder of the house server beside its database, outside the workspace like the backup job's
+  # `ninho` param: <prod>/ninho-dados/extratos (df-8x0m.23.35, df-qut6.1).
   extratos:
     type: pdf_dir
-    path: data/extratos/
+    path: ../../ninho-dados/extratos/

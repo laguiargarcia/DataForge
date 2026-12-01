@@ -197,7 +197,7 @@ intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval wi
 ### curated — `extrato`, `extrato_saldos` and `extrato_arquivos` (built by `cleansed2curated_extrato.py`)
 The bank only exports the checking-account statement as a PDF. The owner uploads each one through the
 Finanças app (its backend's `POST /extratos` checks it and saves it as `extrato_<from>_<to>.pdf`, df-7xk9.2)
-or drops it by hand in `data/extratos/` (connection `extratos`; `data/` is not versioned, and the `backup`
+or drops it by hand in `../../ninho-dados/extratos/` (connection `extratos`, beside the house app's database; not versioned, and the `backup`
 job zips the folder with raw, since a statement has no rebuild). The task `extrato` reads every `.pdf` there with `pypdf` and writes:
 ```
 extrato:        arquivo, account_uuid, dia, ordem (position within the day in the file), descricao,

@@ -85,7 +85,7 @@ model {
       #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
       description 'PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela do app Finanças; não se refazem'
-      technology 'Pasta de arquivos (data/extratos)'
+      technology 'Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)'
     }
     backupHoje = banco 'Zips do backup' {
       link ../docs/caixas/casa.backup.md 'doc'

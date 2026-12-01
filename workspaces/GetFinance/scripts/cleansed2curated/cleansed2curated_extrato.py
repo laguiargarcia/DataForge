@@ -1,5 +1,5 @@
 # cleansed2curated_extrato.py — task `extrato` (df-z4fh.5): os extratos do banco em PDF deixados na pasta
-# data/extratos/ (conexão `extratos`) viram curated.extrato (um lançamento por linha), curated.extrato_saldos
+# da conexão `extratos` (ninho-dados/extratos, fora do workspace) viram curated.extrato (um lançamento por linha), curated.extrato_saldos
 # (um saldo do dia por linha, com a conferência: saldo anterior + lançamentos - saldo do dia) e
 # curated.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou). Flat, top-to-bottom.
 # Lê os PDFs, cleansed.accounts e curated.dim_account; só grava essas três tabelas (inteiras): não mexe em
