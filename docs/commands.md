@@ -85,8 +85,8 @@ commit over prod's (df-bsb2.2.6.2):
 - it writes every file of the commit and deletes the files it wrote before that the commit dropped
   (`.mirrored-files` in the prod workspace lists them; without that file nothing is deleted);
 - prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`, `report/`,
-  `triggers/`, `deploy/.ledger/`, `.venv/`, caches, `config/investments.yaml`,
-  `config/merchant_normalization.local.yaml`;
+  `triggers/`, `deploy/.ledger/`, `.venv/`, caches, `config/investments.yaml`
+  (`scripts/prod/mirror_workspace.py:26-27`);
 - while the prod workspace still has a `.git` (the old checkout of the private repo) it mirrors
   nothing and says so; the switch is df-bsb2.2.6.3;
 - a failed mirror puts the workspace back and the deploy rolls the engine back too.
@@ -139,8 +139,8 @@ A crash of the server shows in the Windows Application log (event 1000, `pythonw
 `<win>/logs/background.log` as a `Started server process` with no `Shutting down` before it.
 
 (`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) `-Ref` also exists
-but needs a checkout that Windows git can read, which the Windows folder stops being once its core
-source is removed (df-qryy).
+but needs a checkout that Windows git can read, which the Windows folder no longer is: its core
+source was removed (df-b86q).
 
 ## Registering triggers with the OS scheduler
 
@@ -359,7 +359,7 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", 
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/transacoes?mes=2026-03'
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"subcategoria": "<one of the categories>"}' \
-  http://127.0.0.1:8100/api/financas/correcoes/<transaction id>      # saved in the app database (data/edicao.db)
+  http://127.0.0.1:8100/api/financas/correcoes/<transaction id>      # saved in the workspace's edits file (data/edicao.db)
 curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/aplicar                # "apply": the server asks the engine (`dataforge run ... --detach`); answers the run id
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esperar=60'   # the run's state; esperar holds the answer until it ends (up to 60 s)
 ```
@@ -379,7 +379,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esper
   `{"nome", "senha"}` of a person of `pessoas` (below) answers 204 and the cookie `ninho_sessao`
   (`HttpOnly`, `Secure`, `SameSite=Strict`, 90 days); a wrong password, an unknown name and an empty
   field all answer the same 401. The screen shows its own login form; there is no HTTP Basic, and no
-  answer carries `WWW-Authenticate`. Every other `/api/` route answers 401 without a live session.
+  answer carries `WWW-Authenticate`. Every other `/api/` route but `/api/sair` (204 even without one) answers 401 without a live session.
   The cookie's token is random; the table `sessoes` of `NINHO_BANCO` keeps only its SHA-256, so a
   session survives a restart of the server. A session lives 90 days from its last use: a use more
   than a day after the last one pushes the expiry and sends the cookie again. `POST /api/sair` ends

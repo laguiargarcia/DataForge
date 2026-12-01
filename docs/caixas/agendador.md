@@ -27,8 +27,9 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
 
 - Cron is stored in UTC; the OS task gets the local time (`dataforge/cli.py:562`).
 - Logon is S4U: runs logged on or not, no password, but no network shares, mapped drives or
-  DPAPI (`dataforge/cli.py:373`). Non-elevated registration gets UAC per trigger and may fall back
-  to "only when logged on" (`dataforge/cli.py:377`).
+  DPAPI (`dataforge/cli.py:370-374`). Two cases fall back to "only when logged on" and say so:
+  registering from WSL (`dataforge/cli.py:449-456`), and a non-elevated registration whose UAC
+  prompt is declined (`dataforge/cli.py:460-470`).
 - A disabled trigger file removes its task on `register-triggers` (`dataforge/cli.py:1066`).
 - Rules and costs in full: `docs/architecture.md`, "OS scheduler registration".
 
