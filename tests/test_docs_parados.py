@@ -285,3 +285,14 @@ def test_gate_check_survives_a_failing_report(repo, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "docs: stale-doc check failed: kaput" in out
     assert "quality gate: ok" in out
+
+
+def test_the_citations_of_some_files_only(repo):
+    """What the hook hands a session (df-k0gc3): the warnings about the files it edited, no others."""
+    (repo / "pkg" / "outro.py").write_text("def f():\n    return 1\n", encoding="utf-8")
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    de_run = dp.citacoes_dos_arquivos(repo, ["pkg/run.py"], "main")
+    assert [a.split()[1] for a in de_run] == ["docs/x.md:10", "docs/x.md:16"]
+    assert dp.citacoes_dos_arquivos(repo, ["pkg/outro.py"], "main") == []
+    assert dp.citacoes_dos_arquivos(repo, [], "main") == []
+    assert dp.citacoes_dos_arquivos(repo, ["pkg/run.py"], "no-such-ref") == []
