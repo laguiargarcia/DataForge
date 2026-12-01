@@ -783,6 +783,12 @@ jobs:
           Push-Location $work
           & "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; assert (TELAS / 'index.html').is_file() and any((TELAS / 'assets').iterdir()), TELAS"
           Pop-Location
+          # update-prod leaves the ninho server's scripts in the home and registers no task (df-8x0m.23.66).
+          foreach ($name in "start-ninho.ps1", "register-ninho-task.ps1") {
+            if (-not (Test-Path -LiteralPath "$work/ninho-servidor/$name")) { throw "$name was not installed" }
+          }
+          if (Test-Path -LiteralPath "$work/ninho-servidor.env") { throw "update-prod wrote the server's configuration" }
+          if (Get-ScheduledTask -TaskPath '\ninho\' -ErrorAction SilentlyContinue) { throw "update-prod registered a task" }
   report:
     # One comment on the PR with every job's result and output, edited on each push (scripts/ci_report.py).
     if: always() && github.event_name == 'pull_request'

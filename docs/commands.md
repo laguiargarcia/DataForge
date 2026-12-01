@@ -96,6 +96,35 @@ After a deploy that went through, it builds the C4 drawings of the same commit
 `<win>\arquitetura.html`: open that file on Windows to see the drawings of what is deployed
 (df-oa3j). A failed build only warns and leaves the previous page.
 
+**The ninho server stays on** (df-8x0m.23.66; the contract: `docs/architecture-v2/operations.md`).
+Each deploy copies `scripts/prod/start-ninho.ps1` and `register-ninho-task.ps1` of its commit to
+`<win>\ninho-servidor\`; it registers no task and writes no configuration. The Task Scheduler task
+`\ninho\servidor` starts with the machine, as Lucas whether he is logged on or not (S4U, no
+password), with no time limit, and runs `start-ninho.ps1`. That script reads
+`<win>\ninho-servidor.env`, runs `python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1
+--port 8100` from `.venv-prod` with those values, appends the server's output to
+`<win>\logs\ninho-servidor.log` and, when the server ends, starts it again after 10 seconds. The
+loop is the script's because the Task Scheduler does not restart a task whose action exits non-zero
+(df-muzy).
+
+- **Lucas registers the task, once**: it needs administrator permission, which a session does not
+  have, and asks for no password. With no server started by hand left running, in a PowerShell
+  opened with "Run as administrator":
+  `powershell -ExecutionPolicy Bypass -File '<WIN>\ninho-servidor\register-ninho-task.ps1'`.
+  It registers the task, lets Lucas's own non-elevated processes (a session, a deploy) start and
+  stop it, and starts it. Again only when a change to `register-ninho-task.ps1` changes the task;
+  a new `start-ninho.ps1` is used from the server's next start.
+- **The configuration** is `<win>\ninho-servidor.env`: `NAME=value` lines, `#` for a comment, only
+  `NINHO_` names; `NINHO_WORKSPACE` and `NINHO_BANCO` are required, `NINHO_DATAFORGE` is optional
+  (without it the server uses the `dataforge.exe` of `.venv-prod`). The register script writes it
+  with that folder's values when it does not exist; from then on it is Lucas's, and no deploy and no
+  session writes it. A missing or wrong file ends the start script with exit 2, said in the log.
+- **Stop and start** (a session, for a deploy Lucas asked for; "Prod is busy" below):
+  `Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` ends the script and the server,
+  `Start-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` starts them. `Stop-Process` of the
+  server alone only makes the script start it again. The state:
+  `(Get-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor').State` (`Running` while it is up).
+
 One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
 `$PROD_TMP/df-deploy.state` (`PROD_TMP` of `prod.env`) says `running <sha> <time>` from the start and `finished <sha> <exit>` at
 the end; when the shell that ran the pull dies mid-deploy (a session closed during `git pull`), the
@@ -131,8 +160,9 @@ else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3).
 (`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses, and
 `dataforge stop` does not know it. For a deploy Lucas asked for, the session stops it itself (Lucas,
 2026-11-24: permanent; an `autoMode.allow` rule in `.claude/settings.local.json`): no job running,
-`Stop-Process -Id <pid>` (no `-Force`), deploy, then start it again with `NINHO_WORKSPACE`,
-`NINHO_BANCO` (`<WIN>\ninho-dados\ninho.db`; the people who log in are in it, df-8x0m.23.6.2). Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so it is checked with a real session: the screen opened on the phone or the PC, or the route called with a session cookie; a Claude session knows nobody's password, so this one is usually Lucas's.
+`Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` (a `Stop-Process` of the server would
+only make its start script start it again), deploy, then `Start-ScheduledTask` with the same names
+("The ninho server stays on" above; its values come from `<WIN>\ninho-servidor.env`). Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so it is checked with a real session: the screen opened on the phone or the PC, or the route called with a session cookie; a Claude session knows nobody's password, so this one is usually Lucas's.
 To see who holds prod:
 `powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in

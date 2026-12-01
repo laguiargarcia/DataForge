@@ -24,6 +24,9 @@ What it does:
      together with the -Requirements files, in one resolve under the same -Constraints.
   4. Keeps every installed wheel under <StateDir>\releases, with current.json and
      previous.json naming the active release and the one -Rollback returns to.
+  5. Copies the ninho server's scripts of this release (start-ninho.ps1, register-ninho-task.ps1,
+     beside this one) to <DataForgeHome>\ninho-servidor (df-8x0m.23.66). It registers no task and
+     never writes <DataForgeHome>\ninho-servidor.env: the owner runs register-ninho-task.ps1 once.
 
 Limits, by design of the engine today:
   - The engine has no lock or PID file. The two checks above are the best signal there is, and
@@ -255,6 +258,20 @@ function Assert-Installed([bool]$ExpectEditable) {
     return $src
 }
 
+function Install-NinhoScripts {
+    # The task \ninho\servidor runs start-ninho.ps1 from this folder, so its path never changes.
+    if (-not $DataForgeHome) {
+        Write-Warning "DATAFORGE_HOME is not set and -DataForgeHome was not given: the ninho server's scripts were not installed."
+        return
+    }
+    $target = Join-Path $DataForgeHome "ninho-servidor"
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    foreach ($name in @("start-ninho.ps1", "register-ninho-task.ps1")) {
+        Copy-Item -Force -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $target
+    }
+    Write-Host "The ninho server's scripts are in $target"
+}
+
 # --- main -----------------------------------------------------------------------------------
 $venv = (Resolve-Path -LiteralPath $VenvPath).Path
 $py = Join-Path $venv "Scripts\python.exe"
@@ -359,5 +376,6 @@ try {
 }
 Write-Json $currentFile $current
 if ($previous) { Write-Json $previousFile $previous }
+Install-NinhoScripts
 $from = if ($previous) { $previous.id } else { "none" }
 Write-Host "UPDATE OK: $id (was: $from). Roll back with -Rollback."

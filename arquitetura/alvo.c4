@@ -46,10 +46,10 @@ model {
       #muda
       link ../docs/architecture-v2/server-modules.md 'doc'
       link ../docs/architecture-v2/operations.md 'doc extra'
-      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra; passa a subir com a máquina e a voltar sozinho depois de cair, hoje é iniciado à mão (operations.md, df-8x0m.23.66)'
+      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
-        bead ['df-8x0m.23.19', 'df-8x0m.23.21', 'df-8x0m.23.66']
+        bead ['df-8x0m.23.19', 'df-8x0m.23.21']
         codigo ['ninho']
       }
     }
