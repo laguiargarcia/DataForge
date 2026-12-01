@@ -23,7 +23,8 @@ The files that say what the workspace runs and where its data is. No code runs h
 ## What it does not hold
 
 `triggers/`, `.env`, the real `data/` and `config/investments.yaml` exist only in prod, outside git;
-no deploy touches them (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3).
+no deploy touches them (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3). The `schedule:` of a job.yaml is in
+git, though, and `schedule-sync` would register it beside the triggers ([agendador](agendador.md), df-620e).
 
 ## Rules and invariants
 

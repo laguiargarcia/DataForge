@@ -22,7 +22,8 @@ pipeline owns no server and no scheduler. What the data is and how its tests wor
   `edicao.abrir_leitura` (`scripts/report/edicao.py:78`; contract `docs/architecture-v2/edits.md`).
   The exception is the `finance_demo` seed (`scripts/report/carga_inicial_edicao.py:33`).
 - Does not schedule itself: the triggers live only in prod, outside git (see
-  [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)).
+  [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)). But `finance_daily`'s `job.yaml` in git has
+  `schedule: "0 6 * * *"`, which `schedule-sync` would register ([agendador](agendador.md), df-620e).
 
 ## Parts
 

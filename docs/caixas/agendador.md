@@ -32,7 +32,8 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
   (`jobs/finance_daily/job.yaml:2`), so a `schedule-sync` in prod would add a second 06:00 run beside
   the `daily` trigger, and a second fetch the same UTC day replaces the raw partition (df-fs58).
   Prod has only the trigger tasks (checked 2026-12-01); do not run `schedule-sync` there (df-620e).
-- Cron is stored in UTC; the OS task gets the local time (`dataforge/cli.py:562`).
+- A trigger's cron is stored in UTC and the OS task gets the local time (`dataforge/cli.py:562`, `:599`).
+  A job's `schedule:` is not shifted: `schedule-sync` registers it as written, as local time (`dataforge/cli.py:626-632`).
 - Logon is S4U: runs logged on or not, no password, but no network shares, mapped drives or
   DPAPI (`dataforge/cli.py:370-374`). Two cases fall back to "only when logged on" and say so:
   registering from WSL (`dataforge/cli.py:449-456`), and a non-elevated registration whose UAC
