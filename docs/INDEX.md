@@ -63,7 +63,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.extratos.md | Extratos em PDF | Working on the C4 box casaHoje.extratosHoje or the code it covers |
+| docs/caixas/casa.extratos.md | Extratos em PDF | Working on the C4 box casaHoje.extratosHoje or casaAlvo.extratosAlvo, or the code it covers |
 
 #### Backend GetFinance
 

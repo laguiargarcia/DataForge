@@ -35,16 +35,20 @@ def test_mainwindow_has_workspace_signal(monkeypatch):
     win.close()
 
 
-def test_scheduler_in_sections(monkeypatch):
-    """'Scheduler' is present in MainWindow.SECTIONS between 'Jobs' and 'SQL'."""
-    app = _get_app()
+def test_sections_are_jobs_and_scheduler_only():
+    """The admin window has only the sections that work (df-8x0m.23.60)."""
+    _get_app()
     from dataforge.gui.main_window import MainWindow
-    assert "Scheduler" in MainWindow.SECTIONS
-    sections = MainWindow.SECTIONS
-    jobs_idx = sections.index("Jobs")
-    sql_idx = sections.index("SQL")
-    scheduler_idx = sections.index("Scheduler")
-    assert jobs_idx < scheduler_idx < sql_idx
+    assert MainWindow.SECTIONS == ["Jobs", "Scheduler"]
+
+
+def test_one_panel_per_section(monkeypatch):
+    """The stack holds exactly one real panel per section."""
+    _get_app()
+    from dataforge.gui.main_window import MainWindow
+    win = _make_window(monkeypatch)
+    assert win._stack.count() == len(MainWindow.SECTIONS)
+    win.close()
 
 
 def test_panels_connected_to_workspace_signal(monkeypatch):
@@ -93,16 +97,6 @@ def test_workspace_loaded_after_panels(monkeypatch):
         "_load_workspaces must be called after _load_panels (Pitfall 4)"
     )
     win.close()
-
-
-def test_sections_order(monkeypatch):
-    """Jobs < Scheduler < SQL and Dashboards < Settings, with Settings last."""
-    app = _get_app()
-    from dataforge.gui.main_window import MainWindow
-    s = MainWindow.SECTIONS
-    assert s.index("Jobs") < s.index("Scheduler") < s.index("SQL")   # unchanged invariant
-    assert s.index("Dashboards") < s.index("Settings")
-    assert s.index("Settings") == len(s) - 1   # Settings stays last
 
 
 def test_mainwindow_sem_bandeja_e_sem_daemon(monkeypatch):

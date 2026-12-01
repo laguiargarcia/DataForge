@@ -18,7 +18,7 @@ contract does not name.
 | Piece | What it is | What it never does |
 | --- | --- | --- |
 | **House server** (ninho, `ninho/`) | The only process always on and the only one that knows people and login. Modules: finances, list, calendar, wishes (`server-modules.md`). Serves phones and the PC the same way. | Run a pipeline itself; write to the lake. |
-| **App database** | Everything a person typed: people, list, calendar, the finance edits (`edits.md`). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
+| **App database** | Everything a person typed: people, list, calendar, the finance edits (`edits.md`). Beside it, in the same backup, the folder of the bank statement PDFs a person sends (`ninho-dados/extratos`; df-8x0m.23.35). It cannot be rebuilt, so it is the one that needs a real backup. | Hold anything the pipeline can compute again. |
 | **Lake** | The pipeline's tables: raw in Parquet, today and in the target (Lucas, 2026-11-30, df-sgo8), which in the target only grows; cleansed and curated in Delta Lake, rebuilt from raw (except `fact_investment_position`, which accumulates); the published tables are the curated ones the server reads (`published-tables.md`). | Take a write from the server. |
 | **DataForge** (`dataforge/`) | A generic orchestrator and nothing else: engine, scheduler, run history, CLI, an admin screen. It runs and ends. | Serve product data, host an app, know a user. |
 
@@ -29,6 +29,10 @@ package with the business rules and the routes of its screens. In the target all
 - **Who writes what.** The app database: the server only; the pipeline reads the finance edits as
   input. The lake: the pipeline only; the server reads the published tables. Run history and
   schedules: DataForge; the server follows a run it asked for (`engine-interface.md`).
+- **Statement PDFs** (`ninho-dados/extratos`, beside the app database; Lucas, 2026-11-30,
+  df-8x0m.23.35). The server writes what a person uploads; the pipeline reads them as input (the
+  `extrato` job), like the edits; the `backup` job zips them with the app database. Moving today's
+  `data/extratos` there is df-qut6.1 (the pipeline) and df-qut6.2 (the real files, backed up first).
 - **Dependencies.** The product uses the engine only through its public interface, the CLI
   (`engine-interface.md`); the engine never imports the product and has no rule, route or job for
   one product only. "Apply" after an edit stays a job asked of the engine (`reclassificar`).

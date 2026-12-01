@@ -128,7 +128,7 @@
     "F841": 17
   },
   "tests/test_gui_main_window.py": {
-    "F841": 7
+    "F841": 5
   },
   "tests/test_gui_scheduler.py": {
     "F841": 3

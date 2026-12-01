@@ -1,6 +1,6 @@
 ---
 topic: "Extratos em PDF"
-read_when: "Working on the C4 box casaHoje.extratosHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.extratosHoje or casaAlvo.extratosAlvo, or the code it covers"
 code:
   - workspaces/GetFinance/connections/connections.yaml
   - workspaces/GetFinance/apps/financas/backend/main.py
@@ -14,6 +14,12 @@ status: pronto
 The folder `data/extratos/` of the GetFinance workspace (connection `extratos`, type `pdf_dir`,
 `connections/connections.yaml::extratos`). It holds the bank's statement PDFs. The bank exports only PDF,
 and a PDF cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4fh.5).
+
+**In the target** (`casaAlvo.extratosAlvo`; Lucas, 2026-11-30, df-8x0m.23.35): the PDFs move to a
+folder of the house server beside the app database, `ninho-dados/extratos`, and the `backup` job zips them with the app database.
+The server writes what a person uploads (df-8x0m.23.19.8); the pipeline reads them as input, like
+the edits. The connection moves in df-qut6.1; the real files are copied, with a backup first, in
+df-qut6.2. Until then the sections below describe today's folder.
 
 ## What it does, and what not
 

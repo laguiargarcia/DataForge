@@ -50,3 +50,27 @@ export const pedirAplicar = () => pedir<Execucao>('POST', 'aplicar')
 /** O estado da execução; com `esperar` (segundos), o servidor só responde quando ela acaba ou o tempo passa. */
 export const andamento = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `aplicar/${segmento(runId)}?esperar=${esperar}`)
+
+/** Uma transação de caixa de uma categoria do resumo; `valor` positivo é o que saiu. */
+export type SaidaDoResumo = { id: string; date: string; nome: string; valor: number; conta: string }
+/** Uma categoria de saída: `parcela` é a fração do que saiu (null se nada saiu) e `largura`, de 0 a 1, a fração da maior categoria. */
+export type CategoriaDoResumo = {
+  grupo: string
+  categoria: string
+  valor: number
+  parcela: number | null
+  largura: number
+  transacoes: SaidaDoResumo[]
+}
+/** O resumo de um mês, pronto do servidor (ninho/financas/leitura.py::resumo); um mês sem dados tem os números null e a lista vazia. */
+export type Resumo = {
+  mes: string
+  entrou: number | null
+  saiu: number | null
+  sobrou: number | null
+  fatura: number | null
+  na_conta: number | null
+  investido: number | null
+  categorias: CategoriaDoResumo[]
+}
+export const lerResumo = (mes: string) => pedir<Resumo>('GET', `resumo?mes=${mes}`)

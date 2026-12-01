@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, corrigir, desfazer, lerMeses, lerTransacoes } from './api'
+import { andamento, corrigir, desfazer, lerMeses, lerResumo, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -55,5 +55,11 @@ describe('api', () => {
     const f = falso(resposta(200, { run_id: 'r1', state: 'running' }))
     await andamento('r1', 20)
     expect(f.mock.calls[0][0]).toBe('api/financas/aplicar/r1?esperar=20')
+  })
+
+  it('pede o resumo do mês, relativo à página', async () => {
+    const f = falso(resposta(200, { mes: '2026-06', entrou: null, categorias: [] }))
+    expect((await lerResumo('2026-06')).categorias).toEqual([])
+    expect(f.mock.calls[0][0]).toBe('api/financas/resumo?mes=2026-06')
   })
 })

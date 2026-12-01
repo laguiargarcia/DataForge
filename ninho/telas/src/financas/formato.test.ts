@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brl, deslocar, diaMes, mesDe, mesValido, rotuloMes, tipoConta } from './formato'
+import { brl, deslocar, diaMes, larguraDaBarra, mesDe, mesValido, percentual, rotuloMes, tipoConta } from './formato'
 
 // Intl separa "R$" do número com NBSP.
 const semNbsp = (texto: string) => texto.replaceAll(' ', ' ')
@@ -39,5 +39,17 @@ describe('meses', () => {
 describe('tipoConta', () => {
   it('traduz os tipos da tabela e deixa um desconhecido como veio', () => {
     expect([tipoConta('BANK'), tipoConta('CREDIT'), tipoConta('OUTRO')]).toEqual(['Conta', 'Cartão', 'OUTRO'])
+  })
+})
+
+describe('percentual', () => {
+  it('arredonda a fração ao inteiro', () => {
+    expect([percentual(0.32), percentual(0.005), percentual(1)]).toEqual(['32%', '1%', '100%'])
+  })
+})
+
+describe('larguraDaBarra', () => {
+  it('dá uma fatia visível mínima a quem tem largura 0 e mantém o resto', () => {
+    expect([larguraDaBarra(0), larguraDaBarra(0.5), larguraDaBarra(1)]).toEqual(['3%', '50%', '100%'])
   })
 })
