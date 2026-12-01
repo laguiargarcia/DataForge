@@ -591,6 +591,17 @@ def test_a_name_that_is_no_file_leaves_the_last_file_cited(repo):
     assert _citing(repo, "`pkg/dag.py:2` writes `edicao.db` with `os.replace` (`:9`).\n") == []
 
 
+def test_a_bare_line_after_a_code_file_name_that_is_no_file_fails(repo):
+    """`pkg/gone.py` ends like code and is no file: `:2` must not be checked against pkg/dag.py (df-n0leg)."""
+    assert _citing(repo, "`pkg/dag.py:2`, then `pkg/gone.py` (`:2`) and `gone.yaml` (::chave).\n") == [
+        "error: docs/engine.md:10: :2 follows `pkg/gone.py`, which names no one file of the repo",
+        "error: docs/engine.md:10: ::chave follows `gone.yaml`, which names no one file of the repo"]
+
+
+def test_a_code_file_name_that_is_no_file_fails_nothing_alone(repo):
+    assert _citing(repo, "`pkg/dag.py:2` came from `pkg/gone.py`.\n\nThen `pkg/engine.py` (`:4`).\n") == []
+
+
 def test_a_bare_line_after_a_name_two_files_could_be_fails(repo):
     for folder in ("other", "more"):
         (repo / folder).mkdir()
@@ -894,6 +905,28 @@ def test_an_attribute_or_item_assignment_defines_no_name(repo):
     body = "".join(f"`pkg/cfg.py::{name}` " for name in ("CFG", "a", "b", "c", "os", "key", "obj")) + "\n"
     assert _symbols(repo, {"pkg/cfg.py": py}, body) == [
         f"error: docs/engine.md:10: pkg/cfg.py::{name}: pkg/cfg.py defines no {name}" for name in ("os", "key", "obj")]
+
+
+def test_the_names_a_module_level_block_binds_are_read(repo):
+    """The target of a for, the `as` of a with and what a case body defines (df-g11kw); not a capture
+    of a case pattern nor the `as` of an except."""
+    py = ("import os\nfor i, (j, *k) in []:\n    DENTRO = 1\nwith open('x') as f, open('y') as (g, h):\n    pass\n"
+          "match os.name:\n    case 'nt':\n        def so_windows():\n            pass\n"
+          "    case outro:\n        PADRAO = 2\ntry:\n    pass\nexcept OSError as erro:\n    pass\n")
+    lidos = ("i", "j", "k", "DENTRO", "f", "g", "h", "so_windows", "PADRAO")
+    body = "".join(f"`pkg/blk.py::{name}` " for name in (*lidos, "outro", "erro")) + "\n"
+    assert _symbols(repo, {"pkg/blk.py": py}, body) == [
+        f"error: docs/engine.md:10: pkg/blk.py::{name}: pkg/blk.py defines no {name}" for name in ("outro", "erro")]
+    assert docs.SIMBOLOS[".py"](py)["i"] == [(2, 3)]
+    assert docs.SIMBOLOS[".py"](py)["g"] == [(4, 5)]
+
+
+def test_a_comment_mark_inside_a_c4_title_opens_no_comment(repo):
+    """The `{` after a quoted title holding // still opens the body, so `dentro` nests under `a` (df-g11kw)."""
+    c4 = "model {\n  a = caixa 'ver http://x' {\n    dentro = caixa \"y // z\" // um { solto\n  }\n  b = caixa\n}\n"
+    body = "`arquitetura/n.c4::a.dentro`, `arquitetura/n.c4::b`, `arquitetura/n.c4::a.b`\n"
+    assert _symbols(repo, {"arquitetura/n.c4": c4}, body) == [
+        "error: docs/engine.md:10: arquitetura/n.c4::a.b: arquitetura/n.c4 defines no a.b"]
 
 
 def test_the_items_of_a_toml_array_are_no_keys(repo):

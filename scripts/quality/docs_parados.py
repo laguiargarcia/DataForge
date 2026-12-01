@@ -18,7 +18,8 @@ scripts/arquitetura/docs.py, which also reads the citations):
   the `}`, `)` or `]` at column 0 that closes it; an `export { ... }` name, the lines of that list.
 
 A changed doc line = a line a hunk of the doc's diff touches (a mode change alone touches none); every
-line of an untracked doc counts as changed, so it never warns. The gate's final line counts the
+line of an untracked doc counts as changed, so it never warns. A doc moved with `git mv` is compared
+with the file it was at the merge-base (git's rename detection). The gate's final line counts the
 warnings and the citations of a changed symbol on changed doc lines (Relatorio).
 
 Only the changed files of those kinds are read, and the docs only when one of their symbols changed,
@@ -101,10 +102,21 @@ def simbolos_mudados(root: Path, mb: str, changed: set[str]) -> dict[str, tuple[
     return out
 
 
+def _veio_de(root: Path, mb: str, doc: str) -> str | None:
+    """The path `doc` had at the merge-base, when the branch moved it there (git's rename detection)."""
+    campos = _git(root, "diff", "-z", "-M", "--diff-filter=R", "--name-status", mb) or []
+    return next((de for de, para in zip(campos[1::3], campos[2::3], strict=False) if para == doc), None)
+
+
 def linhas_mudadas(root: Path, mb: str, doc: str) -> set[int] | None:
     """The lines of `doc` the branch added or changed: the ones a hunk of its diff touches (none when
-    only its mode changed); None for all of them when git does not track the doc (untracked)."""
-    diff = _run(root, "diff", "-U0", "--no-renames", mb, "--", doc) or ""
+    only its mode changed); None for all of them when git does not track the doc (untracked). A doc
+    the branch moved is compared with the file it was at the merge-base, so moving it changes no line."""
+    de = None if _run(root, "cat-file", "-e", f"{mb}:{doc}") is not None else _veio_de(root, mb, doc)
+    if de:
+        diff = _run(root, "diff", "-U0", "-M", mb, "--", de, doc) or ""
+    else:
+        diff = _run(root, "diff", "-U0", "--no-renames", mb, "--", doc) or ""
     hunks = list(_HUNK.finditer(diff))
     if not hunks and _run(root, "ls-files", "--error-unmatch", "--", doc) is None:
         return None
