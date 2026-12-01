@@ -16,9 +16,10 @@
 //   do apiHoje.
 // - Os dois contêineres que saem inteiros (backend e front do app Finanças) ficam só no alvo.c4, sem
 //   componentes: as setas de um componente deles para um componente que fica partem do contêiner.
-// - Os extratos em PDF e os zips do backup não têm caixa no alvo (README): as setas de hoje para eles
-//   ficam fora até df-8x0m.23.35 dizer onde os extratos moram. O ninho.db e o edicao.db são o banco
-//   do app: as duas cópias do backup viram uma seta só.
+// - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
+//   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
+//   a task extrato e o backup leem. O ninho.db e o edicao.db são o banco do app: as duas cópias do
+//   backup viram uma seta só.
 // - O que sai do DataForge vira componente #sai: a hospedagem de apps (com as rotas do build e do
 //   proxy, api/routers/apps.py), a rota genérica de tabelas (api/routers/tables.py) e as leituras
 //   Delta, que saem com os dois que as usam. O que docs/architecture-v2/README.md só aponta como candidato (GUI,
@@ -625,6 +626,12 @@ model {
       codigo ['ninho/financas/edicoes.py', 'ninho/banco.py']
     }
   }
+  casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado, relê os guardados para achar repetidos e os lista' {
+    #novo
+    metadata {
+      bead 'df-8x0m.23.19.8'
+    }
+  }
   casaAlvo.servidorAlvo.financasNinhoAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas' {
     #muda
     metadata {
@@ -825,6 +832,13 @@ model {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
     }
   }
+  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.extratosAlvo 'Copia os PDFs' {
+    #muda
+    metadata {
+      bead 'df-qut6.1'
+      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+    }
+  }
   casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
@@ -835,6 +849,13 @@ model {
     metadata {
       bead 'df-o0cc'
       codigo ['workspaces/GetFinance/bin/run.sh', 'workspaces/GetFinance/bin/run.ps1']
+    }
+  }
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.extratosAlvo 'Lê os PDFs (task extrato)' {
+    #muda
+    metadata {
+      bead 'df-qut6.1'
+      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as explicações (conferência de saldo)' {

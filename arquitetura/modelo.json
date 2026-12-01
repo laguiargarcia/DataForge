@@ -477,7 +477,7 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o workspace ir para ninho/financas; falta a cópia fora deste disco; onde moram os extratos em PDF está a decidir",
+      "description": "O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o workspace ir para ninho/financas; falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)",
       "id": "casaAlvo.bancoAppAlvo",
       "kind": "banco",
       "links": [
@@ -490,8 +490,7 @@
         "bead": [
           "df-8x0m.23.14",
           "df-8x0m.23.9",
-          "df-8x0m.19",
-          "df-8x0m.23.35"
+          "df-8x0m.19"
         ]
       },
       "tags": [
@@ -858,6 +857,29 @@
       ],
       "technology": "Python",
       "title": "Tipos de task"
+    },
+    {
+      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Muda: saem de data/extratos do workspace para uma pasta do servidor ao lado do banco do app (ninho-dados/extratos), que entra no mesmo backup; o servidor grava, o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). A cópia dos PDFs que já existem é df-qut6.2",
+      "id": "casaAlvo.extratosAlvo",
+      "kind": "banco",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.extratos.md"
+        }
+      ],
+      "metadata": {
+        "bead": [
+          "df-qut6.1",
+          "df-qut6.2"
+        ]
+      },
+      "tags": [
+        "muda",
+        "servidoPelaProd"
+      ],
+      "technology": "Pasta de arquivos (ninho-dados/extratos)",
+      "title": "Extratos em PDF"
     },
     {
       "description": "O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.62); apagado, não movido (engine-scope.md, df-8x0m.23.61)",
@@ -3885,6 +3907,22 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo -> casaAlvo.extratosAlvo: O job extrato lê os PDFs como entrada; o job backup copia",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "bead": "df-qut6.1"
+      },
+      "source": "casaAlvo.pipelineAlvo",
+      "tags": [
+        "muda"
+      ],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "O job extrato lê os PDFs como entrada; o job backup copia"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo: Grava raw, cleansed e publicado (único escritor); o job backup copia o raw",
       "kind": null,
       "links": [],
@@ -3949,6 +3987,23 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.extratosAlvo: Copia os PDFs",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "bead": "df-qut6.1",
+        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
+      "tags": [
+        "muda"
+      ],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "Copia os PDFs"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.lagoAlvo: Copia o raw",
       "kind": "leitura",
       "links": [],
@@ -3997,6 +4052,23 @@
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
       "title": "Lê as explicações (conferência de saldo)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.extratosAlvo: Lê os PDFs (task extrato)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "bead": "df-qut6.1",
+        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
+      "tags": [
+        "muda"
+      ],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "Lê os PDFs (task extrato)"
     },
     {
       "description": null,
@@ -4188,6 +4260,22 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo: Grava o PDF enviado e lista os guardados",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8x0m.23.19.8"
+      },
+      "source": "casaAlvo.servidorAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "Grava o PDF enviado e lista os guardados"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.servidorAlvo -> casaAlvo.lagoAlvo: Só leitura, pelas tabelas publicadas",
       "kind": "leitura",
       "links": [],
@@ -4314,6 +4402,22 @@
       "target": "casaAlvo.dataforgeAlvo.cliAlvo",
       "technology": null,
       "title": "Pede o job (run --detach) e acompanha (run-state --wait) pela CLI"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.extratosAlvo: Grava o PDF enviado, relê os guardados para achar repetidos e os lista",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "bead": "df-8x0m.23.19.8"
+      },
+      "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
+      "tags": [
+        "novo"
+      ],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "Grava o PDF enviado, relê os guardados para achar repetidos e os lista"
     },
     {
       "description": null,

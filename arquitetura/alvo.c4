@@ -55,10 +55,19 @@ model {
     bancoAppAlvo = banco 'Banco do app' {
       #muda #servidoPelaProd
       link ../docs/architecture-v2/edits.md 'doc'
-      description 'O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o workspace ir para ninho/financas; falta a cópia fora deste disco; onde moram os extratos em PDF está a decidir'
+      description 'O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o workspace ir para ninho/financas; falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)'
       technology 'SQLite'
       metadata {
-        bead ['df-8x0m.23.14', 'df-8x0m.23.9', 'df-8x0m.19', 'df-8x0m.23.35']
+        bead ['df-8x0m.23.14', 'df-8x0m.23.9', 'df-8x0m.19']
+      }
+    }
+    extratosAlvo = banco 'Extratos em PDF' {
+      #muda #servidoPelaProd
+      link ../docs/caixas/casa.extratos.md 'doc'
+      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Muda: saem de data/extratos do workspace para uma pasta do servidor ao lado do banco do app (ninho-dados/extratos), que entra no mesmo backup; o servidor grava, o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). A cópia dos PDFs que já existem é df-qut6.2'
+      technology 'Pasta de arquivos (ninho-dados/extratos)'
+      metadata {
+        bead ['df-qut6.1', 'df-qut6.2']
       }
     }
     lagoAlvo = banco 'Lago' {
@@ -159,6 +168,12 @@ model {
       bead 'df-8x0m.23.14'
     }
   }
+  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados' {
+    #novo
+    metadata {
+      bead 'df-8x0m.23.19.8'
+    }
+  }
   casaAlvo.servidorAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas' {
     #muda
     metadata {
@@ -184,6 +199,12 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
+    }
+  }
+  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'O job extrato lê os PDFs como entrada; o job backup copia' {
+    #muda
+    metadata {
+      bead 'df-qut6.1'
     }
   }
   casaAlvo.pipelineAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)'
