@@ -10,9 +10,10 @@ transversal: true
 
 ## Structure and the INDEX (df-8x0m.23.39.2)
 
-All project docs live in `docs/`, except a workspace's own docs, which live in
-`workspaces/<ws>/docs/` (GetFinance: `architecture.md`, `commands.md`). The INDEX does not route
-them; the [pipeline box doc](caixas/casa.pipeline.md) links them. `docs/INDEX.md` is the routing manifest, and it is generated:
+All project docs live in `docs/`, except the docs next to the code: a workspace's own docs
+(`workspaces/<ws>/docs/`; GetFinance: `architecture.md`, `commands.md`) and `README.md`, and the
+READMEs of `arquitetura/` and `ninho/identidade/`. The INDEX does not route them; other docs link them
+(the [pipeline box doc](caixas/casa.pipeline.md) links the workspace's). `docs/INDEX.md` is the routing manifest, and it is generated:
 never edit it by hand. After adding, moving or changing the front matter of a doc, or changing a
 box's `doc` link in `arquitetura/`, run
 
