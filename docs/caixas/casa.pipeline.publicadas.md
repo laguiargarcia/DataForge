@@ -24,11 +24,9 @@ detail.
 
 ## Rules and invariants
 
-From [published-tables.md](../architecture-v2/published-tables.md), "Owners" and "Check":
-- The pipeline is the only writer of the lake and owns the list and the schema; the server only
-  reads, and never an internal table.
-- A schema change goes into the declaration, the pipeline and the server's route in the same change.
-- A table outside the list is internal and may change freely.
+[published-tables.md](../architecture-v2/published-tables.md): "What crosses" (a table outside the
+list is internal and may change freely), "Owners" and "Check" (who writes and owns the list and the
+schema, and how a schema change travels).
 
 ## Today
 
@@ -44,7 +42,7 @@ Nothing to run yet (df-8x0m.23.45).
 
 - Until the check exists, a renamed or dropped column breaks a screen, not a run. The one route
   already on the target path (`GET /api/financas/transacoes`) fails the read when a column it hands
-  out is missing (`COLUNAS` in `ninho/financas/leitura.py`), but no test pins that by name yet
+  out is missing (`ninho/financas/leitura.py::COLUNAS`), but no test pins that by name yet
   (published-tables.md, "Covered by").
 
 ## Who it will talk to
@@ -54,5 +52,5 @@ Nothing to run yet (df-8x0m.23.45).
 | DataForge tasks → publicadas: launches the check at the end of each job | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | publicadas → lake: reads the published tables, compares with the schema | [published-tables.md](../architecture-v2/published-tables.md) |
 
-The box is tagged `servidoPelaProd` in `arquitetura/componentes-alvo.c4:367`: closing its bead needs
+The box is tagged `servidoPelaProd` in `arquitetura/componentes-alvo.c4::publicadasAlvo`: closing its bead needs
 the prod-served check (CLAUDE.md, df-8x0m.23.42).

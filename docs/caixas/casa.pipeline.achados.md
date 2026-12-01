@@ -9,23 +9,23 @@ status: pronto
 # Achados das validações
 
 A folder of JSON files, `data/validation/` of the GetFinance workspace: the `validation` connection
-(`workspaces/GetFinance/connections/connections.yaml:14-18`). It holds no code; the writer and the
+(`workspaces/GetFinance/connections/connections.yaml::connections.validation`). It holds no code; the writer and the
 reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions](casa.pipeline.functions.md)).
 `data/` is gitignored: the folder exists only where a job ran.
 
 ## What it holds
 
 - One file per check, named after the check's `table` argument with any other character turned into
-  `_` (`functions.py:514-515`), e.g. `raw.transactions.json`.
+  `_` (`workspaces/GetFinance/scripts/functions/functions.py::_findings_path`), e.g. `raw.transactions.json`.
 - Its content: `{"table": ..., "findings": [...]}`, each finding with `rule`, `severity`, `count`
-  and up to a sample of offending keys (`functions.py:533-538`). Only the **suspicious** findings
-  are stored; an impossible one raises instead (`:542-543`).
-- Keys are ids and dates only, never an amount, a name or `account_uuid` (`functions.py:520-522`).
+  and up to a sample of offending keys (`workspaces/GetFinance/scripts/functions/functions.py::validate`). Only the **suspicious** findings
+  are stored; an impossible one raises instead.
+- Keys are ids and dates only, never an amount, a name or `account_uuid` (the comment in `validate`).
 
 ## Rules and invariants
 
 - Each `validate()` call rewrites its own file, with an empty list when clean, so a fixed problem
-  clears on the next run (`functions.py:524-525`, `:536-538`; test
+  clears on the next run (`validate`; test
   `tests/test_validation.py::test_a_clean_run_clears_the_previous_findings`).
 - Nothing else writes here, and nothing deletes a file.
 
@@ -37,9 +37,9 @@ No task of its own: every `validate()` writes it, the `data_warnings` task reads
 ## Known traps
 
 - A check that did not run this time (its task failed or was skipped) keeps its file from the last
-  run that reached it, and `read_findings` reads every file in the folder (`functions.py:547-553`):
+  run that reached it, and `read_findings` reads every file in the folder (`workspaces/GetFinance/scripts/functions/functions.py::read_findings`):
   an old finding can be reported again. Tracked in df-k98z.
-- Not backed up and not needed: it is rebuilt by the next run (`connections.yaml:15`).
+- Not backed up and not needed: it is rebuilt by the next run (its comment in `workspaces/GetFinance/connections/connections.yaml`).
 
 ## Who it talks to
 
