@@ -31,6 +31,7 @@ pipeline owns no server and no scheduler. What the data is and how its tests wor
 | --- | --- |
 | task scripts | [landing](casa.pipeline.landing.md), [synthetic](casa.pipeline.synthetic.md), [raw2cleansed](casa.pipeline.raw2cleansed.md), [cleansed2curated](casa.pipeline.cleansed2curated.md), [report](casa.pipeline.report.md), [validation](casa.pipeline.validation.md), [reprocess](casa.pipeline.reprocess.md), [backup](casa.pipeline.backupDados.md) |
 | shared code | [functions](casa.pipeline.functions.md), [regras](casa.pipeline.regras.md), [conferencias](casa.pipeline.conferencias.md) |
+| target: published tables | [publicadas](casa.pipeline.publicadas.md) |
 | files | [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), [pastaScripts](casa.pipeline.pastaScripts.md), [achados](casa.pipeline.achados.md), [bin](casa.pipeline.bin.md) |
 
 ## Rules and invariants
@@ -69,6 +70,7 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 | reads `edicao.db` (`arquitetura/hoje.c4:145`) | `docs/architecture-v2/edits.md` |
 | reads the bank statements (`arquitetura/hoje.c4:146`) | none |
 | the backup task copies `ninho.db` weekly, through SQLite's backup API (`arquitetura/componentes-pipeline.c4:395`; `scripts/backup/backup_dados.py:33-49`) | none |
+| the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4:405`; [Zips do backup](casa.backup.md)) | none; df-8x0m.23.9 |
 | the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4:330`; target `alvo.c4:188`) | `docs/getfinance-pluggy-integration.md` |
 | target: fetches from other sources (`arquitetura/alvo.c4:189`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
 | server and backend import the rules (`arquitetura/hoje.c4:142`, `:149`) | `docs/architecture-v2/server-modules.md`, `edits.md` |

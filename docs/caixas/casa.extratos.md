@@ -26,8 +26,12 @@ and a PDF cannot be rebuilt (`connections/connections.yaml:21`, "No rebuild"; df
 ## Rules and invariants
 
 - An upload must read as a statement of the known layout and match exactly one BANK account, or
-  422 (`main.py:296`, `main.py:386`). A second PDF of the same account and period is refused
-  with 409 (`main.py:336`).
+  422 (`main.py:296`, `main.py:386`). A duplicate is refused with 409 (`main.py:336-345`):
+  the same bytes under any name, or the same account and period among the PDFs the app named
+  (`extrato_<de>_<ate>.pdf`; `periodo_do_nome` gives None for another name,
+  `scripts/report/extrato.py:269-277`). A PDF of the same period placed by hand under another name
+  does not block the upload; the task then reads both, and a day whose balances differ becomes
+  `divergente` (`jobs/finance_daily/job.yaml:194-196`).
 - Writes are serialised by one lock; the file is named by its period (`main.py:47`, `main.py:348`).
 - Partial uploads older than an hour are deleted at the next upload (`main.py:44`, `main.py:328`,
   `main.py:393`); until then the backup zips them, since it zips the whole folder. Only a killed

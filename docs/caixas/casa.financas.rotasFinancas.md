@@ -10,13 +10,13 @@ status: pronto
 # Rotas do backend Finanças
 
 `backend/main.py`, the FastAPI app of the [Backend GetFinance](casa.financas.md). `backend/__init__.py`
-is empty (it makes `backend.main` importable).
+is empty (it makes `backend.main` importable). Bare line numbers below are of `backend/main.py`.
 
 ## What it does, and what not
 
 | Route | Does |
 | --- | --- |
-| `GET /edicao` | categories, rules, corrections (each with `encontrada`), explanations, types, `versao`, `aplicada`, `pendente` (`:137-155`) |
+| `GET /edicao` | categories, rules, corrections (each with `encontrada`), explanations, types, `versao`, `aplicada`, `pendente` (`main.py:137-155`) |
 | `POST/PUT/DELETE /categorias`, `/regras` | write through `edicao.salvar_*`/`excluir_*`; a rule answers its effect on today's data (`:158-189`, `:124-134`) |
 | `PUT/DELETE /correcoes/{id}` | a correction; PUT only for an id the classified curated knows (`:194-196`), DELETE checks none (`:201-203`) |
 | `PUT/DELETE /explicacoes/{conta}/{ate}` | marks a balance-check interval as explained, with its current difference (`:218-237`, df-y26v) |
@@ -34,7 +34,9 @@ It does not classify and does not compute the balance check: those are the pipel
 - Paths come from the workspace's `connections/connections.yaml` (`:84-92`), the same the scripts use.
 - Upload: the raw body as the PDF (the client sends `application/pdf`; the route does not check the
   Content-Type, `:402-405`), max 20 MB, 413 past it (`:42`, `:277-289`); exactly one BANK account
-  must match (`:386-388`); a duplicate (same bytes, or same period and account) is 409 (`:336-345`);
+  must match (`:386-388`); a duplicate is 409: the same bytes under any name, or the same period
+  and account among the PDFs the app named (`extrato_<de>_<ate>.pdf`; a hand-placed PDF under
+  another name does not count) (`:336-345`);
   written to a temp file and hard-linked under a free name, so the task never reads half a PDF and no
   name is overwritten (`:348-366`); temps older than an hour are removed (`:44`, `:328-333`).
 - No refusal carries a value, an account or the sent file's name (`:11-12`, `:296-309`).
