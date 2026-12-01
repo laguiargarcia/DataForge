@@ -1,4 +1,4 @@
-"""Tests for scripts/quality/docs_parados.py: the gate warns, never fails, on a doc whose code changed."""
+"""Tests for scripts/quality/docs_parados.py: the gate warns, never fails, on a doc line citing a changed symbol."""
 
 import importlib.util
 import subprocess
@@ -18,10 +18,39 @@ def git(root, *args):
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
 
-def doc(root, name, code, status="pronto"):
+def doc(root, name, code, status="pronto", body=""):
     f = root / "docs" / name
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(f"---\ntopic: T\nread_when: W\ncode: [{', '.join(code)}]\nstatus: {status}\n---\n\n# T\n", encoding="utf-8")
+    f.write_text(f"---\ntopic: T\nread_when: W\ncode: [{', '.join(code)}]\nstatus: {status}\n---\n\n# T\n{body}",
+                 encoding="utf-8")
+
+
+RUN = """def rodar():
+    return 1
+
+
+def parar():
+    return 0
+
+
+class Motor:
+    def ligar(self):
+        return 1
+
+    def desligar(self):
+        return 0
+"""
+
+# docs/x.md: line 10 cites rodar, 12 parar, 14 the class, 16 a bare ::rodar after its file.
+X = """
+`pkg/run.py::rodar` starts it.
+
+`pkg/run.py::parar` stops it.
+
+`pkg/run.py::Motor` runs it.
+
+In `pkg/run.py`, the job goes through ::rodar.
+"""
 
 
 @pytest.fixture
@@ -30,49 +59,190 @@ def repo(tmp_path):
     git(tmp_path, "init", "-q", "-b", "main")
     git(tmp_path, "config", "user.email", "t@example.com")
     git(tmp_path, "config", "user.name", "t")
-    (tmp_path / "pkg" / "motor").mkdir(parents=True)
-    (tmp_path / "pkg" / "motor" / "run.py").write_text("x = 1\n", encoding="utf-8")
-    (tmp_path / "pkg" / "other.py").write_text("y = 1\n", encoding="utf-8")
-    doc(tmp_path, "architecture.md", ["pkg"])
-    doc(tmp_path, "caixas/motor.md", ["pkg/motor"], status="esboço")
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "run.py").write_text(RUN, encoding="utf-8")
+    doc(tmp_path, "x.md", ["pkg"], body=X)
+    doc(tmp_path, "caixas/motor.md", ["pkg"], status="esboço")
     git(tmp_path, "add", "-A")
     git(tmp_path, "commit", "-qm", "base")
     git(tmp_path, "checkout", "-qb", "feat")
     return tmp_path
 
 
-def test_covered_file_changed_doc_not_warns_naming_both(repo):
-    (repo / "pkg" / "motor" / "run.py").write_text("x = 2\n", encoding="utf-8")
-    lines = dp.relatorio(repo, "main")
-    assert "warning: docs/caixas/motor.md was not changed, but the code it covers was: pkg/motor/run.py" in lines
+def edit(repo, old, new, path="pkg/run.py"):
+    f = repo / path
+    f.write_text(f.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
 
 
-def test_doc_changed_too_no_warning(repo):
-    (repo / "pkg" / "motor" / "run.py").write_text("x = 2\n", encoding="utf-8")
-    (repo / "docs" / "caixas" / "motor.md").write_text("---\ncode: [pkg/motor]\nstatus: pronto\n---\n", encoding="utf-8")
+def warnings(repo):
+    return [line for line in dp.relatorio(repo, "main").linhas if line.startswith("warning:")]
+
+
+def warned(repo):
+    return [line.split()[1] for line in warnings(repo)]
+
+
+def test_changed_body_warns_doc_line_and_symbol(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert "warning: docs/x.md:10 cites pkg/run.py::rodar, which this branch changed: read the sentence" \
+        in warnings(repo)
+
+
+def test_untouched_symbol_of_the_same_file_does_not_warn(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert "docs/x.md:12" not in warned(repo)
+    assert "docs/x.md:14" not in warned(repo)
+
+
+def test_bare_symbol_citation_warns(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert warned(repo) == ["docs/x.md:10", "docs/x.md:16"]
+
+
+def test_class_warns_when_one_of_its_methods_changed(repo):
+    edit(repo, "desligar(self):\n        return 0", "desligar(self):\n        return -1")
+    assert warned(repo) == ["docs/x.md:14"]
+
+
+def test_symbol_that_only_moved_down_does_not_warn(repo):
+    edit(repo, "def rodar", "X = 1\n\n\ndef rodar")
+    assert warnings(repo) == []
+
+
+def test_removed_symbol_warns(repo):
+    edit(repo, "def parar():\n    return 0\n", "")
+    assert warned(repo) == ["docs/x.md:12"]
+
+
+def test_no_warning_when_the_citing_doc_line_changed_too(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    edit(repo, "starts it.", "starts it, now with 2.", path="docs/x.md")
     git(repo, "commit", "-qam", "both")
-    assert not [line for line in dp.relatorio(repo, "main") if line.startswith("warning:")]
+    assert warned(repo) == ["docs/x.md:16"]
 
 
-def test_only_most_specific_doc_warns(repo):
-    (repo / "pkg" / "motor" / "run.py").write_text("x = 2\n", encoding="utf-8")
-    warnings = [line for line in dp.relatorio(repo, "main") if line.startswith("warning:")]
-    assert len(warnings) == 1
-    assert "docs/caixas/motor.md" in warnings[0]
+def test_other_lines_of_a_changed_doc_still_warn(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    edit(repo, "stops it.", "stops it for good.", path="docs/x.md")
+    assert warned(repo) == ["docs/x.md:10", "docs/x.md:16"]
 
 
-def test_broader_doc_warns_for_file_only_it_covers(repo):
-    (repo / "pkg" / "new.py").write_text("z = 1\n", encoding="utf-8")  # untracked counts
-    warnings = [line for line in dp.relatorio(repo, "main") if line.startswith("warning:")]
-    assert warnings == ["warning: docs/architecture.md was not changed, but the code it covers was: pkg/new.py"]
+def test_untracked_doc_does_not_warn(repo):
+    doc(repo, "novo.md", ["pkg"], body="\n`pkg/run.py::rodar` again.\n")
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert "docs/novo.md:10" not in warned(repo)
+    assert "docs/x.md:10" in warned(repo)
+
+
+def test_new_file_and_unreadable_kinds_do_not_warn(repo):
+    (repo / "pkg" / "novo.py").write_text("def f():\n    pass\n", encoding="utf-8")
+    (repo / "pkg" / "notas.txt").write_text("x\n", encoding="utf-8")
+    assert warnings(repo) == []
+
+
+def test_file_that_does_not_parse_is_left_out(repo):
+    edit(repo, "def rodar():", "def rodar(:")
+    assert warnings(repo) == []
+
+
+def test_yaml_parent_key_warns_when_a_child_changed(repo):
+    (repo / "pkg" / "job.yaml").write_text("retry:\n  max: 3\nname: j\n", encoding="utf-8")
+    doc(repo, "job.md", ["pkg"], body="\n`pkg/job.yaml::retry` and `pkg/job.yaml::name`.\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "yaml")
+    git(repo, "checkout", "-q", "-B", "main")
+    git(repo, "checkout", "-qb", "feat2")
+    edit(repo, "max: 3", "max: 4", path="pkg/job.yaml")
+    assert warnings(repo) == ["warning: docs/job.md:10 cites pkg/job.yaml::retry, which this branch changed: "
+                              "read the sentence"]
+
+
+@pytest.mark.parametrize(("arquivo", "texto", "esperado"), [
+    ("a.c4", "model {\n  s = sistema 'S' {\n    c = componente 'C' {\n    }\n  }\n  s -> c\n}\n",
+     {"s": "  s = sistema 'S' {\n    c = componente 'C' {\n    }\n  }", "s.c": "    c = componente 'C' {\n    }",
+      "c": "    c = componente 'C' {\n    }", "s->c": "  s -> c"}),
+    ("a.toml", "x = 1\n[t.a]\nk = 2\n\n[t.b]\nj = 3\n",
+     {"x": "x = 1", "t": "[t.a]\nk = 2\n[t.b]\nj = 3", "t.a": "[t.a]\nk = 2", "k": "k = 2", "t.a.k": "k = 2",
+      "t.b": "[t.b]\nj = 3", "j": "j = 3", "t.b.j": "j = 3"}),
+    ("a.ts", "export function f() {\n  return 1\n}\nconst x = 1\nexport { x as y }\n",
+     {"f": "export function f() {\n  return 1\n}", "x": "const x = 1\nexport { x as y }", "y": "export { x as y }"}),
+    ("a.txt", "x = 1\n", {}),
+])
+def test_what_each_kind_of_file_spans(arquivo, texto, esperado):
+    assert dp.docs.textos_simbolos(arquivo, texto) == esperado
+
+
+def commit_main(repo, files):
+    """Add `files` ({path: text}) to main and start a new branch from it."""
+    for path, text in files.items():
+        f = repo / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "more")
+    git(repo, "checkout", "-q", "-B", "main")
+    git(repo, "checkout", "-qb", "feat2")
+
+
+def test_short_c4_arrow_warns_through_its_full_ends(repo):
+    commit_main(repo, {"pkg/m.c4": "model {\n  s = sistema 'S' {\n    a = componente 'A'\n    b = componente 'B'\n  }\n"
+                                   "  s.a -> s.b\n}\n",
+                       "docs/m.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/m.c4::a->b` reads.\n"})
+    edit(repo, "s.a -> s.b", "s.a -[leitura]-> s.b", path="pkg/m.c4")
+    assert warned(repo) == ["docs/m.md:5"]
+
+
+def test_changed_decorator_warns(repo):
+    commit_main(repo, {"pkg/d.py": "@um\ndef f():\n    pass\n",
+                       "docs/d.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/d.py::f` runs.\n"})
+    edit(repo, "@um", "@dois", path="pkg/d.py")
+    assert warned(repo) == ["docs/d.md:5"]
+
+
+def test_later_line_of_a_multiline_assignment_warns(repo):
+    commit_main(repo, {"pkg/a.py": "X = [\n    1,\n    2,\n]\n",
+                       "docs/a.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/a.py::X` lists.\n"})
+    edit(repo, "2,", "3,", path="pkg/a.py")
+    assert warned(repo) == ["docs/a.md:5"]
+
+
+def test_line_separator_above_the_symbol_keeps_its_span(repo):
+    commit_main(repo, {"pkg/s.py": 'S = "a\u2028b"\n\n\ndef f():\n    return 1\n',
+                       "docs/s.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/s.py::f` returns.\n"})
+    edit(repo, "return 1", "return 2", path="pkg/s.py")
+    assert warned(repo) == ["docs/s.md:5"]
+
+
+def test_same_citation_twice_on_a_line_warns_once(repo):
+    commit_main(repo, {"docs/t.md": "---\ncode: [pkg]\nstatus: pronto\n---\n`pkg/run.py::parar`, again `pkg/run.py::parar`.\n"})
+    edit(repo, "def parar():\n    return 0", "def parar():\n    return 9")
+    assert warned(repo) == ["docs/t.md:5", "docs/x.md:12"]
+
+
+def test_cited_file_deleted_in_the_branch_warns_its_citations(repo):
+    (repo / "pkg" / "run.py").unlink()
+    assert warned(repo) == ["docs/x.md:10", "docs/x.md:12", "docs/x.md:14", "docs/x.md:16"]
+
+
+def test_doc_whose_mode_only_changed_still_warns(repo):
+    (repo / "docs" / "x.md").chmod(0o755)
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert warned(repo) == ["docs/x.md:10", "docs/x.md:16"]
+
+
+def test_counts_citations_to_read_and_updated(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    edit(repo, "starts it.", "starts it, now with 2.", path="docs/x.md")
+    r = dp.relatorio(repo, "main")
+    assert (r.a_ler, r.mexidas) == (1, 1)
 
 
 def test_sketch_count_shown(repo):
-    assert dp.relatorio(repo, "main")[0] == "docs: 1 of 2 in sketch (status esboço)"
+    assert dp.relatorio(repo, "main").linhas[0] == "docs: 1 of 2 in sketch (status esboço)"
 
 
 def test_no_merge_base_skips(repo):
-    assert "stale-doc check skipped" in dp.relatorio(repo, "nope")[-1]
+    assert "stale-doc check skipped" in dp.relatorio(repo, "nope").linhas[-1]
 
 
 def load_gate(repo, monkeypatch):
@@ -90,11 +260,18 @@ def load_gate(repo, monkeypatch):
 
 def test_gate_check_exits_zero_with_warning(repo, monkeypatch, capsys):
     gate = load_gate(repo, monkeypatch)
-    (repo / "pkg" / "motor" / "run.py").write_text("x = 2\n", encoding="utf-8")
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
     assert gate.check([], None, full=False) == 0
     out = capsys.readouterr().out
-    assert "warning: docs/caixas/motor.md" in out
-    assert "none new; 1 stale doc)" in out
+    assert "warning: docs/x.md:10 cites pkg/run.py::rodar, which this branch changed" in out
+    assert "none new; 2 doc citations to read, 0 updated)" in out
+
+
+def test_gate_final_line_says_one_citation(repo, monkeypatch, capsys):
+    gate = load_gate(repo, monkeypatch)
+    edit(repo, "desligar(self):\n        return 0", "desligar(self):\n        return -1")
+    assert gate.check([], None, full=False) == 0
+    assert "none new; 1 doc citation to read, 0 updated)" in capsys.readouterr().out
 
 
 def test_gate_check_survives_a_failing_report(repo, monkeypatch, capsys):
@@ -108,32 +285,3 @@ def test_gate_check_survives_a_failing_report(repo, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "docs: stale-doc check failed: kaput" in out
     assert "quality gate: ok" in out
-
-
-def test_tie_warns_every_doc_of_the_longest_path(repo):
-    doc(repo, "caixas/motor2.md", ["pkg/motor"])
-    git(repo, "add", "-A")
-    git(repo, "commit", "-qm", "second doc")
-    git(repo, "checkout", "-q", "-B", "main")
-    git(repo, "checkout", "-qb", "feat2")
-    (repo / "pkg" / "motor" / "run.py").write_text("x = 2\n", encoding="utf-8")
-    warned = sorted(line.split()[1] for line in dp.relatorio(repo, "main") if line.startswith("warning:"))
-    assert warned == ["docs/caixas/motor.md", "docs/caixas/motor2.md"]
-
-
-def test_file_entry_in_code_is_more_specific_than_its_folder(repo):
-    doc(repo, "run.md", ["pkg/motor/run.py"])
-    git(repo, "add", "-A")
-    git(repo, "commit", "-qm", "file doc")
-    git(repo, "checkout", "-q", "-B", "main")
-    git(repo, "checkout", "-qb", "feat2")
-    (repo / "pkg" / "motor" / "run.py").write_text("x = 2\n", encoding="utf-8")
-    warned = [line.split()[1] for line in dp.relatorio(repo, "main") if line.startswith("warning:")]
-    assert warned == ["docs/run.md"]
-
-
-def test_file_moved_out_of_a_covered_folder_warns_its_doc(repo):
-    git(repo, "mv", "pkg/motor/run.py", "pkg/run.py")
-    git(repo, "commit", "-qm", "move")
-    warned = {line.split()[1] for line in dp.relatorio(repo, "main") if line.startswith("warning:")}
-    assert "docs/caixas/motor.md" in warned

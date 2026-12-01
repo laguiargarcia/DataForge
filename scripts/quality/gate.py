@@ -556,19 +556,19 @@ def check(paths: list[str], base_ref: str | None, full: bool, stage: bool = Fals
 
 
 def _stale_docs() -> str:
-    """Print the stale-doc report (warnings only); the suffix for the final line. Never raises."""
+    """Print the stale-doc report (warnings only); the suffix for the final line: the doc citations
+    of a changed symbol to read, and those whose doc line the branch updated. Never raises."""
     try:
         if str(HERE) not in sys.path:
             sys.path.insert(0, str(HERE))
         import docs_parados  # noqa: PLC0415 -- inside the try so an error of the warning never breaks the gate
 
-        lines = docs_parados.relatorio(ROOT)
+        r = docs_parados.relatorio(ROOT)
     except Exception as error:  # noqa: BLE001 -- the warning is advisory so any failure is printed and not raised
         print(f"docs: stale-doc check failed: {error}")
         return ""
-    print("\n".join(lines))
-    n = sum(line.startswith("warning:") for line in lines)
-    return f"; {n} stale doc{'s' * (n != 1)}"
+    print("\n".join(r.linhas))
+    return f"; {r.a_ler} doc citation{'s' * (r.a_ler != 1)} to read, {r.mexidas} updated"
 
 
 def update(allow_increase: bool) -> int:

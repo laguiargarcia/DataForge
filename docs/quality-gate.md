@@ -45,24 +45,58 @@ uv sync                                              # the pinned tools (`qualit
 
 ## Stale docs (a warning, never a failure)
 
-Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39.3):
+Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39.3, df-knuto):
 
 - `docs: N of M in sketch (status esboço)`: the docs under `docs/` with a front matter, and how
   many are still sketches.
-- `warning: <doc> was not changed, but the code it covers was: <files>` when the branch changed a
-  file that the doc's `code:` covers and did not change the doc. Changed = the diff against the
-  merge-base with `origin/main`, committed or not, plus untracked files. A file covered by several
-  docs warns only the most specific one, the doc whose matching `code:` path is the longest
-  (df-ev4u): a container doc with `code: [dataforge]` stays quiet when a component doc covers the
-  file. Without a merge-base the check says it was skipped.
+- `warning: <doc>:<line> cites <path>::<name>, which this branch changed: read the sentence`, for
+  each doc line that cites a symbol (`path::name`, or a bare `::<name>` of the file cited before it;
+  "Citing code" in `docs/documentation.md`) whose definition the branch changed, when the branch did
+  not change that doc line too (a line a hunk of the doc's diff touches; a change of the doc's mode
+  alone changes no line). The path is the file the citation resolves to. Changed files = the
+  diff against the merge-base with `origin/main`, committed or not, plus untracked files. A symbol
+  changed when the text of its definition at the merge-base differs from the working tree's: its
+  body changed, or it was removed or renamed (a removed or renamed name also fails `docs.py
+  conferir`). A name that only moved to other lines, with the same text, does not warn; a file new
+  in the branch, a file of another kind and a `.py` that does not parse yet warn nothing. Without a
+  merge-base the check says it was skipped.
 
-The final gate line carries the count: `quality gate: ok (N findings, none new; K stale docs)`
-(`1 stale doc` when there is one), so the CI report and the PR comment show it. If the check itself
-errors, the gate prints `docs: stale-doc check failed: <error>`, drops the suffix and goes on: it
-does not fail the gate.
+Limits, as the check is today:
 
-The warning never changes the exit code nor the baseline: read it, and update the doc when the
-change made it wrong. Tests: `tests/test_docs_parados.py`.
+- A doc git does not track yet never warns: all its lines count as changed by the branch.
+- A file moved or renamed with `git mv` gives no warning for its symbols: its new path has no
+  version at the merge-base. When the doc cites it by a short path that still resolves, `conferir`
+  passes too, so nothing points at the sentence.
+- A line added just before a yaml key (a comment, or any other line that is no key) falls in the
+  stretch of the key above it, so that key's citations warn.
+
+What the definition of a name spans, per kind of file:
+
+| Kind | A name's definition |
+|---|---|
+| `.py` | a `def` or `class` from its first decorator to its last line, so a class citation warns when one of its methods changed; an assignment, its lines |
+| `.c4` | an element from its line to the `}` that closes its body (a parent holds its children); an arrow, its line |
+| `.yaml`, `.yml` | a key from its line to the next key at its column or left of it (a parent key holds its children) |
+| `.toml` | a table from its header to the next header (`tool` holds every `[tool.*]`); a key, its line only (not the rest of a multi-line value) |
+| `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs` | a declaration from its line through the indented lines after it and the `}`, `)` or `]` at column 0 that closes it; a name of `export { ... }`, the lines of that list |
+
+Each run asks git for the merge-base, the diff and the untracked files and reads the front matter
+of every doc; then it reads only the changed files of those kinds (one `git show` each for their
+merge-base version), and the citations of the docs only when one of their symbols changed. Measured
+on this repo: 0.01 s on a clean branch, about 2 s with 440 changed files. The citations come from the
+same reader as `docs.py conferir` (`scripts/arquitetura/docs.py::citacoes_de_simbolo`) and the
+spans from its symbol readers (`scripts/arquitetura/docs.py::textos_simbolos`).
+
+The final gate line carries two counts: `quality gate: ok (N findings, none new; K doc citations to
+read, M updated)` (`1 doc citation to read` when there is one). K is the warnings above; M is the
+citations of a changed symbol on doc lines the branch changed too (the citations of an untracked
+doc count here). So the CI report and the PR comment (`scripts/ci_report.py`, which picks the line
+by its `quality gate:` prefix) keep, per PR, how many doc sentences cite code the PR changed, and
+how many of them the PR touched. If the check itself errors, the gate prints `docs: stale-doc
+check failed: <error>`, drops the suffix and goes on: it does not fail the gate.
+
+The warning never changes the exit code nor the baseline: read each sentence it names, and fix it
+when the change made it false. Tests: `tests/test_docs_parados.py`.
 
 ## The Claude Code hook
 
