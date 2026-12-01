@@ -756,7 +756,7 @@
       "title": "Instância e presença"
     },
     {
-      "description": "Roda um job: DAG das tasks, condições, tentativas, trava por workspace; o pedido de run destacado e o estado de um run (run --detach, run-state). Muda: com o workspace ocupado, o pedido hoje sempre espera na fila; qual pedido é recusado e qual espera decide df-8x0m.23.15",
+      "description": "Roda um job: DAG das tasks, condições, tentativas, trava por workspace; o pedido de run destacado e o estado de um run (run --detach, run-state). Muda: com o workspace ocupado, o pedido hoje sempre espera na fila; passa a poder ser recusado quando quem pede escolhe, por uma opção do comando (df-8x0m.23.56)",
       "id": "casaAlvo.dataforgeAlvo.motorAlvo",
       "kind": "componente",
       "links": [
@@ -766,7 +766,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.15",
+        "bead": "df-8x0m.23.56",
         "codigo": [
           "dataforge/engine.py",
           "dataforge/dag.py",
@@ -1193,7 +1193,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o registro de pastas do DataForge (df-7cyk), pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; a regra do que cada pessoa vê (df-8x0m.23.6)",
+      "description": "O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o registro de pastas do DataForge (df-7cyk), pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1208,7 +1208,7 @@
           "df-8x0m.23.45",
           "df-8x0m.23.14",
           "df-7cyk",
-          "df-8x0m.23.6"
+          "df-8x0m.23.6.8"
         ],
         "codigo": [
           "ninho/financas",
@@ -7505,7 +7505,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.21",
-          "df-8x0m.23.6"
+          "df-8x0m.23.6.8"
         ]
       },
       "source": "outraAlvo",
@@ -7524,7 +7524,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.21",
-          "df-8x0m.23.6"
+          "df-8x0m.23.6.8"
         ]
       },
       "source": "outraAlvo",

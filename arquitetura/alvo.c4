@@ -127,7 +127,7 @@ model {
   outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos e a agenda pelo celular' {
     #muda
     metadata {
-      bead ['df-8x0m.23.21', 'df-8x0m.23.6']
+      bead ['df-8x0m.23.21', 'df-8x0m.23.6.8']
     }
   }
   casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Lê e envia a fila de mudanças (HTTPS pela Tailscale)' {

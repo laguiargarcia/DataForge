@@ -49,7 +49,9 @@ never started": success; the job failed; refused because the workspace is busy; 
 (for example, a job that does not exist).
 
 **Two requests at once.** The answer has two possible outcomes besides "started": **refused** and
-**waiting in the queue**. Which one applies to which request is open (see Decision).
+**waiting in the queue**. The request waits unless the caller asks, by an option of the command, to
+be refused when the workspace is busy (see Decision). A refused answer says which run holds the
+workspace, so the caller can follow that one.
 
 The busy check is the engine's file lock, which only sees processes of the same system: a run
 started from WSL and one started on Windows do not see each other. Prod runs only on Windows.
@@ -103,7 +105,7 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
 - invalid request leaves no unfinished run: `test_pedido_invalido_sai_com_2_e_nao_deixa_execucao_no_historico`,
   `test_job_com_yaml_invalido_e_pedido_invalido`, `test_estado_de_um_id_desconhecido_sai_com_2`.
 - busy workspace: only the "waits" outcome exists (`test_com_o_workspace_ocupado_o_pedido_espera_na_fila_e_o_estado_diz`);
-  "refused" is still to build (df-8x0m.23.15).
+  "refused" is still to build (df-8x0m.23.56).
 - a product asks and follows a run through the command line only, end to end:
   `tests/ninho/test_aplicar.py` (the server's "apply" against the real `dataforge` executable) and
   `tests/ninho/test_esqueleto.py` (the skeleton up as a process, read, correct, apply, read back).
@@ -113,7 +115,7 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
 
 Left for later: the registry of workspace folders (a workspace registered in another folder; today
 only `workspaces/<name>` exists, and ninho takes the engine's home as two folders above its
-workspace), "refused" for a busy workspace (df-8x0m.23.15), and a contract test that a task sees
+workspace), "refused" for a busy workspace (df-8x0m.23.56), and a contract test that a task sees
 its `params` and `env_file` values (today only the engine's general tests and `finance_demo` touch
 them, not this contract's test).
 
@@ -140,7 +142,7 @@ after they are chosen they are the contract, and the test pins them.
 - `run-state --wait [--timeout N]` answers once, when the run has ended (exit 4 when the time runs
   out first). Lucas chose it on 2026-11-24: starting the CLI costs about 1 s on Windows prod, so a
   caller follows a run with one process instead of one per question (df-8x0m.23.17).
-- Not built yet: the registry of workspace folders, refuse-or-wait (df-8x0m.23.15).
+- Not built yet: the registry of workspace folders, the option to be refused (df-8x0m.23.56).
 
 ## Decision
 
@@ -154,10 +156,16 @@ Lucas, 2026-11-24:
   per kind of outcome) was proposed by Claude and he agreed ("ok").
 - A project's folder comes from a registry in DataForge, defaulting to `workspaces/`.
 - What a task gets does not change.
-- **Open, on purpose:** which request is refused and which waits. His first position is the
-  conservative one, refuse the second (whoever was refused fetches what the first run changed and
-  only then tries again). Options he raised: a manual request is refused and a scheduled one waits;
-  or it is a setting of the job or of the trigger. Today every request waits. A caution
-  from Claude, not yet answered: if the daily scheduled job is refused because an "apply" runs at
-  that moment, the day's load is lost. It does not block the contract, which only needs both
-  outcomes to exist in the answer. Bead: df-8x0m.23.15.
+- Which request is refused and which waits was left open on purpose that day (his first position:
+  refuse the second; whoever was refused fetches what the first run changed and only then tries
+  again).
+
+Lucas, 2026-12-01 ("ok" to Claude's proposal):
+
+- A request waits in the queue unless the caller asks to be refused, by an option of the command.
+  The engine does not need to know who is a person and who is a schedule.
+- ninho passes the option on "apply": a second "apply" (a lost answer, two tabs) does not start a
+  second run. The Task Scheduler passes nothing, so the daily job always waits and the day's load
+  is never lost to an "apply" running at that moment.
+- Still to answer, proposed by Claude: when the run that holds the workspace is also an "apply",
+  the server answers the id of that run instead of an error (df-8x0m.23.57).
