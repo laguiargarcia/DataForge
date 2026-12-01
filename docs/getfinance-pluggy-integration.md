@@ -123,8 +123,9 @@ The `itemId` also carries a **`connector`** block (from `GET /items/{id}`):
 
 **Pain (before df-6j6):** every time a connection is deleted and re-created, `item_id` and
 every `account.id` change; the old account map, keyed by `account.id`, then needed a manual edit.
-Today the account identity is derived from the natural key below, so for accounts only `ITEM_IDS`
-changes; holdings still need step 3 of §9.
+Today the account identity is derived from the natural key below, so no account map needs an
+edit. A delete-and-recreate still breaks the daily job today: see the known trap at the end of §4
+(df-plnmm).
 
 ### When do IDs actually change?
 
@@ -179,11 +180,21 @@ than trusting the per-account fields.
   a BANK account of the same item.
 - `account_uuid` is `<institution slug>-<kind>-<last4>`: `kind` from `type`/`subtype`, last 4
   from `number`, or from the account segment of `transferNumber` (`:120-129`). A new
-  `account.id` after a churn lands on the same `account_uuid`, so curated history continues.
+  `account.id` after a churn gets the same `account_uuid` as the old one; today that is the trap below.
 - No account is filtered out: every account flows to `dim_account` (`:150`).
 - Holdings are not derived: they stay keyed by `pluggy_holding_id` in `investments.yaml`
   (natural key deferred to df-rir). So a reconnect captures the new `item_id` (see §5) and
   each new `pluggy_holding_id` (§9, step 3).
+
+**Known trap: a delete-and-recreate stops `finance_daily` at `dim_accounts` (df-plnmm, open).**
+`cleansed.accounts` keeps the latest row per `id` over every raw partition
+(`raw2cleansed/raw2cleansed_accounts.py:55-61`), so after a re-create it holds the old and the new
+`account.id` of the same account. Both get the same `account_uuid`, and the rule
+"account_uuid is not unique" is impossible (`scripts/functions/functions.py:732-740`): `dim_accounts`
+fails and every task after it is skipped, every day, until someone fixes it by hand. Even past that,
+transactions may double: the old account is absent from the latest fetch, so its ids are never judged
+gone (`functions.py:281-282`), while the new item brings the same transactions under new ids. Until
+df-plnmm is fixed, do not reconnect by editing `ITEM_IDS` alone.
 
 ---
 
@@ -290,7 +301,7 @@ connectors have id **≥ 601** (Itaú OF = 601) and use an OAuth redirect flow (
 returned URL → user logs in at the bank → callback).
 
 **Prod uses the connector 200 `MeuPluggy`** (`PERSONAL_BANK`, not Open Finance; checked with
-`GET /items` on 2026-11-21, df-7twv), not the bank's own connector. It mirrors the connection the
+`GET /items/{id}` of each item on 2026-11-21, df-7twv), not the bank's own connector. It mirrors the connection the
 owner made in the MeuPluggy app, which is the one that talks to the bank. So the data comes
 through two layers: bank → the bank's connector in the MeuPluggy app → connector 200 → GetFinance.
 That is why `providerId` comes back null, and why a change to the bank's connector (Pluggy's
@@ -301,15 +312,16 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 ## 9. How GetFinance onboards a new bank today
 
 1. `workspaces/GetFinance/.env` → a new bank appends its `item_id` to `ITEM_IDS`; a reconnect
-   replaces the old item's id with the new one (the old item is deleted at Pluggy). A reconnect
-   needs this and, when the item has investments, step 3.
+   replaces the old item's id with the new one (the old item is deleted at Pluggy). Today a
+   reconnect breaks the daily job at `dim_accounts` and may double transactions: see the known
+   trap in §4 (df-plnmm). When the item has investments it also needs step 3.
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
 3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → map each
    new holding under `holdings:`, as `"<pluggy_holding_id>": {holding_uuid, alias}`. On a
    reconnect, repoint the new `pluggy_holding_id` to the same `holding_uuid`: an unmapped holding
-   is left out of `fact_investment_position` (`fact_investment_position.py:13-16`), which no
-   code rebuilds (df-0xtw), so those days of history are lost.
+   is left out of `fact_investment_position` (`fact_investment_position.py:13-16`), so those days
+   are missing from it; raw still holds them, and no code rebuilds the fact from it yet (df-0xtw).
 
 Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
 `cleansed.investments_unmapped` and never reach curated
