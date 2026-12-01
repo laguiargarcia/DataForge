@@ -527,19 +527,30 @@ def _nomes_c4(text: str) -> set[str]:
     return nomes
 
 
-_YAML_CHAVE = re.compile(r"(?P<recuo>\s*(?:-\s+)*)(?P<chave>[\w.-]+|\"[^\"]*\"|'[^']*')\s*:(?:\s+(?P<valor>.*))?$")
+_YAML_CHAVE = re.compile(r"(?P<chave>[\w.-]+|\"[^\"]*\"|'[^']*')[ \t]*:(?P<valor>.*)")
 _YAML_BLOCO = re.compile(r"[|>][-+\d]*\s*(?:#.*)?")
 
 
-def _empilhar(chave: re.Match, pilha: list[tuple[int, str]], nomes: set[str]) -> int | None:
+def _chave_yaml(line: str) -> tuple[int, str, str] | None:
+    """The column, the name and the value of the key a line opens, after any `- ` of a list item."""
+    resto = line.lstrip()
+    while resto.startswith("-") and resto[1:2].isspace():
+        resto = resto[1:].lstrip()
+    chave = _YAML_CHAVE.fullmatch(resto)
+    if not chave or (chave["valor"] and not chave["valor"][0].isspace()):
+        return None
+    return len(line) - len(resto), chave["chave"].strip("'\""), chave["valor"].strip()
+
+
+def _empilhar(chave: tuple[int, str, str], pilha: list[tuple[int, str]], nomes: set[str]) -> int | None:
     """Put a key on the path of the keys above it; the column a block scalar opened by it runs deeper
     than, or None."""
-    coluna = len(chave["recuo"])
+    coluna, nome, valor = chave
     while pilha and pilha[-1][0] >= coluna:
         pilha.pop()
-    pilha.append((coluna, chave["chave"].strip("'\"")))
-    nomes.update((pilha[-1][1], ".".join(k for _, k in pilha)))
-    return coluna if chave["valor"] and _YAML_BLOCO.fullmatch(chave["valor"].strip()) else None
+    pilha.append((coluna, nome))
+    nomes.update((nome, ".".join(k for _, k in pilha)))
+    return coluna if _YAML_BLOCO.fullmatch(valor) else None
 
 
 def _nomes_yaml(text: str) -> set[str]:
@@ -552,18 +563,29 @@ def _nomes_yaml(text: str) -> set[str]:
     for line in text.splitlines():
         if bloco is not None and (not line.strip() or len(line) - len(line.lstrip()) > bloco):
             continue
-        chave = _YAML_CHAVE.match(line)
-        bloco = _empilhar(chave, pilha, nomes) if chave and not line.lstrip().startswith("#") else None
+        chave = _chave_yaml(line)
+        bloco = _empilhar(chave, pilha, nomes) if chave else None
     return nomes
 
 
 _TOML_TABELA = re.compile(r"\s*\[\[?\s*(?P<nome>[^\]]+?)\s*\]\]?\s*(?:#.*)?")
-_TOML_PARTE = r"\s*(?:[\w-]+|\"[^\"]*\"|'[^']*')\s*"
-_TOML_CHAVE = re.compile(rf"(?P<chave>{_TOML_PARTE}(?:\.{_TOML_PARTE})*)=(?!=)")  # an array item is no key
+_TOML_PARTE = re.compile(r"[\w-]+|\"[^\"]*\"|'[^']*'")
 
 
 def _sem_aspas_toml(chave: str) -> str:
     return ".".join(parte.strip().strip("'\"") for parte in chave.split("."))
+
+
+def _chave_toml(line: str) -> str | None:
+    """The key a line assigns: what stands before its first `=`, when that is a dotted key and no
+    `==` (an array item like "pkg==1" is no key). A quoted key holding `=` is not read."""
+    antes, igual, depois = line.partition("=")
+    if not igual or depois.startswith("="):
+        return None
+    partes = _TOML_PARTE.findall(antes)
+    if partes and "".join(_TOML_PARTE.sub("", antes).split()) == "." * (len(partes) - 1):
+        return ".".join(parte.strip("'\"") for parte in partes)
+    return None
 
 
 def _nomes_toml(text: str) -> set[str]:
@@ -580,8 +602,7 @@ def _nomes_toml(text: str) -> set[str]:
             tabela = _sem_aspas_toml(cabeca["nome"])
             partes = tabela.split(".")
             nomes.update(".".join(partes[:n]) for n in range(1, len(partes) + 1))  # [a.b] defines a too
-        elif chave := _TOML_CHAVE.match(line):
-            nome = _sem_aspas_toml(chave["chave"])
+        elif nome := _chave_toml(line):
             nomes.update((nome, f"{tabela}.{nome}" if tabela else nome))
     return nomes
 
