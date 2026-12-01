@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, lerEdicoes, lerTransacoes, pedirAplicar, type Edicoes, type Execucao, type Transacao } from './api'
+import { andamento, lerEdicoes, lerMeses, lerTransacoes, pedirAplicar, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
-import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
+import { categoriasDe, contasDe, filtrar, haFiltro, opcoesDeMes, SEM_FILTRO, vizinho, type Filtro } from './filtro'
+import { deslocar, mesDe, mesValido, rotuloMes, tipoConta } from './formato'
 import { Linha } from './Linha'
 import { Logo } from '../Logo'
 
 // A tela do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as transações do mês,
-// corrigir a categoria de uma, o aviso de edições não aplicadas e o aplicar com o andamento.
+// busca e filtros no aparelho, a troca entre os meses que existem, corrigir a categoria de uma, o aviso de edições não aplicadas e o aplicar com o andamento.
 
 type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
@@ -19,7 +20,7 @@ function mesInicial(): string {
 const Seta = ({ d }: { d: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 )
-const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario'
+const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 
 export function Financas() {
@@ -27,6 +28,8 @@ export function Financas() {
   const mesAtual = useRef(mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   const [edicoes, setEdicoes] = useState<Carga<Edicoes>>({ fase: 'carregando' })
+  const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
+  const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   const [aberta, setAberta] = useState<string | null>(null)
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
@@ -54,9 +57,11 @@ export function Financas() {
     history.replaceState(null, '', `?${endereco}`)
     setTransacoes({ fase: 'carregando' })
     setAberta(null)
+    setFiltro(SEM_FILTRO)
     carregarTransacoes(mes)
   }, [mes, carregarTransacoes])
   useEffect(() => { carregarEdicoes() }, [carregarEdicoes])
+  useEffect(() => { lerMeses().then(setMeses, () => setMeses(null)) }, [])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
     if (!execucaoInteira) return   // um aplicar já está em curso: o toque não pede outro
@@ -86,6 +91,10 @@ export function Financas() {
   }, [aplicador, acompanhar])
 
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
+  const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
+  const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
+  const lista = transacoes.fase === 'ok' ? transacoes.valor : []
+  const visiveis = filtrar(lista, filtro)
   const correcao = (id: string) => valorEdicoes?.correcoes.find(c => c.transacao_id === id)
 
   return (
@@ -97,11 +106,18 @@ export function Financas() {
             <Logo />
           </div>
           <nav className="flex items-center justify-between mt-1" aria-label="Mês">
-            <button type="button" className={classeSeta} aria-label="Mês anterior" onClick={() => setMes(deslocar(mes, -1))}>
+            <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
+              onClick={() => anterior && setMes(anterior)}>
               <Seta d="M15 18l-6-6 6-6" />
             </button>
-            <span className="font-medium">{rotuloMes(mes)}</span>
-            <button type="button" className={classeSeta} aria-label="Próximo mês" onClick={() => setMes(deslocar(mes, 1))}>
+            {meses ? (
+              <select aria-label="Mês" value={mes} onChange={e => setMes(e.target.value)}
+                className="h-11 rounded-[10px] bg-faixa px-3 font-medium text-texto">
+                {opcoesDeMes(meses, mes).map(m => <option key={m} value={m}>{rotuloMes(m)}</option>)}
+              </select>
+            ) : <span className="font-medium">{rotuloMes(mes)}</span>}
+            <button type="button" className={classeSeta} aria-label="Próximo mês" disabled={!proximo}
+              onClick={() => proximo && setMes(proximo)}>
               <Seta d="M9 18l6-6-6-6" />
             </button>
           </nav>
@@ -130,6 +146,32 @@ export function Financas() {
           <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler as edições: {edicoes.mensagem}</p>
         )}
 
+        {transacoes.fase === 'ok' && lista.length > 0 && (
+          <search className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3" aria-label="Busca e filtros">
+            <input type="search" aria-label="Buscar" placeholder="Buscar pela descrição" value={filtro.busca}
+              onChange={e => setFiltro({ ...filtro, busca: e.target.value })}
+              className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto placeholder:text-secundario" />
+            <div className="flex gap-3">
+              <select aria-label="Categoria" value={filtro.categoria ?? ''} className="flex-1 min-w-0 h-11 rounded-[10px] bg-faixa px-3 text-texto"
+                onChange={e => setFiltro({ ...filtro, categoria: e.target.value || null })}>
+                <option value="">Todas as categorias</option>
+                {categoriasDe(lista).map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+              <select aria-label="Tipo de conta" value={filtro.conta ?? ''} className="flex-1 min-w-0 h-11 rounded-[10px] bg-faixa px-3 text-texto"
+                onChange={e => setFiltro({ ...filtro, conta: e.target.value || null })}>
+                <option value="">Todas as contas</option>
+                {contasDe(lista).map(c => <option key={c} value={c}>{tipoConta(c)}</option>)}
+              </select>
+            </div>
+            <div className="flex items-center justify-between gap-3 text-[14px] text-secundario">
+              <span>{visiveis.length === 1 ? '1 transação' : `${visiveis.length} transações`}</span>
+              {haFiltro(filtro) && (
+                <button type="button" className="h-11 px-3 text-acento font-medium" onClick={() => setFiltro(SEM_FILTRO)}>Limpar filtros</button>
+              )}
+            </div>
+          </search>
+        )}
+
         <section className="rounded-[20px] bg-cartao overflow-hidden" aria-label="Transações do mês">
           {transacoes.fase === 'carregando' && <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>}
           {transacoes.fase === 'erro' && (
@@ -141,9 +183,12 @@ export function Financas() {
           {transacoes.fase === 'ok' && transacoes.valor.length === 0 && (
             <p className="m-0 px-4 py-6 text-secundario">Nenhuma transação em {rotuloMes(mes)}.</p>
           )}
-          {transacoes.fase === 'ok' && transacoes.valor.length > 0 && (
+          {transacoes.fase === 'ok' && lista.length > 0 && visiveis.length === 0 && (
+            <p className="m-0 px-4 py-6 text-secundario">Nenhuma transação com esses filtros.</p>
+          )}
+          {transacoes.fase === 'ok' && visiveis.length > 0 && (
             <ul className="m-0 p-0 list-none">
-              {transacoes.valor.map(t => (
+              {visiveis.map(t => (
                 <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []}
                   aberta={aberta === t.id} alternar={() => setAberta(aberta === t.id ? null : t.id)}
                   gravado={() => { setAberta(null); carregarEdicoes() }} />

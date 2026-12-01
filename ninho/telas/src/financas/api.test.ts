@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, corrigir, desfazer, lerTransacoes } from './api'
+import { andamento, corrigir, desfazer, lerMeses, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -18,6 +18,12 @@ describe('api', () => {
     const f = falso(resposta(200, { mes: '2026-06', transacoes: [{ id: 'a' }] }))
     expect(await lerTransacoes('2026-06')).toEqual([{ id: 'a' }])
     expect(f.mock.calls[0][0]).toBe('api/financas/transacoes?mes=2026-06')
+  })
+
+  it('pede os meses que existem', async () => {
+    const f = falso(resposta(200, { meses: ['2026-06', '2026-05'] }))
+    expect(await lerMeses()).toEqual(['2026-06', '2026-05'])
+    expect(f.mock.calls[0][0]).toBe('api/financas/meses')
   })
 
   it('grava a correção em JSON, com o id num segmento só', async () => {

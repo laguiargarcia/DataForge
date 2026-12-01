@@ -10,13 +10,19 @@ status: pronto
 
 ## What it does, and what not
 
-- The month's transactions with month arrows; `?mes=AAAA-MM` opens a month, else today's
+- The month's transactions; `?mes=AAAA-MM` opens a month, else today's
   (`src/financas/Financas.tsx::mesInicial`). `Linha` opens one row to correct or undo its subcategory
   (`src/financas/Linha.tsx::Linha`).
+- The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
+  if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
+  `::opcoesDeMes`). Moving to another month clears the search and filters.
+- Search (description, ignoring case and accents) and the filters by category and by account type are
+  applied on the device over the loaded month (`src/financas/filtro.ts::filtrar`, `::categoriasDe`,
+  `::contasDe`), as in the PC app (`workspaces/GetFinance/apps/financas/src/transacoes.ts`).
 - "Há edições não aplicadas" shows while the edits are pending, nothing is applying and no apply error
   shows (`src/financas/Financas.tsx::Financas`).
 - "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
-- Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes` to `::andamento`. Money arrives in reais as a JSON number
+- Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses` to `::andamento`. Money arrives in reais as a JSON number
   and is rounded only on screen (`src/financas/api.ts::Transacao`, `src/financas/formato.ts`).
 - It has its own loading, not `useDados`; it uses `pedir` and `Logo` from
   [Comum às telas](casa.telasNinho.comumTelas.md). It does not do what the PC Finanças app does
@@ -36,7 +42,7 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,formato,Linha}.test.ts`; browser test
+`npm test` runs `src/financas/{api,aplicar,filtro,formato,Linha}.test.ts`; browser test
 `e2e/tela.spec.ts:590-636` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
 (after Sair nothing asks about the run). Commands: [commands.md, "The ninho screen"](../commands.md).
 

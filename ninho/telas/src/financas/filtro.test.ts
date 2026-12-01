@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import type { Transacao } from './api'
+import { categoriasDe, contasDe, filtrar, haFiltro, opcoesDeMes, SEM_CATEGORIA, SEM_FILTRO, vizinho } from './filtro'
+
+const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK'): Transacao => ({
+  id, date: '2026-06-01', anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
+  account_type: conta, categoria, subcategoria: null, corrigida: false,
+})
+const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação'), t('b', 'Posto Shell', 'Transporte', 'CREDIT'),
+  t('c', 'Mercado Central', 'Alimentação', 'CREDIT'), t('d', 'Pix desconhecido', null)]
+const ids = (l: Transacao[]) => l.map(x => x.id)
+
+describe('filtrar', () => {
+  it('sem filtro devolve tudo, na ordem de entrada', () => {
+    expect(ids(filtrar(txs, SEM_FILTRO))).toEqual(['a', 'b', 'c', 'd'])
+  })
+  it('a busca ignora maiúsculas, acentos e espaços nas pontas', () => {
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, busca: '  sao joao ' }))).toEqual(['a'])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, busca: 'MERCADO' }))).toEqual(['c'])
+    expect(filtrar(txs, { ...SEM_FILTRO, busca: 'nada' })).toEqual([])
+  })
+  it('filtra por categoria, com a sem categoria à parte', () => {
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: 'Alimentação' }))).toEqual(['a', 'c'])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: SEM_CATEGORIA }))).toEqual(['d'])
+  })
+  it('filtra por tipo de conta', () => {
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, conta: 'CREDIT' }))).toEqual(['b', 'c'])
+  })
+  it('os filtros se somam', () => {
+    expect(ids(filtrar(txs, { busca: 'mercado', categoria: 'Alimentação', conta: 'CREDIT' }))).toEqual(['c'])
+    expect(filtrar(txs, { busca: 'mercado', categoria: 'Alimentação', conta: 'BANK' })).toEqual([])
+  })
+})
+
+describe('o que a tela oferece', () => {
+  it('categorias em ordem, com a sem categoria primeiro só se houver', () => {
+    expect(categoriasDe(txs)).toEqual([SEM_CATEGORIA, 'Alimentação', 'Transporte'])
+    expect(categoriasDe(txs.slice(0, 2))).toEqual(['Alimentação', 'Transporte'])
+  })
+  it('tipos de conta sem repetir', () => {
+    expect(contasDe(txs)).toEqual(['BANK', 'CREDIT'])
+  })
+  it('haFiltro vê busca só de espaços como nenhuma', () => {
+    expect(haFiltro(SEM_FILTRO)).toBe(false)
+    expect(haFiltro({ ...SEM_FILTRO, busca: '  ' })).toBe(false)
+    expect(haFiltro({ ...SEM_FILTRO, conta: 'BANK' })).toBe(true)
+  })
+})
+
+describe('meses', () => {
+  const meses = ['2026-06', '2026-03', '2025-12']
+  it('o vizinho é o mês existente mais perto, mesmo com buraco', () => {
+    expect(vizinho(meses, '2026-06', -1)).toBe('2026-03')
+    expect(vizinho(meses, '2026-03', 1)).toBe('2026-06')
+    expect(vizinho(meses, '2026-04', -1)).toBe('2026-03')
+    expect(vizinho(meses, '2026-04', 1)).toBe('2026-06')
+  })
+  it('nas pontas não há vizinho', () => {
+    expect(vizinho(meses, '2026-06', 1)).toBeNull()
+    expect(vizinho(meses, '2025-12', -1)).toBeNull()
+    expect(vizinho([], '2026-06', -1)).toBeNull()
+  })
+  it('o seletor tem os meses que existem e o aberto, do mais recente ao mais antigo', () => {
+    expect(opcoesDeMes(meses, '2026-03')).toEqual(meses)
+    expect(opcoesDeMes(meses, '2026-07')).toEqual(['2026-07', ...meses])
+  })
+})
