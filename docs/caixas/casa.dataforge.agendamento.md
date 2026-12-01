@@ -14,7 +14,8 @@ work is private functions of `dataforge/cli.py`, which the triggers API imports
 ## What it will do, and what not
 
 - Register and remove each trigger as a task in the OS scheduler, in a module of its own that the
-  CLI (`register-triggers`) and the API (the route that saves a trigger) both call (df-2kia).
+  CLI (`register-triggers`) and the API (the route that saves a trigger) both call (df-2kia); the
+  job-schedule path of `schedule-sync` (`_register_windows_task`) moves with it, or goes (df-620e).
 - It does not run jobs: the scheduler calls `dataforge scheduled-run`, which stays in the CLI.
 
 ## Rules it inherits from today's code
@@ -36,6 +37,13 @@ Not built. The tests that move with the code are `tests/test_scheduler.py`,
 
 ## Known traps
 
+- Two paths register tasks. `register-triggers` makes `\DataForge\<ws>\trigger\<name>`, which runs
+  `dataforge scheduled-run -- <ws> <trigger>` (`dataforge/cli.py:473-482`); `schedule-sync` makes
+  `\DataForge\<ws>\<job>` for every job with a `schedule:`, which runs `dataforge run -- <ws> <job>`
+  (`dataforge/cli.py:624-632`, `:997-1033`). `finance_daily` has `schedule: "0 6 * * *"`
+  (`jobs/finance_daily/job.yaml:2`), so a `schedule-sync` in prod would add a second 06:00 run beside
+  the `daily` trigger, and a second fetch the same UTC day replaces the raw partition (df-fs58).
+  Prod has only the trigger tasks (checked 2026-12-01); do not run `schedule-sync` there (df-620e).
 - A task registered only "when the user is logged on" missed a run (df-18s6, closed): a task is now
   registered S4U, so it runs whether or not the user is logged on, except
   from WSL or after a declined UAC prompt: those fall back to "only when logged on" and say so

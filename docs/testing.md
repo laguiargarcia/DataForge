@@ -29,7 +29,7 @@ status: pronto
 - Qt objects must die on the GUI (main) thread. CPython's cyclic GC runs in whichever thread crosses the allocation threshold, so a collection on the uvicorn daemon thread or a `TestClient` portal thread used to free widgets left over by GUI tests off the GUI thread and segfault, at once or later in a `processEvents()` (df-3yh). `tests/conftest.py` therefore keeps the automatic collector off for the whole session and collects at each test's teardown on the main thread; the desktop app does the same with `dataforge/gui/gc_guard.py`. Do not call `gc.enable()` in a test, and do not call `gc.collect()` from a worker thread. GUI tests run with `QT_QPA_PLATFORM=offscreen`: `tests/conftest.py` sets it (setdefault) before Qt is imported (df-m4tz).
 - Tests run in random order (`pytest-randomly`, in the `dev` group of `uv.lock`; df-ahua.8). Each run shuffles the modules and the tests inside them and prints `Using --randomly-seed=N` in the header (not under `-q`). It also reseeds `random` before each test from that seed. A failure that depends on order reproduces with the same command plus `--randomly-seed=N`; `-p no:randomly` turns the shuffle off. An order-dependent failure is a real finding: fix the leak (module state, env var, leftover file) or file a bead with the seed and the test (`-l erro:instavel`). The test loop passes `-p no:randomly` (`testloop.toml` `pytest_args`), so `map`, `mutate` and `check` always use the file order; `check` adds the Hypothesis profile `deterministic` (derandomize: each property's examples come from the test itself, not from `random`). Every other run loads the profile `no-deadline` (`dataforge/testing.py`, the pytest plugin that `tests/conftest.py` and each workspace's `tests/conftest.py` load, with the shared fixtures `db_url`, `dataforge_home` and `global_engine`; df-xkhx.7): the profile Hypothesis picked on its own (`default` locally, random with the example database; `ci` when it detects CI, derandomized without a database) minus the 200 ms per-example deadline, so a property on a slow disk fails on its rule, never on time. A `--hypothesis-profile` on the command line still wins; `pytest -v` prints the active one in the header.
 - CI job `orders (k/2)` (every PR and push, in parallel; df-n8ac.14): the engine suite and the GetFinance suite (`workspaces/GetFinance`, its own pytest process; df-xkhx.1) in two more random orders, seeds `run id + k` in the run summary (one line per suite). The GetFinance step runs even when the engine one failed. `tests-getfinance` itself runs with seed `run id`. Both steps also pass `--hypothesis-profile=explore --hypothesis-seed=<seed>` (df-91aq): every other CI run starts from Hypothesis's own `ci` profile, which is derandomized, so a property tries the same examples on every PR; `explore` (`dataforge/testing.py`: not derandomized, no example database, blob printed) draws new ones from the seed. A property that fails there fails `orders`, which gates the merge like every job: the counterexample is a real bug or a wrong property, and becomes a bead with the seed. Reproduce with the same pytest command plus `--hypothesis-profile=explore --hypothesis-seed=<seed>`; `tests/test_testing_plugin.py` checks that the profile changes with the seed and repeats with it. It replaces the weekly `flaky-hunt`; the workflow has no schedule any more (dependency upgrades are Renovate PRs).
-- Coverage of a change, locally before a PR: `.venv/bin/python scripts/testloop/cli.py diff-cover` runs the engine tests with branch coverage of `dataforge/` (as the `tests` job does) and, in a pytest process of its own, the tests of each workspace that has a `pytest.ini` (today `workspaces/GetFinance`) with branch coverage of its `scripts/` (as `tests-getfinance` does; df-xkhx.3), and lists changed lines and branches no test runs, against `origin/main` (`--compare-branch REF` for another base; committed, staged and unstaged edits count). Exit 0 all covered, 1 something uncovered, 2 the tests failed. Not in CI: SonarQube Cloud judges new-code coverage on the PR (df-ahua.7). Files outside `dataforge/` and the workspaces' `scripts/` are not measured.
+- Coverage of a change, locally before a PR: `.venv/bin/python scripts/testloop/cli.py diff-cover` runs the engine tests with branch coverage of `dataforge/` (the `tests` job also measures `ninho/`, which this does not) and, in a pytest process of its own, the tests of each workspace that has a `pytest.ini` (today `workspaces/GetFinance`) with branch coverage of its `scripts/` (as `tests-getfinance` does; df-xkhx.3), and lists changed lines and branches no test runs, against `origin/main` (`--compare-branch REF` for another base; committed, staged and unstaged edits count). Exit 0 all covered, 1 something uncovered, 2 the tests failed. Not in CI: SonarQube Cloud judges new-code coverage on the PR (df-ahua.7). Files outside `dataforge/` and the workspaces' `scripts/` are not measured.
 - **A leaked connection or file fails the run** (df-n8ac.19, df-g4z7): the shared plugin
   `dataforge/testing.py` turns `ResourceWarning` and `PytestUnraisableExceptionWarning` into errors
   for both suites, and collects garbage when each test module ends. The test that fails is the one
@@ -61,7 +61,13 @@ whether something passed.
   `workspaces/GetFinance/tests/`.
 - **No global coverage target.** Changed code does not land with an uncovered branch unless the PR
   says why (decided in ADR 0004, df-ahua.7); `diff-cover` checks it locally, and CI enforces
-  Sonar's gate (a PR fails under 80% coverage on new code). Mutants killed count too. Test selection was dropped for
+  Sonar's gate (a PR fails under 80% coverage on new code). Mutants killed count too.
+  What is measured: `diff-cover` covers `dataforge/` and each workspace's `scripts/`; CI's `tests`
+  job measures `dataforge/` and `ninho/` (`ci.yml`, `--cov=dataforge --cov=ninho`), and Sonar leaves
+  out `scripts/**`, `workspaces/GetFinance/apps/**` and `ninho/telas/**`
+  (`sonar-project.properties:21`). So a change under `ninho/` is checked only by Sonar, and one
+  under the repo's `scripts/`, an app or the ninho screens by neither: there the rule rests on the
+  PR and its review (df-0gtj). Test selection was dropped for
   pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
 - **Every bug is generalized** into the most general protection that fits (the bead rule in
   `CLAUDE.md`); generated data for one-table transforms (Hypothesis, `polars.testing.parametric`),
@@ -73,11 +79,13 @@ whether something passed.
   "<tool>:<rule>:<file>:<function>"` (no line number, so it survives edits), and skips any
   reference already in `bd list -l suspeita --all` (closed ones too, so a rejected finding is
   remembered and does not come back) (the test-loop skill, section 7 "Suspicions"; a local file,
-  `.claude/skills/test-loop/SKILL.md`, not in git). Not built: an
-  issue following the code (a finding that disappears closing its issue); df-la7u.
+  `.claude/skills/test-loop/SKILL.md`, not in git). Not built, on
+  purpose: an issue following the code (a finding that disappears closing its issue); the owner
+  decided not to build the suspicion automation while nothing feeds it (df-ahua.17, closed).
 - **Reading the map** (test coverage crossed with coverage of real runs, the LLM triaging
   "used, no test reaches it") was not built: `scripts/testloop/map_cmd.py:37-41` measures test
-  coverage only (`--cov-context=test`), with no real-run coverage to cross; df-la7u.
+  coverage only (`--cov-context=test`), with no real-run coverage to cross. It was measured once by hand (2026-11-13) and decided not
+  to become a permanent tool: new code is already covered by diff-cover and Sonar (df-ahua.16, closed).
 - **No repetition.** Only high-risk rules (values, signs, accumulation) leave flat scripts for
   functions; reuse or extend a function of the same shape, make caller differences data
   parameters, not flags; a function that needs per-caller branches holds separate rules, so split
