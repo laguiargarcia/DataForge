@@ -198,7 +198,7 @@ dataforge run-state <run_id>             # one JSON object: run_id, workspace, j
 dataforge run-state <run_id> --wait      # same object, answered only when the run has ended (one process follows the whole run)
 dataforge run-state <run_id> --wait --timeout 30   # gives up after 30 s: answers the state so far, exit 4
 #   state: pending | waiting (queued behind another job of the workspace) | running | success | failed
-#   exit codes: 0 answered, 1 the job failed (run without --detach), 2 invalid request or unknown id, 3 reserved for "busy"
+#   exit codes: 0 answered, 1 the job failed (run without --detach) or a detached run that never started, 2 invalid request or unknown id, 3 reserved for "busy", 4 `--wait --timeout` ran out (docs/architecture-v2/engine-interface.md)
 
 dataforge init <workspace_name>
 dataforge validate --workspace <name>
