@@ -167,7 +167,13 @@ only make its start script start it again), deploy, then `Start-ScheduledTask` w
 ("The ninho server stays on" above; its values come from `<WIN>\ninho-servidor.env`). When
 `Get-ScheduledTask` finds no such task, Lucas has not registered it yet and the server was started
 by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask Lucas to register the task, which
-starts the server. Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so it is checked with a real session: the screen opened on the phone or the PC, or the route called with a session cookie; a Claude session knows nobody's password, so this one is usually Lucas's.
+starts the server. Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
+
+```bash
+install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'usuário do ninho: ' u && read -rsp 'senha: ' s && echo && printf 'NINHO_LOGIN_NOME=%q\nNINHO_LOGIN_SENHA=%q\n' "$u" "$s" > ~/.config/dataforge/ninho-login.env; unset u s
+```
+
+Without the file the script exits 2 and says so; a session never asks for the password in the chat, never reads the file aloud and never puts its values on a command line.
 To see who holds prod:
 `powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in

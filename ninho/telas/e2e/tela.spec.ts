@@ -58,10 +58,14 @@ test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai �
   await expect(categorias.first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-  const nome = (await categorias.first().locator('span').first().innerText()).split('\n')[0]
+  const resumo = await (await page.request.get(`api/financas/resumo?mes=${MES}`)).json()
+  const nome: string = resumo.categorias[0].categoria
+  await categorias.last().scrollIntoViewIfNeeded()
   await categorias.first().click()
   const detalhe = page.getByRole('region', { name: `Detalhe de ${nome}` })
   await expect(detalhe).toBeVisible()
+  await expect(detalhe.getByRole('button', { name: 'Resumo do mês' })).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
   await expect(detalhe.getByRole('listitem').first()).toBeVisible()
   await detalhe.getByRole('button', { name: 'Resumo do mês' }).click()
   await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
@@ -121,8 +125,10 @@ test('o Resumo que falha oferece Tentar de novo, e uma resposta velha não troca
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await page.getByRole('button', { name: 'Mês anterior' }).click()
   await expect(page.getByRole('button', { name: /DoMesNovo/ })).toBeVisible()
+  const chegou = page.waitForResponse(r => r.url().includes(`resumo?mes=${MES}`) && r.ok())
   velha.soltar()
-  await page.waitForTimeout(300)
+  await (await chegou).finished()
+  await page.evaluate(() => new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto))))   // a tela já tratou a resposta
   await expect(page.getByRole('button', { name: /DoMesNovo/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /DoMesVelho/ })).toHaveCount(0)
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
@@ -618,6 +624,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
 
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Desejos', exact: true }).click()
   const novo = page.getByRole('textbox', { name: 'Novo desejo' })
+  await expect(page.getByRole('group', { name: 'De quem' })).toBeVisible()   // os desejos já vieram: antes disso o Enter não envia
   await novo.fill('rede de descanso')
   await novo.press('Enter')
   const rede = page.getByRole('list', { name: 'Desejos', exact: true }).getByRole('button', { name: 'rede de descanso', exact: true })
@@ -711,10 +718,12 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
   // Um aplicar em curso nunca vira dois (df-8x0m.23.13.10): toque duplo e recarregar não pedem outro.
   const pedidosAplicar: string[] = []
   const acompanhados: string[] = []
+  let leiturasDoResumo = 0
   page.on('request', r => {
     const caminho = new URL(r.url()).pathname
     if (r.method() === 'POST' && caminho.endsWith('/api/financas/aplicar')) pedidosAplicar.push(caminho)
     if (r.method() === 'GET' && caminho.includes('/api/financas/aplicar/')) acompanhados.push(caminho)
+    if (r.method() === 'GET' && caminho.endsWith('/api/financas/resumo')) leiturasDoResumo++
   })
   await page.goto(`?mes=${MES}`)
   const linha = linhas(page).first()
@@ -733,6 +742,11 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
   await expect(linha).toContainText(`→ ${nova} (falta aplicar)`)
   await expect(categoria).toHaveText(antes)   // a tabela publicada só muda no aplicar
 
+  // O aviso e o aplicar valem para o módulo todo: aparecem também com o Resumo aberto.
+  const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
+  await partes.getByRole('button', { name: 'Resumo' }).click()
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
+  await expect(pendencia(page)).toBeVisible()
   await page.getByRole('button', { name: 'Aplicar', exact: true }).dblclick()
   await expect(page.getByRole('status')).toContainText('Aplicando')
   await expect.poll(() => acompanhados.length).toBeGreaterThan(0)
@@ -741,7 +755,13 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
   // A página recarregada volta a seguir a execução guardada, sem oferecer "Aplicar".
   await expect.poll(() => acompanhados.length).toBeGreaterThan(antesDeRecarregar)
   await expect(page.getByRole('button', { name: 'Aplicar', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
+  const leiturasAntesDoFim = leiturasDoResumo
   await expect(page.getByRole('status')).toHaveCount(0, { timeout: 150_000 })
+  // O Resumo aberto relê quando o aplicar termina.
+  await expect.poll(() => leiturasDoResumo).toBeGreaterThan(leiturasAntesDoFim)
+  await expect(page.getByRole('region', { name: 'Totais do mês' })).toBeVisible()
+  await partes.getByRole('button', { name: 'Transações' }).click()
   expect(pedidosAplicar).toHaveLength(1)
   expect(new Set(acompanhados).size).toBe(1)
   await expect(page.getByRole('alert')).toHaveCount(0)

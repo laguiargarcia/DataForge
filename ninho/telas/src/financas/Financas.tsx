@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { lerMeses } from './api'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
@@ -10,7 +10,8 @@ import { Logo } from '../Logo'
 // Transações; Categorias, Conferência e Extratos entram acrescentando um item em PARTES) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
-// e as edições não somem ao olhar o Resumo.
+// e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
+// um aplicar termina, o Resumo aberto relê.
 
 const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
@@ -38,6 +39,8 @@ const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center t
 export function Financas() {
   const [mes, setMes] = useState(mesInicial)
   const [parte, setParte] = useState(parteInicial)
+  const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
+  const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
 
   useEffect(() => {
@@ -90,9 +93,9 @@ export function Financas() {
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))]">
-        <div hidden={parte !== 'transacoes'}><Transacoes mes={mes} /></div>
-        {parte === 'resumo' && <Resumo mes={mes} />}
+      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+        <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} />
+        {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
       </main>
     </div>
   )
