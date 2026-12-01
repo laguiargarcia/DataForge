@@ -3,6 +3,7 @@ by its command line, the follow-up route answers the run's state, and the correc
 out in the published table the transactions route reads. No DataForge server is up."""
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 import uuid
 
 import polars as pl
@@ -107,6 +108,14 @@ def test_espera_que_acaba_antes_do_job_responde_o_estado_em_andamento(cliente, w
     assert fim.json()["state"] == "success"
 
 
+def _espera_o_sinal(workspace) -> tuple[str, Path]:
+    """A script that runs until the test creates the signal file (60 s at most), and that file: the
+    run holds the workspace for as long as the test needs, whatever a process start costs."""
+    sinal = workspace / "pode-acabar"
+    return ("import pathlib, time\nfim = time.monotonic() + 60\n"
+            f"while not pathlib.Path({str(sinal)!r}).exists() and time.monotonic() < fim:\n    time.sleep(0.05)\n"), sinal
+
+
 def _execucoes(workspace) -> list[tuple[str, str]]:
     """(job, status) of every row of the engine's run history, in the order they were recorded."""
     with closing(sqlite3.connect(workspace.parents[1] / "dataforge.db")) as banco:
@@ -115,10 +124,12 @@ def _execucoes(workspace) -> list[tuple[str, str]]:
 
 def test_um_segundo_aplicar_com_o_primeiro_rodando_devolve_a_mesma_execucao_e_nao_inicia_outra(cliente, workspace):
     """The answer to the first POST was lost, or two tabs asked: against the real engine."""
-    _trocar_job(workspace, "import time\ntime.sleep(4)\n")
+    script, sinal = _espera_o_sinal(workspace)
+    _trocar_job(workspace, script)
     antes = _execucoes(workspace)
     primeiro = cliente.post(ROTA, auth=AUTH)
     segundo = cliente.post(ROTA, auth=AUTH)
+    sinal.touch()
     assert (primeiro.status_code, segundo.status_code) == (202, 202), segundo.text
     assert segundo.json() == {"run_id": primeiro.json()["run_id"], "job": "reclassificar", "state": "running"}
     fim = cliente.get(f"{ROTA}/{segundo.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
@@ -128,7 +139,9 @@ def test_um_segundo_aplicar_com_o_primeiro_rodando_devolve_a_mesma_execucao_e_na
 
 
 def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(cliente, workspace):
-    (workspace / "scripts" / "t_outro.py").write_text("import time\ntime.sleep(4)\n", encoding="utf-8")
+    script, sinal = _espera_o_sinal(workspace)
+    antes = _execucoes(workspace)
+    (workspace / "scripts" / "t_outro.py").write_text(script, encoding="utf-8")
     (workspace / "jobs" / "outro").mkdir()
     (workspace / "jobs" / "outro" / "job.yaml").write_text(
         "name: outro\ntasks:\n  - name: t\n    script: t_outro.py\n", encoding="utf-8")
@@ -138,8 +151,9 @@ def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(client
     pedido = cliente.post(ROTA, auth=AUTH)
     assert pedido.status_code == 409, pedido.text
     assert pedido.json()["detail"] == "o job outro está rodando; tente de novo quando acabar"
+    sinal.touch()
     assert aplicar.andamento(workspace, outro["run_id"], 60)["state"] == "success"
-    assert ("reclassificar", "success") not in _execucoes(workspace)
+    assert _execucoes(workspace)[len(antes):] == [("outro", "success"), ("reclassificar", "refused")]
     assert cliente.post(ROTA, auth=AUTH).status_code == 202   # free again: the apply starts
 
 

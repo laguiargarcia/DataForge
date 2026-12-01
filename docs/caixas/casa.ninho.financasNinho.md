@@ -60,6 +60,12 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 
 ## Known traps
 
+- A second apply follows the run already going, so an edit made after that run read the edits is
+  not in it: the run ends "applied" and the pending notice comes back, to apply again
+  (`ninho/financas/aplicar.py::pedir`).
+- When the run that held the workspace ends before the engine can name it (`held_by` null), the
+  apply answers 409 "outra execução está rodando" though nothing runs any more; trying again
+  starts an apply (df-8x0m.23.57).
 - The rules are loaded from `<workspace>/scripts/report` by `sys.path` and kept per process
   (`ninho/financas/regras.py::edicao`): a change there needs a server restart. Provisional until the
   workspace moves to `ninho/financas` (df-8x0m.23.14).

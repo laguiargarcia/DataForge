@@ -17,7 +17,6 @@ from pathlib import Path
 
 JOB = "reclassificar"
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
-_SAIDA_OCUPADO = 3             # `run --if-busy refuse`: another run holds the workspace
 _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out before the run ended
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
 
@@ -67,10 +66,10 @@ def _chamar(workspace: Path, argumentos: list[str], espera: float = 0) -> tuple[
 
 def pedir(workspace: Path) -> dict:
     """Ask for the apply job; the engine's answer, with the run id to follow. When an apply already
-    holds the workspace the answer is that run, and nothing new starts; another job holding it is
-    ``Ocupado``."""
+    holds the workspace nothing new starts and the answer is that run, as ``run_id``, ``job`` and
+    ``state`` only; another job holding it is ``Ocupado``."""
     saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", workspace.name, JOB])
-    if saida == _SAIDA_OCUPADO and resposta.get("state") == "refused":
+    if resposta.get("state") == "refused":
         dono = resposta.get("held_by") or {}
         if dono.get("job") == JOB and dono.get("run_id"):
             return {"run_id": dono["run_id"], "job": JOB, "state": "running"}
