@@ -17,7 +17,7 @@ cannot be rebuilt.
   file exists, ninho's `ninho.db` (df-8x0m.23.20.11) (`scripts/backup/backup_dados.py:41-60`).
 - Leaves out cleansed (rebuilt from raw) and curated (rebuilt each run) (`:2-4`).
 - Does not restore and does not copy off this disk: the zips stay on the same disk
-  ([Zips do backup](casa.backup.md); target decided in df-8x0m.23.9).
+  ([Zips do backup](casa.backup.md); target to be decided in df-8x0m.23.9).
 
 ## Rules and invariants
 

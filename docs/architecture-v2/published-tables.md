@@ -43,7 +43,8 @@ UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, exc
 
 ## Check
 
-- Each job that writes a published table (the daily job and "apply") ends with a task that
+- Each job that writes a published table (the daily job, "apply" and the statement job `extrato`)
+  ends with a task that
   compares the tables with their declared schema and fails the run when they differ.
 - A test of the server reads every published table of the synthetic run through its routes.
 - A quality-gate rule, still to be written, refuses a server route that reads a table outside the

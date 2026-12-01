@@ -34,12 +34,12 @@ git worktree remove .worktrees/<issue> && git branch -D <branch>
 A uv venv has no `pip`. Dependencies live in `pyproject.toml` (runtime, and the `dev` and `quality`
 groups) and are pinned in `uv.lock`, the one list of versions dev, CI and prod install (df-n8ac.12).
 Change one with `uv add` / `uv lock --upgrade-package <name>`, then `uv sync`; `uv sync` also removes
-what the lock does not list. Dependabot opens the upgrade PRs (`.github/dependabot.yml`), except for
-the quality gate's tools.
+what the lock does not list. Renovate opens the upgrade PRs, weekly, with automerge (`.github/renovate.json5`, df-n8ac.27),
+except for the quality gate's tools.
 `DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves under
 `$DATAFORGE_HOME/workspaces/<name>`, so with the clone as home `dataforge run` runs the main
 checkout's scripts, not your change, and the Finanças e2e looks for the worktree's synthetic data
-(`playwright.config.ts:5-10`). The clone (`~/src/DataForge`) is right only for work outside a
+(`workspaces/GetFinance/apps/financas/playwright.config.ts:5-10`). The clone (`~/src/DataForge`) is right only for work outside a
 worktree. Never point it at the Windows folder.
 
 ### GetFinance workspace (df-bsb2.2)
