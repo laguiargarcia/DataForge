@@ -18,8 +18,8 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 - Builds fabricated accounts (one BANK, one CREDIT), transactions, bills and three fixed-income
   holdings in the shape of the Pluggy payloads, and writes one raw partition per entity with the
   same helper landing uses (header of `generate_synthetic_data.py`).
-- Deterministic: fixed seed and anchor day, never `datetime.now()` (`generate_synthetic_data.py::SEED`, `generate_synthetic_data.py::ANCHOR`); the partition is
-  the anchor day (`generate_synthetic_data.py::ingestion_date`).
+- Deterministic: fixed seed and anchor day, never `datetime.now()` (`generate_synthetic_data.py::SEED`, `::ANCHOR`); the partition is
+  the anchor day (`::ingestion_date`).
 - It does not change the transforms: a field they need is added here (its header).
 - Holding ids must match `config/investments.synthetic.yaml` so they reach `dim_investment`
   (`generate_synthetic_data.py::INVESTMENT_IDS`).
@@ -27,7 +27,7 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 ## Rules and invariants
 
 - **Writes only into an empty raw or one it wrote**: otherwise it exits 1 before a byte
-  (`generate_synthetic_data.py::raw_root`). It then leaves a `SYNTHETIC` marker file (`generate_synthetic_data.py::SYNTHETIC_MARKER`), which makes
+  (`generate_synthetic_data.py::raw_root`). It then leaves a `SYNTHETIC` marker file (`::SYNTHETIC_MARKER`), which makes
   [landing](casa.pipeline.landing.md) refuse that raw.
 - One attempt: the refusal is deterministic (the comment over `fetch` in `jobs/finance_demo/job.yaml`). Every writing
   task of the demo waits for `fetch`, so on a checkout with real data the job writes nothing and

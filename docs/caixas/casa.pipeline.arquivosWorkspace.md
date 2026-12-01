@@ -50,12 +50,12 @@ the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backu
 
 | From | Arrow | Contract |
 | --- | --- | --- |
-| DataForge Definição: reads workspace and connections, reads and writes jobs and triggers | `arquitetura/componentes-dataforge.c4::casaHoje.dataforgeHoje.definicaoHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje` | `docs/subsystems/compat.md` |
-| DataForge compat: finds and lists workspaces by `workspace.yaml` | `arquitetura/componentes-dataforge.c4::casaHoje.dataforgeHoje.compatHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje` | `docs/architecture-v2/engine-interface.md` |
-| DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4::casaHoje.dataforgeHoje.apiHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje` | `docs/subsystems/api.md` |
-| functions, raw2cleansed, cleansed2curated, report (seed) | `arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.functionsHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje` and the three arrows after it | none (same container) |
-| ninho: finds `edicao.db`; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::casaHoje.ninhoHoje.financasNinhoHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje`, `arquitetura/componentes-ninho.c4::casaHoje.ninhoHoje.servidorHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
-| Finanças backend: finds lake, `edicao.db`, statements | `arquitetura/componentes-app-financas.c4::casaHoje.financasHoje.rotasFinancasHoje->casaHoje.pipelineHoje.arquivosWorkspaceHoje` | none |
+| DataForge Definição: reads workspace and connections, reads and writes jobs and triggers | `arquitetura/componentes-dataforge.c4::definicaoHoje->arquivosWorkspaceHoje` | `docs/subsystems/compat.md` |
+| DataForge compat: finds and lists workspaces by `workspace.yaml` | `arquitetura/componentes-dataforge.c4::compatHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/engine-interface.md` |
+| DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4::apiHoje->arquivosWorkspaceHoje` | `docs/subsystems/api.md` |
+| functions, raw2cleansed, cleansed2curated, report (seed) | `arquitetura/componentes-pipeline.c4::functionsHoje->arquivosWorkspaceHoje` and the three arrows after it | none (same container) |
+| ninho: finds `edicao.db`; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje`, `::servidorHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
+| Finanças backend: finds lake, `edicao.db`, statements | `arquitetura/componentes-app-financas.c4::rotasFinancasHoje->arquivosWorkspaceHoje` | none |
 
 ## Target
 

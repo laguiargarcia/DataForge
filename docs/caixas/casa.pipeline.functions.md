@@ -15,11 +15,11 @@ is not a module and nothing imports it.
 ## What it holds
 
 The Pluggy HTTP client (credentials from `.env`, `load_dotenv` at load; `scripts/functions/functions.py::get_api_token`), the
-workspace root and connections (`scripts/functions/functions.py::_connection_root`), the raw write
-(`scripts/functions/functions.py::write_parquet_partition`), the transform rules
-(`scripts/functions/functions.py::latest_by_key`, `scripts/functions/functions.py::gone_from_latest_fetch`, df-75ol; `scripts/functions/functions.py::kept_bill_ids`, df-hog), the
-data checks (`scripts/functions/functions.py::validate` and the rule lists after it) and the Delta helpers
-(`scripts/functions/functions.py::write_delta_overwrite`, `scripts/functions/functions.py::upsert_delta_table`).
+workspace root and connections (`::_connection_root`), the raw write
+(`::write_parquet_partition`), the transform rules
+(`::latest_by_key`, `::gone_from_latest_fetch`, df-75ol; `::kept_bill_ids`, df-hog), the
+data checks (`::validate` and the rule lists after it) and the Delta helpers
+(`::write_delta_overwrite`, `::upsert_delta_table`).
 
 It does not hold business rules of classification or edits: those are [regras](casa.pipeline.regras.md).
 
@@ -48,5 +48,5 @@ test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspa
 Every task script loads it (the arrows into `arquitetura/componentes-pipeline.c4::functionsHoje`); it reads
 `connections.yaml` ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), `scripts/functions/functions.py::CONNECTIONS_FILE`) and holds the
 Pluggy client that the landing task runs once it loaded this file by `exec`: the model draws that
-call as landing → Pluggy (`arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.landingHoje->pluggyHoje`), not from here. No contract:
+call as landing → Pluggy (`arquitetura/componentes-pipeline.c4::landingHoje->pluggyHoje`), not from here. No contract:
 all inside the pipeline.

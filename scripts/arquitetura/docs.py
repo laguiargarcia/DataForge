@@ -130,9 +130,10 @@ GETFINANCE = "workspaces/GetFinance"
 _ARQUIVO = r"(?:[\w.-]+/)*[\w.-]*\.[A-Za-z]\w*"  # a path that ends in a file extension, or a dotfile
 _PARTE = r"[A-Za-z_](?:\w|-(?=\w))*"  # a name: a dash inside it, never a trailing one nor the one of ->
 _SIMBOLO = rf"{_PARTE}(?:\.{_PARTE})*(?:->{_PARTE}(?:\.{_PARTE})*)?"  # name, a.b.c, or an arrow a.b->c.d
-_CITACAO = re.compile(  # in order: `file` named alone, file::symbol, file:N[-M], bare :N[-M]
+_CITACAO = re.compile(  # in order: `file` named alone, file::symbol, bare ::symbol, file:N[-M], bare :N[-M]
     rf"`(?P<nome>{_ARQUIVO})`"
     rf"|(?<![\w./:-])(?P<sarquivo>{_ARQUIVO})::(?P<simbolo>{_SIMBOLO})"
+    rf"|(?<![\w./:-])::(?P<ssimbolo>{_SIMBOLO})"
     rf"|(?<![\w./:-])(?P<arquivo>{_ARQUIVO}):(?P<de>\d+)(?:-(?P<ate>\d+))?(?![\w:])"
     r"|(?<![\w./:-]):(?P<sde>\d+)(?:-(?P<sate>\d+))?(?![\w:.])")
 
@@ -399,14 +400,17 @@ def _ler_citado(texto: str, caminho: str, resolver, alvo) -> tuple[_Ultimo, str 
 
 
 def _ler_solta(match: re.Match, ultimo: _Ultimo) -> tuple[_Ultimo, str | tuple | None]:
-    """A bare :N[-M], of the last file cited."""
+    """A bare :N[-M] or ::name, of the last file cited; it leaves that file the last one."""
     texto = match[0]
     if ultimo is None:
         return ultimo, f"{texto} follows no cited file"
     nome, arquivo, citado = ultimo
     if arquivo is not None:
+        quem = f"{texto} (of {nome}, cited before it)"
+        if match["ssimbolo"]:
+            return ultimo, _Simbolo(quem, arquivo, match["ssimbolo"])
         de = int(match["sde"])
-        return ultimo, _Linhas(f"{texto} (of {nome}, cited before it)", arquivo, de, int(match["sate"] or de))
+        return ultimo, _Linhas(quem, arquivo, de, int(match["sate"] or de))
     if citado:
         return ultimo, None
     return ultimo, f"{texto} follows `{nome}`, which names no one file of the repo"
@@ -641,15 +645,34 @@ def _simbolos(arquivo: str, raiz: Path) -> set[str] | str:
         return f"{arquivo} does not parse as Python ({error.msg}, line {error.lineno})"
 
 
+def _ponta(curta: str, ponta: str) -> bool:
+    """Whether `curta` names the arrow end `ponta`: the same id, or its last whole names."""
+    return ponta == curta or ponta.endswith("." + curta)
+
+
+def _setas(curta: str, nomes: set[str]) -> list[str]:
+    """The arrows of `nomes` (`source->target`) whose two ends the arrow `curta` names by their ends."""
+    de, _, para = curta.partition("->")
+    return sorted(n for n in nomes if "->" in n
+                  and _ponta(de, n.partition("->")[0]) and _ponta(para, n.partition("->")[2]))
+
+
 def _simbolo_errado(alvo: _Simbolo, raiz: Path, cache: dict) -> str | None:
-    """The problem of a symbol citation whose file defines no such name."""
+    """The problem of a symbol citation whose file defines no such name; an arrow passes by the short
+    names of its ends when exactly one arrow of the file fits them."""
     chave = ("simbolos", alvo.arquivo)
     if chave not in cache:
         cache[chave] = _simbolos(alvo.arquivo, raiz)
     nomes = cache[chave]
     if isinstance(nomes, str):
         return f"{alvo.quem}: {nomes}"
-    return None if alvo.nome in nomes else f"{alvo.quem}: {alvo.arquivo} defines no {alvo.nome}"
+    if alvo.nome in nomes:
+        return None
+    setas = _setas(alvo.nome, nomes) if "->" in alvo.nome else []
+    if len(setas) > 1:
+        return (f"{alvo.quem} could be the arrow {' or '.join(setas)} of {alvo.arquivo}: "
+                "write more of the ids of its ends")
+    return None if setas else f"{alvo.quem}: {alvo.arquivo} defines no {alvo.nome}"
 
 
 def _problema(alvo: str | tuple | None, raiz: Path, cache: dict) -> str | None:

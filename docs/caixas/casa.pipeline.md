@@ -44,7 +44,7 @@ Paths starting with `scripts/` or `apps/` are relative to `workspaces/GetFinance
   to `scripts/` (both in `docs/scripts-conventions.md`).
 - Data checks run before the write they protect: an `impossible` finding stops the task and
   yesterday's data stays; a `suspicious` one is recorded and the write goes on
-  (`scripts/functions/functions.py::IMPOSSIBLE`, `scripts/functions/functions.py::SUSPICIOUS`; decided in ADR 0004, df-ahua.3).
+  (`scripts/functions/functions.py::IMPOSSIBLE`, `::SUSPICIOUS`; decided in ADR 0004, df-ahua.3).
 - The rule modules in `scripts/report` are loaded by `sys.path`, by the tasks
   (`scripts/raw2cleansed/raw2cleansed.py`), the Finanças backend
   (`apps/financas/backend/main.py`) and ninho (`ninho/financas/regras.py::edicao`).
@@ -65,15 +65,15 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 
 | Link | Contract |
 | --- | --- |
-| DataForge launches each task (`arquitetura/hoje.c4::casaHoje.dataforgeHoje->casaHoje.pipelineHoje`) | `docs/architecture-v2/engine-interface.md` |
-| writes the lake (`arquitetura/hoje.c4::casaHoje.pipelineHoje->casaHoje.lagoHoje`) | `docs/architecture-v2/published-tables.md` (what the server reads) |
-| reads `edicao.db` (`arquitetura/hoje.c4::casaHoje.pipelineHoje->casaHoje.edicaoHoje`) | `docs/architecture-v2/edits.md` |
-| reads the bank statements (`arquitetura/hoje.c4::casaHoje.pipelineHoje->casaHoje.extratosHoje`) | none |
-| the backup task copies `ninho.db` weekly, through SQLite's backup API (`arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.backupDadosHoje->casaHoje.bancoNinhoHoje`; [backupDados](casa.pipeline.backupDados.md)) | none |
-| the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.backupDadosHoje->casaHoje.backupHoje`; [Zips do backup](casa.backup.md)) | none; df-8x0m.23.9 |
-| the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.landingHoje->pluggyHoje`; target `arquitetura/alvo.c4::casaAlvo.pipelineAlvo->pluggyAlvo`) | `docs/getfinance-pluggy-integration.md` |
-| target: fetches from other sources (`arquitetura/alvo.c4::casaAlvo.pipelineAlvo->outrasFontesAlvo`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
-| server and backend import the rules (`arquitetura/hoje.c4::casaHoje.financasHoje->casaHoje.pipelineHoje`, `arquitetura/hoje.c4::casaHoje.ninhoHoje->casaHoje.pipelineHoje`) | `docs/architecture-v2/server-modules.md`, `edits.md` |
+| DataForge launches each task (`arquitetura/hoje.c4::dataforgeHoje->pipelineHoje`) | `docs/architecture-v2/engine-interface.md` |
+| writes the lake (`arquitetura/hoje.c4::pipelineHoje->lagoHoje`) | `docs/architecture-v2/published-tables.md` (what the server reads) |
+| reads `edicao.db` (`arquitetura/hoje.c4::pipelineHoje->edicaoHoje`) | `docs/architecture-v2/edits.md` |
+| reads the bank statements (`arquitetura/hoje.c4::pipelineHoje->extratosHoje`) | none |
+| the backup task copies `ninho.db` weekly, through SQLite's backup API (`arquitetura/componentes-pipeline.c4::backupDadosHoje->bancoNinhoHoje`; [backupDados](casa.pipeline.backupDados.md)) | none |
+| the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`; [Zips do backup](casa.backup.md)) | none; df-8x0m.23.9 |
+| the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4::landingHoje->pluggyHoje`; target `arquitetura/alvo.c4::pipelineAlvo->pluggyAlvo`) | `docs/getfinance-pluggy-integration.md` |
+| target: fetches from other sources (`arquitetura/alvo.c4::pipelineAlvo->outrasFontesAlvo`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
+| server and backend import the rules (`arquitetura/hoje.c4::financasHoje->pipelineHoje`, `::ninhoHoje->pipelineHoje`) | `docs/architecture-v2/server-modules.md`, `edits.md` |
 
 ## Target
 

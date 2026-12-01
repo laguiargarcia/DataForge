@@ -742,7 +742,64 @@ def test_a_c4_element_or_arrow_the_file_does_not_define_fails(repo):
         "error: docs/engine.md:10: arquitetura/m.c4::metadata: arquitetura/m.c4 defines no metadata"]
 
 
-YAML = """# a job
+# Short forms (df-uo2l3.7): a bare `::name` of the last file cited, and an arrow by the short names of its ends.
+
+def test_a_bare_symbol_belongs_to_the_last_file_cited_before_it(repo):
+    """`Motor` is in pkg/run.py; `rodar` is not in pkg/plano.py, the file cited last on the second line."""
+    files = {"pkg/run.py": PY, "pkg/plano.py": "def montar():\n    pass\n"}
+    body = "`pkg/run.py::rodar`, `::Motor.passo` and `::LIMITE`; then `pkg/plano.py`, `::montar`, `::rodar`.\n"
+    assert _symbols(repo, files, body) == [
+        "error: docs/engine.md:10: ::rodar (of pkg/plano.py, cited before it): pkg/plano.py defines no rodar"]
+
+
+def test_a_bare_symbol_after_a_line_citation_belongs_to_its_file(repo):
+    assert _symbols(repo, {"pkg/run.py": PY}, "`pkg/run.py:3`, `::rodar`, `::sumiu`\n") == [
+        "error: docs/engine.md:10: ::sumiu (of pkg/run.py, cited before it): pkg/run.py defines no sumiu"]
+
+
+def test_a_bare_symbol_with_no_file_before_it_fails(repo):
+    assert _symbols(repo, {"pkg/run.py": PY}, "See `::rodar`.\n") == [
+        "error: docs/engine.md:10: ::rodar follows no cited file"]
+
+
+def test_a_bare_symbol_after_a_name_two_files_could_be_fails(repo):
+    files = {"pkg/a/run.py": PY, "pkg/b/run.py": PY}
+    problems = _symbols(repo, files, "`run.py`, `::rodar`\n")
+    assert problems == ["error: docs/engine.md:10: ::rodar follows `run.py`, which names no one file of the repo"]
+
+
+def test_a_double_colon_inside_a_word_is_no_bare_symbol(repo):
+    assert _symbols(repo, {}, "C++ `std::vector` and `Makefile::x`.\n") == []
+
+
+C4_DUAS = C4_CITADO.replace("  casaHoje.cliHoje ->", "  casaHoje.outraHoje.apiHoje -> casaHoje.pastaHoje\n"
+                            "  casaHoje.cliHoje ->")
+
+
+def test_a_short_arrow_that_fits_one_arrow_of_the_c4_passes(repo):
+    body = ("`arquitetura/m.c4::apiHoje->pastaHoje`, `::cliHoje->apiHoje`, `::cliHoje->dataforgeHoje.apiHoje`, "
+            "`::casaHoje.cliHoje->apiHoje`\n")
+    assert _symbols(repo, {"arquitetura/m.c4": C4_CITADO}, body) == []
+
+
+def test_a_short_arrow_ends_on_whole_names(repo):
+    """`Hoje` is the end of `apiHoje` but no name of it; the arrow runs from apiHoje, not to it."""
+    body = "`arquitetura/m.c4::Hoje->pastaHoje`, `::pastaHoje->apiHoje`\n"
+    assert _symbols(repo, {"arquitetura/m.c4": C4_CITADO}, body) == [
+        "error: docs/engine.md:10: arquitetura/m.c4::Hoje->pastaHoje: arquitetura/m.c4 defines no Hoje->pastaHoje",
+        "error: docs/engine.md:10: ::pastaHoje->apiHoje (of arquitetura/m.c4, cited before it): arquitetura/m.c4 "
+        "defines no pastaHoje->apiHoje"]
+
+
+def test_a_short_arrow_that_fits_two_arrows_fails_naming_them(repo):
+    body = "`arquitetura/m.c4::apiHoje->pastaHoje`, `::dataforgeHoje.apiHoje->pastaHoje`\n"
+    assert _symbols(repo, {"arquitetura/m.c4": C4_DUAS}, body) == [
+        "error: docs/engine.md:10: arquitetura/m.c4::apiHoje->pastaHoje could be the arrow "
+        "casaHoje.dataforgeHoje.apiHoje->casaHoje.pastaHoje or casaHoje.outraHoje.apiHoje->casaHoje.pastaHoje "
+        "of arquitetura/m.c4: write more of the ids of its ends"]
+
+
+YAML ="""# a job
 name: finance
 tasks:
   - name: fetch

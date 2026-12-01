@@ -125,7 +125,10 @@ a line number. The name is what the file defines, by its kind:
   (`path::test_name`) is this form.
 - `.c4`: the id of an element (`casaHoje.dataforgeHoje.apiHoje`, nested under its parents and its
   `extend`) or its name alone (`apiHoje`), and an arrow as `source->target`, both ends as the
-  `.c4` writes them, whatever its kind (`a -[leitura]-> b` is `a->b`).
+  `.c4` writes them, whatever its kind (`a -[leitura]-> b` is `a->b`). An arrow may also name
+  its ends short, by the last names of their ids (`apiHoje->pastaHoje`, or
+  `dataforgeHoje.apiHoje->pastaHoje`), when exactly one arrow of the file fits; when two fit,
+  `conferir` fails naming them, and the citation needs more of the ids.
 - `.yaml`, `.yml`: a key, alone or as its dotted path from the top (`retry.max_attempts`); the keys
   of a list's items hang on the list's key (`tasks.name`). Text of a `|` or `>` block is no key,
   and the keys of a flow mapping (`{a: 1}`) and unquoted keys with a space are not read.
@@ -142,10 +145,14 @@ a line number. The name is what the file defines, by its kind:
 
 Any other kind of file (`.md`, `.sh`, `.gitignore`) has no symbols: `path::name` on it fails, so
 cite it by line or name the file alone. The path resolves as a line citation's does (below), and
-the file becomes the last one cited for a bare `:N`. `python3 scripts/arquitetura/docs.py conferir`
-fails, naming the doc, its line and the citation, when the name is not defined in the file (or a
-`.py` file does not parse). It checks that the name exists, not that it still does what the doc
-says.
+the file becomes the last one cited for a bare `:N` or a bare `::` name. A name after a bare `::`
+belongs to the last file cited before it in the same doc, by the same rule as a bare `:N` (below),
+and fails when no file was cited before it: in `scripts/arquitetura/docs.py::conferir` and
+`::main`, both names are of `docs.py`. In a paragraph or a table cell, write the first citation of
+a file with its path and the next ones bare, so the file is never far above.
+`python3 scripts/arquitetura/docs.py conferir` fails, naming the doc, its line and the citation,
+when the name is not defined in the file (or a `.py` file does not parse). It checks that the name
+exists, not that it still does what the doc says.
 
 A doc may also cite code by line, as `path:N` or `path:N-M` (a dotfile like `.gitignore:3` too; a
 name without an extension, like `Makefile:4`, is not read as a citation). A bare `:N` or `:N-M`

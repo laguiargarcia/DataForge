@@ -24,8 +24,8 @@ a path that starts with `scripts/` or `jobs/` is under `workspaces/GetFinance/`.
 - Reads every raw partition, types the text columns and keeps the latest state of each id.
 - `transform` also freezes `description_normalized` and the merchant key from
   `config/merchant_normalization.yaml` (`raw2cleansed.py::_norm_config_path`, df-s65), drops transactions gone
-  from the latest fetch under the df-75ol rule (`raw2cleansed.py::latest_fetch`) and drops the card copies that the bill
-  shows as duplicated (`raw2cleansed.py::copies`, df-mk25, rule in [conferencias](casa.pipeline.conferencias.md)).
+  from the latest fetch under the df-75ol rule (`::latest_fetch`) and drops the card copies that the bill
+  shows as duplicated (`::copies`, df-mk25, rule in [conferencias](casa.pipeline.conferencias.md)).
 - It does not build dimensions or facts ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
 
 ## Rules and invariants
@@ -33,14 +33,14 @@ a path that starts with `scripts/` or `jobs/` is under `workspaces/GetFinance/`.
 - **Check before write** (decided in ADR 0004, df-ahua.3): `validate()` on the raw and
   on what is about to be merged (`raw2cleansed.py`). An impossible finding raises and cleansed keeps yesterday's
   rows; a suspicious one is recorded in [achados](casa.pipeline.achados.md) and the write goes on.
-  After the write, `layer_totals` checks that no row was lost (`raw2cleansed.py::written`).
+  After the write, `layer_totals` checks that no row was lost (`::written`).
 - **Transactions only accumulate**: with no raw partition the task exits 0 and leaves cleansed
   intact, never an empty overwrite (`raw2cleansed.py::txn_files`, A11). The three snapshot entities
   (accounts, bills, investments) instead write an empty typed table (the `if not files` branch of
   `raw2cleansed_accounts.py`, `raw2cleansed_bills.py` and `raw2cleansed_investments.py`).
 - **What leaves cleansed** (df-75ol, df-mk25, df-hog): the rule is in the workspace's
   `docs/architecture.md`, "cleansed"; its code is `scripts/functions/functions.py::gone_from_latest_fetch`,
-  `scripts/functions/functions.py::FETCH_REMOVALS_RULES` (an account whose fetch looks incomplete is held),
+  `::FETCH_REMOVALS_RULES` (an account whose fetch looks incomplete is held),
   `conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
   `scripts/cleansed2curated/fact_card_statement.py` reads too; `cleansed.bills` itself keeps every bill.
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`;

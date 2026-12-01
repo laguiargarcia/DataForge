@@ -30,7 +30,7 @@ No arrow leaves it; DataForge's API reads it:
   (`dataforge/api/routers/jobs.py::list_scripts`).
 - When a job is saved, the API checks that each task's script exists, as a warning only
   (`dataforge/api/routers/jobs.py::_validate_job_dag`;
-  `arquitetura/componentes-dataforge.c4::casaHoje.dataforgeHoje.apiHoje->casaHoje.pipelineHoje.pastaScriptsHoje`).
+  `arquitetura/componentes-dataforge.c4::apiHoje->pastaScriptsHoje`).
 
 ## Rules and invariants
 
@@ -39,13 +39,13 @@ No arrow leaves it; DataForge's API reads it:
 ## How to run and test
 
 The API side is `tests/test_jobs_crud.py::test_scripts_lists_nested_sorted`,
-`tests/test_jobs_crud.py::test_scripts_excludes_pycache`,
-`tests/test_jobs_crud.py::test_scripts_empty_when_no_scripts_dir` and
-`tests/test_jobs_crud.py::test_scripts_404_when_workspace_missing`; the missing-script warning is
-`tests/test_jobs_crud.py::test_post_job_warns_on_missing_script_but_saves`; the GUI side is
+`::test_scripts_excludes_pycache`,
+`::test_scripts_empty_when_no_scripts_dir` and
+`::test_scripts_404_when_workspace_missing`; the missing-script warning is
+`::test_post_job_warns_on_missing_script_but_saves`; the GUI side is
 `tests/test_gui_job_editor.py::test_load_fires_scripts_and_jobs_fetch`,
-`tests/test_gui_job_editor.py::test_scripts_reply_populates_script_combo` and
-`tests/test_gui_job_editor.py::test_repopulation_preserves_freetext_script`.
+`::test_scripts_reply_populates_script_combo` and
+`::test_repopulation_preserves_freetext_script`.
 
 ## Known traps
 
