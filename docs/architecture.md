@@ -110,7 +110,7 @@ def list_workspaces() -> list[Path]: ...
   `C:\Users\<user>\AppData\Local\DataForge`.
 - `db_url(path)` — Returns `sqlite:///` URL with forward slashes via `path.resolve().as_posix()`.
   Windows-safe. Always pass the full path including filename (e.g. `db_url(data_dir() / "dataforge.db")`).
-- `resolve_db(db, workspace_path)` — Returns `db` if given, else `db_url(workspace_path / "dataforge.db")`.
+- `resolve_db(db, workspace_path)` — Returns `db` if given, else `db_url(workspace_path / "data" / "dataforge.db")`, creating `data/` (`compat.py:108-119`; `dataforge run` and the API write `<ws>/dataforge.db` instead, df-ahua.16.14).
 - `resolve_workspace(name)` — Returns `data_dir() / "workspaces" / name` if name given; otherwise
   checks CWD for `workspace.yaml`; raises `ValueError` if neither.
 - `list_workspaces()` — Scans `data_dir() / "workspaces/"` and returns the workspace paths whose folder name is a valid workspace name (others are skipped with a warning).

@@ -13,7 +13,8 @@ status: pronto
 - `delay_seconds=0` in all tests — never add sleep. A task without a `retry` block gets the default 3 × 30s (a job-level block is ignored, df-a16k); the autouse fixture `no_retry_sleep` (`tests/conftest.py`) skips the sleep and fails the test (df-t242)
 - Tests always use `tmp_path` for `db_url` (never a real path)
 - `run_task` is thread-safe: each call creates its own SQLAlchemy `Session`
-- No log files: a task's output is the `execucoes.output` column (`dataforge execucoes logs <id>`). The old line here named `execucao_{id}_{job}_{task}.log` files, which nothing writes (df-ahua.16.2).
+- No log files: a task's output is the `execucoes.output` column (`dataforge execucoes logs <id>`; for a run of
+  `dataforge run` or the API pass `--db <ws>/dataforge.db`, df-ahua.16.14). The old line here named `execucao_{id}_{job}_{task}.log` files, which nothing writes (df-ahua.16.2).
 - Real API on a socket: `tests/live_api.py` `serve_api()` runs `dataforge.api:app` under uvicorn in a thread on a free port (set `DATAFORGE_HOME` first) and stops it in a `finally`. Use it to follow an SSE stream (httpx's ASGITransport and Starlette's TestClient only return a response once it is finished) and for GUI tests, whose QNetworkAccessManager needs a socket. Its `add_gated_job`/`release_gated_job` give a one-task job the test ends when it wants, so a run is seen in progress. While the server runs, pump Qt with `processEvents()` plus a short `time.sleep`, not `QTest.qWait`: qWait keeps the GIL while it waits, so the server only answers between waits (2 s per request instead of milliseconds).
 - GUI against the real API (df-ahua.16.4): `tests/test_gui_live_api.py`, one test per panel family, driven by the panels' own signals. Each one checks the contract of `tests/gui_contract.py`: `FieldReads.install` wraps the GUI modules' `json.loads` results and records every key the GUI looks up and whether the server sent it; `unsatisfied()` must be empty (lookups on one line are alternatives: one found satisfies the line). This is what catches a server/GUI drift such as df-ahua.16.1 (the run detail read a task `output` the stream never sent; the hand-written payloads of the other tests had it). A GUI test that feeds a handler a payload by hand tests rendering only; a new field the GUI reads needs a live test that reads it.
 - No local coverage gate: coverage is measured per module with the test loop, and `diff-cover`
@@ -58,8 +59,9 @@ whether something passed.
   data read-only and check invariants.
 - **A test lives with the code it tests:** engine tests in `tests/`, GetFinance tests in
   `workspaces/GetFinance/tests/`.
-- **No global coverage target.** The enforced one is Sonar's 80% on new code; the aim locally is
-  changed code with no uncovered branch (`diff-cover`) and mutants killed. Test selection was dropped for
+- **No global coverage target.** Changed code does not land with an uncovered branch unless the PR
+  says why (decided in ADR 0004, df-ahua.7); `diff-cover` checks it locally, and CI enforces
+  Sonar's gate (a PR fails under 80% coverage on new code). Mutants killed count too. Test selection was dropped for
   pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
 - **Every bug is generalized** into the most general protection that fits (the bead rule in
   `CLAUDE.md`); generated data for one-table transforms (Hypothesis, `polars.testing.parametric`),

@@ -23,7 +23,7 @@ Public API (the only sanctioned interface for path/URL work):
 
 - `data_dir() -> Path` — returns `DATAFORGE_HOME` if set, else `platformdirs.user_data_dir("DataForge")`
 - `db_url(path: Path) -> str` — returns `sqlite:///` URL with forward slashes (Windows-safe via `as_posix()`)
-- `resolve_db(db, workspace_path) -> str` — returns `db` if given, else `db_url(workspace_path / "dataforge.db")`
+- `resolve_db(db, workspace_path) -> str` — returns `db` if given, else `db_url(workspace_path / "data" / "dataforge.db")`, creating `data/` (`compat.py:108-119`; `dataforge run` and the API write `<ws>/dataforge.db` instead, df-ahua.16.14)
 - `resolve_workspace(name) -> Path` — resolves workspace by name or CWD detection
 - `list_workspaces() -> list[Path]` — enumerates the workspaces under `data_dir() / "workspaces/"` whose folder name `resolve_workspace` accepts; a folder with any other name is skipped with a warning
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
