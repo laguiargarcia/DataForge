@@ -10,15 +10,21 @@ What it does, until the task is stopped:
   1. Reads -Config, the file no deploy writes: one NAME=value per line, '#' starts a comment.
      Only names that start with NINHO_ are accepted; NINHO_WORKSPACE and NINHO_BANCO are required,
      NINHO_DATAFORGE is optional (the server then uses the dataforge.exe of its own venv).
-     A file that is missing or wrong ends the script with exit 2, said in the log.
+     A file that is missing or wrong at the first read ends the script with exit 2, said in the
+     log; at a later read (the owner may be editing it) it is said in the log and read again
+     after -RestartSeconds.
   2. Runs the server from the venv (uvicorn ninho.servidor.app:app on 127.0.0.1:8100) with those
-     values in its environment and its output appended to -LogFile.
+     values in its environment and its output appended to -LogFile (moved to <LogFile>.1 when it
+     passes 5 MB).
   3. When the server ends, however it ends, waits -RestartSeconds and goes back to 1. This loop is
      what brings the server back: the Task Scheduler does not restart a task whose action exits
      non-zero (checked on Windows 11, df-muzy), so "restart on failure" there would do nothing.
 
-To stop the server, stop the task (Stop-ScheduledTask): that ends this script and the server
-together. Stopping only the server process makes this script start it again.
+To stop the server, stop the task (Stop-ScheduledTask). That ends only this script's process
+(checked on Windows 11), so the script first puts itself in a Windows job object that ends every
+process in it when its last handle closes: the server, and anything the server started, end with
+the script however the script ends. Stopping only the server process makes this script start it
+again.
 
 -MaxStarts <n> ends the script after the n-th server run, with that run's exit code (0, the
 default, means no limit). The tests use it; the task does not pass it.
@@ -65,6 +71,37 @@ function Read-Config {
     return $values
 }
 
+function Join-KillOnCloseJob {
+    # This process holds the job's only handle, and its children are born inside the job.
+    Add-Type -Namespace Ninho -Name Job -MemberDefinition @'
+[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+public static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+[DllImport("kernel32.dll", SetLastError = true)]
+public static extern bool SetInformationJobObject(IntPtr job, int infoClass, byte[] info, int length);
+[DllImport("kernel32.dll", SetLastError = true)]
+public static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+[DllImport("kernel32.dll")]
+public static extern IntPtr GetCurrentProcess();
+'@
+    if ([IntPtr]::Size -ne 8) { throw "not a 64-bit PowerShell" }
+    # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (class 9) is 144 bytes in a 64-bit process; LimitFlags is
+    # the 4 bytes at offset 16, and 0x2000 is JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.
+    $info = New-Object byte[] 144
+    $info[17] = 0x20
+    $job = [Ninho.Job]::CreateJobObject([IntPtr]::Zero, $null)
+    if ($job -eq [IntPtr]::Zero) { throw "CreateJobObject failed" }
+    if (-not [Ninho.Job]::SetInformationJobObject($job, 9, $info, $info.Length)) { throw "SetInformationJobObject failed" }
+    if (-not [Ninho.Job]::AssignProcessToJobObject($job, [Ninho.Job]::GetCurrentProcess())) { throw "AssignProcessToJobObject failed" }
+}
+
+function Add-ServerLine([string]$Line) {
+    $script:lines++
+    if ($script:lines % 500 -eq 0 -and (Get-Item -LiteralPath $LogFile).Length -gt $maxLogBytes) {
+        Move-Item -Force -LiteralPath $LogFile -Destination "$LogFile.1"
+    }
+    [System.IO.File]::AppendAllText($LogFile, $Line + "`r`n", $utf8)
+}
+
 function Invoke-Server {
     # The server's exit code. Native stderr under ErrorActionPreference=Stop aborts the script in
     # 5.1, and uvicorn logs to stderr, hence Continue.
@@ -74,21 +111,30 @@ function Invoke-Server {
     }
     $ErrorActionPreference = "Continue"
     & $py -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100 2>&1 |
-        ForEach-Object { [System.IO.File]::AppendAllText($LogFile, "$_`r`n", $utf8) }
+        ForEach-Object { Add-ServerLine "$_" }
     return $LASTEXITCODE
 }
 
 $py = Join-Path $VenvPath "Scripts\python.exe"
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $LogFile) | Out-Null
+$lines = 0
+try { Join-KillOnCloseJob } catch {
+    Write-Log "WARNING: no job object ($_): stopping the task will leave the server running"
+}
+# The server writes each line as it happens, in UTF-8, and this script reads it as UTF-8.
+$env:PYTHONUNBUFFERED = "1"
+$env:PYTHONIOENCODING = "utf-8"
+try { [Console]::OutputEncoding = $utf8 } catch { Write-Log "WARNING: the console encoding stays as it is ($_)" }
 $starts = 0
 while ($true) {
-    if ((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt $maxLogBytes) {
-        Move-Item -Force -LiteralPath $LogFile -Destination "$LogFile.1"
-    }
     try { $values = Read-Config } catch {
         Write-Log "REFUSED: $_"
-        Write-Host "REFUSED: $_"
-        exit 2
+        if ($starts -eq 0) {
+            Write-Host "REFUSED: $_"
+            exit 2
+        }
+        Start-Sleep -Seconds $RestartSeconds
+        continue
     }
     Get-ChildItem Env:NINHO_* | ForEach-Object { Remove-Item -LiteralPath "Env:$($_.Name)" }
     foreach ($name in $values.Keys) { Set-Item -LiteralPath "Env:$name" -Value $values[$name] }

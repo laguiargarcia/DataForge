@@ -13,7 +13,7 @@ What it does:
      prod folder (NINHO_WORKSPACE, NINHO_BANCO). It never changes an existing one: that file
      belongs to the owner, and no deploy and no session writes it.
   2. Registers (or replaces) the task \ninho\servidor: at startup, as the current user, whether
-     logged on or not, with no time limit, one instance at a time. Its action runs
+     logged on or not, with no time limit, at normal priority, one instance at a time. Its action runs
      start-ninho.ps1 (beside this script), which starts the server and starts it again when it
      ends; the server's output goes to <DataForgeHome>\logs\ninho-servidor.log.
   3. Lets the same user start and stop the task from a process that is not elevated (read and
@@ -42,6 +42,8 @@ $taskName = "servidor"
 if (-not $DataForgeHome) { $DataForgeHome = Split-Path -Parent $PSScriptRoot }
 $DataForgeHome = (Resolve-Path -LiteralPath $DataForgeHome).Path
 if (-not $VenvPath) { $VenvPath = Join-Path $DataForgeHome ".venv-prod" }
+# A path that ends in a backslash would escape the quote that closes it in the task's arguments.
+$VenvPath = $VenvPath.TrimEnd("\")
 $start = Join-Path $PSScriptRoot "start-ninho.ps1"
 $config = Join-Path $DataForgeHome "ninho-servidor.env"
 $log = Join-Path $DataForgeHome "logs\ninho-servidor.log"
@@ -60,9 +62,10 @@ $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument $arguments
 $trigger = New-ScheduledTaskTrigger -AtStartup
 # No -RestartCount/-RestartInterval: the Task Scheduler does not restart a task whose action exits
 # non-zero (df-muzy); start-ninho.ps1 restarts the server itself. ExecutionTimeLimit zero: the
-# default would end the server after 72 hours.
+# default would end the server after 72 hours. Priority 5 is a normal process; the default, 7, is
+# below normal.
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-    -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+    -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 5
 $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType S4U -RunLevel Limited
 
 [ordered]@{
@@ -74,6 +77,7 @@ $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType S4U -R
     runLevel = [string]$principal.RunLevel
     executionTimeLimit = $settings.ExecutionTimeLimit
     multipleInstances = [string]$settings.MultipleInstances
+    priority = $settings.Priority
     startWhenAvailable = $settings.StartWhenAvailable
     stopIfGoingOnBatteries = $settings.StopIfGoingOnBatteries
     disallowStartIfOnBatteries = $settings.DisallowStartIfOnBatteries

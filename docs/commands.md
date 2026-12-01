@@ -120,7 +120,9 @@ loop is the script's because the Task Scheduler does not restart a task whose ac
   with that folder's values when it does not exist; from then on it is Lucas's, and no deploy and no
   session writes it. A missing or wrong file ends the start script with exit 2, said in the log.
 - **Stop and start** (a session, for a deploy Lucas asked for; "Prod is busy" below):
-  `Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` ends the script and the server,
+  `Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` ends the script and, with it, the
+  server and whatever the server started (the script holds them in a Windows job object, since the
+  scheduler ends only the script's own process),
   `Start-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` starts them. `Stop-Process` of the
   server alone only makes the script start it again. The state:
   `(Get-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor').State` (`Running` while it is up).
@@ -162,7 +164,10 @@ else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3).
 2026-11-24: permanent; an `autoMode.allow` rule in `.claude/settings.local.json`): no job running,
 `Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` (a `Stop-Process` of the server would
 only make its start script start it again), deploy, then `Start-ScheduledTask` with the same names
-("The ninho server stays on" above; its values come from `<WIN>\ninho-servidor.env`). Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so it is checked with a real session: the screen opened on the phone or the PC, or the route called with a session cookie; a Claude session knows nobody's password, so this one is usually Lucas's.
+("The ninho server stays on" above; its values come from `<WIN>\ninho-servidor.env`). When
+`Get-ScheduledTask` finds no such task, Lucas has not registered it yet and the server was started
+by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask Lucas to register the task, which
+starts the server. Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so it is checked with a real session: the screen opened on the phone or the PC, or the route called with a session cookie; a Claude session knows nobody's password, so this one is usually Lucas's.
 To see who holds prod:
 `powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in

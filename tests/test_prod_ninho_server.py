@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -23,8 +24,12 @@ import json, os, sys
 with open(os.environ["FAKE_SERVER_RUNS"], "a", encoding="utf-8") as runs:
     seen = {k: v for k, v in os.environ.items() if k.startswith("NINHO_")}
     runs.write(json.dumps({"env": seen, "argv": sys.argv[1:]}) + "\\n")
-print("the server said this on stdout")
+    runs.write(json.dumps({"pid": os.getpid()}) + "\\n")
+print("the server said: não definida")
 print("the server said this on stderr", file=sys.stderr)
+if os.environ["FAKE_SERVER_EXIT"] == "stay":
+    import time
+    time.sleep(120)
 sys.exit(int(os.environ["FAKE_SERVER_EXIT"]))
 """
 
@@ -53,17 +58,44 @@ def casa(tmp_path):
             "log": tmp_path / "logs" / "ninho-servidor.log", "runs": tmp_path / "runs.jsonl"}
 
 
+def _env(casa, server_exit: int | str) -> dict:
+    return {**os.environ, "FAKE_SERVER_RUNS": str(casa["runs"]), "FAKE_SERVER_EXIT": str(server_exit),
+            "NINHO_SOBRA": "set by whoever started the script"}
+
+
+def _start_args(casa, max_starts: int) -> list[str]:
+    return ["-VenvPath", str(casa["venv"]), "-Config", str(casa["config"]), "-LogFile", str(casa["log"]),
+            "-RestartSeconds", "0", "-MaxStarts", str(max_starts)]
+
+
 def _start(casa, server_exit: int, max_starts: int = 1) -> subprocess.CompletedProcess:
-    env = {**os.environ, "FAKE_SERVER_RUNS": str(casa["runs"]), "FAKE_SERVER_EXIT": str(server_exit),
-           "NINHO_SOBRA": "set by whoever started the script"}
-    return _powershell(PROD / "start-ninho.ps1", "-VenvPath", str(casa["venv"]), "-Config", str(casa["config"]),
-                       "-LogFile", str(casa["log"]), "-RestartSeconds", "0", "-MaxStarts", str(max_starts), env=env)
+    return _powershell(PROD / "start-ninho.ps1", *_start_args(casa, max_starts), env=_env(casa, server_exit))
 
 
-def _runs(casa) -> list[dict]:
+def _lines(casa) -> list[dict]:
     if not casa["runs"].exists():
         return []
     return [json.loads(line) for line in casa["runs"].read_text(encoding="utf-8").splitlines()]
+
+
+def _runs(casa) -> list[dict]:
+    return [line for line in _lines(casa) if "env" in line]
+
+
+def _alive(pid: int) -> bool:
+    listed = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"],
+                            capture_output=True, text=True, errors="replace", check=True)
+    return f'"{pid}"' in listed.stdout
+
+
+def _wait(what, seconds: float = 30):
+    limit = time.monotonic() + seconds
+    while time.monotonic() < limit:
+        found = what()
+        if found:
+            return found
+        time.sleep(0.2)
+    raise AssertionError("waited too long")
 
 
 def test_the_server_runs_with_the_values_of_the_file_and_its_output_goes_to_the_log(casa):
@@ -76,7 +108,7 @@ def test_the_server_runs_with_the_values_of_the_file_and_its_output_goes_to_the_
                           "NINHO_DATAFORGE": r"C:\casa de teste\dataforge.exe"}
     assert run["argv"] == ["ninho.servidor.app:app", "--host", "127.0.0.1", "--port", "8100"]
     log = casa["log"].read_text(encoding="utf-8")
-    assert "the server said this on stdout" in log
+    assert "the server said: não definida" in log
     assert "the server said this on stderr" in log
 
 
@@ -86,6 +118,42 @@ def test_a_server_that_ends_is_started_again_and_the_last_exit_code_is_the_scrip
     assert r.returncode == 7, r.stdout + r.stderr
     assert len(_runs(casa)) == 3
     assert casa["log"].read_text(encoding="utf-8").count("the server ended (exit 7); starting it again") == 2
+
+
+def test_ending_the_script_ends_the_server(casa):
+    """Stop-ScheduledTask ends only the script's process; a server left behind would hold the port
+    and the venv."""
+    casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
+    script = subprocess.Popen(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PROD / "start-ninho.ps1"),
+         *_start_args(casa, 1)], env=_env(casa, "stay"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        [server] = _wait(lambda: [line["pid"] for line in _lines(casa) if "pid" in line])
+        assert _alive(server)
+        script.kill()
+        _wait(lambda: not _alive(server))
+    finally:
+        script.kill()
+        script.wait()
+    assert "WARNING" not in casa["log"].read_text(encoding="utf-8")
+
+
+def test_a_file_that_goes_wrong_later_is_read_again_instead_of_ending_the_script(casa):
+    casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
+    script = subprocess.Popen(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PROD / "start-ninho.ps1"),
+         *_start_args(casa, 2)], env=_env(casa, "stay"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        [first] = _wait(lambda: [line["pid"] for line in _lines(casa) if "pid" in line])
+        casa["config"].write_text("NINHO_WORKSPACE=C:\\x\n", encoding="utf-8")
+        subprocess.run(["taskkill", "/F", "/PID", str(first)], capture_output=True, check=True)
+        _wait(lambda: "REFUSED" in casa["log"].read_text(encoding="utf-8"))
+        assert script.poll() is None
+        casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
+        _wait(lambda: len(_runs(casa)) == 2)
+    finally:
+        script.kill()
+        script.wait()
 
 
 @pytest.mark.parametrize(("config", "said"), [
@@ -139,6 +207,7 @@ def test_the_task_starts_with_the_machine_with_nobody_logged_on_and_never_times_
     assert task["runLevel"] == "Limited"
     assert task["executionTimeLimit"] == "PT0S"
     assert task["multipleInstances"] == "IgnoreNew"
+    assert task["priority"] == 5
     assert task["startWhenAvailable"] is True
     assert task["stopIfGoingOnBatteries"] is False
     assert task["disallowStartIfOnBatteries"] is False
@@ -147,6 +216,12 @@ def test_the_task_starts_with_the_machine_with_nobody_logged_on_and_never_times_
         f'-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{instalado / "start-ninho.ps1"}" '
         f'-VenvPath "{home / ".venv-prod"}" -Config "{home / "ninho-servidor.env"}" '
         f'-LogFile "{home / "logs" / "ninho-servidor.log"}"')
+
+
+def test_a_venv_path_that_ends_in_a_backslash_does_not_break_the_arguments(instalado):
+    r = _powershell(instalado / "register-ninho-task.ps1", "-VenvPath", "C:\\casa\\.venv-prod\\", "-WhatIf")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert '-VenvPath "C:\\casa\\.venv-prod" -Config' in _definition(r)["arguments"]
 
 
 def test_whatif_writes_no_configuration_file(instalado):
