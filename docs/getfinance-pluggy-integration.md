@@ -348,5 +348,3 @@ Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
 - Code: `scripts/functions/functions.py`, `scripts/landing/landing2raw.py`,
   `scripts/raw2cleansed/raw2cleansed_accounts.py`,
   `scripts/cleansed2curated/cleansed2curated_accounts.py`, `config/institutions.yaml`.
-</content>
-</invoke>

@@ -19,7 +19,8 @@ exit 1, with state `failed`, when the run process never started); `dataforge run
 `--timeout` runs out). Either way a run waits in a per-workspace queue (a file lock) when another
 run holds the workspace, and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a
 folder with a `workspace.yaml`). A job that does not exist ends in a traceback and leaves a
-`pending` row in the history that nothing finishes (df-8x0m.23.16). The OS scheduler calls
+`pending` row until the next reconcile fails it as interrupted, a misleading reason (the row
+records its owner process, `dataforge/db.py:54`; `dataforge/orphans.py:77-103`; df-8x0m.23.16). The OS scheduler calls
 `dataforge scheduled-run <workspace> <trigger>`, which runs the trigger's jobs the same way.
 
 ## What crosses
