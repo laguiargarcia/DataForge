@@ -9,13 +9,13 @@ status: pronto
 
 ## What it does, and what not
 
-- A target box only: there is no code yet. `ninho/telas/src/App.tsx:21-25` has no agenda module. The bead that
+- A target box only: there is no code yet. `ninho/telas/src/App.tsx::MODULOS` has no agenda module. The bead that
   builds it is df-8x0m.23.21 (open): the two see and create common events inside the app, no Google,
   in the mould of the list module.
 
 ## Rules and invariants
 
-- To follow when built: an entry in `MODULOS` (`ninho/telas/src/App.tsx:9-10`), loading through `useDados`
+- To follow when built: an entry in `MODULOS` (`ninho/telas/src/App.tsx::MODULOS`), loading through `useDados`
   ([Comum às telas](casa.telasNinho.comumTelas.md)), the identity in `ninho/identidade/README.md`.
 
 ## How to run and test

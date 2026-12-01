@@ -15,21 +15,21 @@ mounts `App` in `StrictMode`) and `App` (`src/App.tsx`).
 
 ## What it does, and what not
 
-- The tabs and the chosen tab (`src/App.tsx:20-23`, `:44`).
-- Loads six curated tables at once: `report_saude`, `report_saude_categoria`,
-  `fact_transaction_classified`, `report_liquidity`, `report_investimentos`, `report_cartao`
-  (`src/App.tsx:26-36`); and the edit database by `lerEdicao` (`:63-69`).
-- The Resumo tab: month list, previous/next, the chosen category (`src/App.tsx:73-88`, buttons `:133-153`), computed by
+- The tabs and the chosen tab (`src/App.tsx::TELAS`, `::App`).
+- Loads the curated tables of the Resumo at once (`src/App.tsx::carregar`; which ones:
+  [published-tables.md](../architecture-v2/published-tables.md)); and the edit database by `lerEdicao`
+  (`lerBanco` in `::App`).
+- The Resumo tab: month list, previous/next, the chosen category (`src/App.tsx::App`), computed by
   [Resumo](casa.frontFinancas.resumoFinancas.md).
-- After Apply it reloads both the tables and the edit database (`src/App.tsx:71-72`); after a save
-  in Conferência, Categorias or Transações only the edit database, so the pending strip updates
-  (`:167`, `:170`, `:172`); after an upload in Extratos, the tables (`:169`).
+- After Apply it reloads both the tables and the edit database (`atualizado` in `src/App.tsx::App`); after
+  a save in Conferência, Categorias or Transações only the edit database, so the pending strip updates
+  (their `onMudou={lerBanco}`); after an upload in Extratos, the tables (`onMudou={abrir}`).
 - It does not draw the other tabs: [Telas](casa.frontFinancas.telasFinancas.md) does.
 
 ## Rules and invariants
 
-- States `carregando` / `erro` / `ok` for the tables and for the edits, separately (`src/App.tsx:19-21`).
-- Categorias and Transações render only once the edits loaded (`src/App.tsx:170-172`).
+- States `carregando` / `erro` / `ok` for the tables and for the edits, separately (`src/App.tsx::Estado`, `::EstadoEdicao`).
+- Categorias and Transações render only once the edits loaded (`edicao &&` in `src/App.tsx::App`).
 
 ## How to run and test
 
@@ -39,7 +39,7 @@ No unit test (df-tlgp); only the Playwright e2e covers it, and it runs by hand, 
 ## Known traps
 
 - A missing table reads as `null`, not an error ([Leitura de tabelas](casa.frontFinancas.tabelasFinancas.md)):
-  the Resumo then shows a dash, not a failure (`src/App.tsx:90-92`).
+  the Resumo then shows a dash, not a failure (`semDados` in `src/App.tsx::App`).
 
 ## Who it talks to
 
