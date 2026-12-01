@@ -36,7 +36,7 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 ## How to run and test
 
 ```bash
-export DATAFORGE_HOME=~/src/DataForge
+export DATAFORGE_HOME=$PWD                   # the worktree you work in
 dataforge run GetFinance finance_demo        # whole pipeline on synthetic data, ~6 s
 ```
 

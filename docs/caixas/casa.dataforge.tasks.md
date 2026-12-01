@@ -58,6 +58,6 @@ runs only when something failed, and no job has a `job` task. Tests:
 | Motor → Tasks (handler per task); Tasks → Motor (`job` task) | [engine](../subsystems/engine.md) |
 | Tasks → definição, histórico, compat | none; Python import |
 | rotasFinancas → Tasks (importing `dataforge` registers the types) | none |
-| Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4:620`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
+| Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4:600`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
 
 Target: who is told when the pipeline fails or the data diverges is open in df-8x0m.23.9.

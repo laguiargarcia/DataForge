@@ -84,5 +84,5 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 
 Same box as `casaAlvo.servidorAlvo.nucleoAlvo`. Planned: the `/api/financas` routes move to a router
 of the finance module, as the list and the wishes already have (today they sit in `app.py`:
-`docs/architecture-v2/server-modules.md:12-16`; the target: `arquitetura/componentes-alvo.c4:220`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
+`docs/architecture-v2/server-modules.md:12-16`; the target: `arquitetura/componentes-alvo.c4:210`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
 `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14).
