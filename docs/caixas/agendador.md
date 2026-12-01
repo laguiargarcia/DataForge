@@ -38,7 +38,7 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
 - Register: `docs/commands.md`, "Registering triggers with the OS scheduler" (elevated
   PowerShell, prod's `dataforge.exe`). Check with `schtasks /Query /TN '\DataForge\<ws>\trigger\<name>' /XML`.
 - Tests (Linux, scheduler faked): `tests/test_triggers.py`, `tests/test_scheduler.py`,
-  `tests/test_scheduler_names.py`.
+  `tests/test_scheduler_names.py`, and for the logon and its fallbacks `tests/test_windows_task_registration.py`.
 
 ## Known traps
 

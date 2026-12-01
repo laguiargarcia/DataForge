@@ -58,7 +58,8 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 ## How to run and test
 
 - In the jobs; `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
-  (`jobs/reclassificar/job.yaml:22-29`), `extrato` in its own job `extrato`.
+  (`jobs/reclassificar/job.yaml:22-29`), `extrato` in its own job `extrato`, followed there by
+  `veredito_suspeitos` (`jobs/extrato/job.yaml`).
 - Tests: one file per script (`tests/test_cleansed2curated*.py`, `tests/test_dim_*.py`,
   `tests/test_fact_*.py`), the job wiring in `tests/test_finance_daily_dag.py` and
   `tests/test_job_wiring.py`.

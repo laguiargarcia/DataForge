@@ -17,8 +17,8 @@ detail.
 - A named list of the tables the pipeline publishes for the house server, starting as every table
   a Finanças screen or its backend reads today (published-tables.md, "What crosses").
 - The schema of each one (columns and types), declared once, in the finance module.
-- A task at the end of every job that writes a published table (today `finance_daily` and
-  `reclassificar`) that compares the tables with the declared schema and fails the run when they
+- A task at the end of every job that writes a published table (today `finance_daily`,
+  `reclassificar` and `extrato`, which rewrites the three `extrato` tables) that compares the tables with the declared schema and fails the run when they
   differ (published-tables.md, "Check").
 - A quality-gate rule refusing a server route that reads a table outside the list (same bead).
 
