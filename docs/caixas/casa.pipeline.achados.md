@@ -45,5 +45,5 @@ No task of its own: every `validate()` writes it, the `data_warnings` task reads
 
 | Arrow | Contract |
 | --- | --- |
-| raw2cleansed, cleansed2curated, report → achados: `validate()` writes | `workspaces/GetFinance/docs/architecture.md:341`, "Data checks"; `docs/testing.md, "How the test system works"` (decided in ADR 0004) |
-| validation → achados: `read_findings` | `workspaces/GetFinance/docs/architecture.md:341`, "Data checks" (decided in ADR 0004) |
+| raw2cleansed, cleansed2curated, report → achados: `validate()` writes | `workspaces/GetFinance/docs/architecture.md:342`, "Data checks"; `docs/testing.md, "How the test system works"` (decided in ADR 0004) |
+| validation → achados: `read_findings` | `workspaces/GetFinance/docs/architecture.md:342`, "Data checks" (decided in ADR 0004) |
