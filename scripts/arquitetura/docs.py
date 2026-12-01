@@ -33,10 +33,11 @@ incomplete front matter, but its code: need not cover the box.
 `conferir` also checks the line citations of every doc under docs/ and workspaces/GetFinance/docs/
 (not docs/adr/, frozen, nor docs/INDEX.md, generated, nor the HISTORIA docs): each `path:N` and
 `path:N-M`, and each bare `:N` or `:N-M`, which belongs to the last file cited before it in the same
-doc (by a citation, or by a file of the repo named alone in backticks). It fails, naming the doc,
-its line and the citation, when the path names no file, could be several files, the range is not
-one (line 0, or N-M with M < N), or the line is past the file's end. A path resolves from the repo
-root, else from the nearest folder at or above a code: path of the doc (or the workspace root, in a
+doc (by a citation, or by a tracked file named alone in backticks; a name alone that could be
+several files makes the next bare :N fail). It fails, naming the doc, its line and the citation,
+when the path names no file, could be several files, a bare :N follows no file, the range is not
+one (line 0, or N-M with M < N), or the line is past the file's end. Only the files git tracks
+count (git ls-files under the repo root). A path resolves from the repo root, else from the nearest folder at or above a code: path of the doc (or the workspace root, in a
 GetFinance doc), else by its end under a code: folder, else by its end anywhere in the repo.
 
 `esbocar` gives every element without a `doc` link the doc of its Hoje/Alvo twin, when the twin
@@ -86,8 +87,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -111,12 +112,11 @@ _LINK = re.compile(rf"\s*link\s+\S+\s+'{TITULO}'\s*")
 HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/workbook-handoff.md")
 SEM_CITACOES = ("docs/adr", "docs/INDEX.md")  # frozen and generated: their citations are not checked
 GETFINANCE = "workspaces/GetFinance"
-_ARQUIVO = r"[\w.-]+(?:/[\w.-]+)*\.[A-Za-z]\w*"  # a path that ends in a file extension
+_ARQUIVO = r"(?:[\w.-]+/)*[\w.-]*\.[A-Za-z]\w*"  # a path that ends in a file extension, or a dotfile
 _CITACAO = re.compile(  # in order: `file` named alone, file:N[-M], bare :N[-M]
     rf"`(?P<nome>{_ARQUIVO})`"
     rf"|(?<![\w./:-])(?P<arquivo>{_ARQUIVO}):(?P<de>\d+)(?:-(?P<ate>\d+))?(?![\w:])"
     r"|(?<![\w./:-]):(?P<sde>\d+)(?:-(?P<sate>\d+))?(?![\w:.])")
-_PODADAS = ("node_modules", "__pycache__")  # with the hidden folders but .github, never walked for cited files
 
 
 def _links_doc(element: dict, titulo: str = TITULO) -> list[str]:
@@ -310,15 +310,16 @@ def _docs_com_citacoes(raiz: Path) -> list[str]:
     return sorted(p for p in found if not _sob(p, HISTORIA + SEM_CITACOES))
 
 
-def _arquivos(raiz: Path) -> set[str]:
-    """Every file of the repo as a repo-relative POSIX path, skipping hidden folders (.github is walked)
-    and _PODADAS."""
-    out = set()
-    for folder, subfolders, files in os.walk(raiz):
-        subfolders[:] = [d for d in subfolders if (d == ".github" or not d.startswith(".")) and d not in _PODADAS]
-        rel = Path(folder).relative_to(raiz).as_posix()
-        out.update(f if rel == "." else f"{rel}/{f}" for f in files)
-    return out
+def _arquivos(raiz: Path) -> set[str] | None:
+    """The files git tracks under `raiz`, as repo-relative POSIX paths, so an ignored or untracked file
+    on disk (a database under data/, a build) never resolves a citation; None when git cannot list them."""
+    try:
+        run = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z"], capture_output=True, check=False)
+    except OSError:
+        return None
+    if run.returncode != 0:
+        return None
+    return {p for p in run.stdout.decode("utf-8").split("\0") if p}
 
 
 def _resolver(path: str, doc: str, code: list[str], arquivos: set[str]) -> list[str]:
@@ -404,8 +405,12 @@ def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], linhas: dict[str, int
 
 def conferir_citacoes(raiz: Path = REPO) -> list[str]:
     """The line citations of the docs that point at no file or past its end, one `error:` line each."""
+    citantes = _docs_com_citacoes(raiz)
     arquivos, linhas = _arquivos(raiz), {}
-    return [p for doc in _docs_com_citacoes(raiz) for p in _citacoes_de(doc, raiz, arquivos, linhas)]
+    if arquivos is None:
+        return [f"error: git ls-files failed in {raiz}: the line citations of the docs need the files git tracks"] \
+            if citantes else []
+    return [p for doc in citantes for p in _citacoes_de(doc, raiz, arquivos, linhas)]
 
 
 def conferir(m: dict, raiz: Path = REPO) -> list[str]:
