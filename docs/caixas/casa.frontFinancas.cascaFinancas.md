@@ -16,9 +16,8 @@ mounts `App` in `StrictMode`) and `App` (`src/App.tsx`).
 ## What it does, and what not
 
 - The tabs and the chosen tab (`src/App.tsx::TELAS`, `::App`).
-- Loads the curated tables of the Resumo at once (`src/App.tsx::carregar`; which ones:
-  [published-tables.md](../architecture-v2/published-tables.md)); and the edit database by `lerEdicao`
-  (`lerBanco` in `::App`).
+- Loads at once six curated tables, for the Resumo and Transações screens (`src/App.tsx::carregar`);
+  and the edit database by `lerEdicao` (`lerBanco` in `::App`).
 - The Resumo tab: month list, previous/next, the chosen category (`src/App.tsx::App`), computed by
   [Resumo](casa.frontFinancas.resumoFinancas.md).
 - After Apply it reloads both the tables and the edit database (`atualizado` in `src/App.tsx::App`); after

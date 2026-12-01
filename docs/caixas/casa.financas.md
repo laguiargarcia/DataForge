@@ -25,7 +25,7 @@ The Finanças app's own process: a FastAPI app that DataForge starts on demand a
 ## Rules and invariants
 
 - Answers only calls that came through DataForge: `AppTokenMiddleware`, fail-closed
-  (`dataforge/app_guard.py::AppTokenMiddleware`).
+  (`dataforge/app_guard.py::AppTokenMiddleware`; installed on `backend/main.py::app`).
 - Lives only as long as the DataForge server that started it, and must not read stdin (df-xy7c).
 - Reads Delta only through `dataforge.delta_pool.read` (`backend/main.py::_tabela`; df-5lk8, gate rule
   DF003, df-vpo3).
