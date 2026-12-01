@@ -156,6 +156,16 @@ def test_a_pending_run_with_no_task_yet_is_streamed_as_pending(workspace_dir):
     assert [(s["status"], s["tasks"]) for s in snapshots] == [("pending", [])]
 
 
+def test_the_stream_of_a_refused_run_sends_it_once_and_closes(workspace_dir):
+    """df-8x0m.23.56: `refused` is an end state of job_runs.status, like success and failed."""
+    with serve_api() as base:
+        _add_run("r-refused", status="refused")
+        snapshots, closed = _follow(base, "r-refused", timeout=5.0)
+
+    assert closed
+    assert [(s["status"], s["tasks"]) for s in snapshots] == [("refused", [])]
+
+
 @pytest.mark.xfail(strict=True, reason=(
     "df-ahua.16.11: the run stream never reconciles, so a run whose process died while the "
     "server runs stays 'running' in it and the stream never closes"))

@@ -903,7 +903,11 @@ def run(
     from dataforge import run_request  # noqa: PLC0415 -- lazy: keeps CLI startup fast
 
     if if_busy not in (run_request.IF_BUSY_WAIT, run_request.IF_BUSY_REFUSE):
-        rprint(f"[red]--if-busy must be 'wait' or 'refuse', not '{if_busy}'.[/red]")
+        message = f"--if-busy must be 'wait' or 'refuse', not '{if_busy}'."
+        if detach:
+            _print_json({"error": message})
+        else:
+            rprint(f"[red]{message}[/red]")
         raise typer.Exit(run_request.EXIT_INVALID_REQUEST)
     if detach:
         _request_run(workspace, job, if_busy)
@@ -924,6 +928,7 @@ def run(
     ws_db_url = db_url(workspace_path / _DB_FILE)
     global_engine = init_db(global_db_url)
     run_id = str(uuid.uuid4())
+    refusable = if_busy == run_request.IF_BUSY_REFUSE  # a refused request stamps nothing: nothing ran
 
     with Session(global_engine) as session:
         session.add(JobRunORM(
@@ -931,7 +936,7 @@ def run(
             status="pending", started_at=utcnow(), owner_id="system",
             trigger="manual",
         ))
-        sched = session.get(ScheduleORM, f"{workspace}:{job}")
+        sched = None if refusable else session.get(ScheduleORM, f"{workspace}:{job}")
         if sched:
             sched.last_run_at = utcnow()
         session.commit()
@@ -940,6 +945,7 @@ def run(
     try:
         results = run_job(
             loaded_job, workspace_path, ws_db_url, run_id, on_wait=_say_waiting,
+            on_running=(lambda: run_request.stamp_schedule(workspace, job)) if refusable else None,
             wait=if_busy != run_request.IF_BUSY_REFUSE,
         )
     except WorkspaceBusy:
@@ -1190,7 +1196,7 @@ def execucoes_list(
     table.add_column("Início")
     table.add_column("Duração (s)")
 
-    status_color = {"success": "green", "failed": "red", "running": "yellow", "pending": "dim"}
+    status_color = {"success": "green", "failed": "red", "running": "yellow", "pending": "dim", "refused": "magenta"}
     for row in rows:
         color = status_color.get(row.status, "white")
         table.add_row(

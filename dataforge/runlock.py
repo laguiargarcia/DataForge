@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from .compat import run_lock_path
@@ -47,6 +47,10 @@ else:
         fcntl.flock(fd, fcntl.LOCK_UN)
 
 
+class LockBusy(Exception):
+    """The lock is taken and the caller asked not to wait for it."""
+
+
 class WorkspaceBusy(Exception):
     """Another run holds the workspace and the caller asked not to wait for it."""
 
@@ -58,12 +62,12 @@ def file_lock(
     """Block until the exclusive OS lock on ``path`` is ours; release on exit. Not reentrant.
 
     ``on_wait`` is called once, when the first try finds the lock taken (before waiting). With
-    ``wait=False`` a taken lock raises WorkspaceBusy at once instead."""
+    ``wait=False`` a taken lock raises LockBusy at once instead."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     try:
         if not _try_lock(fd):
             if not wait:
-                raise WorkspaceBusy(str(path))
+                raise LockBusy(str(path))
             if on_wait is not None:
                 on_wait()
             while not _try_lock(fd):
@@ -109,7 +113,11 @@ def workspace_run_lock(
                 _held[key][1] -= 1
         return
 
-    with file_lock(path, poll_seconds, on_wait, wait):
+    with ExitStack() as stack:
+        try:
+            stack.enter_context(file_lock(path, poll_seconds, on_wait, wait))
+        except LockBusy as exc:
+            raise WorkspaceBusy(str(workspace_dir)) from exc
         with _held_guard:
             _held[key] = [run_id, 1]
         try:

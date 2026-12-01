@@ -16,8 +16,8 @@ workspace is unknown. `dataforge run --detach <workspace> <job>` records the run
 detached process and answers at once one JSON object with its run id (exit 2 on an invalid request;
 exit 1, with state `failed`, when the run process never started); `dataforge run-state <run id>
 [--wait] [--timeout s]` answers the run's state as JSON (exit 2 for an unknown id, 4 when
-`--timeout` runs out). Either way a run waits in a per-workspace queue (a file lock) when another
-run holds the workspace, and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a
+`--timeout` runs out). By default a run waits in a per-workspace queue (a file lock) when another
+run holds the workspace; with `--if-busy refuse` it is refused at once (exit 3, "As built: refused"), and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a
 folder with a `workspace.yaml`). A job that does not exist ends in a traceback and leaves a
 `pending` row until the next reconcile fails it as interrupted, a misleading reason (the row
 records its owner process, `dataforge/db.py::JobRunORM.owner_process`; `dataforge/orphans.py::reconcile`; df-8x0m.23.16). The OS scheduler calls
@@ -138,7 +138,8 @@ after they are chosen they are the contract, and the test pins them.
   cannot end a run that is about to start. A process that never takes over ends the run as failed.
 - `run-state` ends a run whose process died before answering, so a caller never polls forever.
 - Exit codes: 0 answered, 1 the job failed (the run that waits, or a detached run that already
-  failed or never started when it answered), 2 invalid request or unknown id, 3 reserved for busy.
+  failed or never started when it answered), 2 invalid request or unknown id, 3 refused because the
+  workspace is busy (see "As built: refused").
   A failed job seen through `run-state` is `state: failed` with exit 0.
 - "Waiting in the queue" is stored as a marker in `job_runs.reason` of a `pending` row, cleared when
   the run starts; other readers of the history see that marker as the reason of a pending run.
@@ -157,13 +158,20 @@ after they are chosen they are the contract, and the test pins them.
   no start: it is never `running`. Its `reason` holds the holding run's id and job.
 - Refused answer: exit **3** (`run_request.EXIT_BUSY`) and, with `--detach`, the usual JSON object
   with `state: "refused"`, `finished_at` set, a human `reason`, and one more field,
-  `held_by: {"run_id", "job"}` (null if that run ended before it could be read). `held_by` exists only
+  `held_by: {"run_id", "job"}` (null when no live run is found for it: it ended before it could be read, or it has no `job_runs`
+  row, as a `dataforge jobs run`). `held_by` exists only
   on a refused answer; `run-state <id>` answers the same object later. Without `--detach`: text on
   stdout, exit 3.
 - The holder is the `running` row of the same workspace in `job_runs`, not the lock file, so the busy
-  check is the lock and the identity is the history.
-- The request waits for the detached process to decide (start or refuse) before answering, so the
-  answer is final, not `pending`.
+  check is the lock and the identity is the history. Rows left by dead processes are swept first and
+  the newest live `running` row is taken.
+- The request waits for the detached process to decide (start or refuse) before answering: on a free
+  workspace the answer is `running` (or already ended), on a busy one `refused`. If the 60 s wait runs
+  out after the detached process took the row, the answer is the state then (`pending`, exit 0).
+- A refused request does not count as a run: it does not stamp the schedule's `last_run_at` (that is
+  done when a run with the option starts) and it is not the job's last status.
+- `refused` is one of `run_states.RUN_END_STATES`, the one list of the states after which a run is over (the
+  run stream, the GUI and the API read it).
 
 ## Decision
 

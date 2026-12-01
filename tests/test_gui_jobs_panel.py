@@ -293,8 +293,9 @@ def test_run_detail_tab_widget_created(monkeypatch):
     panel.close()
 
 
-def test_run_sse_closes_on_terminal_status(monkeypatch):
-    """Per-run SSE reply is aborted when snapshot status is 'success' or 'failed'."""
+@pytest.mark.parametrize("status", ["success", "failed", "refused"])
+def test_run_sse_closes_on_terminal_status(monkeypatch, status):
+    """Per-run SSE reply is aborted when snapshot status is an end state (run_states.RUN_END_STATES)."""
     app = _get_app()
     from unittest.mock import MagicMock
     from dataforge.gui.panels import jobs as jobs_module
@@ -308,7 +309,7 @@ def test_run_sse_closes_on_terminal_status(monkeypatch):
     panel._run_sse_reply = mock_reply
 
     # Feed a terminal snapshot
-    snapshot = {"run_id": "r1", "status": "success", "tasks": []}
+    snapshot = {"run_id": "r1", "status": status, "tasks": []}
     panel._handle_run_snapshot(snapshot)
 
     # Reply must have been aborted

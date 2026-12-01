@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from dataforge import instance
 from dataforge.api.broadcaster import get_broadcaster
+from dataforge.run_states import RUN_END_STATES
 from dataforge.db import JobRunORM, ScheduleORM, init_db, utcnow
 from dataforge.engine import run_job
 from dataforge.models import Job
@@ -172,7 +173,7 @@ async def _run_job_background(
             global_engine = init_db(global_db_url)
             with Session(global_engine) as session:
                 run = session.get(JobRunORM, run_id)
-                if run and run.status not in ("success", "failed"):
+                if run and run.status not in RUN_END_STATES:
                     run.status = "failed"
                     run.finished_at = utcnow()
                     session.commit()

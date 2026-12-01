@@ -12,12 +12,16 @@ import pytest
 from sqlalchemy.orm import Session
 from typer.testing import CliRunner
 
-from dataforge import orphans, run_request
+from datetime import timedelta
+
+from dataforge import engine, orphans, run_request
 from dataforge.cli import app, run
 from dataforge.compat import global_db_url
-from dataforge.db import JobRunORM, init_db
-from dataforge.liveness import parse_owner
+from dataforge.api.routers.workspaces import _get_last_run_status
+from dataforge.db import JobRunORM, ScheduleORM, init_db
+from dataforge.liveness import current_owner_text, parse_owner
 from dataforge.runlock import workspace_run_lock
+from tests.process_owners import dead_owner_text
 
 runner = CliRunner()
 FIELDS = {"run_id", "workspace", "job", "state", "started_at", "finished_at", "failed_task", "reason"}
@@ -115,7 +119,7 @@ def test_estado_de_um_id_desconhecido_sai_com_2(tmp_path, monkeypatch):
 
 
 def test_os_codigos_de_saida_estao_fixados():
-    """0 answered, 1 the job failed, 2 invalid request, 3 busy (reserved, df-8x0m.23.15)."""
+    """0 answered, 1 the job failed, 2 invalid request, 3 refused because the workspace is busy (df-8x0m.23.56), 4 still running."""
     assert (run_request.EXIT_INVALID_REQUEST, run_request.EXIT_BUSY, run_request.EXIT_STILL_RUNNING) == (2, 3, 4)
 
 
@@ -209,11 +213,72 @@ def test_com_a_opcao_e_o_workspace_ocupado_o_pedido_e_recusado_dizendo_quem_ocup
         answer = json.loads(asked.stdout)
         assert asked.returncode == run_request.EXIT_BUSY == 3
         assert set(answer) == FIELDS | {"held_by"}
+        assert answer["finished_at"] is not None
         assert (answer["state"], answer["held_by"]) == ("refused", {"run_id": "outro-run", "job": "diario"})
         assert "outro-run" in answer["reason"]
         assert _state(answer["run_id"]) == answer
         assert dict(_rows())[answer["run_id"]] == "refused"
     assert [status for _, status in _rows() if status in ("pending", "running", "success")] == ["running"]
+
+
+def _running_row(run_id, owner, started_at, job="diario"):
+    with Session(init_db(global_db_url())) as session:
+        session.add(JobRunORM(id=run_id, workspace="ws", job=job, status="running", started_at=started_at,
+                              owner_id="system", trigger="manual", owner_process=owner))
+        session.commit()
+
+
+def test_o_titular_nunca_e_uma_execucao_morta_que_ainda_nao_foi_varrida(tmp_path, monkeypatch):
+    """A `running` row left by a killed process is older and not yet swept: it is not the holder."""
+    ws = _workspace(tmp_path, monkeypatch)
+    now = run_request.utcnow()
+    _running_row("morto", dead_owner_text(), now - timedelta(hours=1), job="velho")
+    _running_row("vivo", current_owner_text(), now - timedelta(minutes=1))
+    with workspace_run_lock(ws, "vivo"):
+        asked = subprocess.run([*CLI, "run", "ws", "j", "--detach", "--if-busy", "refuse"],
+                               capture_output=True, text=True, timeout=60, check=False)
+    assert json.loads(asked.stdout)["held_by"] == {"run_id": "vivo", "job": "diario"}
+
+
+def test_sem_titular_conhecido_held_by_e_null_no_json(tmp_path, monkeypatch):
+    """The holder has no job_runs row (`dataforge jobs run`): the answer says refused, held_by null."""
+    ws = _workspace(tmp_path, monkeypatch)
+    monkeypatch.setattr(run_request, "_HOLDER_SECONDS", 0.05)
+    with workspace_run_lock(ws, "sem-linha"):
+        answer = run_request.request_run("ws", "j", CLI, start_seconds=60, if_busy="refuse")
+    assert answer["state"] == "refused"
+    assert "held_by" in answer
+    assert answer["held_by"] is None
+    assert "another run holds" in answer["reason"]
+
+
+def test_um_pedido_recusado_nunca_aparece_running_nem_marca_o_agendamento(tmp_path, monkeypatch):
+    ws = _workspace(tmp_path, monkeypatch)
+    with Session(init_db(global_db_url())) as session:
+        session.add(ScheduleORM(id="ws:j", workspace="ws", job="j", cron="0 5 * * *"))
+        session.commit()
+    seen = []
+    monkeypatch.setattr(engine, "_set_run_status", lambda _e, run_id, status, finished=False: seen.append(status))
+    monkeypatch.setattr(run_request, "_HOLDER_SECONDS", 0.05)
+    run_id = _requested(monkeypatch, if_busy="refuse")
+    with workspace_run_lock(ws, "outro-run"):
+        run_request.execute_requested("ws", "j", run_id, "refuse")
+    assert seen == []   # the run never went running (nor finished): the row went pending to refused
+    assert dict(_rows())[run_id] == "refused"
+    with Session(init_db(global_db_url())) as session:
+        assert session.get(ScheduleORM, "ws:j").last_run_at is None
+        # and a refused request is not the job's last status
+        assert _get_last_run_status(session, "ws", "j") is None
+
+
+def test_o_agendamento_e_marcado_quando_a_execucao_com_a_opcao_comeca(tmp_path, monkeypatch):
+    _workspace(tmp_path, monkeypatch)
+    with Session(init_db(global_db_url())) as session:
+        session.add(ScheduleORM(id="ws:j", workspace="ws", job="j", cron="0 5 * * *"))
+        session.commit()
+    assert runner.invoke(app, ["run", "ws", "j", "--if-busy", "refuse"]).exit_code == 0
+    with Session(init_db(global_db_url())) as session:
+        assert session.get(ScheduleORM, "ws:j").last_run_at is not None
 
 
 def test_com_a_opcao_e_o_workspace_livre_o_pedido_roda_normalmente(tmp_path, monkeypatch):
@@ -236,6 +301,9 @@ def test_run_em_primeiro_plano_com_a_opcao_e_o_workspace_ocupado_sai_com_3_e_nao
 def test_valor_desconhecido_de_if_busy_e_pedido_invalido(tmp_path, monkeypatch):
     _workspace(tmp_path, monkeypatch)
     assert runner.invoke(app, ["run", "ws", "j", "--if-busy", "talvez"]).exit_code == 2
+    detached = runner.invoke(app, ["run", "ws", "j", "--detach", "--if-busy", "talvez"])
+    assert detached.exit_code == 2
+    assert set(_json(detached)) == {"error"}
     assert _rows() == []
 
 
@@ -256,12 +324,12 @@ def test_run_chamado_como_funcao_sem_a_opcao_roda_e_espera(tmp_path, monkeypatch
     assert [status for _, status in _rows()] == ["success"]
 
 
-def _requested(monkeypatch):
+def _requested(monkeypatch, if_busy="wait"):
     """A recorded run that no process has taken over: the test plays the detached process itself,
     in this process and in sequence, so coverage sees that code."""
     monkeypatch.setattr(run_request.instance, "spawn_detached", lambda cmd, log: None)
     monkeypatch.setattr(run_request, "_never_started", lambda run_id, requester: None)
-    return run_request.request_run("ws", "j", ["dataforge"], start_seconds=0.05)["run_id"]
+    return run_request.request_run("ws", "j", ["dataforge"], start_seconds=0.05, if_busy=if_busy)["run_id"]
 
 
 def test_o_comando_do_processo_solto_roda_a_execucao_pedida(tmp_path, monkeypatch):

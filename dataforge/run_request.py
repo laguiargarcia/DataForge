@@ -95,10 +95,9 @@ def request_run(
             id=run_id, workspace=workspace, job=job, status="pending", started_at=utcnow(),
             owner_id="system", trigger="manual", owner_process=mine,
         ))
-        schedule = session.get(ScheduleORM, f"{workspace}:{job}")
-        if schedule:
-            schedule.last_run_at = utcnow()
         session.commit()
+    if if_busy != IF_BUSY_REFUSE:  # a request that may be refused stamps the schedule only when it starts
+        stamp_schedule(workspace, job)
     instance.spawn_detached([*dataforge_command, "run-requested", workspace, job, run_id, "--if-busy", if_busy], _log_path())
     deadline = time.monotonic() + (START_SECONDS if start_seconds is None else start_seconds)
     while not _taken_over(run_id, mine, settled=if_busy == IF_BUSY_REFUSE):
@@ -107,6 +106,15 @@ def request_run(
             break
         time.sleep(_POLL_SECONDS)
     return run_state(run_id)
+
+
+def stamp_schedule(workspace: str, job: str) -> None:
+    """Note on the job's schedule that a run of it was asked for (`last_run_at`)."""
+    with Session(init_db(global_db_url())) as session:
+        schedule = session.get(ScheduleORM, f"{workspace}:{job}")
+        if schedule:
+            schedule.last_run_at = utcnow()
+            session.commit()
 
 
 def _taken_over(run_id: str, requester: str, settled: bool = False) -> bool:
@@ -148,15 +156,16 @@ def _set_reason(run_id: str, reason: str | None) -> None:
 
 
 def find_holder(workspace: str, own_run_id: str, seconds: float | None = None) -> tuple[str, str] | None:
-    """(run id, job) of the run that holds the workspace, or None when none shows up in `seconds`."""
+    """(run id, job) of the newest live run holding the workspace, or None when none shows up in `seconds`."""
     deadline = time.monotonic() + (_HOLDER_SECONDS if seconds is None else seconds)
     while True:
+        reconcile_or_log(workspace)  # a row left by a dead process is not the holder
         with Session(init_db(global_db_url())) as session:
             row = session.scalars(
                 select(JobRunORM).where(
                     JobRunORM.workspace == workspace, JobRunORM.status == "running",
                     JobRunORM.finished_at.is_(None), JobRunORM.id != own_run_id,
-                ).order_by(JobRunORM.started_at)
+                ).order_by(JobRunORM.started_at.desc())
             ).first()
             if row is not None:
                 return row.id, row.job
@@ -176,6 +185,12 @@ def record_refused(workspace: str, run_id: str) -> None:
             session.commit()
 
 
+def _started(workspace: str, job: str, run_id: str, if_busy: str) -> None:
+    _set_reason(run_id, None)
+    if if_busy == IF_BUSY_REFUSE:
+        stamp_schedule(workspace, job)
+
+
 def execute_requested(workspace: str, job: str, run_id: str, if_busy: str = IF_BUSY_WAIT) -> None:
     """Run what request_run recorded. Called in the detached process."""
     if not _take_over(run_id):
@@ -184,7 +199,7 @@ def execute_requested(workspace: str, job: str, run_id: str, if_busy: str = IF_B
         workspace_path, loaded = _load(workspace, job)
         run_job(
             loaded, workspace_path, db_url(workspace_path / DB_FILE), run_id,
-            on_running=lambda: _set_reason(run_id, None),
+            on_running=lambda: _started(workspace, job, run_id, if_busy),
             on_wait=lambda: _set_reason(run_id, WAITING),
             wait=if_busy != IF_BUSY_REFUSE,
         )

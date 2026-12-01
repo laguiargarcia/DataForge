@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from dataforge.compat import api_port
+from dataforge.run_states import RUN_END_STATES
 from dataforge.gui.panels.job_editor import JobEditorPanel
 
 SETTINGS_ORG = "DataForge"
@@ -262,7 +263,7 @@ class Panel(QWidget):
             self._apply_task_snapshot(task, existing_tabs)
 
         # Close SSE on terminal status (T-1.4-10)
-        if run_status in ("success", "failed"):
+        if run_status in RUN_END_STATES:
             self._close_run_stream()
 
     def _apply_task_snapshot(self, task: dict, existing_tabs: dict[str, int]) -> None:
@@ -622,6 +623,8 @@ class Panel(QWidget):
             return "#2d7a3a"
         if status == "failed":
             return "#a32929"
+        if status == "refused":
+            return "#b8860b"
         if status == "skipped":
             return "#7a7a7a"
         return "#555555"

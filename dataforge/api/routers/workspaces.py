@@ -22,7 +22,7 @@ def _serialize_dt(dt: datetime | None) -> str | None:
 def _get_last_run_status(session: Session, workspace_name: str, job_name: str) -> str | None:
     run = (
         session.query(JobRunORM)
-        .filter(JobRunORM.workspace == workspace_name, JobRunORM.job == job_name)
+        .filter(JobRunORM.workspace == workspace_name, JobRunORM.job == job_name, JobRunORM.status != "refused")
         .order_by(desc(JobRunORM.started_at))
         .first()
     )
