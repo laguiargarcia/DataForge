@@ -104,5 +104,16 @@ def test_meses_sem_a_senha_certa_responde_401(cliente, auth):
 
 
 def test_meses_sem_a_tabela_publicada_responde_503(cliente, monkeypatch, tmp_path):
+    (tmp_path / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
     monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path))
-    assert cliente.get(MESES, auth=AUTH).status_code == 503
+    r = cliente.get(MESES, auth=AUTH)
+    assert r.status_code == 503
+    assert leitura.TABELA in r.json()["detail"]
+
+
+def test_transacoes_sem_a_tabela_publicada_num_workspace_certo_responde_503(cliente, monkeypatch, tmp_path):
+    (tmp_path / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path))
+    r = cliente.get(ROTA, params={"mes": "2026-01"}, auth=AUTH)
+    assert r.status_code == 503
+    assert leitura.TABELA in r.json()["detail"]
