@@ -166,6 +166,10 @@ run_id)`.
 - `job`    (default when `job:` is set)    — recursive `run_job`.
 - `error`                                  — always returns 1, writes a
   `failed` `ExecucaoORM` row, flips the run-failed bit.
+- `message`                                — e-mail, SMS, WhatsApp; see
+  `docs/subsystems/tasks-message.md`.
+
+All four are registered by the package `__init__` in every process (`dataforge/__init__.py:1-11`).
 
 New types register via `dataforge.tasks.register(HandlerClass)` and
 must conform to the `Handler` protocol (class-level `type_name`,

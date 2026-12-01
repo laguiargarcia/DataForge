@@ -51,7 +51,7 @@ dataforge run GetFinance backup            # zip data/raw, edicao.db, extratos/ 
 `bin/run.sh` (WSL/Linux) and `bin/run.ps1` (PowerShell) are unused leftovers, to delete or fix in
 DataForge df-o0cc ([bin](../../../docs/caixas/casa.pipeline.bin.md)): they activate `.venv` of the
 DataForge folder three levels up (`bin/run.sh:4-6`), the dev clone's venv, and run `finance_daily`
-with `dataforge jobs run`. Prod runs `scheduled-run` from `.venv-prod` (above).
+with `dataforge jobs run`. Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
 
 ## Production schedule (Windows Task Scheduler)
 
@@ -98,8 +98,9 @@ dataforge validate -w GetFinance          # check workspace + job config
 dataforge jobs list -w GetFinance
 dataforge execucoes list -w GetFinance    # task rows of `jobs run` only: it reads data/dataforge.db
 dataforge execucoes logs <id> -w GetFinance
-# the task rows of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db
-# (pass --db); their run rows (job_runs) are in $DATAFORGE_HOME/dataforge.db (df-ahua.16.14)
+# the task rows of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db; read
+# them with --db "sqlite:///$DATAFORGE_HOME/workspaces/GetFinance/dataforge.db" (a SQLAlchemy URL,
+# not a bare path); their run rows (job_runs) are in $DATAFORGE_HOME/dataforge.db (df-ahua.16.14)
 ```
 
 ## Run individual scripts
