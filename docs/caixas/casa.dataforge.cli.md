@@ -17,12 +17,15 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 - **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py:883-926`,
   df-h864). `run --detach` records the run, starts it detached and answers its id as one JSON
   object; `run-state [--wait]` answers the state (`:840-881`). `scheduled-run`, which the OS
-  scheduler calls, runs every job of a trigger in parallel, tells the server by
+  scheduler calls, starts every job of a trigger in its own thread (jobs of one workspace still run
+  one at a time: `run_job` takes the workspace's run lock, `dataforge/engine.py:168`), tells the server by
   `POST /api/triggers/notify` and exits 1 if any failed (`:929-994`).
 - **Processes.** `serve` (uvicorn, `:695-753`), `background` (server and tray, `:756-763`), `gui`,
   `app` and `app --atalho` (`:637-692`), `stop` (`:766-810`).
-- **Scheduler.** `register-triggers` and `schedule-sync` register each trigger or job schedule in
-  the OS scheduler (`:997-1083`). The registration functions are private here and the triggers
+- **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
+  launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
+  only, through `powershell.exe` (`:997-1083`): elsewhere it fails, and a trigger's cron is UTC while
+  a `schedule:` is taken as local time ([agendador](agendador.md)). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
   [Agendamento](casa.dataforge.agendamento.md).
 - **Admin.** `validate`, `init`, `jobs list|run`, and `execucoes list|logs`.

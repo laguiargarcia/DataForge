@@ -21,6 +21,7 @@ workspaces/<name>/
   connections/connections.yaml
   jobs/<job_name>/
     job.yaml          # name + env_file + tasks list (inline), each task with its own retry
+  triggers/<name>.yaml   # when jobs run (below); in GetFinance only in prod, outside git
   scripts/<layer>/<name>.py   # task.script is relative to scripts/ (python_handler.py:34-36)
   apps/<app>/         # optional web apps (see below)
     app.yaml
@@ -39,6 +40,12 @@ When omitted, the cwd is used if `workspace.yaml` exists there.
 ```yaml
 name: finance_daily
 env_file: .env          # optional: loaded into subprocess env
+schedule: "0 6 * * *"  # optional; only `dataforge schedule-sync` reads it, as local time
+parameters:             # optional: declared job parameters, listed by the API (JobParameter)
+  - name: mes
+    type: date            # string | int | float | bool | date | json
+    default: null
+    description: Month to rebuild
 # A job-level `retry:` is read but ignored by the engine (df-a16k): put it on each task.
 
 tasks:
@@ -65,6 +72,24 @@ tasks:
     job: other_job_name   # calls another job as a subtask
     depends_on: []
 ```
+
+## Trigger YAML — `triggers/<name>.yaml`
+
+A trigger says when jobs run (`dataforge/models.py:126-136`, read by `dataforge/parser.py:127-154`):
+
+```yaml
+name: daily              # the file name without .yaml
+cron: "0 9 * * *"        # UTC; registered as local time (docs/caixas/agendador.md)
+enabled: true            # false: register-triggers removes its OS task
+jobs:
+  - workspace: GetFinance  # may name another workspace's job
+    job: finance_daily
+    params: {}             # defaults under each task's own params
+```
+
+`dataforge register-triggers <ws>` registers each one, and the OS task runs `dataforge scheduled-run
+-- <ws> <name>`, which starts every job of the list (`dataforge/cli.py:950-972`): `params` are merged
+under each task's `params`, so a task's own value wins (`:966-969`).
 
 ## Web apps — `apps/<app>/`
 

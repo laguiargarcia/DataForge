@@ -49,8 +49,9 @@ task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 
 `dataforge/cli.py` turns a trigger into an OS task (`_platform_register_trigger`; callers: the
 triggers API, `dataforge register-triggers`), and `dataforge schedule-sync` turns each job's
-`schedule:` into one (`_register_windows_task`), with the same logon and settings. The two can
-double a run: see `docs/caixas/agendador.md`. Rules:
+`schedule:` into one (`_register_windows_task`), with the same logon and settings but no UTC shift: a trigger's cron is UTC and
+registered as local time, a job's `schedule:` is registered as written (`cli.py:599`, `:626-632`).
+The two can double a run: see `docs/caixas/agendador.md`. Rules:
 
 - **Command:** the DataForge that registers the task (`_dataforge_command`): the `dataforge`
   console script next to the running interpreter (`sysconfig` scripts dir), else
