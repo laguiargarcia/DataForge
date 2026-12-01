@@ -14,11 +14,11 @@
 set -euo pipefail
 
 arquivo="${NINHO_LOGIN_ENV:-$HOME/.config/dataforge/ninho-login.env}"
-if [ $# -eq 0 ]; then
+if [[ $# -eq 0 ]]; then
     echo "uso: $0 /api/rota [/api/outra ...]" >&2
     exit 2
 fi
-if [ ! -r "$arquivo" ]; then
+if [[ ! -r "$arquivo" ]]; then
     echo "falta $arquivo: o Lucas cria com o comando de docs/commands.md, 'Prod is busy'" >&2
     exit 2
 fi
