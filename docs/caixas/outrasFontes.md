@@ -8,7 +8,7 @@ status: pronto
 # Outras fontes
 
 **Target only, external, and not built.** A second data source for the pipeline, beside Pluggy
-(`arquitetura/alvo.c4:18`, tag `#novo`). No code exists. The decision bead df-8x0m.23.10 (open)
+(`arquitetura/alvo.c4::outrasFontesAlvo`, tag `#novo`). No code exists. The decision bead df-8x0m.23.10 (open)
 defines it: raw becomes an archive that only grows, and a source is whatever delivers data in the
 form raw takes, entering by the same path as Pluggy. Its doc will be
 `docs/architecture-v2/raw-and-sources.md`, not written yet.
@@ -16,7 +16,7 @@ form raw takes, entering by the same path as Pluggy. Its doc will be
 ## What it would do, what it does not
 
 - Deliver data the pipeline fetches into raw, like Pluggy's `fetch` task of `finance_daily`
-  (`arquitetura/alvo.c4:188`-`189`). The example in df-8x0m.23.10 is a statement imported by hand.
+  (`arquitetura/alvo.c4::pipelineAlvo->pluggyAlvo`, `::pipelineAlvo->outrasFontesAlvo`). The example in df-8x0m.23.10 is a statement imported by hand.
 - Today the bank statement PDFs do **not** come in this way: they go to their own folder and task
   (`casa.extratos.md`).
 
@@ -39,4 +39,4 @@ Nothing to run: no code exists (df-8x0m.23.10).
 
 | Arrow | Contract |
 | --- | --- |
-| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4:189`, `arquitetura/componentes-alvo.c4:898`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |
+| pipeline → outras fontes, "Busca dados" (`arquitetura/alvo.c4::pipelineAlvo->outrasFontesAlvo`, `arquitetura/componentes-alvo.c4::landingAlvo->outrasFontesAlvo`, bead df-8x0m.23.10) | to be written in df-8x0m.23.10 (`raw-and-sources.md`) |

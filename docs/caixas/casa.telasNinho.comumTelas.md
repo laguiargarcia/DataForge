@@ -12,29 +12,28 @@ status: pronto
 
 ## What it does, and what not
 
-- **`pedir`** (`src/pedido.ts:37-51`): one `fetch` with the browser's session cookie, relative
+- **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, relative
   addresses, JSON body; a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
   It never handles a password (`src/pedido.ts:1-5`).
 - **401.** Besides refusing, it calls the shell's listener so the screens give way to the login
-  (`src/pedido.ts:27-31`, `:46`).
-- **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts:33-35`).
-- **`useDados`** (`src/dados.ts:12-85`): read while the screen is `aberta`, re-read when the page
+  (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
+- **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
+- **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page
   becomes visible again, `alterar` = change then re-read, `tentar` after a failed first load. Used by
   [Compras](casa.telasNinho.listaTelas.md) and [Desejos](casa.telasNinho.desejosTelas.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
-  (no recolour, stretch or split) (`src/Logo.tsx:1-8`).
+  (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
 - No local store, no queue: needs the network (`src/dados.ts:3-6`).
 
 ## Rules and invariants
 
-- A 401 of a request sent under an older session warns nobody (`src/pedido.ts:17-25`, `:43-46`).
-- Only the latest read counts; a change also invalidates reads in flight (`src/dados.ts:18-21`,
-  `:64`).
+- A 401 of a request sent under an older session warns nobody (`src/pedido.ts::epoca`, `::sessaoMudou`, `::pedir`).
+- Only the latest read counts; a change also invalidates reads in flight (`src/dados.ts::useDados`).
 - A failed re-read keeps what is on screen and shows a notice; the error state with "Tentar de novo"
-  is for the first load only (`src/dados.ts:23-44`).
+  is for the first load only (`src/dados.ts::useDados`).
 - An optimistic change (`antes`) is undone when both the change and the re-read fail, e.g. offline
-  (`src/dados.ts:56-79`, df-8x0m.23.22.7).
+  (`src/dados.ts::useDados`, df-8x0m.23.22.7).
 
 ## How to run and test
 
