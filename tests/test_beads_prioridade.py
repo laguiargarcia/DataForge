@@ -104,15 +104,20 @@ def event(command, tool="Bash"):
     return {"tool_name": tool, "tool_input": {"command": command}}
 
 
-def test_the_hook_reads_bd_only_after_a_command_that_can_change_priority_or_blocking(monkeypatch, tmp_path):
+def test_the_hook_reads_bd_after_any_bd_command_that_is_not_a_plain_read(monkeypatch, tmp_path):
     asked = []
     monkeypatch.setattr(prioridade, "inherit", lambda cwd: asked.append(cwd) or [])
-    for command in ("ls", "bd show df-a", "bd list --status open", "git commit -m 'dep update'"):
+    quiet = ("ls", "bd show df-a", "bd list --status open", "git commit -m 'dep update'", "bd ready && pytest -q",
+             "bd close df-a --reason 'update feito'", "cat abd update", "bd --help")
+    for command in quiet:
         assert prioridade.hook(event(command), tmp_path) is None
     assert asked == []
-    for command in ("bd dep add df-a df-b", "bd update df-a --priority 1", "bd create x -p 0", "bd dep df-a --blocks df-b"):
+    loud = ("bd dep add df-a df-b", "bd update df-a --priority 1", "bd create x -p 0", "bd dep df-a --blocks df-b",
+            "bd priority df-a 1", "bd link df-a df-b", "bd undefer df-a", "bd batch", "bd import x.jsonl",
+            "bd reopen df-a", "cd x && bd show df-a; bd q novo", "(bd new x)", "bd some-future-verb df-a")
+    for command in loud:
         assert prioridade.hook(event(command), tmp_path) is None
-    assert len(asked) == 4
+    assert len(asked) == len(loud)
     assert prioridade.hook(event("bd dep add df-a df-b", tool="Read"), tmp_path) is None
 
 
@@ -148,4 +153,5 @@ def test_with_real_bd_the_hook_raises_the_p3_that_blocks_a_p1_and_conferir_then_
     assert f"{blocker}: P3 -> P1" in json.loads(out.stdout)["hookSpecificOutput"]["additionalContext"]
     assert bd_json(repo, "show", blocker)[0]["priority"] == 1
     assert run("conferir").stdout == "nada\n"
+    assert run("proximo", "abc").returncode == 0
     assert run("proximo").stdout.startswith(f"{blocker}  P1  destrava 1  bloqueia")

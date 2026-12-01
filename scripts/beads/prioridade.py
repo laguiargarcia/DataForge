@@ -4,7 +4,7 @@
   prioridade.py proximo [n]   the ready beads in the order to pick them (default 10)
   prioridade.py herdar        raise each blocker to the priority of what waits for it; prints what rose
   prioridade.py conferir      list the blockers below what waits for them; exit 1 when there is one
-  prioridade.py hook          PostToolUse on Bash: herdar after a bd command that can change priority or blocking
+  prioridade.py hook          PostToolUse on Bash: herdar after any bd command that is not a plain read
 
 What each level P0-P4 means and how the order is made: docs/bead-check.md, "Prioridade".
 """
@@ -18,10 +18,14 @@ import sys
 from pathlib import Path
 
 BD_TIMEOUT = 30
+WRITE_TIMEOUT = 10  # per raised bead: a few of them still fit in the hook's 60 s
 DEFAULT_PRIORITY = 2  # bd's own default for a bead created without -p
 OPEN = "open,in_progress,blocked"
-BD_WORD = re.compile(r"\bbd\b")
-CHANGES = re.compile(r"\b(create|new|q|dep|update|reopen)\b|--blocks")  # the bd verbs that move priority or blocking
+BD_VERB = re.compile(r"(?:^|[\s;&|(])bd\s+([a-z][a-z-]*)")
+# The bd subcommands that cannot put a blocker below what waits for it. Any other one is followed by `herdar`:
+# naming the harmless ones keeps a subcommand nobody thought of (priority, link, batch, import, undefer) covered.
+HARMLESS = frozenset({"show", "list", "ready", "search", "memories", "remember", "lint", "blocked", "stats", "status",
+                      "count", "info", "prime", "backup", "close", "label", "comments", "help", "version"})
 ORDER_LINE = re.compile(r"^\s*Ordem:(.*)$", re.MULTILINE)
 BEAD_ID = re.compile(r"\b[a-z]+-[a-z0-9]+(?:\.[0-9]+)*\b")
 
@@ -115,7 +119,7 @@ def bd_read(cwd: Path, *args: str) -> list[dict] | None:
 def bd_raise(cwd: Path, bead: str, new: int) -> bool:
     try:
         r = subprocess.run(["bd", "update", bead, "--priority", str(new)], cwd=cwd, capture_output=True, text=True,
-                           timeout=BD_TIMEOUT, check=False)
+                           timeout=WRITE_TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError):
         return False
     return r.returncode == 0
@@ -136,7 +140,7 @@ def inherit(cwd: Path, write=bd_raise) -> list[str] | None:
 def hook(event: dict, project: Path) -> dict | None:
     """The PostToolUse answer for one Bash call: what `inherit` raised after a bd command, or None."""
     command = str((event.get("tool_input") or {}).get("command") or "")
-    if event.get("tool_name") != "Bash" or not (BD_WORD.search(command) and CHANGES.search(command)):
+    if event.get("tool_name") != "Bash" or not set(BD_VERB.findall(command)) - HARMLESS:
         return None
     cwd = Path(event.get("cwd") or project)
     lines = inherit(cwd if cwd.is_dir() else project)
@@ -164,7 +168,7 @@ def main(argv: list[str]) -> int:
         lines = None if issues is None else describe(risen(issues))
     elif argv[:1] == ["proximo"]:
         issues, ready = bd_read(cwd, "list", "--status", OPEN), bd_read(cwd, "ready")
-        count = int(argv[1]) if len(argv) > 1 else 10
+        count = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 10
         waits = unblocks(issues or [])
         lines = None if issues is None or ready is None else [
             f"{i['id']}  P{priority(i)}  destrava {waits.get(i['id'], 0)}  {i.get('title') or ''}"

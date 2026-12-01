@@ -279,22 +279,26 @@ The five levels of bd, with what each one means here (Lucas, 2026-12-01). No lev
 | P3 | Worth doing, no date |
 | P4 | A minor review finding, an idea, or a bead that probably lost its meaning |
 
-A session creates what it finds at P3, or P2 when it is part of the planned work in hand. P0 and P1
-come from Lucas or from a request of his. Nothing is promoted when a level empties: the next level
+Working default (Claude's proposal, which Lucas has not confirmed yet): a session creates what it
+finds at P3, or P2 when it is part of the planned work in hand, and P0 and P1 come from Lucas or
+from a request of his. Nothing is promoted when a level empties: the next level
 is simply what comes first.
 
 `scripts/beads/prioridade.py` (tests: `tests/test_beads_prioridade.py`) keeps two rules:
 
 - **A blocker never sits below the bead that waits for it**, directly or through a chain of `blocks`
   dependencies. `herdar` raises each such blocker to the priority of what waits for it (a priority
-  only rises); `conferir` lists them and exits 1. A PostToolUse hook on Bash runs `herdar` after a
-  `bd` command with `create`, `new`, `q`, `dep`, `update`, `reopen` or `--blocks`, and tells the
-  session what rose ("Prioridade herdada"). A parent does not pass its priority to its children.
+  only rises); `conferir` lists them and exits 1. A PostToolUse hook on Bash runs `herdar` after any
+  `bd` subcommand outside a short list of harmless ones (`show`, `list`, `ready`, `search`, `close`,
+  `label`...: `HARMLESS` in the script), and tells the session what rose ("Prioridade herdada"). A
+  parent does not pass its priority to its children. Only open, in-progress and blocked beads count:
+  a deferred bead raises nothing until it comes back.
 - **One order for ready work.** `proximo [n]` lists the beads of `bd ready` in the order to pick
   them; use it instead of plain `bd ready`. Inside a level: first the bead more open beads wait for
   (chains count), then the place in the parent's `Ordem:` line, then the oldest. To order the
   children of a bead, write one line `Ordem: df-x.2 df-x.1 ...` in its description or notes; the
-  last such line wins, and a child it does not name comes after the named ones.
+  last such line wins, and a child it does not name comes after the named ones. A closed parent
+  gives no order.
 
 The hook, in `.claude/settings.json` (private), under PostToolUse:
 
@@ -303,7 +307,7 @@ The hook, in `.claude/settings.json` (private), under PostToolUse:
   "command": "f=\"$CLAUDE_PROJECT_DIR/scripts/beads/prioridade.py\"; [ -f \"$f\" ] && python3 -S \"$f\" hook; exit 0"}]}
 ```
 
-It fails open (no bd, an error: nothing happens) and costs one `bd list` of the open beads, ~2.5 s
+It fails open (no bd, an error: nothing happens) and costs one `bd list` of the open beads, ~3 s
 with 300 of them, only after those commands.
 
 ## Participants hook (claudemain, df-9cq5)
