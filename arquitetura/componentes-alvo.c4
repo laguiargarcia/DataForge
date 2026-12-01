@@ -22,7 +22,7 @@
 // - O que sai do DataForge vira componente #sai: a hospedagem de apps (com as rotas do build e do
 //   proxy, api/routers/apps.py), a rota genérica de tabelas (api/routers/tables.py) e as leituras
 //   Delta, que saem com os dois que as usam. O que docs/architecture-v2/README.md só aponta como candidato (GUI,
-//   presença, segundo plano) fica #muda com df-8x0m.23.3, que decide.
+//   presença, segundo plano) fica #muda: docs/architecture-v2/engine-scope.md decidiu o que fica (df-8x0m.23.62).
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
 //   vista dá, depois das regras de tag, a cor (e o título, quando falta) da marca da seta daquele nível.
 model {
@@ -30,10 +30,10 @@ model {
     apiAlvo = componente 'API de admin' {
       #muda #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps; o que ela serve e quando existe, a decidir em df-8x0m.23.3'
+      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps (df-8x0m.23.62); existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)'
       technology 'Python, FastAPI'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.63'
         codigo ['dataforge/api']
       }
     }
@@ -43,7 +43,7 @@ model {
       description 'Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge, o atalho do Windows e as rotas que servem o build e repassam ao backend (api/routers/apps.py). Sai: o DataForge não hospeda app (ADR 0006)'
       technology 'Python, uvicorn'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.62'
         codigo ['dataforge/apps.py', 'dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/app_guard.py', 'dataforge/shortcut.py', 'dataforge/api/routers/apps.py']
       }
     }
@@ -51,10 +51,10 @@ model {
       #muda
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
       link ../docs/architecture-v2/engine-interface.md 'doc extra'
-      description 'O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho), e o resto a decidir em df-8x0m.23.3'
+      description 'O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho; df-8x0m.23.62)'
       technology 'Python, Typer'
       metadata {
-        bead ['df-7cyk', 'df-2kia', 'df-8x0m.23.3']
+        bead ['df-7cyk', 'df-2kia', 'df-8x0m.23.62']
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
       }
     }
@@ -82,17 +82,17 @@ model {
       description 'As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com os dois que a usam, a rota genérica de tabelas e o backend do app; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)'
       technology 'Python, polars, deltalake'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.63'
         codigo ['dataforge/delta_pool.py']
       }
     }
     guiAlvo = componente 'Tela de admin' {
       #muda #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app; quanto da GUI Qt fica, ou se pausa, a decidir em df-8x0m.23.3'
+      description 'A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app (df-8x0m.23.62); fica em Qt, pausada: só correções até a migração acabar (engine-scope.md)'
       technology 'Python, PySide6'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.62'
         codigo ['dataforge/gui']
       }
     }
@@ -108,10 +108,10 @@ model {
     instanciaAlvo = componente 'Instância e presença' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.dataforge.instancia.md 'doc'
-      description 'Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem; o que fica, a decidir em df-8x0m.23.3'
+      description 'Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem: passa a contar só as janelas de admin (df-8x0m.23.62)'
       technology 'Python, httpx'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.62'
         codigo ['dataforge/instance.py', 'dataforge/presence.py']
       }
     }
@@ -126,10 +126,10 @@ model {
     segundoPlanoAlvo = componente 'Segundo plano (API e bandeja)' {
       #muda #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia. Muda: hoje fica ligado também por causa do app; se fica e quando, a decidir em df-8x0m.23.3'
+      description 'O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia. Muda: hoje fica ligado também por causa do app; passa a existir só com uma janela de admin aberta ou um job dela em curso (df-8x0m.23.62)'
       technology 'Python, PySide6, uvicorn'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.62'
         codigo ['dataforge/gui/background.py', 'dataforge/gui/daemon.py']
       }
     }
@@ -159,7 +159,7 @@ model {
       description '/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome, para as telas do app Finanças. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)'
       technology 'Python, FastAPI, polars'
       metadata {
-        bead 'df-8x0m.23.3'
+        bead 'df-8x0m.23.63'
         codigo ['dataforge/api/routers/tables.py']
       }
     }
@@ -376,7 +376,7 @@ model {
   casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha os apps e inicia os backends ao subir; inclui as rotas dos apps' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/api/__init__.py']
     }
   }
@@ -390,49 +390,49 @@ model {
   casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.dataforgeAlvo.deltaPoolAlvo 'Lê o curated nas threads do pool' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.63'
       codigo ['dataforge/api/routers/tables.py']
     }
   }
   casaAlvo.dataforgeAlvo.rotaTabelasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Serve o curated pela rota genérica' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.63'
       codigo ['dataforge/api/routers/tables.py']
     }
   }
   casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Pasta dos apps e porta da API' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/apps.py', 'dataforge/app_backends.py', 'dataforge/api/routers/apps.py']
     }
   }
   casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Lê app.yaml pelo yamlio' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/apps.py']
     }
   }
   casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo 'Para o backend quando a janela do app fecha (presença)' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/app_backends.py']
     }
   }
   casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.financasAlvo 'Inicia e para o backend (processo uvicorn com token); repassa /apps/<ws>/financas/api com o token' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
       codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/api/routers/apps.py']
     }
   }
   casaAlvo.dataforgeAlvo.appsAlvo -[leitura]-> casaAlvo.frontFinancasAlvo 'Lê app.yaml e acha o build (dist)' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
       codigo ['dataforge/apps.py']
     }
   }
@@ -446,7 +446,7 @@ model {
   casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha os apps e cria o atalho' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/cli.py']
     }
   }
@@ -485,14 +485,14 @@ model {
   casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Os painéis, a presença e a janela do app chamam a API local' {
     #muda
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
     }
   }
   casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha o app da janela' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/gui/app_window.py']
     }
   }
@@ -534,7 +534,7 @@ model {
   casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Para os backends ao sair' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
       codigo ['dataforge/gui/background.py']
     }
   }
@@ -584,14 +584,14 @@ model {
   casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.rotaTabelasAlvo 'Inclui a rota de tabelas' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.63'
       codigo ['dataforge/api/__init__.py']
     }
   }
   casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Pasta do workspace e do curated' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.63'
       codigo ['dataforge/api/routers/tables.py']
     }
   }
@@ -905,62 +905,62 @@ model {
   casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)' {
     #sai
     metadata {
-      bead ['df-8x0m.23.3', 'df-8x0m.23.19']
+      bead ['df-8x0m.23.61', 'df-8x0m.23.19']
       codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Importa o middleware do token (app_guard)' {
     #sai
     metadata {
-      bead ['df-8x0m.23.3', 'df-8x0m.23.19']
+      bead ['df-8x0m.23.61', 'df-8x0m.23.19']
       codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.deltaPoolAlvo 'Lê as tabelas Delta pelas threads do delta_pool' {
     #sai
     metadata {
-      bead ['df-8x0m.23.3', 'df-8x0m.23.19']
+      bead ['df-8x0m.23.61', 'df-8x0m.23.19']
       codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.tasksAlvo 'Importa o pacote dataforge: o __init__ registra os tipos de task' {
     #sai
     metadata {
-      bead ['df-8x0m.23.3', 'df-8x0m.23.19']
+      bead ['df-8x0m.23.61', 'df-8x0m.23.19']
       codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa edicao e classificacao' {
     #sai
     metadata {
-      bead ['df-8x0m.23.3', 'df-8x0m.23.19']
+      bead ['df-8x0m.23.61', 'df-8x0m.23.19']
       codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
     }
   }
   casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Baixa o build (dist) e chama o backend pelo proxy /apps/<ws>/financas/api' {
     #sai
     metadata {
-      bead ['df-8x0m.23.19', 'df-8x0m.23.3']
+      bead ['df-8x0m.23.19', 'df-8x0m.23.61']
       codigo ['workspaces/GetFinance/apps/financas/dist/index.html', 'workspaces/GetFinance/apps/financas/src/edicao.ts']
     }
   }
   casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo.rotaTabelasAlvo 'Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)' {
     #sai
     metadata {
-      bead ['df-8x0m.23.19', 'df-8x0m.23.3']
+      bead ['df-8x0m.23.19', 'df-8x0m.23.61']
       codigo ['workspaces/GetFinance/apps/financas/src/api.ts']
     }
   }
   donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Administra pela CLI' {
     #muda
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
     }
   }
   donoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Administra pela tela de admin' {
     #muda
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
     }
   }
   donoAlvo -> casaAlvo.servidorAlvo.pessoasCliAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)' {

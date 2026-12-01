@@ -73,10 +73,11 @@ model {
     dataforgeAlvo = conteiner 'DataForge (orquestrador)' {
       #muda
       link ../docs/architecture.md 'doc'
+      link ../docs/architecture-v2/engine-scope.md 'doc extra'
       description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (hospedeiro de apps, rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte'
       technology 'Python'
       metadata {
-        bead ['df-8x0m.23.3', 'df-8x0m.23.14']
+        bead ['df-8x0m.23.62', 'df-8x0m.23.63', 'df-8x0m.23.14']
         codigo ['dataforge']
       }
     }
@@ -99,20 +100,20 @@ model {
     financasAlvo = conteiner 'Backend GetFinance' {
       #sai #servidoPelaProd
       link ../docs/caixas/casa.financas.md 'doc'
-      description 'O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.3)'
+      description 'O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.62); apagado, não movido (engine-scope.md, df-8x0m.23.61)'
       technology 'Python, FastAPI'
       metadata {
-        bead ['df-8x0m.23.3', 'df-8x0m.23.19']
+        bead ['df-8x0m.23.61', 'df-8x0m.23.19']
         codigo ['workspaces/GetFinance/apps/financas/backend']
       }
     }
     frontFinancasAlvo = conteiner 'Front do app Finanças' {
       #sai #servidoPelaProd
       link ../docs/caixas/casa.frontFinancas.md 'doc'
-      description 'As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.3)'
+      description 'As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.62, df-8x0m.23.63); apagado (df-8x0m.23.61)'
       technology 'React, TypeScript; na janela Qt do DataForge ou no navegador do PC'
       metadata {
-        bead ['df-8x0m.23.19', 'df-8x0m.23.3']
+        bead ['df-8x0m.23.19', 'df-8x0m.23.61']
         codigo ['workspaces/GetFinance/apps/financas']
       }
     }
@@ -139,7 +140,7 @@ model {
   donoAlvo -> casaAlvo.dataforgeAlvo 'Administra pela tela de admin e pela CLI' {
     #muda
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.62'
     }
   }
   donoAlvo -> casaAlvo.servidorAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)'
@@ -170,7 +171,7 @@ model {
   casaAlvo.dataforgeAlvo -[leitura]-> casaAlvo.lagoAlvo 'Serve o curated pela rota genérica' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.63'
     }
   }
   casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e publicado (único escritor); o job backup copia o raw' {
@@ -195,37 +196,37 @@ model {
   casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo 'Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api' {
     #sai
     metadata {
-      bead ['df-8x0m.23.19', 'df-8x0m.23.3']
+      bead ['df-8x0m.23.19', 'df-8x0m.23.61']
     }
   }
   casaAlvo.dataforgeAlvo -> casaAlvo.financasAlvo 'Inicia e para o backend; repassa as chamadas do app Finanças' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as edições (segundo escritor)' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo 'Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
     }
   }
   casaAlvo.financasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Lê o curated e as contas do cleansed, fora das tabelas publicadas' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
     }
   }
   casaAlvo.financasAlvo -> casaAlvo.pipelineAlvo 'Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml' {
     #sai
     metadata {
-      bead 'df-8x0m.23.3'
+      bead 'df-8x0m.23.61'
     }
   }
   casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação' {
