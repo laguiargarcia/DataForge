@@ -133,7 +133,7 @@ run, a terminal `dataforge run`). `run_job` wraps the whole run in `workspace_ru
 run_id)`.
 
 - **The lock** is an exclusive OS file lock (`msvcrt.locking` on Windows, `fcntl.flock` on POSIX) on
-  `<home>/locks/<workspace>.lock` (`compat.run_lock_path`: the `locks/` folder of the home that holds the workspace, derived from the workspace path, not from `$DATAFORGE_HOME`). A waiter
+  the workspace's lock file (`compat.run_lock_path`, [compat](compat.md)). A waiter
   polls every 0.5 s.
 - **Reentrant by `run_id`** within a process: a `type: job` task runs the nested job under the parent's
   `run_id` (on another thread), so it re-enters the lock it already holds (a depth counter per lock
@@ -160,21 +160,10 @@ run_id)`.
 
 ### Task type registry
 
-`run_task` dispatches by `Task.type` via `dataforge/tasks/`:
-
-- `python` (default when `script:` is set) — extracted subprocess runner.
-- `job`    (default when `job:` is set)    — recursive `run_job`.
-- `error`                                  — always returns 1, writes a
-  `failed` `ExecucaoORM` row, flips the run-failed bit.
-- `message`                                — e-mail, SMS, WhatsApp; see
-  `docs/subsystems/tasks-message.md`.
-
-All four are registered by the package `__init__` in every process (`dataforge/__init__.py:1-11`).
-
-New types register via `dataforge.tasks.register(HandlerClass)` and
-must conform to the `Handler` protocol (class-level `type_name`,
-`required_fields`, `forces_run_failure`; instance `run(task, job,
-workspace_dir, db_url, run_id) -> int`).
+`run_task` dispatches by `Task.type` to a handler of `dataforge/tasks/` (the type inferred from
+`script:` or `job:` when not given: [architecture.md](../architecture.md), "Modules"). The four
+built-in types, where they are registered, the `Handler` protocol and how to add a type:
+[Tipos de task](../caixas/casa.dataforge.tasks.md).
 
 See spec at
 `docs/superpowers/specs/2026-05-27-trigger-catchup-alerting-design.md`

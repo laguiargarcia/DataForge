@@ -28,7 +28,7 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
 - `workspaces` — `GET /api/workspaces/` (list) and per-workspace execution history.
 - `jobs` — under `/api/workspaces`: list jobs/scripts, `POST .../jobs/{job}/run` (202),
   read/create jobs, `PUT .../jobs/{job}` (edit), `DELETE .../jobs/{job}` (204), `GET
-  .../jobs/{job}/references`, schedule lookup (`dataforge/api/routers/jobs.py:184-355`).
+  .../jobs/{job}/references`, schedule lookup (`dataforge/api/routers/jobs.py::list_jobs` to `::remove_job`).
 - `executions` — under `/api/executions`: `GET /{run_id}/stream` (SSE) and `/{run_id}/output`.
   The stream polls every 1 s and sends one `data: {run_id, status, tasks}` snapshot per tick, each
   task `{name, status, started_at, finished_at}` in `inicio` order, plus `output` only when this
@@ -53,8 +53,8 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   `\`, `:` or NUL: on Windows these are drive, UNC or stream paths.
 - `tables` — under `/api/workspaces`: `GET /{ws}/tables/{table}` reads a curated Delta table
   (`curated_dir(ws)/<table>`, name `[A-Za-z0-9_]+`; unknown workspace/table -> 404). The read (schema,
-  filters, collect) runs on `dataforge.delta_pool`, never on the request thread: a Delta read on a thread
-  that then ends crashes the Windows process (df-5lk8; see Subsystem-specific rules).
+  filters, collect) runs on `dataforge.delta_pool`, never on the request thread (df-5lk8; see
+  Subsystem-specific rules).
   Query params, all optional and repeatable except `limit`: `eq`, `gte`, `lte` as
   `column:value` (split at the first `:`, value cast to the column type; `Date` takes
   `YYYY-MM-DD`, `Boolean` takes `true`/`false`), and `limit` (1..100000, default 100000).
@@ -65,7 +65,8 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
 
   - `POST /api/instance/presence` — body `{client_id, kind: "admin"|"app", workspace?, app?}`; `kind: "app"`
   needs a valid workspace and app name (422 otherwise). Registers or refreshes that window in
-  `presence.registry`; 204. Windows repeat it every 30 s; one silent for 120 s expires.
+  `presence.registry`; 204. How often windows repeat it and when a silent one expires:
+  [Instância e presença](../caixas/casa.dataforge.instancia.md).
   - `DELETE /api/instance/presence/{client_id}` — the window closed; 204 (also for an unknown id).
   - `POST /api/instance/shutdown[?force=true]` — asks the hosting process to stop. `202 {"ok": true}` when it
   accepted. `409 {"detail": "há job rodando"}` when a job runs in this server and `force` is not set;
@@ -76,10 +77,10 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
 Top-level: `GET /health` and `POST /api/triggers/notify` (fire-and-forget daemon wake hint
 from the CLI after a scheduled run).
 
-**`/health` identity.** `GET /health` returns `{"status": "ok", "service": "dataforge", "version": <sha256
-fingerprint of the package's *.py files: path, size, mtime>, "home": <resolved data dir>}`. Clients
-(`instance.probe`) use it to tell this DataForge from another program (`service`), another home
-(`home`) or an older running version (`version`).
+**`/health` identity.** `GET /health` returns `{"status": "ok", "service": "dataforge", "version": <the
+code fingerprint>, "home": <resolved data dir>}`. Clients (`instance.probe`) use it to tell this
+DataForge from another program (`service`), another home (`home`) or an older running version
+(`version`); what the fingerprint covers: [Instância e presença](../caixas/casa.dataforge.instancia.md).
 
 **Security: no login on `instance` either.** With `dataforge serve --host 0.0.0.0` (Host check off), any
 client on the LAN can `POST /api/instance/shutdown` and stop the server, just as it can already trigger
@@ -98,13 +99,11 @@ sets the variable; a plain `uvicorn dataforge.api:app --host X` must set it by h
 `subscribe()`. Run-status events are pushed with `publish(...)` — including from the
 FastAPI `lifespan` startup scan, which re-surfaces `JobRunORM` rows still `status="running"`.
 
-**Orphaned runs (df-bw7).** The lifespan first runs `orphans.reconcile_or_log()`: runs and task rows
-whose owner process has provably ended become `failed` with a reason (rules in
-`subsystems/engine.md`, "Run states and orphaned runs"); only the runs left `running` (alive, or not
-judgeable) are published. `GET /{ws}/executions` and `GET /api/workspaces/` reconcile the same way
-before reading, so a dead run never shows in progress while the daemon keeps running. Each
-`executions` item carries `reason` (null unless the run was interrupted). A failing reconciliation is
-logged and never blocks startup or the read.
+**Orphaned runs (df-bw7).** The lifespan first runs `orphans.reconcile_or_log()`, and only the runs
+left `running` (alive, or not judgeable) are published; which reads reconcile too, and what an orphan
+becomes: `subsystems/engine.md`, "Run states and orphaned runs". Each `executions` item carries
+`reason` (null unless the run was interrupted). A failing reconciliation is logged and never blocks
+startup or the read.
 
 **App backend proxy.** `/apps/<ws>/<app>/api/<path>` (any of GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS,
 registered before the static catch-all in `routers/apps.py`) is forwarded to the app's own ASGI
@@ -131,15 +130,8 @@ pipe on its stdin (write end held only by the server) reaches EOF (df-xy7c).
 
 ## Subsystem-specific rules
 
-- **Delta reads go through `dataforge.delta_pool.read(path, build)`** (df-5lk8). On Windows (polars
-  2.1.0 + deltalake 1.6.6), a process whose first Delta `collect` ran on a thread that then ends dies
-  tens of reads later with an access violation in `deltalake/_internal.pyd`; the request threads of
-  FastAPI/anyio end after a few idle seconds, and the prod server died that way 7 times on 2026-11-21.
-  The pool's 4 threads live as long as the process, so the first read never happens on a thread that
-  ends. The quality gate bans `pl.scan_delta`/`pl.read_delta` in the package outside `delta_pool.py`
-  (TID251), and in workspace app backends (DF003). Reproduced only on Windows, and only with a table of 2+ commits; Linux never crashed.
-  `tests/test_tables_api.py::test_leituras_em_threads_que_terminam_nao_derrubam_o_servidor` is the
-  regression (it crashes on Windows without the pool).
+- **Delta reads go through `dataforge.delta_pool.read(path, build)`** (df-5lk8): why, and the gate
+  rules that enforce it, in [Leituras Delta](../caixas/casa.dataforge.deltaPool.md).
 
 <!-- MANUAL:rules -->
 - Persistence is **SQLAlchemy over SQLite** (see `dataforge/db.py`), reached through

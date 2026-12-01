@@ -79,5 +79,4 @@ corrected by `dataforge/orphans.py` (see `engine.md`, "Run states and orphaned r
 
 <!-- LEARNINGS:AUTO -->
 - 2026-05-19: Every SQLite table carries `owner_id TEXT NOT NULL DEFAULT 'system'`; auth becomes additive in Phase 4.1. <!-- obs:918 -->
-- 2026-05-19: SQLite URLs are built only via `compat.db_url()` (`Path.resolve().as_posix()`); no inline `sqlite:///` f-strings. <!-- obs:907 -->
 <!-- LEARNINGS:AUTO-END -->
