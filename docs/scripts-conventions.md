@@ -29,7 +29,8 @@ failure path too: `with closing(abrir(...)) as conn:`.
 
 Rules:
 - All imports go at the **top of `functions.py`**, never inside functions
-- Ask before adding heavy deps not already in `requirements.txt`
+- Ask Lucas before adding a heavy dependency not already in `pyproject.toml` (`uv.lock`)
+  (CLAUDE.md, Conventions)
 
 ## Params via argparse
 

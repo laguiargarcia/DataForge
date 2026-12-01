@@ -36,7 +36,8 @@ Every doc belongs to one part of the INDEX, or `conferir` fails naming it:
 - **A transversal doc**: it covers no box (commands, test rules, the bead check, the quality gate,
   session coordination, conventions, this file...). Its front matter says `transversal: true`, and
   the INDEX lists its `topic` and `read_when`.
-- **A frozen ADR** (`docs/adr/`): listed from its first heading, with no front matter (no edits).
+- **A frozen ADR** (`docs/adr/`): no front matter (no edits); its status and read when come from the
+  `ADRS` table of `scripts/arquitetura/indice_docs.py`, and a new file there fails `conferir`.
 - **History** (`docs/superpowers/`, `docs/phases/`, `docs/gsd-workflow.md`,
   `docs/workbook-handoff.md`): gitignored, main checkout only; a fixed note in the INDEX names them.
 

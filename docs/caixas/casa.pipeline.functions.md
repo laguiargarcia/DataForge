@@ -43,7 +43,7 @@ test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspa
 - The `exec` puts every name in the script's globals: a script name that clashes with one here
   silently replaces it (the `exec` is at `scripts/backup/backup_dados.py:15`, the same in every task script).
 - On Windows `os.replace` fails while another process holds `data.parquet` open; the task then fails
-  (`:235-236`).
+  (`functions.py:235-236`).
 
 ## Who it talks to
 

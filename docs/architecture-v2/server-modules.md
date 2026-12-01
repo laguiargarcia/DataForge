@@ -22,7 +22,7 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 
 | Thing | Shape |
 | --- | --- |
-| Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the password in front; the module never checks who is calling. |
+| Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the login (a live session, `ninho/servidor/dependencias.py:82-94`) in front; the module never checks who is calling. |
 | Tables | Its own tables in the app database, named with the module's prefix. The module creates them on first use. No module reads or writes another module's tables. |
 | Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows. |
 
@@ -53,8 +53,8 @@ has no pipeline at all.
   one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista` and
   `ninho.desejos`; each new module joins that list).
 - Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`; finances
-  in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`), including "401 without the
-  password" for every route.
+  in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`), including "401 without a
+  session" for every route.
 - The browser test (`ninho/telas/e2e`) opens each module from the bottom bar.
 
 ## Left to the implementer

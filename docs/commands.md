@@ -14,7 +14,8 @@ Every session starts in `~/src/DataForge` (a clone on ext4) and works in a workt
 own venv; the Windows folder is prod only: `workspaces/`, `dataforge.db` and `.venv-prod`, changed
 only by `scripts/prod/deploy.sh` ("Updating prod"). Nobody runs `git pull`, tests or code edits
 there. Why (decided in ADR 0005, df-7aut): WSL reaches `/mnt/c` over 9p, about twice as slow for
-tests and 100 times for `git worktree add`, and a pull there was a deploy, and test leftovers landed in prod. The bd
+tests and 100 times for `git worktree add`; and dev and prod shared one working tree, so a pull
+there was a deploy and test leftovers landed in prod. The bd
 database lives in the clone's `.beads`, backed up to C: by the `dataforge-beads-backup.timer`.
 
 ```bash
@@ -35,8 +36,11 @@ groups) and are pinned in `uv.lock`, the one list of versions dev, CI and prod i
 Change one with `uv add` / `uv lock --upgrade-package <name>`, then `uv sync`; `uv sync` also removes
 what the lock does not list. Dependabot opens the upgrade PRs (`.github/dependabot.yml`), except for
 the quality gate's tools.
-`DATAFORGE_HOME` for dev is the clone (`export DATAFORGE_HOME=~/src/DataForge`), or the worktree
-you work in. Never point it at the Windows folder.
+`DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves under
+`$DATAFORGE_HOME/workspaces/<name>`, so with the clone as home `dataforge run` runs the main
+checkout's scripts, not your change, and the Finanças e2e looks for the worktree's synthetic data
+(`playwright.config.ts:5-10`). The clone (`~/src/DataForge`) is right only for work outside a
+worktree. Never point it at the Windows folder.
 
 ### GetFinance workspace (df-bsb2.2)
 
@@ -128,7 +132,7 @@ else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3).
 `dataforge stop` does not know it. For a deploy Lucas asked for, the session stops it itself (Lucas,
 2026-11-24: permanent; an `autoMode.allow` rule in `.claude/settings.local.json`): no job running,
 `Stop-Process -Id <pid>` (no `-Force`), deploy, then start it again with `NINHO_WORKSPACE`,
-`NINHO_BANCO` (`<WIN>\ninho-dados\ninho.db`; the people who log in are in it, df-8x0m.23.6.2). Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so that one is Lucas's, on his phone.
+`NINHO_BANCO` (`<WIN>\ninho-dados\ninho.db`; the people who log in are in it, df-8x0m.23.6.2). Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31), so it is checked with a real session: the screen opened on the phone or the PC, or the route called with a session cookie; a Claude session knows nobody's password, so this one is usually Lucas's.
 To see who holds prod:
 `powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in
@@ -575,5 +579,5 @@ npm run build      # type-check + build dist/ (served by DataForge; commit it)
 ```
 
 The e2e refuses to start without `data/raw/SYNTHETIC` (the demo's data), so it never shows real
-data. Before committing, run `npm run build` and commit `dist/` with every change to `src/`: CI job
+data: run `finance_demo` first with `DATAFORGE_HOME` set to this worktree. Before committing, run `npm run build` and commit `dist/` with every change to `src/`: CI job
 `app-financas` fails when the committed `dist/` differs from the build.

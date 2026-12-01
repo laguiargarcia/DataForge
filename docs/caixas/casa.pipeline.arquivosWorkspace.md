@@ -39,6 +39,12 @@ no deploy touches them (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3).
 `tests/test_job_wiring.py` and `tests/test_finance_daily_dag.py` of the workspace check the jobs;
 the backup job's `ninho` path is pinned by `tests/test_backup.py:134`.
 
+## Known traps
+
+- `config/investments.yaml` is the owner's own map and exists only in prod: the demo passes
+  `config/investments.synthetic.yaml` instead (`jobs/finance_demo/job.yaml:86`, `:92`). A change that
+  reads the real file works in prod and breaks the demo, or the other way round.
+
 ## Who it talks to (all read, except Definição)
 
 | From | Arrow | Contract |

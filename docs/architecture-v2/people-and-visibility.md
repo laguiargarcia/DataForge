@@ -79,7 +79,8 @@ native box slowly, and the iCloud Passwords cannot fill it (df-8x0m.23.31).
   expiry to 90 days from now and sends the cookie again, at most once a day per session, so a
   normal request writes nothing. The cookie goes with whatever the route answers, an error
   included. An expired session is a request without a login, and its row is deleted.
-- **Every `/api/` route but `/api/entrar`** needs a live session: 401 without one, with no
+- **Every `/api/` route but `/api/entrar` and `/api/sair`** (which answers 204 without one,
+  `ninho/servidor/app.py:190-196`) needs a live session: 401 without one, with no
   `WWW-Authenticate` header (it is what makes a browser show its box). The person of the session is
   read from `pessoas` on every request: a module taken from someone stops answering at once, and a
   person deleted has no session.

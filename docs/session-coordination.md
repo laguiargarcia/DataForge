@@ -10,8 +10,8 @@ transversal: true
 Several Claude Code sessions (today ~7, launched by hand; later by an orchestrating session) work
 in this repo at once. They learn about each other from facts that already exist (git, bd, a small
 registry of live processes), not from messages. Code: `scripts/sessions/` (tests:
-`tests/test_sessions_guard.py`, `tests/test_sessions_lifecycle.py`). Status: **built in PR (df-0dql),
-active only after the activation steps below.**
+`tests/test_sessions_guard.py`, `tests/test_sessions_lifecycle.py`). Status: **active** (df-0dql): the hooks
+are wired in `.claude/settings.json` and `CLAUDE.md` ("Other sessions") tells every session.
 
 ## The pieces
 
@@ -91,7 +91,7 @@ Not reported (exceptions, and why):
 | --- | --- |
 | Paths outside the repo: scratchpad, `/tmp`, `~/.claude` memory, other repos | not shared through this checkout |
 | Gitignored files of the main checkout: the history of `docs/` (`superpowers/`, `phases/`...), `CLAUDE.md`, `.claude/`, `.beads/`, data... | private, live only in the main checkout; this is where they are edited |
-| A separate git checkout nested in it (`workspaces/GetFinance`) | its own repo and rules (its CLAUDE.md) |
+| A separate git checkout nested in it | its own repo and rules |
 | The git dir (`.git/...`) | git's own bookkeeping |
 | `git fetch`, `git worktree add`, `git push`, reads (`status`, `log`, `diff`) | the documented way to start work; nothing moves |
 | The session's own worktrees; a worktree no live session holds (taken on first write, or by `git worktree add`, or `cd` into it) | that is where work belongs |
@@ -121,40 +121,20 @@ Not covered: Bash commands that write files by redirection or `cp`/`sed -i` in t
 | SessionEnd, synchronous | ~0.1 s |
 | SessionEnd background (record + close) | ~5 s, detached |
 
-## Activation (one time, after the PR merges)
+## Setup (done; to rebuild it)
 
-1. Update the main checkout to include the merge (the hooks run `$CLAUDE_PROJECT_DIR/scripts/sessions/hook.sh`).
-2. On the real bd database (main checkout):
-   ```bash
-   bd config set types.custom session      # warns "not a recognized config key" but works (bd 1.0.3)
-   bd config set status.custom "live:wip"
-   ```
-   If `types.custom` already holds other types, keep them (comma-separated). Until this runs, the
-   hooks do no harm: `bd create -t session` fails and nothing is written.
-3. Add to `.claude/settings.json` (merge with the existing `hooks`):
-   ```json
-   "SessionStart": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/sessions/hook.sh start", "timeout": 30}]}],
-   "SessionEnd": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/sessions/hook.sh end", "timeout": 5}]}],
-   "PreToolUse": [{"matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/sessions/hook.sh guard", "timeout": 10}]}],
-   "SubagentStart": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/sessions/hook.sh agent-start", "timeout": 5}]}],
-   "SubagentStop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/sessions/hook.sh agent-stop", "timeout": 5}]}],
-   "CwdChanged": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/sessions/hook.sh cwd", "timeout": 5}]}]
-   ```
-   Sessions started before this keep running without SessionStart; the guard registers them on
-   their first guarded call (no bead until their next start).
-4. Add to `CLAUDE.md` (section "Git", after the worktree rule):
-   ```markdown
-   - **Other sessions.** Hooks track who works where (`docs/session-coordination.md`). Before touching a
-     worktree you did not create, ask `python3 scripts/sessions/board.py --owner <path>`; the full
-     board is `board.py` (`--json`). A "Session guard" warning means the call wrote outside your own
-     worktree: stop and move the work, unless the owner asked (`DF_GUARD_ALLOW=1`). Your bd writes are
-     attributed to `$BEADS_ACTOR`; handoffs go on the issue bead, never on the session bead.
-   ```
+- The bd database knows the session type and status:
+  `bd config set types.custom session` and `bd config set status.custom "live:wip"` (if
+  `types.custom` holds other types, keep them, comma-separated). Without them the hooks do no harm:
+  creating a session bead fails and nothing is written.
+- `.claude/settings.json` calls `scripts/sessions/hook.sh` with `start` (SessionStart), `end`
+  (SessionEnd), `guard` (PreToolUse on `Edit|Write|MultiEdit|NotebookEdit|Bash`), `agent-start` and
+  `agent-stop` (SubagentStart/Stop), `cwd` (CwdChanged).
 
 Sessions must start in the main checkout: `.claude/` is gitignored, so a session started inside a
 worktree loads no project hooks.
 
-## Not verified (needs a live session after activation)
+## Not verified
 
 See the follow-up beads `discovered-from:df-0dql`: whether the hook process sees
 `CLAUDE_CODE_MESSAGING_SOCKET` (the PID comes from `$CLAUDE_PID`, documented for hooks); whether
