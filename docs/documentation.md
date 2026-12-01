@@ -186,6 +186,11 @@ code has no end, so:
 - **A general review happens only when Lucas asks for one**, with a named scope (which docs, which
   question). It is one round: its blocking findings are fixed and checked on the diff of that fix,
   and its minor findings become beads. No second general round is launched to confirm the first.
+- **A doc sentence the code made false is counted** (df-ubr35, until 2026-12-15). The box docs
+  still describe what the code does, and no check can tell whether such a sentence is still true.
+  Whoever finds one, in the review of a diff, from the gate's stale-doc warning or by chance, fixes
+  it and files a bead with the label `doc-velho` and the doc's name in the title. The count decides
+  whether the "What it does" sections are cut down to contract, why and traps.
 
 ## How to Write Docs
 
