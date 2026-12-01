@@ -810,3 +810,27 @@ def test_a_symbol_of_a_file_kind_with_no_symbols_fails(repo):
     assert _symbols(repo, {"docs/notes.txt": "x\n"}, "`docs/notes.txt::x`\n") == [
         "error: docs/engine.md:10: docs/notes.txt::x: the symbols of a .txt file are not read "
         "(cite a .py, .c4, .yaml, .yml, .toml, .ts, .tsx, .js, .jsx, .mjs or .cjs file by symbol, or this one by line)"]
+
+
+def test_an_attribute_or_item_assignment_defines_no_name(repo):
+    """Only the names an assignment binds count: not the base of `x.attr =` or `x[i] =`, nor the index."""
+    py = "import os\nos.environ['X'] = '1'\nCFG = {}\nCFG[key] = 2\nobj.attr = 3\n[a, *b], c = [1, 2], 3\n"
+    body = "".join(f"`pkg/cfg.py::{name}` " for name in ("CFG", "a", "b", "c", "os", "key", "obj")) + "\n"
+    assert _symbols(repo, {"pkg/cfg.py": py}, body) == [
+        f"error: docs/engine.md:10: pkg/cfg.py::{name}: pkg/cfg.py defines no {name}" for name in ("os", "key", "obj")]
+
+
+def test_the_items_of_a_toml_array_are_no_keys(repo):
+    toml = '[groups]\nruff = [\n  "ruff==0.1",\n  "x = y",\n]\n'
+    body = "`pyproject.toml::groups.ruff`, `pyproject.toml::ruff`, `pyproject.toml::x`\n"
+    assert _symbols(repo, {"pyproject.toml": toml}, body) == [
+        "error: docs/engine.md:10: pyproject.toml::x: pyproject.toml defines no x"]
+
+
+def test_a_script_symbol_must_open_a_line_at_column_zero(repo):
+    """A local of a function body is no symbol of the file, and `class extends X` names no class."""
+    ts = "export function tela() {\n  const local = 1;\n  function ajuda() {}\n}\nexport default class extends Base {}\n"
+    body = "`telas/b.ts::tela`, `telas/b.ts::local`, `telas/b.ts::ajuda`, `telas/b.ts::extends`\n"
+    assert _symbols(repo, {"telas/b.ts": ts}, body) == [
+        f"error: docs/engine.md:10: telas/b.ts::{name}: telas/b.ts defines no {name}"
+        for name in ("local", "ajuda", "extends")]

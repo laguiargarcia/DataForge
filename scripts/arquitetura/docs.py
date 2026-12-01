@@ -43,13 +43,14 @@ end under a code: folder, else by its end anywhere in the repo.
 
 It checks the symbol citations too, the preferred form (df-m6mm): `path::name`, whose path resolves
 the same way and becomes the last file cited, failing when the file does not define the name. A name
-is what the file's kind defines (SIMBOLOS): in a .py, a def, class or assignment of the module
-(also under a module-level if/try/with) and Class.name inside a class, nested (Class.Inner.method);
+is what the file's kind defines (SIMBOLOS): in a .py, a def, class or name an assignment binds, of
+the module (also under a module-level if/try/with/for/while) and Class.name inside a class, nested
+(Class.Inner.method);
 in a .c4, an element's id (nested under its parents and `extend`) or its name alone, and an arrow
 `source->target` as written; in a .yaml/.yml, a key alone or as its dotted path from the top; in a
-.toml, a table (and those above it) and a key alone or with its table; in a .ts/.tsx/.js/.jsx/.mjs/
-.cjs, a function, class, const, let, var, interface, type or enum that opens a line, and the names
-of an `export { a, b as c }`. A symbol of any other kind of file fails, as does a .py that does not
+.toml, a table by its full path (and those above it) and a key alone or with its table, never an
+array item; in a .ts/.tsx/.js/.jsx/.mjs/.cjs, a function, class, const, let, var, interface, type
+or enum at column 0, and the names of an `export { a, b as c }`. A symbol of any other kind of file fails, as does a .py that does not
 parse.
 
 `esbocar` gives every element without a `doc` link the doc of its Hoje/Alvo twin, when the twin
@@ -447,10 +448,29 @@ def _faixa_errada(alvo: _Linhas, raiz: Path, cache: dict) -> str | None:
 
 # Symbols: what each kind of file defines, as the names a path::name citation may give.
 
-def _nomes_alvo(node: ast.AST) -> list[str]:
+def _ligados(alvo: ast.expr) -> list[str]:
+    """The names one assignment target binds: a name, or the names inside a tuple, list or *rest;
+    `x.attr` and `x[i]` bind none (neither x nor i)."""
+    if isinstance(alvo, ast.Name):
+        return [alvo.id]
+    if isinstance(alvo, ast.Starred):
+        return _ligados(alvo.value)
+    if isinstance(alvo, (ast.Tuple, ast.List)):
+        return [nome for elt in alvo.elts for nome in _ligados(elt)]
+    return []
+
+
+def _nomes_alvo(node: ast.Assign | ast.AnnAssign | ast.AugAssign) -> list[str]:
     """The names an assignment binds (a, a, b of `a, b = ...`); not attributes nor subscripts."""
     alvos = node.targets if isinstance(node, ast.Assign) else [node.target]
-    return [n.id for alvo in alvos for n in ast.walk(alvo) if isinstance(n, ast.Name)]
+    return [nome for alvo in alvos for nome in _ligados(alvo)]
+
+
+def _blocos(node: ast.stmt) -> list[ast.stmt]:
+    """The statements of a compound statement's bodies (if, try, with, for, while); none of a match."""
+    corpos = [getattr(node, campo, []) for campo in ("body", "orelse", "finalbody")]
+    corpos += [h.body for h in getattr(node, "handlers", [])]
+    return [stmt for corpo in corpos for stmt in corpo]
 
 
 def _nomes_py_em(corpo: list[ast.stmt], prefixo: str, nomes: set[str]) -> None:
@@ -463,11 +483,8 @@ def _nomes_py_em(corpo: list[ast.stmt], prefixo: str, nomes: set[str]) -> None:
             nomes.update(prefixo + n for n in _nomes_alvo(node))
         elif isinstance(node, ast.TypeAlias):
             nomes.add(prefixo + node.name.id)
-        else:  # if / try / with / for at this level still define names of it; a def's body does not
-            blocos = [getattr(node, campo, []) for campo in ("body", "orelse", "finalbody")]
-            blocos += [h.body for h in getattr(node, "handlers", [])]
-            for bloco in blocos:
-                _nomes_py_em(bloco, prefixo, nomes)
+        else:  # if / try / with / for / while at this level still define names of it; a def's body does not
+            _nomes_py_em(_blocos(node), prefixo, nomes)
 
 
 def _nomes_py(text: str) -> set[str]:
@@ -514,32 +531,35 @@ _YAML_CHAVE = re.compile(r"(?P<recuo>\s*(?:-\s+)*)(?P<chave>[\w.-]+|\"[^\"]*\"|'
 _YAML_BLOCO = re.compile(r"[|>][-+\d]*\s*(?:#.*)?")
 
 
+def _empilhar(chave: re.Match, pilha: list[tuple[int, str]], nomes: set[str]) -> int | None:
+    """Put a key on the path of the keys above it; the column a block scalar opened by it runs deeper
+    than, or None."""
+    coluna = len(chave["recuo"])
+    while pilha and pilha[-1][0] >= coluna:
+        pilha.pop()
+    pilha.append((coluna, chave["chave"].strip("'\"")))
+    nomes.update((pilha[-1][1], ".".join(k for _, k in pilha)))
+    return coluna if chave["valor"] and _YAML_BLOCO.fullmatch(chave["valor"].strip()) else None
+
+
 def _nomes_yaml(text: str) -> set[str]:
     """Each key, alone and as its dotted path from the top (a list item's keys hang on the list's
-    key); the lines of a | or > block are text."""
+    key); the lines of a | or > block are text. A key of a flow mapping ({a: 1}) or an unquoted key
+    with a space is not read."""
     nomes: set[str] = set()
     pilha: list[tuple[int, str]] = []
     bloco = None  # the indentation a block scalar's text runs deeper than
     for line in text.splitlines():
-        recuo = len(line) - len(line.lstrip())
-        if bloco is not None and (not line.strip() or recuo > bloco):
+        if bloco is not None and (not line.strip() or len(line) - len(line.lstrip()) > bloco):
             continue
-        bloco = None
         chave = _YAML_CHAVE.match(line)
-        if not chave or line.lstrip().startswith("#"):
-            continue
-        coluna = len(chave["recuo"])
-        while pilha and pilha[-1][0] >= coluna:
-            pilha.pop()
-        pilha.append((coluna, chave["chave"].strip("'\"")))
-        nomes.update((pilha[-1][1], ".".join(k for _, k in pilha)))
-        if chave["valor"] and _YAML_BLOCO.fullmatch(chave["valor"].strip()):
-            bloco = coluna
+        bloco = _empilhar(chave, pilha, nomes) if chave and not line.lstrip().startswith("#") else None
     return nomes
 
 
 _TOML_TABELA = re.compile(r"\s*\[\[?\s*(?P<nome>[^\]]+?)\s*\]\]?\s*(?:#.*)?")
-_TOML_CHAVE = re.compile(r"\s*(?P<chave>[\w.\"' -]+?)\s*=")
+_TOML_PARTE = r"\s*(?:[\w-]+|\"[^\"]*\"|'[^']*')\s*"
+_TOML_CHAVE = re.compile(rf"(?P<chave>{_TOML_PARTE}(?:\.{_TOML_PARTE})*)=(?!=)")  # an array item is no key
 
 
 def _sem_aspas_toml(chave: str) -> str:
@@ -566,15 +586,16 @@ def _nomes_toml(text: str) -> set[str]:
     return nomes
 
 
-_JS_DEF = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?"
-                     r"(?:function\s*\*?|class|const|let|var|interface|type|enum)\s+(?P<nome>[A-Za-z_$][\w$]*)",
-                     re.MULTILINE)
-_JS_EXPORTA = re.compile(r"^\s*export\s+(?:type\s+)?\{(?P<nomes>[^}]*)\}", re.MULTILINE)
+_JS_DEF = re.compile(r"^(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?"
+                     r"(?:function\s*\*?|class|const\s+enum|const|let|var|interface|type|enum)\s+"
+                     r"(?!(?:extends|implements)\b)(?P<nome>[A-Za-z_$][\w$]*)", re.MULTILINE)
+_JS_EXPORTA = re.compile(r"^export\s+(?:type\s+)?\{(?P<nomes>[^}]*)\}", re.MULTILINE)
 
 
 def _nomes_js(text: str) -> set[str]:
-    """function, class, const/let/var, interface, type and enum that open a line, and the names of an
-    `export { a, b as c }` list (a, b and c)."""
+    """function, class, const/let/var, interface, type and enum at column 0 (after export, export
+    default, declare, abstract, async), and the names of an `export { a, b as c }` list (a, b and c)
+    there; text of a block comment or template string at column 0 is read too."""
     nomes = {m["nome"] for m in _JS_DEF.finditer(text)}
     for lista in _JS_EXPORTA.finditer(text):
         nomes.update(n for item in lista["nomes"].split(",") for n in item.replace(" as ", " ").split())

@@ -98,20 +98,29 @@ sign, so GitHub still renders it.
 Cite code by symbol: `path::name`. It stays right when lines move above the name, so prefer it to
 a line number. The name is what the file defines, by its kind:
 
-- `.py`: a `def`, `class` or assignment of the module (also under a module-level `if`, `try` or
-  `with`), and `Class.name` for a method or attribute of a class (`Class.Inner.method` nests).
-  An import or a local variable of a function is no definition; a method alone, without its
-  class, is not one either. A pytest node id (`path::test_name`) is this form.
+- `.py`: a `def`, `class` or assignment of the module, also under a module-level `if`, `try`,
+  `with`, `for` or `while`, and `Class.name` for a method or attribute of a class
+  (`Class.Inner.method` nests). An assignment defines only the names it binds (`a`, `b` of
+  `a, *b = ...`): `x.attr = ...` and `x[i] = ...` define neither `x` nor `i`. Not read: an import,
+  a local variable of a function, a method without its class, a name under a module-level
+  `match`/`case`, and the target of a `for` or of `with ... as`. A pytest node id
+  (`path::test_name`) is this form.
 - `.c4`: the id of an element (`casaHoje.dataforgeHoje.apiHoje`, nested under its parents and its
   `extend`) or its name alone (`apiHoje`), and an arrow as `source->target`, both ends as the
   `.c4` writes them, whatever its kind (`a -[leitura]-> b` is `a->b`).
 - `.yaml`, `.yml`: a key, alone or as its dotted path from the top (`retry.max_attempts`); the keys
-  of a list's items hang on the list's key (`tasks.name`). Text of a `|` or `>` block is no key.
-- `.toml`: a table (`tool.pytest`, also when only `[tool.pytest.ini_options]` is written), and a
-  key alone or with its table (`project.dependencies`). Text of a multi-line string is no key.
+  of a list's items hang on the list's key (`tasks.name`). Text of a `|` or `>` block is no key,
+  and the keys of a flow mapping (`{a: 1}`) and unquoted keys with a space are not read.
+- `.toml`: a table by its full path (`tool.pytest.ini_options`; the tables it sits in, like
+  `tool.pytest`, count too, but not a part alone, like `pytest`), and a key alone or with its
+  table (`project.dependencies`). The items of an array and the text of a multi-line string are no
+  keys, and the keys of an inline table (`{ k = 1 }`) are not read.
 - `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`: a `function`, `class`, `const`, `let`, `var`,
-  `interface`, `type` or `enum` that opens a line (after `export`, `default`, `async`), and the
-  names of an `export { a, b as c }` list.
+  `interface`, `type` or `enum` at column 0, after an optional `export` or `export default`,
+  `declare`, `abstract` and `async`, and the names of an `export { a, b as c }` list at column 0.
+  An indented declaration (a local of a function body) is not read, nor the second name of
+  `const a = 1, b = 2`, nor `Class.method`; `export default class extends X` names no class. Known
+  limit: text at column 0 inside a block comment or a template string reads as a declaration.
 
 Any other kind of file (`.md`, `.sh`, `.gitignore`) has no symbols: `path::name` on it fails, so
 cite it by line or name the file alone. The path resolves as a line citation's does (below), and
