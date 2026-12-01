@@ -50,6 +50,6 @@ cannot be rebuilt.
 | Link | Arrow | Contract |
 | --- | --- | --- |
 | DataForge launches the task | `arquitetura/componentes-pipeline.c4:198` | `docs/architecture-v2/engine-interface.md` |
-| loads [functions](casa.pipeline.functions.md) by exec (connections) | `:245` | none |
+| loads [functions](casa.pipeline.functions.md) by exec (connections) | `arquitetura/componentes-pipeline.c4:245` | none |
 | reads lake raw, `edicao.db`, `ninho.db`, statements | `:385-400` | none (read-only copies) |
 | writes the [zips](casa.backup.md) and deletes the oldest | `:405` | none |

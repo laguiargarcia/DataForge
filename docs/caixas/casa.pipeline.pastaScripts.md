@@ -12,6 +12,13 @@ status: pronto
 to the pipeline's components (see [Pipeline](casa.pipeline.md)); this box is the folder DataForge
 looks at.
 
+## What it does, and what not
+
+- Holds the task scripts: each `.py` belongs to a component of the pipeline.
+- Runs nothing by itself, and nothing writes here at run time.
+- DataForge's API reads it: it lists the scripts and checks that each task's script exists
+  (`dataforge/api/routers/jobs.py:205-222`, `:85-88`).
+
 ## Who it talks to
 
 No arrow leaves it; DataForge's API reads it:

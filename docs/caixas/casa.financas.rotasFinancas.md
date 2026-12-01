@@ -10,7 +10,7 @@ status: pronto
 # Rotas do backend Finanças
 
 `backend/main.py`, the FastAPI app of the [Backend GetFinance](casa.financas.md). `backend/__init__.py`
-is empty (it makes `backend.main` importable). Bare line numbers below are of `backend/main.py`.
+is empty (it makes `backend.main` importable).
 
 ## What it does, and what not
 
@@ -31,7 +31,7 @@ It does not classify and does not compute the balance check: those are the pipel
 - A refusal of `edicao` maps to 422/409/404 (`:48`, `:114-121`); DataForge down or erroring is 502 (`:249-257`).
 - Saving writes the official `edicao.db` directly, with no draft; Apply only queues the job, which
   waits if another job of the workspace runs (`:4-7`, `:262`).
-- Paths come from the workspace's `connections/connections.yaml` (`:84-92`), the same the scripts use.
+- Paths come from the workspace's `connections/connections.yaml` (`main.py:84-92`), the same the scripts use.
 - Upload: the raw body as the PDF (the client sends `application/pdf`; the route does not check the
   Content-Type, `:402-405`), max 20 MB, 413 past it (`:42`, `:277-289`); exactly one BANK account
   must match (`:386-388`); a duplicate is 409: the same bytes under any name, or the same period
