@@ -30,6 +30,16 @@ must exist), and when a file under docs/caixas/ is linked by no `doc` or `doc ex
 fails the same way when its address is not ../docs/<path>.md or its doc is missing or has an
 incomplete front matter, but its code: need not cover the box.
 
+`conferir` also checks the line citations of every doc under docs/ and workspaces/GetFinance/docs/
+(not docs/adr/, frozen, nor docs/INDEX.md, generated, nor the HISTORIA docs): each `path:N` and
+`path:N-M`, and each bare `:N` or `:N-M`, which belongs to the last file cited before it in the same
+doc (by a citation, or by a tracked file named alone in backticks; a name alone that could be
+several files makes the next bare :N fail). It fails, naming the doc, its line and the citation,
+when the path names no file, could be several files, a bare :N follows no file, the range is not
+one (line 0, or N-M with M < N), or the line is past the file's end. Only the files git tracks
+count (git ls-files under the repo root). A path resolves from the repo root, else from the nearest folder at or above a code: path of the doc (or the workspace root, in a
+GetFinance doc), else by its end under a code: folder, else by its end anywhere in the repo.
+
 `esbocar` gives every element without a `doc` link the doc of its Hoje/Alvo twin, when the twin
 links one (the same piece: same id without the Hoje/Alvo suffix of each segment), or else the
 sketch docs/caixas/<id>.md, where <id> is that id without suffixes (casaHoje.dataforgeHoje.motorHoje
@@ -78,6 +88,7 @@ import argparse
 import hashlib
 import json
 import re
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -97,6 +108,15 @@ _CHAVE = re.compile(r"[A-Za-z_][\w-]*")
 _PLANO = re.compile(r"[\w./-]+")
 _ASPAS = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 _LINK = re.compile(rf"\s*link\s+\S+\s+'{TITULO}'\s*")
+# The history docs: gitignored, only in the main checkout (indice_docs.py leaves them out of the INDEX too)
+HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/workbook-handoff.md")
+SEM_CITACOES = ("docs/adr", "docs/INDEX.md")  # frozen and generated: their citations are not checked
+GETFINANCE = "workspaces/GetFinance"
+_ARQUIVO = r"(?:[\w.-]+/)*[\w.-]*\.[A-Za-z]\w*"  # a path that ends in a file extension, or a dotfile
+_CITACAO = re.compile(  # in order: `file` named alone, file:N[-M], bare :N[-M]
+    rf"`(?P<nome>{_ARQUIVO})`"
+    rf"|(?<![\w./:-])(?P<arquivo>{_ARQUIVO}):(?P<de>\d+)(?:-(?P<ate>\d+))?(?![\w:])"
+    r"|(?<![\w./:-]):(?P<sde>\d+)(?:-(?P<sate>\d+))?(?![\w:.])")
 
 
 def _links_doc(element: dict, titulo: str = TITULO) -> list[str]:
@@ -279,6 +299,120 @@ def _problemas_doc(path: str, ids: list[str], por_id: dict, raiz: Path, cobrir: 
     return problems
 
 
+def _sob(path: str, prefixos: tuple[str, ...]) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in prefixos)
+
+
+def _docs_com_citacoes(raiz: Path) -> list[str]:
+    """docs/**/*.md and workspaces/GetFinance/docs/**/*.md, without the ADRs, the INDEX and the history."""
+    found = [f.relative_to(raiz).as_posix() for base in ("docs", f"{GETFINANCE}/docs")
+             if (raiz / base).is_dir() for f in (raiz / base).rglob("*.md")]
+    return sorted(p for p in found if not _sob(p, HISTORIA + SEM_CITACOES))
+
+
+def _arquivos(raiz: Path) -> set[str] | None:
+    """The files git tracks under `raiz`, as repo-relative POSIX paths, so an ignored or untracked file
+    on disk (a database under data/, a build) never resolves a citation; None when git cannot list them."""
+    try:
+        run = subprocess.run(["git", "-C", str(raiz), "ls-files", "-z"], capture_output=True, check=False)
+    except OSError:
+        return None
+    if run.returncode != 0:
+        return None
+    return {p for p in run.stdout.decode("utf-8").split("\0") if p}
+
+
+def _resolver(path: str, doc: str, code: list[str], arquivos: set[str]) -> list[str]:
+    """The files `path`, as a doc cites it, may be: one when it resolves, none or several otherwise.
+    In order: from the repo root; from the nearest folder at or above a code: path of the doc (and,
+    in a GetFinance doc, from the workspace root); under a code: folder, by its end; anywhere in the
+    repo, by its end. The first step that finds any file decides."""
+    if path in arquivos:
+        return [path]
+    bases = [c.strip("/") for c in code if _dentro_do_repo(c)]
+    perto: dict[int, set[str]] = defaultdict(set)
+    for base in bases + ([GETFINANCE] if doc.startswith(GETFINANCE + "/") else []):
+        parts = PurePosixPath(base).parts
+        for n in range(len(parts), 0, -1):
+            if (candidate := "/".join(parts[:n]) + "/" + path) in arquivos:
+                perto[n].add(candidate)
+                break
+    if perto:
+        return sorted(perto[max(perto)])
+    fim = "/" + path
+    if bases and (found := sorted(f for f in arquivos if f.endswith(fim) and _sob(f, tuple(bases)))):
+        return found
+    return sorted(f for f in arquivos if f.endswith(fim))
+
+
+# The last file cited, as _ler_citacao carries it: (as the doc writes it, its path or None when it
+# names no one file, whether it was a path:N citation, whose own error was reported already).
+_Ultimo = tuple[str, str | None, bool] | None
+
+
+def _ler_citacao(match: re.Match, ultimo: _Ultimo, resolver) -> tuple[_Ultimo, str | tuple | None]:
+    """The last file cited after `match`, and what to check: None, a problem, or (how to name the
+    citation, its file, first line, last line). A file named alone counts when it is a file of the
+    repo, and breaks the chain when it could be several; a name that is no file (`edicao.db`,
+    `powershell.exe`) is not a citation and leaves the last file as it was."""
+    texto = match[0]
+    if match["nome"]:
+        found = resolver(match["nome"])
+        return ((match["nome"], found[0] if len(found) == 1 else None, False) if found else ultimo), None
+    if match["arquivo"]:
+        found = resolver(match["arquivo"])
+        ultimo = (match["arquivo"], found[0] if len(found) == 1 else None, True)
+        if len(found) != 1:
+            return ultimo, (f"{texto} could be {', '.join(found)}: write more of its path" if found
+                            else f"{texto} cites no file of the repo")
+        return ultimo, (texto, found[0], int(match["de"]), int(match["ate"] or match["de"]))
+    if ultimo is None:
+        return ultimo, f"{texto} follows no cited file"
+    nome, arquivo, citado = ultimo
+    if arquivo is None:
+        return ultimo, None if citado else f"{texto} follows `{nome}`, which names no one file of the repo"
+    return ultimo, (f"{texto} (of {nome}, cited before it)", arquivo, int(match["sde"]), int(match["sate"] or match["sde"]))
+
+
+def _faixa_errada(alvo: tuple[str, str, int, int], raiz: Path, linhas: dict[str, int]) -> str | None:
+    """The problem of a citation (_ler_citacao's check) whose range is none or ends past its file."""
+    quem, arquivo, de, ate = alvo
+    if arquivo not in linhas:
+        linhas[arquivo] = len((raiz / arquivo).read_text(encoding="utf-8", errors="replace").splitlines())
+    if de < 1 or ate < de:
+        return f"{quem} is not a line range"
+    if ate > linhas[arquivo]:
+        return f"{quem} is past the end of {arquivo} ({linhas[arquivo]} lines)"
+    return None
+
+
+def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], linhas: dict[str, int]) -> list[str]:
+    try:
+        code = ler_front_matter(raiz / doc).get("code")
+    except ValueError:
+        code = None
+    code = code if isinstance(code, list) else []
+    problems, ultimo = [], None
+    for number, line in enumerate((raiz / doc).read_text(encoding="utf-8").splitlines(), start=1):
+        for match in _CITACAO.finditer(line):
+            ultimo, alvo = _ler_citacao(match, ultimo, lambda p: _resolver(p, doc, code, arquivos))
+            if isinstance(alvo, tuple):
+                alvo = _faixa_errada(alvo, raiz, linhas)
+            if alvo:
+                problems.append(f"error: {doc}:{number}: {alvo}")
+    return problems
+
+
+def conferir_citacoes(raiz: Path = REPO) -> list[str]:
+    """The line citations of the docs that point at no file or past its end, one `error:` line each."""
+    citantes = _docs_com_citacoes(raiz)
+    arquivos, linhas = _arquivos(raiz), {}
+    if arquivos is None:
+        return [f"error: git ls-files failed in {raiz}: the line citations of the docs need the files git tracks"] \
+            if citantes else []
+    return [p for doc in citantes for p in _citacoes_de(doc, raiz, arquivos, linhas)]
+
+
 def conferir(m: dict, raiz: Path = REPO) -> list[str]:
     """The problems of the docs of `m` (module docstring), one `error:` line each; empty when fine."""
     por_id = {e["id"]: e for e in m["elements"]}
@@ -305,7 +439,7 @@ def conferir(m: dict, raiz: Path = REPO) -> list[str]:
     if caixas.is_dir():
         problems += [f"error: {f.relative_to(raiz).as_posix()} is linked by no element of the model: remove it"
                      for f in sorted(caixas.rglob("*.md")) if f.relative_to(raiz).as_posix() not in {*linked.values(), *extras}]
-    return problems
+    return problems + conferir_citacoes(raiz)
 
 
 def _agrupar_extras(m: dict) -> dict[str, list[str]]:
@@ -475,7 +609,8 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print("\n".join(problems))
         return 1
-    print(f"every element of {modelo.SAIDA.relative_to(REPO)} links a doc with front matter")
+    print(f"every element of {modelo.SAIDA.relative_to(REPO)} links a doc with front matter, "
+          "and every line citation of the docs points into its file")
     return 0
 
 

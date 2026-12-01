@@ -42,7 +42,7 @@ the missing-script warning is `tests/test_jobs_crud.py:163`; the GUI side is
 
 ## Known traps
 
-- A missing script only warns on save; the job fails at run time (`jobs.py:85-88`).
+- A missing script only warns on save; the job fails at run time (`dataforge/api/routers/jobs.py:85-88`).
 
 ## Target
 

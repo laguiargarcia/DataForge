@@ -33,6 +33,7 @@ def repo(tmp_path):
     (tmp_path / "pkg" / "engine.py").write_text("", encoding="utf-8")
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "engine.md").write_text(FM, encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)  # citations resolve to tracked files
     return tmp_path
 
 
@@ -490,3 +491,160 @@ def test_esbocar_does_not_count_a_doc_extra_as_the_doc(repo):
     fonte.mkdir()
     (fonte / "m.c4").write_text("    xHoje = componente 'X' {\n    }\n", encoding="utf-8")
     assert docs.esbocar(m, repo, fonte)[0] == "casaHoje.xHoje: linked docs/caixas/casa.x.md in m.c4"
+
+
+# Line citations (df-chz0m): every `path:N`, `path:N-M` and bare `:N` of the docs points into a file.
+
+def _citing(repo, body, doc="docs/engine.md"):
+    """The repo fixture with `body` appended to `doc` and pkg/engine.py made 5 lines long."""
+    (repo / "pkg" / "engine.py").write_text("a\nb\nc\nd\ne\n", encoding="utf-8")
+    (repo / "pkg" / "dag.py").write_text("a\nb\nc\nd\ne\nf\ng\nh\ni\nj\n", encoding="utf-8")
+    file = repo / doc
+    file.parent.mkdir(parents=True, exist_ok=True)
+    old = file.read_text(encoding="utf-8") if file.exists() else ""
+    file.write_text(old + body, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    return docs.conferir(_ok_model(), repo)
+
+
+def test_citations_inside_their_files_pass(repo):
+    assert _citing(repo, "Runs (`pkg/engine.py:2-5`, `:1`); the DAG (`pkg/dag.py:10`, `:7-8`).\n") == []
+
+
+def test_a_citation_past_the_end_of_its_file_fails_naming_doc_line_and_citation(repo):
+    problems = _citing(repo, "\nRuns (`pkg/engine.py:6`).\n")
+    assert problems == ["error: docs/engine.md:11: pkg/engine.py:6 is past the end of pkg/engine.py (5 lines)"]
+
+
+def test_a_range_ending_past_the_end_fails(repo):
+    assert _citing(repo, "`pkg/engine.py:4-9`\n") == [
+        "error: docs/engine.md:10: pkg/engine.py:4-9 is past the end of pkg/engine.py (5 lines)"]
+
+
+def test_a_bare_line_belongs_to_the_last_file_cited_before_it(repo):
+    """`:8` is inside pkg/dag.py but past the end of pkg/engine.py, the file cited last."""
+    problems = _citing(repo, "The DAG (`pkg/dag.py:2`), the run (`pkg/engine.py:1`, `:8`).\n")
+    assert problems == ["error: docs/engine.md:10: :8 (of pkg/engine.py, cited before it) "
+                        "is past the end of pkg/engine.py (5 lines)"]
+
+
+def test_a_file_named_in_backticks_without_a_line_is_the_last_file_cited(repo):
+    assert _citing(repo, "`pkg/dag.py:2`; then `pkg/engine.py`, `:4`.\n") == []
+    assert _citing(repo, "`pkg/dag.py:2`; then `pkg/engine.py`, `:9`.\n") == [
+        "error: docs/engine.md:11: :9 (of pkg/engine.py, cited before it) is past the end of pkg/engine.py (5 lines)"]
+
+
+def test_a_citation_of_a_missing_file_fails(repo):
+    assert _citing(repo, "`pkg/gone.py:3`\n") == ["error: docs/engine.md:10: pkg/gone.py:3 cites no file of the repo"]
+
+
+def test_a_bare_line_with_no_file_before_it_fails(repo):
+    assert _citing(repo, "See `:3`.\n") == ["error: docs/engine.md:10: :3 follows no cited file"]
+
+
+def test_a_line_zero_or_a_backward_range_fails(repo):
+    assert _citing(repo, "`pkg/engine.py:0`, `pkg/engine.py:4-2`\n") == [
+        "error: docs/engine.md:10: pkg/engine.py:0 is not a line range",
+        "error: docs/engine.md:10: pkg/engine.py:4-2 is not a line range"]
+
+
+def test_a_short_path_resolves_near_the_doc_code(repo):
+    """engine.py is pkg/engine.py: the folder of a code: path of the doc holds it."""
+    assert _citing(repo, "`engine.py:5`\n") == []
+    assert _citing(repo, "`engine.py:6`\n") == [
+        "error: docs/engine.md:11: engine.py:6 is past the end of pkg/engine.py (5 lines)"]
+
+
+def test_a_short_path_two_files_could_be_fails(repo):
+    """Neither is near the doc's code: (pkg/), so the path names no one file."""
+    for folder in ("other", "more"):
+        (repo / folder).mkdir()
+        (repo / folder / "x.py").write_text("x\n", encoding="utf-8")
+    assert _citing(repo, "`x.py:1`\n") == [
+        "error: docs/engine.md:10: x.py:1 could be more/x.py, other/x.py: write more of its path"]
+
+
+def test_citations_are_checked_in_every_doc_but_the_adrs_index_and_history(repo):
+    body = "`pkg/engine.py:99`\n"
+    for doc in ("docs/adr/0001-x.md", "docs/INDEX.md", "docs/phases/p.md", "docs/superpowers/plans/x.md"):
+        assert _citing(repo, body, doc) == [], doc
+    assert _citing(repo, body, "docs/sub/notes.md") == [
+        "error: docs/sub/notes.md:1: pkg/engine.py:99 is past the end of pkg/engine.py (5 lines)"]
+
+
+def test_getfinance_docs_resolve_from_the_workspace(repo):
+    ws = repo / "workspaces" / "GetFinance"
+    (ws / "jobs").mkdir(parents=True)
+    (ws / "jobs" / "job.yaml").write_text("a\nb\n", encoding="utf-8")
+    assert _citing(repo, "`jobs/job.yaml:2`\n", "workspaces/GetFinance/docs/a.md") == []
+    assert _citing(repo, "`jobs/job.yaml:3`\n", "workspaces/GetFinance/docs/a.md") == [
+        "error: workspaces/GetFinance/docs/a.md:2: jobs/job.yaml:3 is past the end of "
+        "workspaces/GetFinance/jobs/job.yaml (2 lines)"]
+
+
+def test_a_url_port_or_a_time_is_no_citation(repo):
+    assert _citing(repo, "Open http://127.0.0.1:8000/x at 05:30 (`vol:2`, `a:b`).\n") == []
+
+
+def test_a_name_that_is_no_file_leaves_the_last_file_cited(repo):
+    """`edicao.db` and `os.replace` name no file of the repo: `:9` still belongs to pkg/dag.py."""
+    assert _citing(repo, "`pkg/dag.py:2` writes `edicao.db` with `os.replace` (`:9`).\n") == []
+
+
+def test_a_bare_line_after_a_name_two_files_could_be_fails(repo):
+    for folder in ("other", "more"):
+        (repo / folder).mkdir()
+        (repo / folder / "x.py").write_text("x\n", encoding="utf-8")
+    assert _citing(repo, "`pkg/dag.py:2`, then `x.py` (`:1`).\n") == [
+        "error: docs/engine.md:10: :1 follows `x.py`, which names no one file of the repo"]
+
+
+def test_a_tracked_file_in_a_hidden_folder_resolves(repo):
+    (repo / ".github").mkdir()
+    (repo / ".github" / "ci.yml").write_text("a\n", encoding="utf-8")
+    assert _citing(repo, "`.github/ci.yml:1`\n") == []
+
+
+def test_a_file_git_does_not_track_changes_nothing(repo):
+    """An ignored copy and an untracked one of a cited name: dag.py still resolves to pkg/dag.py alone,
+    and a citation of only an untracked file still cites no file."""
+    body = "`pkg/engine.py:1`, `dag.py:10`, `loose.py:1`, `pkg/dag.py:2` names `copy.db` (`:4`)\n"
+    before = _citing(repo, body)
+    assert before == ["error: docs/engine.md:10: loose.py:1 cites no file of the repo"]
+    (repo / ".gitignore").write_text("data/\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", ".gitignore"], check=True)
+    for folder in ("data", "other"):
+        (repo / folder).mkdir()
+        (repo / folder / "dag.py").write_text("x\n", encoding="utf-8")
+        (repo / folder / "copy.db").write_bytes(b"\0")
+    (repo / "loose.py").write_text("x\n", encoding="utf-8")
+    assert docs.conferir(_ok_model(), repo) == before
+
+
+def test_a_dotfile_citation_is_checked(repo):
+    (repo / ".gitignore").write_text("a\nb\n", encoding="utf-8")
+    assert _citing(repo, "`.gitignore:2`, `.gitignore:3`\n") == [
+        "error: docs/engine.md:10: .gitignore:3 is past the end of .gitignore (2 lines)"]
+
+
+def test_a_short_path_resolves_by_its_end_under_a_code_folder(repo):
+    """code: names the folder lib/; lib/deep/x.py ends in x.py, and a copy outside lib/ does not count."""
+    (repo / "lib" / "deep").mkdir(parents=True)
+    (repo / "lib" / "deep" / "x.py").write_text("a\nb\n", encoding="utf-8")
+    (repo / "elsewhere").mkdir()
+    (repo / "elsewhere" / "x.py").write_text("a\n", encoding="utf-8")
+    doc = "---\ntopic: T\nread_when: R\ncode:\n  - lib\nstatus: pronto\n---\n"
+    assert _citing(repo, doc + "`x.py:2`\n", "docs/sub/lib.md") == []
+    assert _citing(repo, "`x.py:3`\n", "docs/sub/lib.md") == [
+        "error: docs/sub/lib.md:9: x.py:3 is past the end of lib/deep/x.py (2 lines)"]
+
+
+def test_a_short_path_takes_the_nearest_folder_above_the_code(repo):
+    """code: pkg/sub/mod.py; pkg/sub/x.py is nearer than pkg/x.py, which is nearer than the end match."""
+    (repo / "pkg" / "sub").mkdir()
+    (repo / "pkg" / "sub" / "mod.py").write_text("", encoding="utf-8")
+    (repo / "pkg" / "sub" / "x.py").write_text("a\n", encoding="utf-8")
+    (repo / "pkg" / "x.py").write_text("a\nb\nc\n", encoding="utf-8")
+    doc = "---\ntopic: T\nread_when: R\ncode:\n  - pkg/sub/mod.py\nstatus: pronto\n---\n"
+    assert _citing(repo, doc + "`x.py:3`\n", "docs/sub/near.md") == [
+        "error: docs/sub/near.md:8: x.py:3 is past the end of pkg/sub/x.py (1 lines)"]
