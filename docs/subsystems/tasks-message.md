@@ -94,18 +94,18 @@ Excludes the message task itself from `task_results`.
 
 `{status}` is "failed" if any *non-skipped* sibling task in this run
 ended `failed`, else "success". This is the **message task's local
-view** at dispatch time — it does **not** mirror the engine's leaf-only
-finalization for `JobRunORM.status`.
+view** at dispatch time — it does **not** mirror the engine's
+`run_status` for `JobRunORM.status` (`docs/subsystems/engine.md`, "Outcome rule").
 
 Worked example: in a 2-task DAG `landing → notify_on_failure`, when
 `landing` fails and `notify_on_failure` (the message leaf) succeeds, the
 template renders `{status}: failed` (because landing failed). The
-engine then finalizes the run as `success` (because the only leaf
-succeeded). This is intentional: the *alert* says "the pipeline
+engine then finalizes the run as `success`, because `notify_on_failure`
+(`when: failed`) ran and took the failure over (`engine.py:66-84`, df-h864). This is intentional: the *alert* says "the pipeline
 failed", the *run record* says "the alerting did its job".
 
 To force the run failed, place an `error`-type task downstream of the
-message — see `docs/subsystems/engine.md` for the leaf-only rule and
+message — see `docs/subsystems/engine.md` for the outcome rule and
 `forces_run_failure`.
 
 ### Templates are trusted (B-F5)
@@ -121,12 +121,13 @@ If **any** channel raises, the task fails (rc=1) — even if the others
 succeeded. Aggregated channel errors are written to the task's
 `ExecucaoORM.output`.
 
-## Interaction with leaf-only outcome (D10)
+## Interaction with the run outcome (df-h864)
 
-A leaf message task that **fails on a channel error** counts as a
-failed leaf and flips the run to `failed`. A non-leaf message task that
-fails does **not** flip the run by itself — but the leaf-only rule
-still applies to anything downstream of it.
+A message task that **fails on a channel error** is a failed task like
+any other: it fails the run unless a dependent whose edge accepts
+`failed` (`when: failed` or `completed`) ran and took it over
+(`docs/subsystems/engine.md`, "Outcome rule"; the old leaf-only rule, D10,
+no longer applies).
 
 ## See also
 

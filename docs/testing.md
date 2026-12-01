@@ -16,7 +16,10 @@ status: pronto
 - No log files: a task's output is the `execucoes.output` column (`dataforge execucoes logs <id>`). The old line here named `execucao_{id}_{job}_{task}.log` files, which nothing writes (df-ahua.16.2).
 - Real API on a socket: `tests/live_api.py` `serve_api()` runs `dataforge.api:app` under uvicorn in a thread on a free port (set `DATAFORGE_HOME` first) and stops it in a `finally`. Use it to follow an SSE stream (httpx's ASGITransport and Starlette's TestClient only return a response once it is finished) and for GUI tests, whose QNetworkAccessManager needs a socket. Its `add_gated_job`/`release_gated_job` give a one-task job the test ends when it wants, so a run is seen in progress. While the server runs, pump Qt with `processEvents()` plus a short `time.sleep`, not `QTest.qWait`: qWait keeps the GIL while it waits, so the server only answers between waits (2 s per request instead of milliseconds).
 - GUI against the real API (df-ahua.16.4): `tests/test_gui_live_api.py`, one test per panel family, driven by the panels' own signals. Each one checks the contract of `tests/gui_contract.py`: `FieldReads.install` wraps the GUI modules' `json.loads` results and records every key the GUI looks up and whether the server sent it; `unsatisfied()` must be empty (lookups on one line are alternatives: one found satisfies the line). This is what catches a server/GUI drift such as df-ahua.16.1 (the run detail read a task `output` the stream never sent; the hand-written payloads of the other tests had it). A GUI test that feeds a handler a payload by hand tests rendering only; a new field the GUI reads needs a live test that reads it.
-- There is no coverage gate (an earlier 80% claim was wrong). Coverage is measured per module with the test loop.
+- No local coverage gate: coverage is measured per module with the test loop, and `diff-cover`
+  lists changed lines no test runs (not in CI). The PR gate is Sonar's: its quality gate ("Sonar
+  way") fails a PR with less than 80% coverage on new code, and the `sonar` check is required
+  (`docs/quality-gate.md`).
 - Every CI job installs with `uv sync --frozen` from `uv.lock` (setup-uv, cached). The `tests` job measures branch coverage through `sys.monitoring` (`COVERAGE_CORE=sysmon`, Python 3.14+): on 3.12's C tracer coverage cost ~44% of the job (df-n8ac). The main ruleset requires the CI checks but not a PR up to date with main (df-0ha4: with that rule, each merge sent every other open PR back for a rebase and a full CI round). Two PRs that are each green can therefore break only together: the CI run of the push to main is what shows it, so read it after a merge. Auto-merge is on (`gh pr merge --auto --merge`).
 - CI (`.github/workflows/ci.yml`) splits the engine suite (`tests/*.py` without `integration`) across shards: `tests-shard (k/2)` on Linux and `tests-windows-shard (k/3)` on Windows, each split by test duration (`pytest-split`) and run across the runner's cores (`pytest-xdist -n auto`); job `tests-gui` runs the GUI tests in their own process (df-t5cg). The required checks `tests` and `tests-windows` are gate jobs: they pass only when every part passed. Job `coverage` merges the parts' coverage into the `coverage.xml` the `sonar` job reads (sonar needs only it, not `orders`: df-n8ac.37; `tests` gates it), and `coverage` and `tests-windows` merge the shards' durations (`scripts/ci_durations.py`) into the actions cache the next run splits by (df-n8ac.13). Every shard of a run shuffles with the same seed, the run id, because the split depends on order; a rerun keeps it. More tests: raise the shard count in `ci.yml`. Locally the same: `pytest -n auto` (and `--splits N --group k` to reproduce one shard). Every test gets its own `DATAFORGE_HOME` (autouse `isolated_dataforge_home` in `tests/conftest.py`), so nothing reaches the real global database or another worker's; a module that needs one home for all its tests overrides that fixture by name. The GetFinance pipeline tests are not here: they live in the workspace, `workspaces/GetFinance/tests/` (fake values), and run in their own process with the workspace's `pytest.ini` (`pytest workspaces/GetFinance -m 'not integration'`; CI job `tests-getfinance`, whose coverage of `workspaces/GetFinance/scripts/` joins the same `coverage.xml`, and job `tests-getfinance-windows`, the same tests on Windows without coverage, gated by `tests-windows`: df-yivq). Their `integration` tests read the real data, read-only, through `GETFINANCE_DATA` and skip without it (df-bsb2.2.2). Until df-bsb2.2.7 (2026-11-20), the private GetFinance-Workspace repo kept its own copy of these tests and its own CI; that repo is now archived.
 - CI job `tests-windows` (`windows-latest`, Python 3.14 like every job and prod) runs the same engine suite (`tests/*.py` without `integration`, no GUI, no coverage) on native Windows, because production runs there (df-ahua.24); it also gates `tests-getfinance-windows`, the GetFinance tests on Windows (df-yivq). It is a separate job, not a matrix of `tests`, so the required check `tests` keeps its name. It sets `PYTHONIOENCODING=utf-8` for stdio only and deliberately not `PYTHONUTF8`: `open()` without `encoding=` keeps the cp1252 default production has, so a missing `encoding="utf-8"` fails there instead of hiding.
@@ -46,14 +49,17 @@ whether something passed.
   each push to main: CI, below. The world without a commit: Renovate PRs. Real data: the
   pipeline's own data checks on every run (`workspaces/GetFinance/docs/architecture.md`, "Data
   checks": impossible data fails the task before the write, suspicious data is listed and alerts).
+  Data mutation tests those checks: `workspaces/GetFinance/tests/data_mutator.py` corrupts a valid
+  dataset in named ways and `test_data_mutation.py` / `test_data_mutation_e2e.py` record which rule
+  fires (same doc, the data mutation paragraph; df-ahua.4).
 - **Two tiers.** Deterministic tests use generated data or a synthetic dataset owned by the tests,
   in `tmp_path`, and give the same result every run: no network, credentials or real values (in
   fixtures, recordings, beads or reports). Real-data tests are marked `integration`, read the real
   data read-only and check invariants.
 - **A test lives with the code it tests:** engine tests in `tests/`, GetFinance tests in
   `workspaces/GetFinance/tests/`.
-- **No global coverage target.** What counts is changed code with no uncovered branch
-  (`diff-cover`, Sonar's new-code coverage) and mutants killed. Test selection was dropped for
+- **No global coverage target.** The enforced one is Sonar's 80% on new code; the aim locally is
+  changed code with no uncovered branch (`diff-cover`) and mutants killed. Test selection was dropped for
   pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
 - **Every bug is generalized** into the most general protection that fits (the bead rule in
   `CLAUDE.md`); generated data for one-table transforms (Hypothesis, `polars.testing.parametric`),
@@ -105,14 +111,14 @@ Targets today: the job-run state of `dataforge run` (`tests/test_crash_sweep_job
 `raw2cleansed.py` killed before and after each Delta commit (`polars.DataFrame.write_delta`,
 `deltalake.table.TableMerger.execute`: 4 points, 8 crashes), then the next run must leave
 `cleansed.transactions` as the uncrashed run did; and a rename in `edicao.db` killed before and after each
-statement (7 points, 14 crashes) must leave the whole edit with the version bumped, or nothing. About 5 s. The landing
-task's raw partition has its own sweep, with its own helper (`workspaces/GetFinance/tests/_landing_crash.py`,
-`test_landing2raw_fake_pluggy.py:898-941`, df-ahua.10): a crash at any point leaves older partitions
-untouched, each partition whole, and a rerun ends as a run that never crashed.
-That test loads `tests/crash_sweep.py` by path (the two `tests` packages cannot share a process) and its
+statement (7 points, 14 crashes) must leave the whole edit with the version bumped, or nothing. About 5 s.
+`test_crash_sweep_getfinance.py` loads `tests/crash_sweep.py` by path (the two `tests` packages cannot share a process) and its
 child imports the scenarios as `workspaces.GetFinance.tests.getfinance_crash_scenarios`. A SQLite
 write point is a method of a Python subclass of `sqlite3.Connection` (`factory=`): the C type's own
-methods cannot be patched.
+methods cannot be patched. The landing task's raw partition has its own sweep, with its own
+helper (`workspaces/GetFinance/tests/_landing_crash.py`, `test_landing2raw_fake_pluggy.py:863-955`,
+df-ahua.10): a crash at any point leaves older partitions untouched, each partition whole, and a
+rerun ends as a run that never crashed.
 
 To add a target:
 

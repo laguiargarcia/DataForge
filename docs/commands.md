@@ -87,8 +87,8 @@ commit over prod's (df-bsb2.2.6.2):
 - prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`, `report/`,
   `triggers/`, `deploy/.ledger/`, `.venv/`, caches, `config/investments.yaml`
   (`scripts/prod/mirror_workspace.py:26-27`);
-- while the prod workspace still has a `.git` (the old checkout of the private repo) it mirrors
-  nothing and says so; the switch is df-bsb2.2.6.3;
+- if the prod workspace has a `.git` (an old checkout of the private repo) it mirrors nothing and
+  says so; prod switched to the mirror in df-bsb2.2.6.3 (closed);
 - a failed mirror puts the workspace back and the deploy rolls the engine back too.
 
 After a deploy that went through, it builds the C4 drawings of the same commit

@@ -43,7 +43,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one scri
   (`jobs/finance_daily/job.yaml:17-29`, df-muzy).
 - Tests with a fake Pluggy, no network: `tests/test_landing2raw.py`,
   `tests/test_landing2raw_fake_pluggy.py`, `tests/test_pluggy_client.py`; crash sweep of the raw
-  partition in `tests/test_landing2raw_fake_pluggy.py:898-941`, with the helper `tests/_landing_crash.py`
+  partition in `tests/test_landing2raw_fake_pluggy.py:863-955`, with the helper `tests/_landing_crash.py`
   (df-ahua.10).
 
 ## Known traps

@@ -48,6 +48,8 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 
 ## Known traps
 
+- `jobs list` prints the job-level `retry` (`dataforge/cli.py:1100-1111`), which the engine ignores:
+  only a task's `retry` counts (df-a16k).
 - An unguarded exception in a command still gives `exit_code == 1` in `CliRunner`, with no trace
   (`bd memories typer-click`).
 - df-q8j9 (open): the Windows task's time limit. The logon mode is settled: a task is registered S4U, so it runs whether or not the user is logged on, except
