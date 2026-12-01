@@ -4,6 +4,9 @@ and follow that run (docs/architecture-v2/engine-interface.md).
 ninho talks to DataForge only through its command line: `run --detach` answers a run id, and
 `run-state --wait` follows the run with one process. Starting the command costs about a second on
 Windows, so a caller asks to wait instead of asking again and again (df-8x0m.23.17).
+
+An apply never waits in the queue: it asks with `--if-busy refuse`, so a second request while the
+workspace is busy starts nothing (df-8x0m.23.57).
 """
 import json
 import os
@@ -14,6 +17,7 @@ from pathlib import Path
 
 JOB = "reclassificar"
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
+_SAIDA_OCUPADO = 3             # `run --if-busy refuse`: another run holds the workspace
 _SAIDA_AINDA_RODANDO = 4        # `run-state --wait --timeout`: the time ran out before the run ended
 _SEGUNDOS_DO_COMANDO = 120      # the command itself answering, beyond any wait asked of it
 
@@ -24,6 +28,15 @@ class SemMotor(Exception):
 
 class Desconhecida(Exception):
     """The engine knows no run with that id."""
+
+
+class Ocupado(Exception):
+    """A run that is not an apply holds the workspace; ``job`` is its name, None when the engine
+    could not say which run it is."""
+
+    def __init__(self, job: str | None):
+        super().__init__(job)
+        self.job = job
 
 
 def _comando() -> list[str]:
@@ -53,8 +66,15 @@ def _chamar(workspace: Path, argumentos: list[str], espera: float = 0) -> tuple[
 
 
 def pedir(workspace: Path) -> dict:
-    """Ask for the apply job; the engine's answer, with the run id to follow."""
-    saida, resposta = _chamar(workspace, ["run", "--detach", "--", workspace.name, JOB])
+    """Ask for the apply job; the engine's answer, with the run id to follow. When an apply already
+    holds the workspace the answer is that run, and nothing new starts; another job holding it is
+    ``Ocupado``."""
+    saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", workspace.name, JOB])
+    if saida == _SAIDA_OCUPADO and resposta.get("state") == "refused":
+        dono = resposta.get("held_by") or {}
+        if dono.get("job") == JOB and dono.get("run_id"):
+            return {"run_id": dono["run_id"], "job": JOB, "state": "running"}
+        raise Ocupado(dono.get("job"))
     if saida == _SAIDA_PEDIDO_INVALIDO or "run_id" not in resposta:
         raise SemMotor(str(resposta.get("error", resposta)))
     if resposta.get("started_at") and resposta.get("state") == "failed" and resposta.get("failed_task") is None:

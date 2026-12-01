@@ -33,6 +33,10 @@ status: pronto
 - One apply never becomes two: `iniciar` and `retomar` return `null` while one is running
   (`src/financas/aplicar.ts::Aplicador`), and a follow error retries the same id (its `aoFalhar`,
   called by `seguir`).
+- A request whose answer was lost does not become two either: "Tentar de novo" asks again and the
+  server answers the run already going, which the screen follows; while another job holds the
+  workspace the server's 409 text shows with "Tentar de novo"
+  ([Finanças no ninho](casa.ninho.financasNinho.md), df-8x0m.23.57).
 - The run id is kept in `localStorage` (`ninho.aplicar.run_id`) until the end, so a reloaded page
   resumes it (`src/financas/Financas.tsx::Financas`, `src/financas/aplicar.ts::guardaLocal`).
 - A 401 stops following (no retry without a session); a 404 or 422 forgets the id

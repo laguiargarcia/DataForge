@@ -1,12 +1,14 @@
 """ "Apply" through the server (df-8x0m.23.13.4): the route asks the engine for the reclassificar job
 by its command line, the follow-up route answers the run's state, and the corrected category comes
 out in the published table the transactions route reads. No DataForge server is up."""
+import sqlite3
+from contextlib import closing
 import uuid
 
 import polars as pl
 import pytest
 
-from ninho.financas import leitura
+from ninho.financas import aplicar, leitura
 from tests.ninho.conftest import AUTH
 
 ROTA = "/api/financas/aplicar"
@@ -103,6 +105,58 @@ def test_espera_que_acaba_antes_do_job_responde_o_estado_em_andamento(cliente, w
     assert cedo.json()["finished_at"] is None
     fim = cliente.get(f"{ROTA}/{run_id}", params={"esperar": 60}, auth=AUTH)
     assert fim.json()["state"] == "success"
+
+
+def _execucoes(workspace) -> list[tuple[str, str]]:
+    """(job, status) of every row of the engine's run history, in the order they were recorded."""
+    with closing(sqlite3.connect(workspace.parents[1] / "dataforge.db")) as banco:
+        return banco.execute("select job, status from job_runs order by rowid").fetchall()
+
+
+def test_um_segundo_aplicar_com_o_primeiro_rodando_devolve_a_mesma_execucao_e_nao_inicia_outra(cliente, workspace):
+    """The answer to the first POST was lost, or two tabs asked: against the real engine."""
+    _trocar_job(workspace, "import time\ntime.sleep(4)\n")
+    antes = _execucoes(workspace)
+    primeiro = cliente.post(ROTA, auth=AUTH)
+    segundo = cliente.post(ROTA, auth=AUTH)
+    assert (primeiro.status_code, segundo.status_code) == (202, 202), segundo.text
+    assert segundo.json() == {"run_id": primeiro.json()["run_id"], "job": "reclassificar", "state": "running"}
+    fim = cliente.get(f"{ROTA}/{segundo.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
+    assert fim.json()["state"] == "success"
+    # One run ran; the second request is in the history as refused, never as a run.
+    assert _execucoes(workspace)[len(antes):] == [("reclassificar", "success"), ("reclassificar", "refused")]
+
+
+def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(cliente, workspace):
+    (workspace / "scripts" / "t_outro.py").write_text("import time\ntime.sleep(4)\n", encoding="utf-8")
+    (workspace / "jobs" / "outro").mkdir()
+    (workspace / "jobs" / "outro" / "job.yaml").write_text(
+        "name: outro\ntasks:\n  - name: t\n    script: t_outro.py\n", encoding="utf-8")
+    saida, outro = aplicar._chamar(workspace, ["run", "--detach", "--", workspace.name, "outro"])
+    assert (saida, outro["state"]) == (0, "running"), outro
+
+    pedido = cliente.post(ROTA, auth=AUTH)
+    assert pedido.status_code == 409, pedido.text
+    assert pedido.json()["detail"] == "o job outro está rodando; tente de novo quando acabar"
+    assert aplicar.andamento(workspace, outro["run_id"], 60)["state"] == "success"
+    assert ("reclassificar", "success") not in _execucoes(workspace)
+    assert cliente.post(ROTA, auth=AUTH).status_code == 202   # free again: the apply starts
+
+
+def test_recusado_sem_o_motor_dizer_por_quem_e_409(cliente, monkeypatch):
+    recusado = {"run_id": str(uuid.uuid4()), "state": "refused", "held_by": None}
+    monkeypatch.setattr("ninho.financas.aplicar._chamar", lambda *a, **k: (3, recusado))
+    pedido = cliente.post(ROTA, auth=AUTH)
+    assert pedido.status_code == 409
+    assert pedido.json()["detail"] == "outra execução está rodando; tente de novo quando acabar"
+
+
+def test_o_pedido_leva_a_opcao_de_recusa(cliente, monkeypatch):
+    vistos = []
+    monkeypatch.setattr("ninho.financas.aplicar._chamar",
+                        lambda _ws, argumentos, *a: vistos.append(argumentos) or (0, {"run_id": "r", "state": "running"}))
+    assert cliente.post(ROTA, auth=AUTH).status_code == 202
+    assert vistos[0][:4] == ["run", "--detach", "--if-busy", "refuse"]
 
 
 def test_execucao_cujo_processo_nao_subiu_e_502_e_nao_um_aceite(cliente, monkeypatch):
