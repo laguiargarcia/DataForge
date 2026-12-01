@@ -290,6 +290,10 @@
         {
           "title": "doc",
           "url": "../docs/architecture-v2/README.md"
+        },
+        {
+          "title": "doc extra",
+          "url": "../docs/architecture-v2/migration-order.md"
         }
       ],
       "metadata": {},

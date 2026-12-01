@@ -91,12 +91,12 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
 | `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, and who is told when the pipeline fails? (The backup off this disk is put off: df-8x0m.19.) | df-8x0m.23.9 | |
 | `raw-and-sources.md` | How does raw only grow, what is a source, and how does a second one come in? | df-8x0m.23.10 | |
-| `migration-order.md` | Which steps lead from today's code to v2, with prod working after each one? | df-8x0m.23.11 | df-8x0m.23.2, .3, .4, .5, .9 |
+| `migration-order.md` | Which steps lead from today's code to v2, with prod working after each one? | df-8x0m.23.11 | |
 
 Three beads of the same set produce beads, not a file: the walking skeleton that crosses the four
 pieces (df-8x0m.23.13, after df-8x0m.23.2, .4 and .5), the triage of the open beads that v2 changes
 (df-8x0m.23.12, after df-8x0m.23.3) and the implementation of the repository walls (df-8x0m.23.14,
-after df-8x0m.23.11).
+step 5 of `migration-order.md`).
 
 ## First test on a phone (df-8x0m.23.13.7, 2026-11-24)
 
