@@ -37,8 +37,20 @@ doc (by a citation, or by a tracked file named alone in backticks; a name alone 
 several files makes the next bare :N fail). It fails, naming the doc, its line and the citation,
 when the path names no file, could be several files, a bare :N follows no file, the range is not
 one (line 0, or N-M with M < N), or the line is past the file's end. Only the files git tracks
-count (git ls-files under the repo root). A path resolves from the repo root, else from the nearest folder at or above a code: path of the doc (or the workspace root, in a
-GetFinance doc), else by its end under a code: folder, else by its end anywhere in the repo.
+count (git ls-files under the repo root). A path resolves from the repo root, else from the nearest
+folder at or above a code: path of the doc (or the workspace root, in a GetFinance doc), else by its
+end under a code: folder, else by its end anywhere in the repo.
+
+It checks the symbol citations too, the preferred form (df-m6mm): `path::name`, whose path resolves
+the same way and becomes the last file cited, failing when the file does not define the name. A name
+is what the file's kind defines (SIMBOLOS): in a .py, a def, class or assignment of the module
+(also under a module-level if/try/with) and Class.name inside a class, nested (Class.Inner.method);
+in a .c4, an element's id (nested under its parents and `extend`) or its name alone, and an arrow
+`source->target` as written; in a .yaml/.yml, a key alone or as its dotted path from the top; in a
+.toml, a table (and those above it) and a key alone or with its table; in a .ts/.tsx/.js/.jsx/.mjs/
+.cjs, a function, class, const, let, var, interface, type or enum that opens a line, and the names
+of an `export { a, b as c }`. A symbol of any other kind of file fails, as does a .py that does not
+parse.
 
 `esbocar` gives every element without a `doc` link the doc of its Hoje/Alvo twin, when the twin
 links one (the same piece: same id without the Hoje/Alvo suffix of each segment), or else the
@@ -85,6 +97,7 @@ standard library:
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import re
@@ -92,6 +105,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: arquitetura.modelo
 
@@ -113,8 +127,11 @@ HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/wor
 SEM_CITACOES = ("docs/adr", "docs/INDEX.md")  # frozen and generated: their citations are not checked
 GETFINANCE = "workspaces/GetFinance"
 _ARQUIVO = r"(?:[\w.-]+/)*[\w.-]*\.[A-Za-z]\w*"  # a path that ends in a file extension, or a dotfile
-_CITACAO = re.compile(  # in order: `file` named alone, file:N[-M], bare :N[-M]
+_PARTE = r"[A-Za-z_](?:\w|-(?=\w))*"  # a name: a dash inside it, never a trailing one nor the one of ->
+_SIMBOLO = rf"{_PARTE}(?:\.{_PARTE})*(?:->{_PARTE}(?:\.{_PARTE})*)?"  # name, a.b.c, or an arrow a.b->c.d
+_CITACAO = re.compile(  # in order: `file` named alone, file::symbol, file:N[-M], bare :N[-M]
     rf"`(?P<nome>{_ARQUIVO})`"
+    rf"|(?<![\w./:-])(?P<sarquivo>{_ARQUIVO})::(?P<simbolo>{_SIMBOLO})"
     rf"|(?<![\w./:-])(?P<arquivo>{_ARQUIVO}):(?P<de>\d+)(?:-(?P<ate>\d+))?(?![\w:])"
     r"|(?<![\w./:-]):(?P<sde>\d+)(?:-(?P<sate>\d+))?(?![\w:.])")
 
@@ -346,47 +363,262 @@ def _resolver(path: str, doc: str, code: list[str], arquivos: set[str]) -> list[
 
 
 # The last file cited, as _ler_citacao carries it: (as the doc writes it, its path or None when it
-# names no one file, whether it was a path:N citation, whose own error was reported already).
+# names no one file, whether it was a path:N or path::name citation, whose own error was reported already).
 _Ultimo = tuple[str, str | None, bool] | None
 
 
-def _ler_citacao(match: re.Match, ultimo: _Ultimo, resolver) -> tuple[_Ultimo, str | tuple | None]:
-    """The last file cited after `match`, and what to check: None, a problem, or (how to name the
-    citation, its file, first line, last line). A file named alone counts when it is a file of the
-    repo, and breaks the chain when it could be several; a name that is no file (`edicao.db`,
-    `powershell.exe`) is not a citation and leaves the last file as it was."""
+class _Linhas(NamedTuple):
+    """A line citation to check: how to name it, its file, first line, last line."""
+    quem: str
+    arquivo: str
+    de: int
+    ate: int
+
+
+class _Simbolo(NamedTuple):
+    """A symbol citation to check: how to name it, its file, the name it says the file defines."""
+    quem: str
+    arquivo: str
+    nome: str
+
+
+def _um(found: list[str]) -> str | None:
+    return found[0] if len(found) == 1 else None
+
+
+def _ler_citado(texto: str, caminho: str, resolver, alvo) -> tuple[_Ultimo, str | tuple]:
+    """A path:N or path::name citation: its file becomes the last one cited; `alvo(file)` is the check."""
+    found = resolver(caminho)
+    ultimo = (caminho, _um(found), True)
+    if not found:
+        return ultimo, f"{texto} cites no file of the repo"
+    if len(found) > 1:
+        return ultimo, f"{texto} could be {', '.join(found)}: write more of its path"
+    return ultimo, alvo(found[0])
+
+
+def _ler_solta(match: re.Match, ultimo: _Ultimo) -> tuple[_Ultimo, str | tuple | None]:
+    """A bare :N[-M], of the last file cited."""
     texto = match[0]
-    if match["nome"]:
-        found = resolver(match["nome"])
-        return ((match["nome"], found[0] if len(found) == 1 else None, False) if found else ultimo), None
-    if match["arquivo"]:
-        found = resolver(match["arquivo"])
-        ultimo = (match["arquivo"], found[0] if len(found) == 1 else None, True)
-        if len(found) != 1:
-            return ultimo, (f"{texto} could be {', '.join(found)}: write more of its path" if found
-                            else f"{texto} cites no file of the repo")
-        return ultimo, (texto, found[0], int(match["de"]), int(match["ate"] or match["de"]))
     if ultimo is None:
         return ultimo, f"{texto} follows no cited file"
     nome, arquivo, citado = ultimo
-    if arquivo is None:
-        return ultimo, None if citado else f"{texto} follows `{nome}`, which names no one file of the repo"
-    return ultimo, (f"{texto} (of {nome}, cited before it)", arquivo, int(match["sde"]), int(match["sate"] or match["sde"]))
+    if arquivo is not None:
+        de = int(match["sde"])
+        return ultimo, _Linhas(f"{texto} (of {nome}, cited before it)", arquivo, de, int(match["sate"] or de))
+    if citado:
+        return ultimo, None
+    return ultimo, f"{texto} follows `{nome}`, which names no one file of the repo"
 
 
-def _faixa_errada(alvo: tuple[str, str, int, int], raiz: Path, linhas: dict[str, int]) -> str | None:
-    """The problem of a citation (_ler_citacao's check) whose range is none or ends past its file."""
-    quem, arquivo, de, ate = alvo
-    if arquivo not in linhas:
-        linhas[arquivo] = len((raiz / arquivo).read_text(encoding="utf-8", errors="replace").splitlines())
-    if de < 1 or ate < de:
-        return f"{quem} is not a line range"
-    if ate > linhas[arquivo]:
-        return f"{quem} is past the end of {arquivo} ({linhas[arquivo]} lines)"
+def _ler_citacao(match: re.Match, ultimo: _Ultimo, resolver) -> tuple[_Ultimo, str | tuple | None]:
+    """The last file cited after `match`, and what to check: None, a problem, a _Linhas or a _Simbolo.
+    A file named alone counts when it is a file of the repo, and breaks the chain when it could be
+    several; a name that is no file (`edicao.db`, `powershell.exe`) is not a citation and leaves the
+    last file as it was."""
+    texto = match[0]
+    if match["nome"]:
+        found = resolver(match["nome"])
+        return ((match["nome"], _um(found), False) if found else ultimo), None
+    if match["sarquivo"]:
+        return _ler_citado(texto, match["sarquivo"], resolver, lambda f: _Simbolo(texto, f, match["simbolo"]))
+    if match["arquivo"]:
+        de = int(match["de"])
+        return _ler_citado(texto, match["arquivo"], resolver,
+                           lambda f: _Linhas(texto, f, de, int(match["ate"] or de)))
+    return _ler_solta(match, ultimo)
+
+
+def _texto(raiz: Path, arquivo: str) -> str:
+    return (raiz / arquivo).read_text(encoding="utf-8", errors="replace")
+
+
+def _faixa_errada(alvo: _Linhas, raiz: Path, cache: dict) -> str | None:
+    """The problem of a line citation whose range is none or ends past its file."""
+    chave = ("linhas", alvo.arquivo)
+    if chave not in cache:
+        cache[chave] = len(_texto(raiz, alvo.arquivo).splitlines())
+    if alvo.de < 1 or alvo.ate < alvo.de:
+        return f"{alvo.quem} is not a line range"
+    if alvo.ate > cache[chave]:
+        return f"{alvo.quem} is past the end of {alvo.arquivo} ({cache[chave]} lines)"
     return None
 
 
-def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], linhas: dict[str, int]) -> list[str]:
+# Symbols: what each kind of file defines, as the names a path::name citation may give.
+
+def _nomes_alvo(node: ast.AST) -> list[str]:
+    """The names an assignment binds (a, a, b of `a, b = ...`); not attributes nor subscripts."""
+    alvos = node.targets if isinstance(node, ast.Assign) else [node.target]
+    return [n.id for alvo in alvos for n in ast.walk(alvo) if isinstance(n, ast.Name)]
+
+
+def _nomes_py_em(corpo: list[ast.stmt], prefixo: str, nomes: set[str]) -> None:
+    for node in corpo:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            nomes.add(prefixo + node.name)
+            if isinstance(node, ast.ClassDef):
+                _nomes_py_em(node.body, f"{prefixo}{node.name}.", nomes)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+            nomes.update(prefixo + n for n in _nomes_alvo(node))
+        elif isinstance(node, ast.TypeAlias):
+            nomes.add(prefixo + node.name.id)
+        else:  # if / try / with / for at this level still define names of it; a def's body does not
+            blocos = [getattr(node, campo, []) for campo in ("body", "orelse", "finalbody")]
+            blocos += [h.body for h in getattr(node, "handlers", [])]
+            for bloco in blocos:
+                _nomes_py_em(bloco, prefixo, nomes)
+
+
+def _nomes_py(text: str) -> set[str]:
+    """def, class and assignment of the module (also under if/try/with), and Class.name of their bodies."""
+    nomes: set[str] = set()
+    _nomes_py_em(ast.parse(text).body, "", nomes)
+    return nomes
+
+
+_C4_DEF = re.compile(r"\s*(?:(?P<nome>[A-Za-z_]\w*)\s*=\s*[A-Za-z_]\w*|extend\s+(?P<extend>[\w.]+))(?![\w.])")
+_C4_SETA = re.compile(r"\s*(?P<de>[\w.]+)\s+(?:-\[[\w-]*\])?->\s*(?P<para>[\w.]+)")
+
+
+def _abrir_fechar(limpa: str, rotulo: str | None, pilha: list[str | None]) -> None:
+    """Push one entry per `{` of the line (the first one nests under `rotulo`), pop one per `}`."""
+    for char in limpa:
+        if char == "{":
+            pilha.append(rotulo)
+            rotulo = None
+        elif char == "}" and pilha:
+            pilha.pop()
+
+
+def _nomes_c4(text: str) -> set[str]:
+    """The id of each element (nested under its parents and `extend`), its name alone, and each arrow
+    `source->target` as written."""
+    nomes: set[str] = set()
+    pilha: list[str | None] = []  # per open brace: the id its body nests under, or None
+    for line in text.splitlines():
+        limpa = _sem_aspas(line)
+        rotulo = None
+        if definicao := _C4_DEF.match(limpa):
+            pai = next((p + "." for p in reversed(pilha) if p), "")
+            rotulo = definicao["extend"] or pai + definicao["nome"]
+            if definicao["nome"]:
+                nomes.update((rotulo, definicao["nome"]))
+        elif seta := _C4_SETA.match(limpa):
+            nomes.add(f"{seta['de']}->{seta['para']}")
+        _abrir_fechar(limpa, rotulo, pilha)
+    return nomes
+
+
+_YAML_CHAVE = re.compile(r"(?P<recuo>\s*(?:-\s+)*)(?P<chave>[\w.-]+|\"[^\"]*\"|'[^']*')\s*:(?:\s+(?P<valor>.*))?$")
+_YAML_BLOCO = re.compile(r"[|>][-+\d]*\s*(?:#.*)?")
+
+
+def _nomes_yaml(text: str) -> set[str]:
+    """Each key, alone and as its dotted path from the top (a list item's keys hang on the list's
+    key); the lines of a | or > block are text."""
+    nomes: set[str] = set()
+    pilha: list[tuple[int, str]] = []
+    bloco = None  # the indentation a block scalar's text runs deeper than
+    for line in text.splitlines():
+        recuo = len(line) - len(line.lstrip())
+        if bloco is not None and (not line.strip() or recuo > bloco):
+            continue
+        bloco = None
+        chave = _YAML_CHAVE.match(line)
+        if not chave or line.lstrip().startswith("#"):
+            continue
+        coluna = len(chave["recuo"])
+        while pilha and pilha[-1][0] >= coluna:
+            pilha.pop()
+        pilha.append((coluna, chave["chave"].strip("'\"")))
+        nomes.update((pilha[-1][1], ".".join(k for _, k in pilha)))
+        if chave["valor"] and _YAML_BLOCO.fullmatch(chave["valor"].strip()):
+            bloco = coluna
+    return nomes
+
+
+_TOML_TABELA = re.compile(r"\s*\[\[?\s*(?P<nome>[^\]]+?)\s*\]\]?\s*(?:#.*)?")
+_TOML_CHAVE = re.compile(r"\s*(?P<chave>[\w.\"' -]+?)\s*=")
+
+
+def _sem_aspas_toml(chave: str) -> str:
+    return ".".join(parte.strip().strip("'\"") for parte in chave.split("."))
+
+
+def _nomes_toml(text: str) -> set[str]:
+    """Each table (and the tables above it), and each key alone and with its table; the text of a
+    multi-line string is not read."""
+    nomes: set[str] = set()
+    tabela, dentro = "", False
+    for line in text.splitlines():
+        fora = not dentro
+        dentro ^= (line.count('"""') + line.count("'''")) % 2 == 1
+        if not fora:
+            continue
+        if cabeca := _TOML_TABELA.fullmatch(line):
+            tabela = _sem_aspas_toml(cabeca["nome"])
+            partes = tabela.split(".")
+            nomes.update(".".join(partes[:n]) for n in range(1, len(partes) + 1))  # [a.b] defines a too
+        elif chave := _TOML_CHAVE.match(line):
+            nome = _sem_aspas_toml(chave["chave"])
+            nomes.update((nome, f"{tabela}.{nome}" if tabela else nome))
+    return nomes
+
+
+_JS_DEF = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?"
+                     r"(?:function\s*\*?|class|const|let|var|interface|type|enum)\s+(?P<nome>[A-Za-z_$][\w$]*)",
+                     re.MULTILINE)
+_JS_EXPORTA = re.compile(r"^\s*export\s+(?:type\s+)?\{(?P<nomes>[^}]*)\}", re.MULTILINE)
+
+
+def _nomes_js(text: str) -> set[str]:
+    """function, class, const/let/var, interface, type and enum that open a line, and the names of an
+    `export { a, b as c }` list (a, b and c)."""
+    nomes = {m["nome"] for m in _JS_DEF.finditer(text)}
+    for lista in _JS_EXPORTA.finditer(text):
+        nomes.update(n for item in lista["nomes"].split(",") for n in item.replace(" as ", " ").split())
+    return nomes
+
+
+SIMBOLOS = {".py": _nomes_py, ".c4": _nomes_c4, ".yaml": _nomes_yaml, ".yml": _nomes_yaml,
+            ".toml": _nomes_toml, **dict.fromkeys((".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"), _nomes_js)}
+
+
+def _simbolos(arquivo: str, raiz: Path) -> set[str] | str:
+    """The names `arquivo` defines, or the problem of reading them."""
+    ler = SIMBOLOS.get(PurePosixPath(arquivo).suffix)
+    if ler is None:
+        *tipos, ultimo = SIMBOLOS
+        tipo = PurePosixPath(arquivo).suffix or PurePosixPath(arquivo).name
+        return (f"the symbols of a {tipo} file are not read "
+                f"(cite a {', '.join(tipos)} or {ultimo} file by symbol, or this one by line)")
+    try:
+        return ler(_texto(raiz, arquivo))
+    except SyntaxError as error:
+        return f"{arquivo} does not parse as Python ({error.msg}, line {error.lineno})"
+
+
+def _simbolo_errado(alvo: _Simbolo, raiz: Path, cache: dict) -> str | None:
+    """The problem of a symbol citation whose file defines no such name."""
+    chave = ("simbolos", alvo.arquivo)
+    if chave not in cache:
+        cache[chave] = _simbolos(alvo.arquivo, raiz)
+    nomes = cache[chave]
+    if isinstance(nomes, str):
+        return f"{alvo.quem}: {nomes}"
+    return None if alvo.nome in nomes else f"{alvo.quem}: {alvo.arquivo} defines no {alvo.nome}"
+
+
+def _problema(alvo: str | tuple | None, raiz: Path, cache: dict) -> str | None:
+    if isinstance(alvo, _Linhas):
+        return _faixa_errada(alvo, raiz, cache)
+    if isinstance(alvo, _Simbolo):
+        return _simbolo_errado(alvo, raiz, cache)
+    return alvo
+
+
+def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], cache: dict) -> list[str]:
     try:
         code = ler_front_matter(raiz / doc).get("code")
     except ValueError:
@@ -396,21 +628,20 @@ def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], linhas: dict[str, int
     for number, line in enumerate((raiz / doc).read_text(encoding="utf-8").splitlines(), start=1):
         for match in _CITACAO.finditer(line):
             ultimo, alvo = _ler_citacao(match, ultimo, lambda p: _resolver(p, doc, code, arquivos))
-            if isinstance(alvo, tuple):
-                alvo = _faixa_errada(alvo, raiz, linhas)
-            if alvo:
-                problems.append(f"error: {doc}:{number}: {alvo}")
+            if problema := _problema(alvo, raiz, cache):
+                problems.append(f"error: {doc}:{number}: {problema}")
     return problems
 
 
 def conferir_citacoes(raiz: Path = REPO) -> list[str]:
-    """The line citations of the docs that point at no file or past its end, one `error:` line each."""
+    """The citations of the docs that point at no file, past its end or at a name it does not define,
+    one `error:` line each."""
     citantes = _docs_com_citacoes(raiz)
-    arquivos, linhas = _arquivos(raiz), {}
+    arquivos, cache = _arquivos(raiz), {}
     if arquivos is None:
-        return [f"error: git ls-files failed in {raiz}: the line citations of the docs need the files git tracks"] \
+        return [f"error: git ls-files failed in {raiz}: the citations of the docs need the files git tracks"] \
             if citantes else []
-    return [p for doc in citantes for p in _citacoes_de(doc, raiz, arquivos, linhas)]
+    return [p for doc in citantes for p in _citacoes_de(doc, raiz, arquivos, cache)]
 
 
 def conferir(m: dict, raiz: Path = REPO) -> list[str]:
@@ -610,7 +841,7 @@ def main(argv: list[str] | None = None) -> int:
         print("\n".join(problems))
         return 1
     print(f"every element of {modelo.SAIDA.relative_to(REPO)} links a doc with front matter, "
-          "and every line citation of the docs points into its file")
+          "and every citation of the docs points into its file")
     return 0
 
 
