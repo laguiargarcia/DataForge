@@ -358,6 +358,7 @@ curl -c ninho.cookies -H 'Content-Type: application/json' -d '{"nome": "<name>",
   http://127.0.0.1:8100/api/entrar                                    # 204 and the session cookie, kept in the file; 401 for a wrong login
 curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", "nome", "modulos"}: who is logged in
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/transacoes?mes=2026-03'
+curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/resumo?mes=2026-03'  # totals and the outgoings by category, ready to show
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"subcategoria": "<one of the categories>"}' \
   http://127.0.0.1:8100/api/financas/correcoes/<transaction id>      # saved in the workspace's edits file (data/edicao.db)
@@ -406,6 +407,15 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esper
   when the table does not exist yet (the pipeline has not run there).
 - `GET /api/financas/meses`: `{"meses": ["AAAA-MM", ...]}`, the months that have rows in
   `fact_transaction_classified`, newest first. Same 401, 403 and 503 as the route above.
+- `GET /api/financas/resumo?mes=AAAA-MM`: the month's summary, the arithmetic done by the server:
+  `{"mes", "entrou", "saiu", "sobrou", "fatura", "na_conta", "investido", "categorias": [{"grupo",
+  "categoria", "valor", "parcela", "largura", "transacoes": [{"id", "date", "nome", "valor", "conta"}]}]}`.
+  Money is a number as in the transactions route; a figure the month has no row for is `null` (a month
+  with no data is 200 with every figure `null` and `categorias: []`). `parcela` is the category's
+  fraction of `saiu` (`null` if nothing went out), `largura` its fraction of the biggest category;
+  categories come biggest first. Reads `report_saude`, `report_saude_categoria`, `report_liquidity`,
+  `report_investimentos`, `report_cartao` and `fact_transaction_classified`. Same 401, 403, 422 as
+  the routes above; 503 names the first table that does not exist.
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping list** (`ninho/lista`, df-8x0m.23.20.1): one list shared by everyone, in the table

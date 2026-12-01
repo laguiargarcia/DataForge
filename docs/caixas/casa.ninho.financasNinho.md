@@ -17,6 +17,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
+- Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (`ninho/financas/leitura.py::resumo`).
 - Reads the corrections, the categories and the edits version, and compares it with the version the
   pipeline last applied (`edicao_aplicada`) to say whether an edit is pending
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
@@ -39,7 +40,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   read on a thread that then ends crashes the process later (df-5lk8).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
   not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/servidor/app.py::_sem_motor`).
-- A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/servidor/app.py::transacoes`).
+- A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/servidor/app.py::transacoes`, `::resumo`).
 
 ## How to run and test
 
@@ -76,7 +77,7 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | --- | --- |
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
 | Here → DataForge CLI: `run --detach`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
-| Here → lake: reads `fact_transaction_classified`, `edicao_aplicada` | `docs/architecture-v2/published-tables.md` |
+| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `edicao_aplicada` | `docs/architecture-v2/published-tables.md` |
 | Here → `edicao.db`: reads and writes corrections | `docs/architecture-v2/edits.md` |
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho` |

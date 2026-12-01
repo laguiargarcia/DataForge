@@ -22,6 +22,7 @@ RUN = "00000000-0000-4000-8000-000000000000"   # fixed: a random one would give 
 # Every route of each module, as (method, path, body, the route's own success code).
 FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("GET", "/api/financas/meses", None, 200),
+            ("GET", "/api/financas/resumo?mes=2026-01", None, 200),
             ("GET", "/api/financas/edicoes", None, 200),
             ("PUT", "/api/financas/correcoes/t1", {"subcategoria": "Mercado"}, 200),
             ("DELETE", "/api/financas/correcoes/t1", None, 204),
@@ -59,6 +60,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     monkeypatch.setattr(leitura, "transacoes_do_mes", lambda *_: [])
     monkeypatch.setattr(leitura, "meses", lambda *_: [])
+    monkeypatch.setattr(leitura, "resumo", lambda *_: {})
     monkeypatch.setattr(edicoes, "ler", lambda *_: {"correcoes": []})
     monkeypatch.setattr(edicoes, "corrigir", lambda *_: None)
     monkeypatch.setattr(edicoes, "desfazer", lambda *_: None)

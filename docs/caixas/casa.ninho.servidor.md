@@ -19,7 +19,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 - Gives every module's route the person of the session, the module check and a connection to the
   app database (`ninho/servidor/dependencias.py::entrar`, `::exigir`, `::conexao`).
 - Mounts the list and wishlist routers behind their module (`app.py:155-156`) and, for now, holds
-  the `/api/financas` routes itself (`app.py::transacoes`, `::meses` to `::andamento_aplicar`); the work behind them is
+  the `/api/financas` routes itself (`app.py::transacoes`, `::meses`, `::resumo` to `::andamento_aplicar`); the work behind them is
   [Finanças](casa.ninho.financasNinho.md).
 - Serves the built screen `ninho/telas/dist` at `/` to anyone (`ninho/servidor/app.py::tela`).
 - Does not create people or change passwords: only `python -m ninho pessoas` does

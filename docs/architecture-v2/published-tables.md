@@ -51,14 +51,15 @@ the raw daily `investments` partitions hold it (df-0xtw).
 - A quality-gate rule, still to be written, refuses a server route that reads a table outside the
   published list.
 
-**Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Only one table is read so far,
-`fact_transaction_classified`, by two routes (`GET /api/financas/transacoes?mes=AAAA-MM` and `GET /api/financas/meses`), plus
+**Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Read so far:
+`fact_transaction_classified`, by `GET /api/financas/transacoes?mes=AAAA-MM`, `GET /api/financas/meses` and the cash lines of the summary; `report_saude`, `report_saude_categoria`, `report_liquidity` (`caixa_saldo`), `report_investimentos` (`posicao`) and `report_cartao` (`proxima_fatura`), by `GET /api/financas/resumo?mes=AAAA-MM` (df-8x0m.23.19.2; the phone's summary needs all five, as the PC's does: totals, by category, and the three single figures); plus
 `edicao_aplicada` for the version applied. Tests in `tests/ninho/test_leitura.py` unless said otherwise:
 
 - the server reads the table of the synthetic run through its route: `test_transacoes_do_mes_com_a_senha`,
   `test_transacoes_vem_da_mais_recente_para_a_mais_antiga`, `test_mes_sem_transacao_devolve_lista_vazia`,
   `test_sem_a_tabela_publicada_responde_503`; the months that exist: `test_meses_sao_os_que_existem_do_mais_recente_ao_mais_antigo`; with the server as a process over HTTP,
   `tests/ninho/test_esqueleto.py`.
+- the summary of a month: `test_resumo_do_mes_confere_com_a_conta_feita_a_mao` (fake rows, hand arithmetic), `test_resumo_de_mes_sem_dados_responde_vazio`, `test_resumo_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela` (each of the six tables), `test_resumo_com_coluna_faltando_falha_a_leitura`.
 - the server only reads: `test_a_leitura_nao_escreve_no_lago`.
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
   (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
