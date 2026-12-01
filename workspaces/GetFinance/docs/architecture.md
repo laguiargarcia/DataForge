@@ -1,7 +1,7 @@
 ---
 topic: Architecture — Data Flow & Layer Schema
 read_when: When you need the end-to-end pipeline flow, or the schema of each storage layer
-last_synced_at: "2026-06-03T00:00:00Z"
+last_synced_at: "2026-12-01T00:00:00Z"
 related_issues: []
 ---
 
@@ -22,16 +22,21 @@ data/cleansed/<table>/   (Delta tables: transactions, accounts, bills, investmen
    │  cleansed2curated/*.py     (build star schema: conformed dims + facts)
    ▼
 data/curated/<table>/    (Delta tables: dim_account, dim_investment, dim_calendar,
-                          fact_transaction, fact_balance_snapshot, fact_investment_position,
+                          dim_counterparty, fact_transaction, fact_balance_snapshot,
+                          fact_investment_position, fact_card_statement, fact_fatura_mes,
                           conferencia_saldo, lancamentos_suspeitos, extrato, extrato_saldos,
                           extrato_arquivos, veredito_suspeitos, extrato_sem_lancamento,
                           acerto_por_motivo, conferencia_fatura)
+   │  report/classify.py, report/report_curated.py   (see Report)
+   ▼
+data/curated/<table>/    (fact_transaction_classified, edicao_aplicada, report_*)
    │
    ▼
 API do DataForge (/api/workspaces/<ws>/tables/<table>) ──► app Finanças (apps/financas)
 ```
 
-Compute is **Polars + delta-rs** (`deltalake`). No DuckDB, no `.db` files.
+Compute is **Polars + delta-rs** (`deltalake`). No DuckDB; the layers hold no `.db` file (the edits
+live in `data/edicao.db`, see Report).
 
 `raw` is a partitioned Parquet directory (`data/raw/`); `cleansed` and `curated` are Delta table
 directories under `data/cleansed/` and `data/curated/` respectively. All layer paths are defined
@@ -44,10 +49,10 @@ tables are full overwrites.
 ### raw — partitioned Parquet
 Files written to `data/raw/<entity>/ingestion_date=<YYYY-MM-DD>/data.parquet` by
 `landing/landing2raw.py`. Every Pluggy JSON key becomes a `VARCHAR` column (union of keys across
-all records). `transactions` carries an injected `accountId`, `accountName`, and `ingested_at`.
-`investments` carries an injected `itemId` and `ingested_at`. No types, no dedup. The
-`investments` partition is empty when the connected Pluggy items don't expose investment data
-(clean seam per the data-model redesign spec §8).
+all records). `transactions` and `bills` carry an injected `accountId` and `accountName`,
+`investments` an injected `itemId`, and every record `ingested_at` (`landing/landing2raw.py:37-63`).
+No types, no dedup. An entity with no records that day writes no partition (`:65-76`), so the
+`investments` partition is missing when the connected Pluggy items expose no investment data.
 
 How the fetch fails and writes (df-ahua.10):
 - Every Pluggy call comes before every write. A call that does not answer 200 raises
@@ -109,11 +114,13 @@ description VARCHAR, account VARCHAR, ingested_at
   A10); the category overrides are the `mapeamento` rules of `scripts/report/classificacao.py`.
 
 ### curated — Delta tables (star schema)
-Delta tables at `data/curated/<table>/`, one table per script under `scripts/cleansed2curated/`:
+Delta tables at `data/curated/<table>/`, written by the scripts under `scripts/cleansed2curated/`
+(most write one table; `extrato` and `veredito_suspeitos` write three):
 
 - `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
 - `dim_investment` — one row per stable investment identity. Full overwrite.
 - `dim_calendar` — date dimension (see below). Full overwrite.
+- `dim_counterparty` — one row per counterparty document of `cleansed.transactions` (`dim_counterparty.py:8-9`). Full overwrite.
 - `fact_transaction` — full overwrite each run from cleansed (`cleansed2curated.py:78-80`). An automatic investment or
   redemption line of a BANK account (`eh_aplicacao_automatica` in `scripts/report/classificacao.py`: the
   cleansed `description` has `APL APLIC AUT` or `RES APLIC AUT`, not `REND PAGO APLIC AUT`) gets `etl_tag`
@@ -135,6 +142,10 @@ Delta tables at `data/curated/<table>/`, one table per script under `scripts/cle
 - `fact_investment_position` — the one curated table that accumulates: MERGE on
   `(holding_uuid, snapshot_date)` (`fact_investment_position.py:72`), never dropped and rebuilt by no
   code; the raw daily `investments` partitions hold its days (df-0xtw).
+- `fact_card_statement` — one row per card statement from `cleansed.bills`, re-issued twins dropped
+  (`kept_bill_ids`, df-hog). Full overwrite.
+- `fact_fatura_mes` — one row per (card account, due month): the closed bills from
+  `fact_card_statement` and one open row of the charges not billed yet (`fact_fatura_mes.py:14-19`). Full overwrite.
 - `conferencia_saldo` — the balance check (df-z4fh.1), full overwrite. See below.
 - `lancamentos_suspeitos` — the suspect transactions (df-z4fh.2), full overwrite. See below.
 - `extrato`, `extrato_saldos`, `extrato_arquivos` — the bank statement PDFs (df-z4fh.5), full overwrite.
@@ -143,8 +154,9 @@ Delta tables at `data/curated/<table>/`, one table per script under `scripts/cle
   (df-z4fh.3), full overwrite. See below.
 - `conferencia_fatura` — the card check by each bill's total (df-acz4), full overwrite. See below.
 
-Per-table column schemas are specified in the data-model redesign spec
-(`docs/superpowers/specs/2026-05-26-finance-data-model-redesign-design.md`).
+Each table's columns are the `schema=` of the frame its script writes. The data-model redesign spec
+(`docs/superpowers/specs/2026-05-26-finance-data-model-redesign-design.md`) is history and exists
+only in the main checkout (gitignored).
 
 ### curated — `conferencia_saldo` (built by `cleansed2curated_conferencia_saldo.py`)
 The balance of a BANK account in `raw.accounts` is the total (account plus automatic investment), so
@@ -324,10 +336,14 @@ pago, n_pagamentos, diferenca_pagamento (= total_fatura - pago), estado_pagament
 
 ### curated — `dim_calendar` (built by `dim_calendar.py`)
 ```
-date_id INTEGER PK (YYYYMMDD), date VARCHAR, year, quarter, month,
-month_name (PT), day, day_of_week, day_name (PT), week_of_year, is_weekend
+date_id INTEGER PK (YYYYMMDD), date DATE, year, quarter, month,
+month_name (PT), day, day_of_week, day_name (PT), week_of_year, is_weekend,
+anomes_key (YYYYMM), Mes_Ano
 ```
-Default range 2024-01-01 … 2027-12-31, overridable via `--start` / `--end`.
+Columns: `dim_calendar.py:83-100`. The range starts at `--start` (default 2024-01-01). The end is
+`--end` when given; by default it comes from the data: the latest date of `fact_transaction`,
+`fact_balance_snapshot` or `fact_investment_position`, or the last day of the current month, whichever
+is later (`_data_driven_end`, `:20-46`). There is no fixed end year.
 
 ## Report
 
@@ -338,7 +354,8 @@ Finanças app (`apps/financas`) reads those tables, and its backend (`apps/finan
 categories, rules and per-transaction corrections in `data/edicao.db` and asks DataForge for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
-(history only; `docs/workbook.md` describes the old Power Pivot design).
+(history only; `docs/workbook.md`, gitignored and only in the main checkout, describes the old Power
+Pivot design).
 
 ## Data checks (DataForge df-ahua.3 and df-ahua.22)
 
@@ -383,8 +400,12 @@ with the mapped holdings. Each of them checks its columns, that amounts and date
 (impossible), and the values readers use: a null amount, a negative `current_value` or a due date
 more than a year away is suspicious; a `snapshot_date` after the run day is impossible.
 
-Job wiring: the engine marks a run failed only when a leaf or an `error` task fails, so
-`finance_daily` and `reclassificar` end in a `job_failed` error task. `data_warnings` runs once
+Job wiring: the run fails when a task failed and no dependent whose edge accepts `failed` (`when:
+failed` or `completed`) ran, or when an `error` task failed; skipped tasks are neutral
+(`run_status`, `dataforge/engine.py:64-83`, df-h864; `docs/subsystems/engine.md`, "Outcome rule").
+`finance_daily`, `reclassificar` and `extrato` keep a `job_failed` error task so the run says why.
+While `alert_warnings` is inactive, a suspicious finding leaves the run `failed` with the data
+already written (DataForge df-vlfl, open). `data_warnings` runs once
 (`retry: {attempts: 1}` on the task): it answers from the findings this run recorded, so a retry only
 repeats it. The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
 a task without its own gets the engine default, 3 attempts 30 s apart. The message tasks
@@ -404,24 +425,14 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
   as a module — keep it import-side-effect free.
 - `landing2raw.py` writes every Pluggy field as `VARCHAR`; type-casting happens at the cleansed
   layer. Don't assume typed columns before `transform`.
-- Cross-platform paths: WSL `/mnt/c/...` paths are converted to Windows `C:\...` via `_to_win()`
-  when shelling out to PowerShell. Keep this in mind for any new Windows-facing subprocess calls.
 - All generated artifacts live under `data/` (gitignored). Each table is its own Delta directory
   (`data/cleansed/<table>/` or `data/curated/<table>/`); there is no shared lock to contend with.
-- The orchestrator execution DB (SQLite) is at `<workspace>/data/dataforge.db`.
+- DataForge's databases: `dataforge run`, `scheduled-run` and the API write task rows to
+  `<workspace>/dataforge.db`, and run rows (`job_runs`) go to `$DATAFORGE_HOME/dataforge.db`;
+  `<workspace>/data/dataforge.db` is only what `jobs run` writes and `execucoes` reads
+  (DataForge df-ahua.16.14, open; `docs/subsystems/db.md`).
 
-## Planned Evolution
+## Target
 
-GetFinance is intended to become a multi-user, configurable finance web app:
-
-```
-Pluggy API → ETL (user-configured) → Delta Lake (per-user) → FastAPI → Frontend
-```
-
-Phases:
-1. **Export API** — FastAPI reads the curated layer, exports CSV/JSON/Excel.
-2. **Frontend** — visualization once the export API is stable.
-3. **Multi-user** — auth, per-user Pluggy credentials, per-user data paths.
-4. **Configurable pipeline** — users choose accounts, date ranges, layers, and custom categories.
-
-Open stack decisions: frontend (Next.js vs React), auth/user store (Supabase vs Postgres).
+GetFinance moves into ninho's finance module, `ninho/financas` (df-8x0m.23.14); the decided design
+is `docs/architecture-v2/README.md`.

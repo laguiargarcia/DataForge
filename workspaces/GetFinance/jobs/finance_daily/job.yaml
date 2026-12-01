@@ -5,9 +5,9 @@ retry:
   attempts: 2
   delay_seconds: 5
 
-# Per-entity fan-out (U9 / df-3t6). One fetch lands raw accounts + transactions +
-# investments; three medallion branches then build the star schema so every fact
-# accumulates on the daily schedule.
+# Per-entity fan-out (U9 / df-3t6). One fetch lands raw accounts + transactions + bills +
+# investments; the medallion branches then build the star schema, rebuilt each day; only
+# fact_investment_position accumulates.
 #
 # WHY SERIALIZED, NOT PARALLEL: cleansed and curated layers use Delta tables
 # (Polars + delta-rs). Each table is an independent Delta directory, so there is
