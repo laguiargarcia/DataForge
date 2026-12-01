@@ -32,7 +32,7 @@ Public API (the only sanctioned interface for path/URL work):
 
 - `data_dir() -> Path` — returns `DATAFORGE_HOME` if set, else `platformdirs.user_data_dir("DataForge")`
   (`dataforge/compat.py::data_dir`: the folder per platform, created on first call)
-- `db_url(path: Path) -> str` — returns `sqlite:///` URL with forward slashes (Windows-safe via `as_posix()`)
+- `db_url(path: Path) -> str` — returns `sqlite:///` URL with forward slashes (Windows-safe via `as_posix()`); always pass the full path including the filename (`db_url(data_dir() / "dataforge.db")`)
 - `resolve_db(db, workspace_path) -> str` — returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_path / "data" / "dataforge.db")`, creating `data/` (`::resolve_db`; which commands write another store: [db.md](db.md), "Where the rows live")
 - `resolve_workspace(name) -> Path` — a name gives `data_dir()/workspaces/<name>`, refused with
   `ValueError` when the name is not valid or that folder has no `workspace.yaml`; no name gives the

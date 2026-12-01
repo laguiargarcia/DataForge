@@ -79,7 +79,7 @@ A trigger says when jobs run (`dataforge/models.py::TriggerModel`, read by `data
 
 ```yaml
 name: daily              # the file name without .yaml
-cron: "0 9 * * *"        # UTC; registered as local time (docs/caixas/agendador.md)
+cron: "0 9 * * *"        # UTC; registered as local time (docs/caixas/casa.dataforge.agendamento.md)
 enabled: true            # false: register-triggers removes its OS task
 jobs:
   - workspace: GetFinance  # may name another workspace's job
@@ -147,8 +147,8 @@ app.add_middleware(AppTokenMiddleware)
   itself restart in a loop. Write data under the workspace's `data/` (`$DATAFORGE_WORKSPACE_DIR/data`).
 - **Environment.** The process inherits the user's environment plus `DATAFORGE_HOME`,
   `DATAFORGE_WORKSPACE`, `DATAFORGE_WORKSPACE_DIR`, `DATAFORGE_API` (`http://127.0.0.1:<api port>`) and
-  `DATAFORGE_APP_TOKEN` (a per-start secret; the proxy adds it as `X-DataForge-App-Token` and drops any
-  value the client sends). It does **not** get the workspace `.env`: read secrets some other way.
+  `DATAFORGE_APP_TOKEN` (a per-start secret; which header the proxy carries it in:
+  [api.md](subsystems/api.md), `apps`). It does **not** get the workspace `.env`: read secrets some other way.
 - **Lifetime.** Stopped after 15 minutes without a proxied call (`IDLE_SECONDS`), when all its windows
   closed (once a window had been seen), and when DataForge shuts down. The next call starts it again.
   If it cannot start (20 s limit), the proxy answers 503 with the reason.
