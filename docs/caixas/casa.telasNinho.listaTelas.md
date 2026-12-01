@@ -12,7 +12,7 @@ status: pronto
 
 - The screen titled "Compras" (module id `lista`, `src/App.tsx:23`): a field with "Adicionar", the
   items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
-  "Limpar comprados" asks once on screen (`src/lista/Lista.tsx:20-40`, `:60-80`, `:109-117`).
+  "Limpar comprados" asks once on screen (`src/lista/Lista.tsx:20-40`, `:60-80`, `:109-133`).
 - The field clears at once and keeps the focus for the next item; a refusal puts the text back
   (`src/lista/Lista.tsx:48-60`).
 - `src/lista/api.ts:19-33` is the client of `/api/lista`; `separar` splits to-buy and bought in the

@@ -8,8 +8,8 @@ The boxes come from arquitetura/modelo.json through docs.docs_por_elemento(): on
 system, under a heading per container; a doc is one row per system, in the table of the first box
 that links it (today's first), naming every box of the system that links it. A box's `doc extra`
 docs (docs.extras_por_elemento) are rows of the same table, after its `doc`. The people and external systems in a table of their own. A transversal doc is one whose
-front matter says `transversal: true`: it belongs to no box (commands, testing rules, the bead
-check...). docs/adr/ is frozen (df-883u): its files get no front matter, and ADRS holds the read
+front matter says `transversal: true`: it belongs to no box (commands, the bead check,
+the quality gate...). docs/adr/ is frozen (df-883u): its files get no front matter, and ADRS holds the read
 when of each. The history files (HISTORIA) are gitignored and exist only in the main checkout: a
 fixed note names them.
 

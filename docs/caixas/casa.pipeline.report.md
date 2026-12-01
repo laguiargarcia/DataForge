@@ -56,7 +56,8 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
   (`carga_inicial_edicao.py:24-27`).
 - `classify` fails when `edicao.db` is missing or its `categorias` table is empty: `ler_tabelas`
   raises `RuntimeError` (`edicao.py:123-131`, called at `classify.py:24-25`), and `report` and the
-  balance check after it in `finance_daily` fail too. The seed never runs in prod, so a prod
+  balance check after it are skipped, so the run fails (through `job_failed`,
+  `jobs/finance_daily/job.yaml:328`). The seed never runs in prod, so a prod
   workspace without its `edicao.db` (a new machine, `data/` restored without it) fails every daily run.
 
 ## Who it talks to
