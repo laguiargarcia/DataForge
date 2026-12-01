@@ -102,7 +102,7 @@ Who sees it: the CI report, whoever runs `gate.py check`, and the session that m
 hook only feeds the gate's output back to Claude when the gate fails, so at the end of a turn whose
 gate passed it asks `python scripts/quality/docs_parados.py FILE...` (the files the session edited,
 `scripts/quality/docs_parados.py::citacoes_dos_arquivos`) and, when a doc cites a symbol those files
-changed, hands those lines back once (exit 2); the next stop ends the turn (df-k0gc3). A worktree
+changed, hands those lines back once (exit 2); the next stop runs the full gate again, so an edit made after reading them is still judged, and ends the turn when it passes (df-k0gc3). A worktree
 made before this check has an older `docs_parados.py`, which prints nothing: it gets the warning
 after it takes `origin/main` in.
 

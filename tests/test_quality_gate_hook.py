@@ -173,7 +173,25 @@ def test_stop_hands_back_once_the_doc_lines_that_cite_what_the_session_changed(c
     assert "plain.py::" not in err
     assert "doc-velho" in err
     assert _stop(clone, tmp_path, stop_hook_active=True) == (0, "")   # the next stop ends the turn
-    assert not (clone / ".claude" / ".quality-edited-s1").exists()
+    assert not list((clone / ".claude").glob(".quality-edited-s1*"))
+
+
+def test_an_edit_made_after_the_citations_still_goes_through_the_full_gate(clone, tmp_path):
+    """The stop after the citations is not a retry of a failure: it runs the gate again, and a
+    finding in what was edited meanwhile is fed back once before the turn may end."""
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_CITATIONS, encoding="utf-8")
+    _edit(clone, tmp_path, clone / "cited.py")
+    assert _stop(clone, tmp_path)[0] == 2                              # the citations
+    _hook(clone, "post", tmp_path, tool_input={"file_path": str(clone / "bad.py")})
+    (clone / "bad.py").write_text("x = 1\n", encoding="utf-8")
+    code, err = _stop(clone, tmp_path, stop_hook_active=True)
+    assert code == 2                                                   # the gate ran and failed
+    assert "cites" not in err
+    log = (tmp_path / "gate.log").read_text(encoding="utf-8")
+    assert "--full" in log.splitlines()[-1]
+    assert "bad.py" in log.splitlines()[-1]
+    assert _stop(clone, tmp_path, stop_hook_active=True) == (0, "")   # one chance to fix, then the end
+    assert not list((clone / ".claude").glob(".quality-edited-s1*"))
 
 
 def test_stop_is_silent_when_no_doc_cites_what_the_session_changed(clone, tmp_path):
