@@ -1,6 +1,6 @@
 # backup_dados.py — task `backup` (DataForge df-sgyf): copia o que não tem reposição para um zip
 # datado fora do repo. Só data/raw (o Pluggy devolve pouco histórico), data/edicao.db (categorias e
-# regras editadas) e data/extratos (os PDFs do banco, df-z4fh.5) não se refazem; cleansed se reconstrói do
+# regras editadas) e a pasta da conexão extratos (os PDFs do banco, df-z4fh.5; ninho-dados/extratos) não se refazem; cleansed se reconstrói do
 # raw e curated é recriado a cada run. A pasta de extratos pode não existir ainda: o zip vai sem ela.
 # --ninho (df-8x0m.23.20.11) é o banco do app da casa (pessoas, lista, desejos), que também não se
 # refaz e mora fora do workspace; onde ele não existe (dev) o zip vai sem ele e a saída diz.

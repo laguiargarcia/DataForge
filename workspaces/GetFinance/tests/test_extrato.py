@@ -1,5 +1,5 @@
 """Extrato do banco em PDF (df-z4fh.5): o texto das páginas vira lançamentos e saldos do dia, e a task grava
-curated.extrato, curated.extrato_saldos e curated.extrato_arquivos a partir da pasta data/extratos/.
+curated.extrato, curated.extrato_saldos e curated.extrato_arquivos a partir da pasta da conexão extratos.
 
 A leitura pura (scripts/report/extrato.py) sobre texto no layout do PDF do banco, e a task rodada como
 processo num workspace de mentira, com PDFs feitos aqui. Dados falsos: nenhum nome, conta, descrição ou
@@ -19,6 +19,7 @@ from typing import NamedTuple
 import polars as pl
 import pypdf
 import pytest
+import yaml
 
 from tests import _delta_util
 
@@ -484,6 +485,13 @@ def _rodar_processo(ws):
         shutil.copy(_delta_util.SCRIPTS / arquivo, ws / "scripts" / arquivo)
     (ws / "connections").mkdir()
     shutil.copy(_delta_util.ROOT / "connections" / "connections.yaml", ws / "connections" / "connections.yaml")
+    # A conexão de verdade aponta para fora do workspace (../../ninho-dados/extratos, df-qut6.1): os PDFs vão
+    # para onde ela resolve, que com o workspace em <tmp>/workspaces/GetFinance cai dentro do tmp.
+    conexoes = yaml.safe_load((ws / "connections" / "connections.yaml").read_text(encoding="utf-8"))
+    pasta = (ws / conexoes["connections"]["extratos"]["path"]).resolve()
+    assert pasta.is_relative_to(ws.parent.parent.resolve())
+    pasta.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(ws / "data" / "extratos", pasta)
     base = {k: v for k, v in os.environ.items() if k != "PYTHONIOENCODING"}
     return subprocess.run(
         [sys.executable, str(ws / "scripts" / "cleansed2curated" / "cleansed2curated_extrato.py"),
@@ -509,7 +517,7 @@ def test_o_pdf_feito_aqui_tem_o_texto_que_o_banco_poe():
 
 
 def test_task_no_processo_do_engine_imprime_na_codificacao_do_locale(tmp_path):
-    ws = _workspace(tmp_path, {"a.pdf": A})
+    ws = _workspace(tmp_path / "workspaces", {"a.pdf": A})
     result = _rodar_processo(ws)
     assert result.returncode == 0, result.stderr
     assert "extrato: 1 arquivo(s) lido(s), 4 lançamentos, 3 saldos do dia, 0 dia(s) que não fecham" in result.stdout

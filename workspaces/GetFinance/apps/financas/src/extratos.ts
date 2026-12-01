@@ -1,5 +1,5 @@
 // A tela Extratos (df-7xk9.3): o PDF do extrato do banco sobe pelo backend do app (POST /extratos), que o
-// confere, guarda em data/extratos e pede o job extrato; a tela acompanha o job até o veredito refeito.
+// confere, guarda em ninho-dados/extratos e pede o job extrato; a tela acompanha o job até o veredito refeito.
 import { ErroEdicao, pedir, type Andamento } from './edicao'
 import { dataCurta } from './transacoes'
 

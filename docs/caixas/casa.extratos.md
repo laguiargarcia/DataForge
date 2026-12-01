@@ -11,15 +11,16 @@ status: pronto
 
 # Extratos em PDF
 
-The folder `data/extratos/` of the GetFinance workspace (connection `extratos`, type `pdf_dir`,
-`connections/connections.yaml::extratos`). It holds the bank's statement PDFs. The bank exports only PDF,
-and a PDF cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4fh.5).
+The folder `ninho-dados/extratos/` of prod, beside the house app's database (`ninho-dados/ninho.db`) and
+outside the GetFinance workspace (connection `extratos`, type `pdf_dir`, path `../../ninho-dados/extratos/`,
+`connections/connections.yaml::extratos`; Lucas, 2026-11-30, df-8x0m.23.35; moved from the workspace's
+`data/extratos/` in df-qut6.1). It holds the bank's statement PDFs. The bank exports only PDF, and a PDF
+cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4fh.5). The test
+`tests/test_backup.py::test_the_statement_folder_of_prod_sits_beside_the_house_app_database` keeps the
+connection beside the backup job's `ninho` param.
 
-**In the target** (`casaAlvo.extratosAlvo`; Lucas, 2026-11-30, df-8x0m.23.35): the PDFs move to a
-folder of the house server beside the app database, `ninho-dados/extratos`, and the `backup` job zips them with the app database.
-The server writes what a person uploads (df-8x0m.23.19.8); the pipeline reads them as input, like
-the edits. The connection moves in df-qut6.1; the real files are copied, with a backup first, in
-df-qut6.2. Until then the sections below describe today's folder.
+**In the target** (`casaAlvo.extratosAlvo`): the same folder; what changes is who writes it, the house
+server (df-8x0m.23.19.8) instead of today's Finanças backend.
 
 ## What it does, and what not
 

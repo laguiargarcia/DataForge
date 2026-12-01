@@ -9,7 +9,9 @@ import shutil
 import sqlite3
 import sys
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+import yaml
 
 from tests._delta_util import SCRIPTS, compile_script, exec_functions
 
@@ -90,6 +92,34 @@ def test_the_statement_pdfs_go_into_the_zip(tmp_path, capsys):
     with zipfile.ZipFile(zipped) as z:
         assert z.read("extratos/extrato-2026.pdf") == b"%PDF-fake-2026"
         assert z.read("extratos/2025/extrato-2025.pdf") == b"%PDF-fake-2025"
+
+
+def test_the_statement_pdfs_beside_the_house_app_database_go_into_the_zip(tmp_path, capsys):
+    """df-qut6.1: the statement folder is the house server's, outside the workspace; the connection path is
+    relative to the workspace, like --ninho, and the zip keeps them under extratos/."""
+    ws = _workspace(tmp_path)
+    conexoes = ws / "connections" / "connections.yaml"
+    conexoes.write_text(conexoes.read_text(encoding="utf-8").replace("path: data/extratos/", "path: ../ninho-dados/extratos/"),
+                        encoding="utf-8")
+    extratos = tmp_path / "ninho-dados" / "extratos"
+    extratos.mkdir(parents=True)
+    (extratos / "extrato-2026.pdf").write_bytes(b"%PDF-fake-2026")
+    assert _run(ws, "../backups", 3) == 0
+    assert "1 extrato(s)" in capsys.readouterr().out
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        assert z.read("extratos/extrato-2026.pdf") == b"%PDF-fake-2026"
+
+
+def test_the_statement_folder_of_prod_sits_beside_the_house_app_database():
+    """df-qut6.1: the extratos connection and the backup job's ninho param name the same folder of the house
+    server (<prod>/ninho-dados), so the PDFs the server writes are the ones the pipeline reads and zips."""
+    workspace = SCRIPTS.parent
+    conexoes = yaml.safe_load((workspace / "connections" / "connections.yaml").read_text(encoding="utf-8"))
+    job = yaml.safe_load((workspace / "jobs" / "backup" / "job.yaml").read_text(encoding="utf-8"))
+    extratos = PurePosixPath(conexoes["connections"]["extratos"]["path"])
+    ninho = PurePosixPath(job["tasks"][0]["params"]["ninho"])
+    assert extratos == ninho.parent / "extratos"
 
 
 def test_a_missing_statement_folder_is_no_error(tmp_path, capsys):

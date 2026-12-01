@@ -1,4 +1,4 @@
-"""Backend do app Finanças (df-7xk9.2): POST /extratos confere o PDF, guarda em data/extratos e pede o job
+"""Backend do app Finanças (df-7xk9.2): POST /extratos confere o PDF, guarda na pasta da conexão extratos (ninho-dados/extratos) e pede o job
 extrato; GET /extratos lista os guardados.
 
 Como tests/test_backend_edicao.py: o backend importado do arquivo, um workspace de mentira em tmp_path e a API
@@ -43,22 +43,24 @@ A_OUTRO = [A[0].replace(_cabecalho(), _cabecalho(conta="99999-9"))]
 
 @pytest.fixture
 def ws(tmp_path, monkeypatch):
-    """Workspace em tmp_path: connections.yaml do de verdade, duas contas BANK e um cartão em
-    cleansed.accounts, e dim_account; sem data/extratos."""
-    (tmp_path / "connections").mkdir()
-    shutil.copy(WS / "connections" / "connections.yaml", tmp_path / "connections" / "connections.yaml")
-    data = tmp_path / "data"
+    """Workspace em tmp_path/workspaces/GetFinance, como na prod, para a pasta dos extratos da conexão de
+    verdade (../../ninho-dados/extratos, df-qut6.1) cair em tmp_path: connections.yaml do de verdade, duas
+    contas BANK e um cartão em cleansed.accounts, e dim_account; sem a pasta dos extratos."""
+    ws = tmp_path / "workspaces" / "GetFinance"
+    (ws / "connections").mkdir(parents=True)
+    shutil.copy(WS / "connections" / "connections.yaml", ws / "connections" / "connections.yaml")
+    data = ws / "data"
     _delta_util.seed(data, "cleansed", "accounts", pl.DataFrame(
         {"id": [BANK, OUTRO, "p-card-1"], "type": ["BANK", "BANK", "CREDIT"],
          "number": ["0001234567-8", "99999-9", "1234"],
          "transfer_number": ["901/0001/0001234567-8", "901/0001/99999-9", None]}))
     _delta_util.seed(data, "curated", "dim_account", pl.DataFrame(
         {"pluggy_account_id": [BANK, OUTRO, "p-card-1"], "account_uuid": [CONTA, CONTA_OUTRO, "banco-credit-1234"]}))
-    monkeypatch.setenv("DATAFORGE_WORKSPACE_DIR", str(tmp_path))
+    monkeypatch.setenv("DATAFORGE_WORKSPACE_DIR", str(ws))
     monkeypatch.setenv("DATAFORGE_WORKSPACE", "Meu WS")
     monkeypatch.setenv("DATAFORGE_API", "http://127.0.0.1:1")
     monkeypatch.setenv(TOKEN_ENV, TOKEN)
-    return tmp_path
+    return ws
 
 
 @pytest.fixture
@@ -82,7 +84,8 @@ def cliente(ws, api):
 
 
 def _pasta(ws):
-    return ws / "data" / "extratos"
+    """A pasta do servidor ao lado do banco do app, fora do workspace (df-qut6.1)."""
+    return ws.parent.parent / "ninho-dados" / "extratos"
 
 
 def _guardados(ws):

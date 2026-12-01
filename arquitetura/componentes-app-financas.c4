@@ -21,7 +21,7 @@ model {
     rotasFinancasHoje = componente 'Rotas do backend Finanças' {
       #servidoPelaProd
       link ../docs/caixas/casa.financas.rotasFinancas.md 'doc'
-      description 'O app FastAPI (main.py) atrás do middleware do token: lê e grava categorias, regras, correções e explicações do edicao.db com as validações de edicao, mostra o efeito de uma regra nos dados de agora, recebe o extrato do banco em PDF (confere, guarda em data/extratos, lista os guardados) e pede os jobs reclassificar e extrato à API do DataForge; acha o lago, o edicao.db e os extratos pelo connections.yaml do workspace'
+      description 'O app FastAPI (main.py) atrás do middleware do token: lê e grava categorias, regras, correções e explicações do edicao.db com as validações de edicao, mostra o efeito de uma regra nos dados de agora, recebe o extrato do banco em PDF (confere, guarda em ninho-dados/extratos, lista os guardados) e pede os jobs reclassificar e extrato à API do DataForge; acha o lago, o edicao.db e os extratos pelo connections.yaml do workspace'
       technology 'Python, FastAPI, polars, pypdf, httpx, PyYAML'
       metadata {
         codigo [

@@ -16,7 +16,7 @@ The Finanças app's own process: a FastAPI app that DataForge starts on demand a
 
 - Edits `data/edicao.db` (categories, rules, corrections, explanations), with the validations of the
   pipeline's `edicao.py` (the docstring of `backend/main.py`; `backend/main.py::_gravar`).
-- Takes the bank statement PDF, checks it with the pipeline's reader and stores it in `data/extratos`
+- Takes the bank statement PDF, checks it with the pipeline's reader and stores it in the `extratos` connection's folder, `ninho-dados/extratos`
   (`backend/main.py::_guardar_extrato`).
 - Asks DataForge's API for the jobs `reclassificar` and `extrato` (`backend/main.py::JOB_APLICAR`, `::JOB_EXTRATO`, `::_pedir`).
 - It does not run the pipeline and does not write the lake: the curated and cleansed

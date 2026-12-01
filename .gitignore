@@ -74,6 +74,9 @@ AGENTS.md
 *.parquet
 data/
 workspaces/*/data/
+# The house server's data folder (ninho.db, the statement PDFs): in dev it sits at the root of the
+# checkout, beside workspaces/, as in prod (df-qut6.1).
+/ninho-dados/
 workspaces/*/data/bridge/
 
 # Excel workbooks are never committed (the report is no longer an Excel deliverable).

@@ -8,7 +8,7 @@ o efeito de uma regra. Aplicar só pede o job `reclassificar` à API do DataForg
 do workspace.
 
 Recebe também o extrato do banco em PDF (df-7xk9.2): confere com o mesmo leitor da task `extrato`
-(scripts/report/extrato.py), guarda em data/extratos com nome pelo período e pede o job `extrato`, que relê
+(scripts/report/extrato.py), guarda na pasta da conexão extratos (ninho-dados/extratos) com nome pelo período e pede o job `extrato`, que relê
 a pasta e refaz o veredito. Nenhuma recusa diz valor, conta ou o nome do arquivo enviado.
 """
 import io

@@ -859,7 +859,7 @@
       "title": "Tipos de task"
     },
     {
-      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Muda: saem de data/extratos do workspace para uma pasta do servidor ao lado do banco do app (ninho-dados/extratos), que entra no mesmo backup; o servidor grava, o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). A cópia dos PDFs que já existem é df-qut6.2",
+      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: quem grava passa a ser o servidor, no lugar do backend do app Finanças do PC",
       "id": "casaAlvo.extratosAlvo",
       "kind": "banco",
       "links": [
@@ -869,10 +869,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-qut6.1",
-          "df-qut6.2"
-        ]
+        "bead": "df-8x0m.23.19.8"
       },
       "tags": [
         "muda",
@@ -1705,7 +1702,7 @@
       "tags": [
         "servidoPelaProd"
       ],
-      "technology": "Pasta de arquivos (data/extratos)",
+      "technology": "Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)",
       "title": "Extratos em PDF"
     },
     {
@@ -1726,7 +1723,7 @@
       "title": "Backend GetFinance"
     },
     {
-      "description": "O app FastAPI (main.py) atrás do middleware do token: lê e grava categorias, regras, correções e explicações do edicao.db com as validações de edicao, mostra o efeito de uma regra nos dados de agora, recebe o extrato do banco em PDF (confere, guarda em data/extratos, lista os guardados) e pede os jobs reclassificar e extrato à API do DataForge; acha o lago, o edicao.db e os extratos pelo connections.yaml do workspace",
+      "description": "O app FastAPI (main.py) atrás do middleware do token: lê e grava categorias, regras, correções e explicações do edicao.db com as validações de edicao, mostra o efeito de uma regra nos dados de agora, recebe o extrato do banco em PDF (confere, guarda em ninho-dados/extratos, lista os guardados) e pede os jobs reclassificar e extrato à API do DataForge; acha o lago, o edicao.db e os extratos pelo connections.yaml do workspace",
       "id": "casaHoje.financasHoje.rotasFinancasHoje",
       "kind": "componente",
       "links": [
@@ -3910,13 +3907,9 @@
       "id": "casaAlvo.pipelineAlvo -> casaAlvo.extratosAlvo: O job extrato lê os PDFs como entrada; o job backup copia",
       "kind": "leitura",
       "links": [],
-      "metadata": {
-        "bead": "df-qut6.1"
-      },
+      "metadata": {},
       "source": "casaAlvo.pipelineAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "O job extrato lê os PDFs como entrada; o job backup copia"
@@ -3991,13 +3984,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-qut6.1",
         "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
       },
       "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "Copia os PDFs"
@@ -4059,13 +4049,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-qut6.1",
         "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py"
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "Lê os PDFs (task extrato)"

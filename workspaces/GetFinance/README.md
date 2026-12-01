@@ -59,7 +59,7 @@ behind any job of the workspace) with `GET /aplicar/{id}` for its status. Saving
 `POST /extratos` takes a bank-statement PDF as the raw body (`Content-Type: application/pdf`, at most
 20 MB): it reads it with the task's reader, refuses it without saving when it is not a statement (422),
 its agency and account do not match exactly one BANK account (422), the same file (by its bytes) or a
-statement of that account for the same period is already stored (409) or it is too big (413); otherwise it saves it in `data/extratos/` as
+statement of that account for the same period is already stored (409) or it is too big (413); otherwise it saves it in `../../ninho-dados/extratos/` as
 `extrato_<from>_<to>.pdf` (`-2`, `-3`... when another account has that period; never the uploaded name),
 answers 201 with the period, the counts, the days whose balance differs from `curated.extrato_saldos`
 (accepted anyway) and the `execution_id` of the `extrato` job it asked for (follow it with
@@ -100,7 +100,7 @@ Node is needed only to change the front end, from the app folder after `npm ci`:
 |---|---|---|
 | `data/raw/` | **No.** Pluggy only returns a short window of history | Backed up weekly by the `backup` job |
 | `data/edicao.db` (categories, rules and corrections you edit) | **No** | Same backup |
-| `data/extratos/` (the bank statement PDFs you drop there) | **No.** The bank's app exports them | Same backup |
+| `../../ninho-dados/extratos/` (the bank statement PDFs, beside the house app's database; outside the workspace) | **No.** The bank's app exports them | Same backup |
 | `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
@@ -121,11 +121,11 @@ Rules that follow from this table:
 ## Backup
 
 `jobs/backup` (trigger `triggers/backup.yaml`, weekly) zips `data/raw/`, a consistent copy of
-`data/edicao.db`, the statement PDFs of `data/extratos/` and a consistent copy of the house app's
+`data/edicao.db`, the statement PDFs of `../../ninho-dados/extratos/` (the connection `extratos`) and a consistent copy of the house app's
 database (`../../ninho-dados/ninho.db`, the param `ninho`; where it does not exist the zip goes without it) into `../../../_backups/GetFinance/` (relative to the prod workspace, so
 `projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
-`data/raw/`, `edicao.db` over `data/edicao.db` and `extratos/` over `data/extratos/`, then rebuild cleansed
+`data/raw/`, `edicao.db` over `data/edicao.db` and `extratos/` over `../../ninho-dados/extratos/`, then rebuild cleansed
 with `reprocess.py`. To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
 at the path `NINHO_BANCO` names (removing a `ninho.db-wal` and a `ninho.db-shm` left beside it) and start
 the server again; sessions older than the copy are still valid, newer ones log in again.
@@ -134,13 +134,13 @@ the server again; sessions older than the copy are still valid, newer ones log i
 
 The bank only exports the checking-account statement as a PDF. Add it on the **Extratos** screen of the
 Finanças app: "Escolher PDF" sends it to `POST /extratos` of its backend (above), which checks the file,
-saves it in `data/extratos/` as `extrato_<from>_<to>.pdf` and runs the job `extrato` at once; the screen
+saves it in `../../ninho-dados/extratos/` as `extrato_<from>_<to>.pdf` and runs the job `extrato` at once; the screen
 shows whether it was accepted (or why not), its period and counts, the days whose balance differs from a
 stored statement, and follows the job until the Conferência has the new verdict. If the file was saved
 but the job could not be asked for (502), the verdict comes with the next daily run: sending the same
 file again would be refused as already stored. The screen also lists the stored statements
-(`GET /extratos`). Saving the PDF by hand still works: as the bank's app exports it, in `data/extratos/`
-of the prod workspace (create the folder the first time; any file name ending in `.pdf`). The upload refuses a file whose bytes are already in the folder under any name, and a
+(`GET /extratos`). Saving the PDF by hand still works: as the bank's app exports it, in `ninho-dados/extratos/`
+of prod, beside `workspaces/` (create the folder the first time; any file name ending in `.pdf`). The upload refuses a file whose bytes are already in the folder under any name, and a
 statement of the same account and period that an earlier upload saved; a file saved by hand under another
 name with different bytes (another export of the same period) is not seen as the same one, so it is
 accepted and both stay (no entry is counted twice: each day's entries come from one file). The next
