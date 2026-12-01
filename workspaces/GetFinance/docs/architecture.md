@@ -17,8 +17,8 @@ data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON
    │  raw2cleansed/raw2cleansed{,_accounts,_bills,_investments}.py
    │      (transform: dedupe by id, type-cast, rename accountName→account)
    ▼
-data/cleansed/<table>/   (Delta tables: transactions, accounts, bills, investments,
-                          investments_unmapped)
+data/cleansed/<table>/   (Delta tables: transactions, accounts, bills, investments;
+                          investments_unmapped is written by the curated task dim_investments)
    │  cleansed2curated/*.py     (build star schema: conformed dims + facts)
    ▼
 data/curated/<table>/    (Delta tables: dim_account, dim_investment, dim_calendar,
@@ -115,7 +115,8 @@ description VARCHAR, account VARCHAR, ingested_at
 
 ### curated — Delta tables (star schema)
 Delta tables at `data/curated/<table>/`, written by the scripts under `scripts/cleansed2curated/`
-(most write one table; `extrato` and `veredito_suspeitos` write three):
+(most write one table; `extrato` and `veredito_suspeitos` write three, and `dim_investments`
+writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated_investments.py:110`, `:126`):
 
 - `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
 - `dim_investment` — one row per stable investment identity. Full overwrite.
@@ -364,8 +365,10 @@ rules, key)` in `functions.py`, and rule lists kept as data next to it (`RAW_*_R
 `CLEANSED_TRANSACTIONS_RULES`, `FACT_*_RULES`, and the reconciliation lists used with
 `layer_totals`). Each rule is `(name, severity, check)`:
 
-- `impossible`: `validate` raises `DataValidationError`, the task fails before writing, the rest of
-  the job is skipped and curated keeps the last good day. The error lists every broken rule with a
+- `impossible`: `validate` raises `DataValidationError`, the task fails before writing, every task
+  downstream of it in the data chain is skipped, and their curated tables keep the last good day.
+  `calendar` (no dependency) and the check tasks whose edges accept `skipped` (`extrato`,
+  `conferencia_fatura`) still run when their own inputs succeeded. The error lists every broken rule with a
   count and a few ids (never amounts or names: logs may be shared).
 - `suspicious`: recorded in `data/validation/<check>.json` (connection `validation`) and the write
   goes on. The `data_warnings` task at the end of `finance_daily` prints them and fails, which is
@@ -403,7 +406,12 @@ more than a year away is suspicious; a `snapshot_date` after the run day is impo
 Job wiring: the run fails when a task failed and no dependent whose edge accepts `failed` (`when:
 failed` or `completed`) ran, or when an `error` task failed; skipped tasks are neutral
 (`run_status`, `dataforge/engine.py:64-83`, df-h864; `docs/subsystems/engine.md`, "Outcome rule").
-`finance_daily`, `reclassificar` and `extrato` keep a `job_failed` error task so the run says why.
+In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is what fails the run: a
+failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`) is
+taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
+`veredito_suspeitos`, `conferencia_fatura`; `jobs/finance_daily/job.yaml:204`, `:225`, `:240`,
+`:265-268`), so without it the run would end `success` (`:315`; `jobs/extrato/job.yaml:27-28`). In
+`reclassificar`, a linear chain, it only says why.
 While `alert_warnings` is inactive, a suspicious finding leaves the run `failed` with the data
 already written (DataForge df-vlfl, open). `data_warnings` runs once
 (`retry: {attempts: 1}` on the task): it answers from the findings this run recorded, so a retry only
@@ -425,7 +433,8 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
   as a module — keep it import-side-effect free.
 - `landing2raw.py` writes every Pluggy field as `VARCHAR`; type-casting happens at the cleansed
   layer. Don't assume typed columns before `transform`.
-- All generated artifacts live under `data/` (gitignored). Each table is its own Delta directory
+- The pipeline's artifacts live under `data/` (gitignored); DataForge's run history is
+  `<workspace>/dataforge.db` (below), and the app backend's log goes to `<workspace>/logs/`. Each table is its own Delta directory
   (`data/cleansed/<table>/` or `data/curated/<table>/`); there is no shared lock to contend with.
 - DataForge's databases: `dataforge run`, `scheduled-run` and the API write task rows to
   `<workspace>/dataforge.db`, and run rows (`job_runs`) go to `$DATAFORGE_HOME/dataforge.db`;

@@ -241,8 +241,8 @@ tasks:
 
   # ── Data checks and alerts (ADR 0004, df-ahua.3) ────────────────────────────
   # The checks themselves run inside the scripts above, before each write (validate() in
-  # functions.py). An IMPOSSIBLE finding makes its task fail, so everything after it is skipped and
-  # curated keeps yesterday's data. A SUSPICIOUS finding is recorded and the data goes on.
+  # functions.py). An IMPOSSIBLE finding fails its task and skips the tasks downstream in the data chain
+  # (calendar, checks with skipped edges still run). A SUSPICIOUS finding is recorded, the data goes on.
   #
   # Two engine rules shape what follows (dataforge/engine.py, run_status; DataForge df-h864, core
   # PR #49, which replaced the old leaf-only rule): the run is `failed` when a task failed and no

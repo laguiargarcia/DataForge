@@ -50,7 +50,9 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
   it from them (df-0xtw): `reprocess.py` does not, the backup leaves it out (df-nuyz), and losing it
   loses that history.
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
-  every dependent is skipped, so curated keeps yesterday's tables (`jobs/finance_daily/job.yaml:242-245`).
+  every task downstream of it in the data chain is skipped, so their curated tables keep yesterday's;
+  `calendar` and the check tasks whose edges accept `skipped` (`extrato`, `conferencia_fatura`) still
+  run when their own inputs succeeded (`jobs/finance_daily/job.yaml:242-245`).
 - One curated writer at a time, through `depends_on` edges, several only for serialization
   (`jobs/finance_daily/job.yaml:12-15`).
 - `conferencia_saldo` reads the explained differences from `data/edicao.db` read-only
