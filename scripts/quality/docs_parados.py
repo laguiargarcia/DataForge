@@ -176,7 +176,7 @@ def citacoes_dos_arquivos(root: Path, arquivos: list[str], base: str | None = No
     return [a for a in avisos if any(f" cites {arquivo}::" in a for arquivo in arquivos)]
 
 
-def main(argv: list[str]) -> int:
+def main(argv: list[str]) -> None:
     """`docs_parados.py FILE...`: print the doc citations to read for these files; never fails."""
     root = Path(__file__).resolve().parents[2]
     arquivos = [Path(a).resolve().relative_to(root).as_posix() for a in argv if Path(a).resolve().is_relative_to(root)]
@@ -184,11 +184,10 @@ def main(argv: list[str]) -> int:
         avisos = citacoes_dos_arquivos(root, arquivos)
     except Exception as erro:  # noqa: BLE001 -- a warning must never break the hook that calls it
         print(f"docs: citation check failed: {erro}", file=sys.stderr)
-        return 0
+        return
     if avisos:
         print("\n".join(avisos))
-    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    main(sys.argv[1:])
