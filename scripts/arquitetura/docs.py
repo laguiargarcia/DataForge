@@ -34,7 +34,8 @@ incomplete front matter, but its code: need not cover the box.
 (not docs/adr/, frozen, nor docs/INDEX.md, generated, nor the HISTORIA docs): each `path:N` and
 `path:N-M`, and each bare `:N` or `:N-M`, which belongs to the last file cited before it in the same
 doc (by a citation, or by a tracked file named alone in backticks; a name alone that could be
-several files makes the next bare :N fail). It fails, naming the doc, its line and the citation,
+several files makes the next bare :N fail). A bare `::name` belongs to that last file too, and
+fails unless the file was cited in the same paragraph or table cell (df-uo2l3.8). It fails, naming the doc, its line and the citation,
 when the path names no file, could be several files, a bare :N follows no file, the range is not
 one (line 0, or N-M with M < N), or the line is past the file's end. Only the files git tracks
 count (git ls-files under the repo root). A path resolves from the repo root, else from the nearest
@@ -47,7 +48,9 @@ is what the file's kind defines (SIMBOLOS): in a .py, a def, class or name an as
 the module (also under a module-level if/try/with/for/while) and Class.name inside a class, nested
 (Class.Inner.method);
 in a .c4, an element's id (nested under its parents and `extend`) or its name alone, and an arrow
-`source->target` as written; in a .yaml/.yml, a key alone or as its dotted path from the top; in a
+`source->target` as written or by the short names of its ends when exactly one arrow fits (the
+form as written wins, so two arrows that differ only in how much of the ids they write are told
+apart by writing the longer one in full); in a .yaml/.yml, a key alone or as its dotted path from the top; in a
 .toml, a table by its full path (and those above it) and a key alone or with its table, never an
 array item; in a .ts/.tsx/.js/.jsx/.mjs/.cjs, a function, class, const, let, var, interface, type
 or enum at column 0, and the names of an `export { a, b as c }`. A symbol of any other kind of file fails, as does a .py that does not
@@ -683,17 +686,39 @@ def _problema(alvo: str | tuple | None, raiz: Path, cache: dict) -> str | None:
     return alvo
 
 
+def _trechos(lines: list[str]):
+    """Each line with its number and the stretch it is in: a paragraph (a blank line or a heading
+    ends it) or one row of a table."""
+    trecho = 0
+    for number, line in enumerate(lines, start=1):
+        if not line.strip() or line.startswith(("#", "|")):
+            trecho += 1
+        yield number, trecho, line
+
+
+def _longe_do_arquivo(match: re.Match, aqui: tuple, citado_em: tuple | None) -> str | None:
+    """The problem of a bare ::name whose file was cited in another paragraph or table cell: deleting
+    or moving that other text would hang the name on a different file without a sound."""
+    if match["ssimbolo"] and citado_em is not None and aqui != citado_em:
+        return f"{match[0]} has no file cited before it in its paragraph or table cell: write the path here"
+    return None
+
+
 def _citacoes_de(doc: str, raiz: Path, arquivos: set[str], cache: dict) -> list[str]:
     try:
         code = ler_front_matter(raiz / doc).get("code")
     except ValueError:
         code = None
     code = code if isinstance(code, list) else []
-    problems, ultimo = [], None
-    for number, line in enumerate((raiz / doc).read_text(encoding="utf-8").splitlines(), start=1):
+    problems, ultimo, citado_em = [], None, None
+    for number, trecho, line in _trechos((raiz / doc).read_text(encoding="utf-8").splitlines()):
         for match in _CITACAO.finditer(line):
+            aqui = (trecho, line.count("|", 0, match.start()) if line.startswith("|") else 0)
+            antes = ultimo
             ultimo, alvo = _ler_citacao(match, ultimo, lambda p: _resolver(p, doc, code, arquivos))
-            if problema := _problema(alvo, raiz, cache):
+            if ultimo is not antes:
+                citado_em = aqui
+            if problema := _longe_do_arquivo(match, aqui, citado_em) or _problema(alvo, raiz, cache):
                 problems.append(f"error: {doc}:{number}: {problema}")
     return problems
 
