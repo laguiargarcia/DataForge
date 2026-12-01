@@ -167,5 +167,6 @@ Lucas, 2026-12-01 ("ok" to Claude's proposal):
 - ninho passes the option on "apply": a second "apply" (a lost answer, two tabs) does not start a
   second run. The Task Scheduler passes nothing, so the daily job always waits and the day's load
   is never lost to an "apply" running at that moment.
-- Still to answer, proposed by Claude: when the run that holds the workspace is also an "apply",
-  the server answers the id of that run instead of an error (df-8x0m.23.57).
+- When the run that holds the workspace is also an "apply", the server answers the id of that run
+  and the screen follows it; when it is another job (the daily one), the server answers an error
+  that says so ("ok" to Claude's proposal; df-8x0m.23.57).

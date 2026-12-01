@@ -151,6 +151,7 @@ Lucas, 2026-12-01, the rule inside finances, for now:
 - She may fire "apply".
 - He is the admin and has access to the data, so in practice he can see hers: not a problem.
 
-Still open (df-8x0m.23.6.8): where the owner's mark lives (he is not sure yet), and whether the
-category dictionary and the rules are one for both or one per person. Until it is built the split
+- The category dictionary and the rules are one per person ("um por pessoa").
+
+Still open (df-8x0m.23.6.8): where the owner's mark lives (he is not sure yet). Until it is built the split
 stays by module: only Lucas's accounts enter the pipeline and only his user has finances.
