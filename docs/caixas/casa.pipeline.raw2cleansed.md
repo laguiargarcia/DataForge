@@ -37,6 +37,13 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
   intact, never an empty overwrite (`raw2cleansed.py:183-188`, A11). The three snapshot entities
   (accounts, bills, investments) instead write an empty typed table (`raw2cleansed_accounts.py:47-54`,
   `raw2cleansed_bills.py:37-42`, `raw2cleansed_investments.py:41-46`).
+- **What leaves cleansed** (`gone_from_latest_fetch`, `scripts/functions/functions.py:277-313`,
+  df-75ol): a card id absent from the latest fetch inside its account's window leaves; a bank id
+  leaves only when it was PENDING (`GONE_IS_REMOVED`, `:266`). An account where a run would remove
+  more than 20 ids and more than 10 % of its window is held: nothing leaves it, and a suspicious
+  finding is recorded (`FETCH_REMOVALS_RULES`, `:699-702`). Bills: one per account and due month,
+  a referenced bill first, then the latest `updatedAt` (`kept_bill_ids`, `:316-330`, df-hog).
+  The full rule is in the workspace's `docs/architecture.md`, "cleansed".
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml:63-104`;
   `scripts/reprocess.py:23-25`).
 

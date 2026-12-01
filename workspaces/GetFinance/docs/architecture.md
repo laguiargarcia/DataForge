@@ -11,7 +11,7 @@ related_issues: []
 
 ```
 Pluggy API
-   │  landing/landing2raw.py    (fetch: accounts + transactions + investments, all VARCHAR)
+   │  landing/landing2raw.py    (fetch: accounts + transactions + bills + investments, all VARCHAR)
    ▼
 data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON flattened to strings)
    │  raw2cleansed/raw2cleansed{,_accounts,_bills,_investments}.py

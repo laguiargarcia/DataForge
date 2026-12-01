@@ -111,8 +111,8 @@ write_delta_overwrite(args.target, "dim_investment", dim)
 
 # Quarantine: cleansed holdings with no mapping entry in investments.yaml — surfaced for manual
 # repoint/onboarding (add the pluggy_holding_id under holdings:), never auto-resolved (A1).
-# Written back to the cleansed db, mirroring U3's accounts_unmapped (holding-grain LEFT-JOIN-NULL
-# on the natural key). This realizes the investments quarantine table A1 deferred to U5–U7.
+# Written back to the cleansed db (holding-grain LEFT-JOIN-NULL on pluggy_holding_id); accounts
+# have no such table since df-6j6, where every account flows. This realizes the investments quarantine table A1 deferred to U5–U7.
 unmapped = (
     investments.join(holding_map, left_on="id", right_on="pluggy_holding_id", how="anti")
     .select(

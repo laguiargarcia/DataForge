@@ -18,8 +18,8 @@ How GetFinance ingests bank data from the [Pluggy](https://pluggy.ai) API, the s
 that data, and how an account is linked to its stable identity so that Pluggy's churning
 UUIDs need no re-mapping on a reconnect (done in df-6j6, §4).
 
-> All facts here are verified against the **live API** (sandbox `MeuPluggy` connector,
-> 2026-06-04) and the official docs. AI agents: Pluggy publishes an LLM-friendly index at
+> All facts here are verified against the **live API** (the `MeuPluggy` connector 200 that
+> prod uses, §8; 2026-06-04) and the official docs. AI agents: Pluggy publishes an LLM-friendly index at
 > <https://docs.pluggy.ai/llms.txt> (every page has a `.md` twin; endpoints are in OpenAPI).
 
 Source of truth in code: `workspaces/GetFinance/scripts/functions/functions.py` (API client)
@@ -61,7 +61,10 @@ ITEM_IDS=<item-uuid>[,<item-uuid>...]   # comma-separated; one entry per connect
 
 The fetch loop (`landing2raw.py:37-60`) is: **for each `item_id` in `ITEM_IDS`** → list
 accounts → per account list transactions, and bills when the account is CREDIT; then list
-investments. Empty results are tolerated (an empty account contributes nothing downstream).
+investments. Empty results are tolerated (an empty account contributes nothing downstream). Any
+answer other than 200 raises (`functions.py:42-48`); every fetch comes before any write, so the
+task writes nothing (`landing2raw.py:35-36`), and the task retry covers a `429`: `fetch` has 7
+attempts 300 s apart (`jobs/finance_daily/job.yaml:22-29`). The client itself never sleeps or backs off.
 
 ### Transactions use the cursor endpoint `GET /v2/transactions` (df-1f1, done)
 
@@ -120,7 +123,8 @@ The `itemId` also carries a **`connector`** block (from `GET /items/{id}`):
 
 **Pain (before df-6j6):** every time a connection is deleted and re-created, `item_id` and
 every `account.id` change; the old account map, keyed by `account.id`, then needed a manual edit.
-Today the account identity is derived from the natural key below, so only `ITEM_IDS` changes.
+Today the account identity is derived from the natural key below, so for accounts only `ITEM_IDS`
+changes; holdings still need step 3 of §9.
 
 ### When do IDs actually change?
 
@@ -132,8 +136,8 @@ Today the account identity is derived from the natural key below, so only `ITEM_
 | Connector deprecated | 30-day window, then auto-deleted | **New UUIDs** on re-connect to a new connector |
 
 So a normal reconnect that *just refreshes credentials keeps the IDs*. Churn happens on
-**delete-and-recreate** (and the sandbox 30-day auto-delete is the most likely cause for
-this project). In every churn case the **real bank account is unchanged**, so its
+**delete-and-recreate**. Prod's items use the connector 200 `MeuPluggy` (§8), not a sandbox
+item, so the sandbox row above is not what churns them; a delete and re-create is. In every churn case the **real bank account is unchanged**, so its
 natural-identity fields stay identical.
 
 ### The stable natural key (answer to "link independent of ID")
@@ -168,7 +172,7 @@ than trusting the per-account fields.
 ### How accounts are linked today (done in df-6j6, closed 2026-06-04)
 
 - `config/institutions.yaml` holds only `banks:`, the COMPE code → display name, set once per
-  bank (`config/institutions.yaml:1-23`).
+  bank (`config/institutions.yaml:1-22`).
 - A BANK account's institution is its bank code from `transferNumber`; a code missing from
   `banks:` gives `unknown-<code>`, and no code gives `unknown`
   (`cleansed2curated_accounts.py:62`, `:110-116`). A CREDIT account takes the institution of
@@ -178,8 +182,8 @@ than trusting the per-account fields.
   `account.id` after a churn lands on the same `account_uuid`, so curated history continues.
 - No account is filtered out: every account flows to `dim_account` (`:150`).
 - Holdings are not derived: they stay keyed by `pluggy_holding_id` in `investments.yaml`
-  (natural key deferred to df-rir). The only thing still captured per connection is the new
-  `item_id` (see §5).
+  (natural key deferred to df-rir). So a reconnect captures the new `item_id` (see §5) and
+  each new `pluggy_holding_id` (§9, step 3).
 
 ---
 
@@ -197,7 +201,7 @@ hand-copying:
   `item/login_succeeded`) by passing `webhookUrl` when creating the connect token / item, or
   via `POST /webhooks`. Pluggy `POST`s JSON; you must reply `2xx` within 5 s (retries up to 9×).
 - **Reality for this local tool**: no public HTTPS endpoint → webhooks are impractical;
-  capture the `item_id` once from the dashboard / widget and append it to `ITEM_IDS`. The
+  capture the `item_id` once from the dashboard / widget and put it in `ITEM_IDS` (§9). The
   natural-key linking (§4) removed the account-map churn, which was the bulk of the pain.
 
 `clientUserId` can tag items at creation (carried from the connect token), but does **not**
@@ -242,8 +246,8 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.
 
-> **Implication:** if the connected item has **no auto-sync** (sandbox, or a non-Production
-> app → `nextAutoSyncAt` is `null`), a daily GetFinance run just re-reads the *same* stored
+> **Implication:** if the connected item has **no auto-sync** (a sandbox item, a non-Production
+> app, or an item that stopped syncing → `nextAutoSyncAt` is `null`; df-qvui is one of prod's), a daily GetFinance run just re-reads the *same* stored
 > data. Real freshness then depends on a manual reconnect / `PATCH`. Confirm `nextAutoSyncAt`
 > before assuming the daily fetch sees new transactions.
 
@@ -263,7 +267,8 @@ A `429` carries `RateLimit-Limit`, `RateLimit-Reset` (seconds until reset), and 
 (always `60`); the counter clears after one minute. `GET /accounts/{id}/balance` (real-time
 balance) shares the **institution's** sync quota, not these. GetFinance is low-volume today,
 but `list_transactions` paginates with **no backoff** — a multi-account, multi-page backfill
-can approach 360/min. If a fetch returns `429`, sleep `Retry-After` and retry.
+can approach 360/min. Advice, not what the code does: a client that meets a `429` should sleep
+`Retry-After` and retry. GetFinance's fetch instead fails and the task retry runs it again (§2).
 
 ### Partial data — warnings vs. errors
 
@@ -280,21 +285,31 @@ logging rather than silently dropping.
 ## 8. Connectors
 
 `GET /connectors` lists every institution; `GET /connectors/{id}` for one. `connector.id` is
-stable. **Direct** connectors (scraping/sandbox) — e.g. `MeuPluggy` sandbox = **200**.
-**Open Finance** (regulated) connectors have id **≥ 601** (Itaú OF = 601) and use an OAuth
-redirect flow (create item → open returned URL → user logs in at the bank → callback).
+stable. **Direct** connectors (scraping/sandbox) have low ids. **Open Finance** (regulated)
+connectors have id **≥ 601** (Itaú OF = 601) and use an OAuth redirect flow (create item → open
+returned URL → user logs in at the bank → callback).
+
+**Prod uses the connector 200 `MeuPluggy`** (`PERSONAL_BANK`, not Open Finance; checked with
+`GET /items` on 2026-11-21, df-7twv), not the bank's own connector. It mirrors the connection the
+owner made in the MeuPluggy app, which is the one that talks to the bank. So the data comes
+through two layers: bank → the bank's connector in the MeuPluggy app → connector 200 → GetFinance.
+That is why `providerId` comes back null, and why a change to the bank's connector (Pluggy's
+changelog) reaches GetFinance through that layer, not through a connector of ours.
 
 ---
 
 ## 9. How GetFinance onboards a new bank today
 
-1. `workspaces/GetFinance/.env` → append the new `item_id` to `ITEM_IDS`. This is the only
-   edit a reconnect needs.
+1. `workspaces/GetFinance/.env` → a new bank appends its `item_id` to `ITEM_IDS`; a reconnect
+   replaces the old item's id with the new one (the old item is deleted at Pluggy). A reconnect
+   needs this and, when the item has investments, step 3.
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
 3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → map each
-   new holding: `"<pluggy_holding_id>": {holding_uuid, alias}`. On a reconnect, repoint the new
-   `pluggy_holding_id` to the same `holding_uuid`.
+   new holding under `holdings:`, as `"<pluggy_holding_id>": {holding_uuid, alias}`. On a
+   reconnect, repoint the new `pluggy_holding_id` to the same `holding_uuid`: an unmapped holding
+   is left out of `fact_investment_position` (`fact_investment_position.py:13-16`), which no
+   code rebuilds (df-0xtw), so those days of history are lost.
 
 Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
 `cleansed.investments_unmapped` and never reach curated

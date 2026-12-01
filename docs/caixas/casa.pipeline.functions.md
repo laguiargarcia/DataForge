@@ -20,6 +20,7 @@ and nothing imports it.
 | Pluggy HTTP client, credentials from `.env` (`load_dotenv` at load) | `functions.py:17-185` |
 | workspace root and connections | `_workspace_root`, `_connection_config`, `_connection_root` (`:188-212`) |
 | raw write (one parquet per entity and ingestion day, all text) | `write_parquet_partition` (`:218`) |
+| transform rules: latest row per id, ids gone from the latest fetch (df-75ol), the bill kept per statement (df-hog) | `latest_by_key`, `gone_from_latest_fetch`, `kept_bill_ids` (`:245-330`) |
 | data checks: rules, `validate`, findings | `:333-555`, rule lists from `:577` |
 | Delta helpers and the reprocess subprocess | `run_transform_subprocess` (`:986`), `delta_table_path` (`:996`) |
 
