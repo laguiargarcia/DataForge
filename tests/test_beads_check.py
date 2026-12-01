@@ -402,6 +402,8 @@ def test_the_help_of_a_close_verb_is_not_a_close(command):
     'bd close df-x --reason "unbalanced',
     "bd todo add Uma tarefa",
     "bd todo add 'Uma tarefa' -p 1",
+    "bd todo -qd add T U",
+    "bd todo --actor=me -qd add T U",
 ])
 def test_shortcuts_around_the_check_are_refused(command):
     steps = check.read_line(command)
@@ -601,11 +603,18 @@ def test_a_create_is_refused_exactly_when_it_lacks_a_valid_box(spelled, kind, su
     ("bd create T -ql c4:transversal", {"c4:transversal"}, ""),
     ("bd create T -p1 -l c4:transversal", {"c4:transversal"}, ""),
     ("bd q T -l=c4:transversal -ttask", {"c4:transversal"}, "task"),
+    ("bd create T -ql=c4:transversal", {"c4:transversal"}, ""),
 ])
 def test_short_flags_glued_or_run_together_are_read_like_bd_reads_them(command, labels, kind):
     """`-lc4:x` was refused as a create with no box, and `-p1` swallowed the next flag (df-8x0m.23.51)."""
     steps = check.read_line(command)
     assert [(s.kind, set(s.labels), s.issue_type) for s in steps] == [("create", labels, kind)]
+
+
+@pytest.mark.parametrize("command", ["bd done df-a -fr x", "bd close df-a -qr=x", "bd todo done df-a --reason x"])
+def test_a_short_reason_run_together_is_the_close_reason(command):
+    """`done` has the bool -f like close, and `-r=x` drops its `=` (df-8x0m.23.51 review)."""
+    assert [(s.kind, s.bead, s.reason) for s in check.read_line(command)] == [("close", "df-a", "x")]
 
 
 @pytest.mark.parametrize("command", [
