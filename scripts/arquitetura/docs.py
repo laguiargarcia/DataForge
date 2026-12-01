@@ -132,6 +132,7 @@ STATUS = ("esboço", "pronto")
 _CHAVE = re.compile(r"[A-Za-z_][\w-]*")
 _PLANO = re.compile(r"[\w./-]+")
 _ASPAS = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
+_ASPAS_OU_COMENTARIO = re.compile(_ASPAS.pattern + r"|//.*")
 _LINK = re.compile(rf"\s*link\s+\S+\s+'{TITULO}'\s*")
 # The history docs: gitignored, only in the main checkout (indice_docs.py leaves them out of the INDEX too)
 HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/workbook-handoff.md")
@@ -429,12 +430,15 @@ def _ler_solta(match: re.Match, ultimo: _Ultimo) -> tuple[_Ultimo, str | tuple |
 def _ler_citacao(match: re.Match, ultimo: _Ultimo, resolver) -> tuple[_Ultimo, str | tuple | None]:
     """The last file cited after `match`, and what to check: None, a problem, a _Linhas or a _Simbolo.
     A file named alone counts when it is a file of the repo, and breaks the chain when it could be
-    several; a name that is no file (`edicao.db`, `powershell.exe`) is not a citation and leaves the
-    last file as it was."""
+    several, or when it is none and ends like a file whose symbols are read (`gone.py`): a bare `:N`
+    after it would else fall on the file cited before (df-n0leg). Any other name that is no file
+    (`edicao.db`, `powershell.exe`) is not a citation and leaves the last file as it was."""
     texto = match[0]
     if match["nome"]:
         found = resolver(match["nome"])
-        return ((match["nome"], _um(found), False) if found else ultimo), None
+        if found or PurePosixPath(match["nome"]).suffix in SIMBOLOS:
+            return (match["nome"], _um(found), False), None
+        return ultimo, None
     if match["sarquivo"]:
         return _ler_citado(texto, match["sarquivo"], resolver, lambda f: _Simbolo(texto, f, match["simbolo"]))
     if match["arquivo"]:
@@ -481,10 +485,17 @@ def _nomes_alvo(node: ast.Assign | ast.AnnAssign | ast.AugAssign) -> list[str]:
 
 
 def _blocos(node: ast.stmt) -> list[ast.stmt]:
-    """The statements of a compound statement's bodies (if, try, with, for, while); none of a match."""
+    """The statements of a compound statement's bodies (if, try, with, for, while, the cases of a match)."""
     corpos = [getattr(node, campo, []) for campo in ("body", "orelse", "finalbody")]
-    corpos += [h.body for h in getattr(node, "handlers", [])]
+    corpos += [parte.body for campo in ("handlers", "cases") for parte in getattr(node, campo, [])]
     return [stmt for corpo in corpos for stmt in corpo]
+
+
+def _nomes_do_bloco(node: ast.stmt) -> list[str]:
+    """The names a compound statement itself binds: the target of a for, the `as` of a with."""
+    alvos = [node.target] if isinstance(node, (ast.For, ast.AsyncFor)) else []
+    alvos += [item.optional_vars for item in getattr(node, "items", []) if item.optional_vars]
+    return [nome for alvo in alvos for nome in _ligados(alvo)]
 
 
 # A file's symbols: {name: [(first line, last line)]}, 1-based, one pair per place that defines it.
@@ -507,13 +518,16 @@ def _trechos_py_em(corpo: list[ast.stmt], prefixo: str, trechos: Trechos) -> Non
                 _guardar(trechos, prefixo + nome, (node.lineno, node.end_lineno))
         elif isinstance(node, ast.TypeAlias):
             _guardar(trechos, prefixo + node.name.id, (node.lineno, node.end_lineno))
-        else:  # if / try / with / for / while at this level still define names of it; a def's body does not
+        else:  # if / try / with / for / while / match at this level still define names of it; a def's body does not
+            for nome in _nomes_do_bloco(node):
+                _guardar(trechos, prefixo + nome, (node.lineno, node.end_lineno))
             _trechos_py_em(_blocos(node), prefixo, trechos)
 
 
 def _trechos_py(text: str) -> Trechos:
-    """def, class and assignment of the module (also under if/try/with), and Class.name of their bodies:
-    each from its first decorator, or its first line, to its last line."""
+    """def, class and assignment of the module (also under if/try/with/for/while/match), and Class.name
+    of their bodies: each from its first decorator, or its first line, to its last line. The target of
+    a for and the `as` of a with, that whole statement."""
     trechos: Trechos = {}
     _trechos_py_em(ast.parse(text).body, "", trechos)
     return trechos
@@ -954,7 +968,8 @@ def _padrao(eid: str) -> str:
 
 
 def _sem_aspas(line: str) -> str:
-    return _ASPAS.sub("", line.split("//", 1)[0])
+    """The line without its quoted strings and its // comment: a // inside quotes starts no comment."""
+    return _ASPAS_OU_COMENTARIO.sub("", line)
 
 
 def _definicoes(name: str, kind: str, fonte: Path) -> list[tuple[Path, int]]:

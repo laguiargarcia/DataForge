@@ -14,7 +14,7 @@ status: pronto
   collects it, all on a pool of 4 threads that never end (`dataforge/delta_pool.py::read`, `::WORKERS`).
 - It exists for long-lived processes only: the API server and the app backends. Pipeline scripts
   run in a short process on their main thread and read Delta directly
-  (`dataforge/delta_pool.py:9-10`).
+  (`dataforge/delta_pool.py:11-12`).
 - It does not write, cache or know table names.
 
 ## Rules and invariants
@@ -22,9 +22,11 @@ status: pronto
 - Every Delta read of a server goes through `read`. The gate enforces it: ruff `TID251` bans
   `polars.scan_delta`/`read_delta` in the package (`pyproject.toml::tool.ruff.lint.flake8-tidy-imports.banned-api`) and gate rule
   `DF003` does the same in app backends (`scripts/quality/gate.py::APP_BACKEND`, `::DIRECT_DELTA_READS`, `::_token_rule`; df-vpo3).
-- Why (df-5lk8; `bd memories delta-leitura`): on Windows (polars 2.1.0 + deltalake 1.6.6), a
-  process whose first Delta `collect` ran on a thread that then ends dies tens of reads later with
-  an access violation in `deltalake/_internal.pyd`. The request threads of FastAPI/anyio end after
+- Why (df-5lk8, df-i62p; `bd memories delta-leitura`): on Windows (polars 2.1.0 + deltalake
+  1.6.6), a process that imports the `deltalake` module for the first time on a thread that then
+  ends dies tens of reads later with an access violation in `deltalake/_internal.pyd`. polars
+  imports it on demand inside the first `scan_delta().collect()`, so the thread of the process's
+  first Delta read is the one that counts. The request threads of FastAPI/anyio end after
   a few idle seconds, and the prod server died that way 7 times on 2026-11-21. The pool's threads
   live as long as the process, so the first read never happens on a thread that ends.
   Reproduced only on Windows, and only with a table of 2+ commits; Linux never crashed.

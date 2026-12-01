@@ -4,9 +4,11 @@ Drops the target Delta table and re-runs the existing upstream->target transform
 durable upstream history, so a newly-added column or edited derivation rule applies across the
 full history, not just rows ingested after the change.
 
-Lossless because raw is the immutable parquet system-of-record: its partitions accumulate and
-are never rewritten, and the raw2cleansed* transforms glob every partition (incl. aged-out ids
-Pluggy no longer returns). Manual/explicit only — NEVER scheduled.
+Lossless as far as raw is: raw is the parquet system-of-record, this job never writes it, and the
+raw2cleansed* transforms glob every partition (incl. aged-out ids Pluggy no longer returns). One
+partition per UTC day accumulates, but a second fetch in the same UTC day replaces that day's
+partition (write_parquet_partition, df-fs58): what only the first fetch saw is gone from raw, and
+no reprocess brings it back. Manual/explicit only — NEVER scheduled.
 
   reprocess.py --source raw --target cleansed --entity transactions|accounts|investments|bills|all
   reprocess.py --source raw --target cleansed --entity all --dry-run

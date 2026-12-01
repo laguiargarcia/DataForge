@@ -47,7 +47,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 ## Known traps
 
 - **A second run in the same UTC day replaces that day's partition** (df-fs58, open): what only the
-  first fetch saw is lost. `reprocess.py`'s docstring still says raw is never rewritten; it is wrong.
+  first fetch saw is lost.
 - On Windows the raw write fails while another process holds `data.parquet` open
   ([functions](casa.pipeline.functions.md)).
 - `ingested_at` is day-granular on purpose (its comment, `landing2raw.py::ingested_at`).

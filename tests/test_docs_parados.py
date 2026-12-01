@@ -224,6 +224,25 @@ def test_cited_file_deleted_in_the_branch_warns_its_citations(repo):
     assert warned(repo) == ["docs/x.md:10", "docs/x.md:12", "docs/x.md:14", "docs/x.md:16"]
 
 
+def test_moved_doc_still_warns_and_counts_nothing_as_updated(repo):
+    """A doc moved with git mv, its text as it was, is no new doc (df-3lkhv)."""
+    git(repo, "mv", "docs/x.md", "docs/y.md")
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert warned(repo) == ["docs/y.md:10", "docs/y.md:16"]
+    assert dp.relatorio(repo, "main").mexidas == 0
+    git(repo, "commit", "-qam", "moved")
+    assert warned(repo) == ["docs/y.md:10", "docs/y.md:16"]
+
+
+def test_moved_doc_counts_only_the_lines_it_changed(repo):
+    git(repo, "mv", "docs/x.md", "docs/y.md")
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    edit(repo, "starts it.", "starts it, now with 2.", path="docs/y.md")
+    r = dp.relatorio(repo, "main")
+    assert warned(repo) == ["docs/y.md:16"]
+    assert (r.a_ler, r.mexidas) == (1, 1)
+
+
 def test_doc_whose_mode_only_changed_still_warns(repo):
     (repo / "docs" / "x.md").chmod(0o755)
     edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
