@@ -12,7 +12,8 @@ The finance pipeline: the jobs of `workspaces/GetFinance` (`finance_daily`, `fin
 `extrato`, `reclassificar`, `backup`, each a `jobs/<job>/job.yaml`) and the scripts their tasks
 run. DataForge launches each task as its own Python process (`docs/subsystems/engine.md`); the
 pipeline owns no server and no scheduler. What the data is and how its tests work: the workspace's
-`README.md`.
+`README.md`. Its own docs: `workspaces/GetFinance/docs/architecture.md` (data flow and layer schemas)
+and `workspaces/GetFinance/docs/commands.md` (how to run jobs and scripts).
 
 ## What it does, and what not
 

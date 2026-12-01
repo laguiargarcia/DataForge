@@ -1,7 +1,7 @@
 ---
 topic: Commands
 read_when: When running the pipeline, individual scripts, the scheduler, or debugging a run
-last_synced_at: "2026-11-17T00:00:00Z"
+last_synced_at: "2026-12-01T00:00:00Z"
 related_issues: []
 ---
 
@@ -32,8 +32,9 @@ merchant key: the first rule whose `match` hits the description has its `strip` 
 `MERCHANT_NORM_CONFIG` points at another rules file.
 
 Layer paths live in `connections/connections.yaml`, resolved relative to the workspace root.
-All generated outputs (raw Parquet, cleansed/curated Delta tables, `edicao.db`, `dataforge.db`) live
-under `data/` (gitignored).
+The pipeline's outputs (raw Parquet, cleansed/curated Delta tables, `edicao.db`, the statement PDFs
+of `extratos/`) live under `data/` (gitignored). DataForge's run history is `dataforge.db` in the
+workspace root, not under `data/` (`architecture.md`, "Conventions & Gotchas").
 
 ## Run a job
 
@@ -41,17 +42,18 @@ under `data/` (gitignored).
 dataforge run GetFinance finance_daily     # the daily job: Pluggy fetch, all layers, report tables
 dataforge run GetFinance finance_demo      # the same pipeline on synthetic data, no .env (see the README, Demo)
 dataforge run GetFinance reclassificar     # reapply the category rules and the explained divergences to the existing curated (no Pluggy)
-dataforge run GetFinance backup            # zip data/raw + data/edicao.db (see the README, Backup)
+dataforge run GetFinance backup            # zip data/raw, edicao.db, extratos/ and ninho.db (see the README, Backup)
 ```
 
 `bin/run.sh` (WSL/Linux) and `bin/run.ps1` (PowerShell) activate the venv of the DataForge folder
-three levels up and run `finance_daily`.
+three levels up and run `finance_daily` with `dataforge jobs run`, which records the run in
+`data/dataforge.db`, not where `dataforge run` does (DataForge df-ahua.16.14).
 
 ## Production schedule (Windows Task Scheduler)
 
 In prod the jobs run from Windows scheduled tasks, NOT cron. Each trigger in `triggers/` becomes one
 task, `\DataForge\GetFinance\trigger\<trigger>`, whose action runs the prod venv's
-`dataforge.exe scheduled-run GetFinance <trigger>` with `DATAFORGE_HOME` set to the DataForge folder.
+`dataforge.exe scheduled-run -- GetFinance <trigger>` (`dataforge/cli.py:482`) with `DATAFORGE_HOME` set to the DataForge folder.
 `scheduled-run GetFinance daily` runs the `daily` trigger, that is the `finance_daily` job.
 
 The triggers are prod's own files (`triggers/` is gitignored and the deploy never touches it). They are
@@ -90,8 +92,9 @@ schtasks /run   /tn "\DataForge\GetFinance\trigger\daily"   # run now
 ```bash
 dataforge validate -w GetFinance          # check workspace + job config
 dataforge jobs list -w GetFinance
-dataforge execucoes list -w GetFinance    # past runs
+dataforge execucoes list -w GetFinance    # past runs of `jobs run` only: it reads data/dataforge.db
 dataforge execucoes logs <id> -w GetFinance
+# the runs of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db (df-ahua.16.14)
 ```
 
 ## Run individual scripts
@@ -103,35 +106,35 @@ dir inside an activated venv:
 # Landing (fetch from Pluggy → raw partitioned Parquet)
 python scripts/landing/landing2raw.py --target raw
 
-# Raw → Cleansed (Delta tables under data/cleansed/)
-python scripts/raw2cleansed/raw2cleansed.py --source raw --target cleansed
+# The rest, in the order of jobs/finance_daily/job.yaml (raw → cleansed → curated → report → checks).
+# transform_bills must run before transform: the card-copy rule reads cleansed.bills.
+python scripts/cleansed2curated/dim_calendar.py
 python scripts/raw2cleansed/raw2cleansed_accounts.py --source raw --target cleansed
-python scripts/raw2cleansed/raw2cleansed_bills.py --source raw --target cleansed
-python scripts/raw2cleansed/raw2cleansed_investments.py --source raw --target cleansed
-
-# Cleansed → Curated (Delta tables under data/curated/); the order is the one in jobs/finance_daily/job.yaml
 python scripts/cleansed2curated/cleansed2curated_accounts.py --source cleansed --target curated
 python scripts/cleansed2curated/fact_balance_snapshot.py --source raw --target curated
+python scripts/raw2cleansed/raw2cleansed_bills.py --source raw --target cleansed
+python scripts/raw2cleansed/raw2cleansed_investments.py --source raw --target cleansed
 python scripts/cleansed2curated/cleansed2curated_investments.py --source cleansed --target curated
 python scripts/cleansed2curated/fact_investment_position.py --source cleansed --target curated
+python scripts/raw2cleansed/raw2cleansed.py --source raw --target cleansed
 python scripts/cleansed2curated/fact_card_statement.py --source cleansed --target curated
 python scripts/cleansed2curated/cleansed2curated.py --source cleansed --target curated
 python scripts/cleansed2curated/dim_counterparty.py --source cleansed --target curated
 python scripts/cleansed2curated/fact_fatura_mes.py --source cleansed --target curated
-
-# Report tables (curated → curated)
 python scripts/report/classify.py --source curated --target curated
 python scripts/report/report_curated.py --source curated --target curated
+python scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py --source raw --target curated
+python scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py --source raw --target curated
+python scripts/cleansed2curated/cleansed2curated_extrato.py --source extratos --target curated
+python scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py --source raw --target curated
+python scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py --source cleansed --target curated
+python scripts/validation/data_warnings.py
 ```
 
 Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cleansed --entity all`.
 
-## Standalone (not in the job DAG)
-
-```bash
-# Date dimension (defaults 2024-01-01 .. 2027-12-31)
-python scripts/cleansed2curated/dim_calendar.py [--start YYYY-MM-DD --end YYYY-MM-DD]
-```
+`dim_calendar.py` is the job's `calendar` task. Its range starts at `--start` (default 2024-01-01);
+the end is `--end` when given, else it comes from the data (`architecture.md`, "dim_calendar").
 
 The report is the Finanças app (`apps/financas`), which reads the `curated.report_*` tables. The
 Excel workbooks under `report/` are not maintained (README, "Report logic").
@@ -139,5 +142,6 @@ Excel workbooks under `report/` are not maintained (README, "Report logic").
 ## Delta table layout
 
 Each cleansed and curated table is its own Delta directory (e.g. `data/cleansed/transactions/`,
-`data/curated/fact_balance_snapshot/`). There are no shared `.db` files and no file-lock
-contention — tables can be read independently at any time.
+`data/curated/fact_balance_snapshot/`). No two tables share a file, so there is no file-lock
+contention: tables can be read independently at any time. The SQLite files are elsewhere
+(`data/edicao.db`, the edits; `dataforge.db`, the run history).
