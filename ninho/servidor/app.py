@@ -90,6 +90,15 @@ def transacoes(mes: Annotated[str, Query(pattern=MES)], workspace: Annotated[Pat
     return {"mes": mes, "transacoes": linhas}
 
 
+@app.get("/api/financas/meses", dependencies=_FINANCAS)
+def meses(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """The months (``AAAA-MM``) that have transactions, newest first."""
+    try:
+        return {"meses": leitura.meses(workspace)}
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+
+
 class Correcao(BaseModel):
     subcategoria: str
 

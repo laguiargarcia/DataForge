@@ -38,7 +38,7 @@ uv sync                                              # the pinned tools (`qualit
 | When | What | Notes |
 | --- | --- | --- |
 | Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
-| Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends |
+| Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed ("Stale docs" below; df-k0gc3) |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |
 | CI job `quality` | full gate, plus `--base-ref origin/<base>` on PRs | fails if the PR raised the committed baseline; the `report` job comments every job's result on the PR (`scripts/ci_report.py`) |
 | CI job `sonar` | SonarQube Cloud (`sonar-project.properties`), with the `coverage.xml` from the `coverage` job | a complement, not a replacement: coverage of new code, cognitive complexity, duplication, history. Its gate ("Sonar way") fails a PR with less than 80% coverage on new code (outside `scripts/**`, `workspaces/GetFinance/apps/**` and `ninho/telas/**`, which `sonar-project.properties` leaves out of coverage), or a new issue rated above A, more than 3% duplicated new lines or a hotspot not reviewed. Required on main (repo ruleset, df-ahua.1.6): a failed gate blocks the merge. Without `SONAR_TOKEN` (fork PRs) only the scan step is skipped (`.github/workflows/ci.yml`, job `sonar`). The workflow runs one at a time per ref (`concurrency`): main runs queue so Sonar gets their analyses in commit order, since it refuses an older commit's analysis after a newer one (df-huj7) |
@@ -97,6 +97,14 @@ check failed: <error>`, drops the suffix and goes on: it does not fail the gate.
 
 The warning never changes the exit code nor the baseline: read each sentence it names, and fix it
 when the change made it false. Tests: `tests/test_docs_parados.py`.
+
+Who sees it: the CI report, whoever runs `gate.py check`, and the session that made the change. The
+hook only feeds the gate's output back to Claude when the gate fails, so at the end of a turn whose
+gate passed it asks `python scripts/quality/docs_parados.py FILE...` (the files the session edited,
+`scripts/quality/docs_parados.py::citacoes_dos_arquivos`) and, when a doc cites a symbol those files
+changed, hands those lines back once (exit 2); the next stop runs the full gate again, so an edit made after reading them is still judged, and ends the turn when it passes (df-k0gc3). A worktree
+made before this check has an older `docs_parados.py`, which prints nothing: it gets the warning
+after it takes `origin/main` in.
 
 ## The Claude Code hook
 

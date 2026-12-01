@@ -36,6 +36,13 @@ def transacoes_do_mes(workspace: Path, mes: date) -> list[dict]:
     return linhas.to_dicts()
 
 
+def meses(workspace: Path) -> list[str]:
+    """The months (``AAAA-MM``) that have transactions, newest first."""
+    anomes = _ler(workspace / "data" / "curated" / TABELA, lambda tabela: (
+        tabela.select("anomes_key").unique().sort("anomes_key", descending=True)))["anomes_key"].to_list()
+    return [f"{a // 100}-{a % 100:02d}" for a in anomes]
+
+
 def _ler(caminho: Path, consulta) -> pl.DataFrame:
     if not (caminho / "_delta_log").is_dir():
         raise TabelaAusente(str(caminho))
