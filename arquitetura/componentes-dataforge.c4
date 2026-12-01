@@ -41,7 +41,7 @@ model {
     }
     motorHoje = componente 'Motor de execução' {
       link ../docs/subsystems/engine.md 'doc'
-      description 'Roda um job: DAG das tasks, condições, tentativas, trava por workspace; o pedido de run destacado e o estado de um run (run --detach, run-state)'
+      description 'Roda um job: DAG das tasks, condições, tentativas, trava por workspace (com ele ocupado o pedido espera na fila, ou é recusado quando quem pede escolhe: run --if-busy refuse); o pedido de run destacado e o estado de um run (run --detach, run-state)'
       technology 'Python'
       metadata {
         codigo ['dataforge/engine.py', 'dataforge/dag.py', 'dataforge/conditions.py', 'dataforge/runlock.py', 'dataforge/run_request.py']
