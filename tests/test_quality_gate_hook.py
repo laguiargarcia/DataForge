@@ -142,3 +142,56 @@ def test_stop_skips_files_that_no_longer_exist(clone, tmp_path):
     code, runs = _hook(clone, "stop", tmp_path)
     assert (code, runs) == (0, [])
     assert not (clone / ".claude" / ".quality-edited-s1").exists()
+
+
+# Prints one warning per argument named cited*.py, like scripts/quality/docs_parados.py FILE... does.
+STUB_CITATIONS = """\
+import sys
+from pathlib import Path
+for a in sys.argv[1:]:
+    if Path(a).name.startswith("cited"):
+        print(f"warning: docs/x.md:3 cites {Path(a).name}::f, which this branch changed: read the sentence")
+"""
+
+
+def _stop(clone: Path, tmp_path: Path, **payload) -> tuple[int, str]:
+    env = {"CLAUDE_PROJECT_DIR": str(clone), "GATE_LOG": str(tmp_path / "gate.log"),
+           "PATH": f"{Path(shutil.which('jq')).parent}:{Path(shutil.which('git')).parent}:/usr/bin:/bin"}
+    r = subprocess.run(["bash", str(HOOK), "stop"], input=json.dumps({"session_id": "s1", **payload}),
+                       text=True, env=env, check=False, capture_output=True)
+    return r.returncode, r.stderr
+
+
+def test_stop_hands_back_once_the_doc_lines_that_cite_what_the_session_changed(clone, tmp_path):
+    """df-k0gc3: the gate passes, but a doc cites a symbol of an edited file; the session must see it."""
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_CITATIONS, encoding="utf-8")
+    _edit(clone, tmp_path, clone / "cited.py")
+    _edit(clone, tmp_path, clone / "plain.py")
+    code, err = _stop(clone, tmp_path)
+    assert code == 2
+    assert "warning: docs/x.md:3 cites cited.py::f" in err
+    assert "plain.py::" not in err
+    assert "doc-velho" in err
+    assert _stop(clone, tmp_path, stop_hook_active=True) == (0, "")   # the next stop ends the turn
+    assert not (clone / ".claude" / ".quality-edited-s1").exists()
+
+
+def test_stop_is_silent_when_no_doc_cites_what_the_session_changed(clone, tmp_path):
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_CITATIONS, encoding="utf-8")
+    _edit(clone, tmp_path, clone / "plain.py")
+    assert _stop(clone, tmp_path) == (0, "")
+
+
+def test_stop_reports_the_gate_failure_alone_when_the_gate_fails(clone, tmp_path):
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_CITATIONS, encoding="utf-8")
+    _edit(clone, tmp_path, clone / "bad.py")
+    _edit(clone, tmp_path, clone / "cited.py")
+    code, err = _stop(clone, tmp_path)
+    assert code == 2
+    assert "cites" not in err
+
+
+def test_stop_asks_a_checkout_without_the_citation_check_for_nothing(clone, tmp_path):
+    """A worktree made before the check existed has no docs_parados.py: the hook goes on as before."""
+    _edit(clone, tmp_path, clone / "cited.py")
+    assert _stop(clone, tmp_path) == (0, "")

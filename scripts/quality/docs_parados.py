@@ -164,3 +164,31 @@ def relatorio(root: Path, base: str | None = None) -> Relatorio:
         return Relatorio([*lines, f"docs: no merge-base with {base}; stale-doc check skipped"])
     avisos, mexidas = a_ler(root, mb, mudados(root, mb))
     return Relatorio(lines + avisos, len(avisos), mexidas)
+
+
+def citacoes_dos_arquivos(root: Path, arquivos: list[str], base: str | None = None) -> list[str]:
+    """The warnings of `a_ler` whose changed symbol is in one of `arquivos` (paths from the root): what
+    the hook hands a session about the files it edited (df-k0gc3)."""
+    mb = merge_base(root, base or BASE)
+    if mb is None:
+        return []
+    avisos, _ = a_ler(root, mb, mudados(root, mb))
+    return [a for a in avisos if any(f" cites {arquivo}::" in a for arquivo in arquivos)]
+
+
+def main(argv: list[str]) -> int:
+    """`docs_parados.py FILE...`: print the doc citations to read for these files; never fails."""
+    root = Path(__file__).resolve().parents[2]
+    arquivos = [Path(a).resolve().relative_to(root).as_posix() for a in argv if Path(a).resolve().is_relative_to(root)]
+    try:
+        avisos = citacoes_dos_arquivos(root, arquivos)
+    except Exception as erro:  # noqa: BLE001 -- a warning must never break the hook that calls it
+        print(f"docs: citation check failed: {erro}", file=sys.stderr)
+        return 0
+    if avisos:
+        print("\n".join(avisos))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))
