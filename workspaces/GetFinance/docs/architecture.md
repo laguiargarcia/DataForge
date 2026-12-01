@@ -355,8 +355,7 @@ Finanças app (`apps/financas`) reads those tables, and its backend (`apps/finan
 categories, rules and per-transaction corrections in `data/edicao.db` and asks DataForge for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
-(history only; `docs/workbook.md`, gitignored and only in the main checkout, describes the old Power
-Pivot design).
+(history only).
 
 ## Data checks (DataForge df-ahua.3 and df-ahua.22)
 

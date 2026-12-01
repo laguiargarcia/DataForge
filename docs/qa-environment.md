@@ -38,8 +38,9 @@ Do not run git operations in it.
   its `fetch` task is the real `landing/landing2raw.py` + live Pluggy creds in `.env`, **not**
   the synthetic generator.)
 - **Keep it CLEAN.** Only the pipeline + workbook + its own `README.md` / `SETUP-QA.md` live
-  there. Do **not** write analysis / findings / scratch files into `DataForge-QA/`. All QA
-  findings docs belong in **this** dev repo (`DataForge/docs/`).
+  there. Do **not** write analysis / findings / scratch files into `DataForge-QA/`. QA findings
+  go to beads with fake values, never to `docs/` (public since df-azm6): no real value leaves the
+  machine.
 - The `.env` under `DataForge-QA/workspaces/<qa>/` holds **live Pluggy credentials** — treat
   the folder/zip as a secret.
 

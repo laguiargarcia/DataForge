@@ -49,3 +49,7 @@ parser.add_argument("--source")
 parser.add_argument("--target")
 args = parser.parse_args()
 ```
+
+Each value is passed as `str(v)` (`dataforge/tasks/python_handler.py:53-54`): a YAML `true` arrives
+as `True`, `false` as `False`, and a list as its Python repr. `type=bool` reads any non-empty string
+as true, so parse booleans explicitly (compare the string).

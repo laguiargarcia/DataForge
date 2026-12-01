@@ -45,6 +45,11 @@ is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
   second fetch the same UTC day (df-fs58). History lost there is not recovered by reprocess.
 - A transform may decline to write (no raw partition); the script reports it instead of failing
   (`:80-83`). For transactions this means the table stays dropped.
+- A transform that fails after the drop leaves the table dropped. The table directory is removed
+  first (`:68-69`), then the transform runs with `check=True`
+  (`workspaces/GetFinance/scripts/functions/functions.py:990-993`). A failure raises
+  `CalledProcessError`, the script stops, and with `--entity all` the later entities do not run.
+  A rerun or the next daily run rewrites the table (bug df-zwwcn).
 - Its spec lives in gitignored history (`docs/superpowers/specs/`), main checkout only.
 
 ## Who it talks to
@@ -52,6 +57,6 @@ is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
 | Arrow | Contract |
 | --- | --- |
 | owner → reprocess: run by hand | none |
-| reprocess → functions: `exec` (`:21`) | [scripts-conventions.md](../scripts-conventions.md) |
+| reprocess → functions: `exec` (`reprocess.py:21`) | [scripts-conventions.md](../scripts-conventions.md) |
 | reprocess → raw2cleansed: runs a transform as a process | [raw2cleansed](casa.pipeline.raw2cleansed.md) |
 | reprocess → lake: counts and deletes the cleansed table | none written |
