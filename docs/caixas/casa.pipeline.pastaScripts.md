@@ -14,10 +14,11 @@ looks at.
 
 ## What it does, and what not
 
-- Holds the task scripts: each `.py` belongs to a component of the pipeline.
-- Runs nothing by itself, and nothing writes here at run time.
-- DataForge's API reads it: it lists the scripts and checks that each task's script exists
-  (`dataforge/api/routers/jobs.py:205-222`, `:85-88`).
+- Holds the task scripts: each `.py` belongs to a component of the pipeline. It runs nothing by
+  itself; DataForge's API reads it (below).
+- Holds no data. At run time only Python's `__pycache__` appears, under `scripts/report`, whose
+  modules the tasks, the Finanças backend and ninho import bare (`scripts/report/classify.py:15-17`);
+  the API listing skips it and git ignores it (`.gitignore:3`).
 
 ## Who it talks to
 
@@ -31,7 +32,7 @@ No arrow leaves it; DataForge's API reads it:
 
 ## Rules and invariants
 
-`task.script` is relative to `scripts/` (`docs/scripts-conventions.md`). Nothing writes here at run time.
+`task.script` is relative to `scripts/` (`docs/scripts-conventions.md`).
 
 ## How to run and test
 
