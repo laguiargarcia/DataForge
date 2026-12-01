@@ -43,6 +43,10 @@ runs only when something failed, and no job has a `job` task. Tests:
 
 ## Known traps
 
+- A python task has no time limit: the handler waits on `proc.communicate()` with no timeout
+  (`dataforge/tasks/python_handler.py:56-60`), so a hung script keeps the run `running` and the
+  workspace queue held. In prod the scheduler's 72 h limit and `IgnoreNew` then skip days of runs
+  (df-q8j9, open).
 - The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
   reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
   raises `ValueError` (`dataforge/tasks/__init__.py:21-22`).

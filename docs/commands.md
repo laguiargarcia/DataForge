@@ -171,7 +171,7 @@ pytest tests/test_cli.py -v
 pytest tests --randomly-seed=1234
 pytest tests -p no:randomly
 
-# Changed lines and branches no engine test runs, against origin/main (exit 1 if any); before a PR
+# Changed lines and branches no test runs (engine and workspace suites), against origin/main (exit 1 if any); before a PR
 python scripts/testloop/cli.py diff-cover [--compare-branch REF]
 ```
 
