@@ -9,7 +9,8 @@ status: pronto
 # raw2cleansed
 
 The `transform*` tasks of `finance_daily` and `finance_demo`: raw (parquet, all partitions) →
-cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2cleansed/`.
+cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2cleansed/`;
+a path that starts with `scripts/` or `jobs/` is under `workspaces/GetFinance/`.
 
 | Task | Script | Writes `cleansed.` | How |
 | --- | --- | --- | --- |
@@ -43,8 +44,8 @@ cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2clean
   more than 20 ids and more than 10 % of its window is held: nothing leaves it, and a suspicious
   finding is recorded (`FETCH_REMOVALS_RULES`, `:699-702`). Card copies proven by the bill leave too (`copias_pela_fatura`,
   df-mk25, `raw2cleansed.py:292-316`). Which bill stands for a re-issued statement is
-  `kept_bill_ids` (`functions.py:316-330`, df-hog), read by that rule and by `fact_card_statement`
-  (`cleansed2curated/fact_card_statement.py:128-148`); `cleansed.bills` itself keeps every bill.
+  `kept_bill_ids` (`scripts/functions/functions.py:316-330`, df-hog), read by that rule and by `fact_card_statement`
+  (`scripts/cleansed2curated/fact_card_statement.py:128-148`); `cleansed.bills` itself keeps every bill.
   The full rule is in the workspace's `docs/architecture.md`, "cleansed".
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml:63-104`;
   `scripts/reprocess.py:23-25`).
