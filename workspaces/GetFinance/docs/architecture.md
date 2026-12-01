@@ -39,7 +39,8 @@ Compute is **Polars + delta-rs** (`deltalake`). No DuckDB; the layers hold no `.
 live in `data/edicao.db`, see Report).
 
 `raw` is a partitioned Parquet directory (`data/raw/`); `cleansed` and `curated` are Delta table
-directories under `data/cleansed/` and `data/curated/` respectively. All layer paths are defined
+directories under `data/cleansed/` and `data/curated/` respectively, one directory per table, so no two
+tables share a file and there is no lock to contend with. All layer paths are defined
 in `connections/connections.yaml`. Accumulating tables (`cleansed.transactions` by `id`,
 `fact_investment_position` by `holding_uuid+snapshot_date`) use Delta MERGE (upsert); all other
 tables are full overwrites.
@@ -50,27 +51,24 @@ tables are full overwrites.
 Files written to `data/raw/<entity>/ingestion_date=<YYYY-MM-DD>/data.parquet` by
 `landing/landing2raw.py`. Every Pluggy JSON key becomes a `VARCHAR` column (union of keys across
 all records). `transactions` and `bills` carry an injected `accountId` and `accountName`,
-`investments` an injected `itemId`, and every record `ingested_at` (`landing/landing2raw.py:37-63`).
-No types, no dedup. An entity with no records that day writes no partition (`:65-76`), so the
-`investments` partition is missing when the connected Pluggy items expose no investment data.
+`investments` an injected `itemId`, and every record `ingested_at`
+(`landing/landing2raw.py::all_transactions`, `::all_bills`, `::all_investments`, `::ingested_at`).
+No types, no dedup. An entity with no records that day writes no partition
+(`landing/landing2raw.py:65-76`; [landing](../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
+when the connected Pluggy items expose no investment data.
 
-How the fetch fails and writes (df-ahua.10):
-- Every Pluggy call comes before every write. A call that does not answer 200 raises
-  (`Pluggy GET /accounts answered HTTP 500`: route and status only, never the key or the body), so the
-  `fetch` task fails, its retry reruns it, and `job_failed` fires. A failed run writes nothing.
-- Pagination is bounded: page-number endpoints (bills, investments) stop when `total` rows are in,
-  and also on an empty page (a `WARNING` line, the rows read are kept); cursor pagination
-  (`/v2/transactions`) raises when a `next` repeats; both raise after `PLUGGY_MAX_PAGES` pages.
-  A full-URL `next` is followed only if it is `https://api.pluggy.ai`, else it raises unsent.
-- A partition is written to `.data.parquet.tmp` in its directory, flushed, then moved onto
-  `data.parquet` with `os.replace`: a crash leaves the old file or the new one, never a torn one. The
-  temp name matches no reader glob and the backup skips it; the next write of that partition
-  overwrites a leftover. A same-day rerun still replaces the day's file (df-fs58). On Windows the
-  replace fails while another process holds `data.parquet` open; the task then fails.
+How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun that
+replaces the day's file (df-fs58), are in [landing](../../../docs/caixas/casa.pipeline.landing.md);
+the Pluggy answers that raise and the bounded pagination, in the
+[Pluggy doc](../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write and its
+Windows failure, in [functions](../../../docs/caixas/casa.pipeline.functions.md). Its temp file
+(`scripts/functions/functions.py::RAW_PARTITION_TEMP`) matches no reader glob, the backup skips it
+([backup](../../../docs/caixas/casa.pipeline.backupDados.md)) and the next write of that partition
+overwrites a leftover.
 
 ### cleansed — Delta tables
 Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
-(`raw2cleansed/raw2cleansed_bills.py:80`), `investments`, `investments_unmapped`. No account is
+(`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `investments_unmapped`. No account is
 quarantined since df-6j6: every account flows to `dim_account`.
 
 `transactions` key columns:
@@ -116,7 +114,7 @@ description VARCHAR, account VARCHAR, ingested_at
 ### curated — Delta tables (star schema)
 Delta tables at `data/curated/<table>/`, written by the scripts under `scripts/cleansed2curated/`
 (most write one table; `extrato` and `veredito_suspeitos` write three, and `dim_investments`
-writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated_investments.py:110`, `:126`):
+writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated_investments.py::dim`, `::unmapped`):
 
 - `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
 - `dim_investment` — one row per stable investment identity. Full overwrite.
@@ -139,10 +137,10 @@ writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated
   in `functions.py`, suspicious, df-7lp0) warns once it is older than `MIRROR_WINDOW_DAYS`: it is what a
   new category of one side, as in 07/2026 (df-sf61), looks like.
 - `fact_balance_snapshot` — full overwrite each run, rebuilt from every `raw.accounts` partition
-  (`fact_balance_snapshot.py:93-94`, `:122`).
-- `fact_investment_position` — the one curated table that accumulates: MERGE on
-  `(holding_uuid, snapshot_date)` (`fact_investment_position.py:72`), never dropped and rebuilt by no
-  code; the raw daily `investments` partitions hold its days (df-0xtw).
+  (the comment over `fact_balance_snapshot.py::df`; the write at `fact_balance_snapshot.py:122`).
+- `fact_investment_position` — the one curated table that accumulates, by `(holding_uuid, snapshot_date)`;
+  why losing the table loses that history, and that no code rebuilds it from raw: [cleansed2curated](../../../docs/caixas/casa.pipeline.cleansed2curated.md),
+  "Rules and invariants" (df-0xtw).
 - `fact_card_statement` — one row per card statement from `cleansed.bills`, re-issued twins dropped
   (`kept_bill_ids`, df-hog). Full overwrite.
 - `fact_fatura_mes` — one row per (card account, due month): the closed bills from
@@ -160,31 +158,18 @@ Each table's columns are the `schema=` of the frame its script writes. The data-
 only in the main checkout (gitignored).
 
 ### curated — `conferencia_saldo` (built by `cleansed2curated_conferencia_saldo.py`)
-The balance of a BANK account in `raw.accounts` is the total (account plus automatic investment), so
-between two consecutive snapshots (distinct `updatedAt`) its change must equal the sum of the account's
-transactions with `de < instant <= ate`. One row per (BANK account, consecutive snapshot pair):
+The rule (which transactions count, their instant, the five `estado` values) is the docstring of
+`scripts/report/conferencia_saldo.py` ([conferencias](../../../docs/caixas/casa.pipeline.conferencias.md)).
+One row per (BANK account, consecutive snapshot pair):
 ```
 account_uuid, de, ate (updatedAt, UTC), coletado_em (day the `ate` snapshot first arrived),
 saldo_de, saldo_ate, variacao_saldo, soma_lancamentos, n_lancamentos,
 diferenca (= variacao_saldo - soma_lancamentos), diferenca_acumulada, estado
 ```
-- The transactions are `cleansed.transactions` (the set the report sums), but for the automatic investment
-  and redemption lines (DataForge df-7twv.2), which move money between the account and its automatic
-  investment and so leave the total balance as it was. Cleansed keeps only the day of
-  each, so the instant comes from `raw.transactions` (the full `date` of the newest fetch of the id); an
-  id without one falls back to the day at midnight UTC. Without the time, a transaction late in the day
-  lands on the wrong side of that day's sync.
-- `estado`: `fecha` when `|diferenca| <= TOLERANCIA` (1.00, `scripts/report/conferencia_saldo.py`);
-  `fecha_com_vizinho` when it does not close alone but does with one adjacent interval that does not
-  close alone either (the bank sometimes moves the balance one sync before the transaction's date; each
-  interval is in one pair at most); `em_aberto` for an account's newest interval when it closes neither
-  alone nor with the previous one (its next neighbour has not come yet); `explicado` for a `nao_fecha` or
-  `em_aberto` interval the owner marked as an explained divergence in the app (table `explicacoes` of
-  `data/edicao.db`, `aplicar_explicacoes`, DataForge df-y26v), while its `diferenca` is still the one marked
-  (to the centavo: money that moves into the interval afterwards breaks it again); its reason is in the
-  column `explicacao`, null on every other row; `nao_fecha` otherwise. `diferenca` and
-  `diferenca_acumulada` are always the raw ones.
-- It only measures: nothing here changes a transaction (df-z4fh).
+- An `explicado` interval (table `explicacoes` of `data/edicao.db`, `aplicar_explicacoes`, DataForge
+  df-y26v) holds while its `diferenca` is still the one marked, to the centavo: money that moves into the
+  interval afterwards breaks it again. Its reason is in the column `explicacao`, null on every other row.
+  `diferenca` and `diferenca_acumulada` are always the raw ones.
 - The one suspicious finding (`new_balance_break_rule` in `functions.py`): the third-newest interval of
   an account is `nao_fecha` and the account's newest snapshot arrived on the run day. Two snapshots
   later, a transaction the bank posts after a weekend or one sync late has arrived, so a healthy account
@@ -204,21 +189,10 @@ transaction_id, account_uuid, date, amount, description, status, motivo,
 primeira_coleta, ultima_coleta, n_coletas (the fetches, days of raw.transactions, the id came in),
 intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval with de < instant <= ate)
 ```
-- The reasons are named expressions in `MOTIVOS` (`scripts/report/lancamentos_suspeitos.py`); a new
-  reason is one more entry. A transaction may have several. They come from what DataForge df-7twv measured
-  against the balance and the bank statement:
-  - `sumiu_da_coleta`: the id is not in the newest fetch of its account, although its day is inside the
-    window that fetch returns (its first to last transaction day; compared by day, cleansed keeps the day);
-  - `pendente_que_sumiu`: the previous one, with status `PENDING` (usually a duplicate of the posted one);
-  - `aplicacao_automatica`: the description is an automatic investment or redemption line of the account
-    (`eh_aplicacao_automatica` in `classificacao.py`, the one place of the pattern): internal movement that
-    does not change the total balance;
-  - `uma_coleta_so`: the id came in one fetch only, and not in the newest one.
-- The instant that picks the interval is the one `conferencia_saldo` uses (`instantes` in
-  `conferencia_saldo.py`). A transaction outside every interval (a card, before the first snapshot,
-  after the last) has no interval.
-- It only marks: being a suspect changes nothing in the data or the report, and the table has no
-  suspicious rule, so it never warns. The task prints the count per reason, never an id or an amount.
+- The reasons (`motivo`) are the entries of `scripts/report/lancamentos_suspeitos.py::MOTIVOS`, from what
+  DataForge df-7twv measured against the balance and the bank statement; what each one reads, and the
+  interval's instant, are the module's docstring.
+- The table has no suspicious rule, so it never warns. The task prints the count per reason, never an id or an amount.
 
 ### curated — `extrato`, `extrato_saldos` and `extrato_arquivos` (built by `cleansed2curated_extrato.py`)
 The bank only exports the checking-account statement as a PDF. The owner uploads each one through the
@@ -234,26 +208,16 @@ extrato_saldos: account_uuid, dia, arquivo, saldo_do_dia, saldo_anterior, soma_l
 extrato_arquivos: arquivo, account_uuid, emitido_em, n_lancamentos, n_saldos, linhas_ignoradas (lines of the
                 list that are neither an entry nor a balance: printed and kept, never a finding)
 ```
-- The layout read is described in `scripts/report/extrato.py` (pure functions over the text of the pages):
-  the list after the line `Lançamentos` and before `Posição consolidada`, newest first; an entry is a date
-  and a description with its value at the end of the line or on a later one (also across a page break);
-  a line with only a date and a value is that day's closing balance. Future entries (`Lançamentos futuros`)
-  are left out. A file without the closing line is cut short and is not read.
-- The account is the BANK account of `cleansed.accounts` whose `transfer_number` (agency and account) or
-  `number` matches the agency and account in the PDF header, matched at run time: no account number lives
-  in the code.
+- The layout read, how the account is matched to the PDF header at run time (no account number lives in
+  the code), and which file a day takes its entries and balance from when files overlap, are the
+  docstring of `scripts/report/extrato.py`.
 - A bad file (any error reading it: unreadable or encrypted, another layout, an impossible date; or an
   account that matches no BANK account or more than one) is left out; the good ones are written, then the
   task fails naming every bad file and why. The task runs once (`retry: attempts: 1`): a retry would read
   the same files. The log names a file by its position in the folder (by name order) and its period, never
   by its name, which may carry the account number; the name stays in `extrato_arquivos`.
-- Files may overlap. Each (account, day) takes its entries from one file: of the files with entries that
-  day, the newest by its "Emitido em", then the name. So a day is never counted twice, two equal entries of
-  one day stay two, an entry the bank removed in a later export does not stay, and a file that only has
-  that day's balance (its opening balance) does not hide the entries another file has. The day's balance
-  comes from the file of the day's entries when it has one, otherwise from the newest file, then the name.
-  Two files with different balances for one day do not stop the task: that balance is kept, `divergente`
-  is true, and the task prints a warning with the dates (never an amount or a file name).
+- Two files with different balances for one day do not stop the task: `divergente` is true, and the task
+  prints a warning with the dates (never an amount or a file name).
 - `extrato_saldos` checks each balance against the previous one: an entry counts toward the first balance
   on or after its day (the bank prints no balance on weekends and on some days), and `fecha` is
   `|diferenca| <= 0.005`. The first balance of an account has no previous one (`fecha` null). The task
@@ -266,32 +230,18 @@ extrato_arquivos: arquivo, account_uuid, emitido_em, n_lancamentos, n_saldos, li
   transaction, a fact or a report number (df-z4fh).
 
 ### curated — `veredito_suspeitos`, `extrato_sem_lancamento` and `acerto_por_motivo` (built by `cleansed2curated_veredito_suspeitos.py`)
-With the statement read, the task `veredito_suspeitos` matches every transaction of `cleansed.transactions`
-with a statement line, and only then reads the verdict of each suspect of `lancamentos_suspeitos`: matching
-only the suspects would let a suspect take the line of a normal transaction of the same amount.
+The rule (why every transaction is matched and not only the suspects, the pairing, the period a statement
+covers, the three verdicts) is the docstring of `scripts/report/veredito_extrato.py`.
 ```
 veredito_suspeitos:     transaction_id, account_uuid, date, amount, motivo, veredito, dia_banco (the day of the
                         transaction in the bank's time zone), extrato_dia, extrato_ordem (its statement line)
 extrato_sem_lancamento: arquivo, account_uuid, dia, ordem, descricao, valor (statement lines no transaction matched)
 acerto_por_motivo:      motivo, n, n_no_extrato, n_fora_do_extrato (one row per reason of MOTIVOS, zeros included)
 ```
-- The rule is in `scripts/report/veredito_extrato.py`. A pair is the same account and the same amount to the
-  centavo, and days at most `TOLERANCIA_DIAS` (4) apart either way. The transaction's day is its instant from
-  raw (`instantes` in `conferencia_saldo.py`, UTC) in `America/Sao_Paulo`: in UTC, late-evening entries fall on
-  the next day. One to one and greedy: the closest pair first, then by the transaction's day, POSTED before
-  PENDING (the statement lists what was posted; an equal pending one is the duplicate), its id, and the
-  line's day and position. In a run of equal amounts on nearby days (centavo yields) another assignment could
-  pair one more; on the real statement that is 2 of 1129 pairs.
-- The tolerance was measured on the 2026 statement (DataForge df-z4fh.3): with 3 days three real debit purchases
-  the bank posted 4 days later have no pair; with 5 the only extra pair is a centavo yield.
-- The period a statement covers is, per account, the union of each file's span: from the day after its first
-  balance (the opening balance closes a day the file does not list), or its first entry if earlier, to its last
-  day with an entry or a balance. A gap between files is not covered.
-- `veredito`: `no_extrato` when the transaction has a pair; `fora_do_extrato` when it has none and every day
-  its pair could be on (its day plus and minus the tolerance) lies in one covered period; otherwise
-  `sem_extrato_no_periodo` (an account without a statement, such as the card, a day outside the period or near
-  its edge, or no statement read yet). `acerto_por_motivo` counts them per reason: the `sem_extrato_no_periodo`
-  ones are `n - n_no_extrato - n_fora_do_extrato`.
+- How the tolerance was measured: the comment over `scripts/report/veredito_extrato.py::TOLERANCIA_DIAS`
+  (DataForge df-z4fh.3).
+- `acerto_por_motivo` counts the verdicts per reason: the `sem_extrato_no_periodo` ones are
+  `n - n_no_extrato - n_fora_do_extrato`.
 - Without statement tables (no PDF read yet) every suspect is `sem_extrato_no_periodo` and the task succeeds.
   It runs after `lancamentos_suspeitos` succeeded (otherwise that table is yesterday's) and after `extrato`
   whatever its outcome (a failed `extrato` wrote the good files or nothing). It has no suspicious rule, since an
@@ -300,58 +250,35 @@ acerto_por_motivo:      motivo, n, n_no_extrato, n_fora_do_extrato (one row per 
   amount. It only reads and records (df-z4fh).
 
 ### curated — `conferencia_fatura` (built by `cleansed2curated_conferencia_fatura.py`)
-The card has no balance per fetch the way a BANK account has (`conferencia_saldo` covers BANK only); it has
-the bill. One row per closed statement of `fact_card_statement` (the total Pluggy returns in `/bills`, without
-the re-issued twins), with two checks against that total:
+The rule (what a bill payment is, the two checks against each closed bill's total, the states) is the
+docstring of `scripts/report/conferencia_fatura.py`. One row per closed statement of `fact_card_statement`:
 ```
 account_uuid, statement_id, due_date, total_fatura,
 saldo_anterior, soma_lancamentos, n_lancamentos,
 diferenca_lancamentos (= total_fatura - saldo_anterior - soma_lancamentos), estado_lancamentos,
 pago, n_pagamentos, diferenca_pagamento (= total_fatura - pago), estado_pagamento
 ```
-- The rule is in `scripts/report/conferencia_fatura.py`. A bill payment is a card transaction with
-  `amount < 0` and a `categoryId` of `CATEGORIAS_PAGAMENTO`: `05100000` up to 06/2026, and `05060000` for the
-  automatic debit since 07/2026 (measured, df-acz4). Everything else on the card (purchases, fees, refunds,
-  balance-adjustment credits) is a transaction of the bill.
-- Transactions: the card transactions of `cleansed.transactions` whose `cc_bill_id` is the bill (or a
-  re-issued twin of the same account and due month), payments left out. `saldo_anterior` is what the
-  previous bill left unpaid (its total minus its `pago`), never negative: an extra payment shows only in the
-  payment check. A negative `diferenca_lancamentos` is a transaction too many (the purchase Pluggy returned
-  under two ids, DataForge df-mk25), a positive one a transaction missing.
-- Payment: each payment counts for the bill of the same card whose due date is nearest to it, within
-  `JANELA_PAGAMENTO_DIAS` (10) days; outside every window it counts for none. Its `cc_bill_id` is not used:
-  up to 03/2026 it was the paid bill's, since then the next bill's. A negative `diferenca_pagamento` is a
-  payment too many (the payment copy Pluggy stopped returning, DataForge df-75ol), a positive one a bill not
-  (fully) paid.
-- `estado_lancamentos` and `estado_pagamento`: `fecha` when `|diferenca| <= TOLERANCIA` (0.01: on the real data
-  every bill that closes does so to the centavo); `historico_incompleto` when it does not close and the card's
-  first transaction is later than the start of what the check looks at (the cycle, `DIAS_DO_CICLO` = 40 days
-  before the due date, or the payment window); `a_vencer` (payment only) when it does not close and the
-  payment window has not ended on the run day; `sem_total` when the bill has no total; `nao_fecha` otherwise.
-- It reconciles one row per `fact_card_statement` statement before the write. It only measures: nothing here
-  changes a transaction (df-z4fh; the same sum decides the card copies earlier, in `raw2cleansed`, df-mk25),
-  and it has no suspicious rule, so a bill that does not close never warns
+- A bill's transactions include those whose `cc_bill_id` is a re-issued twin of the same account and due
+  month, the one `fact_card_statement` left out.
+- Why the tolerance is what it is: the comment over `scripts/report/conferencia_fatura.py::TOLERANCIA` (df-acz4).
+- It reconciles one row per `fact_card_statement` statement before the write. The same sum decides the card
+  copies earlier, in `raw2cleansed` (df-mk25). It has no suspicious rule, so a bill that does not close never warns
   (owner's call; a warning for a new bill is DataForge df-5g8b). The task prints the count per state of each
   check, never an amount. The source is Pluggy's own total; the bank's bill PDF as an independent one is
   DataForge df-lxdb.
 
 ### curated — `dim_calendar` (built by `dim_calendar.py`)
-```
-date_id INTEGER PK (YYYYMMDD), date DATE, year, quarter, month,
-month_name (PT), day, day_of_week, day_name (PT), week_of_year, is_weekend,
-anomes_key (YYYYMM), Mes_Ano
-```
-Columns: `dim_calendar.py:83-100`. The range starts at `--start` (default 2024-01-01). The end is
+Columns: `dim_calendar.py::df`. The range starts at `--start` (default 2024-01-01). The end is
 `--end` when given; by default it comes from the data: the latest date of `fact_transaction`,
 `fact_balance_snapshot` or `fact_investment_position`, or the last day of the current month, whichever
-is later (`_data_driven_end`, `:20-46`). There is no fixed end year.
+is later (`::FACT_DATE_COLUMNS`, `::_data_driven_end`). There is no fixed end year.
 
 ## Report
 
-Since 2026-11-09 (DataForge df-cns) the report logic runs in the ETL: `scripts/report/classify.py`
-writes `curated.fact_transaction_classified` and `scripts/report/report_curated.py` writes
-`curated.report_*`, both at the end of `finance_daily` and alone as the job `reclassificar`. The
-Finanças app (`apps/financas`) reads those tables, and its backend (`apps/financas/backend`) edits the
+Since 2026-11-09 (DataForge df-cns) the report logic runs in the ETL: the `classify` and `report`
+tasks, what they read and write and the jobs they run in are in
+[report](../../../docs/caixas/casa.pipeline.report.md). The Finanças app (`apps/financas`) reads their tables (`curated.fact_transaction_classified`,
+`curated.edicao_aplicada`, `curated.report_*`), and its backend (`apps/financas/backend`) edits the
 categories, rules and per-transaction corrections in `data/edicao.db` and asks DataForge for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
@@ -402,19 +329,17 @@ with the mapped holdings. Each of them checks its columns, that amounts and date
 (impossible), and the values readers use: a null amount, a negative `current_value` or a due date
 more than a year away is suspicious; a `snapshot_date` after the run day is impossible.
 
-Job wiring: the run fails when a task failed and no dependent whose edge accepts `failed` (`when:
-failed` or `completed`) ran, or when an `error` task failed; skipped tasks are neutral
-(`run_status`, `dataforge/engine.py:64-83`, df-h864; `docs/subsystems/engine.md`, "Outcome rule").
+Job wiring: when a run is `failed` is the engine's rule (`dataforge/engine.py::run_status`, df-h864;
+`docs/subsystems/engine.md`, "Outcome rule").
 In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is what fails the run: a
 failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`,
 `conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
 `veredito_suspeitos`, `conferencia_fatura`; `jobs/finance_daily/job.yaml:204`, `:225`, `:240`,
-`:265-269`), so without it the run would end `success` (`:315`; `jobs/extrato/job.yaml:28-37`). In
+`:265-269`), so without it the run would end `success` (`:315-323`; `jobs/extrato/job.yaml:28-37`). In
 `reclassificar`, a linear chain, it only says why.
-While `alert_warnings` is inactive, a suspicious finding leaves the run `failed` with the data
-already written (DataForge df-vlfl, open). `data_warnings` runs once
-(`retry: {attempts: 1}` on the task): it answers from the findings this run recorded, so a retry only
-repeats it. The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
+What a suspicious finding does to the run while `alert_warnings` is inactive (DataForge df-vlfl, open),
+and why `data_warnings` runs once: [validation](../../../docs/caixas/casa.pipeline.validation.md).
+The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
 a task without its own gets the engine default, 3 attempts 30 s apart. The message tasks
 `alert_failure` and `alert_warnings` ship inactive until a channel is chosen (DataForge df-ahua.3.2).
 
@@ -428,20 +353,16 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
 
 ## Conventions & Gotchas
 
-- `scripts/functions/functions.py` is loaded via `exec()` at the top of each script, not imported
-  as a module — keep it import-side-effect free.
-- `landing2raw.py` writes every Pluggy field as `VARCHAR`; type-casting happens at the cleansed
-  layer. Don't assume typed columns before `transform`.
-- The pipeline's artifacts live under `data/` (gitignored). DataForge's databases are
-  `<workspace>/dataforge.db` and `$DATAFORGE_HOME/dataforge.db`, plus `data/dataforge.db` of `jobs run`
-  (below), and the app backend's log goes to `<workspace>/logs/` (`dataforge/app_backends.py:66`). Each table is its own Delta directory
-  (`data/cleansed/<table>/` or `data/curated/<table>/`); there is no shared lock to contend with.
-- DataForge's databases: `dataforge run`, `scheduled-run` and the API write task rows (`execucoes`)
-  to `<workspace>/dataforge.db` (`dataforge/cli.py:909`), and run rows (`job_runs`) go to
-  `$DATAFORGE_HOME/dataforge.db` (`dataforge/cli.py:908`, `dataforge/engine.py:186`, `:197`); every
-  file has all three tables (`init_db` → `_create_schema` → `Base.metadata.create_all`, `dataforge/db.py:119`, `:128-129`), so `job_runs` of the workspace file stays
-  empty. `<workspace>/data/dataforge.db` holds only the task rows of `jobs run` and is what
-  `execucoes` reads (DataForge df-ahua.16.14, open; `docs/subsystems/db.md`).
+- `scripts/functions/functions.py` is loaded by `exec()` at the top of each script, not imported as a
+  module; what that implies: [functions](../../../docs/caixas/casa.pipeline.functions.md). Every value
+  reaches raw as text and is typed in cleansed ([landing](../../../docs/caixas/casa.pipeline.landing.md)).
+- The pipeline's artifacts live under `data/` (gitignored), and the app backend's log goes to
+  `<workspace>/logs/` (`dataforge/app_backends.py::log_path`).
+- DataForge's databases: which file holds the task rows (`execucoes`) and the run rows (`job_runs`) of
+  `dataforge run`, `scheduled-run`, the API and `jobs run`, and which one `execucoes` reads, is
+  `docs/subsystems/db.md`, "Where the rows live" (DataForge df-ahua.16.14, open). Every file gets all
+  three tables (`dataforge/db.py::init_db` → `::_create_schema`), so `job_runs` of the workspace file
+  stays empty.
 
 ## Target
 

@@ -33,11 +33,10 @@ merchant key: the first rule whose `match` hits the description has its `strip` 
 
 Layer paths live in `connections/connections.yaml`, resolved relative to the workspace root.
 The pipeline's data (raw Parquet, cleansed/curated Delta tables) and its inputs (`edicao.db`, the
-statement PDFs of `extratos/`, which no pipeline script writes: `connections/connections.yaml:19-21`)
-live under `data/` (gitignored). DataForge's task rows (`execucoes`) go to `<workspace>/dataforge.db` and its run rows (`job_runs`) to
-`$DATAFORGE_HOME/dataforge.db` (`dataforge/cli.py:908-909`; `dataforge/engine.py:179`, `:186`, `:197`);
-`data/dataforge.db` holds only the task rows of `jobs run`, which writes no run row, and is what
-`execucoes` reads (DataForge df-ahua.16.14).
+statement PDFs of `extratos/`, which no pipeline script writes: `connections/connections.yaml::connections.extratos`)
+live under `data/` (gitignored). Which file holds DataForge's task rows (`execucoes`) and run rows
+(`job_runs`), and which one `execucoes` reads: `docs/subsystems/db.md`, "Where the rows live"
+(DataForge df-ahua.16.14); `jobs run` writes no run row (`dataforge/cli.py::jobs_run`).
 
 ## Run a job
 
@@ -49,15 +48,14 @@ dataforge run GetFinance backup            # zip data/raw, edicao.db, extratos/ 
 ```
 
 `bin/run.sh` (WSL/Linux) and `bin/run.ps1` (PowerShell) are unused leftovers, to delete or fix in
-DataForge df-o0cc ([bin](../../../docs/caixas/casa.pipeline.bin.md)): they activate `.venv` of the
-DataForge folder three levels up (`bin/run.sh:4-6`), the dev clone's venv, and run `finance_daily`
-with `dataforge jobs run`. Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
+DataForge df-o0cc; what they run, and why it is not prod's entry point:
+[bin](../../../docs/caixas/casa.pipeline.bin.md). Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
 
 ## Production schedule (Windows Task Scheduler)
 
 In prod the jobs run from Windows scheduled tasks, NOT cron. Each trigger in `triggers/` becomes one
 task, `\DataForge\GetFinance\trigger\<trigger>`, whose action runs the prod venv's
-`dataforge.exe scheduled-run -- GetFinance <trigger>` (`dataforge/cli.py:482`) with `DATAFORGE_HOME` set to the DataForge folder.
+`dataforge.exe scheduled-run -- GetFinance <trigger>` (`dataforge/cli.py::_register_windows_trigger`) with `DATAFORGE_HOME` set to the DataForge folder.
 `scheduled-run GetFinance daily` runs the `daily` trigger, that is the `finance_daily` job.
 
 The triggers are prod's own files (`triggers/` is gitignored and the deploy never touches it). They are
@@ -98,9 +96,8 @@ dataforge validate -w GetFinance          # check workspace + job config
 dataforge jobs list -w GetFinance
 dataforge execucoes list -w GetFinance    # task rows of `jobs run` only: it reads data/dataforge.db
 dataforge execucoes logs <id> -w GetFinance
-# the task rows of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db; read
-# them with --db "sqlite:///$DATAFORGE_HOME/workspaces/GetFinance/dataforge.db" (a SQLAlchemy URL,
-# not a bare path); their run rows (job_runs) are in $DATAFORGE_HOME/dataforge.db (df-ahua.16.14)
+# the task rows of `dataforge run`, scheduled-run and the app (which file: "Configuration", above):
+# --db "sqlite:///$DATAFORGE_HOME/workspaces/GetFinance/dataforge.db" (a SQLAlchemy URL, not a bare path)
 ```
 
 ## Run individual scripts
@@ -139,8 +136,8 @@ python scripts/validation/data_warnings.py
 
 Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cleansed --entity all`.
 
-`dim_calendar.py` is the job's `calendar` task. Its range starts at `--start` (default 2024-01-01);
-the end is `--end` when given, else it comes from the data (`architecture.md`, "dim_calendar").
+`dim_calendar.py` is the job's `calendar` task; what its `--start` and `--end` set: `architecture.md`,
+"dim_calendar".
 
 The report is the Finanças app (`apps/financas`), which reads the `curated.report_*` tables. The
 Excel workbooks under `report/` are not maintained (README, "Report logic").
@@ -148,6 +145,6 @@ Excel workbooks under `report/` are not maintained (README, "Report logic").
 ## Delta table layout
 
 Each cleansed and curated table is its own Delta directory (e.g. `data/cleansed/transactions/`,
-`data/curated/fact_balance_snapshot/`). No two tables share a file, so there is no file-lock
-contention: tables can be read independently at any time. The SQLite files are elsewhere
-(`data/edicao.db`, the edits; DataForge's `dataforge.db` files, above).
+`data/curated/fact_balance_snapshot/`), so tables can be read independently at any time
+(`architecture.md`, "Pipeline Flow"). The SQLite files are elsewhere (`data/edicao.db`, the edits;
+DataForge's `dataforge.db` files, above).
