@@ -48,4 +48,4 @@ workspaces/GetFinance/tests/test_backend_extratos.py` (fake data, CI job `tests-
 See [Rotas](casa.financas.rotasFinancas.md#who-it-talks-to); every arrow leaves from there.
 
 Target: it leaves. What it does moves to the finance module of the ninho server (df-8x0m.23.19), and
-DataForge stops hosting apps (df-8x0m.23.3).
+DataForge stops hosting apps (df-8x0m.23.62); the backend is deleted, not moved (df-8x0m.23.61).

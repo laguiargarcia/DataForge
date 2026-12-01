@@ -10,7 +10,7 @@ status: pronto
 # Engine-scope contract: DataForge ↔ the product
 
 A starting plan, not a frozen spec (see `README.md`). Decided by Lucas on 2026-12-01
-(df-8x0m.23.3); the removals are four beads, named in each section below.
+(df-8x0m.23.3). Five beads carry it out (the `## Decision` section lists them).
 
 Today DataForge is the orchestrator and also the host of the Finanças app: it finds the app in the
 workspace, starts and stops its backend, serves its build, forwards its calls, serves any curated
@@ -74,11 +74,14 @@ after the migration.
 
 Built with the removals:
 
-- A test over the FastAPI app that fails when a route exists outside the admin list
-  (`/health`, `/api/workspaces`, `/api/executions`, `/api/instance`): a product route cannot come
-  back unnoticed (df-8x0m.23.63).
-- `lint-imports`: nothing outside `dataforge/` imports a `dataforge` module (today the Finanças
-  backend imports `delta_pool` and `app_guard`); built when the app is deleted (df-8x0m.23.61), kept by the repository walls (df-8x0m.23.14).
+- A test over the FastAPI app (`tests/test_api_escopo.py`, df-8x0m.23.63) that fails when a route
+  exists outside the admin list, so a product route cannot come back unnoticed. The list: `/health`,
+  `/api/workspaces` (workspaces, jobs, triggers, stream), `/api/executions`, `/api/instance`,
+  `/api/triggers/notify` (the notice of a scheduled run), and FastAPI's own `/openapi.json`,
+  `/docs` and `/redoc`; and no path has `/tables`.
+- `lint-imports`: no product code imports a `dataforge` module. ninho already has the contract; the
+  Finanças backend, which imports `delta_pool` and `app_guard`, is deleted (df-8x0m.23.61). The
+  tests of a workspace and of the engine may import `dataforge`: they run its jobs.
 - The components check (`scripts/arquitetura/componentes.py`) already fails when a deleted file is
   still named by a box of today's model.
 
@@ -101,7 +104,8 @@ Lucas, 2026-12-01:
 - **The admin screen stays Qt and is paused** ("ok"): three working panels, fixes only; the three
   placeholder panels are deleted now (df-8x0m.23.60).
 
-The removals, in order: the app (df-8x0m.23.61, after df-8x0m.23.19), the hosting, the app window
-and the shortcut (df-8x0m.23.62), the tables route and the Delta pool (df-8x0m.23.63). The prod
-check of a screen (df-p0pu in `CLAUDE.md`) then asks the ninho routes instead of the generic tables
-route (df-8x0m.23.64).
+The removals, in order: the app (df-8x0m.23.61, after df-8x0m.23.19 and after Lucas says the PC
+app can go); then the prod check of a screen (df-p0pu in `CLAUDE.md`, and the command the bead hook
+prints) asks the ninho routes instead of the generic tables route, and says what a bead that
+deletes a served part shows (df-8x0m.23.64); then the hosting, the app window and the shortcut
+(df-8x0m.23.62); then the tables route and the Delta pool (df-8x0m.23.63).

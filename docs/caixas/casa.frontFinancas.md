@@ -64,4 +64,4 @@ runs `reclassificar` for real and undoes what it created (`bd memories financas-
 | apps (DataForge) → Front: reads `app.yaml` and finds `dist` | [workspace-layout.md](../workspace-layout.md) |
 
 Target: the screens move to the finance screen of the phone app (df-8x0m.23.19), and DataForge stops
-serving the build and the tables route (df-8x0m.23.3).
+serving the build and the tables route (df-8x0m.23.62, df-8x0m.23.63); the front is deleted (df-8x0m.23.61).
