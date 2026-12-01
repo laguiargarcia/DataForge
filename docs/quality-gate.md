@@ -63,7 +63,10 @@ Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39
 
 Limits, as the check is today:
 
-- A doc git does not track yet never warns: all its lines count as changed by the branch.
+- A doc git does not track yet never warns: all its lines count as changed by the branch. A doc
+  moved with `git mv` keeps its warnings: it is compared with the file it was at the merge-base.
+  When git does not see the move (the text changed too much, or the new path is not added yet),
+  it is a new doc and never warns.
 - A file moved or renamed with `git mv` gives no warning for its symbols: its new path has no
   version at the merge-base. When the doc cites it by a short path that still resolves, `conferir`
   passes too, so nothing points at the sentence.
@@ -74,7 +77,7 @@ What the definition of a name spans, per kind of file:
 
 | Kind | A name's definition |
 |---|---|
-| `.py` | a `def` or `class` from its first decorator to its last line, so a class citation warns when one of its methods changed; an assignment, its lines |
+| `.py` | a `def` or `class` from its first decorator to its last line, so a class citation warns when one of its methods changed; an assignment, its lines; the target of a `for` or the name after `with ... as`, that whole statement |
 | `.c4` | an element from its line to the `}` that closes its body (a parent holds its children); an arrow, its line |
 | `.yaml`, `.yml` | a key from its line to the next key at its column or left of it (a parent key holds its children) |
 | `.toml` | a table from its header to the next header (`tool` holds every `[tool.*]`); a key, its line only (not the rest of a multi-line value) |

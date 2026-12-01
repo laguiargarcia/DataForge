@@ -40,8 +40,8 @@ is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
 
 ## Known traps
 
-- The docstring says raw partitions "are never rewritten"; they are, on a
-  second fetch the same UTC day (df-fs58). History lost there is not recovered by reprocess.
+- A second fetch in the same UTC day replaces that day's raw partition (df-fs58). History lost
+  there is not recovered by reprocess.
 - A transform may decline to write (no raw partition); the script reports it instead of failing
   (the `else` branch of its loop). For transactions this means the table stays dropped.
 - A transform that fails after the drop leaves the table dropped. The table directory is removed

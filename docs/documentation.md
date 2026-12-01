@@ -117,18 +117,20 @@ Cite code by symbol: `path::name`. It stays right when lines move above the name
 a line number. The name is what the file defines, by its kind:
 
 - `.py`: a `def`, `class` or assignment of the module, also under a module-level `if`, `try`,
-  `with`, `for` or `while`, and `Class.name` for a method or attribute of a class
+  `with`, `for`, `while` or `match`/`case`, and `Class.name` for a method or attribute of a class
   (`Class.Inner.method` nests). An assignment defines only the names it binds (`a`, `b` of
-  `a, *b = ...`): `x.attr = ...` and `x[i] = ...` define neither `x` nor `i`. Not read: an import,
-  a local variable of a function, a method without its class, a name under a module-level
-  `match`/`case`, and the target of a `for` or of `with ... as`. A pytest node id
+  `a, *b = ...`): `x.attr = ...` and `x[i] = ...` define neither `x` nor `i`. The target of a
+  module-level `for` and the name after `with ... as` count too. Not read: an import,
+  a local variable of a function, a method without its class, a name a `case` pattern captures
+  and the `as` name of an `except`. A pytest node id
   (`path::test_name`) is this form.
 - `.c4`: the id of an element (`casaHoje.dataforgeHoje.apiHoje`, nested under its parents and its
   `extend`) or its name alone (`apiHoje`), and an arrow as `source->target`, both ends as the
   `.c4` writes them, whatever its kind (`a -[leitura]-> b` is `a->b`). An arrow may also name
   its ends short, by the last names of their ids (`apiHoje->pastaHoje`, or
   `dataforgeHoje.apiHoje->pastaHoje`), when exactly one arrow of the file fits; when two fit,
-  `conferir` fails naming them, and the citation needs more of the ids.
+  `conferir` fails naming them, and the citation needs more of the ids. Known limit: a second
+  element defined on the line that opens another (`a = x { b = y`) is not read.
 - `.yaml`, `.yml`: a key, alone or as its dotted path from the top (`retry.max_attempts`); the keys
   of a list's items hang on the list's key (`tasks.name`). Text of a `|` or `>` block is no key,
   and the keys of a flow mapping (`{a: 1}`) and unquoted keys with a space are not read.
@@ -161,7 +163,9 @@ name without an extension, like `Makefile:4`, is not read as a citation). A bare
 belongs to the last file cited before it in the same doc: by a citation, or by a name alone in
 backticks that is a file git tracks. A name alone that is no tracked file, like `edicao.db`, does
 not count and leaves the last file as it was; a name alone that could be several files makes the
-next bare `:N` fail.
+next bare `:N` fail, and so does one that is no tracked file but ends like a file whose symbols
+are read (`.py`, `.c4`, `.yaml`...): a moved or misspelt file, whose `:N` would else be checked
+against the file cited before it (df-n0leg).
 `python3 scripts/arquitetura/docs.py conferir` checks them in every doc under `docs/` and
 `workspaces/GetFinance/docs/` (not `docs/adr/`, the INDEX or the history), and fails, naming the
 doc, its line and the citation, when the path names no tracked file or could be several, when a
