@@ -45,8 +45,9 @@ status: pronto
 
 ## Known traps
 
-- Closing the app window leaves the background process alive, and prod's deploy then says "prod is
-  busy" (`bd memories deploy-prod-busy`; df-u6st).
+- Closing the app window leaves the background process up for the grace period (60 s; about 3 min
+  if the window died without saying goodbye, `dataforge/presence.py:13`). A deploy in that time says
+  "prod is busy" (`bd memories deploy-prod-busy`; df-u6st).
 
 ## Who it talks to
 
