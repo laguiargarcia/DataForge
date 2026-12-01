@@ -36,7 +36,8 @@ Not built. The tests that move with the code are `tests/test_scheduler.py`,
 
 ## Known traps
 
-- df-18s6 (open): a Task Scheduler task registered only "when the user is logged on" missed a run.
+- A task registered only "when the user is logged on" missed a run (df-18s6, closed): every task is
+  now registered S4U (`dataforge/cli.py:370-375`); S4U has no network credentials.
 - df-q8j9 (open): the task's default 72 h limit and `IgnoreNew` let one stuck run block days of runs.
 
 ## Who it talks to

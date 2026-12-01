@@ -495,9 +495,9 @@ is the shell: a bottom bar switches between the modules, each with its screen in
 (df-8x0m.23.20.2). The shell first asks `GET /api/eu` who is logged in: the bar shows, and the page
 mounts, only the modules that person has (df-8x0m.23.6.3; the browser test logs in a second person,
 list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA`). The Finanças screen: the month's transactions, correct one category, "Há edições
-não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone logged in (the
-browser asks once and sends the login again with every call; only the two icons, `icone-64.png` and
-`icone-180.png`, open without it, because Safari fetches the home-screen icon without the login, df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.
+não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
+scripts and the icons alike: the login form is in it, and Safari fetches the home-screen icon without
+cookies (`ninho/servidor/app.py:199-213`; df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
 

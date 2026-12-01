@@ -50,7 +50,8 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 
 - An unguarded exception in a command still gives `exit_code == 1` in `CliRunner`, with no trace
   (`bd memories typer-click`).
-- df-18s6 and df-q8j9 (open): how the Windows task is registered (logon mode, time limit).
+- df-q8j9 (open): the Windows task's time limit. The logon mode is settled: every task is registered
+  S4U, so it runs whether or not the user is logged on (`dataforge/cli.py:370-375`; df-18s6, closed).
 - `jobs run` is a leftover only `bin/` calls (df-o0cc).
 
 ## Who it talks to
