@@ -8,6 +8,12 @@ transversal: true
 
 # Workspace Scripts Conventions
 
+## Where a script lives
+
+`task.script` in `job.yaml` is relative to the workspace's `scripts/` folder, with no `scripts/`
+prefix (`script: raw2cleansed/raw2cleansed.py`): the python handler joins it to
+`<workspace>/scripts/` (`dataforge/tasks/python_handler.py:34-36`).
+
 ## functions.py
 
 All workspace scripts share a `functions/functions.py` (a `functions/` subdir under

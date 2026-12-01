@@ -21,18 +21,18 @@ workspaces/<name>/
   connections/connections.yaml
   jobs/<job_name>/
     job.yaml          # name + retry config + env_file + tasks list (inline)
-  scripts/<name>.py   # script path is relative to workspace root
+  scripts/<layer>/<name>.py   # task.script is relative to scripts/ (python_handler.py:34-36)
   apps/<app>/         # optional web apps (see below)
     app.yaml
     dist/index.html   # compiled bundle served by `dataforge serve`
-  logs/execucao_<id>_<job>_<task>.log
-  dataforge.db        # execution history (SQLite via SQLAlchemy)
-  <db_name>.duckdb    # DuckDB databases (e.g. raw.duckdb, cleansed.duckdb)
+  logs/app_<app>.log  # a web app backend's log (below)
+  data/               # the pipeline's data: raw (Parquet), cleansed and curated (Delta Lake)
 ```
 
-Log files named: `execucao_{id}_{job_name}_{task_name}.log`
+A task's output goes to the run history, not to a per-task log file (`docs/testing.md`, df-ahua.16.2).
 
-`--workspace` resolves to `Path("workspaces") / name` from project root. When omitted, uses cwd if `workspace.yaml` exists there.
+`--workspace <name>` resolves to `$DATAFORGE_HOME/workspaces/<name>` (`dataforge/compat.py:133-139`).
+When omitted, the cwd is used if `workspace.yaml` exists there.
 
 ## Task YAML — inline in `job.yaml`
 
@@ -46,14 +46,14 @@ retry:
 
 tasks:
   - name: landing2raw
-    script: scripts/landing2raw.py
+    script: landing/landing2raw.py   # relative to scripts/
     params:             # passed as --key value CLI args to the script
       target: raw
     depends_on: []
-    active: true        # optional, default true; false = skip, shown as None in results
+    active: true        # optional, default true; false = left out of the run, its edges stripped
 
   - name: raw2cleansed_accounts
-    script: scripts/raw2cleansed.py
+    script: raw2cleansed/raw2cleansed.py
     params:
       table: accounts
       source: raw

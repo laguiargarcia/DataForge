@@ -62,8 +62,9 @@ corrected by `dataforge/orphans.py` (see `engine.md`, "Run states and orphaned r
 ## Subsystem-specific rules
 
 <!-- MANUAL:rules -->
-- This module is **pure SQLAlchemy/SQLite** — there is no DuckDB read tier here. DuckDB/Delta
-  live only in the workspace ETL layer, not in `db.py`.
+- This module is **pure SQLAlchemy/SQLite**. Nothing in the repo uses DuckDB. Delta Lake is not
+  here either: the workspace pipeline writes it, and the API tables route and app backends read it
+  through `dataforge.delta_pool`.
 - New columns must be added both to the ORM class **and** to `_ADDED_COLUMNS` (the `init_db`
   PRAGMA-guarded `ALTER TABLE` list), or existing databases won't pick them up; then add them to
   `_MIGRATED` in `tests/test_db_properties.py`.

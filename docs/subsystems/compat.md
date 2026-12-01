@@ -27,7 +27,9 @@ Public API (the only sanctioned interface for path/URL work):
 - `resolve_workspace(name) -> Path` — resolves workspace by name or CWD detection
 - `list_workspaces() -> list[Path]` — enumerates the workspaces under `data_dir() / "workspaces/"` whose folder name `resolve_workspace` accepts; a folder with any other name is skipped with a warning
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
-  `run_lock_path(ws)` = `locks_dir()/<ws>.lock`) and `data_dir()/logs` (`background.log`, `gui.log`),
+  `run_lock_path(workspace_dir)` is `<home of that workspace>/locks/<ws>.lock`, taken from the
+  workspace's path, which is `locks_dir()/<ws>.lock` for every real workspace under the home:
+  `compat.py:83-93`) and `data_dir()/logs` (`background.log`, `gui.log`),
   both created on demand. Never build `data_dir() / "locks"` or `/ "logs"` inline.
 
 Never read `DATAFORGE_HOME` directly outside `dataforge/compat.py`. Never construct inline
