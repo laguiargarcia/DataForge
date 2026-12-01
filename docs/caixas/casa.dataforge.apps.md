@@ -16,7 +16,7 @@ status: pronto
 ## What it does, and what not
 
 - **Find.** `dataforge/apps.py::discover_apps` and `::load_app` find the valid apps of every
-  workspace; what makes an app valid (`app.yaml`, `dist/index.html`, `backend`, `icon`):
+  workspace; what makes an app valid (`app.yaml`, `dist/index.html`, a `backend` that is well formed) and what a bad `icon` does:
   [workspace-layout.md](../workspace-layout.md), "Web apps".
 - **Serve.** `/apps/<ws>/<app>/` serves the build and `/apps/<ws>/<app>/api/...` is proxied to the
   backend (`dataforge/api/routers/apps.py::app_file`, `::app_api`); the rules of both, the headers the

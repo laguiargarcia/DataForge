@@ -25,7 +25,7 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
   `app` and `app --atalho` (`::gui`, `::app_window_cmd`, `::_app_shortcut`), `stop` (`::stop`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
   launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
-  only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`; its
+  only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`, `::_windows_action_line`; its
   logon: [architecture.md](../architecture.md), "OS scheduler registration"); on plain Linux it fails with a traceback (df-ilh5). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
   [Agendamento](casa.dataforge.agendamento.md).

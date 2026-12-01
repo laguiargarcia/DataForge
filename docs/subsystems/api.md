@@ -53,8 +53,8 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   `\`, `:` or NUL: on Windows these are drive, UNC or stream paths.
 - `tables` — under `/api/workspaces`: `GET /{ws}/tables/{table}` reads a curated Delta table
   (`curated_dir(ws)/<table>`, name `[A-Za-z0-9_]+`; unknown workspace/table -> 404). The read (schema,
-  filters, collect) runs on `dataforge.delta_pool`, never on the request thread (df-5lk8; see
-  Subsystem-specific rules).
+  filters, collect) runs on `dataforge.delta_pool`, never on the request thread (df-5lk8;
+  [Leituras Delta](../caixas/casa.dataforge.deltaPool.md)).
   Query params, all optional and repeatable except `limit`: `eq`, `gte`, `lte` as
   `column:value` (split at the first `:`, value cast to the column type; `Date` takes
   `YYYY-MM-DD`, `Boolean` takes `true`/`false`), and `limit` (1..100000, default 100000).
@@ -124,8 +124,8 @@ the api route comes first, **an app's `dist/` cannot have an `api/` folder**: th
 the static files. The Host/Origin check applies to the proxy like any other route.
 Lifespan: a task runs `supervisor.sweep(now, presence.registry)` every 10 s (`SWEEP_SECONDS`, in a
 thread) and `supervisor.stop_all()` runs at shutdown. A server that dies before its lifespan ends
-still leaves no backend: each one runs under `dataforge.app_backend_host`, which stops it when the
-pipe on its stdin (write end held only by the server) reaches EOF (df-xy7c).
+still leaves no backend, by the pipe on each backend's stdin:
+[workspace-layout.md](../workspace-layout.md), "Web apps" (df-xy7c).
 <!-- MANUAL-END:how-to-use -->
 
 ## Subsystem-specific rules

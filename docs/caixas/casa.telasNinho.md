@@ -19,7 +19,7 @@ status: pronto
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md),
   [Finanças](casa.telasNinho.financasTelas.md).
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
-  what is still open); its colours live as Tailwind tokens in `ninho/telas/src/index.css:13-30`.
+  what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
 - It keeps no local copy of the data: the screens read the server and need the network (Lista and
   Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
   run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`,
