@@ -30,3 +30,9 @@ const CONTAS: Record<string, string> = { BANK: 'Conta', CREDIT: 'Cartão' }
 
 /** O tipo de conta da tabela (Pluggy) em português; um tipo desconhecido aparece como veio. */
 export const tipoConta = (tipo: string) => CONTAS[tipo] ?? tipo
+
+/** "0,32" vira "32%": a parcela da categoria no que saiu, arredondada ao inteiro. */
+export const percentual = (fracao: number) => `${Math.round(fracao * 100)}%`
+
+/** A largura da barra de uma categoria (largura vem de 0 a 1): nunca menos que uma fatia visível. */
+export const larguraDaBarra = (largura: number) => `${Math.max(largura, 0.03) * 100}%`
