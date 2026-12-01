@@ -25,8 +25,8 @@ status: pronto
 ## Rules and invariants
 
 - One apply never becomes two: `iniciar` and `retomar` return `null` while one is running
-  (`src/financas/aplicar.ts::Aplicador`), and a follow error retries the same id
-  (`::Aplicador`).
+  (`src/financas/aplicar.ts::Aplicador`), and a follow error retries the same id (its `aoFalhar`,
+  called by `seguir`).
 - The run id is kept in `localStorage` (`ninho.aplicar.run_id`) until the end, so a reloaded page
   resumes it (`src/financas/Financas.tsx::Financas`, `src/financas/aplicar.ts::guardaLocal`).
 - A 401 stops following (no retry without a session); a 404 or 422 forgets the id

@@ -15,9 +15,11 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 ## What it does, and what not
 
-- Each run writes one `getfinance-<UTC instant>.zip` and deletes the oldest. What goes in it, what
-  is left out (cleansed, curated, and the one curated table a restore loses: df-0xtw, df-nuyz) and
-  how many are kept: [backup](casa.pipeline.backupDados.md).
+- Each run writes one `getfinance-<UTC instant>.zip`. What goes in it and what is left out
+  (cleansed, curated, and the one curated table a restore loses: df-0xtw, df-nuyz):
+  [backup](casa.pipeline.backupDados.md).
+- Keeps the 8 newest and deletes the rest (`scripts/backup/backup_dados.py::antigos`; `manter: 8` in
+  `jobs/backup/job.yaml::tasks.params.manter`).
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,
   same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk is open: df-8x0m.19, and the
   planned `docs/architecture-v2/operations.md` (df-8x0m.23.9).

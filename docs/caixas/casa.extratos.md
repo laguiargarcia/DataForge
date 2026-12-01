@@ -25,15 +25,17 @@ and a PDF cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4f
 
 ## Rules and invariants
 
-- What an upload must be, when it is a duplicate (409), how it is written (a temp file, then a free
-  name; temps older than an hour removed at the next upload) and the 502 when the `extrato` job
-  cannot be asked: [Rotas](casa.financas.rotasFinancas.md), "Rules and invariants".
+- An upload must read as a statement of the known layout and match exactly one BANK account, or
+  422 (`apps/financas/backend/main.py::_ler_extrato`, `::_guardar_extrato`). When it is a duplicate
+  (409), how it is written (a temp file, then a free name) and the 502 when the `extrato` job cannot
+  be asked: [Rotas](casa.financas.rotasFinancas.md), "Rules and invariants".
 - A PDF of the same period placed by hand under another name does not block the upload; the task
   then reads both, and a day whose balances differ becomes `divergente`
-  (`jobs/finance_daily/job.yaml:193-194`).
+  (`jobs/finance_daily/job.yaml:194-195`).
 - Writes are serialised by one lock; the file is named by its period (`main.py::_TRAVA_EXTRATOS`, `::_gravar_pdf`).
-- Until that next upload the backup zips a partial upload, since it zips the whole folder. Only a
-  killed process leaves one: `_gravar_pdf` removes its temp in `finally`.
+- Partial uploads older than an hour are deleted at the next upload (`main.py::VIDA_PARCIAL`,
+  `::_limpar_parciais`, `::_guardar_extrato`); until then the backup zips them, since it zips the
+  whole folder. Only a killed process leaves one: `_gravar_pdf` removes its temp in `finally`.
 
 ## How to run and test
 

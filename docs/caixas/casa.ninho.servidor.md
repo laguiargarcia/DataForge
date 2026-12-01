@@ -31,7 +31,8 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 - A module route answers 403 to a person without that module (`ninho/servidor/dependencias.py::exigir`).
   The modules are `financas`, `lista`, `desejos` (`ninho/servidor/pessoas.py::MODULOS`).
 - Without `NINHO_BANCO`, or with its folder missing, every `/api/` route answers 503 (the screen
-  still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`); the server never
+  still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`;
+  `ninho/servidor/banco.py::caminho`, `ninho/servidor/dependencias.py::conexao`); the server never
   creates the folder ([ninho.db](casa.bancoNinho.md)). `NINHO_WORKSPACE` must hold a
   `workspace.yaml`, or the finance routes answer 503 (`ninho/servidor/app.py::_workspace`).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a login (`ninho/servidor/app.py::app`).
@@ -39,7 +40,8 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
 its missing `WWW-Authenticate`, the person read again on every request, the token kept as its
 SHA-256, the 90 days and the renewed cookie even on an error, the one scrypt a login costs either
-way, the fixed 422 of a body out of shape, and a new password ending every session).
+way, the fixed 422 of a body out of shape, and a new password ending every session). The form of a
+password hash (scrypt, its parameters in the string): `docs/commands.md`, "People".
 
 ## How to run and test
 

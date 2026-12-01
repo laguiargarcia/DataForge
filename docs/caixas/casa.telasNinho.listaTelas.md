@@ -32,7 +32,7 @@ status: pronto
 ## How to run and test
 
 `npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts:108-166` (add, reload,
-mark, clear), `:477-521` (offline) and `:523-588` (failed re-read). Commands:
+mark, clear), `:477-519` (offline) and `:523-588` (failed re-read). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

@@ -14,7 +14,7 @@ One shopping list shared by everyone in the house (df-8x0m.23.20). It follows th
 ## What it does, and what not
 
 - Serves `/api/lista` (`ninho/lista/rotas.py::rotas`; what each route takes and answers:
-  `docs/commands.md`, "The shopping list"), with the rules in `ninho/lista/itens.py`.
+  `docs/commands.md`, "The shopping list"), with the rules in `ninho/lista/itens.py`, `::listar` to `::limpar_comprados`.
 - `rotas.py` only translates to HTTP; the rules have no FastAPI (`itens.py:1-2`).
 - Does not check who calls: the [núcleo](casa.ninho.servidor.md) mounts it behind the login and
   the module `lista` (`ninho/servidor/app.py:155`). No item is anyone's: everyone sees all.

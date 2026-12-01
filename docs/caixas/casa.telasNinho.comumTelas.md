@@ -53,7 +53,7 @@ tests `e2e/tela.spec.ts:477-588` (offline, failed re-read, stale read); the `Log
 | Casca, Compras, Desejos, Finanças → Comum (TS import) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
-whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, `:109-137`).
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->servidorHoje`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
 queue through `pedir` (df-8x0m.23.8), and the [agenda screen](casa.appCelular.agendaTelas.md) uses
