@@ -404,6 +404,8 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esper
   `fact_transaction_classified` whose `anomes_key` is that month, newest first, with the columns
   in `ninho/financas/leitura.py` (`COLUNAS`). 401 without a valid login, 403 to a person without `financas`, 422 for a bad `mes`, 503
   when the table does not exist yet (the pipeline has not run there).
+- `GET /api/financas/meses`: `{"meses": ["AAAA-MM", ...]}`, the months that have rows in
+  `fact_transaction_classified`, newest first. Same 401, 403 and 503 as the route above.
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping list** (`ninho/lista`, df-8x0m.23.20.1): one list shared by everyone, in the table

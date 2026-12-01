@@ -85,3 +85,24 @@ def test_a_leitura_nao_escreve_no_lago(cliente, workspace_demo):
     mes, _ = _um_mes(workspace_demo)
     cliente.get(ROTA, params={"mes": mes}, auth=AUTH)
     assert sorted((p.relative_to(curated), p.stat().st_mtime_ns) for p in curated.rglob("*")) == antes
+
+
+MESES = "/api/financas/meses"
+
+
+def test_meses_sao_os_que_existem_do_mais_recente_ao_mais_antigo(cliente, workspace_demo):
+    r = cliente.get(MESES, auth=AUTH)
+    assert r.status_code == 200
+    esperados = sorted(_tabela(workspace_demo)["anomes_key"].unique().to_list(), reverse=True)
+    assert len(esperados) > 1
+    assert r.json() == {"meses": [f"{a // 100}-{a % 100:02d}" for a in esperados]}
+
+
+@pytest.mark.parametrize("auth", [None, ("ana", "senha-errada")])
+def test_meses_sem_a_senha_certa_responde_401(cliente, auth):
+    assert cliente.get(MESES, auth=auth).status_code == 401
+
+
+def test_meses_sem_a_tabela_publicada_responde_503(cliente, monkeypatch, tmp_path):
+    monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path))
+    assert cliente.get(MESES, auth=AUTH).status_code == 503

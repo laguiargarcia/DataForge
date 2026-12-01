@@ -52,12 +52,12 @@ the raw daily `investments` partitions hold it (df-0xtw).
   published list.
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Only one table is read so far,
-`fact_transaction_classified`, by one route (`GET /api/financas/transacoes?mes=AAAA-MM`), plus
+`fact_transaction_classified`, by two routes (`GET /api/financas/transacoes?mes=AAAA-MM` and `GET /api/financas/meses`), plus
 `edicao_aplicada` for the version applied. Tests in `tests/ninho/test_leitura.py` unless said otherwise:
 
 - the server reads the table of the synthetic run through its route: `test_transacoes_do_mes_com_a_senha`,
   `test_transacoes_vem_da_mais_recente_para_a_mais_antiga`, `test_mes_sem_transacao_devolve_lista_vazia`,
-  `test_sem_a_tabela_publicada_responde_503`; with the server as a process over HTTP,
+  `test_sem_a_tabela_publicada_responde_503`; the months that exist: `test_meses_sao_os_que_existem_do_mais_recente_ao_mais_antigo`; with the server as a process over HTTP,
   `tests/ninho/test_esqueleto.py`.
 - the server only reads: `test_a_leitura_nao_escreve_no_lago`.
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer

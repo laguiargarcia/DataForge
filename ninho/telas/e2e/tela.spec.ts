@@ -35,17 +35,58 @@ test.afterEach(() => {
 // Junho de 2026 tem transações no finance_demo (gerador sintético determinístico).
 const MES = '2026-06'
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
+const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
 
 test('abre no mês do endereço, cabe na largura do iPhone e troca de mês', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
-  await expect(page.getByText('junho de 2026')).toBeVisible()
+  await expect(mes(page)).toHaveValue('2026-06')
   await expect(linhas(page).first()).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.getByRole('button', { name: 'Mês anterior' }).click()
-  await expect(page.getByText('maio de 2026')).toBeVisible()
+  await expect(mes(page)).toHaveValue('2026-05')
   await expect(page).toHaveURL(/\?mes=2026-05$/)
   await expect(linhas(page).first()).toBeVisible()
+})
+
+test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', async ({ page }) => {
+  await page.goto(`?mes=${MES}`)
+  await expect(linhas(page).first()).toBeVisible()
+  const todas = await linhas(page).count()
+  expect(todas).toBeGreaterThan(1)
+  const busca = page.getByRole('searchbox', { name: 'Buscar' })
+
+  await busca.fill('zzz-nada-assim')
+  await expect(page.getByText('Nenhuma transação com esses filtros.')).toBeVisible()
+  await page.getByRole('button', { name: 'Limpar filtros' }).click()
+  await expect(linhas(page)).toHaveCount(todas)
+  await expect(busca).toHaveValue('')
+
+  const contas = page.getByRole('combobox', { name: 'Tipo de conta' })
+  await contas.selectOption({ index: 1 })
+  expect(await linhas(page).count()).toBeLessThanOrEqual(todas)
+  const categoria = page.getByRole('combobox', { name: 'Categoria' })
+  await categoria.selectOption({ index: 1 })
+  await expect(page.getByRole('button', { name: 'Limpar filtros' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(page).toHaveURL(/\?mes=2026-05$/)
+  await expect(categoria).toHaveValue('')
+  await expect(contas).toHaveValue('')
+})
+
+test('o seletor de mês só oferece os meses que existem', async ({ page }) => {
+  const resposta = page.waitForResponse(r => r.url().endsWith('api/financas/meses'))
+  await page.goto(`?mes=${MES}`)
+  const { meses } = await (await resposta).json() as { meses: string[] }
+  expect(meses).toContain(MES)
+  const seletor = mes(page)
+  await expect(seletor).toHaveValue(MES)
+  await expect(seletor.locator('option')).toHaveCount(meses.length)
+  const antigo = meses.at(-1)!
+  await seletor.selectOption(antigo)
+  await expect(page).toHaveURL(new RegExp(`\\?mes=${antigo}$`))
+  await expect(page.getByRole('button', { name: 'Mês anterior' })).toBeDisabled()
 })
 
 test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async ({ page }) => {
@@ -56,7 +97,7 @@ test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async 
   await expect(botao('Compras')).not.toHaveAttribute('aria-current')
   await expect(linhas(page).first()).toBeVisible()
   await page.getByRole('button', { name: 'Mês anterior' }).click()
-  await expect(page.getByText('maio de 2026')).toBeVisible()
+  await expect(mes(page)).toHaveValue('2026-05')
 
   await botao('Compras').click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
@@ -72,7 +113,7 @@ test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async 
 
   await botao('Finanças').click()
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
-  await expect(page.getByText('maio de 2026')).toBeVisible()
+  await expect(mes(page)).toHaveValue('2026-05')
   await expect(linhas(page).first()).toBeVisible()
   await expect(page).toHaveURL(/\?mes=2026-05$/)
 })

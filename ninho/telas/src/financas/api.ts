@@ -41,6 +41,7 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
 
 export const lerTransacoes = (mes: string) =>
   pedir<{ mes: string; transacoes: Transacao[] }>('GET', `transacoes?mes=${mes}`).then(c => c.transacoes)
+export const lerMeses = () => pedir<{ meses: string[] }>('GET', 'meses').then(c => c.meses)
 export const lerEdicoes = () => pedir<Edicoes>('GET', 'edicoes')
 export const corrigir = (id: string, subcategoria: string) =>
   pedir<Correcao>('PUT', `correcoes/${segmento(id)}`, { subcategoria })
