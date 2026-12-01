@@ -18,6 +18,7 @@ from .compat import data_dir, db_url, global_db_url, logs_dir, resolve_workspace
 from .db import ExecucaoORM, JobRunORM, ScheduleORM, init_db, utcnow
 from .engine import run_job
 from .orphans import reconcile_or_log
+from .runlock import WorkspaceBusy
 from .liveness import current_owner_text
 from .parser import load_job
 
@@ -26,7 +27,11 @@ DB_FILE = "dataforge.db"
 # Exit codes of the commands a program calls. 1 stays "the job ran and failed" (`dataforge run`).
 EXIT_INVALID_REQUEST = 2
 EXIT_STILL_RUNNING = 4  # `run-state --wait --timeout`: the time ran out before the run ended
-EXIT_BUSY = 3  # reserved: today every request waits in the workspace queue (df-8x0m.23.15)
+EXIT_BUSY = 3  # refused: the caller passed `--if-busy refuse` and another run holds the workspace (df-8x0m.23.56)
+
+# `--if-busy` values: wait in the workspace queue (the default) or be refused at once.
+IF_BUSY_WAIT = "wait"
+IF_BUSY_REFUSE = "refuse"
 
 # How long the request waits for the detached process to take the run over (a Windows interpreter
 # can take seconds to start).
@@ -37,6 +42,13 @@ _POLL_SECONDS = 0.05
 # `pending` row: it is cleared when the run starts.
 WAITING = "waiting_for_workspace"
 _REASON_CHARS = 500
+
+# job_runs.status of a request refused because the workspace was busy; its reason is REFUSED_PREFIX
+# + the holding run's id and job, so the answer can name the run to follow. The row is born and
+# ended refused: it is never a started run.
+REFUSED = "refused"
+REFUSED_PREFIX = "workspace_busy:"
+_HOLDER_SECONDS = 5.0  # a run that just took the lock may not have marked itself running yet
 
 
 class InvalidRequest(Exception):
@@ -59,7 +71,10 @@ def _log_path() -> Path:
     return logs_dir() / "run-requests.log"
 
 
-def request_run(workspace: str, job: str, dataforge_command: list[str], start_seconds: float | None = None) -> dict:
+def request_run(
+    workspace: str, job: str, dataforge_command: list[str], start_seconds: float | None = None,
+    if_busy: str = IF_BUSY_WAIT,
+) -> dict:
     """Record a run of `job`, start it in a detached process and answer its state.
 
     `dataforge_command` is the token list that starts this installation's CLI. Raises
@@ -68,6 +83,9 @@ def request_run(workspace: str, job: str, dataforge_command: list[str], start_se
     The row is born owned by this process, which stays until the detached one has taken it over:
     a sweep of orphaned runs (dataforge.orphans) in between sees a live owner. If the detached
     process never takes over, the run is ended as failed here, with the reason.
+
+    With `if_busy=refuse` the detached process does not queue: when another run holds the workspace
+    it ends the row as refused, and the answer (state `refused`, `held_by`) says which run does.
     """
     _load(workspace, job)
     run_id = str(uuid.uuid4())
@@ -81,9 +99,9 @@ def request_run(workspace: str, job: str, dataforge_command: list[str], start_se
         if schedule:
             schedule.last_run_at = utcnow()
         session.commit()
-    instance.spawn_detached([*dataforge_command, "run-requested", workspace, job, run_id], _log_path())
+    instance.spawn_detached([*dataforge_command, "run-requested", workspace, job, run_id, "--if-busy", if_busy], _log_path())
     deadline = time.monotonic() + (START_SECONDS if start_seconds is None else start_seconds)
-    while not _taken_over(run_id, mine):
+    while not _taken_over(run_id, mine, settled=if_busy == IF_BUSY_REFUSE):
         if time.monotonic() >= deadline:
             _never_started(run_id, mine)
             break
@@ -91,10 +109,14 @@ def request_run(workspace: str, job: str, dataforge_command: list[str], start_se
     return run_state(run_id)
 
 
-def _taken_over(run_id: str, requester: str) -> bool:
+def _taken_over(run_id: str, requester: str, settled: bool = False) -> bool:
+    """The detached process owns the run. With `settled`, it has also decided: the run is no longer
+    pending (it started, or it was refused), because a refusal is not a queue and has no waiting."""
     with Session(init_db(global_db_url())) as session:
         run = session.get(JobRunORM, run_id)
-        return run is None or run.owner_process != requester
+        if run is None:
+            return True
+        return run.owner_process != requester and not (settled and run.status == "pending")
 
 
 def _never_started(run_id: str, requester: str) -> None:
@@ -125,7 +147,36 @@ def _set_reason(run_id: str, reason: str | None) -> None:
             session.commit()
 
 
-def execute_requested(workspace: str, job: str, run_id: str) -> None:
+def find_holder(workspace: str, own_run_id: str, seconds: float | None = None) -> tuple[str, str] | None:
+    """(run id, job) of the run that holds the workspace, or None when none shows up in `seconds`."""
+    deadline = time.monotonic() + (_HOLDER_SECONDS if seconds is None else seconds)
+    while True:
+        with Session(init_db(global_db_url())) as session:
+            row = session.scalars(
+                select(JobRunORM).where(
+                    JobRunORM.workspace == workspace, JobRunORM.status == "running",
+                    JobRunORM.finished_at.is_(None), JobRunORM.id != own_run_id,
+                ).order_by(JobRunORM.started_at)
+            ).first()
+            if row is not None:
+                return row.id, row.job
+        if time.monotonic() >= deadline:
+            return None
+        time.sleep(_POLL_SECONDS)
+
+
+def record_refused(workspace: str, run_id: str) -> None:
+    """End the run recorded for a request as refused, naming the run that holds the workspace."""
+    holder = find_holder(workspace, run_id)
+    reason = REFUSED_PREFIX + (f"{holder[0]}:{holder[1]}" if holder else "")
+    with Session(init_db(global_db_url())) as session:
+        run = session.get(JobRunORM, run_id)
+        if run:
+            run.status, run.finished_at, run.reason = REFUSED, utcnow(), reason
+            session.commit()
+
+
+def execute_requested(workspace: str, job: str, run_id: str, if_busy: str = IF_BUSY_WAIT) -> None:
     """Run what request_run recorded. Called in the detached process."""
     if not _take_over(run_id):
         return
@@ -135,7 +186,10 @@ def execute_requested(workspace: str, job: str, run_id: str) -> None:
             loaded, workspace_path, db_url(workspace_path / DB_FILE), run_id,
             on_running=lambda: _set_reason(run_id, None),
             on_wait=lambda: _set_reason(run_id, WAITING),
+            wait=if_busy != IF_BUSY_REFUSE,
         )
+    except WorkspaceBusy:
+        record_refused(workspace, run_id)
     except Exception as exc:  # nobody watches this process: the history must say why it died
         with Session(init_db(global_db_url())) as session:
             run = session.get(JobRunORM, run_id)
@@ -167,7 +221,8 @@ def run_state(run_id: str) -> dict | None:
     """The run's state as the fixed-field object a program reads; None for an unknown id.
 
     `state` is one of: pending (accepted, not started), waiting (in the workspace queue),
-    running, success, failed. A run whose process died is ended as failed, with the reason.
+    running, success, failed, refused (workspace busy and the caller asked to be refused; the
+    answer then also has `held_by`). A run whose process died is ended as failed, with the reason.
     """
     if not (data_dir() / DB_FILE).is_file():
         return None
@@ -182,7 +237,13 @@ def run_state(run_id: str) -> dict | None:
         state = "waiting" if run.status == "pending" and run.reason == WAITING else run.status
         failed_task, output = _failure(run.workspace, run_id) if run.status == "failed" else (None, None)
         reason = None if run.reason == WAITING else run.reason
-        return {
+        held_by = None
+        if run.status == REFUSED:
+            holder_id, _, holder_job = (run.reason or "")[len(REFUSED_PREFIX):].partition(":")
+            held_by = {"run_id": holder_id, "job": holder_job} if holder_id else None
+            reason = (f"Workspace busy: run {holder_id} ({holder_job}) holds it." if held_by
+                      else "Workspace busy: another run holds it.")
+        answer = {
             "run_id": run.id,
             "workspace": run.workspace,
             "job": run.job,
@@ -192,6 +253,9 @@ def run_state(run_id: str) -> dict | None:
             "failed_task": failed_task,
             "reason": reason or output,
         }
+        if run.status == REFUSED:
+            answer["held_by"] = held_by  # {"run_id", "job"} of the run to follow, or null if it ended meanwhile
+        return answer
 
 
 def wait_for_end(run_id: str, timeout: float | None = None, poll_seconds: float = 0.5) -> dict | None:

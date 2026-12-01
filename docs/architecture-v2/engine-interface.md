@@ -104,8 +104,11 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   `test_processo_que_nunca_assume_a_execucao_vira_falha_com_motivo`.
 - invalid request leaves no unfinished run: `test_pedido_invalido_sai_com_2_e_nao_deixa_execucao_no_historico`,
   `test_job_com_yaml_invalido_e_pedido_invalido`, `test_estado_de_um_id_desconhecido_sai_com_2`.
-- busy workspace: only the "waits" outcome exists (`test_com_o_workspace_ocupado_o_pedido_espera_na_fila_e_o_estado_diz`);
-  "refused" is still to build (df-8x0m.23.56).
+- busy workspace, the two outcomes: waits (`test_com_o_workspace_ocupado_o_pedido_espera_na_fila_e_o_estado_diz`)
+  and refused with `--if-busy refuse` (`test_com_a_opcao_e_o_workspace_ocupado_o_pedido_e_recusado_dizendo_quem_ocupa`,
+  `test_run_em_primeiro_plano_com_a_opcao_e_o_workspace_ocupado_sai_com_3_e_nao_roda`,
+  `test_com_a_opcao_e_o_workspace_livre_o_pedido_roda_normalmente`,
+  `test_valor_desconhecido_de_if_busy_e_pedido_invalido`; df-8x0m.23.56).
 - a product asks and follows a run through the command line only, end to end:
   `tests/ninho/test_aplicar.py` (the server's "apply" against the real `dataforge` executable) and
   `tests/ninho/test_esqueleto.py` (the skeleton up as a process, read, correct, apply, read back).
@@ -115,7 +118,7 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
 
 Left for later: the registry of workspace folders (a workspace registered in another folder; today
 only `workspaces/<name>` exists, and ninho takes the engine's home as two folders above its
-workspace), "refused" for a busy workspace (df-8x0m.23.56), and a contract test that a task sees
+workspace), and a contract test that a task sees
 its `params` and `env_file` values (today only the engine's general tests and `finance_demo` touch
 them, not this contract's test).
 
@@ -142,7 +145,25 @@ after they are chosen they are the contract, and the test pins them.
 - `run-state --wait [--timeout N]` answers once, when the run has ended (exit 4 when the time runs
   out first). Lucas chose it on 2026-11-24: starting the CLI costs about 1 s on Windows prod, so a
   caller follows a run with one process instead of one per question (df-8x0m.23.17).
-- Not built yet: the registry of workspace folders, the option to be refused (df-8x0m.23.56).
+- Not built yet: the registry of workspace folders.
+
+## As built: refused (df-8x0m.23.56, 2026-12-01)
+
+- The option is `--if-busy wait|refuse` on `dataforge run`, with or without `--detach`. Default
+  `wait`: the request queues exactly as before (the scheduler passes nothing). Any other value is an
+  invalid request (exit 2).
+- With `refuse`, the run lock is tried without waiting (`runlock.workspace_run_lock(wait=False)`
+  raises `WorkspaceBusy`). The row recorded for the request ends `refused` (`job_runs.status`), with
+  no start: it is never `running`. Its `reason` holds the holding run's id and job.
+- Refused answer: exit **3** (`run_request.EXIT_BUSY`) and, with `--detach`, the usual JSON object
+  with `state: "refused"`, `finished_at` set, a human `reason`, and one more field,
+  `held_by: {"run_id", "job"}` (null if that run ended before it could be read). `held_by` exists only
+  on a refused answer; `run-state <id>` answers the same object later. Without `--detach`: text on
+  stdout, exit 3.
+- The holder is the `running` row of the same workspace in `job_runs`, not the lock file, so the busy
+  check is the lock and the identity is the history.
+- The request waits for the detached process to decide (start or refuse) before answering, so the
+  answer is final, not `pending`.
 
 ## Decision
 

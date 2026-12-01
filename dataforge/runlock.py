@@ -47,14 +47,23 @@ else:
         fcntl.flock(fd, fcntl.LOCK_UN)
 
 
+class WorkspaceBusy(Exception):
+    """Another run holds the workspace and the caller asked not to wait for it."""
+
+
 @contextmanager
-def file_lock(path: Path, poll_seconds: float = 0.5, on_wait: Callable[[], None] | None = None):
+def file_lock(
+    path: Path, poll_seconds: float = 0.5, on_wait: Callable[[], None] | None = None, wait: bool = True,
+):
     """Block until the exclusive OS lock on ``path`` is ours; release on exit. Not reentrant.
 
-    ``on_wait`` is called once, when the first try finds the lock taken (before waiting)."""
+    ``on_wait`` is called once, when the first try finds the lock taken (before waiting). With
+    ``wait=False`` a taken lock raises WorkspaceBusy at once instead."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
     try:
         if not _try_lock(fd):
+            if not wait:
+                raise WorkspaceBusy(str(path))
             if on_wait is not None:
                 on_wait()
             while not _try_lock(fd):
@@ -84,10 +93,12 @@ def _reenter(key: str, run_id: str) -> bool:
 @contextmanager
 def workspace_run_lock(
     workspace_dir: Path, run_id: str, poll_seconds: float = 0.5, on_wait: Callable[[], None] | None = None,
+    wait: bool = True,
 ):
     """Block until this workspace's run lock is ours; release when the outermost block exits.
 
-    ``on_wait`` is called once if another run holds the lock (never on reentry)."""
+    ``on_wait`` is called once if another run holds the lock (never on reentry). With
+    ``wait=False`` another run holding it raises WorkspaceBusy at once (df-8x0m.23.56)."""
     path = run_lock_path(workspace_dir)
     key = str(path)
     if _reenter(key, run_id):
@@ -98,7 +109,7 @@ def workspace_run_lock(
                 _held[key][1] -= 1
         return
 
-    with file_lock(path, poll_seconds, on_wait):
+    with file_lock(path, poll_seconds, on_wait, wait):
         with _held_guard:
             _held[key] = [run_id, 1]
         try:

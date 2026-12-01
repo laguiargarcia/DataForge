@@ -197,6 +197,48 @@ def test_com_o_workspace_ocupado_o_pedido_espera_na_fila_e_o_estado_diz(tmp_path
     assert _wait_end(run_id)["state"] == "success"
 
 
+def test_com_a_opcao_e_o_workspace_ocupado_o_pedido_e_recusado_dizendo_quem_ocupa(tmp_path, monkeypatch):
+    ws = _workspace(tmp_path, monkeypatch)
+    with Session(init_db(global_db_url())) as session:
+        session.add(JobRunORM(id="outro-run", workspace="ws", job="diario", status="running",
+                              started_at=run_request.utcnow(), owner_id="system", trigger="manual"))
+        session.commit()
+    with workspace_run_lock(ws, "outro-run"):
+        asked = subprocess.run([*CLI, "run", "ws", "j", "--detach", "--if-busy", "refuse"],
+                               capture_output=True, text=True, timeout=60, check=False)
+        answer = json.loads(asked.stdout)
+        assert asked.returncode == run_request.EXIT_BUSY == 3
+        assert set(answer) == FIELDS | {"held_by"}
+        assert (answer["state"], answer["held_by"]) == ("refused", {"run_id": "outro-run", "job": "diario"})
+        assert "outro-run" in answer["reason"]
+        assert _state(answer["run_id"]) == answer
+        assert dict(_rows())[answer["run_id"]] == "refused"
+    assert [status for _, status in _rows() if status in ("pending", "running", "success")] == ["running"]
+
+
+def test_com_a_opcao_e_o_workspace_livre_o_pedido_roda_normalmente(tmp_path, monkeypatch):
+    _workspace(tmp_path, monkeypatch)
+    asked = subprocess.run([*CLI, "run", "ws", "j", "--detach", "--if-busy", "refuse"],
+                           capture_output=True, text=True, timeout=60, check=False)
+    assert asked.returncode == 0
+    assert _wait_end(json.loads(asked.stdout)["run_id"])["state"] == "success"
+
+
+def test_run_em_primeiro_plano_com_a_opcao_e_o_workspace_ocupado_sai_com_3_e_nao_roda(tmp_path, monkeypatch):
+    ws = _workspace(tmp_path, monkeypatch)
+    with workspace_run_lock(ws, "outro-run"):
+        monkeypatch.setattr(run_request, "_HOLDER_SECONDS", 0.05)
+        result = runner.invoke(app, ["run", "ws", "j", "--if-busy", "refuse"])
+    assert result.exit_code == 3
+    assert [status for _, status in _rows()] == ["refused"]
+
+
+def test_valor_desconhecido_de_if_busy_e_pedido_invalido(tmp_path, monkeypatch):
+    _workspace(tmp_path, monkeypatch)
+    assert runner.invoke(app, ["run", "ws", "j", "--if-busy", "talvez"]).exit_code == 2
+    assert _rows() == []
+
+
 def test_run_sem_a_opcao_nao_muda(tmp_path, monkeypatch):
     """`dataforge run <ws> <job>` (what the OS scheduler calls) still waits and prints text."""
     _workspace(tmp_path, monkeypatch)
