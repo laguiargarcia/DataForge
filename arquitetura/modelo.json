@@ -757,7 +757,7 @@
       "title": "Instância e presença"
     },
     {
-      "description": "Roda um job: DAG das tasks, condições, tentativas, trava por workspace; o pedido de run destacado e o estado de um run (run --detach, run-state). Muda: com o workspace ocupado, o pedido hoje sempre espera na fila; passa a poder ser recusado quando quem pede escolhe, por uma opção do comando (df-8x0m.23.56)",
+      "description": "Roda um job: DAG das tasks, condições, tentativas, trava por workspace (com ele ocupado o pedido espera na fila, ou é recusado quando quem pede escolhe: run --if-busy refuse); o pedido de run destacado e o estado de um run (run --detach, run-state)",
       "id": "casaAlvo.dataforgeAlvo.motorAlvo",
       "kind": "componente",
       "links": [
@@ -767,7 +767,6 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.56",
         "codigo": [
           "dataforge/engine.py",
           "dataforge/dag.py",
@@ -776,9 +775,7 @@
           "dataforge/run_request.py"
         ]
       },
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "technology": "Python",
       "title": "Motor de execução"
     },
@@ -1545,7 +1542,7 @@
       "title": "Instância e presença"
     },
     {
-      "description": "Roda um job: DAG das tasks, condições, tentativas, trava por workspace; o pedido de run destacado e o estado de um run (run --detach, run-state)",
+      "description": "Roda um job: DAG das tasks, condições, tentativas, trava por workspace (com ele ocupado o pedido espera na fila, ou é recusado quando quem pede escolhe: run --if-busy refuse); o pedido de run destacado e o estado de um run (run --detach, run-state)",
       "id": "casaHoje.dataforgeHoje.motorHoje",
       "kind": "componente",
       "links": [
