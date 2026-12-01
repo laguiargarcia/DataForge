@@ -64,7 +64,8 @@ whether something passed.
   Built: the test-loop skill files at most 5 per run, deferred, with `--external-ref
   "<tool>:<rule>:<file>:<function>"` (no line number, so it survives edits), and skips any
   reference already in `bd list -l suspeita --all` (closed ones too, so a rejected finding is
-  remembered and does not come back) (`.claude/skills/test-loop/SKILL.md:90-101`). Not built: an
+  remembered and does not come back) (the test-loop skill, section 7 "Suspicions"; a local file,
+  `.claude/skills/test-loop/SKILL.md`, not in git). Not built: an
   issue following the code (a finding that disappears closing its issue); df-la7u.
 - **Reading the map** (test coverage crossed with coverage of real runs, the LLM triaging
   "used, no test reaches it") was not built: `scripts/testloop/map_cmd.py:37-41` measures test
@@ -148,5 +149,4 @@ path) is not swept, only the CLI path is (the rows and the rule are the same).
 
 <!-- LEARNINGS:AUTO -->
 - 2026-05-19 (outdated, corrected 2026-11-05): an 80% coverage gate was described here. No such gate exists in `pytest.ini` or `pyproject.toml`. <!-- obs:918 -->
-- 2026-05-19: Full suite is ~138 tests at ~85.9% coverage; the two `test_curated2excel.py` failures are pre-existing and excluded via `--ignore`. <!-- obs:878 -->
 <!-- LEARNINGS:AUTO-END -->

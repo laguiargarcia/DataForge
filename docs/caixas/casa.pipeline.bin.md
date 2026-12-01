@@ -17,9 +17,13 @@ Each goes up to a project root, activates `.venv` and runs `dataforge jobs run f
 `.venv` (it is `.venv-prod`) and its trigger calls `dataforge scheduled-run`
 (`docs/architecture-v2/engine-interface.md`), so neither script is the real entry point.
 
-## Rules, tests
+## Rules and invariants
 
-None: no test covers them. Delete or fix them in df-o0cc (open).
+None written down.
+
+## How to run and test
+
+No test covers them. Delete or fix them in df-o0cc (open).
 
 ## Known traps
 

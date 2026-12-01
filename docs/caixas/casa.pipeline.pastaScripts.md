@@ -12,7 +12,9 @@ status: pronto
 to the pipeline's components (see [Pipeline](casa.pipeline.md)); this box is the folder DataForge
 looks at.
 
-## What reads it
+## Who it talks to
+
+No arrow leaves it; DataForge's API reads it:
 
 - The API lists every `.py` under `scripts/` (recursive, skipping `__pycache__`), as bare paths
   relative to `scripts/`, for the job editor; a missing folder returns an empty list
@@ -20,7 +22,7 @@ looks at.
 - When a job is saved, the API checks that each task's script exists, as a warning only
   (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:174`).
 
-## Rules
+## Rules and invariants
 
 `task.script` is relative to `scripts/` (`docs/scripts-conventions.md`). Nothing writes here at run time.
 

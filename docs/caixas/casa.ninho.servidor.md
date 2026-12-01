@@ -64,8 +64,8 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
   and start it again after (`docs/commands.md`, "Updating prod"; df-5dy3).
 - The screen route `/{caminho:path}` is declared last and is a GET: a GET route added after it is never
   reached; other methods still are (`app.py:199-203`).
-- The 200 of a data route needs a real session, so its prod check is done on the owner's phone
-  (`docs/commands.md:131`).
+- The 200 of a data route needs a real session, so its prod check is done with a real session: the screen opened on the phone or the PC, or the route called with a session cookie
+  (`docs/commands.md`, "Updating prod").
 
 ## Who it talks to
 

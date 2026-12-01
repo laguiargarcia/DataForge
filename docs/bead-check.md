@@ -58,7 +58,7 @@ one first, then remove the old. When an edit of `arquitetura/*.c4` renames or re
 beads still labelled with the old id are refused at claim and at close, with the valid ids, until
 relabelled: otherwise the prod check (`served_hits`) would find no tagged box and pass silently.
 `label` is a checked verb of the fail-closed rule, so a `bd label` hidden behind `xargs` or `sh -c`
-is refused. Like the create rule, it is live only after Lucas's pull of the main checkout (df-5k5v).
+is refused.
 
 **The other label writers (df-5gto):** `bd tag <id> <label>` is bd's shorthand for `bd update <id>
 --add-label <label>` and is checked the same way. `bd set-state <id> c4=<v>` and `bd label propagate
@@ -133,7 +133,7 @@ Invoke-WebRequest .../tables/<table> 200`, or the screen opened in the app; the 
 there is text, so the honesty of the text is yours. A mark right after `não` (`Não servido pela
 prod: falta o deploy`) is not one. The refusal gives how to check: the `Invoke-WebRequest` command
 of CLAUDE.md on the DataForge port 8000 and the app shortcut, and for the ninho (port 8100, behind
-the login) opening the screen on the phone or the PC, or the route with a session
+the login) the same check with a real session: the screen opened on the phone or the PC, or the route called with a session cookie
 (`docs/commands.md`).
 
 A bead that changed only docs on a covered box still writes the mark, saying why nothing was
@@ -250,9 +250,7 @@ then their parents, then the far ends of their own relations, then the lifted fa
 children. Within each group the boxes go per box, in the order of the bead's `c4:` labels (sorted
 by id), and only each box's share is sorted by id, not the group as a whole (`p.b` with far ends
 `m`, `z` and `q.a` with far end `a` give `m, z, a`), so the cut drops the inside of a container
-first: its doc already covers it, the neighbours outside matter more. The container rule holds
-only after Lucas's next pull of the main checkout: the hook runs that checkout's `check.py`
-(df-5k5v). Each line: id,
+first: its doc already covers it, the neighbours outside matter more. Each line: id,
 title, the doc path (`docs_por_elemento` of `scripts/arquitetura/docs.py`) and the `topic` /
 `read_when` of its front matter. The model and the doc text come from origin/main (`git show`),
 like the create check. A `c4:transversal` bead, a bead without a `c4:` box, an

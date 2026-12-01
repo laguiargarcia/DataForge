@@ -58,5 +58,5 @@ for `fetch`, the seed and the holdings map; `jobs/finance_demo/job.yaml:4-6`).
 | Arrow | Contract |
 | --- | --- |
 | DataForge tasks → synthetic: launches `fetch` of `finance_demo` | [engine-interface.md](../architecture-v2/engine-interface.md) |
-| synthetic → functions: `exec` (`:24`) | [scripts-conventions.md](../scripts-conventions.md) |
+| synthetic → functions: `exec` (`generate_synthetic_data.py:24`) | [scripts-conventions.md](../scripts-conventions.md) |
 | synthetic → lake: writes the synthetic raw | none written |

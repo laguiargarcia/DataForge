@@ -18,14 +18,14 @@ column or rule applies to the whole history.
   `--dry-run` to print the drops and transforms only (`reprocess.py:11-12`, `:33-40`).
 - For each entity: counts and deletes the table directory, then runs the transform as a subprocess
   with the job's argv (`:60-76`; `run_transform_subprocess`, `scripts/functions/functions.py:986-993`).
-- It never rebuilds curated (rebuilt every run anyway, `:24`).
+- It never rebuilds curated (rebuilt every run anyway, `reprocess.py:24`).
 
 ## Rules and invariants
 
-- It refuses a `parquet_dir` target, the raw: the system of record is never rebuilt (`:42-47`).
+- It refuses a `parquet_dir` target, the raw: the system of record is never rebuilt (`reprocess.py:42-47`).
 - `all` runs the entities in `ROUTING` order, bills before transactions, whose copy rule reads
-  `cleansed.bills` (`:23-31`, df-mk25).
-- Manual only, never scheduled: no trigger runs it (`:9`).
+  `cleansed.bills` (`reprocess.py:23-31`, df-mk25).
+- Manual only, never scheduled: no trigger runs it (`reprocess.py:9`).
 
 ## How to run and test
 
