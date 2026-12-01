@@ -10,7 +10,8 @@ status: pronto
 # CLI
 
 The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs the same app
-(`dataforge/__main__.py`). The full list of commands is in [commands.md](../commands.md).
+(`dataforge/__main__.py`). The everyday commands are in [commands.md](../commands.md); `schedule-sync`, not to be run in prod
+(df-620e), is in [agendador](agendador.md).
 
 ## What it does, and what not
 

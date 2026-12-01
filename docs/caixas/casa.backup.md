@@ -10,13 +10,17 @@ status: pronto
 # Zips do backup
 
 A folder of zip files, outside any repository, written only by the `backup` job of GetFinance
-(df-sgyf). It holds what cannot be rebuilt. It exists only in prod; there is no code in it.
+(df-sgyf). It holds what cannot be rebuilt, except
+`fact_investment_position` (below). It exists only in prod; there is no code in it.
 
 ## What it does, and what not
 
 - Each run writes one `getfinance-<UTC instant>.zip` with `data/raw`, a consistent copy of
   `edicao.db` and `ninho.db`, and `extratos/` (`backup_dados.py:38`, `:44`, `:59`). Cleansed and
-  curated are left out: they rebuild from raw (`backup_dados.py:3`).
+  curated are left out: they rebuild from raw (`backup_dados.py:3`), all but
+  `fact_investment_position`. That curated table accumulates and no job rebuilds it, so a restore
+  loses its history until it can be rebuilt from raw (df-0xtw). Whether the zip takes it or the
+  code rebuilds it is df-nuyz.
 - Keeps the 8 newest and deletes the rest (`backup_dados.py:69`; `manter: 8` in
   `jobs/backup/job.yaml`).
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,

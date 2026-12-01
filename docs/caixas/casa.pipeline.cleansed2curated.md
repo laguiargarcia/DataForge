@@ -45,8 +45,10 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 - **Curated is rebuilt every run** (`write_delta_overwrite`, `scripts/functions/functions.py:1008-1013`),
   so it needs no reprocess (`scripts/reprocess.py:24`). The one exception accumulates:
   `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py:72`)
-  and is never dropped, because a past position has no source (`:53-54`): `reprocess.py` does not
-  rebuild it, and losing it loses that history.
+  and is never dropped (`:53-54`; the code comment says a past position has no source, but the raw
+  daily `investments` partitions hold it, `landing/landing2raw.py:57-60`, `:74`). No code rebuilds
+  it from them (df-0xtw): `reprocess.py` does not, the backup leaves it out (df-nuyz), and losing it
+  loses that history.
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every dependent is skipped, so curated keeps yesterday's tables (`jobs/finance_daily/job.yaml:242-245`).
 - One curated writer at a time, through `depends_on` edges, several only for serialization
