@@ -60,7 +60,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one scri
 | --- | --- |
 | DataForge tasks → landing: launches `fetch` | [engine-interface.md](../architecture-v2/engine-interface.md); task launch in [engine](../subsystems/engine.md) |
 | landing → functions: loaded by `exec` (`landing2raw.py:6`) | [scripts-conventions.md](../scripts-conventions.md) |
-| landing → Pluggy: HTTP | none written (external API) |
+| landing → Pluggy: HTTP | [getfinance-pluggy-integration.md](../getfinance-pluggy-integration.md) |
 | landing → lake: raw partition | none written yet; df-8x0m.23.10 will |
 | Target: landing → outras fontes, "Busca dados" (`arquitetura/componentes-alvo.c4:898`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
 
