@@ -226,8 +226,19 @@ def test_resumo_com_coluna_faltando_falha_a_leitura(cliente, monkeypatch, tmp_pa
     pl.DataFrame({"anomes_key": [202603], "entradas": [1.0]}).write_delta(
         str(workspace / "data" / "curated" / "report_saude"), mode="overwrite", delta_write_options={"schema_mode": "overwrite"})
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
-    with pytest.raises(pl.exceptions.ColumnNotFoundError):
+    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="^report_saude: "):
         cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH)
+
+
+def test_resumo_empate_de_valor_segue_a_ordem_de_leitura_dos_nomes(cliente, monkeypatch, tmp_path):
+    workspace = _workspace_falso(tmp_path)
+    nomes = ["Bar", "academia", "Água", "agua"]   # by code point: Bar, academia, agua, Água
+    pl.DataFrame({"anomes_key": [202603] * 4, "grupo": ["Essencial"] * 4, "categoria": nomes,
+                  "valor": [50.0] * 4}).write_delta(
+        str(workspace / "data" / "curated" / "report_saude_categoria"), mode="overwrite")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
+    assert [c["categoria"] for c in corpo["categorias"]] == ["academia", "agua", "Água", "Bar"]
 
 
 @pytest.mark.parametrize("ausente", TABELAS_DO_RESUMO)
