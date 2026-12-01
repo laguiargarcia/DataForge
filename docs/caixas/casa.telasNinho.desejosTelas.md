@@ -10,42 +10,42 @@ status: pronto
 
 ## What it does, and what not
 
-- Reads `/api/desejos` and `/api/pessoas` together (`src/desejos/Desejos.tsx:18-22`); the parts are
-  one per person and "Nós dois" (`src/desejos/api.ts:62-69`).
+- Reads `/api/desejos` and `/api/pessoas` together (`src/desejos/Desejos.tsx::lerDados`); the parts are
+  one per person and "Nós dois" (`src/desejos/api.ts::partes`, `::DOS_DOIS`).
 - Opens on the last part used on this device, else the part of who logged in, else Nós dois
-  (`src/desejos/api.ts:80-85`); the part is kept in `localStorage` key `ninho.desejos.parte`, and the
-  screen just forgets without storage (`src/desejos/api.ts:87-105`).
+  (`src/desejos/api.ts::parteInicial`); the part is kept in `localStorage` key `ninho.desejos.parte`, and the
+  screen just forgets without storage (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`).
 - Create, edit title, move part, mark fulfilled, delete, add and delete notes, mark and unmark the
-  gift: the client is `src/desejos/api.ts:36-51`; the screen's description is
+  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desmarcarPresente`; the screen's description is
   `src/desejos/Desejos.tsx:11-17`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 
 ## Rules and invariants
 
 - A note is a link only when the server says so, and its text goes in `href` as text, never as built
-  HTML (`src/desejos/Desejos.tsx:39-46`).
+  HTML (`src/desejos/Desejos.tsx::TextoDaAnotacao`).
 - The gift mark only shows what the server sends (`presente` is null for the owner) and is never
-  optimistic (`src/desejos/Desejos.tsx:53-54`, `src/desejos/api.ts:53-60`); the secret is the
+  optimistic (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::acaoDoPresente`); the secret is the
   server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
   data").
-- The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts:31-34`).
+- The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts::LIMITE_TITULO` and the two after it).
 
 ## How to run and test
 
-`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts:168-274` (create, link,
-move, fulfil, delete), `:276-375` (the gift, seen by two people) and `:377-475` (refused title, long
+`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts:168-272` (create, link,
+move, fulfil, delete), `:276-366` (the gift, seen by two people) and `:377-475` (refused title, long
 text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
 - An open card is keyed by id and fulfilled state, so a wish fulfilled by the other person closes
-  instead of opening inside the collapsed archive (`src/desejos/Desejos.tsx:234-236`).
+  instead of opening inside the collapsed archive (`src/desejos/Desejos.tsx::Desejos`).
 
 ## Who it talks to
 
 | Arrow | Contract |
 | --- | --- |
-| [Casca](casa.telasNinho.casca.md) → Desejos: mounts the screen (`arquitetura/componentes-telas.c4:72`) | none; TS import |
+| [Casca](casa.telasNinho.casca.md) → Desejos: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->desejosTelasHoje`) | none; TS import |
 | Desejos → [Desejos](casa.ninho.desejos.md) (`/api/desejos`) | [server-modules](../architecture-v2/server-modules.md); the gift: [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 | Desejos → Comum às telas, Casca (`Eu`) | none; TS import |

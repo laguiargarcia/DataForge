@@ -13,8 +13,8 @@ One shopping list shared by everyone in the house (df-8x0m.23.20). It follows th
 
 ## What it does, and what not
 
-- Lists, adds, marks bought or not, deletes, and clears the bought items
-  (`ninho/lista/rotas.py:29-62`, rules in `ninho/lista/itens.py:50-99`).
+- Serves `/api/lista` (`ninho/lista/rotas.py::rotas`; what each route takes and answers:
+  `docs/commands.md`, "The shopping list"), with the rules in `ninho/lista/itens.py`, `::listar` to `::limpar_comprados`.
 - `rotas.py` only translates to HTTP; the rules have no FastAPI (`itens.py:1-2`).
 - Does not check who calls: the [núcleo](casa.ninho.servidor.md) mounts it behind the login and
   the module `lista` (`ninho/servidor/app.py:155`). No item is anyone's: everyone sees all.
@@ -23,13 +23,12 @@ One shopping list shared by everyone in the house (df-8x0m.23.20). It follows th
 ## Rules and invariants
 
 - An item's text loses the spaces at its ends, must not be empty and has at most 200 characters
-  (`itens.py:7`, `60-67`); a bad one is 422 (`rotas.py:35-41`).
+  (`ninho/lista/itens.py::LIMITE`, `::adicionar`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
-  (`rotas.py:39`).
-- Marking bought keeps the time; unmarking clears it (`itens.py:75-83`).
-- Order: items to buy, newest first; then bought ones, most recently bought first (`itens.py:50-57`).
-- The table `lista_itens` of `NINHO_BANCO` is created on first use (`itens.py:9-17`, `33-34`).
-- An unknown id is 404 (`rotas.py:25-26`).
+  (`ninho/lista/rotas.py::adicionar`).
+- Marking bought keeps the time; unmarking clears it (`ninho/lista/itens.py::marcar`).
+- Order: items to buy, newest first; then bought ones, most recently bought first (`ninho/lista/itens.py::listar`).
+- Its table: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping list".
 
 ## How to run and test
 
@@ -41,7 +40,7 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 
 ## Known traps
 
-- `adicionado_por` keeps the name as text, not the person's id (`itens.py:71`): an item outlives
+- `adicionado_por` keeps the name as text, not the person's id (`ninho/lista/itens.py::adicionar`): an item outlives
   the person who added it with the name they had then.
 
 ## Who it talks to

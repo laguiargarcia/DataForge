@@ -15,14 +15,11 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 ## What it does, and what not
 
-- Each run writes one `getfinance-<UTC instant>.zip` with `data/raw`, a consistent copy of
-  `edicao.db` and `ninho.db`, and `extratos/` (`backup_dados.py:38`, `:44`, `:59`). Cleansed and
-  curated are left out: they rebuild from raw (`backup_dados.py:3`), all but
-  `fact_investment_position`. That curated table accumulates and no job rebuilds it, so a restore
-  loses its history until it can be rebuilt from raw (df-0xtw). Whether the zip takes it or the
-  code rebuilds it is df-nuyz.
-- Keeps the 8 newest and deletes the rest (`backup_dados.py:69`; `manter: 8` in
-  `jobs/backup/job.yaml`).
+- Each run writes one `getfinance-<UTC instant>.zip`. What goes in it and what is left out
+  (cleansed, curated, and the one curated table a restore loses: df-0xtw, df-nuyz):
+  [backup](casa.pipeline.backupDados.md).
+- Keeps the 8 newest and deletes the rest (`scripts/backup/backup_dados.py::antigos`; `manter: 8` in
+  `jobs/backup/job.yaml::tasks.params.manter`).
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,
   same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk is open: df-8x0m.19, and the
   planned `docs/architecture-v2/operations.md` (df-8x0m.23.9).
@@ -30,11 +27,8 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 ## Rules and invariants
 
-- A zip appears under its final name only when complete and `testzip` passed; a corrupt one is
-  not written (`backup_dados.py:62`-`67`).
-- The raw partition's temp file is not zipped (`backup_dados.py:52`); a missing `extratos` folder
-  or `ninho.db` (dev) only drops that part (`backup_dados.py:34`, `:43`, `:53`); the output shows the
-  extrato count and says `sem ninho.db` (`backup_dados.py:74`-`75`).
+- How a zip is written (complete or absent, what a missing part does to it): [backup](casa.pipeline.backupDados.md),
+  "Rules and invariants".
 
 ## How to run and test
 
@@ -51,5 +45,5 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 | Arrow | Contract |
 | --- | --- |
-| backup task → this folder, writes the zip and deletes old ones (`arquitetura/componentes-pipeline.c4:405`) | no v2 contract yet; df-8x0m.23.9 (`operations.md`) |
-| backup task reads the PDFs that also go in the zip (`arquitetura/componentes-pipeline.c4:400`) | see `casa.extratos.md` |
+| backup task → this folder, writes the zip and deletes old ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`) | no v2 contract yet; df-8x0m.23.9 (`operations.md`) |
+| backup task reads the PDFs that also go in the zip (`arquitetura/componentes-pipeline.c4::backupDadosHoje->extratosHoje`) | see `casa.extratos.md` |

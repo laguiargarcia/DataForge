@@ -11,35 +11,35 @@ status: pronto
 
 The finance module of ninho: reads the tables the GetFinance pipeline publishes, writes the
 corrections of one transaction's category, and asks the engine to apply them. Its routes still live
-in `ninho/servidor/app.py:82-152` ([núcleo](casa.ninho.servidor.md)); this box is the work behind them.
+in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](casa.ninho.servidor.md)); this box is the work behind them.
 
 ## What it does, and what not
 
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
-  only the columns in `COLUNAS` (`ninho/financas/leitura.py:14-36`).
+  only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
 - Reads the corrections, the categories and the edits version, and compares it with the version the
   pipeline last applied (`edicao_aplicada`) to say whether an edit is pending
-  (`ninho/financas/edicoes.py:22-32`, `leitura.py:51-57`).
+  (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
 - Writes and undoes a correction; a transaction that was never published is refused
-  (`edicoes.py:44-52`).
+  (`edicoes.py::corrigir`, `::desfazer`).
 - Asks for the job `reclassificar` with `dataforge run --detach` and follows it with
-  `run-state --wait` (`ninho/financas/aplicar.py:55-76`).
+  `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
 - Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
 - Edits categories, rules or explanations: not yet; the PC app [Finanças](casa.financas.md) does
   that (df-8x0m.23.19).
 
 ## Rules and invariants
 
-- Every write goes through the workspace's `edicao` rules, which validate, write and add 1 to the
-  version in one transaction (`edicoes.py:1-6`); a refusal keeps its reason (`invalido`, `conflito`,
-  `ausente`) and the route maps it to 422, 409, 404 (`app.py:44`, `97-98`).
+- Every write goes through the workspace's `edicao` rules (what a write does there:
+  [regras](casa.pipeline.regras.md)); a refusal keeps its reason (`invalido`, `conflito`,
+  `ausente`) and the route maps it to 422, 409, 404 (`ninho/servidor/app.py::_STATUS`, `::_recusada`).
 - The edits file is the `edicao` entry of the workspace's `connections.yaml`, the same entry the
-  pipeline reads, so the two can never name different files (`ninho/banco.py:18-23`).
-- Delta reads run on a pool of long-lived threads (`leitura.py:23`, `39-42`): on Windows a Delta
+  pipeline reads, so the two can never name different files (`ninho/banco.py::caminho`).
+- Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
   read on a thread that then ends crashes the process later (df-5lk8).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
-  not the screen, since it may carry paths (`aplicar.py:21-22`, `app.py:128-131`).
-- A missing published table is 503, not an empty month (`leitura.py:26-27`, `app.py:88-89`).
+  not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/servidor/app.py::_sem_motor`).
+- A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/servidor/app.py::transacoes`).
 
 ## How to run and test
 
@@ -54,18 +54,18 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 ## Known traps
 
 - The rules are loaded from `<workspace>/scripts/report` by `sys.path` and kept per process
-  (`ninho/financas/regras.py:1-30`): a change there needs a server restart. Provisional until the
+  (`ninho/financas/regras.py::edicao`): a change there needs a server restart. Provisional until the
   workspace moves to `ninho/financas` (df-8x0m.23.14).
-- The engine's home is taken as two folders above the workspace (`aplicar.py:41-43`); a workspace
+- The engine's home is taken as two folders above the workspace (`ninho/financas/aplicar.py::_chamar`); a workspace
   elsewhere breaks the apply until the engine has a folder registry (df-7cyk).
 - `NINHO_DATAFORGE` overrides which `dataforge` runs; else the one next to this Python
-  (`aplicar.py:29-36`).
-- Sonar S6350 flags the `subprocess.run` of `_chamar` (`aplicar.py:45`) as command injection;
+  (`ninho/financas/aplicar.py::_comando`).
+- Sonar S6350 flags the `subprocess.run` of `_chamar` (`ninho/financas/aplicar.py::_chamar`) as command injection;
   `workspace.name` comes from `NINHO_WORKSPACE`, not the request, so it is marked a false positive
   (PR #199).
 - ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
-  `GET /api/financas/edicoes`: `ninho/banco.py:26-33` calls the workspace's `edicao.abrir`
-  (`workspaces/GetFinance/scripts/report/edicao.py:70-75`; `ninho/financas/edicoes.py:25-26`). The
+  `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls the workspace's `edicao.abrir`
+  (`workspaces/GetFinance/scripts/report/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
   opposite of `ninho.db`, whose folder the server never creates ([ninho.db](casa.bancoNinho.md)).
 - `ninho/banco.py` opens the finance edits file, not the app database; that is
   `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).
@@ -79,7 +79,7 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | Here → lake: reads `fact_transaction_classified`, `edicao_aplicada` | `docs/architecture-v2/published-tables.md` |
 | Here → `edicao.db`: reads and writes corrections | `docs/architecture-v2/edits.md` |
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
-| Here → workspace files: `connections.yaml` | none written; `ninho/banco.py:18-23` |
+| Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho` |
 
 ## Target
 
