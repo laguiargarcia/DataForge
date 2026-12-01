@@ -8,7 +8,8 @@
 # repository, mode 600, written by Lucas; NINHO_LOGIN_ENV overrides the path), logs in on
 # http://127.0.0.1:8100 from Windows, sends a GET to each route with the session cookie, prints one
 # "<route> <status>" line per route, and logs out. It never prints the password, the token or a body.
-# The cookie is Secure, so PowerShell would not send it back over http on its own: it goes as a header.
+# The cookie is Secure, so PowerShell would not send it back over http on its own, and Windows
+# PowerShell drops a Cookie header given in -Headers: it goes into the web session by hand.
 # Exit 0 when every route answered 200, 1 when the login or a route did not, 2 on a usage error.
 set -euo pipefail
 
@@ -46,14 +47,15 @@ try {
     exit 1
 }
 if ($entrada.Headers["Set-Cookie"] -notmatch "ninho_sessao=([^;]+)") { Write-Output "login sem cookie"; exit 1 }
-$cabecalho = @{ Cookie = "ninho_sessao=" + $Matches[1] }
+$sessao = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+$sessao.Cookies.Add((New-Object System.Net.Cookie("ninho_sessao", $Matches[1], "/", "127.0.0.1")))
 $falhou = $false
 foreach ($rota in $env:NINHO_ROTAS -split " ") {
-    $codigo = Status { Invoke-WebRequest -UseBasicParsing -Headers $cabecalho "$base$rota" }
+    $codigo = Status { Invoke-WebRequest -UseBasicParsing -WebSession $sessao "$base$rota" }
     Write-Output "$rota $codigo"
     if ($codigo -ne 200) { $falhou = $true }
 }
-$null = Status { Invoke-WebRequest -UseBasicParsing -Method Post -Headers $cabecalho "$base/api/sair" }
+$null = Status { Invoke-WebRequest -UseBasicParsing -Method Post -WebSession $sessao "$base/api/sair" }
 if ($falhou) { exit 1 }
 ' | tr -d '\r'
 exit "${PIPESTATUS[0]}"
