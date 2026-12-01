@@ -68,6 +68,10 @@ dependency are commented in `jobs/finance_daily/job.yaml:31-240`.
 
 ## Known traps
 
+- After a Pluggy delete-and-recreate, `dim_accounts` fails every day on "account_uuid is not
+  unique" and every task after it is skipped (`DIM_ACCOUNT_RULES`, `scripts/functions/functions.py:737`,
+  checked at `scripts/cleansed2curated/cleansed2curated_accounts.py:164`; df-plnmm, open). The whole
+  trap: [Pluggy doc](../getfinance-pluggy-integration.md), §4 "Known trap".
 - `dim_investments` writes its quarantine `investments_unmapped` into **cleansed**, not curated
   (`cleansed2curated_investments.py:112-126`).
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were

@@ -19,7 +19,7 @@ data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON
    ▼
 data/cleansed/<table>/   (Delta tables: transactions, accounts, bills, investments,
                           investments_unmapped)
-   │  cleansed2curated/*.py     (build star schema: conformed dims + accumulating facts)
+   │  cleansed2curated/*.py     (build star schema: conformed dims + facts)
    ▼
 data/curated/<table>/    (Delta tables: dim_account, dim_investment, dim_calendar,
                           fact_transaction, fact_balance_snapshot, fact_investment_position,
@@ -36,8 +36,8 @@ Compute is **Polars + delta-rs** (`deltalake`). No DuckDB, no `.db` files.
 `raw` is a partitioned Parquet directory (`data/raw/`); `cleansed` and `curated` are Delta table
 directories under `data/cleansed/` and `data/curated/` respectively. All layer paths are defined
 in `connections/connections.yaml`. Accumulating tables (`cleansed.transactions` by `id`,
-`fact_balance_snapshot` by `account_uuid+snapshot_date`, `fact_investment_position` by
-`holding_uuid+snapshot_date`) use Delta MERGE (upsert); all other tables are full overwrites.
+`fact_investment_position` by `holding_uuid+snapshot_date`) use Delta MERGE (upsert); all other
+tables are full overwrites.
 
 ## Layer Schemas
 
@@ -114,7 +114,7 @@ Delta tables at `data/curated/<table>/`, one table per script under `scripts/cle
 - `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
 - `dim_investment` — one row per stable investment identity. Full overwrite.
 - `dim_calendar` — date dimension (see below). Full overwrite.
-- `fact_transaction` — full overwrite each run from the durable raw source. An automatic investment or
+- `fact_transaction` — full overwrite each run from cleansed (`cleansed2curated.py:78-80`). An automatic investment or
   redemption line of a BANK account (`eh_aplicacao_automatica` in `scripts/report/classificacao.py`: the
   cleansed `description` has `APL APLIC AUT` or `RES APLIC AUT`, not `REND PAGO APLIC AUT`) gets `etl_tag`
   `aplicacao_automatica` before any other rule (DataForge df-7twv.2): it is internal movement between the
@@ -130,10 +130,11 @@ Delta tables at `data/curated/<table>/`, one table per script under `scripts/cle
   within the window, even one Pluggy mislabeled, which then gets its tag too (df-zpme). A leg with no leg of the other side (`bill_payment_leg_without_pair_rule`
   in `functions.py`, suspicious, df-7lp0) warns once it is older than `MIRROR_WINDOW_DAYS`: it is what a
   new category of one side, as in 07/2026 (df-sf61), looks like.
-- `fact_balance_snapshot` — accumulating: MERGE on `(account_uuid, snapshot_date)`,
-  keeps all prior days (history lives only here — A11).
-- `fact_investment_position` — accumulating: MERGE on `(holding_uuid, snapshot_date)`,
-  same contract as `fact_balance_snapshot`.
+- `fact_balance_snapshot` — full overwrite each run, rebuilt from every `raw.accounts` partition
+  (`fact_balance_snapshot.py:93-94`, `:122`).
+- `fact_investment_position` — the one curated table that accumulates: MERGE on
+  `(holding_uuid, snapshot_date)` (`fact_investment_position.py:72`), never dropped and rebuilt by no
+  code; the raw daily `investments` partitions hold its days (df-0xtw).
 - `conferencia_saldo` — the balance check (df-z4fh.1), full overwrite. See below.
 - `lancamentos_suspeitos` — the suspect transactions (df-z4fh.2), full overwrite. See below.
 - `extrato`, `extrato_saldos`, `extrato_arquivos` — the bank statement PDFs (df-z4fh.5), full overwrite.
