@@ -39,9 +39,10 @@ test, a refactor of existing code) points at a box of `hoje.c4` (ids ending in `
 builds the target points at a box of `alvo.c4` (ids ending in `Alvo`). Take the smallest box that
 holds the whole change; a bead that touches two boxes carries two `c4:` labels; how we work (hooks,
 rules, docs of the process) and work spread over the whole system is `c4:transversal`. Labels go in
-the create itself (`-l`, `--labels`, repeated or with commas); a session bead is free. A batch
-create (`--file`, `--graph`) is refused: its beads' labels are in a file the hook does not read, so
-create them one at a time.
+the create itself (`-l`, `--labels`, repeated or with commas, also glued as `-lc4:x`); a session
+bead is free. A batch create (`--file`, `--graph`) is refused: its beads' labels are in a file the
+hook does not read, so create them one at a time. `bd todo add` is refused too: it takes no
+labels (df-8x0m.23.51).
 
 The ids come from `origin/main:arquitetura/modelo.json` (`model_on_main`), not from the checkout:
 the hook runs the main checkout's `check.py`, whose tree only moves on Lucas's pull, while

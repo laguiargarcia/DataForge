@@ -384,7 +384,8 @@ def test_duplicates_auto_merge_is_refused():
 
 
 @pytest.mark.parametrize("command", [
-    "bd close --help", "bd close df-a -h", "bd todo done --help", "bd duplicate -h", "bd supersede df-a --help"])
+    "bd close --help", "bd close df-a -h", "bd todo done --help", "bd duplicate -h", "bd supersede df-a --help",
+    "bd todo add --help"])
 def test_the_help_of_a_close_verb_is_not_a_close(command):
     assert check.read_line(command) == []
 
@@ -399,6 +400,10 @@ def test_the_help_of_a_close_verb_is_not_a_close(command):
     'bd close "$ID" --reason r',
     "bd update `cat id` --claim",
     'bd close df-x --reason "unbalanced',
+    "bd todo add Uma tarefa",
+    "bd todo add 'Uma tarefa' -p 1",
+    "bd todo -qd add T U",
+    "bd todo --actor=me -qd add T U",
 ])
 def test_shortcuts_around_the_check_are_refused(command):
     steps = check.read_line(command)
@@ -572,7 +577,7 @@ def test_the_boxes_come_from_origin_main(tmp_path):
     assert "c4:naoExiste" in check.check_line("bd create Nova -l c4:naoExiste", FakeBd(), repo)[0]
 
 
-LABEL_SPELLINGS = st.sampled_from(["-l", "--labels", "-l=", "--labels="])
+LABEL_SPELLINGS = st.sampled_from(["-l", "--labels", "-l=", "--labels=", "-l+"])  # -l+: glued, `-lc4:x`
 C4_VALUES = st.sampled_from(sorted(BOXES) + ["transversal", "naoExiste", "casaHoje.nada", "", "listaHoje"])
 OTHER_LABELS = st.sampled_from(["vol:1", "inc:2", "origem:planejado", "c4x:casaHoje", "modo"])
 
@@ -583,7 +588,7 @@ OTHER_LABELS = st.sampled_from(["vol:1", "inc:2", "origem:planejado", "c4x:casaH
        st.randoms())
 def test_a_create_is_refused_exactly_when_it_lacks_a_valid_box(spelled, kind, sub, rnd):
     labels = [lab for _, lab in spelled]
-    groups = [[f"{s}{lab}"] if s.endswith("=") else [s, lab] for s, lab in spelled]
+    groups = [[f"{s.rstrip('+')}{lab}"] if s.endswith(("=", "+")) else [s, lab] for s, lab in spelled]
     groups += [["Nova"], *([["-t", kind]] if kind else [])]
     rnd.shuffle(groups)
     steps = check.read_line(shlex.join(["bd", sub, *(word for group in groups for word in group)]))
@@ -591,6 +596,34 @@ def test_a_create_is_refused_exactly_when_it_lacks_a_valid_box(spelled, kind, su
     values = [lab[len("c4:"):] for lab in labels if lab.startswith("c4:")]
     ok = kind == "session" or (values and all(v in BOXES | {"transversal"} for v in values))
     assert (check.c4_problems(steps[0], BOXES) == []) == bool(ok)
+
+
+@pytest.mark.parametrize(("command", "labels", "kind"), [
+    ("bd create T -lc4:transversal,vol:1 -tbug", {"c4:transversal", "vol:1"}, "bug"),
+    ("bd create T -ql c4:transversal", {"c4:transversal"}, ""),
+    ("bd create T -p1 -l c4:transversal", {"c4:transversal"}, ""),
+    ("bd q T -l=c4:transversal -ttask", {"c4:transversal"}, "task"),
+    ("bd create T -ql=c4:transversal", {"c4:transversal"}, ""),
+])
+def test_short_flags_glued_or_run_together_are_read_like_bd_reads_them(command, labels, kind):
+    """`-lc4:x` was refused as a create with no box, and `-p1` swallowed the next flag (df-8x0m.23.51)."""
+    steps = check.read_line(command)
+    assert [(s.kind, set(s.labels), s.issue_type) for s in steps] == [("create", labels, kind)]
+
+
+@pytest.mark.parametrize("command", ["bd done df-a -fr x", "bd close df-a -qr=x", "bd todo done df-a --reason x"])
+def test_a_short_reason_run_together_is_the_close_reason(command):
+    """`done` has the bool -f like close, and `-r=x` drops its `=` (df-8x0m.23.51 review)."""
+    assert [(s.kind, s.bead, s.reason) for s in check.read_line(command)] == [("close", "df-a", "x")]
+
+
+@pytest.mark.parametrize("command", [
+    'X="$(bd q Nova -l vol:1)"',
+    "cat <<EOF\nit's\nEOF\nbd create Nova -l vol:1",
+])
+def test_a_create_the_parser_cannot_tie_to_a_direct_call_is_refused(command):
+    """A quoted `$(bd q ...)` and a line shlex cannot read stay closed (df-8x0m.23.51 b, c)."""
+    assert refusals(command) != []
 
 
 # --------------------------------------------------------------------------- the note
