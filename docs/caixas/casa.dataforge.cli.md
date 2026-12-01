@@ -55,8 +55,9 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 
 - `execucoes list` and `execucoes logs` read `<ws>/data/dataforge.db` (`dataforge/compat.py:108-119`),
   but `run`, `scheduled-run` and the API write `<ws>/dataforge.db` (`dataforge/cli.py:909`): after a real
-  run they miss the task or show another row with the same id. Pass `--db <ws>/dataforge.db`
-  (df-ahua.16.14, open; `docs/commands.md`).
+  run they miss the task or show another row with the same id. Pass the SQLAlchemy URL of that file,
+  `--db "sqlite:///$DATAFORGE_HOME/workspaces/<ws>/dataforge.db"` (an absolute path: `--db` is used as a URL as it is, `dataforge/compat.py:115-116`; a
+  bare path fails with `ArgumentError`) (df-ahua.16.14, open; `docs/commands.md`).
 - `jobs list` prints the job-level `retry` (`dataforge/cli.py:1100-1111`), which the engine ignores:
   only a task's `retry` counts (df-a16k).
 - An unguarded exception in a command still gives `exit_code == 1` in `CliRunner`, with no trace

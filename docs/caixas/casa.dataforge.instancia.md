@@ -19,7 +19,7 @@ status: pronto
   (`dataforge/instance.py:27-55`, `:90-94`).
 - **Start it.** `ensure_server` returns the port of our DataForge or starts
   `python -m dataforge background` detached, under a file lock so two callers start one
-  (`dataforge/instance.py:126-168`). `spawn_detached` is also the launcher of `run --detach`
+  (`dataforge/instance.py:140-165`). `spawn_detached` is also the launcher of `run --detach`
   (`dataforge/instance.py:106`).
 - **When to stop.** The server stops itself when no window is open and no server job runs for
   `DATAFORGE_GRACE_SECONDS` (default 60) (`dataforge/instance.py:171-177`); jobs are counted by

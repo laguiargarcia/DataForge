@@ -27,7 +27,8 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
 
 - `workspaces` — `GET /api/workspaces/` (list) and per-workspace execution history.
 - `jobs` — under `/api/workspaces`: list jobs/scripts, `POST .../jobs/{job}/run` (202),
-  read/create jobs, schedule lookup.
+  read/create jobs, `PUT .../jobs/{job}` (edit), `DELETE .../jobs/{job}` (204), `GET
+  .../jobs/{job}/references`, schedule lookup (`dataforge/api/routers/jobs.py:184-355`).
 - `executions` — under `/api/executions`: `GET /{run_id}/stream` (SSE) and `/{run_id}/output`.
   The stream polls every 1 s and sends one `data: {run_id, status, tasks}` snapshot per tick, each
   task `{name, status, started_at, finished_at}` in `inicio` order, plus `output` only when this
