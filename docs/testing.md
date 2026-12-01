@@ -10,7 +10,7 @@ status: pronto
 
 # Testing Invariants
 
-- `delay_seconds=0` in all tests — never add sleep. A job/task without a `retry` block gets the default 3 × 30s; the autouse fixture `no_retry_sleep` (`tests/conftest.py`) skips the sleep and fails the test (df-t242)
+- `delay_seconds=0` in all tests — never add sleep. A task without a `retry` block gets the default 3 × 30s (a job-level block is ignored, df-a16k); the autouse fixture `no_retry_sleep` (`tests/conftest.py`) skips the sleep and fails the test (df-t242)
 - Tests always use `tmp_path` for `db_url` (never a real path)
 - `run_task` is thread-safe: each call creates its own SQLAlchemy `Session`
 - No log files: a task's output is the `execucoes.output` column (`dataforge execucoes logs <id>`). The old line here named `execucao_{id}_{job}_{task}.log` files, which nothing writes (df-ahua.16.2).
@@ -105,7 +105,10 @@ Targets today: the job-run state of `dataforge run` (`tests/test_crash_sweep_job
 `raw2cleansed.py` killed before and after each Delta commit (`polars.DataFrame.write_delta`,
 `deltalake.table.TableMerger.execute`: 4 points, 8 crashes), then the next run must leave
 `cleansed.transactions` as the uncrashed run did; and a rename in `edicao.db` killed before and after each
-statement (7 points, 14 crashes) must leave the whole edit with the version bumped, or nothing. About 5 s.
+statement (7 points, 14 crashes) must leave the whole edit with the version bumped, or nothing. About 5 s. The landing
+task's raw partition has its own sweep, with its own helper (`workspaces/GetFinance/tests/_landing_crash.py`,
+`test_landing2raw_fake_pluggy.py:898-941`, df-ahua.10): a crash at any point leaves older partitions
+untouched, each partition whole, and a rerun ends as a run that never crashed.
 That test loads `tests/crash_sweep.py` by path (the two `tests` packages cannot share a process) and its
 child imports the scenarios as `workspaces.GetFinance.tests.getfinance_crash_scenarios`. A SQLite
 write point is a method of a Python subclass of `sqlite3.Connection` (`factory=`): the C type's own

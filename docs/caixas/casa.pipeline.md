@@ -67,6 +67,7 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 | writes the lake (`arquitetura/hoje.c4:144`) | `docs/architecture-v2/published-tables.md` (what the server reads) |
 | reads `edicao.db` (`arquitetura/hoje.c4:145`) | `docs/architecture-v2/edits.md` |
 | reads the bank statements (`arquitetura/hoje.c4:146`) | none |
+| the backup task copies `ninho.db` weekly, through SQLite's backup API (`arquitetura/componentes-pipeline.c4:395`; `scripts/backup/backup_dados.py:33-49`) | none |
 | the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4:330`; target `alvo.c4:188`) | `docs/getfinance-pluggy-integration.md` |
 | target: fetches from other sources (`arquitetura/alvo.c4:189`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
 | server and backend import the rules (`arquitetura/hoje.c4:142`, `:149`) | `docs/architecture-v2/server-modules.md`, `edits.md` |

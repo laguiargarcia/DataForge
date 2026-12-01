@@ -20,7 +20,7 @@ workspaces/<name>/
   workspace.yaml
   connections/connections.yaml
   jobs/<job_name>/
-    job.yaml          # name + retry config + env_file + tasks list (inline)
+    job.yaml          # name + env_file + tasks list (inline), each task with its own retry
   scripts/<layer>/<name>.py   # task.script is relative to scripts/ (python_handler.py:34-36)
   apps/<app>/         # optional web apps (see below)
     app.yaml
@@ -39,10 +39,7 @@ When omitted, the cwd is used if `workspace.yaml` exists there.
 ```yaml
 name: finance_daily
 env_file: .env          # optional: loaded into subprocess env
-
-retry:
-  attempts: 2
-  delay_seconds: 5
+# A job-level `retry:` is read but ignored by the engine (df-a16k): put it on each task.
 
 tasks:
   - name: landing2raw
@@ -51,6 +48,9 @@ tasks:
       target: raw
     depends_on: []
     active: true        # optional, default true; false = left out of the run, its edges stripped
+    retry:              # optional; without it the task gets 3 attempts, 30 s apart
+      attempts: 2       # (RetryConfig, models.py:18-20; engine.py:41-46)
+      delay_seconds: 5
 
   - name: raw2cleansed_accounts
     script: raw2cleansed/raw2cleansed.py

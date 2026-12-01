@@ -42,8 +42,9 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one scri
 - Retry is per task: 7 attempts 300 s apart to wait for the network at wake-up
   (`jobs/finance_daily/job.yaml:17-29`, df-muzy).
 - Tests with a fake Pluggy, no network: `tests/test_landing2raw.py`,
-  `tests/test_landing2raw_fake_pluggy.py`, `tests/test_pluggy_client.py`; crash sweep
-  `tests/test_crash_sweep_getfinance.py`.
+  `tests/test_landing2raw_fake_pluggy.py`, `tests/test_pluggy_client.py`; crash sweep of the raw
+  partition in `tests/test_landing2raw_fake_pluggy.py:898-941`, with the helper `tests/_landing_crash.py`
+  (df-ahua.10).
 
 ## Known traps
 
@@ -61,6 +62,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml:22`): one scri
 | landing → functions: loaded by `exec` (`landing2raw.py:6`) | [scripts-conventions.md](../scripts-conventions.md) |
 | landing → Pluggy: HTTP | none written (external API) |
 | landing → lake: raw partition | none written yet; df-8x0m.23.10 will |
+| Target: landing → outras fontes, "Busca dados" (`arquitetura/componentes-alvo.c4:898`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
 
 ## Target
 
