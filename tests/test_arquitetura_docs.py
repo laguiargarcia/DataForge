@@ -834,3 +834,29 @@ def test_a_script_symbol_must_open_a_line_at_column_zero(repo):
     assert _symbols(repo, {"telas/b.ts": ts}, body) == [
         f"error: docs/engine.md:10: telas/b.ts::{name}: telas/b.ts defines no {name}"
         for name in ("local", "ajuda", "extends")]
+
+
+@pytest.mark.parametrize(("line", "key"), [
+    ('name = "x"', "name"),
+    ('"dataforge/compat.py" = ["E402"]', "dataforge/compat.py"),
+    ('"os.environ".msg = "use compat"', "os.environ.msg"),
+    ("a . b= 1", "a.b"),
+    ('  "polars==1.0",', None),
+    ('  "polars>=1.0",', None),
+    ("= 1", None),
+    ("a b = 1", None),
+])
+def test_the_key_a_toml_line_assigns(line, key):
+    assert docs._chave_toml(line) == key
+
+
+@pytest.mark.parametrize(("line", "key"), [
+    ("retry:", (0, "retry", "")),
+    ("  - name: a  ", (4, "name", "a")),
+    ("- - 'k' : |", (4, "k", "|")),
+    ("url:http", None),
+    ("# note: text", None),
+    ("- item", None),
+])
+def test_the_key_a_yaml_line_opens(line, key):
+    assert docs._chave_yaml(line) == key
