@@ -1,7 +1,7 @@
 ---
 topic: Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves)
-read_when: "A \"Conferência do bead\" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a \"Subagente sem bead\" refusal (participants hook)"
-related_issues: [df-m60c, df-b89w, df-081f, df-ugnz, df-8x0m.23.37, df-8x0m.23.36, df-8x0m.23.42, df-8x0m.23.40]
+read_when: "A \"Conferência do bead\" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a \"Subagente sem bead\" refusal (participants hook); what each priority P0-P4 means; which ready bead to pick next; a \"Prioridade herdada\" notice"
+related_issues: [df-7zrsq, df-m60c, df-b89w, df-081f, df-ugnz, df-8x0m.23.37, df-8x0m.23.36, df-8x0m.23.42, df-8x0m.23.40]
 transversal: true
 ---
 
@@ -266,6 +266,45 @@ In `.claude/settings.json`, under `hooks.PostToolUse`:
 ```
 
 An older `check.py` without the mode reads `contexto` as a bd subcommand and prints `ok`: harmless.
+
+## Prioridade (df-7zrsq)
+
+The five levels of bd, with what each one means here (Lucas, 2026-12-01). No level has a size limit.
+
+| Level | What goes in it |
+|---|---|
+| P0 | Lucas asked for it now; real data wrong or at risk in prod |
+| P1 | What is being built now (today: every ninho module, the server's operation, removing the PC app) and a defect that makes a GetFinance number wrong |
+| P2 | Planned work outside that; an engine or CI defect that hits every session |
+| P3 | Worth doing, no date |
+| P4 | A minor review finding, an idea, or a bead that probably lost its meaning |
+
+A session creates what it finds at P3, or P2 when it is part of the planned work in hand. P0 and P1
+come from Lucas or from a request of his. Nothing is promoted when a level empties: the next level
+is simply what comes first.
+
+`scripts/beads/prioridade.py` (tests: `tests/test_beads_prioridade.py`) keeps two rules:
+
+- **A blocker never sits below the bead that waits for it**, directly or through a chain of `blocks`
+  dependencies. `herdar` raises each such blocker to the priority of what waits for it (a priority
+  only rises); `conferir` lists them and exits 1. A PostToolUse hook on Bash runs `herdar` after a
+  `bd` command with `create`, `new`, `q`, `dep`, `update`, `reopen` or `--blocks`, and tells the
+  session what rose ("Prioridade herdada"). A parent does not pass its priority to its children.
+- **One order for ready work.** `proximo [n]` lists the beads of `bd ready` in the order to pick
+  them; use it instead of plain `bd ready`. Inside a level: first the bead more open beads wait for
+  (chains count), then the place in the parent's `Ordem:` line, then the oldest. To order the
+  children of a bead, write one line `Ordem: df-x.2 df-x.1 ...` in its description or notes; the
+  last such line wins, and a child it does not name comes after the named ones.
+
+The hook, in `.claude/settings.json` (private), under PostToolUse:
+
+```json
+{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 60,
+  "command": "f=\"$CLAUDE_PROJECT_DIR/scripts/beads/prioridade.py\"; [ -f \"$f\" ] && python3 -S \"$f\" hook; exit 0"}]}
+```
+
+It fails open (no bd, an error: nothing happens) and costs one `bd list` of the open beads, ~2.5 s
+with 300 of them, only after those commands.
 
 ## Participants hook (claudemain, df-9cq5)
 
