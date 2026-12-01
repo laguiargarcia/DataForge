@@ -61,7 +61,7 @@ hues, with its contrast measured against the cream:
 | Card (cartão) | `#fffbf2` | | the light surface of lists and cards, on cream |
 | Field (faixa) | `#f4ecda` | | the fill of a select inside a row (`src/financas/Linha.tsx:63`): the cream, a touch darker |
 | Line (linha) | `#ece2cc` | | the dividers between rows and the border of fields and of the bottom bar |
-| Highlight (ativa) | `#e4ebf6` | | the light blue fill of a running-work notice (`src/financas/Transacoes.tsx:84`): the brand blue, very pale |
+| Highlight (ativa) | `#e4ebf6` | | the light blue fill of a running-work notice (`src/financas/Transacoes.tsx:94`): the brand blue, very pale |
 
 The last three are surface tones derived from the cream and the blue, never text (Lucas, 2026-11-30; df-f1x0).
 

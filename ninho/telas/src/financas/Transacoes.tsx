@@ -13,7 +13,15 @@ type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { 
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 
-export function Transacoes({ mes }: Readonly<{ mes: string }>) {
+type Props = Readonly<{
+  mes: string
+  /** Falso com outra parte aberta: a lista some, os avisos do aplicar ficam (valem para o módulo todo). */
+  visivel: boolean
+  /** Um aplicar terminou e as tabelas publicadas podem ter mudado: quem as mostra relê. */
+  aoAplicar: () => void
+}>
+
+export function Transacoes({ mes, visivel, aoAplicar }: Props) {
   const mesAtual = useRef(mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   const [edicoes, setEdicoes] = useState<Carga<Edicoes>>({ fase: 'carregando' })
@@ -61,10 +69,10 @@ export function Transacoes({ mes }: Readonly<{ mes: string }>) {
       // A faixa de andamento fica até as duas leituras voltarem, para o aviso não piscar. Parada (a
       // tela saiu ou a sessão acabou), não há o que reler.
       .then<Fim>(fim => (fim.tipo === 'parada' ? fim
-        : Promise.all([carregarTransacoes(mesAtual.current), carregarEdicoes()]).then(() => fim)))
+        : Promise.all([carregarTransacoes(mesAtual.current), carregarEdicoes()]).then(() => { aoAplicar(); return fim })))
       .then(fim => encerrar(textoFim(fim)),
         (e: unknown) => encerrar(`Erro na tela ao acompanhar o aplicar: ${mensagem(e)}`))
-  }, [carregarTransacoes, carregarEdicoes])
+  }, [carregarTransacoes, carregarEdicoes, aoAplicar])
   const iniciarAplicar = () => acompanhar(aplicador.iniciar())
   // A página aberta (ou recarregada) com um aplicar guardado volta a segui-lo em vez de oferecer outro.
   // Quando a tela sai (a pessoa saiu, a sessão acabou), ninguém fica acompanhando por trás.
@@ -78,8 +86,10 @@ export function Transacoes({ mes }: Readonly<{ mes: string }>) {
   const visiveis = filtrar(lista, filtro)
   const correcao = (id: string) => valorEdicoes?.correcoes.find(c => c.transacao_id === id)
 
+  // Sem caixa própria (contents): os avisos e a lista são itens da coluna da casca, e a lista escondida
+  // não deixa espaço.
   return (
-      <div className="flex flex-col gap-3">
+      <div className="contents">
         {aplicando && (
           <output className="block rounded-[20px] bg-ativa px-4 py-3">
             {semContato ?? (execucao ? textoAndamento(execucao) : 'Aplicando…')}
@@ -97,6 +107,7 @@ export function Transacoes({ mes }: Readonly<{ mes: string }>) {
             <button type="button" className={classeBotao} onClick={iniciarAplicar}>Aplicar</button>
           </div>
         )}
+        <div className={visivel ? 'contents' : 'hidden'}>
         {edicoes.fase === 'erro' && (
           <p role="alert" className="m-0 text-[14px] text-alerta">Não foi possível ler as edições: {edicoes.mensagem}</p>
         )}
@@ -151,6 +162,7 @@ export function Transacoes({ mes }: Readonly<{ mes: string }>) {
             </ul>
           )}
         </section>
+        </div>
       </div>
   )
 }
