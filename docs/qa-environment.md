@@ -52,7 +52,7 @@ Do not run git operations in it.
 | Git | tracked (`main`) | untracked (unzipped copy) |
 | Workbook | `workspaces/GetFinance-Dev/report/resumo.xlsx` (v2, model-free) + `develop.xlsx` (both gone since df-sgyf) | `workspaces/<qa>/report/Relatorio_Financeiro.xlsx` (the shipped prod workbook) |
 | Data source | Dev curated / synthetic demo | real **Inter** Pluggy item |
-| Findings docs | live HERE (`docs/`) | none — kept clean |
+| Findings | none in files: they go to beads, with fake values (`docs/` is public) | none — kept clean |
 
 At setup (2026-07-01) the QA `workspaces/<qa>/scripts/` were **byte-identical** to the dev
 repo's synthetic Show workspace of that time (verified `diff -rq --exclude=__pycache__`, exit 0).

@@ -56,7 +56,8 @@ started from WSL and one started on Windows do not see each other. Prod runs onl
 
 **What a task gets.** Unchanged, as `docs/workspace-layout.md` describes it: a task is a script
 started as a process; it receives its own `params` as `--key value` arguments; its environment is
-the caller's plus `DATAFORGE_HOME` plus the workspace's `env_file`.
+the caller's (it carries `DATAFORGE_HOME` only when the caller set it) plus the workspace's
+`env_file` (`dataforge/tasks/python_handler.py:48-50`).
 
 ## Owners
 
