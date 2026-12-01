@@ -82,4 +82,4 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
 
 Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia),
-the commands that serve an app leave; the rest is open in df-8x0m.23.3.
+the commands that serve an app leave (df-8x0m.23.62).

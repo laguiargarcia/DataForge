@@ -59,4 +59,4 @@ status: pronto
 | Instância → compat (port, home, logs) | [compat](../subsystems/compat.md) |
 | CLI, API, GUI, segundo plano, motor, apps → Instância | none; Python import |
 
-Target: the registry also counts app windows, which leave; what stays is open in df-8x0m.23.3.
+Target: the registry also counts app windows, which leave: it then counts admin windows only (df-8x0m.23.62).
