@@ -32,9 +32,12 @@ merchant key: the first rule whose `match` hits the description has its `strip` 
 `MERCHANT_NORM_CONFIG` points at another rules file.
 
 Layer paths live in `connections/connections.yaml`, resolved relative to the workspace root.
-The pipeline's outputs (raw Parquet, cleansed/curated Delta tables, `edicao.db`, the statement PDFs
-of `extratos/`) live under `data/` (gitignored). DataForge's run history is `dataforge.db` in the
-workspace root, not under `data/` (`architecture.md`, "Conventions & Gotchas").
+The pipeline's data (raw Parquet, cleansed/curated Delta tables) and its inputs (`edicao.db`, the
+statement PDFs of `extratos/`, which no pipeline script writes: `connections/connections.yaml:19-21`)
+live under `data/` (gitignored). DataForge's task rows (`execucoes`) go to `<workspace>/dataforge.db` and its run rows (`job_runs`) to
+`$DATAFORGE_HOME/dataforge.db` (`dataforge/cli.py:908-909`; `dataforge/engine.py:179`, `:186`, `:197`);
+`data/dataforge.db` holds only the task rows of `jobs run`, which writes no run row, and is what
+`execucoes` reads (DataForge df-ahua.16.14).
 
 ## Run a job
 
@@ -45,9 +48,10 @@ dataforge run GetFinance reclassificar     # reapply the category rules and the 
 dataforge run GetFinance backup            # zip data/raw, edicao.db, extratos/ and ninho.db (see the README, Backup)
 ```
 
-`bin/run.sh` (WSL/Linux) and `bin/run.ps1` (PowerShell) activate the venv of the DataForge folder
-three levels up and run `finance_daily` with `dataforge jobs run`, which records the run in
-`data/dataforge.db`, not where `dataforge run` does (DataForge df-ahua.16.14).
+`bin/run.sh` (WSL/Linux) and `bin/run.ps1` (PowerShell) are unused leftovers, to delete or fix in
+DataForge df-o0cc ([bin](../../../docs/caixas/casa.pipeline.bin.md)): they activate `.venv` of the
+DataForge folder three levels up (`bin/run.sh:4-6`), the dev clone's venv, and run `finance_daily`
+with `dataforge jobs run`. Prod runs `scheduled-run` from `.venv-prod` (above).
 
 ## Production schedule (Windows Task Scheduler)
 
@@ -92,9 +96,10 @@ schtasks /run   /tn "\DataForge\GetFinance\trigger\daily"   # run now
 ```bash
 dataforge validate -w GetFinance          # check workspace + job config
 dataforge jobs list -w GetFinance
-dataforge execucoes list -w GetFinance    # past runs of `jobs run` only: it reads data/dataforge.db
+dataforge execucoes list -w GetFinance    # task rows of `jobs run` only: it reads data/dataforge.db
 dataforge execucoes logs <id> -w GetFinance
-# the runs of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db (df-ahua.16.14)
+# the task rows of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db
+# (pass --db); their run rows (job_runs) are in $DATAFORGE_HOME/dataforge.db (df-ahua.16.14)
 ```
 
 ## Run individual scripts
@@ -144,4 +149,4 @@ Excel workbooks under `report/` are not maintained (README, "Report logic").
 Each cleansed and curated table is its own Delta directory (e.g. `data/cleansed/transactions/`,
 `data/curated/fact_balance_snapshot/`). No two tables share a file, so there is no file-lock
 contention: tables can be read independently at any time. The SQLite files are elsewhere
-(`data/edicao.db`, the edits; `dataforge.db`, the run history).
+(`data/edicao.db`, the edits; DataForge's `dataforge.db` files, above).

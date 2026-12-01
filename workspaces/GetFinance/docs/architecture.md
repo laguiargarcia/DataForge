@@ -367,7 +367,7 @@ rules, key)` in `functions.py`, and rule lists kept as data next to it (`RAW_*_R
 
 - `impossible`: `validate` raises `DataValidationError`, the task fails before writing, every task
   downstream of it in the data chain is skipped, and their curated tables keep the last good day.
-  `calendar` (no dependency) and the check tasks whose edges accept `skipped` (`extrato`,
+  `calendar` (outside the data chain) and the check tasks whose edges accept `skipped` (`extrato`,
   `conferencia_fatura`) still run when their own inputs succeeded. The error lists every broken rule with a
   count and a few ids (never amounts or names: logs may be shared).
 - `suspicious`: recorded in `data/validation/<check>.json` (connection `validation`) and the write
@@ -407,10 +407,10 @@ Job wiring: the run fails when a task failed and no dependent whose edge accepts
 failed` or `completed`) ran, or when an `error` task failed; skipped tasks are neutral
 (`run_status`, `dataforge/engine.py:64-83`, df-h864; `docs/subsystems/engine.md`, "Outcome rule").
 In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is what fails the run: a
-failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`) is
-taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
+failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`,
+`conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
 `veredito_suspeitos`, `conferencia_fatura`; `jobs/finance_daily/job.yaml:204`, `:225`, `:240`,
-`:265-268`), so without it the run would end `success` (`:315`; `jobs/extrato/job.yaml:27-28`). In
+`:265-269`), so without it the run would end `success` (`:315`; `jobs/extrato/job.yaml:27-28`). In
 `reclassificar`, a linear chain, it only says why.
 While `alert_warnings` is inactive, a suspicious finding leaves the run `failed` with the data
 already written (DataForge df-vlfl, open). `data_warnings` runs once
@@ -433,13 +433,15 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
   as a module — keep it import-side-effect free.
 - `landing2raw.py` writes every Pluggy field as `VARCHAR`; type-casting happens at the cleansed
   layer. Don't assume typed columns before `transform`.
-- The pipeline's artifacts live under `data/` (gitignored); DataForge's run history is
-  `<workspace>/dataforge.db` (below), and the app backend's log goes to `<workspace>/logs/`. Each table is its own Delta directory
+- The pipeline's artifacts live under `data/` (gitignored); DataForge's databases are elsewhere
+  (below), and the app backend's log goes to `<workspace>/logs/` (`dataforge/app_backends.py:66`). Each table is its own Delta directory
   (`data/cleansed/<table>/` or `data/curated/<table>/`); there is no shared lock to contend with.
-- DataForge's databases: `dataforge run`, `scheduled-run` and the API write task rows to
-  `<workspace>/dataforge.db`, and run rows (`job_runs`) go to `$DATAFORGE_HOME/dataforge.db`;
-  `<workspace>/data/dataforge.db` is only what `jobs run` writes and `execucoes` reads
-  (DataForge df-ahua.16.14, open; `docs/subsystems/db.md`).
+- DataForge's databases: `dataforge run`, `scheduled-run` and the API write task rows (`execucoes`)
+  to `<workspace>/dataforge.db` (`dataforge/cli.py:909`), and run rows (`job_runs`) go to
+  `$DATAFORGE_HOME/dataforge.db` (`dataforge/cli.py:908`, `dataforge/engine.py:186`, `:197`); every
+  file has all three tables (`dataforge/db.py:102-117`), so `job_runs` of the workspace file stays
+  empty. `<workspace>/data/dataforge.db` holds only the task rows of `jobs run` and is what
+  `execucoes` reads (DataForge df-ahua.16.14, open; `docs/subsystems/db.md`).
 
 ## Target
 

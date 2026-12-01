@@ -212,8 +212,8 @@ dataforge execucoes logs <id> --workspace <name>
 under a `--- execução #<id> · <job>/<task> · <status> ---` header, as stored (not as rich markup).
 Exit 1, with a message, when the id does not exist or the row has no output yet (a task still
 running, or one that printed nothing). Like `execucoes list`, it reads `<ws>/data/dataforge.db`
-(written by `jobs run`) unless `--db` names another; runs of `dataforge run`, `scheduled-run` and the
-API are in `<ws>/dataforge.db` (df-ahua.16.14). Before df-ahua.16.2 it looked for a
+(written by `jobs run`) unless `--db` names another; the task rows of `dataforge run`, `scheduled-run`
+and the API are in `<ws>/dataforge.db`, their run rows in `$DATAFORGE_HOME/dataforge.db` (df-ahua.16.14). Before df-ahua.16.2 it looked for a
 `logs/execucao_<id>_*.log` file that nothing writes, and always failed.
 
 ## CLI — from inside workspace dir (auto-detect)
