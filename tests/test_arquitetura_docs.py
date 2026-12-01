@@ -648,3 +648,189 @@ def test_a_short_path_takes_the_nearest_folder_above_the_code(repo):
     doc = "---\ntopic: T\nread_when: R\ncode:\n  - pkg/sub/mod.py\nstatus: pronto\n---\n"
     assert _citing(repo, doc + "`x.py:3`\n", "docs/sub/near.md") == [
         "error: docs/sub/near.md:8: x.py:3 is past the end of pkg/sub/x.py (1 lines)"]
+
+
+# Symbol citations (df-m6mm): `path::name` points at a name the file defines, so it survives a move.
+
+PY = ("import os\n\nLIMITE: int = 3\nA, B = 1, 2\n\n\ndef rodar():\n    interno = 1\n\n\n"
+      "class Motor:\n    VEZES = 2\n\n    def passo(self):\n        pass\n\n    class Fila:\n"
+      "        async def tirar(self):\n            pass\n\n\nif os.name == 'nt':\n    def so_windows():\n        pass\n")
+
+
+def _symbols(repo, files, body):
+    for path, text in files.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(text, encoding="utf-8")
+    return _citing(repo, body)
+
+
+def test_a_python_symbol_the_file_defines_passes(repo):
+    body = ("`pkg/run.py::rodar`, `pkg/run.py::Motor`, `pkg/run.py::Motor.passo`, `pkg/run.py::Motor.VEZES`, "
+            "`pkg/run.py::Motor.Fila.tirar`, `pkg/run.py::LIMITE`, `pkg/run.py::B`, `pkg/run.py::so_windows`.\n")
+    assert _symbols(repo, {"pkg/run.py": PY}, body) == []
+
+
+def test_a_python_symbol_the_file_does_not_define_fails(repo):
+    """`interno` is local to rodar, `os` is imported, `passo` alone is a method, not a module name."""
+    body = "`pkg/run.py::sumiu`, `pkg/run.py::interno`, `pkg/run.py::os`, `pkg/run.py::passo`\n"
+    assert _symbols(repo, {"pkg/run.py": PY}, body) == [
+        f"error: docs/engine.md:10: pkg/run.py::{name}: pkg/run.py defines no {name}"
+        for name in ("sumiu", "interno", "os", "passo")]
+
+
+def test_a_class_method_must_be_defined_in_that_class(repo):
+    assert _symbols(repo, {"pkg/run.py": PY}, "`pkg/run.py::Motor.parar`, `pkg/run.py::Motor.tirar`\n") == [
+        "error: docs/engine.md:10: pkg/run.py::Motor.parar: pkg/run.py defines no Motor.parar",
+        "error: docs/engine.md:10: pkg/run.py::Motor.tirar: pkg/run.py defines no Motor.tirar"]
+
+
+def test_a_symbol_citation_resolves_its_path_like_a_line_citation(repo):
+    """run.py is pkg/run.py (near the doc's code:); a missing file fails as a line citation does."""
+    assert _symbols(repo, {"pkg/run.py": PY}, "`run.py::rodar`\n") == []
+    assert _symbols(repo, {}, "`pkg/gone.py::rodar`\n") == [
+        "error: docs/engine.md:11: pkg/gone.py::rodar cites no file of the repo"]
+
+
+def test_a_bare_line_after_a_symbol_citation_belongs_to_its_file(repo):
+    assert _symbols(repo, {"pkg/run.py": PY}, "`pkg/dag.py:2`, `pkg/run.py::rodar` (`:99`)\n") == [
+        "error: docs/engine.md:10: :99 (of pkg/run.py, cited before it) is past the end of pkg/run.py (24 lines)"]
+
+
+def test_a_python_file_that_does_not_parse_fails(repo):
+    assert _symbols(repo, {"pkg/bad.py": "def (:\n"}, "`pkg/bad.py::x`\n")[0].startswith(
+        "error: docs/engine.md:10: pkg/bad.py::x: pkg/bad.py does not parse as Python")
+
+
+def test_a_symbol_ends_before_trailing_punctuation(repo):
+    assert _symbols(repo, {"pkg/run.py": PY}, "See pkg/run.py::rodar. And `pkg/run.py::rodar()`.\n") == []
+
+
+C4_CITADO = """model {
+  extend casaHoje.dataforgeHoje {
+    // a comment with = and { braces
+    apiHoje = componente 'API { HTTP }' {
+      link ../docs/x.md 'doc'
+      metadata { codigo ['a.py'] }
+    }
+  }
+  casaHoje.dataforgeHoje.apiHoje -[leitura]-> casaHoje.pastaHoje 'Lê' {
+    metadata {
+      codigo ['b.py']
+    }
+  }
+  casaHoje.cliHoje -> casaHoje.dataforgeHoje.apiHoje
+}
+"""
+
+
+def test_a_c4_element_or_arrow_the_file_defines_passes(repo):
+    body = ("`arquitetura/m.c4::casaHoje.dataforgeHoje.apiHoje`, `arquitetura/m.c4::apiHoje`, "
+            "`arquitetura/m.c4::casaHoje.dataforgeHoje.apiHoje->casaHoje.pastaHoje`, "
+            "`arquitetura/m.c4::casaHoje.cliHoje->casaHoje.dataforgeHoje.apiHoje`\n")
+    assert _symbols(repo, {"arquitetura/m.c4": C4_CITADO}, body) == []
+
+
+def test_a_c4_element_or_arrow_the_file_does_not_define_fails(repo):
+    """dataforgeHoje is only extended here; the arrow runs the other way; metadata is no element."""
+    body = ("`arquitetura/m.c4::casaHoje.dataforgeHoje`, `arquitetura/m.c4::casaHoje.pastaHoje->casaHoje.cliHoje`, "
+            "`arquitetura/m.c4::metadata`\n")
+    assert _symbols(repo, {"arquitetura/m.c4": C4_CITADO}, body) == [
+        "error: docs/engine.md:10: arquitetura/m.c4::casaHoje.dataforgeHoje: arquitetura/m.c4 defines no "
+        "casaHoje.dataforgeHoje",
+        "error: docs/engine.md:10: arquitetura/m.c4::casaHoje.pastaHoje->casaHoje.cliHoje: arquitetura/m.c4 "
+        "defines no casaHoje.pastaHoje->casaHoje.cliHoje",
+        "error: docs/engine.md:10: arquitetura/m.c4::metadata: arquitetura/m.c4 defines no metadata"]
+
+
+YAML = """# a job
+name: finance
+tasks:
+  - name: fetch
+    depends-on: []
+    script: |
+      not_a_key: 1
+  - name: report
+retry:
+  max_attempts: 2
+"""
+
+TOML = """[project]
+name = "x"
+dependencies = [
+  "polars",
+]
+description = \"\"\"
+fake_key = 1
+\"\"\"
+
+[tool.pytest.ini_options]
+"testpaths" = ["tests"]
+"""
+
+
+def test_a_yaml_or_toml_key_the_file_defines_passes(repo):
+    body = ("`jobs/j.yaml::retry.max_attempts`, `jobs/j.yaml::max_attempts`, `jobs/j.yaml::tasks.depends-on`, "
+            "`pyproject.toml::project.dependencies`, `pyproject.toml::tool.pytest.ini_options.testpaths`, "
+            "`pyproject.toml::tool.pytest`\n")
+    assert _symbols(repo, {"jobs/j.yaml": YAML, "pyproject.toml": TOML}, body) == []
+
+
+def test_a_yaml_or_toml_key_the_file_does_not_define_fails(repo):
+    """A key inside a block or multi-line string is text; a dotted path must start at the top."""
+    body = "`jobs/j.yaml::not_a_key`, `jobs/j.yaml::tasks.max_attempts`, `pyproject.toml::fake_key`\n"
+    assert _symbols(repo, {"jobs/j.yaml": YAML, "pyproject.toml": TOML}, body) == [
+        "error: docs/engine.md:10: jobs/j.yaml::not_a_key: jobs/j.yaml defines no not_a_key",
+        "error: docs/engine.md:10: jobs/j.yaml::tasks.max_attempts: jobs/j.yaml defines no tasks.max_attempts",
+        "error: docs/engine.md:10: pyproject.toml::fake_key: pyproject.toml defines no fake_key"]
+
+
+TS = """import { x } from './x';
+
+export default function Tela() {}
+export async function carregar() {}
+const LIMITE = 3;
+export class Painel {}
+export interface Props {}
+export type Linha = { a: number };
+function interno() { const local = 1; }
+export { LIMITE as TETO, interno };
+"""
+
+
+def test_a_script_symbol_the_file_defines_passes(repo):
+    names = ("Tela", "carregar", "LIMITE", "Painel", "Props", "Linha", "interno", "TETO")
+    body = ", ".join(f"`telas/a.tsx::{name}`" for name in names) + ".\n"
+    assert _symbols(repo, {"telas/a.tsx": TS}, body) == []
+    assert _citing(repo, "`telas/a.tsx::x`, `telas/a.tsx::sumiu`\n") == [
+        "error: docs/engine.md:11: telas/a.tsx::x: telas/a.tsx defines no x",
+        "error: docs/engine.md:11: telas/a.tsx::sumiu: telas/a.tsx defines no sumiu"]
+
+
+def test_a_symbol_of_a_file_kind_with_no_symbols_fails(repo):
+    assert _symbols(repo, {"docs/notes.txt": "x\n"}, "`docs/notes.txt::x`\n") == [
+        "error: docs/engine.md:10: docs/notes.txt::x: the symbols of a .txt file are not read "
+        "(cite a .py, .c4, .yaml, .yml, .toml, .ts, .tsx, .js, .jsx, .mjs or .cjs file by symbol, or this one by line)"]
+
+
+def test_an_attribute_or_item_assignment_defines_no_name(repo):
+    """Only the names an assignment binds count: not the base of `x.attr =` or `x[i] =`, nor the index."""
+    py = "import os\nos.environ['X'] = '1'\nCFG = {}\nCFG[key] = 2\nobj.attr = 3\n[a, *b], c = [1, 2], 3\n"
+    body = "".join(f"`pkg/cfg.py::{name}` " for name in ("CFG", "a", "b", "c", "os", "key", "obj")) + "\n"
+    assert _symbols(repo, {"pkg/cfg.py": py}, body) == [
+        f"error: docs/engine.md:10: pkg/cfg.py::{name}: pkg/cfg.py defines no {name}" for name in ("os", "key", "obj")]
+
+
+def test_the_items_of_a_toml_array_are_no_keys(repo):
+    toml = '[groups]\nruff = [\n  "ruff==0.1",\n  "x = y",\n]\n'
+    body = "`pyproject.toml::groups.ruff`, `pyproject.toml::ruff`, `pyproject.toml::x`\n"
+    assert _symbols(repo, {"pyproject.toml": toml}, body) == [
+        "error: docs/engine.md:10: pyproject.toml::x: pyproject.toml defines no x"]
+
+
+def test_a_script_symbol_must_open_a_line_at_column_zero(repo):
+    """A local of a function body is no symbol of the file, and `class extends X` names no class."""
+    ts = "export function tela() {\n  const local = 1;\n  function ajuda() {}\n}\nexport default class extends Base {}\n"
+    body = "`telas/b.ts::tela`, `telas/b.ts::local`, `telas/b.ts::ajuda`, `telas/b.ts::extends`\n"
+    assert _symbols(repo, {"telas/b.ts": ts}, body) == [
+        f"error: docs/engine.md:10: telas/b.ts::{name}: telas/b.ts defines no {name}"
+        for name in ("local", "ajuda", "extends")]

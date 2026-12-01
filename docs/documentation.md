@@ -59,7 +59,7 @@ Each element of the C4 model (`arquitetura/*.c4`) links one doc here, and that d
 front matter. `python3 scripts/arquitetura/docs.py conferir` (CI job `arquitetura`) fails when one
 is missing or incomplete. It also fails on a file under `docs/caixas/` that no element links (by
 `doc` or `doc extra`), and on an element with two `doc` links: remove a box's doc with the box
-(`scripts/arquitetura/docs.py:425-426`, `:438-441`). It checks the line citations of the docs too
+(`scripts/arquitetura/docs.py::conferir`). It checks the citations of code in the docs too
 (below). The front matter:
 
 ```yaml
@@ -93,13 +93,48 @@ only `key: value` lines (plain, `"double-quoted"`, `'single-quoted'` or `[a, b]`
 followed by `- item` lines; nothing nested. Quote a value that holds `: ` or starts with a YAML
 sign, so GitHub still renders it.
 
-## Line citations (df-chz0m)
+## Citing code (df-chz0m, df-m6mm)
 
-A doc cites code as `path:N` or `path:N-M` (a dotfile like `.gitignore:3` too; a name without an
-extension, like `Makefile:4`, is not read as a citation). A bare `:N` or `:N-M` belongs to the last
-file cited before it in the same doc: by a citation, or by a name alone in backticks that is a file
-git tracks. A name alone that is no tracked file, like `edicao.db`, does not count and leaves the
-last file as it was; a name alone that could be several files makes the next bare `:N` fail.
+Cite code by symbol: `path::name`. It stays right when lines move above the name, so prefer it to
+a line number. The name is what the file defines, by its kind:
+
+- `.py`: a `def`, `class` or assignment of the module, also under a module-level `if`, `try`,
+  `with`, `for` or `while`, and `Class.name` for a method or attribute of a class
+  (`Class.Inner.method` nests). An assignment defines only the names it binds (`a`, `b` of
+  `a, *b = ...`): `x.attr = ...` and `x[i] = ...` define neither `x` nor `i`. Not read: an import,
+  a local variable of a function, a method without its class, a name under a module-level
+  `match`/`case`, and the target of a `for` or of `with ... as`. A pytest node id
+  (`path::test_name`) is this form.
+- `.c4`: the id of an element (`casaHoje.dataforgeHoje.apiHoje`, nested under its parents and its
+  `extend`) or its name alone (`apiHoje`), and an arrow as `source->target`, both ends as the
+  `.c4` writes them, whatever its kind (`a -[leitura]-> b` is `a->b`).
+- `.yaml`, `.yml`: a key, alone or as its dotted path from the top (`retry.max_attempts`); the keys
+  of a list's items hang on the list's key (`tasks.name`). Text of a `|` or `>` block is no key,
+  and the keys of a flow mapping (`{a: 1}`) and unquoted keys with a space are not read.
+- `.toml`: a table by its full path (`tool.pytest.ini_options`; the tables it sits in, like
+  `tool.pytest`, count too, but not a part alone, like `pytest`), and a key alone or with its
+  table (`project.dependencies`). The items of an array and the text of a multi-line string are no
+  keys, and the keys of an inline table (`{ k = 1 }`) are not read.
+- `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`: a `function`, `class`, `const`, `let`, `var`,
+  `interface`, `type` or `enum` at column 0, after an optional `export` or `export default`,
+  `declare`, `abstract` and `async`, and the names of an `export { a, b as c }` list at column 0.
+  An indented declaration (a local of a function body) is not read, nor the second name of
+  `const a = 1, b = 2`, nor `Class.method`; `export default class extends X` names no class. Known
+  limit: text at column 0 inside a block comment or a template string reads as a declaration.
+
+Any other kind of file (`.md`, `.sh`, `.gitignore`) has no symbols: `path::name` on it fails, so
+cite it by line or name the file alone. The path resolves as a line citation's does (below), and
+the file becomes the last one cited for a bare `:N`. `python3 scripts/arquitetura/docs.py conferir`
+fails, naming the doc, its line and the citation, when the name is not defined in the file (or a
+`.py` file does not parse). It checks that the name exists, not that it still does what the doc
+says.
+
+A doc may also cite code by line, as `path:N` or `path:N-M` (a dotfile like `.gitignore:3` too; a
+name without an extension, like `Makefile:4`, is not read as a citation). A bare `:N` or `:N-M`
+belongs to the last file cited before it in the same doc: by a citation, or by a name alone in
+backticks that is a file git tracks. A name alone that is no tracked file, like `edicao.db`, does
+not count and leaves the last file as it was; a name alone that could be several files makes the
+next bare `:N` fail.
 `python3 scripts/arquitetura/docs.py conferir` checks them in every doc under `docs/` and
 `workspaces/GetFinance/docs/` (not `docs/adr/`, the INDEX or the history), and fails, naming the
 doc, its line and the citation, when the path names no tracked file or could be several, when a
@@ -108,8 +143,8 @@ or when the line is past the file's end. Only the files git tracks count (`git l
 ignored or untracked file on disk changes nothing. A short path resolves from the repo root, else
 from the nearest folder at or above a `code:` path of the doc (the workspace root, in a GetFinance
 doc), else by its end under a `code:` folder, else by its end anywhere; when two files fit, write
-more of the path. The check cannot tell a line that moved but is still inside the file: after
-changing cited code, read the citations again.
+more of the path. The check cannot tell a line that moved but is still inside the file, which is
+why a symbol is preferred: after changing code cited by line, read the citations again.
 
 ## How to Write Docs
 

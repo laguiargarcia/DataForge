@@ -17,8 +17,9 @@ looks at.
 - Holds the task scripts: each `.py` belongs to a component of the pipeline. It runs nothing by
   itself; DataForge's API reads it (below).
 - Holds no data. At run time only Python's `__pycache__` appears, under `scripts/report`, whose
-  modules the tasks, the Finanças backend and ninho import bare (`scripts/report/classify.py:15-17`);
-  the API listing skips it and git ignores it (`.gitignore:3`).
+  modules the tasks, the Finanças backend and ninho import bare (`scripts/report/classify.py` puts
+  its folder on `sys.path` and imports `classificacao` and `edicao`); the API listing skips it and
+  git ignores it (`__pycache__/` in `.gitignore`).
 
 ## Who it talks to
 
@@ -26,9 +27,10 @@ No arrow leaves it; DataForge's API reads it:
 
 - The API lists every `.py` under `scripts/` (recursive, skipping `__pycache__`), as bare paths
   relative to `scripts/`, for the job editor; a missing folder returns an empty list
-  (`dataforge/api/routers/jobs.py:205-222`).
+  (`dataforge/api/routers/jobs.py::list_scripts`).
 - When a job is saved, the API checks that each task's script exists, as a warning only
-  (`dataforge/api/routers/jobs.py:85-88`; `arquitetura/componentes-dataforge.c4:166`).
+  (`dataforge/api/routers/jobs.py::_validate_job_dag`;
+  `arquitetura/componentes-dataforge.c4::casaHoje.dataforgeHoje.apiHoje->casaHoje.pipelineHoje.pastaScriptsHoje`).
 
 ## Rules and invariants
 
@@ -36,13 +38,18 @@ No arrow leaves it; DataForge's API reads it:
 
 ## How to run and test
 
-The API side is `tests/test_jobs_crud.py:410-455` (nested, `__pycache__`, no folder, no workspace);
-the missing-script warning is `tests/test_jobs_crud.py:163`; the GUI side is
-`tests/test_gui_job_editor.py:438-499`.
+The API side is `tests/test_jobs_crud.py::test_scripts_lists_nested_sorted`,
+`tests/test_jobs_crud.py::test_scripts_excludes_pycache`,
+`tests/test_jobs_crud.py::test_scripts_empty_when_no_scripts_dir` and
+`tests/test_jobs_crud.py::test_scripts_404_when_workspace_missing`; the missing-script warning is
+`tests/test_jobs_crud.py::test_post_job_warns_on_missing_script_but_saves`; the GUI side is
+`tests/test_gui_job_editor.py::test_load_fires_scripts_and_jobs_fetch`,
+`tests/test_gui_job_editor.py::test_scripts_reply_populates_script_combo` and
+`tests/test_gui_job_editor.py::test_repopulation_preserves_freetext_script`.
 
 ## Known traps
 
-- A missing script only warns on save; the job fails at run time (`dataforge/api/routers/jobs.py:85-88`).
+- A missing script only warns on save; the job fails at run time (`dataforge/api/routers/jobs.py::_validate_job_dag`).
 
 ## Target
 
