@@ -20,6 +20,14 @@ COLUNAS = (
     "categoria", "subcategoria", "corrigida",
 )
 
+# What the month's summary reads, as the pipeline names them: (table, column) of each single figure.
+SAUDE = "report_saude"
+SAUDE_CATEGORIA = "report_saude_categoria"
+FATURA = ("report_cartao", "proxima_fatura")
+NA_CONTA = ("report_liquidity", "caixa_saldo")
+INVESTIDO = ("report_investimentos", "posicao")
+GRUPO_ENTRADAS = "Entradas"   # the group of the incomes in report_saude_categoria; the others are the outgoings' Tipo
+
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 
 
@@ -41,6 +49,47 @@ def meses(workspace: Path) -> list[str]:
     anomes = _ler(workspace / "data" / "curated" / TABELA, lambda tabela: (
         tabela.select("anomes_key").unique().sort("anomes_key", descending=True)))["anomes_key"].to_list()
     return [f"{a // 100}-{a % 100:02d}" for a in anomes]
+
+
+def resumo(workspace: Path, mes: date) -> dict:
+    """The summary of the month of ``mes``: totals, the single figures and the outgoings by category.
+
+    Does the arithmetic the PC app's ``resumirMes`` did: ``parcela`` is the category's fraction of
+    what went out (None when nothing went out), ``largura`` its fraction of the biggest category.
+    Money is in the published unit, as in the transactions route; a figure the month has no row for
+    is None. Categories come biggest first, ties by name; each lists its cash transactions, newest
+    first (``valor`` positive: what went out).
+    """
+    anomes = mes.year * 100 + mes.month
+    curated = workspace / "data" / "curated"
+
+    def do_mes(tabela, colunas):
+        return _ler(curated / tabela, lambda t: t.filter(pl.col("anomes_key") == anomes).select(colunas))
+
+    def figura(par):
+        linhas = do_mes(par[0], par[1])
+        return linhas[par[1]][0] if linhas.height else None
+
+    saude = do_mes(SAUDE, ["entradas", "saidas_total", "sobra"]).to_dicts()
+    saude = saude[0] if saude else {"entradas": None, "saidas_total": None, "sobra": None}
+    saidas = do_mes(SAUDE_CATEGORIA, ["grupo", "categoria", "valor"]).filter(
+        pl.col("grupo") != GRUPO_ENTRADAS).sort(["valor", "categoria"], descending=[True, False]).to_dicts()
+    caixa = _ler(curated / TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag")).select(
+        "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
+    ).sort(["date", "id"], descending=[True, False])).to_dicts()
+
+    total = saude["saidas_total"]
+    maior = saidas[0]["valor"] if saidas else 0
+    categorias = [{
+        "grupo": c["grupo"], "categoria": c["categoria"], "valor": c["valor"],
+        "parcela": c["valor"] / total if total else None,
+        "largura": max(c["valor"] / maior, 0) if maior > 0 else 0,
+        "transacoes": [{"id": t["id"], "date": t["date"], "nome": t["etl_merchant_key"],
+                        "valor": -t["amount_signed"], "conta": t["account_type"]}
+                       for t in caixa if t["Tipo"] == c["grupo"] and t["categoria"] == c["categoria"]],
+    } for c in saidas]
+    return {"entrou": saude["entradas"], "saiu": total, "sobrou": saude["sobra"], "fatura": figura(FATURA),
+            "na_conta": figura(NA_CONTA), "investido": figura(INVESTIDO), "categorias": categorias}
 
 
 def _ler(caminho: Path, consulta) -> pl.DataFrame:

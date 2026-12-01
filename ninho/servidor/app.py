@@ -99,6 +99,19 @@ def meses(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
 
 
+@app.get("/api/financas/resumo", dependencies=_FINANCAS)
+def resumo(mes: Annotated[str, Query(pattern=MES)], workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """The summary of one month (``mes=AAAA-MM``): totals, the single figures and the outgoings by
+    category, ready to show. A month with no data answers 200 with empty figures."""
+    ano, numero = map(int, mes.split("-"))
+    try:
+        corpo = leitura.resumo(workspace, date(ano, numero, 1))
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            f"tabela publicada ausente: {Path(str(erro)).name}") from erro
+    return {"mes": mes, **corpo}
+
+
 class Correcao(BaseModel):
     subcategoria: str
 
