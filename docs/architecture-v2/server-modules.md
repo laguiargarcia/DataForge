@@ -22,7 +22,7 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 
 | Thing | Shape |
 | --- | --- |
-| Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the login (a live session, `ninho/servidor/dependencias.py:82-94`) in front; the module never checks who is calling. |
+| Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the login (a live session, `ninho/servidor/dependencias.py::entrar`) in front; the module never checks who is calling. |
 | Tables | Its own tables in the app database, named with the module's prefix. The module creates them on first use. No module reads or writes another module's tables. |
 | Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows. |
 

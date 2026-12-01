@@ -95,7 +95,7 @@ Not reported (exceptions, and why):
 | The git dir (`.git/...`) | git's own bookkeeping |
 | `git fetch`, `git worktree add`, `git push`, reads (`status`, `log`, `diff`) | the documented way to start work; nothing moves |
 | The session's own worktrees; a worktree no live session holds (taken on first write, or by `git worktree add`, or `cd` into it) | that is where work belongs |
-| `git pull --ff-only` in the main checkout | the checkout follows origin/main; the post-merge hook deploys (`scripts/sessions/guard.py:196-199`; df-n8ac.15) |
+| `git pull --ff-only` in the main checkout | the checkout follows origin/main; the post-merge hook deploys (`scripts/sessions/guard.py::Guard.follows_origin`; df-n8ac.15) |
 | A command with `DF_GUARD_ALLOW=1` | the owner asked for it explicitly |
 
 Modes: `DF_GUARD_MODE=warn` (default: the call goes ahead; Claude gets the reason as

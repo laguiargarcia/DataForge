@@ -39,7 +39,7 @@ except for the quality gate's tools.
 `DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves under
 `$DATAFORGE_HOME/workspaces/<name>`, so with the clone as home `dataforge run` runs the main
 checkout's scripts, not your change, and the Finanças e2e looks for the worktree's synthetic data
-(`workspaces/GetFinance/apps/financas/playwright.config.ts:5-10`). The clone (`~/src/DataForge`) is right only for work outside a
+(`workspaces/GetFinance/apps/financas/playwright.config.ts::marca`). The clone (`~/src/DataForge`) is right only for work outside a
 worktree. Never point it at the Windows folder.
 
 ### GetFinance workspace (df-bsb2.2)
@@ -86,7 +86,7 @@ commit over prod's (df-bsb2.2.6.2):
   (`.mirrored-files` in the prod workspace lists them; without that file nothing is deleted);
 - prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`, `report/`,
   `triggers/`, `deploy/.ledger/`, `.venv/`, caches, `config/investments.yaml`
-  (`scripts/prod/mirror_workspace.py:26-27`);
+  (`scripts/prod/mirror_workspace.py::LOCAL_DIRS`, `::LOCAL_FILES`, `::CACHE_DIRS`);
 - if the prod workspace has a `.git` (an old checkout of the private repo) it mirrors nothing and
   says so; prod switched to the mirror in df-bsb2.2.6.3 (closed);
 - a failed mirror puts the workspace back and the deploy rolls the engine back too.
@@ -502,7 +502,7 @@ mounts, only the modules that person has (df-8x0m.23.6.3; the browser test logs 
 list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA`). The Finanças screen: the month's transactions, correct one category, "Há edições
 não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
 scripts and the icons alike: the login form is in it, and Safari fetches the home-screen icon without
-cookies (`ninho/servidor/app.py:199-213`; df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.
+cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
 
