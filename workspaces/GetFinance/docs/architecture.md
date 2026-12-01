@@ -54,7 +54,7 @@ all records). `transactions` and `bills` carry an injected `accountId` and `acco
 `investments` an injected `itemId`, and every record `ingested_at`
 (`landing/landing2raw.py::all_transactions`, `::all_bills`, `::all_investments`, `::ingested_at`).
 No types, no dedup. An entity with no records that day writes no partition
-([landing](../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
+(`landing/landing2raw.py:65-76`; [landing](../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
 when the connected Pluggy items expose no investment data.
 
 How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun that
@@ -137,9 +137,9 @@ writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated
   in `functions.py`, suspicious, df-7lp0) warns once it is older than `MIRROR_WINDOW_DAYS`: it is what a
   new category of one side, as in 07/2026 (df-sf61), looks like.
 - `fact_balance_snapshot` — full overwrite each run, rebuilt from every `raw.accounts` partition
-  (`fact_balance_snapshot.py:93-94`, `:122`).
+  (the comment over `fact_balance_snapshot.py::df`; the write at `fact_balance_snapshot.py:122`).
 - `fact_investment_position` — the one curated table that accumulates, by `(holding_uuid, snapshot_date)`;
-  why that loses history and what would rebuild it: [cleansed2curated](../../../docs/caixas/casa.pipeline.cleansed2curated.md),
+  why losing the table loses that history, and that no code rebuilds it from raw: [cleansed2curated](../../../docs/caixas/casa.pipeline.cleansed2curated.md),
   "Rules and invariants" (df-0xtw).
 - `fact_card_statement` — one row per card statement from `cleansed.bills`, re-issued twins dropped
   (`kept_bill_ids`, df-hog). Full overwrite.
@@ -238,9 +238,8 @@ veredito_suspeitos:     transaction_id, account_uuid, date, amount, motivo, vere
 extrato_sem_lancamento: arquivo, account_uuid, dia, ordem, descricao, valor (statement lines no transaction matched)
 acerto_por_motivo:      motivo, n, n_no_extrato, n_fora_do_extrato (one row per reason of MOTIVOS, zeros included)
 ```
-- The tolerance, `veredito_extrato.py::TOLERANCIA_DIAS`, was measured on the 2026 statement (DataForge
-  df-z4fh.3): with 3 days three real debit purchases the bank posted 4 days later have no pair; with 5 the
-  only extra pair is a centavo yield.
+- How the tolerance was measured: the comment over `scripts/report/veredito_extrato.py::TOLERANCIA_DIAS`
+  (DataForge df-z4fh.3).
 - `acerto_por_motivo` counts the verdicts per reason: the `sem_extrato_no_periodo` ones are
   `n - n_no_extrato - n_fora_do_extrato`.
 - Without statement tables (no PDF read yet) every suspect is `sem_extrato_no_periodo` and the task succeeds.
@@ -261,8 +260,7 @@ pago, n_pagamentos, diferenca_pagamento (= total_fatura - pago), estado_pagament
 ```
 - A bill's transactions include those whose `cc_bill_id` is a re-issued twin of the same account and due
   month, the one `fact_card_statement` left out.
-- `conferencia_fatura.py::TOLERANCIA` is 0.01 because on the real data every bill that closes does so to the
-  centavo.
+- Why the tolerance is what it is: the comment over `scripts/report/conferencia_fatura.py::TOLERANCIA` (df-acz4).
 - It reconciles one row per `fact_card_statement` statement before the write. The same sum decides the card
   copies earlier, in `raw2cleansed` (df-mk25). It has no suspicious rule, so a bill that does not close never warns
   (owner's call; a warning for a new bill is DataForge df-5g8b). The task prints the count per state of each
@@ -279,7 +277,8 @@ is later (`::FACT_DATE_COLUMNS`, `::_data_driven_end`). There is no fixed end ye
 
 Since 2026-11-09 (DataForge df-cns) the report logic runs in the ETL: the `classify` and `report`
 tasks, what they read and write and the jobs they run in are in
-[report](../../../docs/caixas/casa.pipeline.report.md). The Finanças app (`apps/financas`) reads those tables, and its backend (`apps/financas/backend`) edits the
+[report](../../../docs/caixas/casa.pipeline.report.md). The Finanças app (`apps/financas`) reads their tables (`curated.fact_transaction_classified`,
+`curated.edicao_aplicada`, `curated.report_*`), and its backend (`apps/financas/backend`) edits the
 categories, rules and per-transaction corrections in `data/edicao.db` and asks DataForge for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored

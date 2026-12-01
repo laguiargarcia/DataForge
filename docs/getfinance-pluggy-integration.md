@@ -188,7 +188,7 @@ than trusting the per-account fields.
 
 **Known trap: a delete-and-recreate stops `finance_daily` at `dim_accounts` (df-plnmm, open).**
 `cleansed.accounts` keeps the latest row per `id` over every raw partition
-(`raw2cleansed_accounts.py::files`, `functions.py::latest_by_key`), so after a re-create it holds the old and the new
+(`raw2cleansed_accounts.py::df`, through `functions.py::latest_by_key` over every partition), so after a re-create it holds the old and the new
 `account.id` of the same account. Both get the same `account_uuid`, and the rule
 "account_uuid is not unique" is impossible (`functions.py::DIM_ACCOUNT_RULES`): `dim_accounts`
 fails and every task after it is skipped, every day, until someone fixes it by hand. Even past that,

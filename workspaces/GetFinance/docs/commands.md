@@ -96,9 +96,8 @@ dataforge validate -w GetFinance          # check workspace + job config
 dataforge jobs list -w GetFinance
 dataforge execucoes list -w GetFinance    # task rows of `jobs run` only: it reads data/dataforge.db
 dataforge execucoes logs <id> -w GetFinance
-# the task rows of `dataforge run`, scheduled-run and the app are in <workspace>/dataforge.db; read
-# them with --db "sqlite:///$DATAFORGE_HOME/workspaces/GetFinance/dataforge.db" (a SQLAlchemy URL,
-# not a bare path); their run rows (job_runs) are in $DATAFORGE_HOME/dataforge.db (df-ahua.16.14)
+# the task rows of `dataforge run`, scheduled-run and the app (which file: "Configuration", above):
+# --db "sqlite:///$DATAFORGE_HOME/workspaces/GetFinance/dataforge.db" (a SQLAlchemy URL, not a bare path)
 ```
 
 ## Run individual scripts
