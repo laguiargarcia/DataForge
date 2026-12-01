@@ -23,7 +23,7 @@ module's docstring states its rule in full; read it before changing one.
 | `conferencia_fatura.py` | card: each closed bill's total vs its transactions and payments (df-acz4); also `copias_pela_fatura`, the card-copy rule (df-mk25) | docstring, `conferencia_fatura.py::copias_pela_fatura` |
 | `lancamentos_suspeitos.py` | marks transactions by named reasons (df-z4fh.2) | `lancamentos_suspeitos.py::MOTIVOS` |
 | `extrato.py` | reads the text of the bank's PDF statement into transactions and daily balances (df-z4fh.5) | docstring; `extrato.py::LayoutDesconhecido` |
-| `veredito_extrato.py` | pairs every transaction with a statement line, then gives each suspect a verdict (df-z4fh.3) | docstring; `veredito_extrato.py::TOLERANCIA_DIAS`, `veredito_extrato.py::FUSO` |
+| `veredito_extrato.py` | pairs every transaction with a statement line, then gives each suspect a verdict (df-z4fh.3) | docstring; `veredito_extrato.py::TOLERANCIA_DIAS`, `::FUSO` |
 
 ## What it does, and what not
 

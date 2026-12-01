@@ -34,7 +34,7 @@ cannot be rebuilt.
 - Writes `<name>.zip.parcial`, checks it with `testzip`, then renames: a zip with the final name is
   always complete (`scripts/backup/backup_dados.py::parcial`).
 - Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the newest `--manter`
-  (`scripts/backup/backup_dados.py::antigos`).
+  (`::antigos`).
 - `--destino` and `--ninho` are relative to the workspace root, not the cwd. The job sets
   `manter: 8` and the prod paths (`jobs/backup/job.yaml`).
 
@@ -52,7 +52,7 @@ cannot be rebuilt.
 
 | Link | Arrow | Contract |
 | --- | --- | --- |
-| DataForge launches the task | `arquitetura/componentes-pipeline.c4::casaHoje.dataforgeHoje.tasksHoje->casaHoje.pipelineHoje.backupDadosHoje` | `docs/architecture-v2/engine-interface.md` |
-| loads [functions](casa.pipeline.functions.md) by exec (connections) | `arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.backupDadosHoje->casaHoje.pipelineHoje.functionsHoje` | none |
+| DataForge launches the task | `arquitetura/componentes-pipeline.c4::tasksHoje->backupDadosHoje` | `docs/architecture-v2/engine-interface.md` |
+| loads [functions](casa.pipeline.functions.md) by exec (connections) | `arquitetura/componentes-pipeline.c4::backupDadosHoje->functionsHoje` | none |
 | reads lake raw, `edicao.db`, `ninho.db`, statements | the four `-[leitura]->` arrows of `arquitetura/componentes-pipeline.c4::backupDadosHoje` | none (read-only copies) |
-| writes the [zips](casa.backup.md) and deletes the oldest | `arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.backupDadosHoje->casaHoje.backupHoje` | none |
+| writes the [zips](casa.backup.md) and deletes the oldest | `arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje` | none |

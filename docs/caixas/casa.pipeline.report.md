@@ -23,7 +23,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 
 - `classify` routes every live transaction to a category with the dictionary, the rules and the
   per-transaction corrections of `edicao.db` (`classify.py::classificada`), then records the edits version
-  it used (`classify.py::versao`, df-cns.8) so the screen can say "edits not applied yet".
+  it used (`::versao`, df-cns.8) so the screen can say "edits not applied yet".
 - `report` derives the app's numbers and lists with `report_lib.py`, `cartao_listas.py` and
   `saude.py`, every table rewritten whole (header of `report_curated.py`).
 - It does not write the edits: `classify` opens `edicao.db` read-only ([regras](casa.pipeline.regras.md)).
