@@ -30,7 +30,7 @@ from arquitetura import docs, modelo
 
 REPO = modelo.REPO
 INDICE = "docs/INDEX.md"
-HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/workbook-handoff.md")
+HISTORIA = docs.HISTORIA
 COMANDO = "python3 scripts/arquitetura/indice_docs.py gerar"
 FORA = "Pessoas e sistemas externos"
 SEPARADOR = "| --- | --- | --- |"

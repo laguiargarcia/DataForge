@@ -59,7 +59,8 @@ Each element of the C4 model (`arquitetura/*.c4`) links one doc here, and that d
 front matter. `python3 scripts/arquitetura/docs.py conferir` (CI job `arquitetura`) fails when one
 is missing or incomplete. It also fails on a file under `docs/caixas/` that no element links (by
 `doc` or `doc extra`), and on an element with two `doc` links: remove a box's doc with the box
-(`scripts/arquitetura/docs.py:291-292`, `:304-307`). The front matter:
+(`scripts/arquitetura/docs.py:420-421`, `:433-436`). It checks the line citations of the docs too
+(below). The front matter:
 
 ```yaml
 ---
@@ -91,6 +92,19 @@ The block is a flat subset of YAML, read without a YAML library (the bead hook r
 only `key: value` lines (plain, `"double-quoted"`, `'single-quoted'` or `[a, b]`) and `key:`
 followed by `- item` lines; nothing nested. Quote a value that holds `: ` or starts with a YAML
 sign, so GitHub still renders it.
+
+## Line citations (df-chz0m)
+
+A doc cites code as `path:N` or `path:N-M`; a bare `:N` or `:N-M` belongs to the last file cited
+before it in the same doc, by a citation or by a file of the repo named alone in backticks (a name
+that is no file, like `edicao.db`, does not count). `python3 scripts/arquitetura/docs.py conferir`
+checks them in every doc under `docs/` and `workspaces/GetFinance/docs/` (not `docs/adr/`, the
+INDEX or the history), and fails, naming the doc, its line and the citation, when the path names
+no file or could be several, or the line is past the file's end. A short path resolves from the
+repo root, else from the nearest folder at or above a `code:` path of the doc (the workspace root,
+in a GetFinance doc), else by its end under a `code:` folder, else by its end anywhere; when two
+files fit, write more of the path. The check cannot tell a line that moved but is still inside
+the file: after changing cited code, read the citations again.
 
 ## How to Write Docs
 
