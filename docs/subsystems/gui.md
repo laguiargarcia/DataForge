@@ -87,6 +87,8 @@ Panels under `dataforge/gui/panels/` each export `class Panel(QWidget)`:
   the `QApplication` exists (QtWebEngine requirement), then creates it before validating the app: an
   unknown workspace or app shows `QMessageBox.critical` (and prints to stderr when there is one), since
   under `pythonw` (the desktop shortcut) a stderr message would be invisible.
+- The job editor's "Retry attempts" and delay fields (`panels/job_editor.py:112-119`) edit the
+  job-level `retry`, which the engine ignores: only a task's `retry` counts (df-a16k).
 <!-- MANUAL-END:rules -->
 
 ## Component diagram

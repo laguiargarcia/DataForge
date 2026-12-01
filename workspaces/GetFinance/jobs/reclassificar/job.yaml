@@ -32,8 +32,10 @@ tasks:
       target: curated
     depends_on: [conferencia_saldo]
 
-  # Trip-wire (ADR 0004, df-ahua.3): if a task fails, the ones after it are skipped and the engine would
-  # record the run as `success` (only leaves decide it); this error task makes it `failed`.
+  # Trip-wire (ADR 0004, df-ahua.3): when the last task failed or was skipped, this error task fails
+  # the run with its message. Since df-h864 the engine already fails a run whose failure nobody took
+  # over (run_status); the task stays so the run says why, and so a future alert task (when: failed)
+  # cannot turn the run into `success`.
   - name: job_failed
     type: error
     depends_on:
