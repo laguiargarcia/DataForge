@@ -32,4 +32,4 @@ No test covers them. Delete or fix them in df-o0cc (open).
 
 ## Who it talks to
 
-Would call the DataForge CLI (`arquitetura/componentes-pipeline.c4:318`); nothing calls them.
+Would call the DataForge CLI (`arquitetura/componentes-pipeline.c4::casaHoje.pipelineHoje.binHoje->casaHoje.dataforgeHoje.cliHoje`); nothing calls them.

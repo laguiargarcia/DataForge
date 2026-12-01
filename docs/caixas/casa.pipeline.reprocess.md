@@ -14,20 +14,19 @@ column or rule applies to the whole history.
 
 ## What it does, and what not
 
-- `--source raw --target cleansed --entity accounts|bills|transactions|investments|all`, with
-  `--dry-run` to print the drops and transforms only (`reprocess.py:11-12`, `:33-40`).
-- For each entity: counts and deletes the table directory, then runs the transform as a subprocess
-  with the job's argv (`:60-76`; `run_transform_subprocess`, `scripts/functions/functions.py:986-993`).
-- It never rebuilds curated, which is rebuilt every run anyway (`reprocess.py:24`). The exception,
-  `fact_investment_position`, accumulates and no code rebuilds it; the raw daily `investments`
-  partitions hold it (df-0xtw; [cleansed2curated](casa.pipeline.cleansed2curated.md)).
+- Its arguments: the docstring and `--help` of `reprocess.py`; `--dry-run` prints the drops and
+  transforms only.
+- For each entity it deletes the table directory, then runs the transform as a subprocess with the
+  job's argv (`scripts/functions/functions.py::run_transform_subprocess`).
+- It never rebuilds curated, which is rebuilt every run anyway; the one curated table that
+  accumulates is in [cleansed2curated](casa.pipeline.cleansed2curated.md) (df-0xtw).
 
 ## Rules and invariants
 
-- It refuses a `parquet_dir` target, the raw: the system of record is never rebuilt (`reprocess.py:42-47`).
+- It refuses a `parquet_dir` target, the raw: the system of record is never rebuilt (the "Law" comment of `reprocess.py`).
 - `all` runs the entities in `ROUTING` order, bills before transactions, whose copy rule reads
-  `cleansed.bills` (`reprocess.py:23-31`, df-mk25).
-- Manual only, never scheduled: no trigger runs it (`reprocess.py:9`).
+  `cleansed.bills` (`reprocess.py::ROUTING`, df-mk25).
+- Manual only, never scheduled: no trigger runs it (its docstring).
 
 ## How to run and test
 
@@ -41,13 +40,13 @@ is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
 
 ## Known traps
 
-- The docstring says raw partitions "are never rewritten" (`reprocess.py:7-9`); they are, on a
+- The docstring says raw partitions "are never rewritten"; they are, on a
   second fetch the same UTC day (df-fs58). History lost there is not recovered by reprocess.
 - A transform may decline to write (no raw partition); the script reports it instead of failing
-  (`:80-83`). For transactions this means the table stays dropped.
+  (the `else` branch of its loop). For transactions this means the table stays dropped.
 - A transform that fails after the drop leaves the table dropped. The table directory is removed
-  first (`:68-69`), then the transform runs with `check=True`
-  (`workspaces/GetFinance/scripts/functions/functions.py:990-993`). A failure raises
+  first, then the transform runs with `check=True`
+  (`workspaces/GetFinance/scripts/functions/functions.py::run_transform_subprocess`). A failure raises
   `CalledProcessError`, the script stops, and with `--entity all` the later entities do not run.
   A rerun or the next daily run rewrites the table (bug df-zwwcn).
 - Its spec lives in gitignored history (`docs/superpowers/specs/`), main checkout only.
@@ -57,6 +56,6 @@ is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
 | Arrow | Contract |
 | --- | --- |
 | owner → reprocess: run by hand | none |
-| reprocess → functions: `exec` (`reprocess.py:21`) | [scripts-conventions.md](../scripts-conventions.md) |
+| reprocess → functions: `exec` | [scripts-conventions.md](../scripts-conventions.md) |
 | reprocess → raw2cleansed: runs a transform as a process | [raw2cleansed](casa.pipeline.raw2cleansed.md) |
 | reprocess → lake: counts and deletes the cleansed table | none written |

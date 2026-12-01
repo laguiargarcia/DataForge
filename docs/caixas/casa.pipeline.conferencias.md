@@ -19,37 +19,27 @@ module's docstring states its rule in full; read it before changing one.
 
 | Module | Judges | Rule in |
 | --- | --- | --- |
-| `conferencia_saldo.py` | BANK account: balance change between two snapshots vs the sum of its transactions (df-z4fh.1) | `:1-27`; states `fecha`, `fecha_com_vizinho`, `em_aberto`, `explicado`, `nao_fecha`; `TOLERANCIA` `:37` |
-| `conferencia_fatura.py` | card: each closed bill's total vs its transactions and payments (df-acz4); also `copias_pela_fatura`, the card-copy rule (df-mk25) | `:1-31`, `:207` |
-| `lancamentos_suspeitos.py` | marks transactions by named reasons (df-z4fh.2) | `MOTIVOS` `:27` |
-| `extrato.py` | reads the text of the bank's PDF statement into transactions and daily balances (df-z4fh.5) | `:1-31`; `LayoutDesconhecido` `:65` |
-| `veredito_extrato.py` | pairs every transaction with a statement line, then gives each suspect a verdict (df-z4fh.3) | `:1-33`; `TOLERANCIA_DIAS`, `FUSO` `:41-42` |
+| `conferencia_saldo.py` | BANK account: balance change between two snapshots vs the sum of its transactions (df-z4fh.1) | docstring; states `fecha`, `fecha_com_vizinho`, `em_aberto`, `explicado`, `nao_fecha`; `conferencia_saldo.py::TOLERANCIA` |
+| `conferencia_fatura.py` | card: each closed bill's total vs its transactions and payments (df-acz4); also `copias_pela_fatura`, the card-copy rule (df-mk25) | docstring, `conferencia_fatura.py::copias_pela_fatura` |
+| `lancamentos_suspeitos.py` | marks transactions by named reasons (df-z4fh.2) | `lancamentos_suspeitos.py::MOTIVOS` |
+| `extrato.py` | reads the text of the bank's PDF statement into transactions and daily balances (df-z4fh.5) | docstring; `extrato.py::LayoutDesconhecido` |
+| `veredito_extrato.py` | pairs every transaction with a statement line, then gives each suspect a verdict (df-z4fh.3) | docstring; `veredito_extrato.py::TOLERANCIA_DIAS`, `veredito_extrato.py::FUSO` |
 
 ## What it does, and what not
 
-- Measures and marks only: nothing here changes a transaction (`conferencia_saldo.py:27`,
-  `lancamentos_suspeitos.py` header). The one exception in effect is `copias_pela_fatura`, whose
-  answer `raw2cleansed` uses to drop card copies (`scripts/raw2cleansed/raw2cleansed.py:292-316`).
-- Reads no file and no PDF: `extrato.ler` takes the page texts (`extrato.py:148`); the PDF is opened
-  by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py:28,:55`,
-  `workspaces/GetFinance/apps/financas/backend/main.py:293`).
+- Measures and marks only: nothing here changes a transaction (docstrings of `conferencia_saldo.py` and
+  `lancamentos_suspeitos.py`). The one exception in effect is `copias_pela_fatura`, whose
+  answer `raw2cleansed` uses to drop card copies (the df-mk25 block of `scripts/raw2cleansed/raw2cleansed.py`, at `copies`).
+- Reads no file and no PDF: `extrato.ler` takes the page texts (`extrato.py::ler`); the PDF is opened
+  by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py::lido`,
+  `workspaces/GetFinance/apps/financas/backend/main.py::_paginas`).
 - Classification rules are not here: `conferencia_saldo` and `lancamentos_suspeitos` import
-  `eh_aplicacao_automatica` from [regras](casa.pipeline.regras.md) (`conferencia_saldo.py:31`).
+  `eh_aplicacao_automatica` from [regras](casa.pipeline.regras.md).
 
 ## Rules and invariants
 
-- **Balance** (`conferencia_saldo.py:1-27`): between two snapshots of a BANK account, the balance
-  change must equal the sum of its transactions in `(de, ate]`, auto-investment moves left out. An
-  interval closes within `TOLERANCIA` 1.00 (`:37`, measured on the real data), alone or paired with
-  one neighbour; the newest one that does not close is `em_aberto`; an owner's explanation holds only
-  while the difference is the marked one.
-- **Card** (`conferencia_fatura.py:1-31`): each closed bill's total = previous unpaid balance + its
-  transactions, and = the bill payments within `JANELA_PAGAMENTO_DIAS` 10 of its due date; tolerance
-  0.01 (`:39`, `:48`). The payment's `billId` is not used: its meaning changed in 03/2026.
-- **Statement verdict** (`veredito_extrato.py:1-33`): every transaction, not only the suspects, is
-  paired one-to-one with a statement line of the same account and amount, at most `TOLERANCIA_DIAS` 4
-  days apart, closest first; a suspect is `FORA_DO_EXTRATO` only when every day its pair could sit is
-  inside one covered period.
+- The rule of each module is its docstring (balance, card bill, statement verdict); this doc does not
+  repeat it.
 - All are pure functions with no I/O, and the raw `diferenca` always stays on the row.
 
 ## How to run and test
@@ -64,9 +54,9 @@ module's docstring states its rule in full; read it before changing one.
   example is fake: no account, amount, description or person (memory
   `getfinance-banco-pode-ser-identificado`). How extrato and veredito
   fit: memory `getfinance-extrato-e-veredito-como-funciona`.
-- Transaction times come from raw (`conferencia_saldo.instantes`): cleansed keeps only the day, and
+- Transaction times come from raw (`conferencia_saldo.py::instantes`): cleansed keeps only the day, and
   without the hour a late transaction falls on the wrong side of a same-day sync
-  (`conferencia_saldo.py:9-12`).
+  (its docstring).
 - A change to a rule changes tables the Finanças screens read (`conferencia_saldo`,
   `lancamentos_suspeitos`): check them served by prod (CLAUDE.md, df-p0pu).
 
