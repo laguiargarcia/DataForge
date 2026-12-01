@@ -148,8 +148,10 @@ cite it by line or name the file alone. The path resolves as a line citation's d
 the file becomes the last one cited for a bare `:N` or a bare `::` name. A name after a bare `::`
 belongs to the last file cited before it in the same doc, by the same rule as a bare `:N` (below),
 and fails when no file was cited before it: in `scripts/arquitetura/docs.py::conferir` and
-`::main`, both names are of `docs.py`. In a paragraph or a table cell, write the first citation of
-a file with its path and the next ones bare, so the file is never far above.
+`::main`, both names are of `docs.py`. The file has to be cited in the same paragraph (a blank
+line or a heading ends it) or the same table cell, by a citation or by its name alone: else the
+check fails, so the file is never far above and removing another paragraph cannot move a name to
+a different file (df-uo2l3.8). A bare `:N` has no such limit.
 `python3 scripts/arquitetura/docs.py conferir` fails, naming the doc, its line and the citation,
 when the name is not defined in the file (or a `.py` file does not parse). It checks that the name
 exists, not that it still does what the doc says.

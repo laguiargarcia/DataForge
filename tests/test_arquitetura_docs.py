@@ -757,6 +757,25 @@ def test_a_bare_symbol_after_a_line_citation_belongs_to_its_file(repo):
         "error: docs/engine.md:10: ::sumiu (of pkg/run.py, cited before it): pkg/run.py defines no sumiu"]
 
 
+LONGE = "has no file cited before it in its paragraph or table cell: write the path here"
+
+
+@pytest.mark.parametrize(("body", "errors"), [
+    ("`pkg/run.py::rodar`\nand `::Motor`, same paragraph.\n", []),
+    ("`pkg/run.py::rodar`\n\n`::Motor` in the next paragraph.\n", [f"error: docs/engine.md:12: ::Motor {LONGE}"]),
+    ("`pkg/run.py::rodar`\n## Heading\n`::Motor`\n", [f"error: docs/engine.md:12: ::Motor {LONGE}"]),
+    ("| `pkg/run.py::rodar`, `::Motor` | x |\n", []),
+    ("| `pkg/run.py::rodar` | `::Motor` |\n", [f"error: docs/engine.md:10: ::Motor {LONGE}"]),
+    ("| `pkg/run.py::rodar` | x |\n| `::Motor` | x |\n", [f"error: docs/engine.md:11: ::Motor {LONGE}"]),
+    ("`pkg/run.py::rodar`\n\n`pkg/run.py`, `::Motor`: a name alone cites the file too.\n", []),
+    ("`pkg/run.py:3`\n\nA bare line may cross a paragraph: `:4`.\n", []),
+])
+def test_a_bare_symbol_needs_its_file_cited_in_the_same_paragraph_or_cell(repo, body, errors):
+    """df-uo2l3.8: else deleting the citation that opens a paragraph would hang its bare names on the
+    file of the paragraph before, in silence when that file defines the same name."""
+    assert _symbols(repo, {"pkg/run.py": PY}, body) == errors
+
+
 def test_a_bare_symbol_with_no_file_before_it_fails(repo):
     assert _symbols(repo, {"pkg/run.py": PY}, "See `::rodar`.\n") == [
         "error: docs/engine.md:10: ::rodar follows no cited file"]
@@ -799,7 +818,7 @@ def test_a_short_arrow_that_fits_two_arrows_fails_naming_them(repo):
         "of arquitetura/m.c4: write more of the ids of its ends"]
 
 
-YAML ="""# a job
+YAML = """# a job
 name: finance
 tasks:
   - name: fetch
