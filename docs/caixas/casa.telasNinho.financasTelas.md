@@ -14,8 +14,9 @@ status: pronto
   (`::PARTES`: Transações and Resumo today; Categorias, Conferência and Extratos enter as one more item)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
-  Transações stay mounted (hidden) while the Resumo shows, so an apply in progress and the pending edits
-  survive.
+  Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
+  pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
+  (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
 - Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to
   correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
@@ -24,7 +25,7 @@ status: pronto
   (`src/financas/Resumo.tsx::Resumo`). The server does the arithmetic (`GET /api/financas/resumo`); the screen
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
   null hides the share; the bar's `largura` (0 to 1, floor 0) gets a minimum visible width of 3 %
-  (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail.
+  (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail, and so does the end of an apply (`aplicados`). The detail opens scrolled to the top with the focus on "Resumo do mês".
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
   if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
   `::opcoesDeMes`). Moving to another month clears the search and filters.
@@ -59,7 +60,7 @@ status: pronto
 ## How to run and test
 
 `npm test` runs `src/financas/{api,aplicar,filtro,formato,Linha}.test.ts`; browser tests
-`e2e/tela.spec.ts:41-169` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:710-756` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
+`e2e/tela.spec.ts:41-175` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:717-776` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
 (after Sair nothing asks about the run). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

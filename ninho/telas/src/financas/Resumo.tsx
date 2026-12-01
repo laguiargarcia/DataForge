@@ -24,9 +24,15 @@ function Faixa({ rotulo, valor }: Readonly<{ rotulo: string; valor: number | nul
 
 function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void }>) {
   const n = c.transacoes.length
+  // O botão tocado na lista some: o detalhe começa do topo, com o foco no caminho de volta.
+  const botaoVoltar = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    botaoVoltar.current?.focus({ preventScroll: true })
+  }, [])
   return (
     <section className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-4" aria-label={`Detalhe de ${c.categoria}`}>
-      <button type="button" onClick={voltar}
+      <button type="button" onClick={voltar} ref={botaoVoltar}
         className="self-start min-h-11 pl-3 pr-4 rounded-[999px] bg-faixa text-acento font-semibold flex items-center gap-1.5">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
         Resumo do mês
@@ -53,12 +59,12 @@ function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResu
   )
 }
 
-export function Resumo({ mes }: Readonly<{ mes: string }>) {
+export function Resumo({ mes, aplicados }: Readonly<{ mes: string; aplicados: number }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [aberta, setAberta] = useState<string | null>(null)
 
-  // Cada leitura (a primeira, a de outro mês, a de "Tentar de novo") tem o seu número: só a última
-  // vale, e sair da tela invalida a que estiver no ar.
+  // Cada leitura (a primeira, a de outro mês, a de "Tentar de novo", a de depois de um aplicar) tem o
+  // seu número: só a última vale, e sair da tela invalida a que estiver no ar.
   const leitura = useRef(0)
   const carregar = useCallback(() => {
     const minha = ++leitura.current
@@ -68,7 +74,7 @@ export function Resumo({ mes }: Readonly<{ mes: string }>) {
       valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [mes])
+  }, [mes, aplicados])   // um aplicar que termina muda as tabelas publicadas: relê
   useEffect(() => {
     carregar()
     return () => { leitura.current++ }
