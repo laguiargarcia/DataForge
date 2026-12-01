@@ -27,11 +27,12 @@ package with the business rules and the routes of its screens. In the target all
 `ninho/financas`; today the pipeline is still `workspaces/GetFinance`.
 
 - **Who writes what.** The app database: the server only; the pipeline reads the finance edits as
-  input. The statement PDFs (`ninho-dados/extratos`, beside the app database; Lucas, 2026-11-30,
-  df-8x0m.23.35): the server writes what a person uploads; the pipeline reads them as input (the
-  `extrato` job), like the edits, and the backup job copies them. Moving today's `data/extratos`
-  there is df-qut6.1 (the pipeline) and df-qut6.2 (the real files, backed up first). The lake: the pipeline only; the server reads the published tables. Run history and
+  input. The lake: the pipeline only; the server reads the published tables. Run history and
   schedules: DataForge; the server follows a run it asked for (`engine-interface.md`).
+- **Statement PDFs** (`ninho-dados/extratos`, beside the app database; Lucas, 2026-11-30,
+  df-8x0m.23.35). The server writes what a person uploads; the pipeline reads them as input (the
+  `extrato` job), like the edits; the `backup` job zips them with the app database. Moving today's
+  `data/extratos` there is df-qut6.1 (the pipeline) and df-qut6.2 (the real files, backed up first).
 - **Dependencies.** The product uses the engine only through its public interface, the CLI
   (`engine-interface.md`); the engine never imports the product and has no rule, route or job for
   one product only. "Apply" after an edit stays a job asked of the engine (`reclassificar`).
