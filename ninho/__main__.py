@@ -112,7 +112,7 @@ def _contas_sem_dono(args: argparse.Namespace) -> None:
         raise Erro(f"o pipeline ainda não publicou {leitura.CONTAS} neste workspace; nada mudou") from erro
     except edicoes.Recusa as erro:
         raise Erro(f"{erro}; nada mudou") from erro
-    print(f"contas que ganharam dono: {marcadas} (de {achada[0]['nome']}); falta aplicar")
+    print(f"contas que ganharam dono: {marcadas} (de {achada[0]['nome']})" + ("; falta aplicar" if marcadas else ""))
 
 
 def _executar(args: argparse.Namespace) -> None:

@@ -57,7 +57,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
-  only (`GET /api/admin/contas`, `PUT /api/admin/contas/<account_uuid>` with `{"pessoa_id": <id> | null}`;
+  only (`GET /api/admin/contas`, `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}`, the account in the body so it never reaches the access log;
   `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`). A mark is an edit of the person who
   gets the account and of the one who loses it: their versions go up and an apply publishes it. The one-time
   `python -m ninho financas contas-sem-dono <nome>` gives her every account nobody owns (`donos.py::marcar_sem_dono`).
@@ -87,7 +87,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 Run and route shapes: `docs/commands.md`, "ninho house server".
 
 ```bash
-pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py
+pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py
 ```
 
 `test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data).

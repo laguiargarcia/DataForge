@@ -138,7 +138,7 @@ admin's routes (df-8x0m.23.6.8.3; `edits.md`, "The owner of each account"); the 
   (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per
   `pessoa`) and `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) (`report/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
   foreign key. The owner of a correction is not yet checked against the owner of the transaction
-  (that waits for the owner of each account, df-8x0m.23.6.8.3).
+  (the owner of each account exists since df-8x0m.23.6.8.3; the check comes with the routes per person, df-8x0m.23.6.8.8).
 
 ### What changes
 
@@ -261,5 +261,5 @@ Lucas, 2026-12-01, where the owner's mark lives ("Finances per person", above):
 
 - The category dictionary and the rules are one per person ("um por pessoa").
 
-Still open (df-8x0m.23.6.8): where the owner's mark lives (he is not sure yet). Until it is built the split
-stays by module: only Lucas's accounts enter the pipeline and only his user has finances.
+Until the children of df-8x0m.23.6.8 are all built the split stays by module: only Lucas's accounts
+enter the pipeline and only his user has finances.

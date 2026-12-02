@@ -448,7 +448,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `GET /api/eu`: `{"id", "nome", "modulos"}` of who is logged in, never the hash.
 - `GET /api/pessoas`: `{"pessoas": [{"id", "nome"}]}`, everyone who may log in, in the order they
   were created; never the hash nor the modules. What a wish's `de_quem` points to.
-- `GET /api/admin/contas` and `PUT /api/admin/contas/<account_uuid>` (`{"pessoa_id": <id> | null}`): whose each
+- `GET /api/admin/contas` and `PUT /api/admin/contas` (`{"account_uuid": ..., "pessoa_id": <id> | null}`): whose each
   published account is, for a person with the admin mark only, 403 to anyone else
   (`docs/architecture-v2/edits.md`, "The owner of each account").
 - `GET /api/financas/transacoes?mes=AAAA-MM`: `{"mes", "transacoes": [...]}`, the rows of

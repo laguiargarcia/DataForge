@@ -50,6 +50,7 @@ app = FastAPI(title="ninho", docs_url=None, redoc_url=None, openapi_url=None)
 _log = logging.getLogger("ninho")
 _FINANCAS = [Depends(exigir("financas"))]
 ENTRAR = "/api/entrar"
+CONTAS_E_DONOS = "/api/admin/contas"
 
 
 @app.middleware("http")
@@ -65,9 +66,12 @@ async def renovar_cookie(request: Request, call_next: Callable[[Request], Awaita
 
 @app.exception_handler(RequestValidationError)
 async def corpo_invalido(request: Request, erro: RequestValidationError) -> Response:
-    """FastAPI's 422 says back what was sent: at the login that would be the password."""
+    """FastAPI's 422 says back what was sent: at the login that would be the password, at the
+    owners' route an account's id."""
     if request.url.path == ENTRAR:
         return JSONResponse({"detail": "nome e senha fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if request.url.path == CONTAS_E_DONOS:
+        return JSONResponse({"detail": "conta e dono fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     return await request_validation_exception_handler(request, erro)
 
 
@@ -368,13 +372,14 @@ def andamento_extrato(run_id: uuid.UUID, workspace: Annotated[Path, Depends(_wor
 
 
 class Dono(BaseModel):
+    account_uuid: str       # in the body, never in the path: the access log keeps every path, and this id carries real digits
     pessoa_id: str | None   # required: null says "nobody's", a missing field is a mistake
 
 
 _CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.CONTAS}")
 
 
-@app.get("/api/admin/contas", dependencies=[Depends(exigir_admin)])
+@app.get(CONTAS_E_DONOS, dependencies=[Depends(exigir_admin)])
 def contas_e_donos(financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
     """Every account the pipeline published (``account_uuid``, ``nome``, ``instituicao``, ``tipo``)
     with ``pessoa_id``, its owner's id, or null when nobody was marked. Admin only."""
@@ -386,22 +391,21 @@ def contas_e_donos(financistas: Financistas, workspace: Annotated[Path, Depends(
         raise _recusada(recusa) from recusa
 
 
-@app.put("/api/admin/contas/{account_uuid}", dependencies=[Depends(exigir_admin)])
-def marcar_dono(account_uuid: str, corpo: Dono, financistas: Financistas,
-                conn: Annotated[sqlite3.Connection, Depends(conexao)],
-                workspace: Annotated[Path, Depends(_workspace)]) -> dict:
-    """Say whose the account is (``{"pessoa_id": <id>}``) or that it is nobody's (``null``). Admin
-    only. An account that was not published or a person who does not exist is 404. It is an edit:
-    the published tables change at the next "apply"."""
+@app.put(CONTAS_E_DONOS, dependencies=[Depends(exigir_admin)])
+def marcar_dono(corpo: Dono, financistas: Financistas, conn: Annotated[sqlite3.Connection, Depends(conexao)],
+                workspace: Annotated[Path, Depends(_workspace)]) -> Dono:
+    """Say whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or that it is nobody's
+    (``"pessoa_id": null``). Admin only. An account that was not published or a person who does not
+    exist is 404. It is an edit: the published tables change at the next "apply"."""
     if corpo.pessoa_id is not None and pessoas.por_id(conn, corpo.pessoa_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
     try:
-        donos.marcar(workspace, financistas, account_uuid, corpo.pessoa_id)
+        donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id)
     except leitura.TabelaAusente as erro:
         raise _CONTAS_AUSENTES from erro
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
-    return {"account_uuid": account_uuid, "pessoa_id": corpo.pessoa_id}
+    return corpo
 
 
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])
