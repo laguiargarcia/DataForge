@@ -160,6 +160,65 @@ def desfazer_correcao(transacao_id: str, pessoa: Annotated[dict, Depends(exigir(
         raise _recusada(recusa) from recusa
 
 
+class Categoria(BaseModel):
+    subcategoria: str
+    categoria: str
+    tipo: str
+
+
+class Regra(BaseModel):
+    padrao: str
+    subcategoria: str
+
+
+def _escrever(workspace: Path, funcao: str, pessoa: dict, financistas: list[str], *args: str | None) -> None:
+    """One write of the dictionary or the rules, on behalf of the person logged in."""
+    try:
+        getattr(edicoes, funcao)(workspace, pessoa["id"], financistas, *args)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@app.post("/api/financas/categorias", status_code=status.HTTP_201_CREATED)
+def criar_categoria(corpo: Categoria, pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                    workspace: Annotated[Path, Depends(_workspace)]) -> Categoria:
+    _escrever(workspace, "salvar_categoria", pessoa, financistas, None, corpo.subcategoria, corpo.categoria, corpo.tipo)
+    return corpo
+
+
+@app.put("/api/financas/categorias/{subcategoria:path}")
+def alterar_categoria(subcategoria: str, corpo: Categoria, pessoa: Annotated[dict, Depends(exigir("financas"))],
+                      financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> Categoria:
+    _escrever(workspace, "salvar_categoria", pessoa, financistas, subcategoria, corpo.subcategoria, corpo.categoria, corpo.tipo)
+    return corpo
+
+
+@app.delete("/api/financas/categorias/{subcategoria:path}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_categoria(subcategoria: str, pessoa: Annotated[dict, Depends(exigir("financas"))],
+                      financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> None:
+    _escrever(workspace, "excluir_categoria", pessoa, financistas, subcategoria)
+
+
+@app.post("/api/financas/regras", status_code=status.HTTP_201_CREATED)
+def criar_regra(corpo: Regra, pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                workspace: Annotated[Path, Depends(_workspace)]) -> Regra:
+    _escrever(workspace, "salvar_regra", pessoa, financistas, None, corpo.padrao, corpo.subcategoria)
+    return corpo
+
+
+@app.put("/api/financas/regras/{padrao:path}")
+def alterar_regra(padrao: str, corpo: Regra, pessoa: Annotated[dict, Depends(exigir("financas"))],
+                  financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> Regra:
+    _escrever(workspace, "salvar_regra", pessoa, financistas, padrao, corpo.padrao, corpo.subcategoria)
+    return corpo
+
+
+@app.delete("/api/financas/regras/{padrao:path}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_regra(padrao: str, pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                  workspace: Annotated[Path, Depends(_workspace)]) -> None:
+    _escrever(workspace, "excluir_regra", pessoa, financistas, padrao)
+
+
 def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
     """The reason goes to the server's log, not to the screen: it can carry paths of this machine."""
     _log.error("o DataForge não respondeu: %s", erro)

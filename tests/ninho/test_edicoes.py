@@ -188,3 +188,116 @@ def test_uma_pessoa_nao_desfaz_a_correcao_da_outra(cliente, workspace):
 
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json() == ana
     assert cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"] == 0
+
+
+def _versao(cliente, auth) -> int:
+    return cliente.get("/api/financas/edicoes", auth=auth).json()["versao"]
+
+
+def _regras(workspace, cliente, auth) -> list[tuple[str, str]]:
+    conn = regras.edicao(workspace).abrir_leitura(banco.caminho(workspace))
+    try:
+        return conn.execute("SELECT padrao, subcategoria FROM mapeamento WHERE pessoa = ? ORDER BY padrao",
+                            (_id(cliente, auth),)).fetchall()
+    finally:
+        conn.close()
+
+
+def test_categorias_criar_mudar_e_apagar_somam_1_na_versao(cliente):
+    versao = _versao(cliente, AUTH)
+    nova = {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}
+    r = cliente.post("/api/financas/categorias", json=nova, auth=AUTH)
+    assert (r.status_code, r.json()) == (201, nova)
+    mudada = {**nova, "subcategoria": "Bichos", "categoria": "Animais"}
+    assert cliente.put("/api/financas/categorias/Pets", json=mudada, auth=AUTH).json() == mudada
+    dicionario = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
+    assert mudada in dicionario
+    assert "Pets" not in [c["subcategoria"] for c in dicionario]
+    assert cliente.delete("/api/financas/categorias/Bichos", auth=AUTH).status_code == 204
+    assert "Bichos" not in [c["subcategoria"] for c in cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]]
+    assert _versao(cliente, AUTH) == versao + 3
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True
+
+
+def test_regras_criar_mudar_e_apagar_somam_1_na_versao(cliente, workspace):
+    versao = _versao(cliente, AUTH)
+    sub = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"][0]["subcategoria"]
+    r = cliente.post("/api/financas/regras", json={"padrao": "PADARIA XYZ", "subcategoria": sub}, auth=AUTH)
+    assert (r.status_code, r.json()) == (201, {"padrao": "PADARIA XYZ", "subcategoria": sub})
+    assert ("PADARIA XYZ", sub) in _regras(workspace, cliente, AUTH)
+    r = cliente.put("/api/financas/regras/PADARIA XYZ", json={"padrao": "PADARIA ABC", "subcategoria": sub}, auth=AUTH)
+    assert r.status_code == 200
+    assert "PADARIA XYZ" not in [p for p, _ in _regras(workspace, cliente, AUTH)]
+    assert ("PADARIA ABC", sub) in _regras(workspace, cliente, AUTH)
+    assert cliente.delete("/api/financas/regras/PADARIA ABC", auth=AUTH).status_code == 204
+    assert "PADARIA ABC" not in [p for p, _ in _regras(workspace, cliente, AUTH)]
+    assert _versao(cliente, AUTH) == versao + 3
+
+
+def test_escritas_de_categoria_e_regra_pedem_a_senha(cliente):
+    corpo = {"subcategoria": "a", "categoria": "b", "tipo": "Essencial"}
+    assert cliente.post("/api/financas/categorias", json=corpo).status_code == 401
+    assert cliente.put("/api/financas/categorias/a", json=corpo).status_code == 401
+    assert cliente.delete("/api/financas/categorias/a").status_code == 401
+    assert cliente.post("/api/financas/regras", json={"padrao": "a", "subcategoria": "b"}).status_code == 401
+    assert cliente.put("/api/financas/regras/a", json={"padrao": "a", "subcategoria": "b"}).status_code == 401
+    assert cliente.delete("/api/financas/regras/a").status_code == 401
+
+
+def test_escritas_invalidas_ou_de_algo_ausente_sao_recusadas_sem_mexer_na_versao(cliente):
+    categorias = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
+    existente = categorias[0]
+    versao = _versao(cliente, AUTH)
+    ruim = {"subcategoria": "Nova", "categoria": "X", "tipo": "Inexistente"}
+    assert cliente.post("/api/financas/categorias", json=ruim, auth=AUTH).status_code == 422
+    assert cliente.post("/api/financas/categorias", json={**ruim, "tipo": existente["tipo"], "subcategoria": " "},
+                        auth=AUTH).status_code == 422
+    assert cliente.post("/api/financas/categorias", json=existente, auth=AUTH).status_code == 409
+    assert cliente.put("/api/financas/categorias/nao-existe", json=existente, auth=AUTH).status_code == 404
+    assert cliente.delete("/api/financas/categorias/nao-existe", auth=AUTH).status_code == 404
+    sub = existente["subcategoria"]
+    assert cliente.post("/api/financas/regras", json={"padrao": "  ", "subcategoria": sub}, auth=AUTH).status_code == 422
+    assert cliente.post("/api/financas/regras", json={"padrao": "LOJA", "subcategoria": "nao-existe"},
+                        auth=AUTH).status_code == 422
+    assert cliente.put("/api/financas/regras/nao-existe", json={"padrao": "LOJA", "subcategoria": sub},
+                       auth=AUTH).status_code == 404
+    assert cliente.delete("/api/financas/regras/nao-existe", auth=AUTH).status_code == 404
+    assert _versao(cliente, AUTH) == versao
+
+
+def test_uma_regra_repetida_sem_contar_maiusculas_e_uma_categoria_em_uso_sao_recusadas(cliente, workspace):
+    sub = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"][0]["subcategoria"]
+    cliente.post("/api/financas/regras", json={"padrao": "LOJA", "subcategoria": sub}, auth=AUTH)
+    assert cliente.post("/api/financas/regras", json={"padrao": "loja", "subcategoria": sub}, auth=AUTH).status_code == 409
+    assert cliente.delete(f"/api/financas/categorias/{sub}", auth=AUTH).status_code == 409
+
+
+def test_uma_pessoa_nao_ve_nao_muda_e_nao_apaga_categoria_nem_regra_da_outra(cliente, workspace):
+    sub = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"][0]
+    cliente.post("/api/financas/regras", json={"padrao": "LOJA", "subcategoria": sub["subcategoria"]}, auth=AUTH)
+    _dar_financas_ao_beto()
+    ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
+    beto = cliente.get("/api/financas/edicoes", auth=BETO).json()
+    assert beto["categorias"] == []
+
+    assert cliente.put(f"/api/financas/categorias/{sub['subcategoria']}", json=sub, auth=BETO).status_code == 404
+    assert cliente.delete(f"/api/financas/categorias/{sub['subcategoria']}", auth=BETO).status_code == 404
+    assert cliente.put("/api/financas/regras/LOJA", json={"padrao": "LOJA", "subcategoria": sub["subcategoria"]},
+                       auth=BETO).status_code == 404
+    assert cliente.delete("/api/financas/regras/LOJA", auth=BETO).status_code == 404
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json() == ana
+    assert cliente.get("/api/financas/edicoes", auth=BETO).json() == beto
+    assert ("LOJA", sub["subcategoria"]) in _regras(workspace, cliente, AUTH)
+
+
+def test_a_escrita_de_uma_pessoa_nao_sobe_a_versao_da_outra_e_cada_uma_tem_o_seu_mercado(cliente, workspace):
+    ana = _versao(cliente, AUTH)   # she adopts the seeded rows before the second person has the module
+    _dar_financas_ao_beto()
+    beto = _versao(cliente, BETO)
+    mercado = {"subcategoria": "Mercado", "categoria": "Alimentação", "tipo": "Essencial"}
+    assert cliente.post("/api/financas/categorias", json=mercado, auth=BETO).status_code == 201
+    assert (_versao(cliente, AUTH), _versao(cliente, BETO)) == (ana, beto + 1)
+    cliente.post("/api/financas/categorias", json={**mercado, "subcategoria": "Pets"}, auth=AUTH)
+    assert cliente.post("/api/financas/regras", json={"padrao": "SUPER", "subcategoria": "Mercado"}, auth=BETO).status_code == 201
+    assert (_versao(cliente, BETO)) == beto + 2
+    assert ("SUPER", "Mercado") not in _regras(workspace, cliente, AUTH)
