@@ -59,13 +59,6 @@ def set_api_port(port: int) -> None:
     os.environ[PORT_ENV] = str(port)
 
 
-def webengine_profile_dir() -> Path:
-    """Folder of the persistent web profile of the app windows (cookies, localStorage...)."""
-    path = data_dir() / "webengine"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
 def locks_dir() -> Path:
     """Folder of the OS lock files (workspace run locks, server start), created on demand."""
     path = data_dir() / "locks"
@@ -219,11 +212,6 @@ def force_offscreen_without_display() -> None:
 def global_db_url() -> str:
     """Return the SQLite URL for the global DataForge database."""
     return db_url(data_dir() / "dataforge.db")
-
-
-def apps_dir(workspace_path: Path) -> Path:
-    """Return <workspace>/apps (the workspace's web apps). Does not create it."""
-    return workspace_path / "apps"
 
 
 def curated_dir(workspace_path: Path) -> Path:

@@ -82,10 +82,10 @@ model {
       #muda
       link ../docs/architecture.md 'doc'
       link ../docs/architecture-v2/engine-scope.md 'doc extra'
-      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (hospedeiro de apps, rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte'
+      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte'
       technology 'Python'
       metadata {
-        bead ['df-8x0m.23.62', 'df-8x0m.23.63', 'df-8x0m.23.14']
+        bead ['df-8x0m.23.63', 'df-8x0m.23.14']
         codigo ['dataforge']
       }
     }
@@ -125,12 +125,7 @@ model {
       bead 'df-8x0m.23.8'
     }
   }
-  donoAlvo -> casaAlvo.dataforgeAlvo 'Administra pela tela de admin e pela CLI' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.62'
-    }
-  }
+  donoAlvo -> casaAlvo.dataforgeAlvo 'Administra pela tela de admin e pela CLI'
   donoAlvo -> casaAlvo.servidorAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)'
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
   casaAlvo.dataforgeAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)'

@@ -6,7 +6,7 @@ model {
     cliHoje = componente 'CLI' {
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
       link ../docs/architecture-v2/engine-interface.md 'doc extra'
-      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema'
+      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema'
       technology 'Python, Typer'
       metadata {
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
@@ -15,16 +15,16 @@ model {
     apiHoje = componente 'API HTTP' {
       #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos; serve o build dos apps e repassa as chamadas ao backend deles'
+      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos'
       technology 'Python, FastAPI'
       metadata {
         codigo ['dataforge/api']
       }
     }
-    guiHoje = componente 'GUI admin e janela do app' {
+    guiHoje = componente 'Tela de admin' {
       #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'A janela admin com os painéis (jobs, editor de job, agenda) e a janela de um app (dataforge gui ou dataforge app, que acham ou iniciam o segundo plano); cliente HTTP da API local'
+      description 'A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local; o dataforge gui acha ou inicia o segundo plano'
       technology 'Python, PySide6'
       metadata {
         codigo ['dataforge/gui']
@@ -33,7 +33,7 @@ model {
     segundoPlanoHoje = componente 'Segundo plano (API e bandeja)' {
       #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia'
+      description 'O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela admin nem job; a janela admin o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia'
       technology 'Python, PySide6, uvicorn'
       metadata {
         codigo ['dataforge/gui/background.py', 'dataforge/gui/daemon.py']
@@ -50,7 +50,7 @@ model {
     tasksHoje = componente 'Tipos de task' {
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
       link ../docs/subsystems/tasks-message.md 'doc extra'
-      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive'
+      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge'
       technology 'Python'
       metadata {
         codigo ['dataforge/tasks', 'dataforge/__init__.py']
@@ -82,15 +82,6 @@ model {
         codigo ['dataforge/compat.py']
       }
     }
-    appsHoje = componente 'Hospedagem de apps' {
-      #servidoPelaProd
-      link ../docs/caixas/casa.dataforge.apps.md 'doc'
-      description 'Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge e o atalho do Windows'
-      technology 'Python, uvicorn'
-      metadata {
-        codigo ['dataforge/apps.py', 'dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/app_guard.py', 'dataforge/shortcut.py']
-      }
-    }
     deltaPoolHoje = componente 'Leituras Delta' {
       #servidoPelaProd
       link ../docs/caixas/casa.dataforge.deltaPool.md 'doc'
@@ -103,7 +94,7 @@ model {
     instanciaHoje = componente 'Instância e presença' {
       #servidoPelaProd
       link ../docs/caixas/casa.dataforge.instancia.md 'doc'
-      description 'Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas'
+      description 'Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas admin abertas'
       technology 'Python, httpx'
       metadata {
         codigo ['dataforge/instance.py', 'dataforge/presence.py']
@@ -120,7 +111,7 @@ model {
   }
 
   // Pessoas e sistemas de fora que chamam um componente do DataForge.
-  donoHoje -> casaHoje.dataforgeHoje.guiHoje 'Administra pela janela admin'
+  donoHoje -> casaHoje.dataforgeHoje.guiHoje 'Administra pela tela de admin'
   donoHoje -> casaHoje.dataforgeHoje.cliHoje 'Administra pela CLI'
   agendadorHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge scheduled-run'
   donoHoje -> casaHoje.dataforgeHoje.segundoPlanoHoje 'Abre a janela admin e encerra o DataForge pela bandeja' {
@@ -199,10 +190,10 @@ model {
   }
 
   // Entre componentes do DataForge: HTTP e processos.
-  casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje 'Os painéis, a presença e a janela do app chamam a API local' {
+  casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje 'Os painéis e a presença chamam a API local' {
     metadata {
       chamada 'http'
-      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
+      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py']
     }
   }
   casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.apiHoje 'Sobe a API (serve); por HTTP pede o desligamento (stop) e avisa o fim de um scheduled-run' {
@@ -258,17 +249,12 @@ model {
       codigo ['dataforge/cli.py']
     }
   }
-  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje 'Abre a janela admin e a janela do app' {
+  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje 'Abre a janela admin' {
     metadata {
       codigo ['dataforge/cli.py']
     }
   }
   casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.segundoPlanoHoje 'Roda o segundo plano (background)' {
-    metadata {
-      codigo ['dataforge/cli.py']
-    }
-  }
-  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.appsHoje 'Acha os apps e cria o atalho' {
     metadata {
       codigo ['dataforge/cli.py']
     }
@@ -304,11 +290,6 @@ model {
       codigo ['dataforge/api/routers/triggers.py']
     }
   }
-  casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.appsHoje 'Acha os apps, inicia o backend e põe o token' {
-    metadata {
-      codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/apps.py']
-    }
-  }
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.deltaPoolHoje 'Lê o curated nas threads do pool' {
     metadata {
       codigo ['dataforge/api/routers/tables.py']
@@ -327,12 +308,7 @@ model {
 
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.instanciaHoje 'Acha ou inicia o servidor; batimento de presença' {
     metadata {
-      codigo ['dataforge/gui/__init__.py', 'dataforge/gui/app_window.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/server_lost_banner.py']
-    }
-  }
-  casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.appsHoje 'Acha o app da janela' {
-    metadata {
-      codigo ['dataforge/gui/app_window.py']
+      codigo ['dataforge/gui/__init__.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/server_lost_banner.py']
     }
   }
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Converte o cron na agenda' {
@@ -347,15 +323,10 @@ model {
   }
   casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.compatHoje 'Porta da API e pasta do perfil web' {
     metadata {
-      codigo ['dataforge/gui/app_window.py', 'dataforge/gui/main_window.py', 'dataforge/gui/panels']
+      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels']
     }
   }
 
-  casaHoje.dataforgeHoje.segundoPlanoHoje -> casaHoje.dataforgeHoje.appsHoje 'Para os backends ao sair' {
-    metadata {
-      codigo ['dataforge/gui/background.py']
-    }
-  }
   casaHoje.dataforgeHoje.segundoPlanoHoje -> casaHoje.dataforgeHoje.instanciaHoje 'Usa o lançador de processo destacado, a regra de saída e o registro das janelas' {
     metadata {
       codigo ['dataforge/gui/background.py']
@@ -420,21 +391,6 @@ model {
   }
 
 
-  casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.instanciaHoje 'Para o backend quando a janela do app fecha (presença)' {
-    metadata {
-      codigo ['dataforge/app_backends.py']
-    }
-  }
-  casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Lê app.yaml pelo yamlio' {
-    metadata {
-      codigo ['dataforge/apps.py']
-    }
-  }
-  casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.compatHoje 'Pasta dos apps e porta da API' {
-    metadata {
-      codigo ['dataforge/apps.py', 'dataforge/app_backends.py']
-    }
-  }
 
   casaHoje.dataforgeHoje.instanciaHoje -> casaHoje.dataforgeHoje.motorHoje 'Trava de arquivo (runlock) ao iniciar o segundo plano' {
     metadata {

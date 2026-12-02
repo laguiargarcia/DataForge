@@ -1,4 +1,4 @@
-"""Window presence registry, its routes, the server job count and the shutdown request."""
+"""Admin window presence registry, its routes, the server job count and the shutdown request."""
 import pytest
 
 from dataforge import instance
@@ -22,7 +22,7 @@ def test_valores_do_spec():
 
 def test_touch_conta_e_expira():
     reg = PresenceRegistry(created_at=0.0)
-    reg.touch("a", "admin", None, None, now=100.0)
+    reg.touch("a", now=100.0)
     assert reg.count(100.0) == 1
     assert reg.count(100.0 + EXPIRY_SECONDS - 1) == 1
     assert reg.count(100.0 + EXPIRY_SECONDS) == 0
@@ -30,51 +30,38 @@ def test_touch_conta_e_expira():
 
 def test_touch_renova_a_validade():
     reg = PresenceRegistry(created_at=0.0)
-    reg.touch("a", "admin", None, None, now=100.0)
-    reg.touch("a", "admin", None, None, now=200.0)
+    reg.touch("a", now=100.0)
+    reg.touch("a", now=200.0)
     assert reg.count(200.0 + EXPIRY_SECONDS - 1) == 1
 
 
 def test_leave_remove_e_e_idempotente():
     reg = PresenceRegistry(created_at=0.0)
-    reg.touch("a", "admin", None, None, now=100.0)
+    reg.touch("a", now=100.0)
     reg.leave("a")
     reg.leave("a")
     reg.leave("nunca-existiu")
     assert reg.count(100.0) == 0
 
 
-def test_app_windows_conta_so_aquele_app():
-    reg = PresenceRegistry(created_at=0.0)
-    reg.touch("a1", "app", "ws", "dash", now=100.0)
-    reg.touch("a2", "app", "ws", "dash", now=100.0)
-    reg.touch("b", "app", "ws", "outro", now=100.0)
-    reg.touch("c", "app", "outro_ws", "dash", now=100.0)
-    reg.touch("adm", "admin", None, None, now=100.0)
-    assert reg.app_windows("ws", "dash", 100.0) == 2
-    assert reg.app_windows("ws", "outro", 100.0) == 1
-    assert reg.app_windows("ws", "nada", 100.0) == 0
-    assert reg.app_windows("ws", "dash", 100.0 + EXPIRY_SECONDS) == 0
-
-
 def test_empty_since_none_enquanto_ha_janela():
     reg = PresenceRegistry(created_at=0.0)
-    reg.touch("a", "admin", None, None, now=100.0)
+    reg.touch("a", now=100.0)
     assert reg.empty_since(150.0) is None
 
 
 def test_empty_since_com_saida_registrada(monkeypatch):
     reg = PresenceRegistry(created_at=0.0)
     monkeypatch.setattr("dataforge.presence.time.time", lambda: 300.0)
-    reg.touch("a", "admin", None, None, now=100.0)
+    reg.touch("a", now=100.0)
     reg.leave("a")
     assert reg.empty_since(400.0) == 300.0
 
 
 def test_empty_since_quando_a_ultima_expirou():
     reg = PresenceRegistry(created_at=0.0)
-    reg.touch("a", "admin", None, None, now=100.0)
-    reg.touch("b", "admin", None, None, now=130.0)
+    reg.touch("a", now=100.0)
+    reg.touch("b", now=130.0)
     assert reg.empty_since(100.0 + EXPIRY_SECONDS + 5) is None  # b still alive
     assert reg.empty_since(130.0 + EXPIRY_SECONDS + 5) == 130.0 + EXPIRY_SECONDS
 
@@ -85,37 +72,26 @@ def test_empty_since_sem_nunca_ter_tido_janela_e_a_criacao_do_registro():
 
 
 def test_rota_presence_204(test_client):
-    r = test_client.post("/api/instance/presence", json={"client_id": "x", "kind": "admin"})
+    r = test_client.post("/api/instance/presence", json={"client_id": "x"})
     assert r.status_code == 204
     from dataforge.presence import registry
     import time
     assert registry.count(time.time()) == 1
 
 
-def test_rota_presence_app_registra_janela(test_client):
-    r = test_client.post(
-        "/api/instance/presence", json={"client_id": "x", "kind": "app", "workspace": "ws", "app": "dash"}
-    )
-    assert r.status_code == 204
-    from dataforge.presence import registry
-    import time
-    assert registry.app_windows("ws", "dash", time.time()) == 1
-
-
-@pytest.mark.parametrize("body", [
-    {"client_id": "x", "kind": "app"},
-    {"client_id": "x", "kind": "app", "workspace": "ws"},
-    {"client_id": "x", "kind": "app", "workspace": "../x", "app": "dash"},
-    {"client_id": "x", "kind": "app", "workspace": "ws", "app": "a b"},
-    {"client_id": "x", "kind": "outro"},
-    {"kind": "admin"},
-])
+@pytest.mark.parametrize("body", [{}, {"kind": "admin"}, {"client_id": 7}])
 def test_rota_presence_invalida_422(test_client, body):
     assert test_client.post("/api/instance/presence", json=body).status_code == 422
 
 
+def test_rota_presence_aceita_chaves_a_mais(test_client):
+    """A window of the release before still sends kind, workspace and app during a deploy."""
+    body = {"client_id": "x", "kind": "admin", "workspace": None, "app": None}
+    assert test_client.post("/api/instance/presence", json=body).status_code == 204
+
+
 def test_rota_delete_presence_e_idempotente(test_client):
-    test_client.post("/api/instance/presence", json={"client_id": "x", "kind": "admin"})
+    test_client.post("/api/instance/presence", json={"client_id": "x"})
     assert test_client.delete("/api/instance/presence/x").status_code == 204
     assert test_client.delete("/api/instance/presence/x").status_code == 204
     from dataforge.presence import registry

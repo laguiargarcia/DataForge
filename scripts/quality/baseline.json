@@ -5,9 +5,6 @@
   "dataforge/api/__init__.py": {
     "ARG001": 1
   },
-  "dataforge/api/routers/apps.py": {
-    "B904": 1
-  },
   "dataforge/api/routers/jobs.py": {
     "B904": 4,
     "PLR0913": 1
@@ -114,9 +111,6 @@
     "PLW2901": 1,
     "S108": 1,
     "SIM105": 3
-  },
-  "tests/conftest.py": {
-    "PLR0913": 1
   },
   "tests/test_engine.py": {
     "ERA001": 3

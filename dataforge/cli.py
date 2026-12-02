@@ -19,11 +19,10 @@ from rich.console import Console
 from rich import print as rprint
 from rich.markup import escape as rich_escape
 from dataforge import instance
-from dataforge.apps import discover_apps
 from dataforge.run_states import REFUSED
 from dataforge.compat import (
     ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
-    list_workspaces, set_data_dir, valid_name,
+    list_workspaces, valid_name,
 )
 from dataforge.cron import CRON_FIELDS, shift_cron
 from dataforge.dag import topological_levels
@@ -644,56 +643,6 @@ def gui() -> None:
     sys.exit(run_app())
 
 
-@app.command("app")
-def app_window_cmd(
-    workspace: str = typer.Argument(..., help="Nome do workspace"),
-    name: str = typer.Argument(..., help="Nome do app"),
-    home: Optional[str] = typer.Option(None, "--home", help="Pasta de dados do DataForge (DATAFORGE_HOME)"),
-    atalho: bool = typer.Option(
-        False, "--atalho", help="Cria um atalho na Área de Trabalho (Windows) em vez de abrir a janela",
-    ),
-) -> None:
-    """Abre um app do workspace em janela própria, sem navegador."""
-    if home is not None:  # before anything resolves a path
-        set_data_dir(home)
-    if atalho:
-        _app_shortcut(workspace, name)
-        return
-    from dataforge.gui.app_window import run_app_window  # noqa: PLC0415 -- Qt only when this command runs
-    sys.exit(run_app_window(workspace, name))
-
-
-def _app_shortcut(workspace: str, name: str) -> None:
-    """``dataforge app --atalho``: validate the app, then create the Desktop shortcut."""
-    from dataforge import shortcut  # noqa: PLC0415 -- only this command needs it
-    from dataforge.apps import load_app  # noqa: PLC0415 -- only this command needs it
-    console = Console()
-    try:
-        info = load_app(resolve_workspace(workspace), name)
-    except ValueError as exc:
-        console.print(f"[red]{rich_escape(str(exc))}[/red]", soft_wrap=True)
-        raise typer.Exit(1) from exc
-    if info is None:
-        console.print(f"[red]App '{rich_escape(name)}' não encontrado no workspace '{rich_escape(workspace)}'.[/red]", soft_wrap=True)
-        raise typer.Exit(1)
-    home_dir = data_dir().resolve()  # a relative DATAFORGE_HOME would break the .lnk
-    if sys.platform != "win32":
-        args = shortcut.app_arguments(info, home_dir)
-        console.print("O atalho só é criado no Windows. Para abrir o app, rode:", soft_wrap=True)
-        console.print(rich_escape(" ".join(shlex.quote(a) for a in [sys.executable, *args])), soft_wrap=True)
-        return
-    try:
-        lnk = shortcut.create_app_shortcut(info, home_dir)
-    except RuntimeError as exc:
-        console.print(f"[red]{rich_escape(str(exc))}[/red]", soft_wrap=True)
-        raise typer.Exit(1) from exc
-    console.print(f"Atalho criado: {rich_escape(str(lnk))}", soft_wrap=True)
-    if info.icon is not None and not shortcut.has_usable_icon(info):
-        console.print(
-            "Nota: o atalho usa o ícone padrão; use um arquivo .ico para ter o ícone do app.", soft_wrap=True,
-        )
-
-
 @app.command()
 def serve(
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
@@ -711,7 +660,7 @@ def serve(
             Console().print(f"[red]{rich_escape(str(e))}[/red]", soft_wrap=True)
             raise typer.Exit(1) from e
     # Environment variables, so the values survive the --reload subprocess. The port also reaches
-    # the app backends (DATAFORGE_API) and every client this process starts.
+    # every client this process starts.
     set_api_port(port)
     url_host = host
     if host in ("0.0.0.0", "::"):
@@ -729,11 +678,6 @@ def serve(
         Console().print(
             f"[yellow]Aviso: nenhum workspace encontrado em "
             f"{rich_escape(str(data_dir() / 'workspaces'))}. Confira o DATAFORGE_HOME.[/yellow]",
-            soft_wrap=True,
-        )
-    for info in discover_apps():
-        Console().print(
-            f"  {rich_escape(info.title)}: http://{url_host}:{port}{info.url_path}",
             soft_wrap=True,
         )
     if reload:   # reload runs the server in a child process: nothing here can stop it, so no handler

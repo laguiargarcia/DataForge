@@ -378,8 +378,7 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
 - `scripts/functions/functions.py` is loaded by `exec()` at the top of each script, not imported as a
   module; what that implies: [functions](../../../docs/caixas/casa.pipeline.functions.md). Every value
   reaches raw as text and is typed in cleansed ([landing](../../../docs/caixas/casa.pipeline.landing.md)).
-- The pipeline's artifacts live under `data/` (gitignored), and the app backend's log goes to
-  `<workspace>/logs/` (`dataforge/app_backends.py::log_path`).
+- The pipeline's artifacts live under `data/` (gitignored).
 - DataForge's databases: which file holds the task rows (`execucoes`) and the run rows (`job_runs`) of
   `dataforge run`, `scheduled-run`, the API and `jobs run`, and which one `execucoes` reads, is
   `docs/subsystems/db.md`, "Where the rows live" (DataForge df-ahua.16.14, open). Every file gets all

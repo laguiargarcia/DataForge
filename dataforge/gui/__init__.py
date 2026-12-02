@@ -50,7 +50,7 @@ def run_app() -> int:
     from dataforge.gui.main_window import MainWindow  # noqa: PLC0415 -- needs a live QApplication
 
     window = MainWindow()
-    heartbeat = PresenceHeartbeat(port, "admin")
+    heartbeat = PresenceHeartbeat(port)
     heartbeat.server_lost.connect(window.show_server_lost)
     heartbeat.server_ok.connect(window.hide_server_lost)
     heartbeat.start()

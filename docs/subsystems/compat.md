@@ -44,9 +44,7 @@ Public API (the only sanctioned interface for path/URL work):
   `::run_lock_path`) and `data_dir()/logs` (`background.log`, `gui.log`),
   both created on demand. Never build `data_dir() / "locks"` or `/ "logs"` inline.
 - `global_db_url()` — the URL of `data_dir()/dataforge.db` (`::global_db_url`).
-- `apps_dir(workspace_path)` / `curated_dir(workspace_path)` — `<ws>/apps` and `<ws>/data/curated`,
-  not created (`::apps_dir`, `::curated_dir`).
-- `webengine_profile_dir()` — `data_dir()/webengine`, the app windows' web profile, created (`::webengine_profile_dir`).
+- `curated_dir(workspace_path)` — `<ws>/data/curated`, not created (`::curated_dir`).
 - `set_data_dir(path)` / `set_api_port(port)` — set `DATAFORGE_HOME` / `DATAFORGE_PORT` for this
   process and its children (`::set_data_dir`, `::set_api_port`).
 - `api_port()`, `allowed_hosts()`, `grace_seconds(default)` — read `DATAFORGE_PORT`,

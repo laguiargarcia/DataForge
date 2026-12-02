@@ -482,7 +482,7 @@
       "title": "Banco do app"
     },
     {
-      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (hospedeiro de apps, rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte",
+      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte",
       "id": "casaAlvo.dataforgeAlvo",
       "kind": "conteiner",
       "links": [
@@ -497,7 +497,6 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.62",
           "df-8x0m.23.63",
           "df-8x0m.23.14"
         ],
@@ -529,7 +528,7 @@
       "title": "Agendamento"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps (df-8x0m.23.62); existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)",
+      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas; existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)",
       "id": "casaAlvo.dataforgeAlvo.apiAlvo",
       "kind": "componente",
       "links": [
@@ -539,10 +538,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.62",
-          "df-8x0m.23.63"
-        ],
+        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api"
       },
       "tags": [
@@ -553,35 +549,7 @@
       "title": "API de admin"
     },
     {
-      "description": "Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge, o atalho do Windows e as rotas que servem o build e repassam ao backend (api/routers/apps.py). Sai: o DataForge não hospeda app (ADR 0006)",
-      "id": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.dataforge.apps.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": [
-          "dataforge/apps.py",
-          "dataforge/app_backends.py",
-          "dataforge/app_backend_host.py",
-          "dataforge/app_guard.py",
-          "dataforge/shortcut.py",
-          "dataforge/api/routers/apps.py"
-        ]
-      },
-      "tags": [
-        "sai",
-        "servidoPelaProd"
-      ],
-      "technology": "Python, uvicorn",
-      "title": "Hospedagem de apps"
-    },
-    {
-      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho; df-8x0m.23.62)",
+      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia)",
       "id": "casaAlvo.dataforgeAlvo.cliAlvo",
       "kind": "componente",
       "links": [
@@ -597,8 +565,7 @@
       "metadata": {
         "bead": [
           "df-7cyk",
-          "df-2kia",
-          "df-8x0m.23.62"
+          "df-2kia"
         ],
         "codigo": [
           "dataforge/cli.py",
@@ -676,7 +643,7 @@
       "title": "Leituras Delta"
     },
     {
-      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app (df-8x0m.23.62); fica em Qt, pausada: só correções até a migração acabar (engine-scope.md)",
+      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local; o dataforge gui acha ou inicia o segundo plano",
       "id": "casaAlvo.dataforgeAlvo.guiAlvo",
       "kind": "componente",
       "links": [
@@ -686,11 +653,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.62",
         "codigo": "dataforge/gui"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, PySide6",
@@ -721,7 +686,7 @@
       "title": "Histórico de execuções"
     },
     {
-      "description": "Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem: passa a contar só as janelas de admin (df-8x0m.23.62)",
+      "description": "Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas admin abertas",
       "id": "casaAlvo.dataforgeAlvo.instanciaAlvo",
       "kind": "componente",
       "links": [
@@ -731,14 +696,12 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/instance.py",
           "dataforge/presence.py"
         ]
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, httpx",
@@ -789,7 +752,7 @@
       "title": "Rota genérica de tabelas"
     },
     {
-      "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia. Muda: hoje fica ligado também por causa do app; passa a existir só com uma janela de admin aberta ou um job dela em curso (df-8x0m.23.62)",
+      "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela admin nem job; a janela admin o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia",
       "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
       "kind": "componente",
       "links": [
@@ -799,21 +762,19 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/gui/background.py",
           "dataforge/gui/daemon.py"
         ]
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, PySide6, uvicorn",
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge",
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo",
       "kind": "componente",
       "links": [
@@ -1282,7 +1243,7 @@
       "title": "ninho.db"
     },
     {
-      "description": "Motor, CLI, API e GUI Qt; serve e inicia os apps dos workspaces (app.yaml) e repassa as chamadas a eles com o token. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, janela do app, CLI e o run destacado (run --detach)",
+      "description": "Motor, CLI, API e GUI Qt. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, CLI e o run destacado (run --detach)",
       "id": "casaHoje.dataforgeHoje",
       "kind": "conteiner",
       "links": [
@@ -1299,7 +1260,7 @@
       "title": "DataForge"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos; serve o build dos apps e repassa as chamadas ao backend deles",
+      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos",
       "id": "casaHoje.dataforgeHoje.apiHoje",
       "kind": "componente",
       "links": [
@@ -1318,32 +1279,7 @@
       "title": "API HTTP"
     },
     {
-      "description": "Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge e o atalho do Windows",
-      "id": "casaHoje.dataforgeHoje.appsHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.dataforge.apps.md"
-        }
-      ],
-      "metadata": {
-        "codigo": [
-          "dataforge/apps.py",
-          "dataforge/app_backends.py",
-          "dataforge/app_backend_host.py",
-          "dataforge/app_guard.py",
-          "dataforge/shortcut.py"
-        ]
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "Python, uvicorn",
-      "title": "Hospedagem de apps"
-    },
-    {
-      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, app (o que o atalho roda), stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema",
+      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema",
       "id": "casaHoje.dataforgeHoje.cliHoje",
       "kind": "componente",
       "links": [
@@ -1427,7 +1363,7 @@
       "title": "Leituras Delta"
     },
     {
-      "description": "A janela admin com os painéis (jobs, editor de job, agenda) e a janela de um app (dataforge gui ou dataforge app, que acham ou iniciam o segundo plano); cliente HTTP da API local",
+      "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local; o dataforge gui acha ou inicia o segundo plano",
       "id": "casaHoje.dataforgeHoje.guiHoje",
       "kind": "componente",
       "links": [
@@ -1443,7 +1379,7 @@
         "servidoPelaProd"
       ],
       "technology": "Python, PySide6",
-      "title": "GUI admin e janela do app"
+      "title": "Tela de admin"
     },
     {
       "description": "As tabelas do dataforge.db (runs, tasks, agendas), o dono de cada linha e a correção dos runs cujo processo morreu",
@@ -1470,7 +1406,7 @@
       "title": "Histórico de execuções"
     },
     {
-      "description": "Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas",
+      "description": "Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas admin abertas",
       "id": "casaHoje.dataforgeHoje.instanciaHoje",
       "kind": "componente",
       "links": [
@@ -1515,7 +1451,7 @@
       "title": "Motor de execução"
     },
     {
-      "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia",
+      "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela admin nem job; a janela admin o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia",
       "id": "casaHoje.dataforgeHoje.segundoPlanoHoje",
       "kind": "componente",
       "links": [
@@ -1537,7 +1473,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge",
       "id": "casaHoje.dataforgeHoje.tasksHoje",
       "kind": "componente",
       "links": [
@@ -2754,23 +2690,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo: Acha os apps e inicia os backends ao subir; inclui as rotas dos apps",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": "dataforge/api/__init__.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "technology": null,
-      "title": "Acha os apps e inicia os backends ao subir; inclui as rotas dos apps"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Registra o trigger no agendador pela função da CLI",
       "kind": null,
       "links": [],
@@ -2824,61 +2743,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Pasta dos apps e porta da API",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": [
-          "dataforge/apps.py",
-          "dataforge/app_backends.py",
-          "dataforge/api/routers/apps.py"
-        ]
-      },
-      "source": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
-      "technology": null,
-      "title": "Pasta dos apps e porta da API"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo: Lê app.yaml pelo yamlio",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": "dataforge/apps.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.definicaoAlvo",
-      "technology": null,
-      "title": "Lê app.yaml pelo yamlio"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo: Para o backend quando a janela do app fecha (presença)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": "dataforge/app_backends.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.instanciaAlvo",
-      "technology": null,
-      "title": "Para o backend quando a janela do app fecha (presença)"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo.cliAlvo -> agendadorAlvo: Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)",
       "kind": null,
       "links": [],
@@ -2909,23 +2773,6 @@
       "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "technology": null,
       "title": "Registra e remove cada trigger (register-triggers)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.appsAlvo: Acha os apps e cria o atalho",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": "dataforge/cli.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "technology": null,
-      "title": "Acha os apps e cria o atalho"
     },
     {
       "description": null,
@@ -3002,44 +2849,23 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.apiAlvo: Os painéis, a presença e a janela do app chamam a API local",
+      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.apiAlvo: Os painéis e a presença chamam a API local",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.62",
         "codigo": [
           "dataforge/gui/main_window.py",
           "dataforge/gui/panels/jobs.py",
           "dataforge/gui/panels/job_editor.py",
           "dataforge/gui/panels/scheduler.py",
-          "dataforge/gui/presence_client.py",
-          "dataforge/gui/app_window.py"
+          "dataforge/gui/presence_client.py"
         ]
       },
       "source": "casaAlvo.dataforgeAlvo.guiAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.dataforgeAlvo.apiAlvo",
       "technology": null,
-      "title": "Os painéis, a presença e a janela do app chamam a API local"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo: Acha o app da janela",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": "dataforge/gui/app_window.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.guiAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "technology": null,
-      "title": "Acha o app da janela"
+      "title": "Os painéis e a presença chamam a API local"
     },
     {
       "description": null,
@@ -3203,23 +3029,6 @@
       "target": "casaAlvo.dataforgeAlvo.apiAlvo",
       "technology": null,
       "title": "Hospeda a API numa thread (uvicorn dataforge.api:app)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.appsAlvo: Para os backends ao sair",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62",
-        "codigo": "dataforge/gui/background.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.segundoPlanoAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "technology": null,
-      "title": "Para os backends ao sair"
     },
     {
       "description": null,
@@ -4068,23 +3877,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.appsHoje: Acha os apps, inicia o backend e põe o token",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "dataforge/api/__init__.py",
-          "dataforge/api/routers/apps.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje.apiHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.appsHoje",
-      "technology": null,
-      "title": "Acha os apps, inicia o backend e põe o token"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.cliHoje: Registra o trigger no agendador pela função da CLI",
       "kind": null,
       "links": [],
@@ -4261,51 +4053,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.compatHoje: Pasta dos apps e porta da API",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "dataforge/apps.py",
-          "dataforge/app_backends.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje.appsHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.compatHoje",
-      "technology": null,
-      "title": "Pasta dos apps e porta da API"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.definicaoHoje: Lê app.yaml pelo yamlio",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/apps.py"
-      },
-      "source": "casaHoje.dataforgeHoje.appsHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.definicaoHoje",
-      "technology": null,
-      "title": "Lê app.yaml pelo yamlio"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.appsHoje -> casaHoje.dataforgeHoje.instanciaHoje: Para o backend quando a janela do app fecha (presença)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/app_backends.py"
-      },
-      "source": "casaHoje.dataforgeHoje.appsHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.instanciaHoje",
-      "technology": null,
-      "title": "Para o backend quando a janela do app fecha (presença)"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.cliHoje -> agendadorHoje: Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)",
       "kind": null,
       "links": [],
@@ -4338,20 +4085,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.appsHoje: Acha os apps e cria o atalho",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/cli.py"
-      },
-      "source": "casaHoje.dataforgeHoje.cliHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.appsHoje",
-      "technology": null,
-      "title": "Acha os apps e cria o atalho"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.compatHoje: Caminhos, banco e porta",
       "kind": null,
       "links": [],
@@ -4380,7 +4113,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje: Abre a janela admin e a janela do app",
+      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje: Abre a janela admin",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4390,7 +4123,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.guiHoje",
       "technology": null,
-      "title": "Abre a janela admin e a janela do app"
+      "title": "Abre a janela admin"
     },
     {
       "description": null,
@@ -4492,7 +4225,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje: Os painéis, a presença e a janela do app chamam a API local",
+      "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.apiHoje: Os painéis e a presença chamam a API local",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4502,29 +4235,14 @@
           "dataforge/gui/panels/jobs.py",
           "dataforge/gui/panels/job_editor.py",
           "dataforge/gui/panels/scheduler.py",
-          "dataforge/gui/presence_client.py",
-          "dataforge/gui/app_window.py"
+          "dataforge/gui/presence_client.py"
         ]
       },
       "source": "casaHoje.dataforgeHoje.guiHoje",
       "tags": [],
       "target": "casaHoje.dataforgeHoje.apiHoje",
       "technology": null,
-      "title": "Os painéis, a presença e a janela do app chamam a API local"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.guiHoje -> casaHoje.dataforgeHoje.appsHoje: Acha o app da janela",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/gui/app_window.py"
-      },
-      "source": "casaHoje.dataforgeHoje.guiHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.appsHoje",
-      "technology": null,
-      "title": "Acha o app da janela"
+      "title": "Os painéis e a presença chamam a API local"
     },
     {
       "description": null,
@@ -4533,7 +4251,6 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "dataforge/gui/app_window.py",
           "dataforge/gui/main_window.py",
           "dataforge/gui/panels"
         ]
@@ -4583,7 +4300,6 @@
       "metadata": {
         "codigo": [
           "dataforge/gui/__init__.py",
-          "dataforge/gui/app_window.py",
           "dataforge/gui/presence_client.py",
           "dataforge/gui/server_lost_banner.py"
         ]
@@ -4811,20 +4527,6 @@
       "target": "casaHoje.dataforgeHoje.apiHoje",
       "technology": null,
       "title": "Hospeda a API numa thread (uvicorn dataforge.api:app)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.segundoPlanoHoje -> casaHoje.dataforgeHoje.appsHoje: Para os backends ao sair",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/gui/background.py"
-      },
-      "source": "casaHoje.dataforgeHoje.segundoPlanoHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.appsHoje",
-      "technology": null,
-      "title": "Para os backends ao sair"
     },
     {
       "description": null,
@@ -6360,13 +6062,9 @@
       "id": "donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Administra pela CLI",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62"
-      },
+      "metadata": {},
       "source": "donoAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.dataforgeAlvo.cliAlvo",
       "technology": null,
       "title": "Administra pela CLI"
@@ -6376,13 +6074,9 @@
       "id": "donoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo: Administra pela tela de admin",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62"
-      },
+      "metadata": {},
       "source": "donoAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.dataforgeAlvo.guiAlvo",
       "technology": null,
       "title": "Administra pela tela de admin"
@@ -6392,13 +6086,9 @@
       "id": "donoAlvo -> casaAlvo.dataforgeAlvo: Administra pela tela de admin e pela CLI",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.62"
-      },
+      "metadata": {},
       "source": "donoAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.dataforgeAlvo",
       "technology": null,
       "title": "Administra pela tela de admin e pela CLI"
@@ -6443,7 +6133,7 @@
     },
     {
       "description": null,
-      "id": "donoHoje -> casaHoje.dataforgeHoje.guiHoje: Administra pela janela admin",
+      "id": "donoHoje -> casaHoje.dataforgeHoje.guiHoje: Administra pela tela de admin",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6451,7 +6141,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.guiHoje",
       "technology": null,
-      "title": "Administra pela janela admin"
+      "title": "Administra pela tela de admin"
     },
     {
       "description": null,
@@ -6469,7 +6159,7 @@
     },
     {
       "description": null,
-      "id": "donoHoje -> casaHoje.dataforgeHoje: Administra o DataForge (GUI Qt, bandeja, CLI)",
+      "id": "donoHoje -> casaHoje.dataforgeHoje: Administra pela tela de admin e pela CLI",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6477,7 +6167,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje",
       "technology": null,
-      "title": "Administra o DataForge (GUI Qt, bandeja, CLI)"
+      "title": "Administra pela tela de admin e pela CLI"
     },
     {
       "description": null,

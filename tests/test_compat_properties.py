@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 
 from dataforge import compat
 from dataforge.compat import (
-    DEFAULT_API_PORT, allowed_hosts, api_port, apps_dir, curated_dir, data_dir, db_url, global_db_url,
+    DEFAULT_API_PORT, allowed_hosts, api_port, curated_dir, data_dir, db_url, global_db_url,
     list_workspaces, resolve_db, resolve_workspace, valid_name,
 )
 from dataforge.db import init_db
@@ -375,9 +375,8 @@ def test_the_default_port_is_8000(monkeypatch):
 
 # --- workspace layout -----------------------------------------------------------------------------
 
-def test_apps_and_curated_folders_follow_the_workspace_layout(tmp_path):
-    """docs/workspace-layout.md: apps live in <workspace>/apps, curated tables in <workspace>/data/curated;
+def test_curated_folder_follows_the_workspace_layout(tmp_path):
+    """docs/workspace-layout.md: curated tables live in <workspace>/data/curated;
     asking for the path creates nothing."""
-    assert apps_dir(tmp_path) == tmp_path / "apps"
     assert curated_dir(tmp_path) == tmp_path / "data" / "curated"
     assert list(tmp_path.iterdir()) == []
