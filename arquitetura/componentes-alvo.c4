@@ -762,7 +762,7 @@ model {
   }
   casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor e trata a recusa do servidor, mostra o Logo' {
     metadata {
-      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/Financas.tsx']
+      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratos.ts', 'ninho/telas/src/financas/Financas.tsx']
     }
   }
   casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)' {

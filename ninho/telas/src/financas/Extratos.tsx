@@ -1,0 +1,144 @@
+import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
+import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
+import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratos'
+
+// A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
+// corrente, vê os que já enviou e o andamento do job `extrato`, que refaz o veredito da Conferência. O
+// envio e o job seguem o desenho do app do PC (TelaExtratos); o andamento é o do Aplicar
+// (`aplicar.ts::Aplicador`): o id da execução fica guardado, e a página recarregada volta a segui-la.
+// Para a Conferência: um job que termina chama `aoTerminar`, e ela relê.
+
+type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: ExtratoGuardado[] }
+
+const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
+
+type Props = Readonly<{
+  /** O job extrato acabou (com ou sem sucesso): as tabelas da conferência podem ter mudado. */
+  aoTerminar: () => void
+}>
+
+export function Extratos({ aoTerminar }: Props) {
+  const [lista, setLista] = useState<Carga>({ fase: 'carregando' })
+  const [envio, setEnvio] = useState<Envio | null>(null)
+  const [job, setJob] = useState<Job | null>(null)
+  const [semContato, setSemContato] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)   // o pedido do job de novo que não começou
+  const seletor = useRef<HTMLInputElement>(null)
+  const emEnvio = useRef(false)
+  const leitura = useRef(0)
+  const [aplicador] = useState(() => new Aplicador({ pedirAplicar: pedirJobExtrato, andamento: andamentoExtrato },
+    guardaLocal('ninho.extrato.run_id'), {
+      aoMudar: e => { setJob(jobDe(e)); setSemContato(null) },
+      aoPerderContato: e => setSemContato(textoSemContato(e).replace('O aplicar segue', 'O job segue')),
+    }))
+
+  const carregar = useCallback(() => {
+    const minha = ++leitura.current
+    return lerExtratos().then(
+      valor => { if (minha === leitura.current) setLista({ fase: 'ok', valor }) },
+      e => { if (minha === leitura.current) setLista({ fase: 'erro', mensagem: mensagem(e) }) },
+    )
+  }, [])
+  useEffect(() => { carregar() }, [carregar])
+
+  const acompanhar = useCallback((seguindo: Promise<Fim> | null) => {
+    if (!seguindo) return   // um job já está sendo seguido: o toque não pede outro
+    setAviso(null)
+    setJob({ fase: 'rodando', estado: 'pending' })
+    seguindo
+      .then(async fim => {
+        if (fim.tipo === 'parada') return
+        if (fim.tipo === 'naoComecou') { setJob(null); setAviso(`O job extrato não começou: ${mensagem(fim.erro)}`); return }
+        if (fim.tipo === 'esquecida') { setJob(null); return }
+        await carregar()
+        aoTerminar()
+      })
+      .catch((e: unknown) => setAviso(`Erro na tela ao acompanhar o job: ${mensagem(e)}`))
+  }, [carregar, aoTerminar])
+  // A página aberta com um job guardado volta a segui-lo; ao sair, ninguém fica acompanhando por trás.
+  useEffect(() => {
+    acompanhar(aplicador.retomar())
+    return () => aplicador.parar()
+  }, [aplicador, acompanhar])
+
+  const escolher = async (evento: ChangeEvent<HTMLInputElement>) => {
+    const arquivo = evento.target.files?.[0]
+    evento.target.value = ''   // escolher o mesmo arquivo de novo também dispara
+    if (!arquivo || emEnvio.current) return
+    emEnvio.current = true
+    setEnvio({ fase: 'enviando' })
+    setJob(null)
+    setAviso(null)
+    const resultado = await enviarExtrato(arquivo, arquivo.name, enviarPdf)
+    emEnvio.current = false
+    setEnvio(resultado)
+    if (resultado.fase !== 'recusado' && resultado.fase !== 'erro') carregar()   // aceito ou guardado: o PDF está na lista
+    if (resultado.fase === 'aceito' && resultado.execucao) acompanhar(aplicador.seguirPedida(resultado.execucao.run_id))
+  }
+
+  const enviando = envio?.fase === 'enviando'
+  const rodando = job?.fase === 'rodando'
+  const semJob = envio?.fase === 'aceito' && envio.execucao === null && !rodando && job === null
+  const problema = envio?.fase === 'recusado' || envio?.fase === 'erro' || envio?.fase === 'guardado'
+
+  return (
+    <div className="contents">
+      <section className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3" aria-label="Enviar extrato">
+        <p className="m-0 text-secundario">
+          O PDF do extrato da conta corrente, como o app do banco exporta. Aceito, ele fica guardado e o veredito da
+          Conferência é refeito com ele.
+        </p>
+        <input ref={seletor} type="file" accept="application/pdf" hidden tabIndex={-1} onChange={escolher} aria-label="Arquivo PDF do extrato" />
+        <button type="button" className={`${botao} self-start`} disabled={enviando} onClick={() => seletor.current?.click()}>
+          {enviando ? 'Enviando…' : 'Escolher PDF'}
+        </button>
+      </section>
+
+      {enviando && <output className="block rounded-[20px] bg-ativa px-4 py-3">{textoEnvio(envio)}</output>}
+      {envio && !enviando && (problema
+        ? <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{textoEnvio(envio)}</p>
+        : (
+          <output className="block rounded-[20px] bg-ativa px-4 py-3 break-words">
+            <span className="font-medium">{textoEnvio(envio)}</span>
+            {envio.fase === 'aceito' && <span className="block text-secundario">Guardado como {envio.arquivo}.</span>}
+          </output>
+        ))}
+      {job && (job.fase === 'falhou'
+        ? <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{textoJob(job)}</p>
+        : <output className="block rounded-[20px] bg-ativa px-4 py-3 break-words">{semContato ?? textoJob(job)}</output>)}
+      {(semJob || aviso) && (
+        <div role={aviso ? 'alert' : undefined} className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
+          <p className="m-0 flex-1 min-w-0 break-words">
+            {aviso ?? `O PDF está guardado, mas o job extrato não foi pedido: ${envio?.fase === 'aceito' ? envio.aviso : ''}`}
+          </p>
+          <button type="button" className={botao} onClick={() => acompanhar(aplicador.iniciar())}>Pedir o job</button>
+        </div>
+      )}
+
+      <section className="rounded-[20px] bg-cartao overflow-hidden" aria-label="Extratos enviados">
+        {lista.fase === 'carregando' && <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>}
+        {lista.fase === 'erro' && (
+          <div className="px-4 py-6 flex flex-col gap-3 items-start">
+            <p className="m-0 break-words">Não foi possível carregar os extratos: {lista.mensagem}</p>
+            <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); carregar() }}>Tentar de novo</button>
+          </div>
+        )}
+        {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda.</p>}
+        {lista.fase === 'ok' && lista.valor.length > 0 && (
+          <ul className="m-0 p-0 list-none">
+            {lista.valor.map(g => {
+              const { periodo, detalhe } = rotuloGuardado(g)
+              return (
+                <li key={g.arquivo} className="px-4 py-3 border-t border-linha first:border-t-0 flex flex-col gap-1 min-w-0">
+                  <span className="font-semibold">{periodo}</span>
+                  <span className="text-[14px] text-secundario break-words">{detalhe}</span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}

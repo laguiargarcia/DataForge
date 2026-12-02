@@ -1049,12 +1049,157 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
 })
 
-test('as quatro partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
+// Um extrato falso no layout que o leitor do pipeline conhece (scripts/report/extrato.py), em PDF feito aqui:
+// só texto, valores e nomes inventados. A agência e a conta são as da conta BANK do finance_demo.
+function pdfFalso(dias: string[], emitido = '05/06/2026 10:00:00'): Buffer {
+  const colunas = 'Data Lançamentos Descrição Valor (R$) Saldo (R$)'
+  const linhas = [
+    'FULANA DE TAL', 'CPF: 000.000.000-00 agência: 1620 conta: 00012345-2', 'Extrato conta corrente',
+    `Período de visualização: 01/06/2026 até 05/06/2026 Emitido em: ${emitido}`,
+    'Lançamentos futuros', colunas, 'Lançamentos', colunas, ...dias,
+    'Posição consolidada', 'Descrição Valor', 'Saldo R$ 999,99',
+  ]
+  const escapar = (t: string) => t.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)')
+  const conteudo = `BT /F1 8 Tf 10 TL 30 800 Td ${linhas.map(l => `(${escapar(l)}) Tj T*`).join(' ')} ET`
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>',
+    `<< /Length ${Buffer.byteLength(conteudo, 'latin1')} >>\nstream\n${conteudo}\nendstream`,
+  ]
+  let saida = '%PDF-1.4\n'
+  const posicoes = objetos.map((o, i) => {
+    const onde = Buffer.byteLength(saida, 'latin1')
+    saida += `${i + 1} 0 obj\n${o}\nendobj\n`
+    return onde
+  })
+  const xref = Buffer.byteLength(saida, 'latin1')
+  saida += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${posicoes.map(p => `${String(p).padStart(10, '0')} 00000 n \n`).join('')}`
+  saida += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(saida, 'latin1')
+}
+const EXTRATO_A = ['05/06/2026 COMPRA DÉBITO PADARIA FICTICIA -10,00', '04/06/2026 1.240,00', '02/06/2026 1.000,00', '31/05/2026 1.050,00']
+const extratos = (page: Page) => page.getByRole('region', { name: 'Extratos enviados' })
+// O navegador conta no console cada resposta de erro: as recusas que o teste provoca de propósito não são problema da tela.
+const recusasDoServidor = () => {
+  problemas = problemas.filter(p => !/^console: Failed to load resource: the server responded with a status of (409|422|500|502)/.test(p))
+}
+const escolherPdf = (page: Page, nome: string, corpo: Buffer, mimeType = 'application/pdf') =>
+  page.locator('input[type=file]').setInputFiles({ name: nome, mimeType, buffer: corpo })
+
+test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }) => {
+  let pdfs = 0
+  page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
+  await page.goto('?parte=extratos')
+  await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
+  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
+  const seletor = page.locator('input[type=file]')
+  await expect(seletor).toHaveAttribute('accept', 'application/pdf')
+  const botao = page.getByRole('button', { name: 'Escolher PDF' })
+  expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  const pdf = pdfFalso(EXTRATO_A)
+  const [pedido] = await Promise.all([
+    page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')),
+    escolherPdf(page, 'extrato-falso-1.pdf', pdf),
+  ])
+  expect(new URL(pedido.url()).searchParams.get('nome')).toBe('extrato-falso-1.pdf')
+  expect(await pedido.headerValue('content-type')).toBe('application/pdf')
+
+  await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
+  const linha = extratos(page).getByRole('listitem')
+  await expect(linha).toHaveCount(1)
+  await expect(linha.first()).toContainText('31/05/2026 a 05/06/2026')
+  await expect(linha.first()).toContainText('extrato-falso-1.pdf')
+  // O corpo que o servidor guardou é o PDF inteiro, byte a byte (o tamanho vem da lista dele).
+  const guardados = (await (await page.request.get('api/financas/extratos')).json()).arquivos
+  expect(guardados.map((g: { arquivo: string; tamanho: number }) => [g.arquivo, g.tamanho])).toEqual([['extrato-falso-1.pdf', pdf.length]])
+  // O job extrato do finance_demo roda de verdade e termina com o veredito refeito.
+  await expect(page.getByText(/Veredito refeito/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.
+  await page.reload()
+  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await escolherPdf(page, 'extrato-falso-copia.pdf', pdf)
+  await expect(page.getByRole('alert')).toContainText('Extrato recusado: este arquivo já está guardado')
+  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  expect(pdfs).toBe(2)
+  recusasDoServidor()
+})
+
+test('nos Extratos, um arquivo que não é um extrato é recusado com o texto do servidor, e o botão volta', async ({ page }) => {
+  await page.goto('?parte=extratos')
+  await escolherPdf(page, 'lixo.pdf', Buffer.from('isto não é um PDF'))
+  await expect(page.getByRole('alert')).toContainText('Extrato recusado: o arquivo não é um PDF')
+  await expect(page.getByRole('button', { name: 'Escolher PDF' })).toBeEnabled()
+  await escolherPdf(page, 'vazio.pdf', Buffer.from('%PDF-1.4\n%%EOF\n'))
+  await expect(page.getByRole('alert')).toContainText('Extrato recusado: o arquivo não é um PDF legível')
+  recusasDoServidor()
+})
+
+test('nos Extratos, o envio em curso não deixa enviar duas vezes, e com o workspace ocupado a tela oferece pedir o job', async ({ page }) => {
+  const enviados: { nome: string | null; tipo: string | null }[] = []
+  const pedidosDoJob: string[] = []
+  let soltar!: () => void
+  const segurar = new Promise<void>(r => { soltar = r })
+  await page.route('**/api/financas/extratos?**', async rota => {
+    const r = rota.request()
+    if (r.method() !== 'POST') return rota.fallback()
+    enviados.push({ nome: new URL(r.url()).searchParams.get('nome'), tipo: await r.headerValue('content-type') })
+    await segurar
+    return rota.fulfill({ status: 201, json: {
+      arquivo: 'ocupado.pdf', tamanho: 3000, enviado_em: '2026-06-05T13:00:00+00:00', periodo: { de: '2026-05-31', ate: '2026-06-05' },
+      execucao: null, aviso: 'o job finance_daily está rodando; tente de novo quando acabar',
+    } })
+  })
+  await page.route('**/api/financas/extratos/job', async rota => {
+    pedidosDoJob.push(rota.request().method())
+    return rota.fulfill({ status: 409, json: { detail: 'o job finance_daily está rodando; tente de novo quando acabar' } })
+  })
+  await page.goto('?parte=extratos')
+  await escolherPdf(page, 'ocupado.pdf', pdfFalso(EXTRATO_A))
+  await expect(page.getByText('Enviando o extrato…')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Enviando…' })).toBeDisabled()
+  soltar()
+  await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
+  expect(enviados).toEqual([{ nome: 'ocupado.pdf', tipo: 'application/pdf' }])
+  await expect(page.getByText('o job extrato não foi pedido: o job finance_daily está rodando')).toBeVisible()
+  await page.getByRole('button', { name: 'Pedir o job' }).click()
+  await expect(page.getByRole('alert')).toContainText('O job extrato não começou: o job finance_daily está rodando')
+  expect(pedidosDoJob).toEqual(['POST'])
+  recusasDoServidor()
+})
+
+test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferece Tentar de novo', async ({ page }) => {
+  let leituras = 0
+  await page.route('**/api/financas/extratos?**', async rota => {
+    if (rota.request().method() === 'POST') {
+      return rota.fulfill({ status: 502, json: { detail: 'o PDF foi guardado como x.pdf, mas o job extrato não foi pedido: motor fora do ar' } })
+    }
+    return rota.fallback()
+  })
+  await page.route('**/api/financas/extratos', async rota => {
+    leituras++
+    if (leituras === 1) return rota.fulfill({ status: 500, json: { detail: 'banco fora do ar' } })
+    return rota.fallback()
+  })
+  await page.goto('?parte=extratos')
+  await expect(page.getByText('Não foi possível carregar os extratos: banco fora do ar')).toBeVisible()
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByText('Não foi possível carregar os extratos')).toHaveCount(0)
+  await expect(extratos(page).getByText('Carregando…')).toHaveCount(0)
+  await escolherPdf(page, 'x.pdf', pdfFalso(EXTRATO_A))
+  await expect(page.getByRole('alert')).toContainText('O PDF foi guardado como x.pdf, mas o job extrato não foi pedido: motor fora do ar')
+  recusasDoServidor()
+})
+
+test('as cinco partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('?parte=conferencia')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Categorias', 'Conferência'])
+  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Categorias', 'Conferência', 'Extratos'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(await linha.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)   // não cabem: a linha anda
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
@@ -1063,7 +1208,7 @@ test('as quatro partes ficam numa linha que anda para o lado num iPhone de 320 p
     expect(caixa.width).toBeGreaterThanOrEqual(44)
     expect(caixa.height).toBeGreaterThanOrEqual(44)
   }
-  const aberta = (await botoes.last().boundingBox())!   // a parte aberta já foi trazida à vista
+  const aberta = (await botoes.nth(3).boundingBox())!   // a parte aberta já foi trazida à vista
   expect(aberta.x).toBeGreaterThanOrEqual(0)
   expect(aberta.x + aberta.width).toBeLessThanOrEqual(320)
   await linha.getByRole('button', { name: 'Transações' }).click()

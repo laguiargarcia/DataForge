@@ -86,6 +86,15 @@ export class Aplicador {
     return this.travado(() => this.seguir(runId, 0))
   }
 
+  /** Segue uma execução que a tela já tem (o envio de um extrato a pede junto com o PDF) e guarda o id,
+   * como `iniciar`; `null`, sem seguir, quando uma já está em curso. */
+  seguirPedida(runId: string): Promise<Fim> | null {
+    return this.travado(async () => {
+      this.guarda.guardar(runId)
+      return this.seguir(runId, ESPERA)
+    })
+  }
+
   /** A tela foi embora: quem estiver seguindo uma execução para no próximo passo, sem mais pedidos,
    * e termina em 'parada'. O id guardado fica; depois disso `retomar` e `iniciar` valem de novo. */
   parar(): void {
