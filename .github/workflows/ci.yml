@@ -298,7 +298,7 @@ jobs:
         shell: bash   # pipefail: the check's exit code survives the tee
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
-          python3 "$GITHUB_WORKSPACE/scripts/ci_telas_build.py" dist 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-build.txt"
+          python3 "$GITHUB_WORKSPACE/scripts/ci_telas_build.py" dist 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho-build.txt"
       - uses: actions/upload-artifact@v7
         if: always()
         # Read by the report job, which comments on the PR.
@@ -926,7 +926,9 @@ jobs:
       - name: Build the ninho screens
         # dist/ is not versioned: the wheel takes it from the tree, as deploy.sh builds it (df-n8ac.56.2).
         working-directory: ninho/telas
+        shell: bash   # -e: a failing npm ci stops the step
         run: |
+          set -e
           npm ci --ignore-scripts
           npm run build
       - name: Install like prod, which has no C compiler
@@ -952,7 +954,10 @@ jobs:
           # folder, so `ninho` is the install and not the checkout.
           Push-Location $work
           & "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; assert (TELAS / 'index.html').is_file() and any((TELAS / 'assets').iterdir()), TELAS"
+          $telas = (& "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; print(TELAS)").Trim()
           Pop-Location
+          # The wheel carries the page's files and both icons, not just some file (df-n8ac.56.2).
+          & "$work/venv/Scripts/python.exe" "$env:GITHUB_WORKSPACE/scripts/ci_telas_build.py" $telas
           # update-prod leaves the ninho server's scripts in the home and registers no task (df-8x0m.23.66).
           foreach ($name in "start-ninho.ps1", "register-ninho-task.ps1") {
             if (-not (Test-Path -LiteralPath "$work/ninho-servidor/$name")) { throw "$name was not installed" }
