@@ -28,7 +28,7 @@ model {
     }
     pessoasCliHoje = componente 'CLI de pessoas' {
       link ../docs/architecture-v2/people-and-visibility.md 'doc'
-      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor'
+      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono'
       technology 'Python, argparse'
       metadata {
         codigo ['ninho/__main__.py']
@@ -87,6 +87,11 @@ model {
   casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)' {
     metadata {
       codigo ['ninho/desejos/rotas.py']
+    }
+  }
+  casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)' {
+    metadata {
+      codigo ['ninho/__main__.py']
     }
   }
   casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.servidorHoje 'Usa as regras de pessoas e a abertura do ninho.db (pessoas, banco)' {

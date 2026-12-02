@@ -130,12 +130,12 @@ or every bead on the whole system would be asked.
 
 What counts: any `Servido pela prod:` (any case, any spacing) followed by text, up to the next mark
 of the note or of this rule. Write the command used and the status, e.g. `Servido pela prod:
-Invoke-WebRequest .../tables/<table> 200`, or the screen opened in the app; the hook only sees that
+Invoke-WebRequest .../tables/<table> 200`, or the ninho routes asked with a session; the hook only sees that
 there is text, so the honesty of the text is yours. A mark right after `não` (`Não servido pela
 prod: falta o deploy`) is not one. The refusal gives how to check: the `Invoke-WebRequest` command
-of CLAUDE.md on the DataForge port 8000 and the app shortcut, and for the ninho (port 8100, behind
-the login) the same check with a real session: the screen opened on the phone or the PC, or the route called with a session cookie
-(`docs/commands.md`).
+of CLAUDE.md on the DataForge port 8000, and for the ninho (port 8100, behind the login) the same
+check with a real session: `scripts/prod/ninho-com-login.sh <route>...`, or the screen opened on the
+phone or the PC (`docs/commands.md`).
 
 A bead that changed only docs on a covered box still writes the mark, saying why nothing was
 served: `Servido pela prod: não se aplica, só docs` (Lucas, 2026-11-30; df-fdy5). The rule keeps no

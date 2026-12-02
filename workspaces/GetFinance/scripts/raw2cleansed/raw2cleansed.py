@@ -192,10 +192,16 @@ if not txn_files:
 txn_raw = read_raw(txn_files)
 validate(txn_raw, "raw.transactions", RAW_TRANSACTIONS_RULES)
 
+# The transactions of an account Pluggy re-created under a new id are transactions of the current
+# id (df-plnmm): one account for the window of the latest fetch, the removals below and every fact.
+# original_account keeps the id each row was fetched under, for reconnect_twins.
+acc_files = sorted(_glob.glob(acc_glob))
+acc_raw = read_raw(acc_files)
+txn_raw = to_current_account(txn_raw.with_columns(original_account=pl.col("accountId")), "accountId",
+                             current_account_ids(acc_raw))
+
 # Dedup raw transactions latest-per-id (latest ingested_at wins).
 txn_latest = latest_by_key([txn_raw], ["id"], "ingested_at")
-
-acc_files = sorted(_glob.glob(acc_glob))
 
 # Defensive: old raw partitions predate type/paymentData. diagonal_relaxed only surfaces a
 # column present in at least one file, so project them as typed NULL if entirely absent — keeps
@@ -234,9 +240,7 @@ txn_latest = txn_latest.with_columns(
 )
 
 # Latest account per id → id + type, joined as account_type.
-acc_latest = latest_by_key(
-    [pl.read_parquet(f) for f in acc_files], ["id"], "ingested_at"
-).select(pl.col("id").alias("accountId"), pl.col("type").alias("account_type"))
+acc_latest = latest_by_key([acc_raw], ["id"], "ingested_at").select(pl.col("id").alias("accountId"), pl.col("type").alias("account_type"))
 
 new_rows = (
     txn_latest.join(acc_latest, on="accountId", how="left")
@@ -276,6 +280,18 @@ new_rows = (
 previous = (read_delta_table("cleansed", "transactions") if delta_table_exists("cleansed", "transactions")
             else new_rows.clear())
 
+# df-plnmm: after a delete-and-recreate the new account brings its window again under new ids. The copy
+# under the old account's id leaves cleansed (raw keeps it), whatever its status: it is not gone, its
+# twin is here. It is judged on every run, from every row raw holds, and before the gone ids below, so
+# the twins neither count as gone nor make the fetch look incomplete.
+_amount_columns = [c for c in ("amountInAccountCurrency", "amount") if c in txn_raw.columns]
+twins = reconnect_twins(txn_raw.select(
+    "id", "accountId", "original_account",
+    pl.col("date").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("date"),
+    pl.coalesce(_amount_columns).cast(pl.Float64, strict=False).alias("amount"),
+    "description", "ingested_at"))
+new_rows = new_rows.filter(~pl.col("id").is_in(twins["id"].implode()))
+
 # df-75ol, rule of df-7twv: a transaction gone from the latest fetch leaves cleansed on a card, and on a
 # bank account only when it was PENDING (raw keeps it). The latest fetch is the raw partition with the
 # greatest ingestion_date. Every id raw or cleansed knows is judged by its latest known state (raw wins
@@ -285,9 +301,11 @@ latest_fetch = txn_raw.filter(pl.col("ingestion_date") == pl.col("ingestion_date
 known = pl.concat([new_rows.select(_STATE).with_columns(pl.col("date").cast(pl.Utf8)),
                    previous.select(_STATE).with_columns(pl.col("date").cast(pl.Utf8))]
                   ).unique("id", keep="first", maintain_order=True)
+known = known.filter(~pl.col("id").is_in(twins["id"].implode()))
 per_account, removed = gone_from_latest_fetch(known, latest_fetch, previous["id"])
 validate(per_account, "cleansed.transactions vs latest fetch", FETCH_REMOVALS_RULES, key="accountId")
 new_rows = new_rows.filter(~pl.col("id").is_in(removed["id"].implode()))
+removed = pl.concat([removed, twins])
 
 # df-mk25: Pluggy returns a card entry under two ids, and the bill is the card's judge. The rule runs on the
 # card as the latest fetch shows it, after the gone ids left: so when the first id of a pair stops coming
@@ -332,8 +350,8 @@ upsert_delta_table("cleansed", "transactions", new_rows, ["id"])
 # with txn_latest, so a row lost on the way to the MERGE is caught too), every id cleansed had before
 # this run is still there (the table accumulates), both but for the removed ids, and those are gone.
 # The three use the same `removed` that decided the removal: they catch a row lost or deleted outside
-# it, not a wrong decision of gone_from_latest_fetch or copias_pela_fatura (only their guards and tests
-# stand against that).
+# it, not a wrong decision of reconnect_twins, gone_from_latest_fetch or copias_pela_fatura (only their
+# guards and tests stand against that; reconnect_twins has no guard, only its tests and the printed count).
 written = read_delta_table("cleansed", "transactions")
 validate(layer_totals(txn_latest.filter(kept), written, ["id"]), "cleansed.transactions vs raw",
          IDS_KEPT_RULES)
@@ -345,6 +363,8 @@ validate(layer_totals(removed, written, ["id"]), "cleansed.transactions vs remov
 for account_id, newly, ids_removed in per_account.select("accountId", "ids_newly_removed", "ids_removed").rows():
     if newly and ids_removed:
         print(f"transactions: account {account_id}: {newly} ids gone from the latest fetch removed")
+if twins.height:
+    print(f"transactions: {twins.height} ids of a re-created account have a twin under its new id: removed")
 # Every run says the copies again: raw keeps both ids, so the rule removes each copy on every run.
 for copy_id, kept_id in copies.select("id", "mantido").rows():
     print(f"transactions: card entry copied under two ids, the bill settles it: kept {kept_id}, removed {copy_id}")

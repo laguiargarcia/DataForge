@@ -1,16 +1,24 @@
-"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|admin|sair|listar>``.
+"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|admin|sair|listar>``
+and ``python -m ninho financas contas-sem-dono <nome>``.
 
 The only way to create a person or change a password (docs/architecture-v2/people-and-visibility.md):
 the password is asked at the prompt, twice, never taken as an argument nor read from a pipe (the
 command refuses when its input is not a terminal). The app database is
 ``--banco`` or ``NINHO_BANCO``.
+
+``financas contas-sem-dono <nome>`` is the one-time step of the owners of the accounts
+(people-and-visibility.md, "Finances per person"): every published account nobody owns becomes
+<nome>'s. It says how many, never which: an account's id carries real digits. The workspace is
+``--workspace`` or ``NINHO_WORKSPACE``.
 """
 import argparse
 import getpass
+import os
 import sqlite3
 import sys
 from pathlib import Path
 
+from ninho.financas import donos, edicoes, leitura
 from ninho.servidor import banco, pessoas
 
 
@@ -34,6 +42,15 @@ def _arquivo(opcao: str | None) -> Path:
     if not Path(opcao).parent.is_dir():
         raise Erro("a pasta de --banco não existe")
     return Path(opcao)
+
+
+def _workspace(opcao: str | None) -> Path:
+    pasta = opcao or os.environ.get("NINHO_WORKSPACE")  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
+    if not pasta:
+        raise Erro("sem workspace: use --workspace ou defina NINHO_WORKSPACE")
+    if not (Path(pasta) / "workspace.yaml").is_file():
+        raise Erro("a pasta do workspace não é um workspace (falta workspace.yaml); nada mudou")
+    return Path(pasta).resolve()
 
 
 def _terminal() -> bool:
@@ -74,10 +91,34 @@ def _parser() -> argparse.ArgumentParser:
     admin.add_argument("--tirar", action="store_true", help="tira a marca")
     acoes.add_parser("sair", parents=[comum], help="encerra as sessões da pessoa em todos os aparelhos").add_argument("nome")
     acoes.add_parser("listar", parents=[comum], help="mostra as pessoas, sem senha")
+    financas = grupos.add_parser("financas", help="as finanças da casa").add_subparsers(dest="acao", required=True)
+    sem_dono = financas.add_parser("contas-sem-dono", parents=[comum],
+                                   help="toda conta publicada que ainda não tem dono passa a ser da pessoa")
+    sem_dono.add_argument("nome")
+    sem_dono.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE)")
     return raiz
 
 
+def _contas_sem_dono(args: argparse.Namespace) -> None:
+    workspace = _workspace(args.workspace)
+    with banco.aberto(_arquivo(args.banco)) as conn:
+        achada = pessoas.achar(conn, args.nome)
+        if achada is None:
+            raise pessoas.Ausente(args.nome.strip())
+        financistas = [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
+    try:
+        marcadas = donos.marcar_sem_dono(workspace, financistas, achada[0]["id"])
+    except leitura.TabelaAusente as erro:
+        raise Erro(f"o pipeline ainda não publicou {leitura.CONTAS} neste workspace; nada mudou") from erro
+    except edicoes.Recusa as erro:
+        raise Erro(f"{erro}; nada mudou") from erro
+    print(f"contas que ganharam dono: {marcadas} (de {achada[0]['nome']})" + ("; falta aplicar" if marcadas else ""))
+
+
 def _executar(args: argparse.Namespace) -> None:
+    if args.grupo == "financas":
+        _contas_sem_dono(args)
+        return
     with banco.aberto(_arquivo(args.banco)) as conn:
         if args.acao == "listar":
             todas = pessoas.listar(conn)

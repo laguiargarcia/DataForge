@@ -42,6 +42,10 @@ COLUNAS_SUSPEITOS = (
     "ultima_coleta", "n_coletas", "intervalo_de", "intervalo_ate", "intervalo_estado",
 )
 
+# The accounts the admin's control panel lists: the published column and the name the route gives it.
+CONTAS = "dim_account"
+COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution": "instituicao", "type": "tipo"}
+
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 
 
@@ -154,6 +158,13 @@ def contas(workspace: Path) -> pl.DataFrame | None:
         return _ler(workspace / "data" / "cleansed" / "accounts", lambda t: t)
     except TabelaAusente:
         return None
+
+
+def contas_publicadas(workspace: Path) -> list[dict]:
+    """Every account of the published ``dim_account`` (``account_uuid``, ``nome``, ``instituicao``,
+    ``tipo``), by institution and name. Not filtered by person: it is what the admin marks owners on."""
+    return _ler(workspace / "data" / "curated" / CONTAS, lambda t: (
+        t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
 
 
 def conferencia_saldo(workspace: Path) -> list[dict] | None:

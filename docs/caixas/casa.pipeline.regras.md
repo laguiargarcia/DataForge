@@ -33,6 +33,9 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
   `versao` is one row per person; a database from before is migrated on the write open
   ([edits.md](../architecture-v2/edits.md), "Edits per person"; `scripts/report/edicao.py::abrir`, `::_migrar`).
   The ETL reads the one person who has rows and refuses with two (`::dono_unico`).
+- The owner of each account is the table `contas_donos` (`scripts/report/edicao.py::marcar_dono`, `::marcar_sem_dono`,
+  `::ler_donos`): a mark adds 1 to the version of who gets and who loses the account, and it does not count as
+  having rows for `::dono_unico` ([edits.md](../architecture-v2/edits.md), "The owner of each account").
 - The ETL only reads, through `scripts/report/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
   [edits.md](../architecture-v2/edits.md)). With no file yet it reads an empty database, which has no
   categories, so `classify` then fails (`::ler_tabelas`; [report](casa.pipeline.report.md)).

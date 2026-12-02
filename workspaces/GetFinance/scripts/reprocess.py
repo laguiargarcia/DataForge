@@ -4,6 +4,10 @@ Drops the target Delta table and re-runs the existing upstream->target transform
 durable upstream history, so a newly-added column or edited derivation rule applies across the
 full history, not just rows ingested after the change.
 
+The dropped table is only set aside until its transform ends: a transform that fails gets the old
+table back, the remaining entities still run, and the script exits non-zero naming the entities
+that failed (df-zwwcn).
+
 Lossless as far as raw is: raw is the parquet system-of-record, this job never writes it, and the
 raw2cleansed* transforms glob every partition (incl. aged-out ids Pluggy no longer returns). One
 partition per UTC day accumulates, but a second fetch in the same UTC day replaces that day's
@@ -32,6 +36,9 @@ ROUTING = {
     "investments": ("raw2cleansed/raw2cleansed_investments.py", "investments"),
 }
 
+# The old table's directory name while its transform runs: <table> + this, beside the table.
+SET_ASIDE_SUFFIX = ".reprocess-old"
+
 parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
 parser.add_argument("--source", required=True, help="upstream connection to re-derive from (e.g. raw)")
 parser.add_argument("--target", required=True, help="downstream connection to rebuild (e.g. cleansed)")
@@ -59,23 +66,41 @@ else:
     )
 
 scripts_root = Path(__file__).parent
+failed = []
 for entity in entities:
     transform_rel, table = ROUTING[entity]
     transform_path = scripts_root / transform_rel
+    target_dir = delta_table_path(args.target, table)
+    # Where the old table waits while its transform runs. One left by an interrupted run is the
+    # last good table: it is kept, and what that run wrote in its place is discarded.
+    set_aside = target_dir.with_name(f"{table}{SET_ASIDE_SUFFIX}")
 
-    if delta_table_exists(args.target, table):
+    if set_aside.exists() and not args.dry_run:
+        print(f"{entity}: found {set_aside} from an interrupted run; it is the table to restore")
+        shutil.rmtree(target_dir, ignore_errors=True)
+    elif delta_table_exists(args.target, table):
         n_before = read_delta_table(args.target, table).height
-        target_dir = delta_table_path(args.target, table)
         print(f"{entity}: dropping {args.target}.{table} ({n_before} rows) at {target_dir}")
         if not args.dry_run:
-            shutil.rmtree(target_dir)
+            target_dir.rename(set_aside)
     else:
         print(f"{entity}: {args.target}.{table} absent — nothing to drop")
 
     print(f"{entity}: re-deriving via {transform_rel} ({args.source} -> {args.target})")
     if args.dry_run:
         continue
-    run_transform_subprocess(transform_path, args.source, args.target)
+    try:
+        run_transform_subprocess(transform_path, args.source, args.target)
+    except subprocess.CalledProcessError as error:
+        failed.append(entity)
+        shutil.rmtree(target_dir, ignore_errors=True)
+        if set_aside.exists():
+            set_aside.rename(target_dir)
+            print(f"{entity}: FAILED ({error}); the previous {args.target}.{table} is back in place")
+        else:
+            print(f"{entity}: FAILED ({error}); there was no previous {args.target}.{table}")
+        continue
+    shutil.rmtree(set_aside, ignore_errors=True)
     if delta_table_exists(args.target, table):
         n_after = read_delta_table(args.target, table).height
         print(f"{entity}: {n_after} rows written to {args.target}.{table}")
@@ -83,3 +108,7 @@ for entity in entities:
         # A transform can legitimately decline to write (e.g. raw2cleansed exits early when no
         # raw partition exists, to avoid wiping accumulated history). Report rather than crash.
         print(f"{entity}: {args.target}.{table} not written (transform produced no table)")
+
+if failed:
+    raise SystemExit(f"reprocess: the transform failed for {', '.join(failed)}; "
+                     f"each kept the table it had before (see FAILED above).")
