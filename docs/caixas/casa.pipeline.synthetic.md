@@ -21,8 +21,8 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 - Deterministic: fixed seed and anchor day, never `datetime.now()` (`generate_synthetic_data.py::SEED`, `::ANCHOR`); the partition is
   the anchor day (`::ingestion_date`).
 - It does not change the transforms: a field they need is added here (its header).
-- Holding ids must match `config/investments.synthetic.yaml` so they reach `dim_investment`
-  (`generate_synthetic_data.py::INVESTMENT_IDS`).
+- Holding ids must match `config/investments.synthetic.yaml` so they reach `dim_investment` under
+  its names (`generate_synthetic_data.py::INVESTMENT_IDS`); an id outside it gets a derived identity.
 
 ## Rules and invariants
 

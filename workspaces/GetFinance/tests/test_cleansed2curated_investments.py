@@ -270,6 +270,21 @@ def test_unnamed_holding_keeps_its_identity_when_its_twin_stops_arriving(tmp_pat
         "inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
 
 
+def test_yaml_giving_one_identity_to_two_holdings_of_a_fetch_fails_loud(tmp_path):
+    # The dim keeps one row of each holding_uuid: one of the two would leave the position silently.
+    # run_script swallows the SystemExit, so the test asserts that the table was never written.
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-a", "itemId": "item-ficticio", "type": "EQUITY", "name": "A"},
+        {"id": "inv-b", "itemId": "item-ficticio", "type": "EQUITY", "name": "B"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "ficticio-x", "alias": None},
+        "inv-b": {"holding_uuid": "ficticio-x", "alias": None},
+    }))
+    assert not (tmp_path / "curated" / "dim_investment" / "_delta_log").exists()
+
+
 def test_unnamed_holding_of_an_item_without_accounts_enters_as_unknown(tmp_path):
     # It neither leaves the position nor stops the daily job (a NAMED one still fails loud, below).
     _seed_cleansed_investments(tmp_path, [

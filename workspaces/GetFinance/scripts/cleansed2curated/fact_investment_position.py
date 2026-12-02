@@ -68,7 +68,7 @@ df = pl.DataFrame(
 )
 
 validate(df, "curated.fact_investment_position", FACT_INVESTMENT_POSITION_RULES, "snapshot_date")
-# Reconciliation (df-ahua.4.11): every mapped holding of cleansed is one row of this run.
+# Reconciliation (df-ahua.4.11): every holding of cleansed that is in the dim is one row of this run.
 validate(layer_totals(joined.select("holding_uuid"), df, ["holding_uuid"]),
          "curated.fact_investment_position vs cleansed", ROWS_CARRIED_RULES, "holding_uuid")
 upsert_delta_table(args.target, "fact_investment_position", df, ["holding_uuid", "snapshot_date"])

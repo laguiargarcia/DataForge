@@ -81,6 +81,21 @@ if len(missing_df) > 0:
         f"institution via the account layers — {missing}. Ensure the holding's Pluggy item has a "
         f"bank/credit account in dim_account (so its institution is derivable) and re-run."
     )
+# Fail loud too when investments.yaml gives one holding_uuid to two holdings of one fetch: the dim
+# keeps one row of each holding_uuid, so one of the two would leave the position without a word.
+shared_df = (
+    located.filter(~pl.col("derived"))
+    .group_by("holding_uuid", pl.col("ingested_at").str.slice(0, 10).alias("day"))
+    .agg(pl.col("id").sort())
+    .filter(pl.col("id").list.len() > 1)
+    .sort("holding_uuid")
+)
+if len(shared_df) > 0:
+    shared = list(zip(shared_df["holding_uuid"].to_list(), shared_df["id"].to_list(), strict=True))
+    raise SystemExit(
+        f"dim_investment: investments.yaml gives one holding_uuid to more than one holding of the "
+        f"same fetch — {shared}. Give each holding its own holding_uuid and re-run."
+    )
 # A holding nobody named, of an item with no bank/credit account, still enters: under the
 # institution "unknown" (as an account of an unlisted bank enters as unknown-<code>), so one such
 # holding neither leaves the position nor stops the daily job.
@@ -139,7 +154,8 @@ write_delta_overwrite(args.target, "dim_investment", dim)
 
 # The holdings of dim_investment that investments.yaml does not name, with the identity each one
 # got: they are in the position like any other, under Pluggy's raw name. To give one an alias,
-# add it to investments.yaml with this same holding_uuid (another one would start a new history).
+# add it to investments.yaml with this same holding_uuid: under another one, the month of the
+# change has the holding's snapshots under both and the position counts it twice.
 # Written back to the cleansed layer.
 unmapped = (
     identified.filter(pl.col("derived") & pl.col("id").is_in(dim["pluggy_holding_id"].to_list()))

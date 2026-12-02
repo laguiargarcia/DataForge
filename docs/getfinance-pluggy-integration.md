@@ -323,7 +323,9 @@ changelog) reaches GetFinance through that layer, not through a connector of our
    a new holding enters the position without an entry, under a derived `holding_uuid`
    (institution, kind, maturity day) and Pluggy's raw name (df-bl6n). An entry under `holdings:`,
    `"<pluggy_holding_id>": {holding_uuid, alias}`, gives it an alias; use the `holding_uuid` it
-   already has (`cleansed.investments_unmapped` shows it), or the holding starts a new history.
+   already has (`cleansed.investments_unmapped` shows it): under another one, the position counts
+   the holding twice in the month of the change. Two holdings of one fetch under one `holding_uuid`
+   fail `dim_investments`.
    After a reconnect the new id continues the holding by itself (§4), alias included.
 
 Neither accounts (§4) nor holdings are quarantined. `cleansed.investments_unmapped` lists the

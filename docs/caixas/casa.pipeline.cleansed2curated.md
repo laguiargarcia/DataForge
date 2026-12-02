@@ -35,7 +35,9 @@ where to look up the script that writes a table; what each curated table holds:
   and is never dropped (the code comment says a past position has no source, but the raw
   daily `investments` partitions hold it, `landing/landing2raw.py::all_investments`). No code rebuilds
   it from them (df-0xtw): `reprocess.py` does not, the backup leaves it out (df-nuyz), and losing it
-  loses that history.
+  loses that history. `dim_investment` is overwritten like the rest, but the identity of a holding
+  that `config/investments.yaml` does not name is read back from the last run's table
+  (`cleansed2curated_investments.py::previous`, df-bl6n): without it the identity is derived again.
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every task downstream of it in the data chain is skipped, so their curated tables keep yesterday's;
   `calendar` and the check tasks whose edges accept `skipped` (`extrato`, `conferencia_fatura`) still
