@@ -139,3 +139,65 @@ def test_the_summary_is_silent_without_a_leak_failure(stats):
     reporter = _Reporter(**stats)
     pytest_terminal_summary(reporter)
     assert reporter.written == []
+
+
+_SQLITE = """import sqlite3
+
+from sqlalchemy import create_engine, text
+
+FULL, OFF = 2, 0
+
+
+def synchronous(conn):
+    return conn.execute("PRAGMA synchronous").fetchone()[0]
+
+
+def test_a_connection_does_not_wait_for_the_disk(tmp_path):
+    conn = sqlite3.connect(tmp_path / "a.db")
+    assert synchronous(conn) == OFF
+    conn.close()
+
+
+def test_an_engine_connection_does_not_wait_either(tmp_path):
+    engine = create_engine(f"sqlite:///{(tmp_path / 'b.db').as_posix()}")
+    with engine.connect() as conn:
+        assert conn.execute(text("PRAGMA synchronous")).scalar() == OFF
+    engine.dispose()
+
+
+def test_a_connection_born_in_a_transaction_is_left_as_it_is(tmp_path):
+    conn = sqlite3.connect(tmp_path / "c.db", autocommit=False)
+    assert conn.in_transaction
+    conn.rollback()
+    conn.close()
+
+
+def test_a_file_that_is_no_database_fails_at_the_first_statement_not_at_connect(tmp_path):
+    (tmp_path / "d.db").write_bytes(b"not a database, and longer than a header " * 4)
+    conn = sqlite3.connect(tmp_path / "d.db")
+    try:
+        conn.execute("SELECT 1 FROM sqlite_master")
+    except sqlite3.DatabaseError:
+        pass
+    else:
+        raise AssertionError("read a file that is no database")
+    finally:
+        conn.close()
+"""
+
+
+def test_the_plugin_opens_sqlite_without_the_wait_for_the_disk(tmp_path):
+    """df-n8ac.75: with the fixture gone, or reaching only one of the two names, a case here fails."""
+    proc = _run_suite(tmp_path, _SQLITE)
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "4 passed" in proc.stdout
+
+
+def test_without_the_plugin_a_connection_waits_for_the_disk(tmp_path):
+    """The other half: the cases above see the plugin's doing, not SQLite's default."""
+    (tmp_path / "test_it.py").write_text(_SQLITE, encoding="utf-8")
+    proc = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:randomly", "test_it.py",
+         "-k", "does_not_wait"],
+        cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert "2 failed" in proc.stdout, proc.stdout + proc.stderr
