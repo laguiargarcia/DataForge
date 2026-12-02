@@ -50,7 +50,5 @@ Windows prod; the memory `delta-leitura-thread-que-termina-windows` says how to 
 | Arrow | Contract |
 | --- | --- |
 | API (generic tables route) → Leituras Delta | none; import (`dataforge/api/routers/tables.py::read_table`) |
-| App backend of Finanças → Leituras Delta | none; import (`workspaces/GetFinance/apps/financas/backend/main.py::_tabela`) |
 
-In the target both users leave (the generic route and the app backend), and the box leaves with
-them; ninho reads the lake under [published-tables.md](../architecture-v2/published-tables.md).
+In the target the generic route leaves, and the box leaves with it; ninho reads the lake under [published-tables.md](../architecture-v2/published-tables.md).

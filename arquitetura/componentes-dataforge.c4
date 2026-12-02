@@ -120,8 +120,8 @@ model {
   }
 
   // Pessoas e sistemas de fora que chamam um componente do DataForge.
-  donoHoje -> casaHoje.dataforgeHoje.guiHoje 'Usa a janela do app e administra pela janela admin'
-  donoHoje -> casaHoje.dataforgeHoje.cliHoje 'Abre o app pelo atalho (dataforge app) e administra pela CLI'
+  donoHoje -> casaHoje.dataforgeHoje.guiHoje 'Administra pela janela admin'
+  donoHoje -> casaHoje.dataforgeHoje.cliHoje 'Administra pela CLI'
   agendadorHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge scheduled-run'
   donoHoje -> casaHoje.dataforgeHoje.segundoPlanoHoje 'Abre a janela admin e encerra o DataForge pela bandeja' {
     metadata {
@@ -131,7 +131,6 @@ model {
 
   // De outros contêineres para um componente do DataForge.
   // O ninho pede o job pela CLI: a seta sai do componente Finanças dele (componentes-ninho.c4).
-  // As do app Finanças (front e backend) partem dos componentes dele, em componentes-app-financas.c4.
 
   // Do DataForge para fora.
   casaHoje.dataforgeHoje.cliHoje -> agendadorHoje 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
@@ -166,23 +165,6 @@ model {
   casaHoje.dataforgeHoje.apiHoje -[leitura]-> casaHoje.pipelineHoje.pastaScriptsHoje 'Lista os scripts do workspace para o editor de job e confere que o script de cada task existe' {
     metadata {
       codigo ['dataforge/api/routers/jobs.py']
-    }
-  }
-  casaHoje.dataforgeHoje.appsHoje -> casaHoje.financasHoje.rotasFinancasHoje 'Inicia e para o backend (processo uvicorn com token)' {
-    metadata {
-      chamada 'processo'
-      codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py']
-    }
-  }
-  casaHoje.dataforgeHoje.appsHoje -[leitura]-> casaHoje.frontFinancasHoje 'Lê app.yaml e acha o build (dist)' {
-    metadata {
-      codigo ['dataforge/apps.py']
-    }
-  }
-  casaHoje.dataforgeHoje.apiHoje -> casaHoje.financasHoje.rotasFinancasHoje 'Repassa /apps/<ws>/financas/api com o token' {
-    metadata {
-      chamada 'http'
-      codigo ['dataforge/api/routers/apps.py']
     }
   }
   casaHoje.dataforgeHoje.apiHoje -[leitura]-> casaHoje.lagoHoje 'Serve o curated pela rota genérica' {
@@ -486,19 +468,14 @@ views {
     title 'Hoje: componentes do DataForge'
     description 'Quase todo componente usa o Compat (caminhos, banco, porta), menos Definição do workspace e Leituras Delta; essas setas estão no modelo e ficam fora desta vista'
     include *
-    // Três componentes do front chamam a API (componentes-app-financas.c4): um rótulo só, senão '[...]'.
-    include casaHoje.frontFinancasHoje -> casaHoje.dataforgeHoje.apiHoje with {
-      title 'Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api'
-    }
     exclude * -> casaHoje.dataforgeHoje.compatHoje
     // Os arquivos do workspace que Definição, Compat e API leem (componentes-pipeline.c4); as leituras do
-    // ninho e do backend Finanças estão nas vistas deles.
+    // ninho estão nas vistas dele.
     // Com um filho do pipeline na vista, o LikeC4 1.61.1 não desenha a seta do bin à CLI no contêiner:
     // o bin entra por nome.
     // A pasta dos scripts, que a API lista, também.
     include casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaHoje.pipelineHoje.binHoje, casaHoje.pipelineHoje.pastaScriptsHoje
     exclude
-      casaHoje.ninhoHoje.* -> casaHoje.pipelineHoje.arquivosWorkspaceHoje,
-      casaHoje.financasHoje.* -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
+      casaHoje.ninhoHoje.* -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
   }
 }

@@ -25,8 +25,8 @@ alvo draws code that does not exist yet.
     (relative, '/' between parts, no '.', '..' or empty part) and is a tracked file or a folder
     with tracked files.
 (2) The owner of a file is the element of its system whose codigo path is the longest one that is
-    the file or a folder above it. Containers nest by path but not in the model (pipeline holds
-    apps/financas, which holds its backend): a file under a nested container is that container's.
+    the file or a folder above it. Containers nest by path but not in the model: a file under a nested
+    container is that container's.
 (3) A static import from a code file to a code file of a different owner needs an arrow in the
     model whose source is exactly the importing file's owner and whose target is exactly the
     imported file's owner, with any title or kind. An arrow between their parents or their

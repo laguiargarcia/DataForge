@@ -247,7 +247,7 @@ min_score = 0.9709
 # fast unit tests that reach the module, directly or through a sibling script (cartao_listas imports
 # report_lib; edicao, saude and report_lib import classificacao). Left out: test_report_scripts.py and
 # test_report_paridade.py (they read a copy of the real data and skip where there is none: CI, the sandbox);
-# test_backend_edicao.py (it loads the app's backend from apps/); and test_conferencia_saldo.py,
+# test_conferencia_saldo.py,
 # test_lancamentos_suspeitos.py and test_veredito_extrato.py, which exec the pipeline's functions.py and
 # task scripts (deltalake) at import: with them every forked mutant hung until mutmut's timeout (444 of
 # 561 timed out, the 900 s budget ran out), and they killed no mutant the others do not.

@@ -5,7 +5,7 @@ import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio,
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
 // corrente, vê os que já enviou e o andamento do job `extrato`, que refaz o veredito da Conferência. O
-// envio e o job seguem o desenho do app do PC (TelaExtratos); o andamento é o do Aplicar
+// andamento do job é o do Aplicar
 // (`aplicar.ts::Aplicador`): o id da execução fica guardado, e a página recarregada volta a segui-la.
 // Para a Conferência: um job que termina chama `aoTerminar`, e ela relê.
 

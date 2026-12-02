@@ -14,8 +14,6 @@
 //   re-corte da API do DataForge, para o que sai ser um componente inteiro: rotaTabelasAlvo leva
 //   dataforge/api/routers/tables.py e appsAlvo leva dataforge/api/routers/apps.py, que no hoje são
 //   do apiHoje.
-// - Os dois contêineres que saem inteiros (backend e front do app Finanças) ficam só no alvo.c4, sem
-//   componentes: as setas de um componente deles para um componente que fica partem do contêiner.
 // - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
 //   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
 //   a task extrato e o backup leem. O ninho.db e o edicao.db são o banco do app: as duas cópias do
@@ -80,7 +78,7 @@ model {
     deltaPoolAlvo = componente 'Leituras Delta' {
       #sai #servidoPelaProd
       link ../docs/caixas/casa.dataforge.deltaPool.md 'doc'
-      description 'As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com os dois que a usam, a rota genérica de tabelas e o backend do app; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)'
+      description 'As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com a rota genérica de tabelas, que a usa; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)'
       technology 'Python, polars, deltalake'
       metadata {
         bead 'df-8x0m.23.63'
@@ -157,7 +155,7 @@ model {
     rotaTabelasAlvo = componente 'Rota genérica de tabelas' {
       #sai #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description '/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome, para as telas do app Finanças. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)'
+      description '/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)'
       technology 'Python, FastAPI, polars'
       metadata {
         bead 'df-8x0m.23.63'
@@ -344,7 +342,7 @@ model {
     regrasAlvo = componente 'Regras de edição e classificação' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.pipeline.regras.md 'doc'
-      description 'edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o backend Finanças e o ninho também carregam por sys.path. Muda: viram um pacote importável do módulo finanças, que o pipeline e o servidor importam, sem sys.path (df-8x0m.23.14)'
+      description 'edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o ninho também carrega por sys.path. Muda: viram um pacote importável do módulo finanças, que o pipeline e o servidor importam, sem sys.path (df-8x0m.23.14)'
       technology 'Python, SQLite'
       metadata {
         bead 'df-8x0m.23.14'
@@ -420,20 +418,6 @@ model {
     metadata {
       bead 'df-8x0m.23.62'
       codigo ['dataforge/app_backends.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.financasAlvo 'Inicia e para o backend (processo uvicorn com token); repassa /apps/<ws>/financas/api com o token' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/api/routers/apps.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.appsAlvo -[leitura]-> casaAlvo.frontFinancasAlvo 'Lê app.yaml e acha o build (dist)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['dataforge/apps.py']
     }
   }
   casaAlvo.dataforgeAlvo.cliAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
@@ -917,55 +901,6 @@ model {
 
   // Setas que saem de: Pessoas, sistemas de fora e contêineres que saem inteiros.
   agendadorAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'dataforge scheduled-run'
-  casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Importa o middleware do token (app_guard)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.deltaPoolAlvo 'Lê as tabelas Delta pelas threads do delta_pool' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.tasksAlvo 'Importa o pacote dataforge: o __init__ registra os tipos de task' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa edicao e classificacao' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/backend/main.py']
-    }
-  }
-  casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Baixa o build (dist) e chama o backend pelo proxy /apps/<ws>/financas/api' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/dist/index.html', 'workspaces/GetFinance/apps/financas/src/edicao.ts']
-    }
-  }
-  casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo.rotaTabelasAlvo 'Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-      codigo ['workspaces/GetFinance/apps/financas/src/api.ts']
-    }
-  }
   donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Administra pela CLI' {
     #muda
     metadata {

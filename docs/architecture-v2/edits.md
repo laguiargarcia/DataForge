@@ -99,7 +99,7 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   the pipeline classifies per person.
 - Tests: `workspaces/GetFinance/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
   old schema and its refusal, adoption), `test_classify_script.py` (refuses with two people, reads an
-  old schema), `test_backend_edicao.py` (the PC backend with one and two owners),
+  old schema; the validations of each write: categories, rules, corrections),
   `tests/ninho/test_conferencia.py` (the explanation of a difference per person: one cannot see or delete the other's, a write
   of one does not raise the other's version; the server's routes `PUT` and `DELETE /api/financas/explicacoes/<account>/<end>`, df-8x0m.23.19.6),
   `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person, one person cannot undo the other's correction).
@@ -128,7 +128,7 @@ is carried over, and the package's name.
   `fact_transaction` (the whole table, not filtered by person yet, df-8x0m.23.6.8.8) and the
   person's dictionary, rules and corrections; `efeito` is null while that table is not published.
   `PUT` and `DELETE /api/financas/explicacoes/<account>/<end of the interval>` mark and unmark a difference as
-  explained (the person's own; the refusals are the PC backend's, with the pipeline's states and instant reading
+  explained (the person's own; the refusals are the server's, with the pipeline's states and instant reading
   loaded by `regras.conferencia`); `GET /api/financas/conferencia` hands them out with the two published tables.
 - The rules have one copy, the workspace's `scripts/report/edicao.py`, which ninho loads from the
   workspace folder (`ninho/financas/regras.py`). It becomes an importable package when the workspace

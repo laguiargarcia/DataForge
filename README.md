@@ -5,7 +5,7 @@ pipeline whose demo job runs end-to-end on synthetic data, with no bank account 
 credentials — just clone, install, and run.
 
 ```
-synthetic data ──▶ raw ──▶ cleansed ──▶ curated (Delta tables) ──▶ report tables ──▶ Finanças app
+synthetic data ──▶ raw ──▶ cleansed ──▶ curated (Delta tables) ──▶ report tables
                    └────────── dataforge run GetFinance finance_demo ──────────┘
 ```
 
@@ -41,41 +41,6 @@ dataforge run GetFinance finance_demo
 This produces curated Delta tables under `workspaces/GetFinance/data/` using
 synthetic data — no bank, no Pluggy, no secrets. To start over, delete that `data/`.
 The workspace's own `README.md` says what the demo runs and how its tests work.
-
-### Open the Finanças app
-
-After the run, start the server:
-
-```bash
-dataforge serve
-```
-
-It prints the app URL, by default <http://127.0.0.1:8000/apps/GetFinance/financas/>.
-Open it in a browser. No Node is needed: the compiled app (`dist/`) ships in the repo.
-
-The app only reads and formats: the numbers come from the job's `classify` and `report` tasks
-(`curated.report_*` and `curated.fact_transaction_classified`). Category names and their groups
-(Essencial, Não Essencial, …) come from the editable tables in `data/edicao.db`, seeded on the
-first run from `config/edicao/*.csv`; re-run only those two tasks with
-`dataforge run GetFinance reclassificar`.
-
-If you change the app sources in `workspaces/GetFinance/apps/financas/src/`, run
-`npm install` and `npm run build` in that folder to regenerate `dist/`. Before committing, run
-`npm run build` and check whether `dist/` changed.
-
-### Workspace apps (own window)
-
-A workspace app can also open in its own window, without a browser, and can ship an optional Python
-backend. With the GetFinance workspace:
-
-```bash
-dataforge app GetFinance financas            # opens the window (starts the local server if needed)
-dataforge app GetFinance financas --atalho   # Windows: creates a Desktop shortcut instead
-dataforge stop                               # shuts the local server down
-```
-
-`dataforge gui` and `dataforge app` share one local server, which stops by itself about a minute after
-the last window closes. Details: `docs/commands.md`, `docs/workspace-layout.md`.
 
 ---
 

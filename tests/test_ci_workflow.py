@@ -646,7 +646,7 @@ def test_the_checks_cover_the_steps_that_matter():
     steps = {kind: {_label(n, s) for n, _, s, k in _blocking_steps(jobs) if k == kind} for kind in ("needs", "command", "action")}
     assert {"tests / Every part passed", "tests-windows / Every part passed", "mutation-ok / Check the mutation jobs"} <= steps["needs"]
     assert {"mutation-ok / Gate each target on its shards", "mutation / Mutate",
-            "app-financas / Committed dist is the build", "tests-shard / Engine tests",
+            "telas-ninho / Committed dist is the build", "tests-shard / Engine tests",
             "arquitetura / Validate the model", "arquitetura / modelo.json is the export of the .c4, and every view edge reads at its word",
             "arquitetura / Every mark of the target carries a bead, and every unmarked component arrow mirrors today",
             "arquitetura / The component model matches the code",
@@ -750,7 +750,7 @@ LOOPHOLES = [
     ("quality-not-for-a-bot", _job_if_checks, _set("quality", None, {"if": "github.actor != 'renovate[bot]'"})),
     # (5) a non-required job's step that gates by a plain exit.
     ("mutate-swallows-a-failure", _command_checks, _replace("mutation", "Mutate", "|| failed=1", "|| true")),
-    ("committed-dist-exits-0", _command_checks, _replace("app-financas", "Committed dist is the build", "exit 1", "exit 0")),
+    ("committed-dist-exits-0", _command_checks, _replace("telas-ninho", "Committed dist is the build", "exit 1", "exit 0")),
     ("stale-model-passes", _command_checks, _set("arquitetura", "modelo.json is the export of the .c4, and every view edge reads at its word", {"shell": None})),
     ("unmarked-change-passes", _command_checks, _set("arquitetura", "Every mark of the target carries a bead, and every unmarked component arrow mirrors today", {"shell": None})),
     ("components-pass-without-pipefail", _command_checks, _set("arquitetura", "The component model matches the code", {"shell": None})),

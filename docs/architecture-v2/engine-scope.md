@@ -12,7 +12,7 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). Decided by Lucas on 2026-12-01
 (df-8x0m.23.3). Five beads carry it out (the `## Decision` section lists them).
 
-Today DataForge is the orchestrator and also the host of the Finanças app: it finds the app in the
+Today DataForge is the orchestrator and also the host of workspace apps (the Finanças app, the only one, was deleted in df-8x0m.23.61; the hosting code is still here): it finds an app in the
 workspace, starts and stops its backend, serves its build, forwards its calls, serves any curated
 table by name and opens the app in a Qt window. In the target it runs jobs and shows what ran, and
 the product (ninho) serves itself.
@@ -36,8 +36,8 @@ What each part of `dataforge/` becomes:
 | Desktop shortcut of an app | `shortcut.py`, `dataforge app --atalho` | Deleted | The app it opens leaves; ninho opens in a browser or from the phone's home screen. |
 | App window | `gui/app_window.py`, the `dataforge app` command | Deleted | Same. |
 | Generic tables route | `api/routers/tables.py` | Deleted | Product data is read through the server's domain routes over the published tables (`published-tables.md`). |
-| Delta reads pool | `delta_pool.py` | Deleted | Its two users leave (the tables route and the app backend); ninho has its own (`ninho/financas/leitura.py`). |
-| Finanças app (backend and front) | `workspaces/GetFinance/apps/financas` | Deleted | Replaced by the finance screens of ninho (df-8x0m.23.19). |
+| Delta reads pool | `delta_pool.py` | Deleted | Its two users leave (the tables route; the app backend is already deleted, df-8x0m.23.61); ninho has its own (`ninho/financas/leitura.py`). |
+| Finanças app (backend and front) | `workspaces/GetFinance/apps/financas` | Deleted (df-8x0m.23.61, done) | Replaced by the finance screens of ninho (df-8x0m.23.19). |
 | Admin API | `api/` (workspaces, jobs, executions, triggers, stream, instance) | Stays, admin only | It is what the admin screen talks to. |
 | Admin screen | `gui/` (panels jobs, job editor, scheduler) | Stays, paused | See below. |
 | Placeholder panels | `gui/panels/dashboards.py`, `sql.py`, `settings.py` | Deleted | Three empty panels that say "coming in Phase 2"; a screen has to match what runs behind it. |
@@ -48,8 +48,7 @@ What each part of `dataforge/` becomes:
 Nothing moves into the product: each part that leaves already has its replacement in ninho, written
 for ninho, so the old code is deleted, not carried over.
 
-**When the API process exists.** The API has four clients today: the admin screen, the Finanças app
-(which leaves), `dataforge stop` and the notice a scheduled run sends so an open screen refreshes.
+**When the API process exists.** The API has three clients today: the admin screen, `dataforge stop` and the notice a scheduled run sends so an open screen refreshes.
 None is the product, so it exists only while an admin window is open or a job it started is still
 running: the window starts the background process when it does not find one, and the process exits
 by itself when no window and no job is left (as today, minus the app). The scheduled jobs and the

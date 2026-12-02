@@ -1,7 +1,6 @@
 import type { Efeito } from './api'
 
-// O texto do efeito de uma regra salva, como o app do PC o mostra (workspaces/GetFinance/apps/financas
-// /src/edicao.ts::textoEfeito): quantas transações casam, em quantas ela vale e o aviso de direção.
+// O texto do efeito de uma regra salva: quantas transações casam, em quantas ela vale e o aviso de direção.
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 

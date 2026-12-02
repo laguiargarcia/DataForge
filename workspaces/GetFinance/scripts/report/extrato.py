@@ -26,7 +26,7 @@ dia sai com divergente verdadeiro.
 A conferência por dia: o saldo do dia anterior que tem saldo, mais os lançamentos depois dele até o dia,
 menos o saldo do dia. Só mede: nada aqui mexe em lançamento do Pluggy (df-z4fh). Funções puras, sem I/O.
 
-O upload pelo app Finanças (df-7xk9.2) usa as mesmas: o período do PDF, o nome com que ele fica guardado em
+O upload pela tela de finanças do ninho (df-7xk9.2) usa as mesmas: o período do PDF, o nome com que ele fica guardado em
 ninho-dados/extratos (só pelo período, nunca pelo nome do banco nem pela conta), os dias em que ele discorda do saldo
 guardado e a lista dos arquivos guardados.
 """

@@ -6,7 +6,7 @@
 // - Cada script de camada é uma task de job (jobs/<job>/job.yaml, campo script) que o DataForge lança
 //   como processo Python; reprocess.py roda à mão, fora dos jobs, e bin/ é sobra sem uso (df-o0cc).
 //   jobs/, connections/, config/ e o workspace.yaml são YAML e CSV, não código: não são componentes, são
-//   um banco (arquivosWorkspaceHoje) que o DataForge, as camadas, o ninho e o backend Finanças leem. Os
+//   um banco (arquivosWorkspaceHoje) que o DataForge, as camadas e o ninho leem. Os
 //   triggers/ e o config/investments.yaml existem só na prod, fora do git: ficam na descrição.
 // - A ordem do DAG (depends_on) e a dependência de dado pelo lago não são setas entre componentes: uma
 //   camada não chama a outra, cada uma lê o que a anterior gravou. Elas aparecem como setas para o lago.
@@ -72,7 +72,7 @@ model {
     regrasHoje = componente 'Regras de edição e classificação' {
       #servidoPelaProd
       link ../docs/caixas/casa.pipeline.regras.md 'doc'
-      description 'edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o backend Finanças e o ninho também carregam por sys.path'
+      description 'edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o ninho também carrega por sys.path'
       technology 'Python, SQLite'
       metadata {
         codigo [
@@ -322,8 +322,7 @@ model {
     }
   }
 
-  // Quem de fora carrega as regras: o backend Finanças (componentes-app-financas.c4) e o ninho, cuja
-  // seta sai do componente Finanças dele (componentes-ninho.c4).
+  // Quem de fora carrega as regras: o ninho, cuja seta sai do componente Finanças dele (componentes-ninho.c4).
 
   // Para fora: Pluggy, lago, bancos.
   // Seta única do par pipeline -> Pluggy: o título dela é o rótulo das vistas de contexto e de contêineres (README, Regras do desenho, 5).

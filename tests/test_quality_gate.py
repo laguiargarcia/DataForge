@@ -119,12 +119,6 @@ def test_app_backend_reads_delta_only_through_the_pool(tmp_path, monkeypatch):
         assert rules_for(tmp_path, monkeypatch, elsewhere, source) == []
 
 
-def test_the_real_app_backends_pass_df003():
-    backends = [p.relative_to(gate.ROOT).as_posix() for p in gate.ROOT.glob("workspaces/*/apps/*/backend/**/*.py")]
-    assert backends, "no app backend found: the rule would check nothing"
-    assert [f for f in gate.project_rules(backends) if f.code == "DF003"] == []
-
-
 def tree(tmp_path, monkeypatch, files: dict[str, str]) -> list[str]:
     """Write these files under a fake ROOT and return their paths, as the gate lists them."""
     monkeypatch.setattr(gate, "ROOT", tmp_path)

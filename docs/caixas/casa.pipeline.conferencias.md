@@ -32,7 +32,7 @@ module's docstring states its rule in full; read it before changing one.
   answer `raw2cleansed` uses to drop card copies (the df-mk25 block of `scripts/raw2cleansed/raw2cleansed.py`, at `copies`).
 - Reads no file and no PDF: `extrato.ler` takes the page texts (`extrato.py::ler`); the PDF is opened
   by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py::lido`,
-  `workspaces/GetFinance/apps/financas/backend/main.py::_paginas`).
+  `ninho/financas/extratos.py::_ler_extrato`).
 - Classification rules are not here: `conferencia_saldo` and `lancamentos_suspeitos` import
   `eh_aplicacao_automatica` from [regras](casa.pipeline.regras.md).
 
@@ -46,7 +46,7 @@ module's docstring states its rule in full; read it before changing one.
 
 - No task of its own. Tests (pure, fake frames): `tests/test_conferencia_saldo.py`,
   `tests/test_conferencia_fatura.py`, `tests/test_lancamentos_suspeitos.py`, `tests/test_extrato.py`,
-  `tests/test_veredito_extrato.py`, and through the backend `tests/test_backend_extratos.py`.
+  `tests/test_veredito_extrato.py`; the upload side is `tests/ninho/test_extratos.py`.
 
 ## Known traps
 

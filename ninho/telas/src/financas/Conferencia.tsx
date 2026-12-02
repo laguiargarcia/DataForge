@@ -3,7 +3,7 @@ import { desfazerExplicacao, explicar, lerConferencia } from './api'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferencia'
 
-// A parte Conferência do módulo finanças (df-8x0m.23.19.7), com as regras do app do PC (conferencia.ts):
+// A parte Conferência do módulo finanças (df-8x0m.23.19.7), com as regras de conferencia.ts:
 // a diferença acumulada de cada conta, os intervalos entre coletas (os que não fecham primeiro), os
 // lançamentos suspeitos de cada um e a divergência que a pessoa sabe explicar. É trabalho de mesa, então
 // o desenho parte da tela grande: o resumo (ou o intervalo aberto) ao lado da lista de intervalos. No
