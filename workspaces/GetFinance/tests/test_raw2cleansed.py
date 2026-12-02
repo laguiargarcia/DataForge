@@ -4,6 +4,8 @@ import shutil
 
 import polars as pl
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from datetime import date
 from pathlib import Path
 
@@ -926,3 +928,180 @@ def test_a10_scoped_rule_accepts_institution_list(tmp_path, monkeypatch):
     assert nd(desc, "Banco Fictício") == "FULANO"
     assert nd(desc, "Nubank") == "FULANO"
     assert nd(desc, "Banco Modelo") == "PIX FULANO"  # not in list => skipped
+
+
+# --- df-plnmm: a Pluggy delete-and-recreate (the same account under a new id) ----------------------
+
+_RECONNECT_ACC_COLS = ["id", "itemId", "type", "subtype", "name", "number", "bankData", "balance",
+                       "currencyCode", "updatedAt", "ingested_at"]
+
+
+def _seed_reconnect(raw_root: Path) -> None:
+    """Fetch of 10/01 under the old account id, fetch of 11/01 under the new one (same bank and
+    number). The new item brings its window (from 05/01 on) again under new ids."""
+    def conta(id_, day):
+        return {"id": id_, "itemId": f"item-{id_}", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+                "name": "Conta", "number": "12345123-6", "balance": "100.0", "currencyCode": "BRL",
+                "bankData": "{'transferNumber': '901/0001/12345123-6'}", "updatedAt": f"{day}T19:00:00.000Z",
+                "ingested_at": f"{day}T00:00:00Z"}
+
+    def txn(id_, day, amount, description, status="POSTED"):
+        # The account is in the id's prefix: t-old-* came under bank-old, t-new-* under bank-new.
+        return {"id": id_, "date": day, "amount": amount, "description": description,
+                "accountId": "bank-old" if id_.startswith("t-old") else "bank-new", "status": status}
+
+    _seed_raw(raw_root, ingestion_date="2026-01-10", extra_cols=("status",),
+              accounts=[{"id": "bank-old", "type": "BANK"}], transactions=[
+        txn("t-old-antes", "2025-12-20", "-10.0", "Antes da janela nova"),
+        txn("t-old-cafe", "2026-01-05", "-50.0", "Coffee"),
+        txn("t-old-cafe-2", "2026-01-05", "-50.0", "Coffee"),
+        txn("t-old-uber", "2026-01-06", "-30.0", "Uber", status="PENDING"),
+        txn("t-old-so-no-velho", "2026-01-07", "-7.0", "O Pluggy nao trouxe de novo"),
+        txn("t-old-pendente", "2026-01-08", "-9.0", "Pendente que sumiu", status="PENDING"),
+    ])
+    _seed_raw(raw_root, ingestion_date="2026-01-11", extra_cols=("status",),
+              accounts=[{"id": "bank-new", "type": "BANK"}], transactions=[
+        txn("t-new-cafe", "2026-01-05", "-50.0", "Coffee"),
+        txn("t-new-uber", "2026-01-06", "-30.0", "Uber"),
+        txn("t-new-novo", "2026-01-10", "-5.0", "Novo"),
+    ])
+    # The accounts as Pluggy sends them (the default seed has no number or bank data).
+    _write_partition(raw_root, "accounts", [conta("bank-old", "2026-01-10")], _RECONNECT_ACC_COLS, "2026-01-10")
+    _write_partition(raw_root, "accounts", [conta("bank-new", "2026-01-11")], _RECONNECT_ACC_COLS, "2026-01-11")
+
+
+# What stays after the reconnect: one row of each purchase the new item brought again (the second
+# coffee of the day exists under the old id only: it is not a twin), the day before the new window,
+# and the POSTED row Pluggy did not bring again (df-7twv: a POSTED bank row that vanishes is real).
+# The PENDING one that vanished leaves, as on any day.
+_AFTER_RECONNECT = ["t-new-cafe", "t-new-novo", "t-new-uber", "t-old-antes", "t-old-cafe-2", "t-old-so-no-velho"]
+
+
+def test_reconnect_counts_no_transaction_twice(tmp_path):
+    _seed_reconnect(tmp_path / "raw")
+    _run(tmp_path)
+    rows = _read_cleansed(tmp_path)
+    assert [r["id"] for r in rows] == _AFTER_RECONNECT
+    assert {r["accountId"] for r in rows} == {"bank-new"}, "every row is of the current account id"
+    assert sum(r["amount"] for r in rows) == pytest.approx(-152.0)
+
+
+def test_reconnect_after_the_old_rows_were_already_in_cleansed(tmp_path):
+    # The real order: the fetch of the old id ran alone on its day, so cleansed already holds its
+    # rows under the old account id when the new item arrives. A second run of the new day changes nothing.
+    raw = tmp_path / "raw"
+    _seed_reconnect(raw)
+    hold = tmp_path / "hold"
+    for entity in ("transactions", "accounts"):
+        shutil.move(str(raw / entity / "ingestion_date=2026-01-11"), str(hold / entity))
+    _run(tmp_path)
+    assert {r["accountId"] for r in _read_cleansed(tmp_path)} == {"bank-old"}
+    for entity in ("transactions", "accounts"):
+        shutil.move(str(hold / entity), str(raw / entity / "ingestion_date=2026-01-11"))
+    for _ in range(2):
+        _run(tmp_path)
+        rows = _read_cleansed(tmp_path)
+        assert [r["id"] for r in rows] == _AFTER_RECONNECT
+        assert {r["accountId"] for r in rows} == {"bank-new"}
+
+
+def test_reconnect_twin_stays_out_when_pluggy_rewrites_the_new_row(tmp_path):
+    # The day after the reconnect Pluggy sends the same new id with another description. The old copy
+    # matched the first version raw holds: it must not come back and count the coffee twice.
+    raw = tmp_path / "raw"
+    _seed_reconnect(raw)
+    _run(tmp_path)
+    _seed_raw(raw, ingestion_date="2026-01-12", extra_cols=("status",),
+              accounts=[{"id": "bank-new", "type": "BANK"}], transactions=[
+        {"id": "t-new-cafe", "date": "2026-01-05", "amount": "-50.0", "description": "COFFEE SHOP LTDA",
+         "accountId": "bank-new", "status": "POSTED"},
+        {"id": "t-new-uber", "date": "2026-01-06", "amount": "-30.0", "description": "Uber",
+         "accountId": "bank-new", "status": "POSTED"},
+        {"id": "t-new-novo", "date": "2026-01-10", "amount": "-5.0", "description": "Novo",
+         "accountId": "bank-new", "status": "POSTED"},
+    ])
+    _write_partition(raw, "accounts", [
+        {"id": "bank-new", "itemId": "item-bank-new", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+         "name": "Conta", "number": "12345123-6", "balance": "100.0", "currencyCode": "BRL",
+         "bankData": "{'transferNumber': '901/0001/12345123-6'}", "updatedAt": "2026-01-12T19:00:00.000Z",
+         "ingested_at": "2026-01-12T00:00:00Z"}], _RECONNECT_ACC_COLS, "2026-01-12")
+    _run(tmp_path)
+    rows = _read_cleansed(tmp_path)
+    assert [r["id"] for r in rows] == _AFTER_RECONNECT
+    assert sum(r["amount"] for r in rows) == pytest.approx(-152.0)
+
+
+def test_reconnect_twins_do_not_make_the_fetch_look_incomplete(tmp_path):
+    # 40 purchases under the old id, all brought again under new ids: every old id is "gone from the
+    # latest fetch", far above the guard of an incomplete fetch. They are twins, not removals: the
+    # guard must not hold the account, and no finding is recorded.
+    raw = tmp_path / "raw"
+    _seed_reconnect(raw)
+    dias = [f"2026-01-{d:02d}" for d in range(1, 9)] * 5
+    for day, prefix, account in (("2026-01-10", "o", "bank-old"), ("2026-01-11", "n", "bank-new")):
+        _seed_raw(raw, ingestion_date=day, extra_cols=("status",), accounts=[{"id": account, "type": "BANK"}],
+                  transactions=[{"id": f"{prefix}-{n:02d}", "date": dia, "amount": f"-{n + 1}.0",
+                                 "description": "Compra", "accountId": account, "status": "POSTED"}
+                                for n, dia in enumerate(dias)])
+    for day, account in (("2026-01-10", "bank-old"), ("2026-01-11", "bank-new")):
+        _write_partition(raw, "accounts", [
+            {"id": account, "itemId": f"item-{account}", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+             "name": "Conta", "number": "12345123-6", "balance": "1.0", "currencyCode": "BRL",
+             "bankData": "{'transferNumber': '901/0001/12345123-6'}", "ingested_at": f"{day}T00:00:00Z"}],
+            _RECONNECT_ACC_COLS, day)
+    _run(tmp_path)
+    assert [r["id"] for r in _read_cleansed(tmp_path)] == [f"n-{n:02d}" for n in range(40)]
+    findings = json.loads((tmp_path / "validation" / "cleansed.transactions_vs_latest_fetch.json").read_text())
+    assert findings["findings"] == []
+
+
+def test_reconnect_whole_chain_runs_and_sums_each_transaction_once(tmp_path):
+    # The tasks a reconnect used to stop, in the daily job's order: accounts, dim_account,
+    # transactions, fact_transaction. One account, one account_uuid, each purchase once.
+    _seed_reconnect(tmp_path / "raw")
+    cfg = tmp_path / "institutions.yaml"
+    cfg.write_text("banks: {'901': Banco Ficticio}\n", encoding="utf-8")
+    _delta_util.run_script("raw2cleansed", "raw2cleansed_accounts", ["--source", "raw", "--target", "cleansed"], tmp_path)
+    _delta_util.run_script("cleansed2curated", "cleansed2curated_accounts",
+                           ["--source", "cleansed", "--target", "curated", "--institutions-config", str(cfg)], tmp_path)
+    _run(tmp_path)
+    _delta_util.run_script("cleansed2curated", "cleansed2curated", ["--source", "cleansed", "--target", "curated"], tmp_path)
+    fact = _delta_util.read(tmp_path, "curated", "fact_transaction").sort("id")
+    assert fact["id"].to_list() == _AFTER_RECONNECT
+    assert fact["account_uuid"].unique().to_list() == ["banco-ficticio-checking-1236"]
+    # The balance check and the suspects read the account by its current id too: every interval and
+    # every suspect has the account_uuid (a null one is an impossible finding that fails the task).
+    for script in ("cleansed2curated_conferencia_saldo", "cleansed2curated_lancamentos_suspeitos"):
+        _delta_util.run_script("cleansed2curated", script, ["--source", "raw", "--target", "curated"], tmp_path)
+    for table in ("conferencia_saldo", "lancamentos_suspeitos"):
+        out = _delta_util.read(tmp_path, "curated", table)
+        assert out["account_uuid"].unique().to_list() in ([], ["banco-ficticio-checking-1236"]), table
+    suspeitos = _delta_util.read(tmp_path, "curated", "lancamentos_suspeitos")
+    assert "t-old-so-no-velho" in suspeitos["transaction_id"].to_list(), "kept, and shown as gone from the fetch"
+
+
+_FN = _delta_util.exec_functions({})
+# A transaction: (generation of the account id it came under: 0 current, 1 and 2 older; day; amount).
+_TXNS = st.lists(st.tuples(st.integers(0, 2), st.integers(1, 3), st.sampled_from([-10.0, -20.0])), max_size=12)
+
+
+@settings(max_examples=300, deadline=None)
+@given(txns=_TXNS)
+def test_reconnect_twins_leave_each_purchase_as_many_times_as_one_account_id_shows_it(txns):
+    # Whatever the account ids of one account brought: after the twins leave, a purchase (day, amount,
+    # description) stays as many times as the account id that shows it most, never fewer (a real
+    # repeat is kept) and never more (no copy survives); a row of the current id never leaves.
+    rows = [{"id": f"t-{n:02d}", "accountId": "acc-0", "original_account": f"acc-{g}",
+             "date": date(2026, 1, day), "amount": amount, "description": "Compra",
+             "ingested_at": f"2026-01-{20 - g:02d}"} for n, (g, day, amount) in enumerate(txns)]
+    frame = pl.DataFrame(rows, schema={"id": pl.Utf8, "accountId": pl.Utf8, "original_account": pl.Utf8,
+                                       "date": pl.Date, "amount": pl.Float64, "description": pl.Utf8,
+                                       "ingested_at": pl.Utf8})
+    twins = set(_FN["reconnect_twins"](frame)["id"].to_list())
+
+    assert not any(r["id"] in twins for r in rows if r["original_account"] == "acc-0")
+    purchases = {(r["date"], r["amount"]) for r in rows}
+    for purchase in purchases:
+        same = [r for r in rows if (r["date"], r["amount"]) == purchase]
+        most = max(sum(r["original_account"] == f"acc-{g}" for r in same) for g in range(3))
+        assert sum(r["id"] not in twins for r in same) == most

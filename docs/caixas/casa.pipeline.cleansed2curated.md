@@ -59,11 +59,10 @@ where to look up the script that writes a table; what each curated table holds:
 
 ## Known traps
 
-- After a Pluggy delete-and-recreate, `curate` fails every day on "rows not carried one to one"
-  and every task after it is skipped: `dim_account` has the account under its new id only
-  (`scripts/functions/functions.py::current_account_ids`, df-plnmm.1), and `cleansed.transactions`
-  still carries the old one (df-plnmm.2, open). The whole trap:
-  [Pluggy doc](../getfinance-pluggy-integration.md), §4 "Known trap".
+- A Pluggy delete-and-recreate is read as the same account (`scripts/functions/functions.py::current_account_ids`,
+  df-plnmm), but not when a fetch brings the old and the new item together, nor for an account with
+  no bank code: then `dim_accounts` fails every day on "account_uuid is not unique" and every task
+  after it is skipped. The whole rule: [Pluggy doc](../getfinance-pluggy-integration.md), end of §4.
 - `dim_investments` writes `investments_unmapped` into **cleansed**, not curated
   (`cleansed2curated_investments.py::unmapped`). It is a list, not a quarantine: a holding that
   `config/investments.yaml` does not name is in `dim_investment` and in the position, under a

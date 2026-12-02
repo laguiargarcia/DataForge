@@ -76,7 +76,7 @@ An account Pluggy re-created under a new id (a delete-and-recreate of its item) 
 have the same bank code, kind and last 4 digits and the old one stopped arriving before the new one
 first arrived. `accounts` has the current id only; `account_ids` (`id, itemId, current_id`) keeps every
 id raw ever had. Bills, balance snapshots and the balance check read the old id's raw rows as rows of
-the current id. Transactions do not yet (DataForge df-plnmm.2), so a reconnect still stops the daily job, at `curate`.
+the current id, and so are its transactions (below, "Twin of a re-created account").
 
 `transactions` key columns:
 ```
@@ -95,6 +95,12 @@ description VARCHAR, account VARCHAR, ingested_at
   in the window, the fetch looks incomplete: nothing leaves that account and the check
   `cleansed.transactions vs latest fetch` records a suspicious finding. A removal applied on an earlier
   run does not count again (with an empty cleansed, as after `reprocess.py`, every removal is new).
+- Twin of a re-created account (DataForge df-plnmm): after a Pluggy delete-and-recreate the new account
+  brings its window again under new ids, and every transaction carries the account's current id. One
+  fetched under the old account id leaves cleansed (raw keeps it) when a newer account id has one of the
+  same day, amount and description in any row raw holds, repeats counted (`functions.py::reconnect_twins`). It is judged before
+  the gone ids, so a twin is neither gone nor a sign of an incomplete fetch; what only the old id has
+  stays, or leaves by the rule above when it is inside the new window.
 - Copied by Pluggy, proven by the bill (DataForge df-mk25): Pluggy may return a card entry under two ids. On
   the card rows left after the gone ids (so a pair whose first id stopped coming back keeps the second),
   `copias_pela_fatura` (`scripts/report/conferencia_fatura.py`) groups the entries that are not bill payments
