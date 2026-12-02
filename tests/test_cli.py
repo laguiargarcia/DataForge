@@ -385,8 +385,8 @@ def test_serve_que_nao_subiu_sai_com_3(fake_server):
 
 
 @pytest.mark.parametrize("before", [None, "8000"])
-def test_serve_porta_vale_para_os_backends(fake_server, monkeypatch, before):
-    """--port reaches DATAFORGE_PORT, so app backends get the right DATAFORGE_API (and clients find it)."""
+def test_serve_porta_vale_para_os_clientes(fake_server, monkeypatch, before):
+    """--port reaches DATAFORGE_PORT, so clients find it."""
     import os
     from dataforge import compat
     if before is None:
@@ -409,28 +409,30 @@ def test_serve_reload_nao_registra_handler(fake_server, monkeypatch):
     assert instance.request_shutdown() is False
 
 
-def test_cli_app_inexistente(dataforge_home, monkeypatch):
-    from unittest.mock import MagicMock
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")  # the window process creates a QApplication first
-    box = MagicMock()
-    monkeypatch.setattr("dataforge.gui.app_window.QMessageBox.critical", box)  # modal: would block the test
-    result = CliRunner().invoke(app, ["app", "nao_existe", "x"])
-    assert result.exit_code == 1
-    assert "nao_existe" in result.output
-    assert "nao_existe" in box.call_args.args[2]
+def test_serve_warns_when_no_workspace_is_found(tmp_path, monkeypatch):
+    # df-pr6: with DATAFORGE_HOME on the wrong folder, serve must say where it looked.
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    monkeypatch.setattr("uvicorn.Server.run", lambda self: None)
+    out = CliRunner().invoke(app, ["serve"]).output
+    assert "nenhum workspace encontrado" in out
+    assert str(tmp_path / "workspaces") in out.replace("\n", "")
 
 
-def test_cli_app_chama_janela_e_home(tmp_path, monkeypatch):
-    monkeypatch.delenv("DATAFORGE_HOME", raising=False)
+def test_serve_binds_dataforge_port_when_no_port_is_given(tmp_path, monkeypatch):
+    # df-oift: serve, the GUI daemon and every client must agree on one port.
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    monkeypatch.setenv("DATAFORGE_PORT", "8123")
     seen = {}
+    monkeypatch.setattr("uvicorn.Server.run", lambda self: seen.update(port=self.config.port))
+    CliRunner().invoke(app, ["serve"])
+    assert seen["port"] == 8123
 
-    def fake(ws, name):
-        import os
-        seen.update(ws=ws, name=name, home=os.environ.get("DATAFORGE_HOME"))
-        return 0
 
-    monkeypatch.setattr("dataforge.gui.app_window.run_app_window", fake)
-    result = CliRunner().invoke(app, ["app", "w", "a", "--home", str(tmp_path)])
-    assert result.exit_code == 0
-    assert seen == {"ws": "w", "name": "a", "home": str(tmp_path)}
-    monkeypatch.delenv("DATAFORGE_HOME", raising=False)
+def test_serve_explains_an_invalid_dataforge_port(tmp_path, monkeypatch):
+    # df-yvgx: a clear message and exit 1, not a traceback.
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    monkeypatch.setenv("DATAFORGE_PORT", "abc")
+    monkeypatch.setattr("uvicorn.Server.run", lambda self: None)
+    result = CliRunner().invoke(app, ["serve"])
+    assert result.exit_code == 1
+    assert "DATAFORGE_PORT must be a port number" in result.output

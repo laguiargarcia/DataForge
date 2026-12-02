@@ -12,9 +12,9 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). Decided by Lucas on 2026-12-01
 (df-8x0m.23.3). Five beads carry it out (the `## Decision` section lists them).
 
-Today DataForge is the orchestrator and also the host of workspace apps (the Finanças app, the only one, was deleted in df-8x0m.23.61; the hosting code is still here): it finds an app in the
-workspace, starts and stops its backend, serves its build, forwards its calls, serves any curated
-table by name and opens the app in a Qt window. In the target it runs jobs and shows what ran, and
+Until df-8x0m.23.62 DataForge was the orchestrator and also the host of workspace apps (the Finanças app, the only one, was deleted in df-8x0m.23.61): it found an app in the
+workspace, started and stopped its backend, served its build, forwarded its calls and opened the app in a Qt window. It still serves any curated
+table by name (df-8x0m.23.63). In the target it runs jobs and shows what ran, and
 the product (ninho) serves itself.
 
 ## What crosses

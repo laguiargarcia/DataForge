@@ -6,7 +6,6 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from pathlib import Path
 from fastapi.testclient import TestClient
 from dataforge.db import init_db
 from dataforge.compat import db_url as make_db_url
@@ -154,74 +153,3 @@ def simple_job_dir(workspace_dir):
         "    retry:\n      attempts: 1\n      delay_seconds: 0\n"
     )
     return job_dir
-
-
-@pytest.fixture
-def make_app():
-    """Factory that creates apps/<pasta>/app.yaml (+ dist/index.html) under a workspace."""
-    def _make(ws: Path, pasta: str, *, name: str | None = None, title: str | None = "App",
-              dist: bool = True, raw_yaml: str | None = None) -> Path:
-        app_dir = ws / "apps" / pasta
-        app_dir.mkdir(parents=True, exist_ok=True)
-        if raw_yaml is None:
-            lines = [f"name: {name if name is not None else pasta}"]
-            if title is not None:
-                lines.append(f"title: {title}")
-            raw_yaml = "\n".join(lines) + "\n"
-        (app_dir / "app.yaml").write_text(raw_yaml, encoding="utf-8")
-        if dist:
-            (app_dir / "dist").mkdir(exist_ok=True)
-            (app_dir / "dist" / "index.html").write_text("<html></html>", encoding="utf-8")
-        return app_dir
-    return _make
-
-
-_BACKEND_MAIN = '''\
-import os
-from fastapi import FastAPI, Request
-from dataforge.app_guard import AppTokenMiddleware
-
-app = FastAPI()
-app.add_middleware(AppTokenMiddleware)
-
-
-@app.api_route("/eco", methods=["GET", "POST"])
-async def eco(request: Request):
-    return {"method": request.method, "query": request.url.query,
-            "body": (await request.body()).decode(), "headers": dict(request.headers)}
-
-
-@app.get("/pid")
-def pid():
-    return {"pid": os.getpid()}
-
-
-@app.get("/env")
-def env():
-    names = ["DATAFORGE_HOME", "DATAFORGE_WORKSPACE", "DATAFORGE_WORKSPACE_DIR",
-             "DATAFORGE_API", "DATAFORGE_APP_TOKEN"]
-    out = {n: os.environ.get(n) for n in names}
-    out["DATAFORGE_APP_TOKEN"] = "***" if out["DATAFORGE_APP_TOKEN"] else None
-    out["SEGREDO_DO_BANCO"] = os.environ.get("SEGREDO_DO_BANCO")
-    return out
-'''
-
-
-@pytest.fixture
-def make_backend_app(make_app, monkeypatch):
-    """Factory: an app with ``backend: backend.main:app`` (guarded FastAPI echo app); returns AppInfo.
-
-    The backend runs in a child uvicorn that imports ``dataforge.app_guard``: PYTHONPATH points it
-    at this checkout's package, whatever the cwd."""
-    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parent.parent))
-    # The 0.3 s wait after the port accepts exists for a foreign listener on the port, which these
-    # backends never meet; at 0 each start is 0.3 s shorter and still checks the process lives.
-    monkeypatch.setattr("dataforge.app_backends._AFTER_ACCEPT_SECONDS", 0)
-
-    def _make(ws: Path, pasta: str = "painel"):
-        from dataforge.apps import load_app
-        app_dir = make_app(ws, pasta, raw_yaml=f"name: {pasta}\ntitle: App\nbackend: backend.main:app\n")
-        (app_dir / "backend").mkdir(exist_ok=True)
-        (app_dir / "backend" / "main.py").write_text(_BACKEND_MAIN, encoding="utf-8")
-        return load_app(ws, pasta)
-    return _make

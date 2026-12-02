@@ -393,8 +393,6 @@ ESPELHO = model(
      componente("casaHoje.ninhoHoje.servidorHoje"), element("casaHoje.dbDataforgeHoje"),
      componente("casaAlvo.dfAlvo.apiAlvo", "dataforge/api"), componente("casaAlvo.dfAlvo.motorAlvo", ["m.py"]),
      componente("casaAlvo.dfAlvo.rotaTabelasAlvo", ["dataforge/api/routers/tables.py"], leaf="api"),
-     componente("casaHoje.dfHoje.appsHoje", ["dataforge/apps.py"]),
-     componente("casaAlvo.dfAlvo.appsAlvo", ["dataforge/apps.py", "dataforge/api/routers/apps.py"]),
      componente("casaAlvo.servidorAlvo.nucleoAlvo", leaf="servidor"),
      componente("casaHoje.dfHoje.historicoHoje", ["h.py"]),
      componente("casaAlvo.dfAlvo.historicoRunsAlvo", ["h.py"], leaf="historico"),
@@ -484,22 +482,18 @@ def test_a_marked_recut_keeps_its_own_codigo():
     assert marcas.problems(broken) == []
 
 
-APPS = ("casaAlvo.dfAlvo.appsAlvo: re-corte com codigo que não é o codigo do gêmeo de hoje casaHoje.dfHoje.appsHoje "
-        "mais os arquivos que saem de casaHoje.dfHoje.apiHoje (uma parte do codigo dele); confira RECORTES")
 TABELAS = ("casaAlvo.dfAlvo.rotaTabelasAlvo: re-corte com codigo que não é os arquivos que saem de "
            "casaHoje.dfHoje.apiHoje (uma parte do codigo dele); confira RECORTES")
 
 
 @pytest.mark.parametrize(("fqn", "codigo", "problem"), [
-    ("casaAlvo.dfAlvo.appsAlvo", ["nao/existe.py"], APPS),
-    ("casaAlvo.dfAlvo.appsAlvo", ["dataforge/apps.py"], APPS),
-    ("casaAlvo.dfAlvo.appsAlvo", ["dataforge/api/routers/apps.py"], APPS),
-    ("casaAlvo.dfAlvo.appsAlvo", ["dataforge/apps.py", "dataforge/apis.py"], APPS),
+    ("casaAlvo.dfAlvo.rotaTabelasAlvo", ["nao/existe.py"], TABELAS),
+    ("casaAlvo.dfAlvo.rotaTabelasAlvo", ["dataforge/api/routers/tables.py", "dataforge/apis.py"], TABELAS),
     ("casaAlvo.dfAlvo.rotaTabelasAlvo", ["dataforge/tables.py"], TABELAS),
     ("casaAlvo.dfAlvo.rotaTabelasAlvo", None, TABELAS),
 ])
 def test_a_recut_with_a_wrong_codigo_fails(fqn, codigo, problem):
-    """df-kvtn: a re-cut is its twin's codigo plus the moved files, each a part of the codigo they leave."""
+    """df-kvtn: a re-cut is only the moved files, each a part of the codigo they leave."""
     broken = json.loads(json.dumps(ESPELHO))
     _componente_alvo(broken, fqn)["metadata"] = {"codigo": codigo} if codigo else None
     assert marcas.problems(broken) == [problem]

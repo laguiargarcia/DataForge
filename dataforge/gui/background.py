@@ -13,7 +13,6 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from dataforge import compat, instance
-from dataforge.app_backends import supervisor
 from dataforge.gui import gc_guard
 from dataforge.gui.daemon import DaemonThread
 from dataforge.gui.icons import default_icon
@@ -98,8 +97,5 @@ def run_background() -> int:
 
     code = app.exec()
     instance.set_shutdown_handler(None)
-    # daemon.stop() ends uvicorn; the API lifespan then stops the app backends (supervisor.stop_all).
     daemon.stop()
-    if daemon.is_alive():  # the lifespan did not finish in time: do not leave backends behind
-        supervisor.stop_all()
     return code

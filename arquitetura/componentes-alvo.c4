@@ -12,16 +12,14 @@
 //   e não muda, o mesmo título e codigo. Exceções: dois ids, porque o do hoje com Alvo já é de um
 //   contêiner ou banco do alvo.c4 (servidorHoje é nucleoAlvo; historicoHoje, historicoRunsAlvo); e o
 //   re-corte da API do DataForge, para o que sai ser um componente inteiro: rotaTabelasAlvo leva
-//   dataforge/api/routers/tables.py e appsAlvo leva dataforge/api/routers/apps.py, que no hoje são
-//   do apiHoje.
+//   dataforge/api/routers/tables.py, que no hoje é do apiHoje.
 // - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
 //   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
 //   a task extrato e o backup leem. O ninho.db e o edicao.db são o banco do app: as duas cópias do
 //   backup viram uma seta só.
-// - O que sai do DataForge vira componente #sai: a hospedagem de apps (com as rotas do build e do
-//   proxy, api/routers/apps.py), a rota genérica de tabelas (api/routers/tables.py) e as leituras
-//   Delta, que saem com os dois que as usam. O que docs/architecture-v2/README.md só aponta como candidato (GUI,
-//   presença, segundo plano) fica #muda: docs/architecture-v2/engine-scope.md decidiu o que fica (df-8x0m.23.62).
+// - O que sai do DataForge vira componente #sai: a rota genérica de tabelas (api/routers/tables.py) e
+//   as leituras Delta, que saem com ela. A hospedagem de apps, a janela do app e o atalho já saíram
+//   (df-8x0m.23.62), do hoje e do alvo.
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
 //   vista dá, depois das regras de tag, a cor (e o título, quando falta) da marca da seta daquele nível.
 model {
@@ -29,31 +27,21 @@ model {
     apiAlvo = componente 'API de admin' {
       #muda #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas e sem os apps (df-8x0m.23.62); existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)'
+      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas; existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)'
       technology 'Python, FastAPI'
       metadata {
-        bead ['df-8x0m.23.62', 'df-8x0m.23.63']
+        bead 'df-8x0m.23.63'
         codigo ['dataforge/api']
-      }
-    }
-    appsAlvo = componente 'Hospedagem de apps' {
-      #sai #servidoPelaProd
-      link ../docs/caixas/casa.dataforge.apps.md 'doc'
-      description 'Acha os apps dos workspaces (app.yaml, dist), inicia e para o backend de cada um num processo uvicorn com um token, o middleware que o backend usa para recusar o que não veio do DataForge, o atalho do Windows e as rotas que servem o build e repassam ao backend (api/routers/apps.py). Sai: o DataForge não hospeda app (ADR 0006)'
-      technology 'Python, uvicorn'
-      metadata {
-        bead 'df-8x0m.23.62'
-        codigo ['dataforge/apps.py', 'dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/app_guard.py', 'dataforge/shortcut.py', 'dataforge/api/routers/apps.py']
       }
     }
     cliAlvo = componente 'CLI (interface pública)' {
       #muda
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
       link ../docs/architecture-v2/engine-interface.md 'doc extra'
-      description 'O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia); saem os comandos que servem um app (app, o atalho; df-8x0m.23.62)'
+      description 'O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia)'
       technology 'Python, Typer'
       metadata {
-        bead ['df-7cyk', 'df-2kia', 'df-8x0m.23.62']
+        bead ['df-7cyk', 'df-2kia']
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
       }
     }
@@ -86,12 +74,11 @@ model {
       }
     }
     guiAlvo = componente 'Tela de admin' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local, e hoje também a janela de um app (dataforge app). Muda: fica a tela de admin, que tem de bater com o que roda atrás dela; sai a janela do app (df-8x0m.23.62); fica em Qt, pausada: só correções até a migração acabar (engine-scope.md)'
+      description 'A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local; o dataforge gui acha ou inicia o segundo plano'
       technology 'Python, PySide6'
       metadata {
-        bead ['df-8x0m.23.62']
         codigo ['dataforge/gui']
       }
     }
@@ -105,12 +92,11 @@ model {
       }
     }
     instanciaAlvo = componente 'Instância e presença' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.dataforge.instancia.md 'doc'
-      description 'Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas abertas. Muda: o registro também conta as janelas de app, que saem: passa a contar só as janelas de admin (df-8x0m.23.62)'
+      description 'Qual DataForge tem a porta da API (/health), o início do processo em segundo plano ou de um processo destacado, e o registro das janelas admin abertas'
       technology 'Python, httpx'
       metadata {
-        bead 'df-8x0m.23.62'
         codigo ['dataforge/instance.py', 'dataforge/presence.py']
       }
     }
@@ -123,19 +109,18 @@ model {
       }
     }
     segundoPlanoAlvo = componente 'Segundo plano (API e bandeja)' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/subsystems/gui.md 'doc'
-      description 'O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela nem job; a janela admin ou a do app o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia. Muda: hoje fica ligado também por causa do app; passa a existir só com uma janela de admin aberta ou um job dela em curso (df-8x0m.23.62)'
+      description 'O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela admin nem job; a janela admin o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia'
       technology 'Python, PySide6, uvicorn'
       metadata {
-        bead 'df-8x0m.23.62'
         codigo ['dataforge/gui/background.py', 'dataforge/gui/daemon.py']
       }
     }
     tasksAlvo = componente 'Tipos de task' {
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
       link ../docs/subsystems/tasks-message.md 'doc extra'
-      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive'
+      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge'
       technology 'Python'
       metadata {
         codigo ['dataforge/tasks', 'dataforge/__init__.py']
@@ -369,13 +354,6 @@ model {
   }
 
   // Setas que saem de: DataForge.
-  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha os apps e inicia os backends ao subir; inclui as rotas dos apps' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/api/__init__.py']
-    }
-  }
   casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Registra o trigger no agendador pela função da CLI' {
     #sai
     metadata {
@@ -397,38 +375,10 @@ model {
       codigo ['dataforge/api/routers/tables.py']
     }
   }
-  casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Pasta dos apps e porta da API' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/apps.py', 'dataforge/app_backends.py', 'dataforge/api/routers/apps.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.definicaoAlvo 'Lê app.yaml pelo yamlio' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/apps.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.dataforgeAlvo.instanciaAlvo 'Para o backend quando a janela do app fecha (presença)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/app_backends.py']
-    }
-  }
   casaAlvo.dataforgeAlvo.cliAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
     #sai
     metadata {
       bead 'df-2kia'
-      codigo ['dataforge/cli.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha os apps e cria o atalho' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
       codigo ['dataforge/cli.py']
     }
   }
@@ -464,18 +414,9 @@ model {
       codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/executions.py', 'dataforge/api/routers/jobs.py', 'dataforge/api/routers/workspaces.py']
     }
   }
-  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Os painéis, a presença e a janela do app chamam a API local' {
-    #muda
+  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Os painéis e a presença chamam a API local' {
     metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py', 'dataforge/gui/app_window.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.guiAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Acha o app da janela' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/gui/app_window.py']
+      codigo ['dataforge/gui/main_window.py', 'dataforge/gui/panels/jobs.py', 'dataforge/gui/panels/job_editor.py', 'dataforge/gui/panels/scheduler.py', 'dataforge/gui/presence_client.py']
     }
   }
   casaAlvo.dataforgeAlvo.historicoRunsAlvo -> casaAlvo.historicoAlvo 'Cria o esquema; corrige runs órfãos' {
@@ -511,13 +452,6 @@ model {
   casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.apiAlvo 'Hospeda a API numa thread (uvicorn dataforge.api:app)' {
     metadata {
       codigo ['dataforge/gui/daemon.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.segundoPlanoAlvo -> casaAlvo.dataforgeAlvo.appsAlvo 'Para os backends ao sair' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.62'
-      codigo ['dataforge/gui/background.py']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.backupDadosAlvo 'Lança a task backup' {
@@ -904,18 +838,8 @@ model {
 
   // Setas que saem de: Pessoas, sistemas de fora e contêineres que saem inteiros.
   agendadorAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'dataforge scheduled-run'
-  donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Administra pela CLI' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.62'
-    }
-  }
-  donoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Administra pela tela de admin' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.62'
-    }
-  }
+  donoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Administra pela CLI'
+  donoAlvo -> casaAlvo.dataforgeAlvo.guiAlvo 'Administra pela tela de admin'
   donoAlvo -> casaAlvo.servidorAlvo.pessoasCliAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)' {
     metadata {
       codigo ['ninho/__main__.py']

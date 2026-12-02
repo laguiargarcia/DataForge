@@ -15,8 +15,8 @@ status: pronto
   `get_handler` answers it or a `KeyError` naming the registered types
   (`dataforge/tasks/__init__.py::register`, `::get_handler`). The engine asks it for each task
   (`dataforge/engine.py::run_task`).
-- **Built-ins**, registered by the package `__init__` in every process that imports `dataforge`,
-  the app backend included (`dataforge/__init__.py:1-11`):
+- **Built-ins**, registered by the package `__init__` in every process that imports `dataforge`
+  (`dataforge/__init__.py:1-11`):
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
     params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
     It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far

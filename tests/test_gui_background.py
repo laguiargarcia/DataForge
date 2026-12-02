@@ -46,19 +46,16 @@ def test_shutdown_handler_from_another_thread_quits_the_qt_loop():
 
 
 class _FakeDaemon:
-    """Stands in for the uvicorn thread; ``alive`` is what is_alive() says after stop()."""
+    """Stands in for the uvicorn thread."""
 
-    def __init__(self, events, alive):
-        self._events, self._alive = events, alive
+    def __init__(self, events):
+        self._events = events
 
     def start(self):
         self._events.append("daemon.start")
 
     def stop(self):
         self._events.append("daemon.stop")
-
-    def is_alive(self):
-        return self._alive
 
 
 class _FakeTray:
@@ -84,17 +81,16 @@ class _FakeTray:
         self.shown = True
 
 
-def _patch_run_background(monkeypatch, events, alive, in_loop=None, tray=True):
+def _patch_run_background(monkeypatch, events, in_loop=None, tray=True):
     """run_background with its process-wide side effects replaced; ``in_loop(app)`` runs as app.exec."""
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication([])
     _FakeTray.instances = []
     monkeypatch.setattr(background.signal, "signal", lambda *a: None)  # keep SIGINT handler out of pytest
-    monkeypatch.setattr(background, "DaemonThread", lambda: _FakeDaemon(events, alive))
+    monkeypatch.setattr(background, "DaemonThread", lambda: _FakeDaemon(events))
     # df-3yh: the guard goes in before the daemon thread exists (recorded, so no timer leaks)
     monkeypatch.setattr(background.gc_guard, "install", lambda parent: events.append("gc_guard.install"))
-    monkeypatch.setattr(background.supervisor, "stop_all", lambda: events.append("stop_all"))
     if tray:
         monkeypatch.setattr(background, "QSystemTrayIcon", _FakeTray)
     else:
@@ -111,17 +107,9 @@ def _patch_run_background(monkeypatch, events, alive, in_loop=None, tray=True):
     return app
 
 
-def test_run_background_para_o_daemon_e_os_backends_se_ele_nao_terminou(monkeypatch):
+def test_run_background_para_o_daemon(monkeypatch):
     events = []
-    _patch_run_background(monkeypatch, events, alive=True)
-    assert background.run_background() == 0
-    assert events == ["gc_guard.install", "daemon.start", ("handler set", True), "daemon.stop", "stop_all"]
-    assert instance._State.shutdown_handler is None  # cleared on the way out
-
-
-def test_run_background_deixa_os_backends_para_o_lifespan(monkeypatch):
-    events = []
-    _patch_run_background(monkeypatch, events, alive=False)
+    _patch_run_background(monkeypatch, events)
     assert background.run_background() == 0
     assert events == ["gc_guard.install", "daemon.start", ("handler set", True), "daemon.stop"]
     assert instance._State.shutdown_handler is None
@@ -129,7 +117,7 @@ def test_run_background_deixa_os_backends_para_o_lifespan(monkeypatch):
 
 def test_run_background_sem_bandeja_nao_cria_icone(monkeypatch):
     events = []
-    _patch_run_background(monkeypatch, events, alive=False, tray=False)
+    _patch_run_background(monkeypatch, events, tray=False)
     assert background.run_background() == 0
     assert _FakeTray.instances == []
 
@@ -161,7 +149,7 @@ def test_run_background_icone_visivel_e_menu(monkeypatch, dataforge_home):
         quit_action.trigger()  # answered Yes: quits
         events.append("checked")
 
-    _patch_run_background(monkeypatch, events, alive=False, in_loop=in_loop)
+    _patch_run_background(monkeypatch, events, in_loop=in_loop)
     assert background.run_background() == 0
     assert events == ["gc_guard.install", "daemon.start", ("handler set", True), "app.quit", "app.quit", "checked",
                       "daemon.stop"]

@@ -99,7 +99,7 @@ def test_background_ponta_a_ponta(bg_env):
     assert _wait_for(lambda: _kind(port) is instance.Probe.OURS, 30)
     # a window keeps it alive past the grace period
     base = f"http://127.0.0.1:{port}/api/instance"
-    httpx.post(f"{base}/presence", json={"client_id": "w1", "kind": "admin"}, trust_env=False).raise_for_status()
+    httpx.post(f"{base}/presence", json={"client_id": "w1"}, trust_env=False).raise_for_status()
     time.sleep(5)
     assert _kind(port) is instance.Probe.OURS
     from dataforge.cli import app
@@ -115,7 +115,7 @@ def test_background_desliga_sozinho(bg_env):
     instance.start_background()
     assert _wait_for(lambda: _kind(port) is instance.Probe.OURS, 30)
     base = f"http://127.0.0.1:{port}/api/instance"
-    httpx.post(f"{base}/presence", json={"client_id": "w1", "kind": "admin"}, trust_env=False).raise_for_status()
+    httpx.post(f"{base}/presence", json={"client_id": "w1"}, trust_env=False).raise_for_status()
     httpx.delete(f"{base}/presence/w1", trust_env=False).raise_for_status()
     proc = instance._started[-1]
     assert _wait_for(lambda: proc.poll() is not None, 40)

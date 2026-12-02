@@ -1,4 +1,4 @@
-"""The DataForge placeholder icon: tray icon of the background process, default app window icon."""
+"""The DataForge placeholder icon: tray icon of the background process."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 

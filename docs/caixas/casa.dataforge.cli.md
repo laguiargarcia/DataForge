@@ -22,8 +22,8 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
   scheduler calls, starts every job of a trigger in its own thread (how jobs of one workspace still
   queue: [engine](../subsystems/engine.md), "Per-workspace job queue"), tells the server by
   `POST /api/triggers/notify` and exits 1 if any failed (`dataforge/cli.py::scheduled_run`).
-- **Processes.** `serve` (uvicorn, `dataforge/cli.py::serve`), `background` (server and tray, `::background`), `gui`,
-  `app` and `app --atalho` (`::gui`, `::app_window_cmd`, `::_app_shortcut`), `stop` (`::stop`).
+- **Processes.** `serve` (uvicorn, `dataforge/cli.py::serve`), `background` (server and tray, `::background`), `gui`
+  (`::gui`) and `stop` (`::stop`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
   launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
   only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`, `::_windows_action_line`; its
@@ -72,14 +72,13 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | Arrow | Contract |
 | --- | --- |
 | ninho (financasNinho) → CLI: `run --detach`, `run-state --wait` | [engine-interface.md](../architecture-v2/engine-interface.md) |
-| dono → CLI (opens the app with `dataforge app`, administers) | none |
+| dono → CLI (administers) | none |
 | API → CLI (registers the trigger through the CLI's function, df-2kia) | none; Python import |
 | bin → CLI (`dataforge jobs run finance_daily`, unused leftover, df-o0cc) | none; process |
 | agendador → CLI: `scheduled-run`; CLI → agendador: register-triggers | none in `docs/architecture-v2/` |
 | CLI → API: `serve`; `stop` and the scheduled-run notice over HTTP | [api](../subsystems/api.md) |
 | CLI → motor, definição, histórico, banco | [engine](../subsystems/engine.md), [db](../subsystems/db.md) |
-| CLI → GUI, segundo plano, apps, instância, compat | none; Python import |
+| CLI → GUI, segundo plano, instância, compat | none; Python import |
 | motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
 
-Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia),
-the commands that serve an app leave (df-8x0m.23.62).
+Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia).

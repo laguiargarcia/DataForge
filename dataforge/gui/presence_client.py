@@ -1,7 +1,7 @@
-"""Presence heartbeat: tells the local server that a window is open.
+"""Presence heartbeat: tells the local server that an admin window is open.
 
-The server shuts itself down when no window and no job is left, so every window
-(the admin one, an app one) repeats ``POST /api/instance/presence`` every
+The server shuts itself down when no admin window and no job is left, so every window
+repeats ``POST /api/instance/presence`` every
 ``HEARTBEAT_SECONDS`` and sends ``DELETE`` when it closes. Async on the Qt thread,
 except the final DELETE, which waits a bounded moment so it is sent before exit.
 """
@@ -29,11 +29,10 @@ class PresenceHeartbeat(QObject):
     server_lost = Signal()
     server_ok = Signal()
 
-    def __init__(self, port: int, kind: str, workspace: str | None = None,
-                 app: str | None = None, parent: QObject | None = None) -> None:
+    def __init__(self, port: int, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self._port = port
-        self._body = {"client_id": uuid4().hex, "kind": kind, "workspace": workspace, "app": app}
+        self._body = {"client_id": uuid4().hex}
         self.client_id: str = self._body["client_id"]
         self._nam = QNetworkAccessManager(self)
         self._inflight: set[QNetworkReply] = set()
@@ -48,12 +47,6 @@ class PresenceHeartbeat(QObject):
     def start(self) -> None:
         self._beat()
         self._timer.start()
-
-    def beat_now(self) -> None:
-        """Beat right away (e.g. a page failed to load: let ``server_lost`` say whether the server is gone).
-        Skipped when a beat is on the wire or the heartbeat was stopped."""
-        if not self._stopped:
-            self._beat()
 
     def _beat(self) -> None:
         if self._inflight:  # the previous beat is still on the wire
