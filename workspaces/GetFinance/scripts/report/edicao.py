@@ -47,6 +47,7 @@ SCHEMA_EXPLICACOES = {"conta": pl.String, "ate": pl.String, "diferenca": pl.Floa
 # semeia um banco sem ninho. As linhas ficam deste dono até o ninho abrir o banco com a pessoa que tem o
 # módulo finanças: a abertura passa tudo para ela (`_adotar`).
 DONO_PROVISORIO = "provisorio"
+_ESCRITA = "BEGIN IMMEDIATE"  # a trava de escrita vem antes de ler, para ninguém gravar no meio
 
 _TABELAS = (
     f"""CREATE TABLE IF NOT EXISTS {T_CATEGORIAS} (
@@ -139,7 +140,7 @@ def _migrar(conn: sqlite3.Connection, herdeiro: str) -> None:
     """Do esquema de antes das pessoas para o de agora, numa transação só: um erro não deixa nada pela
     metade. Todas as linhas passam a ser de `herdeiro`; a linha única de `versao` é a versão dele."""
     with conn:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(_ESCRITA)
         if not _antigo(conn):   # outro abridor migrou enquanto esperávamos o bloqueio
             return
         existentes = [t for t in _NOMES if conn.execute(f"PRAGMA table_info({t})").fetchone()]
@@ -160,7 +161,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
     escolher, e recusa."""
     try:
         with conn:
-            conn.execute("BEGIN IMMEDIATE")
+            conn.execute(_ESCRITA)
             for tabela in _NOMES[:-1]:
                 conn.execute(f"UPDATE {tabela} SET pessoa = ? WHERE pessoa = ?", (herdeiro, DONO_PROVISORIO))  # noqa: S608 -- tabela é constante do módulo
             conn.execute(
@@ -352,7 +353,7 @@ def _gravacao(conn: sqlite3.Connection, pessoa: str | None) -> Iterator[str]:
     pessoas (o app do PC): a única que o banco tem, escolhida já dentro da transação, para que uma
     adoção do ninho não caia entre a escolha e a escrita. Entrega a pessoa da gravação."""
     with conn:
-        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(_ESCRITA)
         pessoa = dono_ou_provisorio(conn) if pessoa is None else pessoa
         yield pessoa
         _subir_versao(conn, pessoa)
