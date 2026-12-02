@@ -62,14 +62,21 @@ fi
 git fetch --quiet origin main || echo "auto-deploy: git fetch failed; this run goes on with the origin/main it has" >&2
 
 ci_green() {   # the `ci` run of the push of commit $1 ended in success (asks GitHub; no answer = no)
-    [[ -n $(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$1&event=push" \
-        -q '.workflow_runs[] | select(.name == "ci" and .conclusion == "success") | .id' 2>/dev/null) ]]
+    local runs
+    if ! runs=$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$1&event=push" \
+            -q '.workflow_runs[] | select(.name == "ci" and .conclusion == "success") | .id' 2>&1); then
+        echo "auto-deploy: GitHub did not say whether the CI of ${1:0:12} is green (${runs%%$'\n'*}); taken as not green" >&2
+        return 1
+    fi
+    [[ -n $runs ]]
 }
 
 target=""
 if [[ -n ${1:-} ]]; then
     given=$(git rev-parse --verify --quiet "$1^{commit}" || true)
-    if [[ -z $given ]] || ! git merge-base --is-ancestor "$given" origin/main; then
+    # Main's own commits only (first parents): a pull request's commit is an ancestor too, and no
+    # push CI tested its tree.
+    if [[ -z $given || $(git rev-list --first-parent origin/main | grep -cxF "$given") != 1 ]]; then
         echo "auto-deploy: $1 is not a commit of origin/main; nothing deployed" >&2
         exit 1
     fi
@@ -88,7 +95,7 @@ else
 fi
 pulled=0
 if [[ -n $target ]]; then
-    echo "auto-deploy: the CI of ${target:0:12} is green; bringing the main checkout to it (the post-merge hook deploys)"
+    echo "auto-deploy: the CI of ${target:0:12} is green; bringing the main checkout to it (the hook deploys)"
     git merge --ff-only "$target"
     pulled=1
 fi

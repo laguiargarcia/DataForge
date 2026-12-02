@@ -64,7 +64,7 @@ def test_a_timer_that_is_off_is_said_even_with_prod_on_head():
     assert "dataforge-auto-deploy.timer is not active" in text
 
 
-def test_a_checkout_behind_origin_is_said_after_half_an_hour():
+def test_a_checkout_behind_origin_is_said_after_an_hour():
     assert _notice(OK, behind=3600) is None
     text = _notice(OK, behind=3600 + 60)
     assert "behind origin/main for 61 min" in text

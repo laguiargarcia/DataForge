@@ -32,14 +32,19 @@ echo "finished $sha $rc" > "$PROD_TMP/df-deploy.state"
 exit "$rc"
 """
 _HOOK = "#!/usr/bin/env bash\nexec scripts/prod/deploy.sh\n"
-# gh api "repos/{owner}/{repo}/actions/runs?head_sha=<sha>&event=push" -q <filter>: prints a run id
-# when the commit is green. STUB_GH_RC makes every call fail with that code (GitHub does not answer).
+# gh api "repos/{owner}/{repo}/actions/runs?head_sha=<sha>&event=push" -q <filter>: answers with the
+# runs of that commit and applies the script's own filter to them, as gh does. Every commit has runs
+# that are not a green CI (a failed one, one still running, another workflow's success); a commit of
+# STUB_GREEN ("all" by default) has the green one too. STUB_GH_RC makes every call fail with that
+# code (GitHub does not answer).
 _GH = """#!/usr/bin/env bash
 echo "$2" >> "$GH_LOG"
-[[ -z ${STUB_GH_RC:-} ]] || exit "$STUB_GH_RC"
+if [[ -n ${STUB_GH_RC:-} ]]; then echo "gh: HTTP 503"; echo "more"; exit "$STUB_GH_RC"; fi
 sha=${2#*head_sha=}; sha=${sha%%&*}
 green=${STUB_GREEN-all}
-if [[ $green == all || " $green " == *" $sha "* ]]; then echo 1; fi
+runs='{"id":2,"name":"ci","conclusion":"failure"},{"id":3,"name":"ci","conclusion":null},{"id":4,"name":"deploy","conclusion":"success"},{"id":5,"name":"ci","conclusion":"cancelled"}'
+if [[ $green == all || " $green " == *" $sha "* ]]; then runs+=',{"id":1,"name":"ci","conclusion":"success"}'; fi
+[[ $3 == -q ]] && jq -r "$4" <<< "{\\"workflow_runs\\":[$runs]}"
 """
 
 
@@ -255,6 +260,8 @@ def test_a_commit_without_a_green_ci_is_not_deployed(prod, env):
     r = _run(prod, **env)
     assert r.returncode == 0, r.stderr
     assert "1 commit(s) ahead and none has a green CI yet; waiting" in r.stdout
+    said = f"GitHub did not say whether the CI of {new[:12]} is green (gh: HTTP 503); taken as not green"
+    assert (said in r.stderr) == ("STUB_GH_RC" in env)   # a GitHub that fails is not read as a red main
     assert _head(prod["repo"]) == before
     assert _deploys(prod) == []
     assert _asked(prod) == [new]
@@ -316,3 +323,26 @@ def test_the_deploy_workflow_runs_only_after_a_green_ci_of_a_push_to_main_on_the
     assert "ExecStart=%h/actions-runner/run.sh\n" in runner
     assert "%h/.local/bin:" in runner
     assert "WindowsPowerShell" in runner
+
+
+def test_a_given_commit_of_a_merged_branch_is_refused(prod):
+    """An ancestor of origin/main that is not one of main's own commits: no push CI tested its tree."""
+    repo = prod["repo"]
+    before = _head(repo)
+    git(repo, "checkout", "-q", "-b", "pr")
+    write(repo / "pr.txt", "p\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "a commit of the PR")
+    of_the_pr = _head(repo)
+    git(repo, "checkout", "-q", "main")
+    write(repo / "outro.txt", "o\n")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "main moved")
+    git(repo, "merge", "-q", "--no-ff", "-m", "Merge pull request", "pr")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "reset", "-q", "--hard", before)
+    r = _run(prod, of_the_pr)
+    assert r.returncode == 1
+    assert "is not a commit of origin/main; nothing deployed" in r.stderr
+    assert _head(repo) == before
+    assert _deploys(prod) == []

@@ -11,9 +11,10 @@ context. It prints nothing while prod follows main, and one notice for the first
   the first deploy tried after the last one that went through and removes when one goes through,
   is that old. A deploy refused over and over (prod busy, a job row stuck), a check that keeps
   breaking, or a deploy that dies before its end on every run. A later merge does not restart it;
-- the main checkout is behind origin/main by a commit older than an hour (the CI of a push takes a quarter of that): no commit ahead
-  has a green CI (main is red, or GitHub does not answer), or the merge fails (the checkout is off
-  main or cannot fast-forward).
+- the main checkout is behind origin/main for more than an hour, counted from the oldest commit
+  it lacks (the CI of a push takes a quarter of that): no commit ahead has a green CI (main is
+  red, or GitHub does not answer), or the merge fails (the checkout is off main or cannot
+  fast-forward).
 
 It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the two files of
 scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and `systemctl --user is-active`.
@@ -83,7 +84,8 @@ def notice(seen: Seen, now: int) -> str | None:
         return (f"The timer {TIMER} is not active, so nothing deploys main by itself. If nobody turned it off on "
                 f"purpose: systemctl --user enable --now {TIMER}. {HOW}")
     if pending_since is not None and now - pending_since > LATE_SECONDS:
-        why = "the last try: " + (TRIED_AGAIN.get(code, f"exit {code}") if what == "finished" else "did not end, or runs now")
+        tried = TRIED_AGAIN.get(code, f"exit {code}") if what == "finished" else "did not end, or runs now"
+        why = f"the last try: {tried}"
         seen = f"{what} {which[:12]} {code}".strip() or "no state file"
         return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
                 f"{HOW}")
@@ -110,8 +112,8 @@ def main() -> None:
     here = Path(__file__).resolve().parent
     main_checkout = Path(_git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
     head = _git(main_checkout, "rev-parse", "HEAD")
-    behind = int(_git(main_checkout, "rev-list", "--count", "HEAD..origin/main"))
-    behind_time = int(_git(main_checkout, "log", "-1", "--format=%ct", "origin/main")) if behind else None
+    ahead = _git(main_checkout, "log", "--reverse", "--format=%ct", "HEAD..origin/main").split()
+    behind_time = int(ahead[0]) if ahead else None   # the oldest commit the checkout lacks
     state_file, pending_file = tmp / "df-deploy.state", tmp / "df-deploy.pending"
     state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
     pending_since = int(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else None
