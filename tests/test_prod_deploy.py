@@ -291,7 +291,7 @@ def test_without_the_ninho_task_the_server_is_neither_started_nor_checked(prod):
 
 def test_a_server_that_does_not_stop_changes_nothing_and_is_started_again(prod):
     r = _deploy(prod["repo"], _with(prod, stop="3"))
-    assert r.returncode == 7   # not 3: the stop was tried, so the timer must not try again (df-8x0m.23.58)
+    assert r.returncode == 7   # not 3: the stop was tried, so the retry task must not try again (df-8x0m.23.58)
     assert "did not stop in time; nothing was installed, prod needs a look" in r.stderr
     assert _kinds(prod) == ["check", "stop", "start", "smoke"]
     assert not _mirrored(prod).exists()
@@ -330,7 +330,7 @@ def test_a_refusal_before_the_stop_touches_nothing(prod, rcs, said):
 
 @pytest.mark.parametrize("code", ["1", "127"])
 def test_a_check_that_breaks_changes_nothing_and_ends_as_a_refusal(prod, code):
-    """Exit 8, which the timer tries again; the check's own code it would never retry (df-yxaly)."""
+    """Exit 8, which the retry task tries again; the check's own code it would never retry (df-yxaly)."""
     r = _deploy(prod["repo"], _with(prod, check=code))
     assert r.returncode == 8
     assert f"-Check failed (exit {code}); nothing changed, run scripts/prod/deploy.sh again later" in r.stderr

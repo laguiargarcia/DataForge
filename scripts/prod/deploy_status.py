@@ -6,16 +6,18 @@ The SessionStart hook runs it (.claude/settings.json); what it prints reaches th
 context. It prints nothing while prod follows main, and one notice for the first of these:
 
 - the last deploy of the commit checked out FAILED (any exit but 0, 3, 5, 8): it is not tried again;
-- the timer dataforge-auto-deploy.timer is installed but not active (turned off, or it died);
+- the Windows task \\dataforge\\deploy-retry, which tries a deploy again every 5 minutes, is disabled;
 - prod has not followed main for two hours: $PROD_TMP/df-deploy.pending, which deploy.sh writes at
   the first deploy tried after the last one that went through and removes when one goes through,
   is that old. A deploy refused over and over (prod busy, a job row stuck), a check that keeps
   breaking, or a deploy that dies before its end on every run. A later merge does not restart it;
-- the main checkout is behind origin/main by a commit older than half an hour: the pull fails
-  (the checkout is off main or cannot fast-forward).
+- the main checkout is behind origin/main for more than an hour, counted from the oldest commit
+  it lacks (the CI of a push takes a quarter of that): no commit ahead has a green CI (main is
+  red, or GitHub does not answer), or the merge fails (the checkout is off main or cannot
+  fast-forward).
 
 It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the two files of
-scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and `systemctl --user is-active`.
+scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and the state of that task (powershell.exe).
 Without the config (a clone that is not the prod machine) it says nothing. It never fails a
 session: any error or a command slower than five seconds ends it silently with exit 0. Standard
 library only: the hook runs it with `python3 -S`.
@@ -31,10 +33,10 @@ from typing import NamedTuple
 TRIED_AGAIN = {"3": "refused, prod is busy", "5": "refused, a job runs or a closed window",
                "8": "update-prod -Check itself fails"}
 LATE_SECONDS = 2 * 3600
-BEHIND_SECONDS = 30 * 60
-TIMER = "dataforge-auto-deploy.timer"
+BEHIND_SECONDS = 3600
+TASK = ("\\dataforge\\", "deploy-retry")   # scripts/prod/register-deploy-tasks.ps1
 HOW = ("docs/commands.md, 'The automatic deploy'; the last deploy's output: $PROD_TMP/df-deploy.log; "
-       "run it now: systemctl --user start dataforge-auto-deploy.service")
+       "run it now: scripts/prod/auto-deploy.sh in the main checkout")
 
 
 def _run(*command: str) -> subprocess.CompletedProcess:
@@ -61,43 +63,45 @@ def read_config(path: Path) -> dict[str, str]:
 class Seen(NamedTuple):
     """What the script read. `state` is the text of df-deploy.state ("" when missing); `head` the
     main checkout's commit; `pending_since` the time in df-deploy.pending (None when the file is
-    not there: the last deploy went through); `behind_time` when origin/main's commit was made
-    (None when the checkout is level with it); `timer_off` True when the timer is installed and
-    not active."""
+    not there: the last deploy went through); `behind_time` when the oldest commit the checkout lacks was made
+    (None when the checkout is level with it); `retry_off` True when the Windows task that
+    tries again is disabled."""
     state: str
     head: str
     pending_since: int | None = None
     behind_time: int | None = None
-    timer_off: bool = False
+    retry_off: bool = False
 
 
 def notice(seen: Seen, now: int) -> str | None:
     """The one line to show, or None."""
-    head, pending_since, behind_time, timer_off = seen.head, seen.pending_since, seen.behind_time, seen.timer_off
+    head, pending_since, behind_time, retry_off = seen.head, seen.pending_since, seen.behind_time, seen.retry_off
     what, which, code = (seen.state.split() + ["", "", ""])[:3]
     if what == "finished" and which == head and code != "0" and code not in TRIED_AGAIN:
         return (f"The automatic deploy of {head[:12]} FAILED (exit {code}) and is not tried again: prod is on the "
                 f"release before. Find the cause and merge a fix, or run scripts/prod/deploy.sh. {HOW}")
-    if timer_off:
-        return (f"The timer {TIMER} is not active, so nothing deploys main by itself. If nobody turned it off on "
-                f"purpose: systemctl --user enable --now {TIMER}. {HOW}")
+    if retry_off:
+        return (f"The Windows task {''.join(TASK)} is disabled, so a refused deploy is not tried again and nothing "
+                f"deploys what the runner misses. If nobody turned it off on purpose: powershell.exe -Command "
+                f"\"Enable-ScheduledTask -TaskPath '{TASK[0]}' -TaskName '{TASK[1]}'\". {HOW}")
     if pending_since is not None and now - pending_since > LATE_SECONDS:
-        why = "the last try: " + (TRIED_AGAIN.get(code, f"exit {code}") if what == "finished" else "did not end, or runs now")
+        tried = TRIED_AGAIN.get(code, f"exit {code}") if what == "finished" else "did not end, or runs now"
+        why = f"the last try: {tried}"
         seen = f"{what} {which[:12]} {code}".strip() or "no state file"
         return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
                 f"{HOW}")
     if behind_time is not None and now - behind_time > BEHIND_SECONDS:
-        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the pull of the "
-                f"automatic deploy fails (journalctl --user -u dataforge-auto-deploy.service -n 20). {HOW}")
+        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the CI of main is not "
+                f"green (gh run list --branch main --event push --limit 5), or the merge of the automatic deploy "
+                f"fails (~/.cache/dataforge-auto-deploy.last says what the last run saw). {HOW}")
     return None
 
 
-def timer_is_off() -> bool:
-    """True when the timer's unit is installed for this user and systemd does not say `active`."""
-    if not (Path.home() / ".config" / "systemd" / "user" / TIMER).exists():
-        return False
-    said = _run("systemctl", "--user", "is-active", TIMER).stdout.strip()
-    return said not in ("active", "")   # "": no user bus in this session, so nothing is known
+def retry_is_off() -> bool:
+    """True when Windows says the task is Disabled. No answer (no powershell.exe here, the task is
+    not registered) is not a notice: nothing is known."""
+    ask = f"(Get-ScheduledTask -TaskPath '{TASK[0]}' -TaskName '{TASK[1]}' -ErrorAction SilentlyContinue).State"
+    return _run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ask).stdout.strip() == "Disabled"
 
 
 def main() -> None:
@@ -108,12 +112,18 @@ def main() -> None:
     here = Path(__file__).resolve().parent
     main_checkout = Path(_git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
     head = _git(main_checkout, "rev-parse", "HEAD")
-    behind = int(_git(main_checkout, "rev-list", "--count", "HEAD..origin/main"))
-    behind_time = int(_git(main_checkout, "log", "-1", "--format=%ct", "origin/main")) if behind else None
+    ahead = _git(main_checkout, "log", "--reverse", "--format=%ct", "HEAD..origin/main").split()
+    behind_time = int(ahead[0]) if ahead else None   # the oldest commit the checkout lacks
     state_file, pending_file = tmp / "df-deploy.state", tmp / "df-deploy.pending"
     state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
     pending_since = int(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else None
-    text = notice(Seen(state, head, pending_since, behind_time, timer_is_off()), int(time.time()))
+    now = int(time.time())
+    text = notice(Seen(state, head, None, None), now)   # a failed deploy is said without asking Windows
+    if text is None:
+        off = False
+        with contextlib.suppress(Exception):   # no powershell.exe here, or it is slow: nothing is known
+            off = retry_is_off()
+        text = notice(Seen(state, head, pending_since, behind_time, off), now)
     if text:
         print(f"Automatic deploy (scripts/prod/deploy_status.py): {text}")
 
