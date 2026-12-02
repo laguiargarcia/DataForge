@@ -27,7 +27,7 @@ BD_VERB = re.compile(r"(?:^|[\s;&|(])bd\s+([a-z][a-z-]*)")
 HARMLESS = frozenset({"show", "list", "ready", "search", "memories", "remember", "lint", "blocked", "stats", "status",
                       "count", "info", "prime", "backup", "close", "label", "comments", "help", "version"})
 ORDER_LINE = re.compile(r"^\s*Ordem:(.*)$", re.MULTILINE)
-BEAD_ID = re.compile(r"\b[a-z]+-[a-z0-9]+(?:\.[0-9]+)*\b")
+BEAD_ID = re.compile(r"\b[a-z]+-[a-z\d]+(?:\.\d+)*\b")
 
 
 def priority(issue: dict) -> int:
@@ -151,36 +151,47 @@ def hook(event: dict, project: Path) -> dict | None:
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
 
 
+def run_hook(cwd: Path) -> int:
+    try:
+        out = hook(json.loads(sys.stdin.read() or "{}"), cwd)
+    except Exception:  # noqa: BLE001 -- fail open: a bug here must never stall a session
+        return 0
+    if out:
+        sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+    return 0
+
+
+def check_lines(cwd: Path) -> list[str] | None:
+    issues = bd_read(cwd, "list", "--status", OPEN)
+    return None if issues is None else describe(risen(issues))
+
+
+def next_lines(cwd: Path, count: int) -> list[str] | None:
+    issues, ready = bd_read(cwd, "list", "--status", OPEN), bd_read(cwd, "ready")
+    if issues is None or ready is None:
+        return None
+    waits = unblocks(issues)
+    return [f"{i['id']}  P{priority(i)}  destrava {waits.get(i['id'], 0)}  {i.get('title') or ''}"
+            for i in queue(ready, issues)[:count]]
+
+
 def main(argv: list[str]) -> int:
     cwd = Path.cwd()
-    if argv[:1] == ["hook"]:
-        try:
-            out = hook(json.loads(sys.stdin.read() or "{}"), cwd)
-        except Exception:  # noqa: BLE001 -- fail open: a bug here must never stall a session
-            return 0
-        if out:
-            sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
-        return 0
-    if argv[:1] == ["herdar"]:
-        lines = inherit(cwd)
-    elif argv[:1] == ["conferir"]:
-        issues = bd_read(cwd, "list", "--status", OPEN)
-        lines = None if issues is None else describe(risen(issues))
-    elif argv[:1] == ["proximo"]:
-        issues, ready = bd_read(cwd, "list", "--status", OPEN), bd_read(cwd, "ready")
-        count = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 10
-        waits = unblocks(issues or [])
-        lines = None if issues is None or ready is None else [
-            f"{i['id']}  P{priority(i)}  destrava {waits.get(i['id'], 0)}  {i.get('title') or ''}"
-            for i in queue(ready, issues)[:count]]
-    else:
+    verb = argv[0] if argv else ""
+    if verb == "hook":
+        return run_hook(cwd)
+    count = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 10
+    answers = {"herdar": lambda: inherit(cwd), "conferir": lambda: check_lines(cwd),
+               "proximo": lambda: next_lines(cwd, count)}
+    if verb not in answers:
         sys.stderr.write(__doc__ or "")
         return 2
+    lines = answers[verb]()
     if lines is None:
         sys.stderr.write("bd não respondeu\n")
         return 2
     sys.stdout.write("\n".join(lines or ["nada"]) + "\n")
-    return 1 if argv[0] == "conferir" and lines else 0
+    return 1 if verb == "conferir" and lines else 0
 
 
 if __name__ == "__main__":
