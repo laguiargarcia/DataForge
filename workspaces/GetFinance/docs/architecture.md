@@ -98,7 +98,7 @@ description VARCHAR, account VARCHAR, ingested_at
 - Twin of a re-created account (DataForge df-plnmm): after a Pluggy delete-and-recreate the new account
   brings its window again under new ids, and every transaction carries the account's current id. One
   fetched under the old account id leaves cleansed (raw keeps it) when a newer account id has one of the
-  same day, amount and description, repeats counted (`functions.py::reconnect_twins`). It is judged before
+  same day, amount and description in any row raw holds, repeats counted (`functions.py::reconnect_twins`). It is judged before
   the gone ids, so a twin is neither gone nor a sign of an incomplete fetch; what only the old id has
   stays, or leaves by the rule above when it is inside the new window.
 - Copied by Pluggy, proven by the bill (DataForge df-mk25): Pluggy may return a card entry under two ids. On

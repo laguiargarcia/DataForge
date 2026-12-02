@@ -1005,6 +1005,32 @@ def test_reconnect_after_the_old_rows_were_already_in_cleansed(tmp_path):
         assert {r["accountId"] for r in rows} == {"bank-new"}
 
 
+def test_reconnect_twin_stays_out_when_pluggy_rewrites_the_new_row(tmp_path):
+    # The day after the reconnect Pluggy sends the same new id with another description. The old copy
+    # matched the first version raw holds: it must not come back and count the coffee twice.
+    raw = tmp_path / "raw"
+    _seed_reconnect(raw)
+    _run(tmp_path)
+    _seed_raw(raw, ingestion_date="2026-01-12", extra_cols=("status",),
+              accounts=[{"id": "bank-new", "type": "BANK"}], transactions=[
+        {"id": "t-new-cafe", "date": "2026-01-05", "amount": "-50.0", "description": "COFFEE SHOP LTDA",
+         "accountId": "bank-new", "status": "POSTED"},
+        {"id": "t-new-uber", "date": "2026-01-06", "amount": "-30.0", "description": "Uber",
+         "accountId": "bank-new", "status": "POSTED"},
+        {"id": "t-new-novo", "date": "2026-01-10", "amount": "-5.0", "description": "Novo",
+         "accountId": "bank-new", "status": "POSTED"},
+    ])
+    _write_partition(raw, "accounts", [
+        {"id": "bank-new", "itemId": "item-bank-new", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+         "name": "Conta", "number": "12345123-6", "balance": "100.0", "currencyCode": "BRL",
+         "bankData": "{'transferNumber': '901/0001/12345123-6'}", "updatedAt": "2026-01-12T19:00:00.000Z",
+         "ingested_at": "2026-01-12T00:00:00Z"}], _RECONNECT_ACC_COLS, "2026-01-12")
+    _run(tmp_path)
+    rows = _read_cleansed(tmp_path)
+    assert [r["id"] for r in rows] == _AFTER_RECONNECT
+    assert sum(r["amount"] for r in rows) == pytest.approx(-152.0)
+
+
 def test_reconnect_twins_do_not_make_the_fetch_look_incomplete(tmp_path):
     # 40 purchases under the old id, all brought again under new ids: every old id is "gone from the
     # latest fetch", far above the guard of an incomplete fetch. They are twins, not removals: the

@@ -494,21 +494,23 @@ def gone_from_latest_fetch(known, latest_fetch, in_cleansed):
     return per_account, removed.select("id", "accountId")
 
 
-def reconnect_twins(transactions):
+def reconnect_twins(versions):
     # The transactions that are a second copy of another one after a Pluggy delete-and-recreate
     # (df-plnmm): the re-created account brings its window again under new ids, while raw keeps the
-    # same transactions under the ids of the old account. `transactions` has one row per id: id,
-    # accountId (the current id of its account), original_account (the account id it was fetched
-    # under), date, amount, description, ingested_at.
+    # same transactions under the ids of the old account. `versions` has every raw row of every id:
+    # id, accountId (the current id of its account), original_account (the account id the row was
+    # fetched under), date, amount, description, ingested_at.
     # Within one account, each account id it ever had is a generation, the current one first, then
-    # the others from the latest fetched back. A transaction is a twin when a newer generation has
-    # one of the same day, amount and description; repeats count, so two equal purchases of one day
-    # under the old id and one under the new leave one of the old ones in. What only the old id has
-    # (the days before the new window, or a row Pluggy did not bring again) is not a twin and stays.
-    # Returns the twins (id, accountId).
+    # the others from the latest fetched back. A transaction is a twin when a newer generation has, or
+    # ever had, one of the same day, amount and description; repeats count, so two equal purchases
+    # of one day under the old id and one under the new leave one of the old ones in. Every version
+    # raw holds counts, not only the latest: when Pluggy later rewrites the description of the new
+    # id, the old copy stays a twin instead of coming back. What only the old id has (the days before
+    # the new window, or a row Pluggy did not bring again) is not a twin and stays, and so does every
+    # id the current account id ever brought. Returns the twins (id, accountId).
     key = ["accountId", "date", "amount", "description"]
     generations = (
-        transactions.group_by("accountId", "original_account")
+        versions.group_by("accountId", "original_account")
         .agg(pl.col("ingested_at").max().alias("last"))
         .with_columns((pl.col("original_account") != pl.col("accountId")).alias("old"))
         .sort(["accountId", "old", "last", "original_account"], descending=[False, False, True, False])
@@ -516,7 +518,8 @@ def reconnect_twins(transactions):
         .select("accountId", "original_account", "generation")
     )
     ranked = (
-        transactions.join(generations, on=["accountId", "original_account"], nulls_equal=True)
+        versions.join(generations, on=["accountId", "original_account"], nulls_equal=True)
+        .unique(["id", "generation", *key])
         .with_columns(pl.col("id").rank("ordinal").over([*key, "generation"]).alias("nth"))
     )
     newer = (
@@ -525,9 +528,10 @@ def reconnect_twins(transactions):
         .with_columns(pl.col("count").cum_max().shift(1).over(key).alias("in_newer"))
         .select([*key, "generation", "in_newer"])
     )
+    of_the_current_id = ranked.filter(pl.col("generation") == 0)["id"]
     return (ranked.join(newer, on=[*key, "generation"], nulls_equal=True)
-            .filter(pl.col("nth") <= pl.col("in_newer"))
-            .select("id", "accountId").sort("id"))
+            .filter((pl.col("nth") <= pl.col("in_newer")) & ~pl.col("id").is_in(of_the_current_id.implode()))
+            .select("id", "accountId").unique("id").sort("id"))
 
 
 def kept_bill_ids(bills, referenced_bill_ids):

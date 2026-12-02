@@ -200,8 +200,9 @@ first arrived. From raw on, every script uses the current id (`functions.py::to_
   statement the new item brings again is a re-issue of the same account and due month
   (`functions.py::kept_bill_ids`).
 - Transactions: the new item brings its window again under new ids. A transaction of the old id
-  leaves cleansed when the new id has one of the same day, amount and description, repeats counted
-  (`functions.py::reconnect_twins`); raw keeps it. What only the old id has stays: the days before
+  leaves cleansed when the new id has, or ever had in raw, one of the same day, amount and
+  description, repeats counted (`functions.py::reconnect_twins`); raw keeps it. Every version raw
+  holds counts, so a description Pluggy rewrites later does not bring the old copy back. What only the old id has stays: the days before
   the new window, and inside it the rule of any other day applies (a card row or a PENDING one that
   is gone from the latest fetch leaves; a POSTED bank row stays, `functions.py::GONE_IS_REMOVED`).
 
@@ -217,8 +218,13 @@ What it does not do:
 - **A correction made on a transaction of the old id does not follow its twin** (`data/edicao.db`
   keys corrections by transaction id; df-z9tvs, open): the twin goes back to its automatic category.
 - Not checked against Pluggy itself: that a re-created item returns the same day, amount and
-  description (nobody has reconnected since the rule exists). A transaction that does not match
-  stays, and the balance check shows the difference.
+  description (nobody has reconnected since the rule exists; a switch of connector may well change
+  the descriptions). A transaction that does not match is not a twin. On a bank account a POSTED
+  one stays next to its copy, and the balance check shows the difference. On a card it is gone
+  from the latest fetch and leaves, unless so many are gone that the fetch is taken for incomplete:
+  then the whole card is held, every purchase is there twice, and the only sign is the finding
+  "too many ids to remove" of `cleansed.transactions vs latest fetch` (the balance check reads
+  bank accounts only).
 
 ---
 
@@ -338,8 +344,9 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 1. `workspaces/GetFinance/.env` → a new bank appends its `item_id` to `ITEM_IDS`; a reconnect
    replaces the old item's id with the new one **in the same edit** (the old item is deleted at
    Pluggy): a fetch that brings the old and the new item together keeps their accounts apart for
-   good (end of §4, df-plnmm). Nothing else needs an edit: accounts, bills, balances, transactions
-   and holdings continue under the new ids.
+   good (end of §4, df-plnmm). No other config needs an edit: accounts, bills, balances, transactions
+   and holdings continue under the new ids. Corrections made by hand on transactions of the old
+   ids have to be made again (end of §4, df-z9tvs).
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
 3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → optional:
