@@ -71,6 +71,10 @@ def _adds(files: dict[str, str]):
     pytest.param(_adds({"scripts/tool/notes.md": "p\n"}), "false", id="md-under-scripts"),
     pytest.param(_adds({"tests/fixture.md": "p\n"}), "false", id="md-under-tests"),
     pytest.param(_adds({"workspaces/GetFinance/tests/notes.md": "p\n"}), "false", id="md-under-a-nested-tests"),
+    pytest.param(_adds({"dataforge/deploy/notes.md": "p\n"}), "false", id="md-in-the-installed-package"),   # df-n8ac.69
+    pytest.param(_adds({"workspaces/GetFinance/README.md": "p\n"}), "true", id="md-in-a-workspace"),
+    pytest.param(lambda repo: (repo / "docs" / "tool.md").symlink_to("../scripts/tool.py"), "false", id="a-link-in-docs-to-code",
+                 marks=pytest.mark.skipif(sys.platform == "win32", reason="making a symbolic link needs a privilege on Windows")),
     pytest.param(_adds({"docs/a.md": "b\n", "dataforge/m.py": "x = 2\n"}), "false", id="docs-and-a-py"),
     pytest.param(_adds({"docs.py": "x\n"}), "false", id="a-file-named-like-the-folder"),
     pytest.param(lambda repo: (repo / "docs" / "a.md").unlink(), "true", id="a-deleted-doc"),

@@ -5,8 +5,11 @@ library only (the runner's python3, no install). It prints `docs_only=true` or `
 and `testloop=true` or `testloop=false` for $GITHUB_OUTPUT; the reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
---default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/ or tests/ folder
-in its path (those folders hold code and what tests read, so a doc there may be a test's input). A rename counts
+--default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/, tests/ or dataforge/ folder
+in its path (those folders hold code and what tests read, so a doc there may be a test's input; dataforge/
+is the package prod installs, so a file there ships). A symbolic link is never a doc, wherever it is
+and whether the change adds, edits or removes it: under docs/ it can point at code (df-n8ac.69). A
+*.md in ninho/ or workspaces/ outside those folders stays a doc: nothing reads one at run time. A rename counts
 as the deletion of its old path and the addition of its new one, so moving code into docs/ is not
 docs-only. A push, a manual run, a pull request that changes no file and a pull request into any
 other branch are never docs-only: then every job runs. The base matters because the required checks
@@ -32,7 +35,8 @@ import sys
 from pathlib import Path, PurePosixPath
 
 DOC_FOLDERS = ("docs", "arquitetura")
-CODE_FOLDERS = ("scripts", "tests")
+CODE_FOLDERS = ("scripts", "tests", "dataforge")
+SYMLINK = "120000"   # git's file mode of a symbolic link
 # What the mutation tool and its environment are made of: a path equal to one of these, or under
 # one that ends in "/", or starting with one that ends in "*" (df-n8ac.52.1).
 TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
@@ -65,21 +69,29 @@ def into_default(event: str, base_branch: str, default_branch: str) -> bool:
     return event == "pull_request" and bool(base_branch) and base_branch == default_branch
 
 
-def docs_only(event: str, paths: list[str], base_branch: str, default_branch: str) -> bool:
-    return into_default(event, base_branch, default_branch) and bool(paths) and all(is_doc(p) for p in paths)
+def not_docs(paths: list[str], links: set[str]) -> list[str]:
+    return [p for p in paths if p in links or not is_doc(p)]
 
 
-def changed_paths(repo: Path, base_ref: str) -> list[str]:
-    """Every path changed since the merge base with `base_ref`, both sides of a rename."""
+def docs_only(event: str, paths: list[str], links: set[str], base_branch: str, default_branch: str) -> bool:
+    return into_default(event, base_branch, default_branch) and bool(paths) and not not_docs(paths, links)
+
+
+def changed_paths(repo: Path, base_ref: str) -> tuple[list[str], set[str]]:
+    """Every path changed since the merge base with `base_ref`, both sides of a rename, and those of
+    them that are a symbolic link on either side of the change."""
     if not REF.fullmatch(base_ref):
         raise ValueError(f"not a git ref name: {base_ref!r}")
     proc = subprocess.run(
-        ["git", "diff", "--name-only", "--no-renames", "-z", "--end-of-options", f"{base_ref}...HEAD"],
+        ["git", "diff", "--raw", "--no-renames", "-z", "--end-of-options", f"{base_ref}...HEAD"],
         cwd=repo, capture_output=True, text=True, encoding="utf-8", check=False,
     )
     if proc.returncode != 0:
         raise ValueError(f"git diff against {base_ref} failed: {proc.stderr.strip()}")
-    return [p for p in proc.stdout.split("\0") if p]
+    # --raw -z: ":<old mode> <new mode> <old id> <new id> <status>", NUL, the path, NUL.
+    fields = [f for f in proc.stdout.split("\0") if f]
+    entries = list(zip(fields[::2], fields[1::2], strict=True))
+    return [path for _, path in entries], {path for meta, path in entries if SYMLINK in meta.lstrip(":").split()[:2]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -90,16 +102,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--default-branch", default="", help="the repository's default branch")
     args = parser.parse_args(argv)
     paths: list[str] = []
+    links: set[str] = set()
     if args.event == "pull_request" and not args.base_ref:
         parser.error("a pull_request needs --base-ref")
     if into_default(args.event, args.base_branch, args.default_branch):
         try:
-            paths = changed_paths(Path.cwd(), args.base_ref)
+            paths, links = changed_paths(Path.cwd(), args.base_ref)
         except ValueError as error:
             print(f"ci_classify: {error}", file=sys.stderr)
             return 1
-    code = [p for p in paths if not is_doc(p)]
-    result = docs_only(args.event, paths, args.base_branch, args.default_branch)
+    code = not_docs(paths, links)
+    result = docs_only(args.event, paths, links, args.base_branch, args.default_branch)
     print(f"ci_classify: {args.event} into {args.base_branch or '-'} (default {args.default_branch or '-'}), "
           f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
