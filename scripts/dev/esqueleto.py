@@ -47,7 +47,7 @@ def preparar(home: Path) -> Path:
     """The GetFinance workspace copied under <home>/workspaces, after finance_demo ran there."""
     copia = home / "workspaces" / "GetFinance"
     shutil.copytree(WORKSPACE, copia,
-                    ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
+                    ignore=shutil.ignore_patterns("data", "tests", ".pytest_cache", "__pycache__"))
     subprocess.run([sys.executable, "-m", "dataforge", "run", "GetFinance", "finance_demo"], cwd=home,
                    env={**os.environ, "DATAFORGE_HOME": str(home)}, stdout=sys.stderr, check=True)
     return copia
