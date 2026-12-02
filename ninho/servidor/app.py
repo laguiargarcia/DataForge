@@ -247,7 +247,7 @@ def conferencia(pessoa: Annotated[dict, Depends(exigir("financas"))], financista
 
 
 @app.put("/api/financas/explicacoes/{conta}/{ate:path}")
-def explicar(conta: str, ate: str, corpo: Explicacao, pessoa: Annotated[dict, Depends(exigir("financas"))],  # noqa: PLR0913 -- the two parts of the path, the body, the person, the list and the workspace
+def explicar(conta: str, ate: str, corpo: Explicacao, pessoa: Annotated[dict, Depends(exigir("financas"))],  # noqa: PLR0913 -- the path parts and the body and the person and the list and the workspace
              financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
     """Mark an interval that does not close as a difference the person explains."""
     try:
