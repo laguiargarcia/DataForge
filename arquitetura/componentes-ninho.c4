@@ -144,6 +144,11 @@ model {
       codigo ['ninho/financas/edicoes.py', 'ninho/banco.py']
     }
   }
+  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.extratosHoje 'Grava o PDF enviado, relê os guardados para achar repetidos e os lista' {
+    metadata {
+      codigo ['ninho/financas/extratos.py']
+    }
+  }
   casaHoje.ninhoHoje.servidorHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve pessoas e sessões' {
     metadata {
       codigo ['ninho/servidor/banco.py', 'ninho/servidor/pessoas.py', 'ninho/servidor/sessoes.py']

@@ -627,9 +627,8 @@ model {
     }
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado, relê os guardados para achar repetidos e os lista' {
-    #novo
     metadata {
-      bead 'df-8x0m.23.19.8'
+      codigo ['ninho/financas/extratos.py']
     }
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas' {
