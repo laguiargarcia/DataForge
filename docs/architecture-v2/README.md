@@ -45,9 +45,8 @@ package with the business rules and the routes of its screens. In the target all
   only the jobs of the part that changed; (4) the engine never imports the product. Today only the
   import-linter contracts in `pyproject.toml` exist (run by the quality gate): `dataforge` and
   `ninho` do not import each other, and the ninho modules do not import one another; there is one
-  package (`dataforge` in `[project]`), and the GetFinance app backend in `workspaces/` still
-  imports `dataforge`. With the walls, the product could move to its own repository later. Data,
-  names, local config and keys stay out of the repository.
+  package (`dataforge` in `[project]`). With the walls, the product could move to its own
+  repository later. Data, names, local config and keys stay out of the repository.
 - **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
   on to be up); the DataForge UI may shrink, but stays as an admin screen matching what runs; list
