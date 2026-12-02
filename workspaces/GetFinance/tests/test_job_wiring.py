@@ -263,8 +263,12 @@ def test_a_failed_run_leaves_one_notice_and_the_next_good_run_clears_it(tmp_path
     assert aviso == {"kind": "run", "key": "failed", "tasks": "passo", "date": aviso["date"]}
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", aviso["date"])
 
+    boa = tmp_path / "ws" / "data" / "avisos" / "ultima_rodada_boa.json"
+    assert not boa.exists()   # the failed run is not a good one (df-8x0m.23.69)
+
     status, avisos = _run_mini(tmp_path, db_url, global_engine, "run-boa", rc=0)
     assert (status, avisos) == ("success", [])
+    assert set(json.loads(boa.read_text(encoding="utf-8"))) == {"finished_at"}
 
 
 # data_warnings answers from the findings this run recorded: a retry repeats the same answer

@@ -327,7 +327,8 @@ tasks:
 
   # Leaves the notice of a failed run through the file channel (DataForge df-ahua.3.2): one line in
   # data/avisos/pendentes.jsonl with the tasks that failed, which the ninho finance screen shows; a
-  # run where nothing failed clears it. It runs at the end of every run: job_failed either ran
+  # run where nothing failed clears it and records when it ended in data/avisos/ultima_rodada_boa.json,
+  # which is how that screen says how old the data is (DataForge df-8x0m.23.69). It runs at the end of every run: job_failed either ran
   # (failed) or was skipped. After job_failed and so after alert_warnings, one level before: the
   # two write the same file and the engine runs a level's tasks at once. Tried again like
   # alert_warnings, for the same reason.

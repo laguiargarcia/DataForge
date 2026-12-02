@@ -9,7 +9,7 @@ The functions are loaded from _delta_util.SCRIPTS, this checkout's scripts.
 import json
 import re
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import polars as pl
@@ -1036,6 +1036,38 @@ def test_alert_failure_clears_the_notice_on_a_run_where_nothing_failed(F, tmp_pa
     monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "")
     assert _run_validation_script(tmp_path, "alert_failure") == 0
     assert [n["kind"] for n in _pending(tmp_path)] == ["data"]
+
+
+# --- the last good run (df-8x0m.23.69) ----------------------------------------------------------
+
+def _last_good_run(tmp_path):
+    return json.loads((tmp_path / "avisos" / "ultima_rodada_boa.json").read_text(encoding="utf-8"))
+
+
+# A run where nothing failed records the instant it ended, with its time zone.
+def test_a_run_where_nothing_failed_records_when_it_ended(F, tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "")
+    before = datetime.now(timezone.utc).replace(microsecond=0)
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    ended = datetime.fromisoformat(_last_good_run(tmp_path)["finished_at"])
+    assert ended.utcoffset() == timedelta(0)
+    assert before <= ended <= datetime.now(timezone.utc)
+    assert "good run recorded in ultima_rodada_boa.json" in capsys.readouterr().out
+
+
+# A failed run leaves the record of the last good one as it was: it is how old the data is.
+def test_a_failed_run_keeps_the_last_good_run(F, tmp_path, monkeypatch):
+    F["write_last_good_run"](datetime(2026, 1, 15, 9, 3, 11, tzinfo=timezone.utc))
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "fetch")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    assert _last_good_run(tmp_path) == {"finished_at": "2026-01-15T09:03:11+00:00"}
+
+
+# A data warning is not a failed run: the data is as fresh as this run.
+def test_a_run_with_only_a_data_warning_is_a_good_run(F, tmp_path, monkeypatch):
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "data_warnings")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    assert "finished_at" in _last_good_run(tmp_path)
 
 
 # Only a data warning failed: that is not a failed run.

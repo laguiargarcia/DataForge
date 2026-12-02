@@ -28,7 +28,7 @@ the file the finance screen shows (df-hsey, df-ahua.3.2).
 | **The smoke test** | From Windows, with nobody's password: `/` answers 200, `/api/eu` and one route of each module answer 401. It is the check a session does by hand today. |
 | **Dev and prod** | The same code; only the configuration differs. Dev is a worktree with the synthetic data of `finance_demo` and a throwaway app database; prod is the Windows folder with the real ones. No third environment: a new screen is tried on prod (Lucas, 2026-11-24). |
 | **Backup** | Stays as it is: the weekly zip (raw, the app database, the edits, the statements) on the same disk. A copy off this disk waits until v2 is stable (df-8x0m.19). |
-| **Notice of a failure** | The pipeline writes what went wrong to a file channel inside the workspace, `data/avisos/pendentes.jsonl` (its format: `docs/caixas/casa.pipeline.validation.md`, "The pending notices file"): a data warning (done, df-hsey) and a failed run (done, df-ahua.3.2). The ninho finance screen shows what is pending at the top (df-8x0m.23.68). The pipeline is the only writer, so it is also the one that clears a notice, on the next good run. Nothing is sent outside the house network. |
+| **Notice of a failure** | The pipeline writes what went wrong to a file channel inside the workspace, `data/avisos/pendentes.jsonl` (its format: `docs/caixas/casa.pipeline.validation.md`, "The pending notices file"): a data warning (done, df-hsey) and a failed run (done, df-ahua.3.2). The ninho finance screen shows what is pending at the top (df-8x0m.23.68). The pipeline is the only writer, so it is also the one that clears a notice, on the next good run. A run that never starts (the PC off, the Task Scheduler did not fire) writes no notice, so the pipeline also records when its last good run ended, in `data/avisos/ultima_rodada_boa.json`, and the finance screen says how old the data is and warns 30 hours after the last good run ended, about noon of the day the 06:00 run did not happen (df-8x0m.23.69; the limit: df-8x0m.23.72, Lucas left it to the session on 2026-12-02). Nothing is sent outside the house network. |
 
 ## Owners
 
@@ -56,6 +56,12 @@ Built with each part:
   route returns it (`tests/ninho/test_avisos.py::test_a_pending_notice_comes_with_its_check_count_and_date`,
   `::test_after_a_good_run_there_is_no_notice`) and the screen shows it at the top (`ninho/telas/e2e/tela.spec.ts`,
   "o aviso do pipeline fica no topo…"; df-hsey, df-8x0m.23.68).
+- A run that never starts does not pass in silence: a good run records when it ended
+  (`workspaces/GetFinance/tests/test_validation.py::test_a_run_where_nothing_failed_records_when_it_ended`,
+  `::test_a_failed_run_keeps_the_last_good_run`), the route returns that instant
+  (`tests/ninho/test_avisos.py::test_the_route_returns_when_the_last_good_run_ended`) and the screen warns once it
+  is 30 hours old (`ninho/telas/src/financas/avisos.test.ts`, "idadeDoDado"; `ninho/telas/e2e/tela.spec.ts`,
+  "sem rodada boa há mais de um dia…"; df-8x0m.23.69, df-8x0m.23.72).
 - A failed run leaves a notice naming the tasks that failed and the next good run clears it
   (`workspaces/GetFinance/tests/test_job_wiring.py::test_a_failed_run_leaves_one_notice_and_the_next_good_run_clears_it`,
   the real engine and the real script; df-ahua.3.2); the route hands out its `tasks` and the screen says

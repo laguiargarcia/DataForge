@@ -69,7 +69,7 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 | `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
-| `data/validation/`, `data/avisos/` (the checks' findings and the pending notices) | Yes | Rewritten on every `finance_daily` run |
+| `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` run; `avisos/ultima_rodada_boa.json` only on a run where nothing failed |
 | `data/bridge/`, `report/` | Yes / ignored | Workbook era, not maintained |
 
 Rules that follow from this table:

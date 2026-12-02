@@ -91,7 +91,7 @@ model {
     }
     validationHoje = componente 'validation' {
       link ../docs/caixas/casa.pipeline.validation.md 'doc'
-      description 'Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
+      description 'Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou, e então registra em data/avisos/ultima_rodada_boa.json quando essa rodada boa terminou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
       technology 'Python'
       metadata {
         codigo ['workspaces/GetFinance/scripts/validation']
