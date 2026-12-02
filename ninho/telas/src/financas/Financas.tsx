@@ -66,7 +66,7 @@ export function Financas() {
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
 
-  // Quatro botões não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista.
+  // Quatro botões não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista. O respiro (p-1 com margem negativa) deixa o anel de foco inteiro, que o overflow cortaria.
   const partes = useRef<HTMLElement>(null)
   useEffect(() => {
     partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -82,7 +82,7 @@ export function Financas() {
             </h1>
             <Logo />
           </div>
-          <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden mt-1" aria-label="Partes de Finanças">
+          <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 py-1 -mb-1" aria-label="Partes de Finanças">
             {PARTES.map(({ id, rotulo }) => (
               <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
                 className={`h-11 px-2 rounded-[999px] font-semibold shrink-0 ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>

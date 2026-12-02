@@ -1022,6 +1022,22 @@ test('na Conferência, num PC o resumo e a lista ficam lado a lado, o cabeçalho
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('na Conferência, num PC o detalhe mais alto que a janela rola até o último suspeito acima da barra de módulos', async ({ page }) => {
+  const muitos = Array.from({ length: 30 }, (_, n) => ({ ...suspeitoE2e, transaction_id: `tx-${n}`, description: `Loja Fictícia ${n}` }))
+  await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: muitos })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('?parte=conferencia')
+  await page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button').click()
+  const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
+  const ultimo = detalhe.getByText('Loja Fictícia 29', { exact: true })
+  await ultimo.scrollIntoViewIfNeeded()
+  const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
+  const caixa = (await ultimo.boundingBox())!
+  expect(caixa.y + caixa.height).toBeLessThanOrEqual(barra.y)
+  const borda = (await detalhe.boundingBox())!
+  expect(borda.y + borda.height).toBeLessThanOrEqual(barra.y)   // o detalhe todo fica acima da barra
+})
+
 test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_demo, sem intervalos, diz que não há nenhum', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: null, suspeitos: null })
   await page.goto('?parte=conferencia')

@@ -131,7 +131,7 @@ function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => 
     botaoVoltar.current?.focus({ preventScroll: true })
   }, [i.id])
   return (
-    <section className={`${cartao} lg:sticky lg:top-48 lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto`} aria-label="Intervalo">
+    <section className={`${cartao} lg:sticky lg:top-48 lg:max-h-[calc(100dvh-12rem-72px-env(safe-area-inset-bottom))] lg:overflow-y-auto`} aria-label="Intervalo">
       <button type="button" ref={botaoVoltar} onClick={voltar}
         className={`${botao} self-start pl-3 bg-faixa text-acento gap-1.5`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
