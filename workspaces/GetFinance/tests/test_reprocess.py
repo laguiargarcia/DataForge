@@ -267,3 +267,75 @@ def test_reprocess_dry_run_does_not_drop_or_run(tmp_path):
                           "--dry-run"], _spy_runner(calls))
     assert calls == [], "dry-run must not execute the transform"
     assert _ids(tmp_path) == {"KEEP"}, "dry-run must not drop the existing table"
+
+
+def _failing_runner(tmp_path, failing_stem, recorder, real=("raw2cleansed",)):
+    """A runner where `failing_stem` fails as a transform process does (the transactions one
+    after writing a partial table). Of the others, those in `real` run the real transform; the rest are only recorded."""
+    inproc = _make_inproc_runner(tmp_path)
+
+    def _run(transform_path, source, target):
+        from pathlib import Path
+        stem = Path(transform_path).stem
+        recorder.append(stem)
+        if stem == failing_stem:
+            if stem == "raw2cleansed":
+                _seed_cleansed_row(tmp_path, "PARTIAL")
+            raise subprocess.CalledProcessError(1, [str(transform_path)])
+        if stem in real:
+            inproc(transform_path, source, target)
+    return _run
+
+
+def test_reprocess_restores_the_old_table_when_its_transform_fails(tmp_path):
+    _seed_cleansed_row(tmp_path, "KEEP")
+    calls = []
+    ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
+                    _failing_runner(tmp_path, "raw2cleansed", calls))
+    assert calls == ["raw2cleansed"]
+    assert _ids(tmp_path) == {"KEEP"}, "the old table is back, not the partial one"
+    assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
+    assert "transactions" in str(ns["_system_exit"].code)
+
+
+def test_reprocess_removes_the_partial_table_when_there_was_no_old_one(tmp_path):
+    ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
+                    _failing_runner(tmp_path, "raw2cleansed", []))
+    assert not (tmp_path / "cleansed" / "transactions").exists()
+    assert "transactions" in str(ns["_system_exit"].code)
+
+
+def test_reprocess_all_runs_the_later_entities_after_one_fails(tmp_path):
+    _seed_txn_partition(tmp_path / "raw", [{"id": "A", "amount": "10.0"}],
+                        [{"id": "acc-1", "type": "BANK"}], "2026-01-01")
+    calls = []
+    ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "all"],
+                    _failing_runner(tmp_path, "raw2cleansed_bills", calls))
+    assert calls == ["raw2cleansed_accounts", "raw2cleansed_bills",
+                     "raw2cleansed", "raw2cleansed_investments"]
+    assert _ids(tmp_path) == {"A"}, "transactions, after the failed bills, was still rebuilt"
+    message = str(ns["_system_exit"].code)
+    assert "bills" in message
+    assert "transactions" not in message
+
+
+def test_reprocess_succeeding_leaves_no_set_aside_table_and_no_exit(tmp_path):
+    _seed_cleansed_row(tmp_path, "STALE")
+    _seed_txn_partition(tmp_path / "raw", [{"id": "A", "amount": "10.0"}],
+                        [{"id": "acc-1", "type": "BANK"}], "2026-01-01")
+    ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
+                    _make_inproc_runner(tmp_path))
+    assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
+    assert "_system_exit" not in ns
+
+
+def test_reprocess_keeps_the_table_an_interrupted_run_set_aside(tmp_path):
+    # A run killed mid-transform left the old table set aside and a partial one in its place. The
+    # next run that fails must give back the old one, not the partial.
+    _seed_cleansed_row(tmp_path, "KEEP")
+    (tmp_path / "cleansed" / "transactions").rename(tmp_path / "cleansed" / "transactions.reprocess-old")
+    _seed_cleansed_row(tmp_path, "HALF")
+    _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
+               _failing_runner(tmp_path, "raw2cleansed", []))
+    assert _ids(tmp_path) == {"KEEP"}
+    assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
