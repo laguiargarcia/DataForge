@@ -1,7 +1,6 @@
 import argparse
 import ast
 import os
-import re
 import yaml
 import polars as pl
 from pathlib import Path
@@ -25,42 +24,6 @@ config_path = Path(
 # 'banco-fictacio'. Always read utf-8.
 cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
 bank_names = cfg.get("banks") or {}                 # "001" -> "Banco do Brasil"
-
-
-def _last4(number):
-    """last4: last 4 digits of `number` after stripping non-digits ('00012345-6' -> '3456')."""
-    digits = re.sub(r"\D", "", str(number or ""))
-    return digits[-4:] if digits else ""
-
-
-def _account_segment(transfer_number):
-    """Account-number segment of transferNumber (its last '/'-part) — used as the last4 source
-    when a BANK account has no `number` ('001/0001/00012345-6' -> '00012345-6')."""
-    if not transfer_number:
-        return None
-    return str(transfer_number).split("/")[-1].strip()
-
-
-def _kind(account_type, subtype):
-    """checking / savings (from subtype) for BANK; credit for CREDIT."""
-    if account_type == "CREDIT":
-        return "credit"
-    sub = (subtype or "").upper()
-    if "SAVING" in sub:
-        return "savings"
-    return "checking"
-
-
-def _bank_code(transfer_number):
-    """bank (COMPE) code = first '/'-segment of transferNumber ('001/0001/00012345-6' -> '001').
-    COMPE codes are always exactly 3 digits; some connectors instead return only 'agency/account'
-    (no bank code — see getfinance-pluggy-integration.md §4), where the first segment is the agency.
-    Return None unless the first segment is a 3-digit code, so those fall to the plain `unknown`
-    placeholder rather than being mis-keyed as `unknown-{agency}`."""
-    if not transfer_number:
-        return None
-    first = str(transfer_number).split("/")[0].strip()
-    return first if re.fullmatch(r"\d{3}", first) else None
 
 
 def _credit_level(credit_data):

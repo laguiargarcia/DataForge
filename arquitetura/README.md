@@ -6,7 +6,7 @@ Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: `docs/ar
 | Vista | Arquivo | O que mostra |
 | --- | --- | --- |
 | `hoje-contexto`, `hoje-conteineres` | `hoje.c4` | O que roda em prod hoje. Muda quando a prod muda. |
-| `hoje-componentes-dataforge`, `-ninho`, `-telas`, `-pipeline`, `-app-financas-backend`, `-app-financas-front` | `componentes-<conteiner>.c4` | Os componentes de cada contêiner de hoje (nível 3), com as setas conferidas no código (abaixo). |
+| `hoje-componentes-dataforge`, `-ninho`, `-telas`, `-pipeline` | `componentes-<conteiner>.c4` | Os componentes de cada contêiner de hoje (nível 3), com as setas conferidas no código (abaixo). |
 | `alvo-contexto`, `alvo-conteineres` | `alvo.c4` | O alvo v2 (quatro peças). As marcas `novo`, `muda` e `sai` dizem o que difere de hoje (abaixo). |
 | `alvo-componentes-dataforge`, `-servidor`, `-app-celular`, `-pipeline` | `componentes-alvo.c4` | Os componentes do alvo nos contêineres que ficam: o que tem marca, o que as fontes do alvo nomeiam e o mínimo que os liga (abaixo). |
 | `index` | `alvo.c4` | Só os dois sistemas, hoje e alvo, como entrada. |
@@ -17,7 +17,7 @@ Desenhos C4 do sistema, em texto, versionados aqui. Fonte do conteúdo: `docs/ar
 
 A tag `#servidoPelaProd` vai nos menores elementos (não nas instâncias de implantação) que uma tela
 ou a API leem e que rodam na prod do Windows, no hoje e no alvo: os componentes que servem ou leem
-(API do DataForge, rotas do ninho e do backend Finanças), os componentes de front que chamam um
+(API do DataForge, rotas do ninho), os componentes de front que chamam um
 servidor e os bancos que uma tela mostra; não os contêineres inteiros, para que um bead da CLI ou do
 motor não seja cobrado. Fechar um bead com `c4:` de um elemento marcado, de um descendente dele, ou de
 um contêiner que tem um marcado dentro (o topo, `casaHoje`/`casaAlvo`, não desce) pede
@@ -134,10 +134,7 @@ Convenções:
   `<conteiner>` é o nome curto, sem o sufixo `Hoje`/`Alvo`; o `extend` usa o id inteiro
   (`componentes-telas.c4` faz `extend casaHoje.telasNinhoHoje`). A seta que sai de um componente para
   outro contêiner fica no arquivo do contêiner de origem; `hoje.c4` só tem a seta de resumo do par
-  quando a regra 5 das Regras do desenho pede. Exceção: o app Finanças tem um arquivo só,
-  `componentes-app-financas.c4`, para os seus dois contêineres, com as vistas
-  `hoje-componentes-app-financas-backend` e `hoje-componentes-app-financas-front`
-  (df-8x0m.23.47.7).
+  quando a regra 5 das Regras do desenho pede.
 - No alvo, um arquivo só, `componentes-alvo.c4`, com um `extend casaAlvo.<conteiner>` e uma vista
   `alvo-componentes-<conteiner>` por contêiner que fica. Um só porque o alvo é um plano, lido e
   revisto de uma vez, e as suas setas cruzam os contêineres (o que sai de um entra noutro); cada
@@ -184,7 +181,7 @@ da docstring dele:
    forma normal (sem `./`, `..` nem `/` nas pontas) e é arquivo versionado ou pasta com arquivo
    versionado (`git ls-files`, não o disco).
 2. O dono de um arquivo é o elemento de caminho mais longo que o contém. Contêineres se aninham por
-   caminho, não no modelo: o arquivo de `apps/financas` é do contêiner dele, não do pipeline.
+   caminho, não no modelo: o arquivo de `ninho/financas` é do contêiner dele, não do pipeline.
 3. Cada import estático entre arquivos de donos diferentes tem seta, quando ao menos um dos donos é
    componente: origem = dono de quem importa, destino = dono do importado, exatamente (seta entre os
    pais ou entre os filhos não conta; título e kind livres). Não se cobra seta entre ancestral e
@@ -244,7 +241,7 @@ com o Python do `.python-version`.
 
 `fluxos.c4` desenha os fluxos principais de hoje passo a passo, uma `dynamic view` por fluxo, e só
 os que já têm teste de ponta a ponta: entrar no ninho, lista de compras, desejos, corrigir a
-categoria no celular e aplicar, o resumo do mês e a regra com correção no app Finanças.
+categoria no celular e aplicar.
 
 Que teste ganha vista: uma vista por fluxo principal, isto é, um caminho que uma pessoa (ou o
 agendador) percorre de ponta a ponta e que passa por um caminho diferente de contêineres ou

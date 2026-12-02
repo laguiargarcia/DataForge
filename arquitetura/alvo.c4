@@ -47,7 +47,7 @@ model {
       #muda
       link ../docs/architecture-v2/server-modules.md 'doc'
       link ../docs/architecture-v2/operations.md 'doc extra'
-      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
+      description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
         bead 'df-8x0m.23.21'
@@ -64,13 +64,10 @@ model {
       }
     }
     extratosAlvo = banco 'Extratos em PDF' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: o servidor já grava; o backend do app Finanças do PC, que ainda grava também, sai com o app'
+      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). O servidor é o único que grava'
       technology 'Pasta de arquivos (ninho-dados/extratos)'
-      metadata {
-        bead 'df-8x0m.23.61'
-      }
     }
     lagoAlvo = banco 'Lago' {
       #muda #servidoPelaProd
@@ -108,26 +105,6 @@ model {
       description 'Escrito só pelo DataForge; o servidor sabe o estado de uma execução por run-state, nunca lê o arquivo'
       technology 'SQLite (dataforge.db)'
     }
-    financasAlvo = conteiner 'Backend GetFinance' {
-      #sai #servidoPelaProd
-      link ../docs/caixas/casa.financas.md 'doc'
-      description 'O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.62); apagado, não movido (engine-scope.md, df-8x0m.23.61)'
-      technology 'Python, FastAPI'
-      metadata {
-        bead 'df-8x0m.23.61'
-        codigo ['workspaces/GetFinance/apps/financas/backend']
-      }
-    }
-    frontFinancasAlvo = conteiner 'Front do app Finanças' {
-      #sai #servidoPelaProd
-      link ../docs/caixas/casa.frontFinancas.md 'doc'
-      description 'As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.62, df-8x0m.23.63); apagado (df-8x0m.23.61)'
-      technology 'React, TypeScript; na janela Qt do DataForge ou no navegador do PC'
-      metadata {
-        bead 'df-8x0m.23.61'
-        codigo ['workspaces/GetFinance/apps/financas']
-      }
-    }
   }
 
   donoAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos, as finanças e a agenda pelo celular' {
@@ -155,12 +132,6 @@ model {
     }
   }
   donoAlvo -> casaAlvo.servidorAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)'
-  donoAlvo -> casaAlvo.frontFinancasAlvo 'Usa o app Finanças no PC (janela Qt ou navegador)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
   casaAlvo.dataforgeAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)'
 
@@ -206,42 +177,6 @@ model {
       bead 'df-8x0m.23.10'
     }
   }
-  casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo 'Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
-  casaAlvo.dataforgeAlvo -> casaAlvo.financasAlvo 'Inicia e para o backend; repassa as chamadas do app Finanças' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as edições (segundo escritor)' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo 'Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
-  casaAlvo.financasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Lê o curated e as contas do cleansed, fora das tabelas publicadas' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
-  casaAlvo.financasAlvo -> casaAlvo.pipelineAlvo 'Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.61'
-    }
-  }
   casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação' {
     #muda
     metadata {
@@ -277,8 +212,8 @@ views {
     // Depois das regras de tag: uma aresta que junta setas de marcas diferentes pegaria a cor de uma
     // delas. Cada uma leva a cor da seta daquele nível (componentes-alvo.c4, cabeçalho).
     include donoAlvo -> casaAlvo with {
-      title 'Usa o app no celular; administra o DataForge e o ninho no PC; o app Finanças do PC sai'
-      color amber
+      title 'Usa o app no celular; administra o DataForge e o ninho no PC'
+      color gray
     }
     include casaAlvo -> agendadorAlvo with {
       color gray

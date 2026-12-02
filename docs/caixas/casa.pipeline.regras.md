@@ -44,7 +44,7 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
 ## How to run and test
 
 `pytest workspaces/GetFinance/tests/test_edicao.py workspaces/GetFinance/tests/test_classificacao.py
-workspaces/GetFinance/tests/test_classificacao_propriedades.py workspaces/GetFinance/tests/test_backend_edicao.py`; ninho's side: `tests/ninho/test_edicoes.py`.
+workspaces/GetFinance/tests/test_classificacao_propriedades.py`; ninho's side: `tests/ninho/test_edicoes.py`.
 
 ## Known traps
 
@@ -57,7 +57,6 @@ workspaces/GetFinance/tests/test_classificacao_propriedades.py workspaces/GetFin
 | --- | --- | --- |
 | cleansed2curated, report, conferencias import them | `arquitetura/componentes-pipeline.c4::cleansed2curatedHoje->regrasHoje`, `::reportHoje->regrasHoje`, `::conferenciasHoje->regrasHoje` | none |
 | ninho's finance module loads `edicao` and writes corrections | `arquitetura/componentes-ninho.c4::financasNinhoHoje->regrasHoje` | `docs/architecture-v2/edits.md` |
-| Finanças backend routes import them | `arquitetura/componentes-app-financas.c4::rotasFinancasHoje->regrasHoje` | `docs/architecture-v2/edits.md` |
 
 ## Target
 

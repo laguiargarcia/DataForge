@@ -11,8 +11,6 @@ deployment {
       instanceOf agendadorHoje
       instanceOf casaHoje.dataforgeHoje
       instanceOf casaHoje.pipelineHoje
-      instanceOf casaHoje.financasHoje
-      instanceOf casaHoje.frontFinancasHoje
       instanceOf casaHoje.ninhoHoje
       instanceOf casaHoje.lagoHoje
       instanceOf casaHoje.edicaoHoje
@@ -36,7 +34,7 @@ deployment {
     technology 'GitHub Actions'
 
     ciUbuntu = ambiente 'Ubuntu' {
-      description 'Os testes do motor, da GUI, do GetFinance, do app Finanças e das telas do ninho; o job arquitetura, o portão de qualidade, a guarda de vazamento, a mutação e o Sonar'
+      description 'Os testes do motor, da GUI, do GetFinance e das telas do ninho; o job arquitetura, o portão de qualidade, a guarda de vazamento, a mutação e o Sonar'
       technology 'ubuntu-latest'
     }
     ciWindows = ambiente 'Windows' {

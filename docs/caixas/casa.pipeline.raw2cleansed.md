@@ -14,7 +14,7 @@ a path that starts with `scripts/` or `jobs/` is under `workspaces/GetFinance/`.
 
 | Task | Script | Writes `cleansed.` | How |
 | --- | --- | --- | --- |
-| `transform_accounts` | `raw2cleansed_accounts.py` | `accounts` | overwrite, latest per id |
+| `transform_accounts` | `raw2cleansed_accounts.py` | `accounts`, `account_ids` | overwrite, latest per current id; `account_ids` maps every id raw ever had to its current one (df-plnmm) |
 | `transform_bills` | `raw2cleansed_bills.py` | `bills` | overwrite, latest per id |
 | `transform_investments` | `raw2cleansed_investments.py` | `investments` | overwrite |
 | `transform` | `raw2cleansed.py` | `transactions` | delete + merge, accumulates |

@@ -2,7 +2,7 @@
 
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
 ``extrato`` job reads it as input. The job fails on a PDF it cannot read, and the daily job with it,
-so the upload repeats the PC app's refusals before the file gets its name in the folder, with the
+so the upload refuses before the file gets its name in the folder, with the
 workspace's own statement reader (``regras.extrato``, one copy of the rules): the layout must be
 known, exactly one BANK account of ``cleansed.accounts`` must match, and no earlier upload may hold
 the same period of that account. Who sent each file is a row of the table ``financas_extratos_enviados``

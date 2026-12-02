@@ -46,8 +46,7 @@ Paths starting with `scripts/` or `apps/` are relative to `workspaces/GetFinance
   yesterday's data stays; a `suspicious` one is recorded and the write goes on
   (`scripts/functions/functions.py::IMPOSSIBLE`, `::SUSPICIOUS`; decided in ADR 0004, df-ahua.3).
 - The rule modules in `scripts/report` are loaded by `sys.path`, by the tasks
-  (`scripts/raw2cleansed/raw2cleansed.py`), the Finanças backend
-  (`apps/financas/backend/main.py`) and ninho (`ninho/financas/regras.py::edicao`).
+  (`scripts/raw2cleansed/raw2cleansed.py`) and ninho (`ninho/financas/regras.py::edicao`).
 
 ## How to run and test
 
@@ -73,7 +72,7 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 | the backup task writes the weekly zip and deletes the older ones (`arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje`; [Zips do backup](casa.backup.md)) | none; df-8x0m.19 |
 | the landing task fetches from Pluggy (`arquitetura/componentes-pipeline.c4::landingHoje->pluggyHoje`; target `arquitetura/alvo.c4::pipelineAlvo->pluggyAlvo`) | `docs/getfinance-pluggy-integration.md` |
 | target: fetches from other sources (`arquitetura/alvo.c4::pipelineAlvo->outrasFontesAlvo`, df-8x0m.23.10; [outrasFontes](outrasFontes.md)) | to be written in df-8x0m.23.10 |
-| server and backend import the rules (`arquitetura/hoje.c4::financasHoje->pipelineHoje`, `::ninhoHoje->pipelineHoje`) | `docs/architecture-v2/server-modules.md`, `edits.md` |
+| the server imports the rules (`arquitetura/hoje.c4::ninhoHoje->pipelineHoje`) | `docs/architecture-v2/server-modules.md`, `edits.md` |
 
 ## Target
 

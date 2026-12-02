@@ -48,6 +48,12 @@ if not files:
 # bill picks up its newest state) — safe to drop and rebuild every run.
 raw = read_raw(files)
 validate(raw, "raw.bills", RAW_BILLS_RULES)
+# The bills of an account Pluggy re-created under a new id are bills of the current id (df-plnmm):
+# the statement the new item brings again is then a re-issue of the same account and due month,
+# which functions.py::kept_bill_ids settles.
+acc_files = sorted(_glob.glob(str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")))
+if acc_files:
+    raw = to_current_account(raw, "accountId", current_account_ids(read_raw(acc_files)))
 df = latest_by_key([raw], ["id"], "ingested_at")
 
 # Pluggy omits a key when no bill in the fetch carries it, and the raw writer only emits

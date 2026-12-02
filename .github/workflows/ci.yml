@@ -161,38 +161,8 @@ jobs:
         if: always()
         # Read by the report job, which comments on the PR.
         with: { name: report-tests-getfinance, path: report/, if-no-files-found: ignore }
-  app-financas:
-    # The GetFinance web app (df-bsb2.2.3): unit tests, and the committed dist/ must be the build of
-    # the current src/. The Playwright e2e stays local (it needs the finance_demo data and a browser).
-    # Not a required check itself: the required `tests` job needs it, so a red app blocks the merge.
-    runs-on: ubuntu-latest
-    permissions: { contents: read }
-    defaults: { run: { working-directory: workspaces/GetFinance/apps/financas } }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-          cache: npm
-          cache-dependency-path: workspaces/GetFinance/apps/financas/package-lock.json
-      - name: Install
-        run: npm ci
-      - name: Unit tests and build
-        shell: bash   # pipefail: each command's exit code survives the tee
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/report"
-          { npm test && npm run build; } 2>&1 | tee "$GITHUB_WORKSPACE/report/app-financas.txt"
-      - name: Committed dist is the build
-        shell: bash
-        run: |
-          changed=$(git status --porcelain --untracked-files=all -- dist)
-          if [ -n "$changed" ]; then echo "dist differs from the build of src (run npm run build and commit dist):"; echo "$changed"; exit 1; fi
-      - uses: actions/upload-artifact@v7
-        if: always()
-        # Read by the report job, which comments on the PR.
-        with: { name: report-app-financas, path: report/, if-no-files-found: ignore }
   telas-ninho:
-    # The ninho screen (df-8x0m.23.13.5), in the mould of app-financas: unit tests, and the committed
+    # The ninho screen (df-8x0m.23.13.5): unit tests, and the committed
     # dist/ (which the ninho server hands out) must be the build of the current src/. The Playwright
     # test stays local (it runs finance_demo on a scratch copy and needs a browser).
     # Not a required check itself: the required `tests` job needs it.
@@ -309,7 +279,7 @@ jobs:
   coverage:
     # Merges every part's coverage into the coverage.xml the sonar job reads, and the shards'
     # durations into the cache the next run splits by. Waits only for the jobs that write them, so
-    # sonar starts without waiting for orders or the web app (df-n8ac.37).
+    # sonar starts without waiting for orders (df-n8ac.37).
     needs: [tests-shard, tests-gui, tests-getfinance]
     if: always()
     runs-on: ubuntu-latest
@@ -345,10 +315,10 @@ jobs:
         if: steps.durations.outputs.merged == 'true'
         with: { path: .test_durations, key: "test-durations-linux-${{ github.run_id }}" }
   tests:
-    # Required check: every engine shard, the GUI job, the GetFinance tests, its web app, the ninho screen, the
+    # Required check: every engine shard, the GUI job, the GetFinance tests, the ninho screen, the
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
     # df-n8ac.29) and the coverage merge passed.
-    needs: [tests-shard, tests-gui, tests-getfinance, app-financas, telas-ninho, arquitetura, orders, coverage]
+    needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, coverage]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -357,14 +327,13 @@ jobs:
           SHARDS: "${{ needs.tests-shard.result }}"
           GUI: "${{ needs.tests-gui.result }}"
           GETFINANCE: "${{ needs.tests-getfinance.result }}"
-          APP: "${{ needs.app-financas.result }}"
           TELAS: "${{ needs.telas-ninho.result }}"
           ARQUITETURA: "${{ needs.arquitetura.result }}"
           ORDERS: "${{ needs.orders.result }}"
           COVERAGE: "${{ needs.coverage.result }}"
         run: |
-          echo "tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, app-financas: $APP, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
-          [ "$SHARDS" = "success" ] && [ "$GUI" = "success" ] && [ "$GETFINANCE" = "success" ] && [ "$APP" = "success" ] && [ "$TELAS" = "success" ] && [ "$ARQUITETURA" = "success" ] && [ "$ORDERS" = "success" ] && [ "$COVERAGE" = "success" ]
+          echo "tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
+          [ "$SHARDS" = "success" ] && [ "$GUI" = "success" ] && [ "$GETFINANCE" = "success" ] && [ "$TELAS" = "success" ] && [ "$ARQUITETURA" = "success" ] && [ "$ORDERS" = "success" ] && [ "$COVERAGE" = "success" ]
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
     # the 70 bugs on record existed only on Windows (NTFS path rules, quoting, cp1252). No coverage
@@ -799,7 +768,7 @@ jobs:
     if: always() && github.event_name == 'pull_request'
     # mutation-targets: a failed pick leaves mutation skipped, which alone would read as fine.
     # mutation-ok: it writes the mutation gate's report (df-n8ac.32).
-    needs: [leak-scan, quality, tests, tests-getfinance, app-financas, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
+    needs: [leak-scan, quality, tests, tests-getfinance, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
     runs-on: ubuntu-latest
     # The only job with a write token: it also posts the drawing diff (df-8x0m.23.38), not a job of its own.
     permissions: { contents: read, issues: write, pull-requests: write }

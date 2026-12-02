@@ -17,7 +17,7 @@ data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON
    │  raw2cleansed/raw2cleansed{,_accounts,_bills,_investments}.py
    │      (transform: dedupe by id, type-cast, rename accountName→account)
    ▼
-data/cleansed/<table>/   (Delta tables: transactions, accounts, bills, investments;
+data/cleansed/<table>/   (Delta tables: transactions, accounts, account_ids, bills, investments;
                           investments_unmapped is written by the curated task dim_investments)
    │  cleansed2curated/*.py     (build star schema: conformed dims + facts)
    ▼
@@ -32,7 +32,7 @@ data/curated/<table>/    (Delta tables: dim_account, dim_investment, dim_calenda
 data/curated/<table>/    (fact_transaction_classified, edicao_aplicada, report_*)
    │
    ▼
-API do DataForge (/api/workspaces/<ws>/tables/<table>) ──► app Finanças (apps/financas)
+servidor do ninho (ninho/financas) ──► telas de finanças do ninho
 ```
 
 Compute is **Polars + delta-rs** (`deltalake`). No DuckDB; the layers hold no `.db` file (the edits
@@ -70,6 +70,13 @@ overwrites a leftover.
 Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
 (`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `investments_unmapped`. No account is
 quarantined since df-6j6: every account flows to `dim_account`.
+
+An account Pluggy re-created under a new id (a delete-and-recreate of its item) is one account
+(DataForge df-plnmm): `functions.py::current_account_ids` maps the old id to the current one when both
+have the same bank code, kind and last 4 digits and the old one stopped arriving before the new one
+first arrived. `accounts` has the current id only; `account_ids` (`id, itemId, current_id`) keeps every
+id raw ever had. Bills, balance snapshots and the balance check read the old id's raw rows as rows of
+the current id. Transactions do not yet (DataForge df-plnmm.2), so a reconnect still stops the daily job, at `curate`.
 
 `transactions` key columns:
 ```
@@ -200,7 +207,7 @@ intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval wi
 
 ### curated — `extrato`, `extrato_saldos` and `extrato_arquivos` (built by `cleansed2curated_extrato.py`)
 The bank only exports the checking-account statement as a PDF. The owner uploads each one through the
-Finanças app (its backend's `POST /extratos` checks it and saves it as `extrato_<from>_<to>.pdf`, df-7xk9.2)
+Finanças screen of ninho (`POST /api/financas/extratos` checks it and saves it as `extrato_<from>_<to>.pdf`)
 or drops it by hand in `../../ninho-dados/extratos/` (connection `extratos`, beside the house app's database; not versioned, and the `backup`
 job zips the folder with raw, since a statement has no rebuild). The task `extrato` reads every `.pdf` there with `pypdf` and writes:
 ```
@@ -281,9 +288,9 @@ is later (`::FACT_DATE_COLUMNS`, `::_data_driven_end`). There is no fixed end ye
 
 Since 2026-11-09 (DataForge df-cns) the report logic runs in the ETL: the `classify` and `report`
 tasks, what they read and write and the jobs they run in are in
-[report](../../../docs/caixas/casa.pipeline.report.md). The Finanças app (`apps/financas`) reads their tables (`curated.fact_transaction_classified`,
-`curated.edicao_aplicada`, `curated.report_*`), and its backend (`apps/financas/backend`) edits the
-categories, rules and per-transaction corrections in `data/edicao.db` and asks DataForge for a
+[report](../../../docs/caixas/casa.pipeline.report.md). The ninho finance module (`ninho/financas`) reads their tables (`curated.fact_transaction_classified`,
+`curated.edicao_aplicada`, `curated.report_*`) and edits the
+categories, rules and per-transaction corrections in `data/edicao.db` and asks the engine for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
 (history only).

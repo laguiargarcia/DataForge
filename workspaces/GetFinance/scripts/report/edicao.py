@@ -3,8 +3,7 @@ transação e divergências da conferência pelo saldo marcadas como explicadas)
 
 O banco fica em data/ (conexão `edicao` do connections.yaml): é ambiente, nenhum deploy o leva,
 então uma edição nunca é sobrescrita e cada workspace tem as suas. O ETL só lê, por `abrir_leitura`; quem escreve é o
-servidor do ninho (e é ele quem migra), a carga inicial (uma vez) e o backend do app Finanças do PC
-(apps/financas/backend), pelas funções de escrita no fim deste módulo. Cada uma valida, grava e soma 1 em `versao` numa transação só; uma
+servidor do ninho (e é ele quem migra), a carga inicial (uma vez), pelas funções de escrita no fim deste módulo. Cada uma valida, grava e soma 1 em `versao` numa transação só; uma
 gravação recusada levanta `Recusa` e não muda nada.
 
 As edições são de uma pessoa (df-8x0m.23.6.8.2): categorias e mapeamento têm a pessoa na chave, correções
@@ -42,8 +41,7 @@ COLS_MAPEAMENTO = {"padrao": "padrao", "subcategoria": "subcategoria"}
 COLS_CORRECOES = {"transacao_id": "transacao_id", "subcategoria": "subcategoria"}
 SCHEMA_EXPLICACOES = {"conta": pl.String, "ate": pl.String, "diferenca": pl.Float64, "motivo": pl.String}
 
-# Um dono que ninguém escolheu: o app Finanças do PC (apps/financas/backend) não conhece pessoas e
-# escreve num banco que ainda não tem dono (esquema antigo, ou vazio), e a carga inicial do finance_demo
+# Um dono que ninguém escolheu: quem escreve sem conhecer pessoas (`pessoa` None) grava num banco que ainda não tem dono (esquema antigo, ou vazio), e a carga inicial do finance_demo
 # semeia um banco sem ninho. As linhas ficam deste dono até o ninho abrir o banco com a pessoa que tem o
 # módulo finanças: a abertura passa tudo para ela (`_adotar`).
 DONO_PROVISORIO = "provisorio"
@@ -185,7 +183,7 @@ def abrir(caminho: Path, financistas: list[str] | None = None) -> sqlite3.Connec
     """Abre o banco para escrita, criando o arquivo e o esquema se faltarem, e migra um banco no esquema
     de antes das pessoas. `financistas`: os ids das pessoas com o módulo finanças, para quem conhece
     pessoas (o servidor do ninho); com ela, as linhas sem dono vão para a única pessoa da lista, e com
-    outro número `Recusa` (o banco fica como estava). Sem ela (o app do PC, a carga inicial), as linhas
+    outro número `Recusa` (o banco fica como estava). Sem ela (a carga inicial), as linhas
     antigas ficam do dono provisório."""
     Path(caminho).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(caminho)
@@ -220,7 +218,7 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
 
 
 class VariasPessoas(Recusa):
-    """O banco tem edições de mais de uma pessoa e quem pergunta (o ETL, o app do PC) ainda não sabe
+    """O banco tem edições de mais de uma pessoa e quem pergunta (o ETL) ainda não sabe
     de quem é cada coisa."""
 
     def __init__(self, donos: list[str]) -> None:
@@ -326,7 +324,7 @@ def carga_inicial(conn: sqlite3.Connection, pessoa: str, dicionario: pl.DataFram
     return n_dic, n_map
 
 
-# --- escrita (servidor do ninho, app do PC) --------------------------------------------------------
+# --- escrita (servidor do ninho, carga inicial) --------------------------------------------------------
 
 _CAMPO_SUBCATEGORIA = "a subcategoria"
 
@@ -350,7 +348,7 @@ def _subir_versao(conn: sqlite3.Connection, pessoa: str) -> None:
 def _gravacao(conn: sqlite3.Connection, pessoa: str | None) -> Iterator[str]:
     """Uma gravação da pessoa: BEGIN IMMEDIATE (a checagem e a escrita não deixam outro escritor entrar no
     meio), o corpo e a versão dela somada; uma exceção desfaz tudo. `pessoa` None é quem não conhece
-    pessoas (o app do PC): a única que o banco tem, escolhida já dentro da transação, para que uma
+    pessoas (a carga inicial): a única que o banco tem, escolhida já dentro da transação, para que uma
     adoção do ninho não caia entre a escolha e a escrita. Entrega a pessoa da gravação."""
     with conn:
         conn.execute(_ESCRITA)

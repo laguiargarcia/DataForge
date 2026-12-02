@@ -3,7 +3,7 @@ import { lerResumo, type CategoriaDoResumo, type Resumo as DoMes } from './api'
 import { mensagem } from './aplicar'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
 
-// A parte Resumo do módulo finanças (df-8x0m.23.19.3), com o desenho do app do PC: o que sobrou no
+// A parte Resumo do módulo finanças (df-8x0m.23.19.3): o que sobrou no
 // mês, o que entrou e saiu, as três faixas (na conta, investido, próxima fatura) e "Para onde foi",
 // a lista por categoria, que ao tocar abre o detalhe com as transações dela. As contas vêm prontas
 // do servidor (ninho/financas/leitura.py::resumo); aqui só se mostra, e um número null é "—".

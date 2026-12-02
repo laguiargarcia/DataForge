@@ -140,7 +140,7 @@ Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cl
 `dim_calendar.py` is the job's `calendar` task; what its `--start` and `--end` set: `architecture.md`,
 "dim_calendar".
 
-The report is the Finanças app (`apps/financas`), which reads the `curated.report_*` tables. The
+The report is the finance module of ninho, which reads the `curated.report_*` tables. The
 Excel workbooks under `report/` are not maintained (README, "Report logic").
 
 ## Delta table layout

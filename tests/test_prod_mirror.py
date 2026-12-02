@@ -20,7 +20,7 @@ LOCALS = {
     "config/investments.yaml": "real holdings\n",
     ".venv/pyvenv.cfg": "home = x\n",
     "scripts/__pycache__/functions.cpython-314.pyc": "pyc",
-    "apps/financas/node_modules/x/index.js": "x",
+    "tools/node_modules/x/index.js": "x",
 }
 
 

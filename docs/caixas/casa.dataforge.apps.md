@@ -31,7 +31,7 @@ status: pronto
   and why it fails closed: [workspace-layout.md](../workspace-layout.md), "Writing a backend".
 - **Shortcut.** `dataforge app --atalho` makes a Windows Desktop `.lnk`; elsewhere it prints the
   command (`dataforge/shortcut.py::create_app_shortcut`, `dataforge/cli.py::_app_shortcut`).
-- It does not know what an app does; the Finanças app is `workspaces/GetFinance/apps/financas`.
+- It does not know what an app does; no workspace has one since the PC Finanças app was deleted (df-8x0m.23.61), and the box leaves in df-8x0m.23.62.
 
 ## Rules and invariants
 
@@ -49,15 +49,11 @@ pytest tests/test_apps.py tests/test_apps_proxy.py tests/test_apps_static.py \
 
 - An orphan `-m uvicorn backend.main` whose server died is a leftover of an old release and may be
   stopped by hand (`bd memories deploy-prod-busy`).
-- The desktop shortcuts and what each opens: `bd memories app-financas-atalho`.
 
 ## Who it talks to
 
 | Arrow | Contract |
 | --- | --- |
-| Apps → rotasFinancas (starts/stops the backend, token) | none in `docs/architecture-v2/` |
-| Apps → frontFinancas (reads `app.yaml`, finds `dist`) | none |
-| rotasFinancas → Apps (imports `app_guard`) | none; import |
 | CLI, API, GUI, segundo plano → Apps | none; Python import |
 | Apps → instância (presence), definição (yamlio), compat | [compat](../subsystems/compat.md) |
 

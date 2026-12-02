@@ -38,8 +38,7 @@ what the lock does not list. Renovate opens the upgrade PRs, weekly, with autome
 except for the quality gate's tools.
 `DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves under
 `$DATAFORGE_HOME/workspaces/<name>`, so with the clone as home `dataforge run` runs the main
-checkout's scripts, not your change, and the Finanças e2e looks for the worktree's synthetic data
-(`workspaces/GetFinance/apps/financas/playwright.config.ts::marca`). The clone (`~/src/DataForge`) is right only for work outside a
+checkout's scripts, not your change. The clone (`~/src/DataForge`) is right only for work outside a
 worktree. Never point it at the Windows folder.
 
 ### GetFinance workspace (df-bsb2.2)
@@ -61,8 +60,7 @@ The demo writes `workspaces/GetFinance/data/` of the checkout it runs in (gitign
 start over. Its fetch refuses a `data/raw/` it did not write, and the real fetch refuses one the demo
 wrote (`data/raw/SYNTHETIC`). The workspace's tests run in their own pytest process (its
 `pytest.ini`; its `tests` package cannot share one with the engine's), so `pytest tests` does not
-reach them. The app's unit tests and build run in CI job `app-financas`; its Playwright e2e is local,
-after `finance_demo` (section "Workspace web apps" below).
+reach them.
 
 One leak guard covers the whole repo, the workspace included: `scripts/leakguard.py` (pre-commit and
 CI job `leak-scan`). It is the command; its parts are `scripts/leakguard_checkout.py`,
@@ -331,7 +329,7 @@ uvicorn dataforge.api:app --reload --port 8000
 
 ```bash
 # Start the server via the CLI (default 127.0.0.1:8000); also prints one URL per
-# discovered workspace app, e.g. "Finanças: http://127.0.0.1:8000/apps/GetFinance/financas/"
+# discovered workspace app
 dataforge serve [--host H] [--port P] [--reload]
 ```
 
@@ -611,7 +609,7 @@ python -m ninho pessoas listar                                   # name, modules
 
 ### The ninho screen (`ninho/telas`, df-8x0m.23.13.5)
 
-An iPhone-sized front (React + TypeScript + Vite + Tailwind, like the Finanças app). `src/App.tsx`
+An iPhone-sized front (React + TypeScript + Vite + Tailwind). `src/App.tsx`
 is the shell: a bottom bar switches between the modules, each with its screen in `src/<modulo>/`
 (a new module is one entry in `MODULOS`); `?tela=<modulo>` opens one, else the first
 (df-8x0m.23.20.2). The shell first asks `GET /api/eu` who is logged in: the bar shows, and the page
@@ -684,18 +682,3 @@ only: read them there. The page of the deployed commit is `<win>\arquitetura.htm
 deploy ("Updating prod").
 
 When prod changes shape, change `hoje.c4` in the same change.
-
-## Workspace web apps (e.g. `workspaces/GetFinance/apps/financas`)
-
-Run from the app folder; needs Node only for development:
-
-```bash
-npm run dev        # Vite dev server
-npm test           # unit tests (vitest)
-npm run test:e2e   # builds, then runs Playwright; run `dataforge run GetFinance finance_demo` first
-npm run build      # type-check + build dist/ (served by DataForge; commit it)
-```
-
-The e2e refuses to start without `data/raw/SYNTHETIC` (the demo's data), so it never shows real
-data: run `finance_demo` first with `DATAFORGE_HOME` set to this worktree. Before committing, run `npm run build` and commit `dist/` with every change to `src/`: CI job
-`app-financas` fails when the committed `dist/` differs from the build.

@@ -1,5 +1,5 @@
 // Busca e filtros da lista de transações, aplicados no aparelho sobre o mês carregado, e os meses que
-// o seletor oferece. Modelo: workspaces/GetFinance/apps/financas/src/transacoes.ts (filtrar, categoriasDe).
+// o seletor oferece.
 import type { Transacao } from './api'
 
 export const SEM_CATEGORIA = '(sem categoria)'
