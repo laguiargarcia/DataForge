@@ -26,7 +26,8 @@
 # exits 3 and changes nothing. $PROD_TMP/df-deploy.state says "running <sha> <time>" from the start
 # and "finished <sha> <exit>" at the end, so a deploy that never reached its end (its shell was
 # killed mid-run, or a step before update-prod failed) is reported by the next one (df-4j83).
-# update-prod exit 3 means prod was busy and nothing changed: run this again later.
+# update-prod exit 3 means prod was busy and nothing changed: run this again later. A -Check that
+# itself fails (any code but 0, 3, 5) ends the same way: it changed nothing.
 # Exit 4 means the move to a new Python failed and update-prod put the old venv back as it was.
 # Exit 5 means refused, nothing changed: inside a closed window (05:30 to 06:30 every day, the
 # finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
@@ -208,9 +209,11 @@ case $rc in
            exit "$rc"
        fi ;;
     3|5) ;;   # refused before anything was stopped: said below
-    *) finished "$rc"
-       echo "deploy: update-prod -Check failed (exit $rc); nothing changed" >&2
-       exit "$rc" ;;
+    *) # The check itself broke (a PowerShell or interop hiccup): it changes nothing, so this ends
+       # as a refusal, which the timer tries again (df-yxaly).
+       echo "deploy: update-prod -Check failed (exit $rc); nothing changed, run scripts/prod/deploy.sh again later" >&2
+       finished 3
+       exit 3 ;;
 esac
 if [[ $rc == 0 ]]; then
     update_prod "${args[@]}" || rc=$?

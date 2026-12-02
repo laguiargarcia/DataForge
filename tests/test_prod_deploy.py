@@ -328,11 +328,15 @@ def test_a_refusal_before_the_stop_touches_nothing(prod, rcs, said):
     assert _kinds(prod) == ["check"]
 
 
-def test_a_failed_check_changes_nothing_and_is_not_rolled_back(prod):
-    r = _deploy(prod["repo"], _with(prod, check="1"))
-    assert r.returncode == 1
-    assert "-Check failed (exit 1); nothing changed" in r.stderr
+@pytest.mark.parametrize("code", ["1", "127"])
+def test_a_check_that_breaks_changes_nothing_and_ends_as_a_refusal(prod, code):
+    """The timer tries a refusal again (exit 3); any other code it would never retry (df-yxaly)."""
+    r = _deploy(prod["repo"], _with(prod, check=code))
+    assert r.returncode == 3
+    assert f"-Check failed (exit {code}); nothing changed, run scripts/prod/deploy.sh again later" in r.stderr
     assert _kinds(prod) == ["check"]
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert _state(prod) == f"finished {sha} 3\n"
 
 
 @pytest.mark.parametrize("now", ["2026-12-02 05:30", "2026-12-02 06:29", "2026-12-06 05:45",

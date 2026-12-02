@@ -171,7 +171,7 @@ Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
 before df-8x0m.23.67 has no copy: rolling back to it leaves the scripts as they are.
 
 **Exit codes of `scripts/prod/deploy.sh`:** 0 deployed; 3 prod is busy (another deploy holds the
-lock, or a process runs from `.venv-prod`), nothing changed, run it again
+lock, a process runs from `.venv-prod`, or `update-prod -Check` itself broke), nothing changed, run it again
 later; 4 the move to the release's Python failed and the old venv is back; 5 refused inside a
 closed window or while a job runs, nothing changed, run it again after; 6 the smoke test failed and
 prod went back to the release before; 7 the ninho server did not stop in time, nothing was
@@ -201,8 +201,18 @@ prod within about 6 minutes (with WSL off, when it comes back). Each run:
 It forces nothing: a main checkout off main, or one that cannot fast-forward, fails the run and
 deploys nothing. A `git fetch` that fails (no network yet, after WSL or Windows wakes up) only skips
 the pull of that run. A refusal has no limit of tries and leaves the unit green: a job row stuck in
-`running`, or the DataForge app left open, holds every deploy back until it is gone, and only
-`df-deploy.state` (`finished <sha> 3` or `5`) and the journal show it. To see it:
+`running`, or the DataForge app left open, holds every deploy back until it is gone. A deploy that
+dies before the server is stopped (a failed `uv build`) leaves `running` and is tried again on
+every run too.
+
+**Who is told when it is stuck** (df-yxaly). No message is sent. `scripts/prod/deploy_status.py`
+runs at the start of every Claude session (a SessionStart hook in `.claude/settings.json`) and
+prints one notice, which the session sees, when: the last deploy of the commit checked out failed
+(any code but 0, 3, 5; it is not tried again); prod is not on the main checkout's commit two hours
+after that commit was made (a refusal or a dying deploy repeated all that time); or the main
+checkout is behind origin/main by a commit older than half an hour (the timer is not pulling). It
+prints nothing while prod follows main. The session that sees the notice opens a bead and fixes
+the cause. By hand: `python3 scripts/prod/deploy_status.py`. To see it:
 
 ```bash
 systemctl --user list-timers dataforge-auto-deploy.timer   # the next run
