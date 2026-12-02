@@ -294,20 +294,25 @@ def assign_holding_uuids(holdings, named, previous):
     out = {}
     for same_day in by_day.values():
         fetch = sorted(same_day, key=lambda h: (h["key"], h["id"]))
-        for h in fetch:
-            if h["id"] in named:
-                out[h["id"]] = named[h["id"]]
-        taken = {out[h["id"]] for h in fetch if h["id"] in out}
-        for h in fetch:
-            kept = previous.get(h["id"])
-            if h["id"] not in out and kept and kept not in taken:
-                out[h["id"]] = kept
-                taken.add(kept)
-        for h in fetch:
-            if h["id"] not in out:
-                free = _free_holding_uuids(h["key"], named_by_key.get(h["key"], ()), named_anywhere)
-                out[h["id"]] = next(u for u in free if u not in taken)
-                taken.add(out[h["id"]])
+        out.update(_holding_uuids_of_one_fetch(fetch, named, previous, named_by_key, named_anywhere))
+    return out
+
+
+def _holding_uuids_of_one_fetch(fetch, named, previous, named_by_key, named_anywhere):
+    # assign_holding_uuids for the holdings of one fetch day, in its three steps: the yaml's
+    # identities, then the ones kept from the last run, then a free one for each id left.
+    out = {h["id"]: named[h["id"]] for h in fetch if h["id"] in named}
+    taken = set(out.values())
+    for h in fetch:
+        kept = previous.get(h["id"])
+        if h["id"] not in out and kept and kept not in taken:
+            out[h["id"]] = kept
+            taken.add(kept)
+    for h in fetch:
+        if h["id"] not in out:
+            free = _free_holding_uuids(h["key"], named_by_key.get(h["key"], ()), named_anywhere)
+            out[h["id"]] = next(u for u in free if u not in taken)
+            taken.add(out[h["id"]])
     return out
 
 
