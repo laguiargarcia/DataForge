@@ -63,7 +63,7 @@ def read_config(path: Path) -> dict[str, str]:
 class Seen(NamedTuple):
     """What the script read. `state` is the text of df-deploy.state ("" when missing); `head` the
     main checkout's commit; `pending_since` the time in df-deploy.pending (None when the file is
-    not there: the last deploy went through); `behind_time` when origin/main's commit was made
+    not there: the last deploy went through); `behind_time` when the oldest commit the checkout lacks was made
     (None when the checkout is level with it); `retry_off` True when the Windows task that
     tries again is disabled."""
     state: str
@@ -117,7 +117,13 @@ def main() -> None:
     state_file, pending_file = tmp / "df-deploy.state", tmp / "df-deploy.pending"
     state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
     pending_since = int(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else None
-    text = notice(Seen(state, head, pending_since, behind_time, retry_is_off()), int(time.time()))
+    now = int(time.time())
+    text = notice(Seen(state, head, None, None), now)   # a failed deploy is said without asking Windows
+    if text is None:
+        off = False
+        with contextlib.suppress(Exception):   # no powershell.exe here, or it is slow: nothing is known
+            off = retry_is_off()
+        text = notice(Seen(state, head, pending_since, behind_time, off), now)
     if text:
         print(f"Automatic deploy (scripts/prod/deploy_status.py): {text}")
 

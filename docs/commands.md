@@ -261,11 +261,11 @@ A session that needs its merged PR on prod waits for the CI of main (`gh run lis
 --event push --limit 3`) and the `deploy` run after it; it never runs `git pull` in the main
 checkout, which would deploy a commit whose CI has not passed.
 
-To stop it (a risky change is about to merge, prod must stay as it is): both tasks, or the other
-one deploys: `powershell.exe -NoProfile -Command "Stop-ScheduledTask -TaskPath '\dataforge\'
--TaskName 'deploy-runner'; Disable-ScheduledTask -TaskPath '\dataforge\' -TaskName 'deploy-retry'"`
-(a `deploy` run then waits in GitHub's queue); `Start-ScheduledTask` and `Enable-ScheduledTask`
-turn them on.
+To stop it (a risky change is about to merge, prod must stay as it is): both ways in, or the other
+one deploys: `gh workflow disable deploy` and `powershell.exe -NoProfile -Command
+"Disable-ScheduledTask -TaskPath '\dataforge\' -TaskName 'deploy-retry'"`; `gh workflow enable
+deploy` and `Enable-ScheduledTask` turn them on. The runner itself stays up: `Stop-ScheduledTask`
+on `deploy-runner` would end only the task's own process and leave the runner listening.
 
 **The runner** (df-8glmv) is GitHub's Actions runner for Windows, in `%USERPROFILE%\actions-runner`,
 outside the repository and the prod folder, registered to this repository as `dataforge-prod` with
@@ -289,7 +289,9 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\h
 ```
 
 `register-deploy-tasks.ps1` registers and starts both tasks (read its header); run it again only
-when it changes a task. The runner updates itself.
+when it changes a task. The runner updates itself, and its task is started again within 30 minutes
+when it has ended. Two runs of `auto-deploy.sh` at once (the workflow and the task) do not collide:
+the second finds `$PROD_TMP/df-auto-deploy.lock` held and does nothing.
 
 By hand, the engine only (the copy of update-prod in use lives in
 `.venv-prod\dataforge-releases\tooling\`):

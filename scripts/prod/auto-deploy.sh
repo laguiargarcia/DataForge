@@ -58,16 +58,30 @@ if [[ $branch != main ]]; then
     exit 1
 fi
 
+# One run at a time, from here to the end of its deploy: the workflow and the retry task may start
+# together (at the logon), and two merges in one checkout fail each other. The one that waits is
+# not needed: the next run of the task deploys whatever this one leaves.
+mkdir -p "$PROD_TMP"
+exec 8>"$PROD_TMP/df-auto-deploy.lock"
+if ! flock --nonblock 8; then
+    echo "auto-deploy: another run is at work in this checkout; nothing done"
+    exit 0
+fi
+
 # No network yet (WSL or Windows just woke up): this run goes on with the origin/main it has.
 git fetch --quiet origin main || echo "auto-deploy: git fetch failed; this run goes on with the origin/main it has" >&2
 
 ci_green() {   # the `ci` run of the push of commit $1 ended in success (asks GitHub; no answer = no)
-    local runs
+    # Only gh's own output counts: a warning it writes beside an empty answer is not a green run.
+    local runs said
+    said=$(mktemp)
     if ! runs=$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$1&event=push" \
-            -q '.workflow_runs[] | select(.name == "ci" and .conclusion == "success") | .id' 2>&1); then
-        echo "auto-deploy: GitHub did not say whether the CI of ${1:0:12} is green (${runs%%$'\n'*}); taken as not green" >&2
+            -q '.workflow_runs[] | select(.name == "ci" and .conclusion == "success") | .id' 2>"$said"); then
+        echo "auto-deploy: GitHub did not say whether the CI of ${1:0:12} is green ($(head -n 1 "$said")); taken as not green" >&2
+        rm -f "$said"
         return 1
     fi
+    rm -f "$said"
     [[ -n $runs ]]
 }
 

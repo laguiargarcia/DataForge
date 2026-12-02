@@ -9,7 +9,9 @@ start goes through wsl.exe, which turns WSL on when it is off.
 
   \dataforge\deploy-runner  GitHub's Actions runner of this machine (<RunnerDir>\run.cmd), which
                             runs the workflow `deploy` as soon as the CI of a push to main is
-                            green. From the logon on, with no time limit.
+                            green. From the logon on, with no time limit; every 30 minutes the
+                            task is started again when the runner has ended (a start while it
+                            runs is ignored).
   \dataforge\deploy-retry   scripts/prod/auto-deploy.sh in the main checkout, at the logon and
                             every 5 minutes after: it tries a refused deploy again and deploys
                             what the runner missed (the machine was off, GitHub Actions was down).
@@ -47,7 +49,7 @@ $tasks = @(
     [ordered]@{
         name = "deploy-runner"
         arguments = '--headless cmd.exe /c "{0}"' -f $runCmd
-        everyMinutes = 0
+        everyMinutes = 30          # started again when run.cmd has ended; ignored while it runs
         limit = [TimeSpan]::Zero   # the default would end the runner after 72 hours
         register = $hasRunner
     },
@@ -55,7 +57,9 @@ $tasks = @(
         name = "deploy-retry"
         arguments = '--headless wsl.exe -d {0} -- bash -lc "{1}"' -f $Distro, $retryCommand
         everyMinutes = 5
-        limit = New-TimeSpan -Minutes 40   # a deploy takes about five
+        # A deploy takes about five minutes. The limit ends only conhost, which frees the task for
+        # its next run; a deploy still at work goes on, and deploy.sh's lock refuses a second one.
+        limit = New-TimeSpan -Minutes 40
         register = $true
     }
 )
