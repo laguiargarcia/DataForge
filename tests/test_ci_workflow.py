@@ -91,7 +91,7 @@ def test_a_pr_or_push_mutates_from_the_full_runs_cache_and_only_a_manual_run_sav
     cache = "${{ runner.temp }}/mutmut-cache"
     assert restore["if"] == "github.event_name != 'workflow_dispatch'"
     for step in (upload, download, save):
-        assert "github.event_name == 'workflow_dispatch'" in step["if"]
+        assert "needs.mutation-targets.outputs.full == 'true'" in step["if"]
     assert restore["with"]["key"] == save["with"]["key"]
     assert restore["with"]["key"].startswith(restore["with"]["restore-keys"])
     assert restore["with"]["path"] == mutate["env"]["CACHE"] == upload["with"]["path"] == cache
@@ -112,7 +112,7 @@ def test_the_matrix_and_mutate_read_the_same_costs_that_only_a_full_run_saves():
     save = next(s for s in _uses(ok, "actions/cache/save") if s["with"]["path"] == COSTS)
     assert save["with"]["key"].startswith(restore["with"]["restore-keys"])
     assert restore["with"]["path"] == save["with"]["path"] == COSTS
-    assert "github.event_name == 'workflow_dispatch'" in save["if"]
+    assert "needs.mutation-targets.outputs.full == 'true'" in save["if"]
     pick = next(s for s in targets if s.get("id") == "pick")
     assert f"--matrix --costs {COSTS}" in pick["run"]
     upload, = (s for s in targets if str(s.get("uses", "")).startswith("actions/upload-artifact"))
@@ -125,19 +125,36 @@ def test_the_matrix_and_mutate_read_the_same_costs_that_only_a_full_run_saves():
     assert ok.index(build) < ok.index(save)
 
 
-def test_a_pr_and_a_push_pick_against_a_base_and_a_manual_run_picks_every_target():
+def test_a_pr_and_a_push_pick_against_a_base_and_a_full_run_picks_every_target():
     """df-n8ac.64: affected.py with a base ref picks what changed, without one every target. A PR
-    gives its base branch, a push the commit main was at before it, a manual run none."""
-    pick = next(s for s in _jobs()["mutation-targets"]["steps"] if s.get("id") == "pick")
-    expression, = EXPRESSION.findall(pick["env"]["BASE_REF"])
-    names = {"github.base_ref": "main", "github.event.before": "0123abc"}
+    gives its base branch, a push the commit main was at before it. df-n8ac.66: a full run gives
+    none: a manual run, and a push that found no verdicts for this environment (the cache key
+    changes with uv.lock and .python-version). The job says which it is (`full`), and only a full
+    run saves the verdicts and the costs. A PR without a cache stays a PR: its cache would not reach
+    the others."""
+    targets = _jobs()["mutation-targets"]
+    steps = targets["steps"]
+    pick = next(s for s in steps if s.get("id") == "pick")
+    verdicts = next(s for s in steps if s.get("id") == "verdicts")
+    assert verdicts["with"]["path"] == "${{ runner.temp }}/mutmut-cache"
+    assert steps.index(verdicts) < steps.index(pick)
+    assert targets["outputs"]["full"] == "${{ steps.pick.outputs.full }}"
+    assert pick["run"].startswith('echo "full=$FULL" >> "$GITHUB_OUTPUT"\n')
+    base_expression, = EXPRESSION.findall(pick["env"]["BASE_REF"])
+    full_expression, = EXPRESSION.findall(pick["env"]["FULL"])
+    assert "format('origin/{0}', github.base_ref)" in base_expression
 
-    def base(event):
-        return _Expression(expression.replace("format('origin/{0}', github.base_ref)", "'origin/main'"),
-                           names | {"github.event_name": event}, RUNNING).value()
+    def answers(event, matched):
+        names = {"github.event.before": "0123abc", "github.event_name": event,
+                 "steps.verdicts.outputs.cache-matched-key": matched}
+        base = _Expression(base_expression.replace("format('origin/{0}', github.base_ref)", "'origin/main'"), names, RUNNING)
+        return base.value(), _text(_Expression(full_expression, names, RUNNING).value())
 
-    assert "format('origin/{0}', github.base_ref)" in expression
-    assert [base("pull_request"), base("push"), base("workflow_dispatch")] == ["origin/main", "0123abc", ""]
+    assert answers("pull_request", "mutmut-all-abc-1") == ("origin/main", "false")
+    assert answers("pull_request", "") == ("origin/main", "false")
+    assert answers("push", "mutmut-all-abc-1") == ("0123abc", "false")
+    assert answers("push", "") == ("", "true")
+    assert answers("workflow_dispatch", "") == ("", "true")
     assert pick["run"].count('${BASE_REF:+--base-ref "$BASE_REF"}') == 2
 
 
