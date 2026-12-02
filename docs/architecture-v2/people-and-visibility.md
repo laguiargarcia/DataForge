@@ -1,6 +1,6 @@
 ---
 topic: People-and-visibility contract (who logs in to ninho, how, and what each person may open)
-read_when: Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift)
+read_when: Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift)
 related_issues: [df-8x0m.23.6, df-8x0m.23.6.8, df-8x0m.23.31, df-8x0m.23.22, df-8x0m.23.23, df-8x0m.23]
 code:
   - ninho/__main__.py
@@ -62,11 +62,30 @@ only a label. This contract replaces it with people.
   ana: status, content type and bytes, and her list afterwards, must be equal. A change that lets
   the mark reach the owner makes these comparisons fail.
 
-## Where the owner's mark of finance accounts lives: options (WAITING FOR LUCAS, not decided)
+## Finances per person: the owner's mark of an account
 
-Options written for Lucas to choose (df-8x0m.23.6.8, 2026-12-01). Nothing here is decided or
-built; the chosen option moves to "Decision" below with his "ok" and the date, and the rest of
-this section goes away.
+Decided by Lucas on 2026-12-01 (df-8x0m.23.6.8; the options that lost and why are in that bead and
+in this file's history). Not built yet: the implementation is the children of df-8x0m.23.6.8.
+
+- **The mark is per account, in the edits database, read by the pipeline.** A table
+  `contas_donos` (`account_uuid -> pessoa_id`) in `data/edicao.db`, written only by the server like
+  the other edits. The pipeline reads it with the edits, stamps `pessoa` on `dim_account` and from
+  there on every published table. Setting or changing an owner is an edit: the version goes up and
+  an "apply" publishes it.
+- **The admin sees everything and sets the marks, in the app.** Lucas's user is the admin: his
+  finance screens can show any person's data and the accounts nobody owns yet, and a control panel
+  in the app is where he says which account is whose ("minha conta admin vai poder ver no app tudo
+  mesmo e fazer esse tipo de edicao de qual conta ve o que e tal. Um control panel"). "Each person
+  sees only their own" is the rule for everyone else.
+- **An account nobody marked** is seen by the admin only, in the control panel, until he marks it.
+- Dropped: the mark per bank connection or per account in a prod file (a hand edit of prod, and a
+  reconnect can change the connection's id), the mark known only to the server (the pipeline has
+  to pick each person's dictionary), and a mark per transaction (no account holds two people's
+  rows).
+- **Still to be answered by Lucas:** whether her category list starts empty or as a copy of his;
+  whether, when one pays the other's card or sends the other money, each seeing only their own side
+  is fine; whether her investments follow the owner of the bank accounts of the same connection.
+  Until he answers, the implementation takes: empty, yes, yes.
 
 ### What the mark has to serve
 
@@ -118,58 +137,7 @@ this section goes away.
   `transacao_id`), `explicacoes` (key `conta, ate`), and one global `versao`
   (`report/edicao.py::_ESQUEMA`). None has an owner yet.
 
-### The options
-
-The grain (connection, account, transaction) and the place (a pipeline file or the app's database)
-combine. These are the ones worth comparing:
-
-**A. Per connection, in the pipeline's config** (e.g. `ITEM_IDS=<pessoa>:<item>,...` in the
-prod `.env`, or a prod-only yaml next to `investments.yaml`). The pipeline stamps `pessoa` on
-`dim_account` from the item and carries it to every fact and investment.
-- Good: one line per bank; investments are covered with no extra rule; the mark is set where the
-  connection is added, in one step.
-- Cost: a reconnect can bring a new item id, and its accounts land with no owner (or the old
-  owner's line points at nothing) until someone edits the prod file. Changing an owner is editing a
-  prod file by hand and waiting for the next run; the app cannot do it. Person ids from
-  `NINHO_BANCO` copied into a prod text file.
-- A new person's bank: connect it in Pluggy, add `pessoa:item` to the prod `.env`, run.
-
-**B. Per account, in the pipeline's config** (a prod-only yaml `account_uuid -> pessoa`).
-- Good: the key survives reconnects.
-- Cost: as A for editing (hand edit of a prod file); one line per account, not per bank; it cannot
-  be versioned (the key has real digits); investments need the "same owner for the whole item"
-  rule.
-- A new person's bank: connect, run once so the accounts appear, read their `account_uuid` in prod,
-  write the lines, run again.
-
-**C. Per account, in the edits database, read by the pipeline** (a table `contas_donos`:
-`account_uuid -> pessoa_id` in `data/edicao.db`, written only by the server, like the other edits).
-The pipeline reads it with the edits, stamps `pessoa` on `dim_account` and from there on every
-published table; an account with no line gets no owner and **nobody** sees it.
-- Good: the key survives reconnects; setting or changing an owner is an edit like a category
-  (version +1, then "apply"), done by a server command or an admin screen, never a prod file by
-  hand; a new account is hidden until marked (fails closed); it sits next to the per-person
-  dictionary the pipeline already has to read; "only the server writes what people type"
-  (`edits.md`) holds.
-- Cost: a new table and a command (or screen) to mark accounts; the pipeline gets one more input;
-  investments need the "same owner for the whole item" rule (the pipeline refuses an item whose
-  accounts have two owners); the person id is copied across two files with no foreign key (a person
-  deleted leaves orphan lines, which then hide those accounts from everyone).
-- A new person's bank: connect it in Pluggy, add the item to `ITEM_IDS`, run; the new accounts show
-  up as "without owner" to the admin; mark them (`python -m ninho ...` or a screen), apply.
-
-**D. Per account, in the app database, server only** (the pipeline never knows; the server joins
-`account_uuid -> pessoa` at read time).
-- Cost: does not work with the per-person dictionary (the pipeline cannot pick her dictionary), and
-  every `report_*` sum would have to be recomputed by the server from the transactions, moving the
-  Resumo's arithmetic out of the pipeline. Listed to be discarded.
-
-**E. Per transaction** (an owner on each row, set by default from its account, overridable).
-- Only useful if one account can hold rows of both people, which "no shared in finances" rules
-  out. Every option above already puts a `pessoa` column on the transaction tables, derived from
-  the account. Listed to be discarded.
-
-### What changes, whichever of A, B or C
+### What changes
 
 - **Pipeline:** `dim_account` gains `pessoa`; every published table carries it (facts, `extrato*`,
   `conferencia_saldo`, `lancamentos_suspeitos`, investments by item); `classify` runs per person
@@ -177,38 +145,21 @@ published table; an account with no line gets no owner and **nobody** sees it.
   `(anomes_key, pessoa)` instead of per month; the mirror pairing stays within one person; the
   statements folder (`extrato`) needs to know whose a PDF is (its account says it).
 - **Published tables:** a `pessoa` column in each, declared in the schema (`published-tables.md`).
-  Rows without an owner are written (nothing is dropped) but no route returns them.
+  Rows without an owner are written (nothing is dropped); only the admin's control panel shows them.
 - **Server routes:** every function of `ninho/financas/leitura.py` takes the person and filters on
-  `pessoa`; `existe` too, so a correction of someone else's transaction answers 404, not 200. Check:
-  the byte-equality test of the surprise gift, run with her accounts present and absent, asked as
-  Lucas.
+  `pessoa`; `existe` too, so a correction of someone else's transaction answers 404, not 200. The
+  admin may ask as another person (he picks whose data a screen shows); anyone else asking so gets
+  403. `pessoas` gains the admin mark, and the control panel has its own routes, admin only. Check:
+  the byte-equality test of the surprise gift, run with his accounts present and absent, asked as
+  her.
 - **Edits database:** `categorias`, `mapeamento` get `pessoa` in their key (two people may both
   have a "Mercado"); `correcoes` and `explicacoes` get it too, checked against the owner of the
   transaction or account; `versao` and `edicao_aplicada` become one per person (else her edit shows
   "edits not applied" to him). Today's rows all become Lucas's in one migration.
 - **Already planned work that changes:** df-8x0m.23.19.4 (categories and rules routes) writes into
-  the per-person tables, so it waits for this or is redone.
+  the per-person tables, so it waits for the edits database by person (a child of the bead above).
 - **Today's data:** a one-time step marks every current account as Lucas's; nothing else is
   rebuilt by hand, the next run re-stamps everything (curated is rebuilt from raw).
-
-### Recommendation
-
-**C**: per account, a table of the edits database written by the server, read by the pipeline. The
-pipeline has to know the owner anyway (per-person dictionary), `account_uuid` is the stable key,
-the owner is set from the app instead of a prod file, and a new account stays hidden until someone
-marks it.
-
-### Questions for Lucas
-
-1. Do you agree with C: each bank account gets an owner, marked in the app, and an account nobody
-   marked is seen by nobody until it is?
-2. Who marks a new account: only you (a command on the server, like creating a person), or also
-   her, from a screen?
-3. When she starts, does her category list start empty or as a copy of yours?
-4. If one of you pays the other's card or transfers money to the other, is it fine that each sees
-   only their own side (an outgoing for one, an incoming for the other)?
-5. Her investments: is it fine that they belong to whoever owns the bank accounts of the same
-   connection?
 
 ## The session
 
@@ -298,6 +249,12 @@ Lucas, 2026-12-01, the rule inside finances, for now:
   and she sees only hers. This replaces "what is shared plus what is hers".
 - She may fire "apply".
 - He is the admin and has access to the data, so in practice he can see hers: not a problem.
+
+Lucas, 2026-12-01, where the owner's mark lives ("Finances per person", above):
+
+- Per account, in the edits database, read by the pipeline (the option written up as C).
+- Nothing is hidden from the admin: his user sees everything in the app and edits which account
+  is whose, in a control panel.
 
 - The category dictionary and the rules are one per person ("um por pessoa").
 
