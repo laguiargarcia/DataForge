@@ -1246,3 +1246,14 @@ def test_an_expression_the_test_cannot_evaluate_fails_loudly(expr):
 def test_a_step_runs_in_the_shell_its_step_job_workflow_or_runner_gives(workflow_shell, job, step, expected):
     workflow = {"jobs": {"job": job}} | ({"defaults": {"run": {"shell": workflow_shell}}} if workflow_shell else {})
     assert _shell(_with_workflow_defaults(workflow)["job"], step) == expected
+
+
+@pytest.mark.parametrize(("name", "shards"), [("tests-shard", 2), ("tests-windows-shard", 4)])
+def test_a_sharded_job_names_lists_and_splits_by_the_same_number_of_shards(name, shards):
+    """df-n8ac.52.2: the job's name, its matrix and pytest-split's --splits say one count; a matrix
+    shorter than --splits would leave a group of tests that no job runs."""
+    job = _jobs()[name]
+    runs = " ".join(step.get("run", "") for step in job["steps"])
+    assert job["name"] == f"{name} (${{{{ matrix.shard }}}}/{shards})"
+    assert job["strategy"]["matrix"]["shard"] == list(range(1, shards + 1))
+    assert re.findall(r"--splits (\d+)", runs) == [str(shards)]
