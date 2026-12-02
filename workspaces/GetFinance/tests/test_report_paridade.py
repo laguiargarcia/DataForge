@@ -107,11 +107,16 @@ def _no_ultimo_mes(cartao, col):
     return m, cartao.filter(pl.col("anomes_key") == m)[col].item()
 
 
-@pytest.mark.xfail(strict=True, reason="df-nvio: card balance differs from the pending bills in the real data")
 def test_validacao_b11_itens_somam_proxima_fatura(classificada, fatura, cartao):
+    # A lista traz os lançamentos das faturas de proxima_fatura; o número é o que falta pagar
+    # delas. Os dois batem depois de somar o que já foi pago (pagamento parcial de fatura fechada).
     m, esperado = _no_ultimo_mes(cartao, "proxima_fatura")
     itens = itens_proxima_fatura(classificada, fatura, m)
-    assert abs(itens["valor"].sum() - (esperado or 0.0)) <= _TOL
+    if itens.is_empty():
+        assert (esperado or 0.0) <= _TOL
+        return
+    pago = fatura.filter((pl.col("anomes_key") == itens["anomes_key"][0]) & (pl.col("valor_pendente") > 0))["valor_pago"].sum()
+    assert abs(itens["valor"].sum() - (esperado or 0.0) - pago) <= _TOL
 
 
 def test_validacao_b12_parcelas_somam_comprometido(curated_fact, classificada, fatura, cartao):

@@ -35,8 +35,8 @@ def _classificada(fact):
         pl.concat_str(pl.lit("cat-"), pl.col("id")).alias("categoria"))
 
 
-def _fatura(rows):
-    return pl.DataFrame(rows, schema=_FATURA, orient="row")
+def _fatura(rows, conta="c1"):
+    return pl.DataFrame(rows, schema=_FATURA, orient="row").with_columns(pl.lit(conta).alias("account_uuid"))
 
 
 FAT = _fatura([(202604, "b4", 0.0), (202605, "b5", 0.0), (202606, "b6", 100.0), (202607, "b7", 100.0)])
@@ -112,6 +112,24 @@ def test_itens_ciclo_aberto():
     fat = _fatura([(202606, None, 30.0)])
     fact = _fact([_item("o1", date(2026, 6, 2), None), _item("o2", date(2026, 6, 3), "s6")])
     assert itens_proxima_fatura(_classificada(fact), fat, 202606)["descricao"].to_list() == ["ITEM o1"]
+
+
+def test_itens_ciclo_aberto_so_do_cartao_com_pendencia():
+    # O ciclo aberto de outro cartão, sem linha pendente no mês alvo, fica fora.
+    fat = _fatura([(202606, None, 30.0)])
+    outro = ("o9", date(2026, 6, 5), "c2", "CREDIT", "ITEM o9", 10.0, None, None, None, None, False, None)
+    fact = _fact([_item("o1", date(2026, 6, 2), None), outro])
+    assert itens_proxima_fatura(_classificada(fact), fat, 202606)["descricao"].to_list() == ["ITEM o1"]
+
+
+def test_itens_de_todas_as_faturas_pendentes_do_mes():
+    # report_cartao.proxima_fatura soma o pendente de todos os cartões do mês: a lista também.
+    fat = pl.concat([_fatura([(202606, "s6", 50.0), (202607, "s7", 20.0)]),
+                     _fatura([(202606, "t6", 10.0), (202606, "t0", 0.0)], conta="c2")])
+    fact = _fact([_item("i1", date(2026, 6, 2), "s6"), _item("i2", date(2026, 6, 3), "t6"),
+                  _item("i3", date(2026, 6, 4), "s7"), _item("i4", date(2026, 6, 5), "t0"),
+                  _item("i5", date(2026, 6, 6), None)])
+    assert itens_proxima_fatura(_classificada(fact), fat, 202606)["descricao"].to_list() == ["ITEM i1", "ITEM i2"]
 
 
 def test_listas_vazias():

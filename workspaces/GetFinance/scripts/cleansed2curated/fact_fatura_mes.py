@@ -13,9 +13,11 @@ args = parser.parse_args()
 
 # fact_fatura_mes: ONE row per (credit account, due month) — the workbook's Fatura table
 # (2026-06-09 fatura-panel spec). Closed bills come from fact_card_statement (authoritative);
-# one OPEN row per account aggregates posted-but-unbilled charges (cc_bill_id NULL). Payments
-# always carry the billId of the bill they settle, so they are excluded by construction;
-# refunds are negative and reduce the open sum naturally. Deterministic rebuild each run —
+# one OPEN row per account aggregates posted-but-unbilled charges (cc_bill_id NULL). A bill
+# payment settles a closed bill, never the open cycle: it is left out by its tag, because while
+# the bank still shows it as pending it carries no billId (df-ves7: the open bill came out lower
+# by the whole payment of the bill before). Refunds are negative and reduce the open sum
+# naturally. Deterministic rebuild each run —
 # when a bill closes and data refreshes, the open row is replaced by the real bill row.
 stmts = read_delta_table(args.target, "fact_card_statement")
 fact = read_delta_table(args.target, "fact_transaction")
@@ -23,6 +25,7 @@ dim_account = read_delta_table(args.target, "dim_account")
 
 
 DECEMBER = 12
+TAG_CARD_PAYMENT_CARD = "card_payment_card"   # the card-side leg of a bill payment (cleansed2curated.py)
 
 
 def _month_after(anomes):
@@ -61,7 +64,7 @@ if unmatched.height:
     print(f"fact_fatura_mes: {unmatched.height} charge(s) reference unknown bills "
           "(transient fetch lag) — skipped")
 
-unbilled = cc.filter(pl.col("cc_bill_id").is_null())
+unbilled = cc.filter(pl.col("cc_bill_id").is_null() & pl.col("etl_tag").ne_missing(TAG_CARD_PAYMENT_CARD))
 
 for grp in unbilled.partition_by("account_uuid", maintain_order=True):
     account_uuid = grp.get_column("account_uuid")[0]

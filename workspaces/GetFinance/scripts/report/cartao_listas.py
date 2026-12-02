@@ -102,17 +102,23 @@ def parcelas_ativas(fact: pl.DataFrame, classificada: pl.DataFrame, fatura: pl.D
 
 
 def itens_proxima_fatura(classificada: pl.DataFrame, fatura: pl.DataFrame, mes: int | None) -> pl.DataFrame:
-    """Itens da próxima fatura com saldo pendente a partir de `mes`. `classificada` já vem sem as
-    linhas anuladas (o PQ lia o fact_transaction carregado, que também não as tinha)."""
+    """Itens das faturas com saldo pendente no primeiro mês pendente a partir de `mes`: as mesmas
+    linhas de fatura que report_lib._proxima_fatura soma, de todos os cartões (df-ves7).
+    `classificada` já vem sem as linhas anuladas (o PQ lia o fact_transaction carregado, que
+    também não as tinha)."""
     if mes is None:
         return pl.DataFrame(schema=SCHEMA_ITENS)
-    pendentes = (fatura.filter((pl.col("valor_pendente") > 0) & (pl.col("anomes_key") >= mes))
-                 .sort("anomes_key", maintain_order=True))
+    pendentes = fatura.filter((pl.col("valor_pendente") > 0) & (pl.col("anomes_key") >= mes))
     if pendentes.is_empty():
         return pl.DataFrame(schema=SCHEMA_ITENS)
-    alvo = pendentes.row(0, named=True)
-    sid = alvo["statement_id"]
-    da_fatura = (pl.col("cc_bill_id") == sid) if sid else (pl.col("cc_bill_id").fill_null("") == "")
+    mes_alvo = pendentes["anomes_key"].min()
+    alvo = pendentes.filter(pl.col("anomes_key") == mes_alvo)
+    aberta = pl.col("statement_id").fill_null("") == ""
+    fechadas = alvo.filter(~aberta)["statement_id"]
+    cartoes_abertos = alvo.filter(aberta)["account_uuid"]
+    # Fatura fechada: os lançamentos com o id dela. Ciclo aberto: os sem fatura daquele cartão.
+    da_fatura = pl.col("cc_bill_id").is_in(fechadas.implode()) | (
+        (pl.col("cc_bill_id").fill_null("") == "") & pl.col("account_uuid").is_in(cartoes_abertos.implode()))
     itens = classificada.filter(
         (pl.col("account_type") == "CREDIT")
         & pl.col("etl_tag").ne_missing(TAG_PAGAMENTO_NO_CARTAO)
@@ -121,7 +127,7 @@ def itens_proxima_fatura(classificada: pl.DataFrame, fatura: pl.DataFrame, mes: 
         pl.when(pl.col("cc_installment_number").is_null()).then(pl.lit(A_VISTA))
         .otherwise(pl.col("cc_installment_number").cast(pl.String) + "/"
                    + pl.col("cc_total_installments").cast(pl.String)).alias("parcela"),
-        pl.lit(alvo["anomes_key"]).alias("anomes_key"),
+        pl.lit(mes_alvo).alias("anomes_key"),
     ).select(
         "anomes_key", pl.col("date").alias("data"), pl.col("description_normalized").alias("descricao"),
         "categoria", "parcela", pl.col("amount").alias("valor"),

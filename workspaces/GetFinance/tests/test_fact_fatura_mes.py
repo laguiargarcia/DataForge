@@ -1,7 +1,14 @@
-import polars as pl
+import sys
 from datetime import date
 
+import polars as pl
+
 from tests import _delta_util
+
+sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
+
+from cartao_listas import itens_proxima_fatura
+from report_lib import _proxima_fatura
 
 
 # Mirrors curated.fact_card_statement output schema (fact_card_statement.py).
@@ -19,7 +26,8 @@ FACT_SCHEMA = {
     "id": pl.Utf8, "date": pl.Date, "account_uuid": pl.Utf8, "account_type": pl.Utf8,
     "amount": pl.Float64, "amount_signed": pl.Float64, "cc_bill_id": pl.Utf8,
     "cc_installment_number": pl.Int64, "cc_total_installments": pl.Int64,
-    "cc_purchase_date": pl.Date,
+    "cc_purchase_date": pl.Date, "etl_tag": pl.Utf8, "description_normalized": pl.Utf8,
+    "netting_applied": pl.Boolean,
 }
 
 
@@ -109,6 +117,57 @@ def test_refund_reduces_open_sum(tmp_path):
           ])
     out = _run(tmp_path)
     assert abs(out.filter(pl.col("is_open")).row(0, named=True)["valor_fatura"] - 70.0) < 0.001
+
+
+def _compra(id_, conta, valor, bill=None, tag=None):
+    return {"id": id_, "date": date(2026, 5, 20), "account_uuid": conta, "account_type": "CREDIT",
+            "amount": valor, "cc_bill_id": bill, "etl_tag": tag, "netting_applied": False}
+
+
+def test_pagamento_de_fatura_sem_bill_nao_reduz_a_aberta(tmp_path):
+    # df-ves7: enquanto o banco mostra o pagamento como pendente ele vem sem billId; ele quita a
+    # fatura fechada (b1), não o ciclo aberto.
+    _seed(tmp_path,
+          stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
+                  "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0}],
+          txns=[_compra("t1", "u1", 100.0), _compra("t2", "u1", 117.0),
+                _compra("p1", "u1", -445.0, tag="card_payment_card")])
+    aberta = _run(tmp_path).filter(pl.col("is_open")).row(0, named=True)
+    assert (aberta["valor_fatura"], aberta["valor_pendente"]) == (217.0, 217.0)
+
+
+def test_so_pagamento_sem_bill_nao_abre_fatura(tmp_path):
+    _seed(tmp_path,
+          stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
+                  "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0}],
+          txns=[_compra("p1", "u1", -445.0, tag="card_payment_card")])
+    assert _run(tmp_path).filter(pl.col("is_open")).height == 0
+
+
+def test_itens_da_proxima_fatura_somam_a_proxima_fatura(tmp_path):
+    # A regra do relatório (B11) de ponta a ponta, com o que já a quebrou no dado real: pagamento
+    # pendente sem billId, estorno, dois cartões no mesmo mês (um aberto, um fechado e não pago),
+    # compra já faturada e fatura futura.
+    txns = [_compra("a1", "u1", 100.0), _compra("a2", "u1", 117.0), _compra("a3", "u1", -30.0),
+            _compra("pg", "u1", -445.0, tag="card_payment_card"),
+            _compra("f1", "u2", 60.0, bill="c6"), _compra("f2", "u2", 40.5, bill="c6"),
+            _compra("v1", "u1", 445.0, bill="b1"), _compra("x1", "u2", 9.0, bill="c7")]
+    _seed(tmp_path,
+          stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
+                  "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0},
+                 {"account_uuid": "u2", "statement_id": "c6", "due_date": date(2026, 6, 10),
+                  "anomes_key": 202606, "statement_amount": 100.5, "paid_amount": None},
+                 {"account_uuid": "u2", "statement_id": "c7", "due_date": date(2026, 7, 10),
+                  "anomes_key": 202607, "statement_amount": 9.0, "paid_amount": None}],
+          txns=txns)
+    fatura = _run(tmp_path)
+    classificada = _delta_util.read(tmp_path, "curated", "fact_transaction").with_columns(
+        pl.lit("cat").alias("categoria"))
+    itens = itens_proxima_fatura(classificada, fatura, 202605)
+    assert itens["anomes_key"].unique().to_list() == [202606]
+    assert itens.height == 5
+    assert abs(itens["valor"].sum() - 287.5) < 0.001
+    assert abs(_proxima_fatura(fatura, 202605) - 287.5) < 0.001
 
 
 def test_unmatched_bill_id_rows_are_dropped(tmp_path):
