@@ -2,6 +2,8 @@
 e versão (df-cns.8.1)."""
 import sqlite3
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
@@ -27,6 +29,7 @@ from edicao import (
     ler_mapeamento,
     ler_tabelas,
     ler_versao,
+    leitura_consistente,
     salvar_categoria,
     salvar_correcao,
     salvar_explicacao,
@@ -297,3 +300,109 @@ def test_explicacao_grava_troca_e_desfaz_subindo_a_versao(aberto):
         salvar_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "   ")
     assert recusa.value.motivo == "invalido"
     assert ler_versao(conn, ANA) == 3   # recusa não muda nada
+
+
+# --- as corridas e os cantos que a revisão achou (df-8x0m.23.6.8.2, rodada 1) ---------------------
+
+def _provisorio_e_ana(caminho):
+    """O estado da corrida: o app do PC gravou como provisório num banco que o ninho já adotou."""
+    conn = abrir(caminho)
+    with conn:
+        conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Mercado', 'Alimentação', 'Essencial')")
+        conn.execute("INSERT INTO versao VALUES ('provisorio', 2, '2026-11-20T12:00:00Z')")
+        conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Lazer', 'Lazer', 'Não Essencial')")
+        conn.execute("INSERT INTO versao VALUES ('p-ana', 3, '2026-11-21T12:00:00Z')")
+    conn.close()
+
+
+def test_um_banco_com_linhas_do_provisorio_e_da_pessoa_se_cura_na_abertura_do_ninho(tmp_path):
+    caminho = tmp_path / "e.db"
+    _provisorio_e_ana(caminho)
+    conn = abrir(caminho, [ANA])
+    assert sorted(ler_dicionario(conn, ANA)["subcategoria"]) == ["Lazer", "Mercado"]
+    assert ler_versao(conn, ANA) == 5   # a soma: nunca volta, e difere da aplicada
+    assert dono_unico(conn) == ANA
+    assert conn.execute("SELECT editado_em FROM versao").fetchone()[0] == "2026-11-21T12:00:00Z"
+    assert conn.execute("SELECT COUNT(*) FROM versao").fetchone()[0] == 1
+    conn.close()
+
+
+def _escrever_sem_pessoa(caminho):
+    with closing(abrir(caminho)) as conn:
+        salvar_categoria(conn, None, None, "Mercado", "Alimentação", "Essencial")
+
+
+def test_quem_nao_conhece_pessoas_grava_como_a_unica_que_o_banco_tem_mesmo_se_o_ninho_adota_no_meio(tmp_path):
+    """A pessoa é escolhida dentro da transação: o ninho adota enquanto o escritor espera o bloqueio."""
+    caminho = tmp_path / "e.db"
+    with closing(abrir(caminho)) as conn, conn:
+        conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Lazer', 'Lazer', 'Não Essencial')")
+    adotando = sqlite3.connect(caminho)
+    adotando.execute("BEGIN IMMEDIATE")   # o ninho está no meio da adoção
+    with ThreadPoolExecutor(1) as pool:
+        escrita = pool.submit(_escrever_sem_pessoa, caminho)
+        time.sleep(0.3)
+        adotando.execute("UPDATE categorias SET pessoa = 'p-ana'")
+        adotando.commit()
+        escrita.result(timeout=10)
+    adotando.close()
+    with closing(abrir(caminho)) as conn:
+        assert sorted(ler_dicionario(conn, ANA)["subcategoria"]) == ["Lazer", "Mercado"]
+        assert dono_unico(conn) == ANA
+        assert ler_versao(conn, ANA) == 1
+
+
+def test_a_leitura_consistente_segura_a_migracao_ate_acabar(antigo):
+    leitura = abrir_leitura(antigo)
+    escritor = sqlite3.connect(antigo, timeout=0.1)
+    with leitura_consistente(leitura) as pessoa:
+        assert pessoa is None
+        escritor.execute("BEGIN IMMEDIATE")
+        escritor.execute("ALTER TABLE categorias RENAME TO outra")
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            escritor.commit()
+    escritor.rollback()
+    escritor.close()
+    leitura.close()
+
+
+def test_a_versao_sozinha_nao_faz_dono(aberto):
+    conn = aberto()
+    salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
+    excluir_categoria(conn, ANA, "Mercado")   # sobra só a linha da versão dela
+    salvar_categoria(conn, BETO, None, "Lazer", "Lazer", "Não Essencial")
+    assert dono_unico(conn) == BETO
+    assert ler_versao(conn, ANA) == 2
+
+
+def _abrir_e_ler(caminho, financistas, dono):
+    with closing(abrir(caminho, financistas)) as conn:
+        return ler_dicionario(conn, dono).height, ler_versao(conn, dono), dono_unico(conn)
+
+
+def test_dois_abridores_ao_mesmo_tempo_migram_uma_vez_com_e_sem_a_lista(antigo, tmp_path):
+    for financistas in ([ANA], None):
+        caminho = tmp_path / f"{financistas}.db"
+        caminho.write_bytes(antigo.read_bytes())
+        dono = ANA if financistas else DONO_PROVISORIO
+        with ThreadPoolExecutor(4) as pool:
+            lidos = [f.result(timeout=30) for f in [pool.submit(_abrir_e_ler, caminho, financistas, dono) for _ in range(4)]]
+        assert lidos == [(2, 7, dono)] * 4
+
+
+def test_um_banco_antigo_so_com_parte_das_tabelas_migra_e_ganha_as_outras(tmp_path):
+    caminho = tmp_path / "e.db"
+    with closing(sqlite3.connect(caminho)) as antigo, antigo:
+        antigo.executescript("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
+                             "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+                             "INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial');")
+    conn = abrir(caminho, [ANA])
+    assert ler_dicionario(conn, ANA).height == 1
+    assert ler_correcoes(conn, ANA).is_empty()
+    assert ler_versao(conn, ANA) == 0
+    conn.close()
+
+
+def test_a_recusa_diz_a_saida_que_existe(antigo):
+    with pytest.raises(Recusa, match="python -m ninho pessoas modulos"):
+        abrir(antigo, [ANA, BETO])

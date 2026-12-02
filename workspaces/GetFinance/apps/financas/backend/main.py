@@ -17,6 +17,8 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import quote
 
@@ -111,19 +113,22 @@ def _ids_vivos() -> set[str] | None:
     return None if classificada is None else set(classificada["id"].to_list())
 
 
-def _dono(conn) -> str:
-    """De quem são as edições que este app mexe: este app não conhece pessoas, então é a única que o banco
-    tem. Com mais de uma (o ninho já separou as edições), recusa com 409 e a mensagem."""
+@contextmanager
+def _leitura(conn) -> Iterator[str | None]:
+    """A leitura do banco num instante só, de quem este app mexe: este app não conhece pessoas, então é a
+    única que o banco tem. Com mais de uma (o ninho já separou as edições), recusa com 409 e a mensagem."""
     try:
-        return edicao.dono_ou_provisorio(conn)
+        with edicao.leitura_consistente(conn) as pessoa:
+            yield pessoa
     except edicao.Recusa as recusa:
         raise HTTPException(status_code=_STATUS[recusa.motivo], detail=str(recusa)) from recusa
 
 
 def _gravar(funcao, *args) -> None:
+    """A pessoa None: a única que o banco tem, escolhida dentro da transação da gravação."""
     conn = _abrir()
     try:
-        funcao(conn, _dono(conn), *args)
+        funcao(conn, None, *args)
     except edicao.Recusa as recusa:
         raise HTTPException(status_code=_STATUS[recusa.motivo], detail=str(recusa)) from recusa
     finally:
@@ -136,9 +141,9 @@ def _efeito(padrao: str) -> dict[str, int] | None:
         return None
     conn = _abrir()
     try:
-        pessoa = _dono(conn)
-        dicionario, mapeamento = edicao.ler_dicionario(conn, pessoa), edicao.ler_mapeamento(conn, pessoa)
-        correcoes = edicao.ler_correcoes(conn, pessoa)
+        with _leitura(conn) as pessoa:
+            dicionario, mapeamento = edicao.ler_dicionario(conn, pessoa), edicao.ler_mapeamento(conn, pessoa)
+            correcoes = edicao.ler_correcoes(conn, pessoa)
     finally:
         conn.close()
     return efeito_da_regra(fact, dicionario, mapeamento, padrao, correcoes)
@@ -148,12 +153,12 @@ def _efeito(padrao: str) -> dict[str, int] | None:
 def ler_edicao() -> dict:
     conn = _abrir()
     try:
-        pessoa = _dono(conn)
-        categorias = edicao.ler_dicionario(conn, pessoa).rename({"Tipo": "tipo"}).to_dicts()
-        regras = edicao.ler_mapeamento(conn, pessoa).to_dicts()
-        correcoes = edicao.ler_correcoes(conn, pessoa).to_dicts()
-        explicacoes = edicao.ler_explicacoes(conn, pessoa).to_dicts()
-        versao = edicao.ler_versao(conn, pessoa)
+        with _leitura(conn) as pessoa:
+            categorias = edicao.ler_dicionario(conn, pessoa).rename({"Tipo": "tipo"}).to_dicts()
+            regras = edicao.ler_mapeamento(conn, pessoa).to_dicts()
+            correcoes = edicao.ler_correcoes(conn, pessoa).to_dicts()
+            explicacoes = edicao.ler_explicacoes(conn, pessoa).to_dicts()
+            versao = edicao.ler_versao(conn, pessoa)
     finally:
         conn.close()
     ids = _ids_vivos() or set()

@@ -82,18 +82,27 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   the people with the module, read from `pessoas` on each request.
 - The Finanças backend of the PC does not know people (until it goes, df-8x0m.23.61): it opens with
   no list, so a database before the owners is migrated to the placeholder owner `DONO_PROVISORIO`, and
-  it writes as the only owner the database has (`dono_ou_provisorio`); with two it refuses with 409.
-  The first server open with a list of exactly one person moves the placeholder's rows to her.
+  it writes as the only owner the database has, chosen inside the write's own transaction (`None` as
+  the person: `_gravacao`), so a server adoption cannot fall between the choice and the write; with two
+  it refuses with 409. The first server open with a list of exactly one person moves the
+  placeholder's rows to her; the two versions are added (never goes back, and it differs from the
+  applied one, since the merged edits are those of neither), so a database that got rows of both
+  heals on that open. With more than one person with the module the refusal says the way out that
+  exists: leave only one with the module (`python -m ninho pessoas modulos`) until the database is adopted.
   The seed of `finance_demo` (`carga_inicial`) is written under the placeholder too.
 - The pipeline opens read-only and migrates nothing: a database still in the old schema reads as
   before (everything is of one person); in the new one, until `classify` runs per person, it reads
-  the edits of the one person who has rows (`dono_unico`) and refuses to run when there are two.
+  the edits of the one person who has rows in the edit tables (`dono_unico`; a version row alone does not
+  make an owner) and refuses to run when there are two. The owner and all the reads are one snapshot
+  (`leitura_consistente`), so a migration or adoption in between cannot give empty corrections or version 0.
   `pendente` compares a person's version with the one global `edicao_aplicada`, which stays so until
   the pipeline classifies per person.
 - Tests: `workspaces/GetFinance/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
   old schema and its refusal, adoption), `test_classify_script.py` (refuses with two people, reads an
   old schema), `test_backend_edicao.py` (the PC backend with one and two owners),
-  `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person).
+  `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person, one person cannot undo the other's correction).
+  Also there: two openers at once, an old database with only some tables, the merge of versions, the
+  owner chosen inside the transaction, the read snapshot.
 
 ## Left to the implementer
 

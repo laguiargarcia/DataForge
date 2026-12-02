@@ -176,3 +176,15 @@ def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(clien
     assert [c["categoria"] for c in depois["categorias"]] == ["Compras"]
     # a correção dela, na transação dela, não vale para ele: ele não tem a subcategoria dela
     assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=BETO).status_code == 422
+
+
+def test_uma_pessoa_nao_desfaz_a_correcao_da_outra(cliente, workspace):
+    transacao, nova = _alvo(cliente, workspace)
+    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 200
+    _dar_financas_ao_beto()
+    ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
+
+    assert cliente.delete(f"/api/financas/correcoes/{transacao}", auth=BETO).status_code == 404
+
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json() == ana
+    assert cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"] == 0

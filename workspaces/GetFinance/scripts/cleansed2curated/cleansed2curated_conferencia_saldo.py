@@ -14,7 +14,7 @@ import polars as pl
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
 from conferencia_saldo import EM_ABERTO, ESTADOS, NAO_FECHA, TOLERANCIA, aplicar_explicacoes, conferencia_saldo
-from edicao import abrir_leitura, dono_unico, ler_explicacoes
+from edicao import abrir_leitura, ler_explicacoes, leitura_consistente
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # raw (accounts and transactions, every partition)
@@ -31,7 +31,8 @@ transactions = read_delta_table("cleansed", "transactions")
 dim_account = read_delta_table(args.target, "dim_account")
 conn = abrir_leitura(_connection_root("edicao"))
 try:
-    explicacoes = ler_explicacoes(conn, dono_unico(conn))   # até classificar por pessoa: a única que tem linhas
+    with leitura_consistente(conn) as pessoa:   # até classificar por pessoa: a única que tem linhas
+        explicacoes = ler_explicacoes(conn, pessoa)
 finally:
     conn.close()
 

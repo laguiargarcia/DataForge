@@ -138,6 +138,24 @@ def test_criar_categoria(cliente):
     assert _categoria() in cliente.get("/edicao").json()["categorias"]
 
 
+def test_o_app_abre_um_banco_no_esquema_antigo_migra_para_o_dono_provisorio_e_segue(cliente, ws):
+    caminho = ws / "data" / "edicao.db"
+    caminho.unlink()
+    with closing(sqlite3.connect(caminho)) as antigo, antigo:
+        antigo.executescript(
+            "CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
+            "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+            "CREATE TABLE correcoes (transacao_id TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+            "CREATE TABLE versao (id INTEGER PRIMARY KEY CHECK (id = 1), numero INTEGER NOT NULL, editado_em TEXT);"
+            "INSERT INTO categorias VALUES ('Contas', 'Casa', 'Essencial');"
+            "INSERT INTO versao VALUES (1, 4, NULL);")
+    assert [c["subcategoria"] for c in cliente.get("/edicao").json()["categorias"]] == ["Contas"]
+    assert cliente.post("/categorias", json=_categoria()).status_code == 201
+    assert cliente.get("/edicao").json()["versao"] == 5
+    with closing(sqlite3.connect(caminho)) as conn:
+        assert conn.execute("SELECT DISTINCT pessoa FROM categorias").fetchall() == [(edicao.DONO_PROVISORIO,)]
+
+
 def test_o_app_escreve_como_o_unico_dono_do_banco_e_recusa_com_dois(cliente, ws):
     """O app do PC não conhece pessoas (df-8x0m.23.6.8.2): escreve como a única que o banco tem; se o
     ninho já separou as edições de duas, recusa a escrita e a leitura com 409 e a mensagem."""

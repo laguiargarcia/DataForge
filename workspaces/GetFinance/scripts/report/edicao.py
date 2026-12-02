@@ -2,9 +2,9 @@
 transação e divergências da conferência pelo saldo marcadas como explicadas), em SQLite, e a versão delas.
 
 O banco fica em data/ (conexão `edicao` do connections.yaml): é ambiente, nenhum deploy o leva,
-então uma edição nunca é sobrescrita e cada workspace tem as suas. O ETL só lê, por `abrir_leitura`; quem escreve é a
-carga inicial (uma vez) e o backend do app Finanças (apps/financas/backend), pelas funções de
-escrita no fim deste módulo. Cada uma valida, grava e soma 1 em `versao` numa transação só; uma
+então uma edição nunca é sobrescrita e cada workspace tem as suas. O ETL só lê, por `abrir_leitura`; quem escreve é o
+servidor do ninho (e é ele quem migra), a carga inicial (uma vez) e o backend do app Finanças do PC
+(apps/financas/backend), pelas funções de escrita no fim deste módulo. Cada uma valida, grava e soma 1 em `versao` numa transação só; uma
 gravação recusada levanta `Recusa` e não muda nada.
 
 As edições são de uma pessoa (df-8x0m.23.6.8.2): categorias e mapeamento têm a pessoa na chave, correções
@@ -129,8 +129,9 @@ def _herdeiro(financistas: list[str] | None, o_que: str) -> str:
     if financistas is None:
         return DONO_PROVISORIO
     if len(financistas) != 1:
-        raise Recusa("conflito", f"{o_que}, mas há {len(financistas)} pessoas com o módulo finanças: "
-                                 "diga de quem são as edições de hoje antes de abrir o banco")
+        raise Recusa("conflito", f"{o_que}, mas há {len(financistas)} pessoas com o módulo finanças e ele só "
+                                 "passa para uma: deixe só uma com o módulo (python -m ninho pessoas modulos "
+                                 "<nome> ...) até o banco ser adotado")
     return financistas[0]
 
 
@@ -153,13 +154,22 @@ def _migrar(conn: sqlite3.Connection, herdeiro: str) -> None:
 
 
 def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
-    """As linhas do dono provisório passam para `herdeiro`, numa transação só. Se ele já tem linhas com
-    a mesma chave não há como juntar sem escolher, e recusa."""
+    """As linhas do dono provisório passam para `herdeiro`, numa transação só. As versões se somam (nunca
+    volta: a soma é maior que cada uma, e as edições juntas não são as de nenhuma das duas, então
+    a versão aplicada deixa de valer). Se ele já tem linhas com a mesma chave não há como juntar sem
+    escolher, e recusa."""
     try:
         with conn:
             conn.execute("BEGIN IMMEDIATE")
-            for tabela in _NOMES:
+            for tabela in _NOMES[:-1]:
                 conn.execute(f"UPDATE {tabela} SET pessoa = ? WHERE pessoa = ?", (herdeiro, DONO_PROVISORIO))  # noqa: S608 -- tabela é constante do módulo
+            conn.execute(
+                f"INSERT INTO {T_VERSAO} (pessoa, numero, editado_em) "  # noqa: S608 -- tabela é constante do módulo
+                f"SELECT ?, numero, editado_em FROM {T_VERSAO} WHERE pessoa = ? "
+                "ON CONFLICT(pessoa) DO UPDATE SET numero = numero + excluded.numero, "
+                "editado_em = coalesce(max(editado_em, excluded.editado_em), editado_em, excluded.editado_em)",
+                (herdeiro, DONO_PROVISORIO))
+            conn.execute(f"DELETE FROM {T_VERSAO} WHERE pessoa = ?", (DONO_PROVISORIO,))  # noqa: S608 -- tabela é constante do módulo  # noqa: S608 -- tabela é constante do módulo
     except sqlite3.IntegrityError as erro:
         raise Recusa("conflito", "o dono provisório e a pessoa têm linhas com a mesma chave: "
                                  "as edições de uma não cabem nas da outra sem escolher") from erro
@@ -218,9 +228,10 @@ class VariasPessoas(Recusa):
 
 
 def dono_unico(conn: sqlite3.Connection) -> str | None:
-    """A única pessoa que tem linhas no banco; None se ninguém tem, ou se o banco ainda é o de antes das
+    """A única pessoa que tem linhas nas tabelas editáveis (a versão sozinha não faz dono: quem apagou tudo
+    deixa só a linha dela); None se ninguém tem, ou se o banco ainda é o de antes das
     pessoas (lê-se como antes, tudo de uma pessoa só). Com duas ou mais levanta `VariasPessoas`."""
-    donos = sorted({dono for tabela in _NOMES if _tem_pessoa(conn, tabela)
+    donos = sorted({dono for tabela in _NOMES[:-1] if _tem_pessoa(conn, tabela)
                     for (dono,) in conn.execute(f"SELECT DISTINCT pessoa FROM {tabela}")})  # noqa: S608 -- tabela é constante do módulo
     if len(donos) > 1:
         raise VariasPessoas(donos)
@@ -230,6 +241,18 @@ def dono_unico(conn: sqlite3.Connection) -> str | None:
 def dono_ou_provisorio(conn: sqlite3.Connection) -> str:
     """Para quem escreve sem conhecer pessoas: a única pessoa que o banco tem, ou o dono provisório."""
     return dono_unico(conn) or DONO_PROVISORIO
+
+
+@contextmanager
+def leitura_consistente(conn: sqlite3.Connection) -> Iterator[str | None]:
+    """Uma leitura num instante só: entrega `dono_unico` e, até sair, tudo o que se ler vem do mesmo
+    retrato do banco. Sem isso uma migração ou adoção entre o dono e as leituras daria correções vazias
+    e versão 0 em silêncio."""
+    conn.execute("BEGIN")
+    try:
+        yield dono_unico(conn)
+    finally:
+        conn.rollback()
 
 
 def _de(conn: sqlite3.Connection, tabela: str, pessoa: str | None) -> tuple[str, tuple]:
@@ -323,12 +346,15 @@ def _subir_versao(conn: sqlite3.Connection, pessoa: str) -> None:
 
 
 @contextmanager
-def _gravacao(conn: sqlite3.Connection, pessoa: str) -> Iterator[None]:
+def _gravacao(conn: sqlite3.Connection, pessoa: str | None) -> Iterator[str]:
     """Uma gravação da pessoa: BEGIN IMMEDIATE (a checagem e a escrita não deixam outro escritor entrar no
-    meio), o corpo e a versão dela somada; uma exceção desfaz tudo."""
+    meio), o corpo e a versão dela somada; uma exceção desfaz tudo. `pessoa` None é quem não conhece
+    pessoas (o app do PC): a única que o banco tem, escolhida já dentro da transação, para que uma
+    adoção do ninho não caia entre a escolha e a escrita. Entrega a pessoa da gravação."""
     with conn:
         conn.execute("BEGIN IMMEDIATE")
-        yield
+        pessoa = dono_ou_provisorio(conn) if pessoa is None else pessoa
+        yield pessoa
         _subir_versao(conn, pessoa)
 
 
@@ -342,7 +368,7 @@ def _exigir_subcategoria(conn: sqlite3.Connection, pessoa: str, subcategoria: st
         raise Recusa("invalido", f"a subcategoria {subcategoria!r} não está no dicionário")
 
 
-def salvar_categoria(conn: sqlite3.Connection, pessoa: str, antiga: str | None, subcategoria: str,  # noqa: PLR0913 -- a pessoa se soma às cinco do registro
+def salvar_categoria(conn: sqlite3.Connection, pessoa: str | None, antiga: str | None, subcategoria: str,  # noqa: PLR0913 -- a pessoa se soma às cinco do registro
                      categoria: str, tipo: str) -> None:
     """Cria (antiga None) ou altera a categoria `antiga` da pessoa. Renomear leva junto as regras e as
     correções dela que apontam para ela."""
@@ -350,7 +376,7 @@ def salvar_categoria(conn: sqlite3.Connection, pessoa: str, antiga: str | None, 
     categoria = _texto(categoria, "a categoria")
     if tipo not in TIPOS:
         raise Recusa("invalido", f"Tipo {tipo!r} fora da lista: {', '.join(TIPOS)}")
-    with _gravacao(conn, pessoa):
+    with _gravacao(conn, pessoa) as pessoa:
         if antiga is not None and not _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", antiga):
             raise Recusa("ausente", f"a subcategoria {antiga!r} não existe")
         if subcategoria != antiga and _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", subcategoria):
@@ -366,9 +392,9 @@ def salvar_categoria(conn: sqlite3.Connection, pessoa: str, antiga: str | None, 
                              (subcategoria, pessoa, antiga))
 
 
-def excluir_categoria(conn: sqlite3.Connection, pessoa: str, subcategoria: str) -> None:
+def excluir_categoria(conn: sqlite3.Connection, pessoa: str | None, subcategoria: str) -> None:
     """Recusa excluir uma subcategoria que alguma regra ou correção da pessoa usa."""
-    with _gravacao(conn, pessoa):
+    with _gravacao(conn, pessoa) as pessoa:
         if not _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", subcategoria):
             raise Recusa("ausente", f"a subcategoria {subcategoria!r} não existe")
         usos = []
@@ -382,7 +408,7 @@ def excluir_categoria(conn: sqlite3.Connection, pessoa: str, subcategoria: str) 
         conn.execute(f"DELETE FROM {T_CATEGORIAS} WHERE pessoa = ? AND subcategoria = ?", (pessoa, subcategoria))  # noqa: S608 -- tabela é constante do módulo
 
 
-def salvar_regra(conn: sqlite3.Connection, pessoa: str, antigo: str | None, padrao: str, subcategoria: str) -> None:
+def salvar_regra(conn: sqlite3.Connection, pessoa: str | None, antigo: str | None, padrao: str, subcategoria: str) -> None:
     """Cria (antigo None) ou altera a regra `antigo` da pessoa. O padrão é único sem diferenciar maiúsculas,
     porque o ETL compara em maiúsculas: duas regras iguais assim empatariam em silêncio."""
     if not (padrao or "").strip():
@@ -390,7 +416,7 @@ def salvar_regra(conn: sqlite3.Connection, pessoa: str, antigo: str | None, padr
     if padrao != padrao.strip():
         raise Recusa("invalido", "o padrão não pode começar nem terminar com espaço")
     subcategoria = _texto(subcategoria, _CAMPO_SUBCATEGORIA)
-    with _gravacao(conn, pessoa):
+    with _gravacao(conn, pessoa) as pessoa:
         if antigo is not None and not _existe(conn, pessoa, T_MAPEAMENTO, "padrao", antigo):
             raise Recusa("ausente", f"a regra {antigo!r} não existe")
         _exigir_subcategoria(conn, pessoa, subcategoria)
@@ -406,18 +432,18 @@ def salvar_regra(conn: sqlite3.Connection, pessoa: str, antigo: str | None, padr
                          (padrao, subcategoria, pessoa, antigo))
 
 
-def excluir_regra(conn: sqlite3.Connection, pessoa: str, padrao: str) -> None:
-    with _gravacao(conn, pessoa):
+def excluir_regra(conn: sqlite3.Connection, pessoa: str | None, padrao: str) -> None:
+    with _gravacao(conn, pessoa) as pessoa:
         if conn.execute(f"DELETE FROM {T_MAPEAMENTO} WHERE pessoa = ? AND padrao = ?", (pessoa, padrao)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", f"a regra {padrao!r} não existe")
 
 
-def salvar_correcao(conn: sqlite3.Connection, pessoa: str, transacao_id: str, subcategoria: str) -> None:
+def salvar_correcao(conn: sqlite3.Connection, pessoa: str | None, transacao_id: str, subcategoria: str) -> None:
     """Cria ou troca a correção de uma transação da pessoa. Se a transação existe é o backend que confere:
     este módulo não lê o curated."""
     transacao_id = _texto(transacao_id, "o id da transação")
     subcategoria = _texto(subcategoria, _CAMPO_SUBCATEGORIA)
-    with _gravacao(conn, pessoa):
+    with _gravacao(conn, pessoa) as pessoa:
         _exigir_subcategoria(conn, pessoa, subcategoria)
         conn.execute(
             f"INSERT INTO {T_CORRECOES} (pessoa, transacao_id, subcategoria) VALUES (?, ?, ?) "  # noqa: S608 -- tabela é constante do módulo
@@ -426,20 +452,20 @@ def salvar_correcao(conn: sqlite3.Connection, pessoa: str, transacao_id: str, su
         )
 
 
-def excluir_correcao(conn: sqlite3.Connection, pessoa: str, transacao_id: str) -> None:
-    with _gravacao(conn, pessoa):
+def excluir_correcao(conn: sqlite3.Connection, pessoa: str | None, transacao_id: str) -> None:
+    with _gravacao(conn, pessoa) as pessoa:
         if conn.execute(f"DELETE FROM {T_CORRECOES} WHERE pessoa = ? AND transacao_id = ?", (pessoa, transacao_id)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "essa transação não tem correção")
 
 
-def salvar_explicacao(conn: sqlite3.Connection, pessoa: str, conta: str, ate: str, diferenca: float,  # noqa: PLR0913 -- a pessoa se soma às cinco do registro
+def salvar_explicacao(conn: sqlite3.Connection, pessoa: str | None, conta: str, ate: str, diferenca: float,  # noqa: PLR0913 -- a pessoa se soma às cinco do registro
                       motivo: str) -> None:
     """Marca (ou remarca) o intervalo (conta, ate) da conferência pelo saldo como divergência explicada pela
     pessoa. Se o intervalo existe, e qual a diferença dele, é o backend que confere: este módulo não lê o curated."""
     conta = _texto(conta, "a conta")
     ate = _texto(ate, "o fim do intervalo")
     motivo = _texto(motivo, "o motivo")
-    with _gravacao(conn, pessoa):
+    with _gravacao(conn, pessoa) as pessoa:
         conn.execute(
             f"INSERT INTO {T_EXPLICACOES} (pessoa, conta, ate, diferenca, motivo) VALUES (?, ?, ?, ?, ?) "  # noqa: S608 -- tabela é constante do módulo
             "ON CONFLICT(pessoa, conta, ate) DO UPDATE SET diferenca = excluded.diferenca, motivo = excluded.motivo",
@@ -447,7 +473,7 @@ def salvar_explicacao(conn: sqlite3.Connection, pessoa: str, conta: str, ate: st
         )
 
 
-def excluir_explicacao(conn: sqlite3.Connection, pessoa: str, conta: str, ate: str) -> None:
-    with _gravacao(conn, pessoa):
+def excluir_explicacao(conn: sqlite3.Connection, pessoa: str | None, conta: str, ate: str) -> None:
+    with _gravacao(conn, pessoa) as pessoa:
         if conn.execute(f"DELETE FROM {T_EXPLICACOES} WHERE pessoa = ? AND conta = ? AND ate = ?", (pessoa, conta, ate)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "esse intervalo não está marcado como explicado")
