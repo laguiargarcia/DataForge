@@ -8,6 +8,7 @@ through the real engine on a temp DATAFORGE_HOME. Test code only: nothing in the
 and prod (which has no pytest) never loads it.
 """
 import gc
+import sqlite3
 
 import pytest
 from hypothesis import settings
@@ -75,6 +76,29 @@ def pytest_terminal_summary(terminalreporter):
     if any(mark in str(report.longrepr) for report in failed for mark in _LEAK_MARKS):
         terminalreporter.section("leaked connection or file")
         terminalreporter.write_line(LEAK_HINT)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def sqlite_without_fsync():
+    """Every SQLite connection the test process opens asks for ``synchronous=OFF`` (df-n8ac.75).
+
+    A commit then hands the pages to the operating system without waiting for the disk. A test's
+    database lives in a temp folder and never has to survive a power cut, and on the Windows runner
+    that wait was 18 ms per commit: 40 of the 48 s of tests/ninho/test_login.py. What a test reads
+    back is the same; only a crash of the machine could tell the difference. A process the test
+    starts (``dataforge run``) opens its own connections and is not changed.
+    """
+    connect = sqlite3.connect
+
+    def connect_without_fsync(*args, **kwargs):
+        conn = connect(*args, **kwargs)
+        if not conn.in_transaction:   # the pragma is refused inside a transaction (autocommit=False)
+            conn.execute("PRAGMA synchronous=OFF")
+        return conn
+
+    sqlite3.connect = connect_without_fsync
+    yield
+    sqlite3.connect = connect
 
 
 @pytest.fixture
