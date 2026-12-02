@@ -22,7 +22,7 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
     let atual = true   // uma resposta velha, de antes de outra releitura, não troca a que já chegou
     lerAvisos().then(
       avisos => { if (atual) setCarga({ fase: 'ok', avisos }) },
-      erro => { if (atual) setCarga({ fase: 'erro', mensagem: mensagem(erro) }) },
+      (e: unknown) => { if (atual) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
     return () => { atual = false }
   }, [aplicados, voltas])

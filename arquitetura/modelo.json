@@ -813,7 +813,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: a task de mensagem ganha um canal de arquivo, que a tela de finanças do ninho mostra; nenhuma mensagem sai da casa (operations.md, df-hsey, df-ahua.3.2)",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: o aviso de rodada que falhou vai para o arquivo de avisos pendentes do workspace, que a tela de finanças do ninho mostra (o aviso de dado já vai, por um script do workspace, df-hsey); nenhuma mensagem sai da casa (operations.md, df-ahua.3.2)",
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo",
       "kind": "componente",
       "links": [
@@ -827,10 +827,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-hsey",
-          "df-ahua.3.2"
-        ],
+        "bead": "df-ahua.3.2",
         "codigo": [
           "dataforge/tasks",
           "dataforge/__init__.py"
