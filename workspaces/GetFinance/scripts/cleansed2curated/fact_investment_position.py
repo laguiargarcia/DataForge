@@ -10,10 +10,12 @@ parser.add_argument("--source", required=True)   # cleansed
 parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
-# holding_uuid comes from dim_investment (inner join — holdings without a stable identity, i.e.
-# unmapped/quarantined at U6, are correctly excluded from the fact). A holding that matured/sold
-# is simply absent from src.investments today, so the join yields no row and no fact is written
-# for it this date — an honest gap, never a carried-forward or fabricated value (A11).
+# holding_uuid comes from dim_investment, which has every cleansed holding (df-bl6n): the one named
+# in investments.yaml or a derived one. The join leaves out only the old Pluggy id of a reconnected
+# holding (dim keeps the current id; the old id's snapshots were written on their own days, under
+# the same holding_uuid). A holding
+# that matured or was sold stops arriving, so no fact is written for it from then on: an honest gap,
+# never a carried-forward or fabricated value (A11).
 investments = read_delta_table(args.source, "investments")
 dim_investment = read_delta_table(args.target, "dim_investment")
 
@@ -66,7 +68,7 @@ df = pl.DataFrame(
 )
 
 validate(df, "curated.fact_investment_position", FACT_INVESTMENT_POSITION_RULES, "snapshot_date")
-# Reconciliation (df-ahua.4.11): every mapped holding of cleansed is one row of this run.
+# Reconciliation (df-ahua.4.11): every holding of cleansed that is in the dim is one row of this run.
 validate(layer_totals(joined.select("holding_uuid"), df, ["holding_uuid"]),
          "curated.fact_investment_position vs cleansed", ROWS_CARRIED_RULES, "holding_uuid")
 upsert_delta_table(args.target, "fact_investment_position", df, ["holding_uuid", "snapshot_date"])

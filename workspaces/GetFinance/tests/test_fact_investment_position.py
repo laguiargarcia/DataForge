@@ -203,21 +203,21 @@ def test_return_prefers_pluggy_amount_profit(tmp_path):
     assert r["current_value"] == 536.97
 
 
-def test_unmapped_holding_excluded_from_fact(tmp_path):
-    # Two holdings in cleansed; only one is in dim_investment. The unmapped (quarantined-at-U6)
-    # holding has no stable identity, so it gets NO fact row — the inner JOIN drops it.
+def test_holding_absent_from_dim_gets_no_fact_row(tmp_path):
+    # Two Pluggy ids in cleansed; only one is in dim_investment. Since df-bl6n the dim has every
+    # holding, so the absent id is the old one of a reconnected holding: no fact row for it.
     _seed_cleansed_investments(tmp_path, [
         {"id": "inv-known", "amountOriginal": 1000.0, "balance": 1100.0,
          "ingested_at": "2026-05-29T03:00:00Z"},
         {"id": "inv-stranger", "amountOriginal": 5000.0, "balance": 5500.0,
          "ingested_at": "2026-05-29T03:00:00Z"},
     ])
-    _seed_dim_investment(tmp_path, {"inv-known": "ficticio-known"})  # inv-stranger NOT mapped
+    _seed_dim_investment(tmp_path, {"inv-known": "ficticio-known"})  # inv-stranger is not in the dim
     _run(tmp_path)
 
     rows = _read_fact(tmp_path)
-    assert [r["holding_uuid"] for r in rows] == ["ficticio-known"], "only mapped holdings get a fact row"
-    assert all(r["current_value"] != 5500.0 for r in rows), "unmapped holding must not appear"
+    assert [r["holding_uuid"] for r in rows] == ["ficticio-known"], "only the ids in the dim get a fact row"
+    assert all(r["current_value"] != 5500.0 for r in rows), "the id outside the dim must not appear"
 
 
 def test_empty_seam_produces_empty_typed_fact(tmp_path):

@@ -35,7 +35,9 @@ where to look up the script that writes a table; what each curated table holds:
   and is never dropped (the code comment says a past position has no source, but the raw
   daily `investments` partitions hold it, `landing/landing2raw.py::all_investments`). No code rebuilds
   it from them (df-0xtw): `reprocess.py` does not, the backup leaves it out (df-nuyz), and losing it
-  loses that history.
+  loses that history. `dim_investment` is overwritten like the rest, but the identity of a holding
+  that `config/investments.yaml` does not name is read back from the last run's table
+  (`cleansed2curated_investments.py::previous`, df-bl6n): without it the identity is derived again.
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every task downstream of it in the data chain is skipped, so their curated tables keep yesterday's;
   `calendar` and the check tasks whose edges accept `skipped` (`extrato`, `conferencia_fatura`) still
@@ -61,8 +63,10 @@ where to look up the script that writes a table; what each curated table holds:
   unique" and every task after it is skipped (`scripts/functions/functions.py::DIM_ACCOUNT_RULES`,
   checked in `scripts/cleansed2curated/cleansed2curated_accounts.py`; df-plnmm, open). The whole
   trap: [Pluggy doc](../getfinance-pluggy-integration.md), §4 "Known trap".
-- `dim_investments` writes its quarantine `investments_unmapped` into **cleansed**, not curated
-  (`cleansed2curated_investments.py::unmapped`).
+- `dim_investments` writes `investments_unmapped` into **cleansed**, not curated
+  (`cleansed2curated_investments.py::unmapped`). It is a list, not a quarantine: a holding that
+  `config/investments.yaml` does not name is in `dim_investment` and in the position, under a
+  derived `holding_uuid` (df-bl6n).
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were
   (header of `cleansed2curated_extrato.py`); a bad PDF is left out and the task fails after writing
   the good ones, with one attempt (the comment over the `extrato` task in `jobs/finance_daily/job.yaml`).

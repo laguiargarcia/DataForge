@@ -182,9 +182,11 @@ than trusting the per-account fields.
   `account.id` after a churn gets the same `account_uuid` as the old one; today that is the trap below.
 - No account is filtered out: every account flows to `dim_account` (the comment over
   `cleansed2curated_accounts.py::dim`).
-- Holdings are not derived: they stay keyed by `pluggy_holding_id` in `investments.yaml`
-  (natural key deferred to df-rir). So a reconnect captures the new `item_id` (see §5) and
-  each new `pluggy_holding_id` (§9, step 3).
+- A holding's identity survives a reconnect too (df-bl6n): the new `pluggy_holding_id` continues
+  the holding with the same institution, kind and maturity day, whether `investments.yaml` names
+  it or not (`functions.py::assign_holding_uuids`). So a reconnect only has to capture the new
+  `item_id` (see §5). Two holdings with the same institution, kind and maturity day cannot be told
+  apart once both ids change: they are matched in id order.
 
 **Known trap: a delete-and-recreate stops `finance_daily` at `dim_accounts` (df-plnmm, open).**
 `cleansed.accounts` keeps the latest row per `id` over every raw partition
@@ -317,15 +319,18 @@ changelog) reaches GetFinance through that layer, not through a connector of our
    trap in §4 (df-plnmm). When the item has investments it also needs step 3.
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
-3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → map each
-   new holding under `holdings:`, as `"<pluggy_holding_id>": {holding_uuid, alias}`. On a
-   reconnect, repoint the new `pluggy_holding_id` to the same `holding_uuid`: an unmapped holding
-   is left out of `fact_investment_position` (`fact_investment_position.py:13-16`), so those days
-   are missing from it; raw still holds them, and no code rebuilds the fact from it yet (df-0xtw).
+3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → optional:
+   a new holding enters the position without an entry, under a derived `holding_uuid`
+   (institution, kind, maturity day) and Pluggy's raw name (df-bl6n). An entry under `holdings:`,
+   `"<pluggy_holding_id>": {holding_uuid, alias}`, gives it an alias; use the `holding_uuid` it
+   already has (`cleansed.investments_unmapped` shows it): under another one, the position counts
+   the holding twice in the month of the change. Two holdings of one fetch under one `holding_uuid`
+   fail `dim_investments`.
+   After a reconnect the new id continues the holding by itself (§4), alias included.
 
-Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
-`cleansed.investments_unmapped` and never reach curated
-(`cleansed2curated_investments.py::unmapped`).
+Neither accounts (§4) nor holdings are quarantined. `cleansed.investments_unmapped` lists the
+holdings of `dim_investment` that `investments.yaml` does not name, each with the `holding_uuid`
+it got (`cleansed2curated_investments.py::unmapped`).
 
 ---
 

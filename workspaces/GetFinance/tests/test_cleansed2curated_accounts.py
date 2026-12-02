@@ -233,7 +233,7 @@ def test_institution_uuid_immune_to_windows_cp1252_locale(monkeypatch, tmp_path)
     # Regression (an accented bank name gave a wrong slug): the daily prod job runs under Windows
     # Python, whose default locale encoding is cp1252. Reading institutions.yaml WITHOUT
     # encoding='utf-8' mis-decodes 'Banco Fictício' (utf-8 bytes c3 ad) into 'Banco FictÃ\xadcio',
-    # which _slugify folds to 'banco-fictacio' — so account_uuid would come out
+    # which slugify folds to 'banco-fictacio' — so account_uuid would come out
     # 'banco-fictacio-checking-1236' on Windows but 'banco-ficticio-checking-1236' in WSL dev. The
     # config read must pin utf-8 so the key is platform-independent.
     real_read_text = Path.read_text
