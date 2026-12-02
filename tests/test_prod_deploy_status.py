@@ -29,7 +29,7 @@ def test_prod_on_head_with_the_retry_task_on_says_nothing():
     assert _notice(OK) is None
 
 
-@pytest.mark.parametrize("code", ["1", "4", "6", "7", "127", "143"])
+@pytest.mark.parametrize("code", ["1", "4", "6", "7", "9", "127", "143"])
 def test_a_failed_deploy_is_said_at_once(code):
     text = _notice(f"finished {HEAD} {code}\n", pending=60)
     assert f"deploy of {HEAD[:12]} FAILED (exit {code}) and is not tried again" in text

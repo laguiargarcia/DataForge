@@ -35,9 +35,10 @@
 # finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
 # time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
 # Exit 6 means the smoke test failed and prod went back to the previous release.
-# Exit 9 means the ninho screens did not build (npm ci or npm run build in ninho/telas of the exported
-# tree, before the wheel): nothing changed, and it is not tried again by itself, since the same commit
-# fails the same way (a type error, a missing node or npm in the bash -l PATH, a registry down).
+# Exit 9 means npm run build of the ninho screens failed (in a copy of ninho/ on the Linux disk, before
+# the wheel): nothing changed, and it is not tried again by itself, since the same commit fails the
+# same way (a type error). A failed npm ci (network, registry) or a missing node or npm leaves the
+# state "running" and exits 1, like a failed uv build: the retry task tries again.
 # Exit 7 means the ninho server did not stop in time: nothing was installed and it was started
 # again, but the stop was tried, so this is not a "run it again" refusal (df-8x0m.23.58: the retry task
 # would take the server down on every run).
@@ -113,12 +114,30 @@ rm -rf "$work"
 mkdir -p "$work/src"
 git -C "$top" archive "$sha" | tar -x -C "$work/src"
 # The ninho screens of the commit are built here, so the wheel carries them and not the versioned
-# dist (df-n8ac.56.1). Nothing has changed in prod yet: a failure ends the deploy, exit 9.
-if ! (cd "$work/src/ninho/telas" && "$npm" ci && "$npm" run build); then
+# dist (df-n8ac.56.1). The build runs in a folder on the Linux disk, not under $PROD_TMP (a Windows
+# drive: a node_modules there is slow and would stay in the work folders); ninho/ goes whole because
+# the screens import ../../identidade. Only dist comes back into the exported tree. Nothing has
+# changed in prod yet.
+buildtmp=$(mktemp -d)
+trap 'rm -rf "$buildtmp"' EXIT
+cp -a "$work/src/ninho" "$buildtmp/ninho"
+echo "deploy: building the ninho screens with node $(command -v node || echo missing) $(node --version 2>&1 || true), npm $(command -v "$npm" || echo missing) $("$npm" --version 2>&1 || true)"
+# --ignore-scripts: this runs by itself after every green merge and no install script is needed (the
+# only package of the lock with one is fsevents, macOS only).
+# A failed `npm ci` (a registry or the network down) is like a failed `uv build`: the state stays
+# `running` and the retry task tries again. A failed `npm run build` (a type error) is final: exit 9.
+if ! (cd "$buildtmp/ninho/telas" && "$npm" ci --ignore-scripts); then
+    echo "deploy: ${sha:0:12} the install of the ninho screens' dependencies (npm ci in ninho/telas) failed; nothing changed, it will be tried again" >&2
+    exit 1
+fi
+if ! (cd "$buildtmp/ninho/telas" && "$npm" run build); then
     finished 9
-    echo "deploy: ${sha:0:12} FAILED building the ninho screens (npm ci / npm run build in ninho/telas); nothing changed, fix the build and run scripts/prod/deploy.sh again" >&2
+    echo "deploy: ${sha:0:12} FAILED building the ninho screens (npm run build in ninho/telas); nothing changed, fix the build and run scripts/prod/deploy.sh again" >&2
     exit 9
 fi
+rm -rf "$work/src/ninho/telas/dist"
+cp -a "$buildtmp/ninho/telas/dist" "$work/src/ninho/telas/dist"
+rm -rf "$buildtmp"
 "$uv" build --quiet --wheel --out-dir "$work" "$work/src"
 "$uv" export --quiet --frozen --project "$work/src" --no-default-groups --no-emit-project --no-hashes \
     --output-file "$work/constraints.txt"

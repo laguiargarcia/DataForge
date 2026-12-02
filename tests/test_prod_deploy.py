@@ -69,11 +69,14 @@ var=STUB_RC_$kind
 rcs=(${!var:-})
 exit "${rcs[$((n-1))]:-0}"
 """,
-    # npm ci / npm run build, in the screens' folder: logs where it ran; STUB_NPM_FAIL=<word> makes
-    # the call whose arguments contain that word exit 1 with a message.
+    # npm ci / npm run build: logs where it ran (--version is not logged); a build writes a marker into
+    # dist; STUB_NPM_FAIL=<word> makes the call whose arguments contain that word exit 1.
     "npm": """#!/usr/bin/env bash
+[[ $1 == --version ]] && { echo 10.0.0; exit 0; }
 echo "npm $* @ $PWD" >> "$STUB_LOG"
 if [[ -n ${STUB_NPM_FAIL:-} && " $* " == *" $STUB_NPM_FAIL "* ]]; then echo "npm: $STUB_NPM_FAIL broke" >&2; exit 1; fi
+[[ $1 == run ]] && { rm -rf dist; mkdir -p dist; echo built > dist/built.js; }
+exit 0
 """,
     # npx --yes likec4@V validate|build ... -o DIR SRC; every call exits STUB_NPX_RC (0 by default).
     "npx": """#!/usr/bin/env bash
@@ -95,6 +98,8 @@ def prod(tmp_path):
     write(repo / "scripts" / "prod" / "mirror_workspace.py", MIRROR.read_text(encoding="utf-8"))
     write(repo / "scripts" / "arquitetura" / "modelo.py", MODELO.read_text(encoding="utf-8"))
     write(repo / "ninho" / "telas" / "package.json", "{}\n")
+    write(repo / "ninho" / "telas" / "dist" / "old.js", "old\n")
+    write(repo / "ninho" / "identidade" / "logo.svg", "<svg/>\n")
     write(repo / "workspaces" / "GetFinance" / "scripts" / "a.py", "a = 1\n")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "release")
@@ -679,30 +684,70 @@ def _calls(prod, tool: str) -> list[str]:
     return [line for line in lines if line.startswith(f"{tool} ")]
 
 
-def test_the_ninho_screens_are_built_in_the_exported_tree_before_the_wheel(prod):
+def test_the_ninho_screens_are_built_on_the_linux_disk_and_only_dist_comes_back(prod):
     r = _deploy(prod["repo"], prod["env"])
     assert r.returncode == 0, r.stderr
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
-    telas = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}" / "src" / "ninho" / "telas"
-    assert _calls(prod, "npm") == [f"npm ci @ {telas}", f"npm run build @ {telas}"]
+    work = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}"
+    ci, build = _calls(prod, "npm")
+    assert ci.startswith("npm ci --ignore-scripts @ ")
+    assert build.startswith("npm run build @ ")
+    where = Path(build.split(" @ ")[1])
+    assert where.name == "telas"
+    assert where.parent.name == "ninho"
+    assert not str(where).startswith(str(prod["tmp"] / "ctmp"))
+    assert str(where) not in str(work)
+    dist = work / "src" / "ninho" / "telas" / "dist"
+    assert (dist / "built.js").read_text(encoding="utf-8") == "built\n"
+    assert not (dist / "old.js").exists()
     order = [line.split()[0] for line in prod["log"].read_text(encoding="utf-8").splitlines()]
     assert order.index("npm") < order.index("uv")
+    assert not where.exists()   # the temp folder is removed
+    assert "building the ninho screens with node" in r.stdout
 
 
-@pytest.mark.parametrize("step", ["ci", "build"])
-def test_a_failed_screens_build_ends_the_deploy_before_prod_is_touched(prod, step):
-    r = _deploy(prod["repo"], {**prod["env"], "STUB_NPM_FAIL": step})
+def test_a_failed_npm_ci_is_tried_again_like_a_failed_uv_build(prod):
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_NPM_FAIL": "ci"})
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert r.returncode != 0
+    assert _kinds(prod) == []
+    assert _calls(prod, "uv") == []
+    assert "install of the ninho screens' dependencies" in r.stderr
+    assert "tried again" in r.stderr
+    state = (prod["tmp"] / "ctmp" / "df-deploy.state").read_text(encoding="utf-8")
+    assert state.startswith(f"running {sha} ")
+    assert not any(Path(c.split(" @ ")[1]).exists() for c in _calls(prod, "npm"))
+
+
+def test_a_failed_npm_run_build_is_final(prod):
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_NPM_FAIL": "build"})
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
     assert r.returncode == 9
-    assert _kinds(prod) == []   # no check, no stop, no install
+    assert _kinds(prod) == []
     assert _calls(prod, "uv") == []
     assert "FAILED building the ninho screens" in r.stderr
     state = (prod["tmp"] / "ctmp" / "df-deploy.state").read_text(encoding="utf-8")
     assert state.strip() == f"finished {sha} 9"
+    assert not any(Path(c.split(" @ ")[1]).exists() for c in _calls(prod, "npm"))
 
 
-def test_npm_comes_from_the_NPM_variable(prod):
-    env = {**prod["env"], "NPM": str(prod["tmp"] / "no-such-npm")}
-    r = _deploy(prod["repo"], env)
-    assert r.returncode == 9
+def test_npm_comes_from_the_NPM_variable(prod, tmp_path):
+    fake = tmp_path / "other-npm"
+    fake.write_text("#!/usr/bin/env bash\n[[ $1 == --version ]] || echo \"other $*\" >> \"$STUB_LOG\"\n"
+                    "[[ $1 == run ]] && { mkdir -p dist; echo x > dist/x.js; }\nexit 0\n", encoding="utf-8")
+    fake.chmod(0o755)
+    r = _deploy(prod["repo"], {**prod["env"], "NPM": str(fake)})
+    assert r.returncode == 0, r.stderr
+    assert _calls(prod, "other") == ["other ci --ignore-scripts", "other run build"]
+    assert _calls(prod, "npm") == []
+
+
+def test_a_missing_npm_is_a_retried_failure_that_says_so(prod, tmp_path):
+    r = _deploy(prod["repo"], {**prod["env"], "NPM": str(tmp_path / "no-such-npm")})
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert r.returncode != 0
     assert _kinds(prod) == []
+    assert "npm missing" in r.stdout
+    assert "install of the ninho screens' dependencies" in r.stderr
+    state = (prod["tmp"] / "ctmp" / "df-deploy.state").read_text(encoding="utf-8")
+    assert state.startswith(f"running {sha} ")

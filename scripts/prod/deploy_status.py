@@ -5,7 +5,7 @@
 The SessionStart hook runs it (.claude/settings.json); what it prints reaches the session as
 context. It prints nothing while prod follows main, and one notice for the first of these:
 
-- the last deploy of the commit checked out FAILED (any exit but 0, 3, 5, 8): it is not tried again;
+- the last deploy of the commit checked out FAILED (any exit but 0, 3, 5, 8; 9 is a failed screens build): it is not tried again;
 - the Windows task \\dataforge\\deploy-retry, which tries a deploy again every 5 minutes, is disabled;
 - prod has not followed main for two hours: $PROD_TMP/df-deploy.pending, which deploy.sh writes at
   the first deploy tried after the last one that went through and removes when one goes through,
