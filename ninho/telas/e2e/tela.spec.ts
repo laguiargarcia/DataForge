@@ -1228,3 +1228,58 @@ test('a página servida mostra o logo do ninho e tem os ícones da identidade', 
     expect(resposta.headers()['content-type']).toBe('image/png')
   }
 })
+
+const avisosDoPipeline = (page: Page) => page.getByRole('region', { name: 'Avisos do pipeline' })
+
+test('depois de uma rodada boa, nenhum aviso do pipeline aparece nas telas de finanças', async ({ page }) => {
+  // A rota de verdade: o finance_demo não acha dado suspeito e deixa o arquivo de avisos sem nada pendente.
+  const lidos = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/financas/avisos'))
+  await page.goto(`?mes=${MES}`)
+  expect(await (await lidos).json()).toEqual({ avisos: [] })
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(avisosDoPipeline(page)).toHaveCount(0)
+})
+
+test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte, e cabe no iPhone', async ({ page }) => {
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [
+    { kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' },
+    { kind: 'run', key: 'finance_daily', date: '2026-06-16' },
+  ] } }))
+  await page.goto(`?mes=${MES}`)
+  const avisos = avisosDoPipeline(page)
+  await expect(avisos.getByRole('heading', { name: '2 avisos do pipeline' })).toBeVisible()
+  await expect(avisos.getByRole('listitem')).toHaveText([
+    'Dado suspeito em raw.x: regra falsa (3), rodada de 15/06',
+    'finance_daily, rodada de 16/06',
+  ])
+  // No topo: acima da busca e da lista do mês.
+  await expect(linhas(page).first()).toBeVisible()
+  const fundoDoAviso = await avisos.evaluate(e => e.getBoundingClientRect().bottom)
+  const topoDaBusca = await page.getByRole('search', { name: 'Busca e filtros' }).evaluate(e => e.getBoundingClientRect().top)
+  expect(fundoDoAviso).toBeLessThanOrEqual(topoDaBusca)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  for (const parte of ['Resumo', 'Categorias', 'Conferência', 'Extratos']) {
+    await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: parte }).click()
+    await expect(avisos).toBeVisible()
+    // Acima de tudo o que a parte mostra: é o primeiro bloco do conteúdo.
+    expect(await avisos.evaluate(e => e.parentElement?.tagName === 'MAIN' && e.previousElementSibling === null)).toBe(true)
+  }
+})
+
+test('o aviso do pipeline some quando a página volta a ficar visível depois de uma rodada boa', async ({ page }) => {
+  let pendentes = [{ kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' }]
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: pendentes } }))
+  await page.goto(`?mes=${MES}`)
+  await expect(avisosDoPipeline(page).getByRole('heading', { name: '1 aviso do pipeline' })).toBeVisible()
+  pendentes = []   // a rodada boa seguinte limpou o arquivo
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(avisosDoPipeline(page)).toHaveCount(0)
+})
+
+test('os avisos do pipeline que não leem dizem que não leram, e o resto da tela segue', async ({ page }) => {
+  await page.route('**/api/financas/avisos', r => r.fulfill({ status: 500, json: { detail: 'quebrou' } }))
+  await page.goto(`?mes=${MES}`)
+  await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível ler os avisos do pipeline' })).toBeVisible()
+  await expect(linhas(page).first()).toBeVisible()
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
+})

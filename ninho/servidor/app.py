@@ -35,7 +35,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, donos, edicoes, extratos, leitura
+from ninho.financas import aplicar, avisos, donos, edicoes, extratos, leitura
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco, dependencias, pessoas, sessoes
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir, exigir_admin
@@ -250,6 +250,13 @@ def conferencia(pessoa: Annotated[dict, Depends(exigir("financas"))], financista
         raise _recusada(recusa) from recusa
     return {"intervalos": leitura.conferencia_saldo(workspace), "suspeitos": leitura.lancamentos_suspeitos(workspace),
             "explicacoes": explicacoes}
+
+
+@app.get("/api/financas/avisos", dependencies=_FINANCAS)
+def avisos_do_pipeline(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """What the pipeline left pending (a data warning, a failed run), for the top of the finance
+    screens; an empty list after a good run. The server only reads: the pipeline clears it."""
+    return {"avisos": avisos.pendentes(workspace)}
 
 
 @app.put("/api/financas/explicacoes/{conta}/{ate:path}")

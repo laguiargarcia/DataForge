@@ -11,7 +11,7 @@ from fastapi.routing import APIRoute
 
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, edicoes, extratos, leitura
+from ninho.financas import aplicar, avisos, edicoes, extratos, leitura
 from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco as banco_do_app
@@ -34,6 +34,7 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("PUT", "/api/financas/regras/LOJA", {"padrao": "LOJA", "subcategoria": "Pets"}, 200),
             ("DELETE", "/api/financas/regras/LOJA", None, 204),
             ("GET", "/api/financas/conferencia", None, 200),
+            ("GET", "/api/financas/avisos", None, 200),
             ("PUT", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", {"motivo": "tarifa"}, 200),
             ("DELETE", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", None, 204),
             ("POST", "/api/financas/aplicar", None, 202),
@@ -85,6 +86,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "explicacoes", lambda *_: [])
     monkeypatch.setattr(edicoes, "explicar", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_explicacao", lambda *_: None)
+    monkeypatch.setattr(avisos, "pendentes", lambda *_: [])
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})
     monkeypatch.setattr(extratos, "pedir", lambda *_: {"run_id": RUN})
     monkeypatch.setattr(extratos, "guardar", lambda *_: {"arquivo": "a.pdf"})
