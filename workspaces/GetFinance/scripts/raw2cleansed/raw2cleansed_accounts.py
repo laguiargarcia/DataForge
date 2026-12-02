@@ -21,6 +21,7 @@ acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
 # balance Float64. number/subtype/transfer_number now flow (D2/D3): the natural-key derivation
 # in cleansed2curated_accounts.py reads them (account_uuid last4 from number, kind from subtype,
 # institution/bank-code from transfer_number) — A17 "no consumer reads them" no longer holds.
+ACCOUNT_IDS_SCHEMA = {"id": pl.Utf8, "itemId": pl.Utf8, "current_id": pl.Utf8}
 OUTPUT_SCHEMA = {
     "id": pl.Utf8, "itemId": pl.Utf8, "type": pl.Utf8, "subtype": pl.Utf8,
     "number": pl.Utf8, "transfer_number": pl.Utf8, "name": pl.Utf8,
@@ -36,6 +37,7 @@ if not files:
     # in-script, so downstream U3 sees the same schema either way (mirrors raw2cleansed_investments).
     latest = pl.DataFrame(schema=OUTPUT_SCHEMA)
     write_delta_overwrite("cleansed", "accounts", latest)
+    write_delta_overwrite("cleansed", "account_ids", pl.DataFrame(schema=ACCOUNT_IDS_SCHEMA))
     print("accounts: 0 rows written to cleansed (no raw partition)")
     raise SystemExit(0)
 
@@ -46,7 +48,11 @@ raw = read_raw(files)
 validate(raw, "raw.accounts", RAW_ACCOUNTS_RULES)
 # An account Pluggy re-created under a new id (a reconnect) is one account: its old rows count as
 # rows of the current id, so the latest of them all is the account (df-plnmm).
-raw = to_current_account(raw, "id", current_account_ids(raw))
+# cleansed.account_ids keeps every id raw ever had, with its item and its current id: a holding
+# fetched under the old item still finds its institution through it (cleansed2curated_investments.py).
+account_ids = (latest_by_key([raw], ["id"], "ingested_at").select("id", "itemId")
+               .join(current_account_ids(raw), on="id").select(list(ACCOUNT_IDS_SCHEMA)))
+raw = to_current_account(raw, "id", account_ids.select("id", "current_id"))
 df = latest_by_key([raw], ["id"], "ingested_at")
 
 # Pluggy omits a key when no account in the fetch carries it, and the raw writer only emits
@@ -82,8 +88,10 @@ latest = df.select(
 )
 
 write_delta_overwrite("cleansed", "accounts", latest)
+write_delta_overwrite("cleansed", "account_ids", account_ids)
 
-# Reconciliation (df-ahua.22): every raw id is in cleansed once.
+# Reconciliation (df-ahua.22): every current account id of raw is in cleansed once (an id Pluggy
+# replaced is a row of account_ids only).
 validate(layer_totals(df, read_delta_table("cleansed", "accounts"), ["id"]),
          "cleansed.accounts vs raw", IDS_KEPT_RULES)
 

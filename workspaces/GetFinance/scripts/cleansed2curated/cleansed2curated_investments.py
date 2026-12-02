@@ -27,10 +27,11 @@ investments_config_path = _workspace_root() / Path(
 inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
 holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {holding_uuid, alias}
 
-# itemId -> institution, derived (no accounts.yaml): cleansed.accounts carries pluggy_account_id
-# + itemId; curated.dim_account carries pluggy_account_id + the derived institution. Joining them
-# yields itemId -> institution for every connection with a bank/credit account (one item = one
-# institution). One row per itemId (the institution is shared across the item's accounts).
+# itemId -> institution, derived (no accounts.yaml): cleansed.account_ids carries every account id
+# raw ever had with its itemId and its current id; curated.dim_account carries the current id + the
+# derived institution. Joining them yields itemId -> institution for every connection with a
+# bank/credit account (one item = one institution), the item Pluggy deleted in a reconnect included:
+# cleansed keeps its holdings under the old itemId (df-plnmm). One row per itemId.
 # DATA DEP (df-6j6): this now requires curated.dim_account. In finance_daily the dim_accounts task
 # is transitively upstream (dim_accounts -> fact_balance -> ... -> transform_investments ->
 # dim_investments), so ordering holds; this guard makes a standalone/out-of-order run fail clearly.
@@ -39,7 +40,7 @@ if not delta_table_exists(args.target, "dim_account"):
         "dim_investment requires curated.dim_account (itemId -> institution is derived from it). "
         "Run the dim_accounts task first; finance_daily guarantees this ordering."
     )
-_acc = read_delta_table(args.source, "accounts").select("id", "itemId")
+_acc = read_delta_table(args.source, "account_ids").select(pl.col("current_id").alias("id"), "itemId")
 _dim_acc = read_delta_table(args.target, "dim_account").select("pluggy_account_id", "institution")
 institution_map = (
     _acc.join(_dim_acc, left_on="id", right_on="pluggy_account_id", how="inner")

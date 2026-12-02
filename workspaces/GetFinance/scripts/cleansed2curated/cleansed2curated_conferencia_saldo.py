@@ -23,6 +23,9 @@ args = parser.parse_args()
 
 src_root = _connection_root(args.source)
 accounts = read_raw(sorted(_glob.glob(str(src_root / "accounts" / "ingestion_date=*" / "data.parquet"))))
+# The balances of an account Pluggy re-created under a new id are balances of the current id, the
+# one dim_account and cleansed.transactions have (df-plnmm).
+accounts = to_current_account(accounts, "id", current_account_ids(accounts))
 # raw/transactions only gives each transaction its time of day (cleansed keeps the day): three columns.
 raw_files = sorted(_glob.glob(str(src_root / "transactions" / "ingestion_date=*" / "data.parquet")))
 raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "date", "ingested_at"]) for f in raw_files])

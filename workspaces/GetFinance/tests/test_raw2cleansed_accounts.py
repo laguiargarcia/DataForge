@@ -1,4 +1,5 @@
 import polars as pl
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pathlib import Path
@@ -208,6 +209,18 @@ def test_reconnected_account_is_one_account_under_its_new_id(tmp_path):
     _run(tmp_path)
     assert [(r["id"], r["itemId"]) for r in _read_accounts(tmp_path)] == [
         ("acc-new", "item-new"), ("card-new", "item-new")]
+    # account_ids keeps every id raw ever had, with its item and its current id.
+    assert _delta_util.read(tmp_path, "cleansed", "account_ids").sort("id").rows() == [
+        ("acc-new", "item-new", "acc-new"), ("acc-old", "item-old", "acc-new"),
+        ("card-new", "item-new", "card-new"), ("card-old", "item-old", "card-new")]
+
+
+def _run_dim(tmp_path: Path) -> None:
+    cfg = tmp_path / "institutions.yaml"
+    cfg.write_text("banks: {'901': Banco Ficticio}\n", encoding="utf-8")
+    _delta_util.run_script("cleansed2curated", "cleansed2curated_accounts",
+                           ["--source", "cleansed", "--target", "curated", "--institutions-config", str(cfg)],
+                           tmp_path)
 
 
 def test_dim_account_has_one_row_for_a_reconnected_account(tmp_path):
@@ -216,11 +229,7 @@ def test_dim_account_has_one_row_for_a_reconnected_account(tmp_path):
     _write_partition(raw, [_bank("acc-old", "item-old", "2026-01-01")], "2026-01-01")
     _write_partition(raw, [_bank("acc-new", "item-new", "2026-01-02")], "2026-01-02")
     _run(tmp_path)
-    cfg = tmp_path / "institutions.yaml"
-    cfg.write_text("banks: {'901': Banco Ficticio}\n", encoding="utf-8")
-    _delta_util.run_script("cleansed2curated", "cleansed2curated_accounts",
-                           ["--source", "cleansed", "--target", "curated", "--institutions-config", str(cfg)],
-                           tmp_path)
+    _run_dim(tmp_path)
     dim = _delta_util.read(tmp_path, "curated", "dim_account").to_dicts()
     assert [(r["account_uuid"], r["pluggy_account_id"]) for r in dim] == [
         ("banco-ficticio-checking-1236", "acc-new")]
@@ -234,6 +243,17 @@ def test_two_ids_with_one_natural_key_in_the_same_fetch_stay_two_accounts(tmp_pa
                            _bank("acc-b", "item-B", "2026-01-01")], "2026-01-01")
     _run(tmp_path)
     assert [r["id"] for r in _read_accounts(tmp_path)] == ["acc-a", "acc-b"]
+    with pytest.raises(Exception, match="account_uuid is not unique"):
+        _run_dim(tmp_path)
+
+
+def test_cards_of_items_without_a_bank_account_are_never_joined(tmp_path):
+    # No bank code to tell the two cards apart: same last 4 digits, one after the other, stay two.
+    raw = tmp_path / "raw"
+    _write_partition(raw, [_card("card-a", "item-a", "2026-01-01")], "2026-01-01")
+    _write_partition(raw, [_card("card-b", "item-b", "2026-01-02")], "2026-01-02")
+    _run(tmp_path)
+    assert [r["id"] for r in _read_accounts(tmp_path)] == ["card-a", "card-b"]
 
 
 def test_accounts_of_other_banks_or_numbers_are_not_joined(tmp_path):
@@ -270,3 +290,25 @@ def test_current_account_ids_never_join_two_accounts_of_one_fetch(fetches):
         assert current[f"acc-{n}"] == f"acc-{n}"
     for target in current.values():
         assert current[target] == target
+
+
+@settings(max_examples=200, deadline=None)
+@given(lives=st.lists(st.integers(1, 3), min_size=2, max_size=5), cards=st.booleans())
+def test_current_account_ids_join_every_id_of_a_chain_of_reconnects(lives, cards):
+    # The other half of the rule: an account re-created again and again, each id arriving for some
+    # days and never together with the next one, is one account under its last id. With `cards`,
+    # each item also has a card, which follows its item's bank.
+    rows, day = [], 0
+    for n, days in enumerate(lives):
+        for _ in range(days):
+            day += 1
+            rows.append(_bank(f"acc-{n}", f"item-{n}", f"2026-01-{day:02d}"))
+            if cards:
+                rows.append(_card(f"card-{n}", f"item-{n}", f"2026-01-{day:02d}"))
+    raw = pl.DataFrame({c: [r.get(c) for r in rows] for c in ACC_RAW_COLS}, schema={c: pl.Utf8 for c in ACC_RAW_COLS})
+    current = dict(_FN["current_account_ids"](raw).iter_rows())
+
+    last = len(lives) - 1
+    assert {v for k, v in current.items() if k.startswith("acc-")} == {f"acc-{last}"}
+    if cards:
+        assert {v for k, v in current.items() if k.startswith("card-")} == {f"card-{last}"}
