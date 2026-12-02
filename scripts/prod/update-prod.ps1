@@ -2,7 +2,6 @@
 Update or roll back a NON-editable DataForge install in a Windows venv (df-qryy).
 
   update-prod.ps1 -VenvPath <venv> -Wheel <dataforge-*.whl>
-  update-prod.ps1 -VenvPath <venv> -Ref <git ref> [-Repo <git repo>]
   update-prod.ps1 -VenvPath <venv> -Rollback
   update-prod.ps1 -VenvPath <venv> -Check
 
@@ -41,8 +40,9 @@ Limits, by design of the engine today:
     a job the scheduler starts DURING the install is not blocked. Run it away from the schedule.
   - A process killed mid-run leaves its job_runs row 'running' forever. When the row is known
     to be stale, pass -IgnoreRunRows; the process check still applies.
-  - The wheel version is always 0.1.0, so a release is identified by its commit (with -Ref) or
-    by the wheel's sha256 (with -Wheel), never by the version.
+  - The wheel version is always 0.1.0, so a release is identified by the wheel's sha256, never
+    by the version. The wheel comes from scripts/prod/deploy.sh, which builds the ninho screens
+    into it; this script builds none (df-n8ac.56.6).
   - Dependencies are not pinned in pyproject.toml. pip keeps an installed dependency that still
     satisfies the range; pass -Constraints <file> to pin them. -Rollback restores the versions
     the release had (its pip freeze) but does not uninstall packages added later.
@@ -53,8 +53,6 @@ Windows PowerShell 5.1 compatible. Text is ASCII on purpose: 5.1 reads a BOM-les
 param(
     [Parameter(Mandatory = $true)][string]$VenvPath,
     [Parameter(ParameterSetName = "Wheel", Mandatory = $true)][string]$Wheel,
-    [Parameter(ParameterSetName = "Ref", Mandatory = $true)][string]$Ref,
-    [Parameter(ParameterSetName = "Ref")][string]$Repo,
     [Parameter(ParameterSetName = "Rollback", Mandatory = $true)][switch]$Rollback,
     [Parameter(ParameterSetName = "Check", Mandatory = $true)][switch]$Check,
     [string]$DataForgeHome = $env:DATAFORGE_HOME,
@@ -227,29 +225,6 @@ function Save-Freeze([string]$Path) {
     [System.IO.File]::WriteAllLines($Path, [string[]]$lines, $utf8)
 }
 
-function Build-WheelFromRef([string]$OutDir) {
-    # A clean export of the ref, so nothing uncommitted in the checkout reaches the wheel.
-    # Default: the repository this script lives in ($PSScriptRoot is empty in a 5.1 param default).
-    if (-not $Repo) { $Repo = Join-Path $PSScriptRoot "..\.." }
-    $repoPath = (Resolve-Path -LiteralPath $Repo).Path
-    $commit = @(Get-NativeLines "git rev-parse $Ref" { & git -C $repoPath rev-parse --verify "$Ref^{commit}" })[0].Trim()
-    $work = Join-Path $env:TEMP ("dataforge-build-" + $commit.Substring(0, 12) + "-" + $stamp)
-    New-Item -ItemType Directory -Path $work | Out-Null
-    try {
-        $zip = Join-Path $work "src.zip"
-        Invoke-Native "git archive $commit" { & git -C $repoPath archive --format=zip -o $zip $commit }
-        Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $work "src")
-        Invoke-Native "pip wheel" {
-            & $py -P -m pip wheel (Join-Path $work "src") --no-deps --disable-pip-version-check -w (Join-Path $work "dist")
-        }
-        $built = @(Get-ChildItem (Join-Path $work "dist") -Filter "dataforge-*.whl")
-        if ($built.Count -ne 1) { throw "expected one dataforge wheel, found $($built.Count)" }
-        Copy-Item -LiteralPath $built[0].FullName -Destination $OutDir
-        return @{ Path = (Join-Path $OutDir $built[0].Name); Commit = $commit }
-    }
-    finally { Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue }
-}
-
 function Install-Wheel([string]$WheelPath) {
     $extra = @()
     if ($Constraints) { $extra = @("-c", (Resolve-Path -LiteralPath $Constraints).Path) }
@@ -375,16 +350,9 @@ try {
     Save-Freeze $freezeBefore
     Write-Host "Installed now: $($before.kind) $($before.version) $($before.url)"
 
-    $commit = $null
-    if ($Ref) {
-        $builtWheel = Build-WheelFromRef $releaseDir
-        $wheelPath = $builtWheel.Path
-        $commit = $builtWheel.Commit
-    } else {
-        $src = (Resolve-Path -LiteralPath $Wheel).Path
-        Copy-Item -LiteralPath $src -Destination $releaseDir
-        $wheelPath = Join-Path $releaseDir (Split-Path $src -Leaf)
-    }
+    $src = (Resolve-Path -LiteralPath $Wheel).Path
+    Copy-Item -LiteralPath $src -Destination $releaseDir
+    $wheelPath = Join-Path $releaseDir (Split-Path $src -Leaf)
     $sha = (Get-FileHash -LiteralPath $wheelPath -Algorithm SHA256).Hash.ToLower()
 
     # What -Rollback returns to: the release recorded as current, or, on the first run, the
@@ -406,10 +374,10 @@ try {
     $keptScripts = Join-Path $releaseDir "ninho-servidor"
     Copy-NinhoScripts $PSScriptRoot $keptScripts
 
-    $id = if ($commit) { $commit.Substring(0, 12) } else { "sha256-" + $sha.Substring(0, 12) }
+    $id = "sha256-" + $sha.Substring(0, 12)
     $current = [ordered]@{
-        id = $id; kind = "wheel"; source = $null; wheel = $wheelPath; commit = $commit
-        sha256 = $sha; ref = $Ref; freeze = $freezeAfter; installed_at = (Get-Date).ToString("s")
+        id = $id; kind = "wheel"; source = $null; wheel = $wheelPath; commit = $null
+        sha256 = $sha; ref = $null; freeze = $freezeAfter; installed_at = (Get-Date).ToString("s")
         constraints = $(if ($Constraints) { (Resolve-Path -LiteralPath $Constraints).Path } else { $null })
         requirements = @($Requirements | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
         ninho_scripts = $keptScripts

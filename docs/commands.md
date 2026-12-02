@@ -349,9 +349,8 @@ To see who holds prod:
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in
 `<win>/logs/background.log` as a `Started server process` with no `Shutting down` before it.
 
-(`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) `-Ref` also exists
-but needs a checkout that Windows git can read, which the Windows folder no longer is: its core
-source was removed (df-b86q).
+(`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) The script installs a wheel and builds none:
+the wheel is deploy.sh's, with the ninho screens built into it (df-n8ac.56.6).
 
 ## Registering triggers with the OS scheduler
 
