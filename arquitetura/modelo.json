@@ -103,26 +103,6 @@
       },
       {
         "description": null,
-        "element": "casaHoje.financasHoje",
-        "id": "pcCasa.prod.financasHoje",
-        "links": [],
-        "metadata": {},
-        "tags": [],
-        "technology": null,
-        "title": "Backend GetFinance"
-      },
-      {
-        "description": null,
-        "element": "casaHoje.frontFinancasHoje",
-        "id": "pcCasa.prod.frontFinancasHoje",
-        "links": [],
-        "metadata": {},
-        "tags": [],
-        "technology": null,
-        "title": "Front do app Finanças"
-      },
-      {
-        "description": null,
         "element": "casaHoje.lagoHoje",
         "id": "pcCasa.prod.lagoHoje",
         "links": [],
@@ -174,7 +154,7 @@
         "title": "CI: GitHub Actions"
       },
       {
-        "description": "Os testes do motor, da GUI, do GetFinance, do app Finanças e das telas do ninho; o job arquitetura, o portão de qualidade, a guarda de vazamento, a mutação e o Sonar",
+        "description": "Os testes do motor, da GUI, do GetFinance e das telas do ninho; o job arquitetura, o portão de qualidade, a guarda de vazamento, a mutação e o Sonar",
         "id": "ci.ciUbuntu",
         "kind": "ambiente",
         "links": [],
@@ -675,7 +655,7 @@
       "title": "Definição do workspace"
     },
     {
-      "description": "As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com os dois que a usam, a rota genérica de tabelas e o backend do app; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)",
+      "description": "As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com a rota genérica de tabelas, que a usa; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)",
       "id": "casaAlvo.dataforgeAlvo.deltaPoolAlvo",
       "kind": "componente",
       "links": [
@@ -788,7 +768,7 @@
       "title": "Motor de execução"
     },
     {
-      "description": "/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome, para as telas do app Finanças. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)",
+      "description": "/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)",
       "id": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
       "kind": "componente",
       "links": [
@@ -863,7 +843,7 @@
       "title": "Tipos de task"
     },
     {
-      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: o servidor já grava; o backend do app Finanças do PC, que ainda grava também, sai com o app",
+      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). O servidor é o único que grava",
       "id": "casaAlvo.extratosAlvo",
       "kind": "banco",
       "links": [
@@ -872,57 +852,12 @@
           "url": "../docs/caixas/casa.extratos.md"
         }
       ],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
+      "metadata": {},
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Pasta de arquivos (ninho-dados/extratos)",
       "title": "Extratos em PDF"
-    },
-    {
-      "description": "O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.62); apagado, não movido (engine-scope.md, df-8x0m.23.61)",
-      "id": "casaAlvo.financasAlvo",
-      "kind": "conteiner",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.financas.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/backend"
-      },
-      "tags": [
-        "sai",
-        "servidoPelaProd"
-      ],
-      "technology": "Python, FastAPI",
-      "title": "Backend GetFinance"
-    },
-    {
-      "description": "As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.62, df-8x0m.23.63); apagado (df-8x0m.23.61)",
-      "id": "casaAlvo.frontFinancasAlvo",
-      "kind": "conteiner",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas"
-      },
-      "tags": [
-        "sai",
-        "servidoPelaProd"
-      ],
-      "technology": "React, TypeScript; na janela Qt do DataForge ou no navegador do PC",
-      "title": "Front do app Finanças"
     },
     {
       "description": "Escrito só pelo DataForge; o servidor sabe o estado de uma execução por run-state, nunca lê o arquivo",
@@ -1107,7 +1042,7 @@
       "title": "Tabelas publicadas"
     },
     {
-      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o backend Finanças e o ninho também carregam por sys.path. Muda: viram um pacote importável do módulo finanças, que o pipeline e o servidor importam, sem sys.path (df-8x0m.23.14)",
+      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o ninho também carrega por sys.path. Muda: viram um pacote importável do módulo finanças, que o pipeline e o servidor importam, sem sys.path (df-8x0m.23.14)",
       "id": "casaAlvo.pipelineAlvo.regrasAlvo",
       "kind": "componente",
       "links": [
@@ -1151,7 +1086,7 @@
       "title": "report"
     },
     {
-      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaAlvo.servidorAlvo",
       "kind": "conteiner",
       "links": [
@@ -1353,7 +1288,7 @@
       "title": "ninho.db"
     },
     {
-      "description": "Motor, CLI, API e GUI Qt; serve o build do app Finanças, inicia o backend e repassa as chamadas a ele com o token. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, janela do app, CLI e o run destacado (run --detach)",
+      "description": "Motor, CLI, API e GUI Qt; serve e inicia os apps dos workspaces (app.yaml) e repassa as chamadas a eles com o token. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, janela do app, CLI e o run destacado (run --detach)",
       "id": "casaHoje.dataforgeHoje",
       "kind": "conteiner",
       "links": [
@@ -1666,7 +1601,7 @@
       "title": "dataforge.db"
     },
     {
-      "description": "Edições de finanças (data/ do workspace). Dois escritores em prod: ninho (correções) e backend Finanças (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod",
+      "description": "Edições de finanças (data/ do workspace). Escrito em prod pelo ninho (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod",
       "id": "casaHoje.edicaoHoje",
       "kind": "banco",
       "links": [
@@ -1683,7 +1618,7 @@
       "title": "edicao.db"
     },
     {
-      "description": "PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela do app Finanças; não se refazem",
+      "description": "PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho; não se refazem",
       "id": "casaHoje.extratosHoje",
       "kind": "banco",
       "links": [
@@ -1698,212 +1633,6 @@
       ],
       "technology": "Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)",
       "title": "Extratos em PDF"
-    },
-    {
-      "description": "Processo do backend do app Finanças; importa internos do DataForge, que por sua vez o inicia e lhe repassa as chamadas: acoplamento nos dois sentidos, dor do ADR 0006",
-      "id": "casaHoje.financasHoje",
-      "kind": "conteiner",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.financas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend"
-      },
-      "tags": [],
-      "technology": "Python, FastAPI",
-      "title": "Backend GetFinance"
-    },
-    {
-      "description": "O app FastAPI (main.py) atrás do middleware do token: lê e grava categorias, regras, correções e explicações do edicao.db com as validações de edicao, mostra o efeito de uma regra nos dados de agora, recebe o extrato do banco em PDF (confere, guarda em ninho-dados/extratos, lista os guardados) e pede os jobs reclassificar e extrato à API do DataForge; acha o lago, o edicao.db e os extratos pelo connections.yaml do workspace",
-      "id": "casaHoje.financasHoje.rotasFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.financas.rotasFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/backend/main.py",
-          "workspaces/GetFinance/apps/financas/backend/__init__.py"
-        ]
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "Python, FastAPI, polars, pypdf, httpx, PyYAML",
-      "title": "Rotas do backend Finanças"
-    },
-    {
-      "description": "As telas do app Finanças: tabelas, edição de categorias, regras e correções, conferência e extratos",
-      "id": "casaHoje.frontFinancasHoje",
-      "kind": "conteiner",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas"
-      },
-      "tags": [],
-      "technology": "React, TypeScript; na janela Qt do DataForge ou no navegador do PC",
-      "title": "Front do app Finanças"
-    },
-    {
-      "description": "A página (index.html, de que o vite faz a do build), o ponto de entrada (main.tsx) e o App: as abas, a tela Resumo com o mês escolhido, a carga das tabelas do report, das transações classificadas e do banco de edição, e a recarga depois do Aplicar",
-      "id": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.cascaFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/index.html",
-          "workspaces/GetFinance/apps/financas/src/main.tsx",
-          "workspaces/GetFinance/apps/financas/src/App.tsx"
-        ]
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "React, TypeScript",
-      "title": "Casca do app"
-    },
-    {
-      "description": "pedir: o cliente HTTP do backend do app, relativo à página (api/...), e as chamadas de edição (categorias, regras, correções, explicações), do Aplicar e do andamento de uma execução; os textos do efeito de uma regra e da faixa de pendência",
-      "id": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.clienteBackendFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/edicao.ts"
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "TypeScript, fetch",
-      "title": "Cliente do backend e edição"
-    },
-    {
-      "description": "Funções puras sobre conferencia_saldo e lancamentos_suspeitos: ordena, agrupa e formata; as regras estão no pipeline",
-      "id": "casaHoje.frontFinancasHoje.conferenciaFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.conferenciaFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/conferencia.ts"
-      },
-      "tags": [],
-      "technology": "TypeScript",
-      "title": "Conferência"
-    },
-    {
-      "description": "Envio do PDF do extrato e a lista dos guardados pelo cliente do backend; os textos do envio, do período e do job extrato",
-      "id": "casaHoje.frontFinancasHoje.extratosFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.extratosFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/extratos.ts"
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "TypeScript",
-      "title": "Extratos"
-    },
-    {
-      "description": "Funções puras: escolhe as linhas do mês nas tabelas do report e as transações de cada categoria, e formata valores e meses; as regras estão no pipeline",
-      "id": "casaHoje.frontFinancasHoje.resumoFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.resumoFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/resumo.ts"
-      },
-      "tags": [],
-      "technology": "TypeScript",
-      "title": "Resumo do mês"
-    },
-    {
-      "description": "lerTabela: lê uma tabela do curated pela rota genérica de tabelas do DataForge, com o workspace tirado da URL do app",
-      "id": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.tabelasFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/api.ts"
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "TypeScript, fetch",
-      "title": "Leitura de tabelas"
-    },
-    {
-      "description": "Os componentes React das telas: cartões do resumo e do detalhe, Conferência (lê as suas tabelas), Extratos, Categorias, Transações, a faixa de pendência com o Aplicar e a tabela editável",
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.telasFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/components"
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "React, TypeScript, Tailwind",
-      "title": "Telas"
-    },
-    {
-      "description": "Funções puras da aba Transações: busca, filtros e o estado da correção manual de cada linha",
-      "id": "casaHoje.frontFinancasHoje.transacoesFinancasHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.frontFinancas.transacoesFinancas.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/transacoes.ts"
-      },
-      "tags": [],
-      "technology": "TypeScript",
-      "title": "Transações"
     },
     {
       "description": "raw, cleansed e curated do GetFinance",
@@ -1923,7 +1652,7 @@
       "title": "Lago de dados"
     },
     {
-      "description": "Login por pessoa, lista de compras, lista de desejos e correção de categorias, em paralelo ao app Finanças; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
+      "description": "Login por pessoa, lista de compras, lista de desejos e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)",
       "id": "casaHoje.ninhoHoje",
       "kind": "conteiner",
       "links": [
@@ -2039,7 +1768,7 @@
       "title": "Núcleo do servidor"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o backend e o ninho importam, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config",
+      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o ninho importa, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config",
       "id": "casaHoje.pipelineHoje",
       "kind": "conteiner",
       "links": [
@@ -2235,7 +1964,7 @@
       "title": "raw2cleansed"
     },
     {
-      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o backend Finanças e o ninho também carregam por sys.path",
+      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o ninho também carrega por sys.path",
       "id": "casaHoje.pipelineHoje.regrasHoje",
       "kind": "componente",
       "links": [
@@ -2467,7 +2196,7 @@
       "title": "Dono da casa"
     },
     {
-      "description": "Usa o app Finanças e administra o DataForge, o pipeline (o reprocess, à mão) e o ninho no PC; usa o ninho (lista, desejos, correções) no celular",
+      "description": "Administra o DataForge, o pipeline (o reprocess, à mão) e o ninho no PC; usa o ninho (lista, desejos, correções) no celular",
       "id": "donoHoje",
       "kind": "pessoa",
       "links": [
@@ -2959,22 +2688,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo -> casaAlvo.financasAlvo: Inicia e para o backend; repassa as chamadas do app Finanças",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "casaAlvo.dataforgeAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.financasAlvo",
-      "technology": null,
-      "title": "Inicia e para o backend; repassa as chamadas do app Finanças"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo -> casaAlvo.historicoAlvo: Lê e escreve (único escritor)",
       "kind": null,
       "links": [],
@@ -3169,44 +2882,6 @@
       "target": "casaAlvo.dataforgeAlvo.instanciaAlvo",
       "technology": null,
       "title": "Para o backend quando a janela do app fecha (presença)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.financasAlvo: Inicia e para o backend (processo uvicorn com token); repassa /apps/<ws>/financas/api com o token",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": [
-          "dataforge/app_backends.py",
-          "dataforge/app_backend_host.py",
-          "dataforge/api/routers/apps.py"
-        ]
-      },
-      "source": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.financasAlvo",
-      "technology": null,
-      "title": "Inicia e para o backend (processo uvicorn com token); repassa /apps/<ws>/financas/api com o token"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.appsAlvo -> casaAlvo.frontFinancasAlvo: Lê app.yaml e acha o build (dist)",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "dataforge/apps.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.frontFinancasAlvo",
-      "technology": null,
-      "title": "Lê app.yaml e acha o build (dist)"
     },
     {
       "description": null,
@@ -3654,208 +3329,6 @@
       "target": "casaAlvo.pipelineAlvo",
       "technology": null,
       "title": "Lança o script de cada task python como processo, com o .env do job"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as edições (segundo escritor)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.bancoAppAlvo",
-      "technology": null,
-      "title": "Lê e escreve as edições (segundo escritor)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.apiAlvo: Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.apiAlvo",
-      "technology": null,
-      "title": "Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.appsAlvo: Importa o middleware do token (app_guard)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "technology": null,
-      "title": "Importa o middleware do token (app_guard)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.deltaPoolAlvo: Lê as tabelas Delta pelas threads do delta_pool",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.deltaPoolAlvo",
-      "technology": null,
-      "title": "Lê as tabelas Delta pelas threads do delta_pool"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo.tasksAlvo: Importa o pacote dataforge: o __init__ registra os tipos de task",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.tasksAlvo",
-      "technology": null,
-      "title": "Importa o pacote dataforge: o __init__ registra os tipos de task"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.dataforgeAlvo: Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo",
-      "technology": null,
-      "title": "Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.lagoAlvo: Lê o curated e as contas do cleansed, fora das tabelas publicadas",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.lagoAlvo",
-      "technology": null,
-      "title": "Lê o curated e as contas do cleansed, fora das tabelas publicadas"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa edicao e classificacao",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.pipelineAlvo.regrasAlvo",
-      "technology": null,
-      "title": "Importa edicao e classificacao"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.financasAlvo -> casaAlvo.pipelineAlvo: Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "casaAlvo.financasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.pipelineAlvo",
-      "technology": null,
-      "title": "Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo.appsAlvo: Baixa o build (dist) e chama o backend pelo proxy /apps/<ws>/financas/api",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/dist/index.html",
-          "workspaces/GetFinance/apps/financas/src/edicao.ts"
-        ]
-      },
-      "source": "casaAlvo.frontFinancasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.appsAlvo",
-      "technology": null,
-      "title": "Baixa o build (dist) e chama o backend pelo proxy /apps/<ws>/financas/api"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo.rotaTabelasAlvo: Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61",
-        "codigo": "workspaces/GetFinance/apps/financas/src/api.ts"
-      },
-      "source": "casaAlvo.frontFinancasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
-      "technology": null,
-      "title": "Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo: Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "casaAlvo.frontFinancasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo",
-      "technology": null,
-      "title": "Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api"
     },
     {
       "description": null,
@@ -4565,28 +4038,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje -> casaHoje.financasHoje: Inicia e para o backend; repassa /apps/<ws>/financas/api com o token",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": [
-          "processo",
-          "http"
-        ],
-        "codigo": [
-          "dataforge/app_backends.py",
-          "dataforge/app_backend_host.py",
-          "dataforge/api/routers/apps.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje",
-      "tags": [],
-      "target": "casaHoje.financasHoje",
-      "technology": null,
-      "title": "Inicia e para o backend; repassa /apps/<ws>/financas/api com o token"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje -> casaHoje.pipelineHoje: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)",
       "kind": null,
       "links": [],
@@ -4756,21 +4207,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.financasHoje.rotasFinancasHoje: Repassa /apps/<ws>/financas/api com o token",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": "dataforge/api/routers/apps.py"
-      },
-      "source": "casaHoje.dataforgeHoje.apiHoje",
-      "tags": [],
-      "target": "casaHoje.financasHoje.rotasFinancasHoje",
-      "technology": null,
-      "title": "Repassa /apps/<ws>/financas/api com o token"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.lagoHoje: Serve o curated pela rota genérica",
       "kind": "leitura",
       "links": [],
@@ -4859,38 +4295,6 @@
       "target": "casaHoje.dataforgeHoje.instanciaHoje",
       "technology": null,
       "title": "Para o backend quando a janela do app fecha (presença)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.appsHoje -> casaHoje.financasHoje.rotasFinancasHoje: Inicia e para o backend (processo uvicorn com token)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "processo",
-        "codigo": [
-          "dataforge/app_backends.py",
-          "dataforge/app_backend_host.py"
-        ]
-      },
-      "source": "casaHoje.dataforgeHoje.appsHoje",
-      "tags": [],
-      "target": "casaHoje.financasHoje.rotasFinancasHoje",
-      "technology": null,
-      "title": "Inicia e para o backend (processo uvicorn com token)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.appsHoje -> casaHoje.frontFinancasHoje: Lê app.yaml e acha o build (dist)",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/apps.py"
-      },
-      "source": "casaHoje.dataforgeHoje.appsHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje",
-      "technology": null,
-      "title": "Lê app.yaml e acha o build (dist)"
     },
     {
       "description": null,
@@ -5727,462 +5131,6 @@
       "target": "casaHoje.dataforgeHoje.historicoHoje",
       "technology": null,
       "title": "Banco de teste com o esquema"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje -> casaHoje.dataforgeHoje: Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP",
-      "kind": null,
-      "links": [],
-      "metadata": {},
-      "source": "casaHoje.financasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje",
-      "technology": null,
-      "title": "Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje -> casaHoje.pipelineHoje: Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml",
-      "kind": null,
-      "links": [],
-      "metadata": {},
-      "source": "casaHoje.financasHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje",
-      "technology": null,
-      "title": "Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.dataforgeHoje.apiHoje: Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.apiHoje",
-      "technology": null,
-      "title": "Pede os jobs reclassificar e extrato e acompanha a execução (HTTP, DATAFORGE_API)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.dataforgeHoje.appsHoje: Importa o middleware do token (app_guard)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.appsHoje",
-      "technology": null,
-      "title": "Importa o middleware do token (app_guard)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.dataforgeHoje.deltaPoolHoje: Lê as tabelas Delta pelas threads do delta_pool",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.deltaPoolHoje",
-      "technology": null,
-      "title": "Lê as tabelas Delta pelas threads do delta_pool"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.dataforgeHoje.tasksHoje: Importa o pacote dataforge: o __init__ registra os tipos de task",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.tasksHoje",
-      "technology": null,
-      "title": "Importa o pacote dataforge: o __init__ registra os tipos de task"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.edicaoHoje: Lê e escreve: categorias, regras, correções, explicações",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.edicaoHoje",
-      "technology": null,
-      "title": "Lê e escreve: categorias, regras, correções, explicações"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.extratosHoje: Grava o PDF enviado; relê os guardados para recusar duplicata e apaga temporários velhos",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.extratosHoje",
-      "technology": null,
-      "title": "Grava o PDF enviado; relê os guardados para recusar duplicata e apaga temporários velhos"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.lagoHoje: Lê o curated e as contas do cleansed",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.lagoHoje",
-      "technology": null,
-      "title": "Lê o curated e as contas do cleansed"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde estão o lago, o edicao.db e os extratos",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
-      "technology": null,
-      "title": "Lê no connections.yaml onde estão o lago, o edicao.db e os extratos"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa extrato: lê e confere o PDF enviado, dá o nome guardado e lista os guardados",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.conferenciasHoje",
-      "technology": null,
-      "title": "Importa extrato: lê e confere o PDF enviado, dá o nome guardado e lista os guardados"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao e classificacao",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
-      },
-      "source": "casaHoje.financasHoje.rotasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.regrasHoje",
-      "technology": null,
-      "title": "Importa edicao e classificacao"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje -> casaHoje.dataforgeHoje: Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/dist/index.html",
-          "workspaces/GetFinance/apps/financas/src/api.ts",
-          "workspaces/GetFinance/apps/financas/src/edicao.ts"
-        ]
-      },
-      "source": "casaHoje.frontFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje",
-      "technology": null,
-      "title": "Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.cascaFinancasHoje -> casaHoje.dataforgeHoje.apiHoje: Pede o JS e o CSS do build (dist/assets) pela rota do app",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": "workspaces/GetFinance/apps/financas/dist/index.html"
-      },
-      "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.apiHoje",
-      "technology": null,
-      "title": "Pede o JS e o CSS do build (dist/assets) pela rota do app"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.cascaFinancasHoje -> casaHoje.frontFinancasHoje.clienteBackendFinancasHoje: Lê o banco de edição",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/App.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-      "technology": null,
-      "title": "Lê o banco de edição"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.cascaFinancasHoje -> casaHoje.frontFinancasHoje.resumoFinancasHoje: Monta o resumo do mês",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/App.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.resumoFinancasHoje",
-      "technology": null,
-      "title": "Monta o resumo do mês"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.cascaFinancasHoje -> casaHoje.frontFinancasHoje.tabelasFinancasHoje: Lê as tabelas do report e as transações classificadas",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/App.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-      "technology": null,
-      "title": "Lê as tabelas do report e as transações classificadas"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.cascaFinancasHoje -> casaHoje.frontFinancasHoje.telasFinancasHoje: Mostra as telas",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/App.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "technology": null,
-      "title": "Mostra as telas"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje -> casaHoje.dataforgeHoje.apiHoje: Chama o backend pelo proxy /apps/<ws>/financas/api",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": "workspaces/GetFinance/apps/financas/src/edicao.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.apiHoje",
-      "technology": null,
-      "title": "Chama o backend pelo proxy /apps/<ws>/financas/api"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.conferenciaFinancasHoje -> casaHoje.frontFinancasHoje.resumoFinancasHoje: Formata os valores",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/conferencia.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.conferenciaFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.resumoFinancasHoje",
-      "technology": null,
-      "title": "Formata os valores"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.extratosFinancasHoje -> casaHoje.frontFinancasHoje.clienteBackendFinancasHoje: Envia e lista pelo pedir()",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/extratos.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.extratosFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-      "technology": null,
-      "title": "Envia e lista pelo pedir()"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.extratosFinancasHoje -> casaHoje.frontFinancasHoje.transacoesFinancasHoje: Formata as datas",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/extratos.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.extratosFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.transacoesFinancasHoje",
-      "technology": null,
-      "title": "Formata as datas"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.tabelasFinancasHoje -> casaHoje.dataforgeHoje.apiHoje: Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "http",
-        "codigo": "workspaces/GetFinance/apps/financas/src/api.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.apiHoje",
-      "technology": null,
-      "title": "Lê tabelas do curated pela rota genérica (/api/workspaces/<ws>/tables)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje -> casaHoje.frontFinancasHoje.clienteBackendFinancasHoje: Grava as edições, aplica e acompanha a execução",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/src/components/CartaoIntervalo.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/FaixaPendencia.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/TelaCategorias.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/TelaExtratos.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/TelaTransacoes.tsx"
-        ]
-      },
-      "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-      "technology": null,
-      "title": "Grava as edições, aplica e acompanha a execução"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje -> casaHoje.frontFinancasHoje.conferenciaFinancasHoje: Monta a conferência",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/src/components/CartaoConferencia.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/CartaoIntervalo.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/ListaIntervalos.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/ListaSuspeitos.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/SeloEstado.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/TelaConferencia.tsx"
-        ]
-      },
-      "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.conferenciaFinancasHoje",
-      "technology": null,
-      "title": "Monta a conferência"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje -> casaHoje.frontFinancasHoje.extratosFinancasHoje: Envia o PDF e lista os guardados",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/components/TelaExtratos.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.extratosFinancasHoje",
-      "technology": null,
-      "title": "Envia o PDF e lista os guardados"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje -> casaHoje.frontFinancasHoje.resumoFinancasHoje: Tipos e formato dos valores",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/apps/financas/src/components/CartaoDetalhe.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/ListaCategorias.tsx",
-          "workspaces/GetFinance/apps/financas/src/components/TelaTransacoes.tsx"
-        ]
-      },
-      "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.resumoFinancasHoje",
-      "technology": null,
-      "title": "Tipos e formato dos valores"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje -> casaHoje.frontFinancasHoje.tabelasFinancasHoje: A Conferência lê as suas tabelas",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/components/TelaConferencia.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-      "technology": null,
-      "title": "A Conferência lê as suas tabelas"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.telasFinancasHoje -> casaHoje.frontFinancasHoje.transacoesFinancasHoje: Filtra a lista de transações",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/components/TelaTransacoes.tsx"
-      },
-      "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.transacoesFinancasHoje",
-      "technology": null,
-      "title": "Filtra a lista de transações"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.transacoesFinancasHoje -> casaHoje.frontFinancasHoje.clienteBackendFinancasHoje: Tipo da correção",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/transacoes.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.transacoesFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-      "technology": null,
-      "title": "Tipo da correção"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.frontFinancasHoje.transacoesFinancasHoje -> casaHoje.frontFinancasHoje.resumoFinancasHoje: Tipo da transação e rótulo do mês",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/apps/financas/src/transacoes.ts"
-      },
-      "source": "casaHoje.frontFinancasHoje.transacoesFinancasHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.resumoFinancasHoje",
-      "technology": null,
-      "title": "Tipo da transação e rótulo do mês"
     },
     {
       "description": null,
@@ -7425,22 +6373,6 @@
     },
     {
       "description": null,
-      "id": "donoAlvo -> casaAlvo.frontFinancasAlvo: Usa o app Finanças no PC (janela Qt ou navegador)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.61"
-      },
-      "source": "donoAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.frontFinancasAlvo",
-      "technology": null,
-      "title": "Usa o app Finanças no PC (janela Qt ou navegador)"
-    },
-    {
-      "description": null,
       "id": "donoAlvo -> casaAlvo.servidorAlvo.pessoasCliAlvo: Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)",
       "kind": null,
       "links": [],
@@ -7514,18 +6446,6 @@
       "target": "casaHoje.dataforgeHoje",
       "technology": null,
       "title": "Abre o app pelo atalho e administra o DataForge (GUI Qt, bandeja, CLI)"
-    },
-    {
-      "description": null,
-      "id": "donoHoje -> casaHoje.frontFinancasHoje.cascaFinancasHoje: Usa o app Finanças no PC (janela Qt ou navegador)",
-      "kind": null,
-      "links": [],
-      "metadata": {},
-      "source": "donoHoje",
-      "tags": [],
-      "target": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-      "technology": null,
-      "title": "Usa o app Finanças no PC (janela Qt ou navegador)"
     },
     {
       "description": null,
@@ -7957,193 +6877,6 @@
       "title": "Fluxo: lista de compras",
       "type": "dynamic",
       "viewOf": null
-    },
-    {
-      "description": "Uma regra nova muda a categoria depois do Aplicar, e a correção vence a regra",
-      "id": "fluxo-regra-financas",
-      "links": [
-        {
-          "title": "e2e: regra nova muda a categoria depois do Aplicar, e a correção vence a regra",
-          "url": "../workspaces/GetFinance/apps/financas/e2e/financas.spec.ts"
-        }
-      ],
-      "steps": [
-        {
-          "source": "donoHoje",
-          "target": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "title": "Cria a regra e depois corrige uma transação"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "target": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-          "title": "Mostra Categorias e Transações"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.telasFinancasHoje",
-          "target": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-          "title": "Grava a regra e a correção, aplica e acompanha"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.clienteBackendFinancasHoje",
-          "target": "casaHoje.dataforgeHoje.apiHoje",
-          "title": "POST regras, PUT correcoes, POST aplicar pelo proxy /apps/<ws>/financas/api"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.financasHoje.rotasFinancasHoje",
-          "title": "Repassa com o token"
-        },
-        {
-          "source": "casaHoje.financasHoje.rotasFinancasHoje",
-          "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
-          "title": "Acha o edicao.db no connections.yaml"
-        },
-        {
-          "source": "casaHoje.financasHoje.rotasFinancasHoje",
-          "target": "casaHoje.edicaoHoje",
-          "title": "Grava a regra e a correção"
-        },
-        {
-          "source": "casaHoje.financasHoje.rotasFinancasHoje",
-          "target": "casaHoje.dataforgeHoje.apiHoje",
-          "title": "Pede o job reclassificar e acompanha a execução"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
-          "title": "Confere que o workspace e o job pedidos existem"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.dataforgeHoje.definicaoHoje",
-          "title": "Carrega o job reclassificar"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.definicaoHoje",
-          "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
-          "title": "Lê jobs/reclassificar/job.yaml"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.dataforgeHoje.motorHoje",
-          "title": "Roda o job pedido"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.motorHoje",
-          "target": "casaHoje.dataforgeHoje.tasksHoje",
-          "title": "Roda as tasks do reclassificar"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.tasksHoje",
-          "target": "casaHoje.pipelineHoje.reportHoje",
-          "title": "Lança as tasks classify e report"
-        },
-        {
-          "source": "casaHoje.pipelineHoje.reportHoje",
-          "target": "casaHoje.edicaoHoje",
-          "title": "Lê categorias, regras e correções; a correção vence a regra"
-        },
-        {
-          "source": "casaHoje.pipelineHoje.reportHoje",
-          "target": "casaHoje.lagoHoje",
-          "title": "Regrava o curated"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "target": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-          "title": "Relê as transações classificadas"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-          "target": "casaHoje.dataforgeHoje.apiHoje",
-          "title": "GET /api/workspaces/<ws>/tables/<tabela>"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.lagoHoje",
-          "title": "Serve o curated"
-        }
-      ],
-      "tags": [],
-      "title": "Fluxo: regra e correção no app Finanças, e aplicar",
-      "type": "dynamic",
-      "viewOf": null
-    },
-    {
-      "description": "Junho de 2026 do finance_demo mostra os valores de referência",
-      "id": "fluxo-resumo-financas",
-      "links": [
-        {
-          "title": "e2e: junho de 2026 mostra os valores de referência",
-          "url": "../workspaces/GetFinance/apps/financas/e2e/financas.spec.ts"
-        }
-      ],
-      "steps": [
-        {
-          "source": "donoHoje",
-          "target": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "title": "Abre o app Finanças"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "target": "casaHoje.dataforgeHoje.apiHoje",
-          "title": "Pede o JS e o CSS do build pela rota do app"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.dataforgeHoje.appsHoje",
-          "title": "Acha o app e o build dele"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "target": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-          "title": "Lê as tabelas do report"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.tabelasFinancasHoje",
-          "target": "casaHoje.dataforgeHoje.apiHoje",
-          "title": "GET /api/workspaces/<ws>/tables/<tabela>"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.dataforgeHoje.deltaPoolHoje",
-          "title": "Lê o curated nas threads do pool"
-        },
-        {
-          "source": "casaHoje.dataforgeHoje.apiHoje",
-          "target": "casaHoje.lagoHoje",
-          "title": "Serve o curated"
-        },
-        {
-          "source": "casaHoje.frontFinancasHoje.cascaFinancasHoje",
-          "target": "casaHoje.frontFinancasHoje.resumoFinancasHoje",
-          "title": "Monta o resumo do mês"
-        }
-      ],
-      "tags": [],
-      "title": "Fluxo: resumo do mês no app Finanças",
-      "type": "dynamic",
-      "viewOf": null
-    },
-    {
-      "description": null,
-      "id": "hoje-componentes-app-financas-backend",
-      "links": [],
-      "steps": [],
-      "tags": [],
-      "title": "Hoje: componentes do backend Finanças",
-      "type": "element",
-      "viewOf": "casaHoje.financasHoje"
-    },
-    {
-      "description": null,
-      "id": "hoje-componentes-app-financas-front",
-      "links": [],
-      "steps": [],
-      "tags": [],
-      "title": "Hoje: componentes do front do app Finanças",
-      "type": "element",
-      "viewOf": "casaHoje.frontFinancasHoje"
     },
     {
       "description": "Quase todo componente usa o Compat (caminhos, banco, porta), menos Definição do workspace e Leituras Delta; essas setas estão no modelo e ficam fora desta vista",

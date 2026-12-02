@@ -2,7 +2,7 @@
 model {
   donoHoje = pessoa 'Dono da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Usa o app Finanças e administra o DataForge, o pipeline (o reprocess, à mão) e o ninho no PC; usa o ninho (lista, desejos, correções) no celular'
+    description 'Administra o DataForge, o pipeline (o reprocess, à mão) e o ninho no PC; usa o ninho (lista, desejos, correções) no celular'
   }
   outraHoje = pessoa 'Outra pessoa da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
@@ -23,7 +23,7 @@ model {
 
     dataforgeHoje = conteiner 'DataForge' {
       link ../docs/architecture.md 'doc'
-      description 'Motor, CLI, API e GUI Qt; serve o build do app Finanças, inicia o backend e repassa as chamadas a ele com o token. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, janela do app, CLI e o run destacado (run --detach)'
+      description 'Motor, CLI, API e GUI Qt; serve e inicia os apps dos workspaces (app.yaml) e repassa as chamadas a eles com o token. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, janela do app, CLI e o run destacado (run --detach)'
       technology 'Python, FastAPI, PySide6'
       metadata {
         codigo ['dataforge']
@@ -31,31 +31,15 @@ model {
     }
     pipelineHoje = conteiner 'Pipeline GetFinance' {
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o backend e o ninho importam, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
+      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o ninho importa, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
         codigo ['workspaces/GetFinance']
       }
     }
-    financasHoje = conteiner 'Backend GetFinance' {
-      link ../docs/caixas/casa.financas.md 'doc'
-      description 'Processo do backend do app Finanças; importa internos do DataForge, que por sua vez o inicia e lhe repassa as chamadas: acoplamento nos dois sentidos, dor do ADR 0006'
-      technology 'Python, FastAPI'
-      metadata {
-        codigo ['workspaces/GetFinance/apps/financas/backend']
-      }
-    }
-    frontFinancasHoje = conteiner 'Front do app Finanças' {
-      link ../docs/caixas/casa.frontFinancas.md 'doc'
-      description 'As telas do app Finanças: tabelas, edição de categorias, regras e correções, conferência e extratos'
-      technology 'React, TypeScript; na janela Qt do DataForge ou no navegador do PC'
-      metadata {
-        codigo ['workspaces/GetFinance/apps/financas']
-      }
-    }
     ninhoHoje = conteiner 'Servidor ninho' {
       link ../docs/architecture-v2/server-modules.md 'doc'
-      description 'Login por pessoa, lista de compras, lista de desejos e correção de categorias, em paralelo ao app Finanças; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
+      description 'Login por pessoa, lista de compras, lista de desejos e correção de categorias; a CLI de pessoas (python -m ninho pessoas) abre o ninho.db direto. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
         codigo ['ninho']
@@ -78,13 +62,13 @@ model {
     edicaoHoje = banco 'edicao.db' {
       #servidoPelaProd
       link ../docs/architecture-v2/edits.md 'doc'
-      description 'Edições de finanças (data/ do workspace). Dois escritores em prod: ninho (correções) e backend Finanças (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod'
+      description 'Edições de finanças (data/ do workspace). Escrito em prod pelo ninho (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod'
       technology 'SQLite'
     }
     extratosHoje = banco 'Extratos em PDF' {
       #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela do app Finanças; não se refazem'
+      description 'PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho; não se refazem'
       technology 'Pasta de arquivos (ninho-dados/extratos, ao lado do ninho.db, fora do workspace)'
     }
     backupHoje = banco 'Zips do backup' {
@@ -111,12 +95,6 @@ model {
   // (README, Regras do desenho, 5; df-8x0m.23.47.13).
   donoHoje -> casaHoje.dataforgeHoje 'Abre o app pelo atalho e administra o DataForge (GUI Qt, bandeja, CLI)'
 
-  casaHoje.frontFinancasHoje -> casaHoje.dataforgeHoje 'Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api' {
-    metadata {
-      chamada 'http'
-      codigo ['workspaces/GetFinance/apps/financas/dist/index.html', 'workspaces/GetFinance/apps/financas/src/api.ts', 'workspaces/GetFinance/apps/financas/src/edicao.ts']
-    }
-  }
   casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale)' {
     metadata {
       chamada 'http'
@@ -124,12 +102,6 @@ model {
     }
   }
 
-  casaHoje.dataforgeHoje -> casaHoje.financasHoje 'Inicia e para o backend; repassa /apps/<ws>/financas/api com o token' {
-    metadata {
-      chamada ['processo', 'http']
-      codigo ['dataforge/app_backends.py', 'dataforge/app_backend_host.py', 'dataforge/api/routers/apps.py']
-    }
-  }
   casaHoje.dataforgeHoje -> casaHoje.pipelineHoje 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)' {
     metadata {
       chamada ['arquivo', 'processo']
@@ -137,9 +109,6 @@ model {
     }
   }
   casaHoje.dataforgeHoje -> casaHoje.dbDataforgeHoje 'Lê e escreve o histórico de execuções'
-
-  casaHoje.financasHoje -> casaHoje.dataforgeHoje 'Importa internos (delta_pool, app_guard); pede e acompanha jobs pela API HTTP'
-  casaHoje.financasHoje -> casaHoje.pipelineHoje 'Importa edicao, extrato e classificacao dos scripts (scripts/report); lê o connections.yaml'
 
   casaHoje.pipelineHoje -> casaHoje.lagoHoje 'Grava raw, cleansed e curated; o job backup copia o raw'
   casaHoje.pipelineHoje -> casaHoje.edicaoHoje 'Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras'
@@ -159,7 +128,7 @@ views {
     title 'Hoje: contexto'
     include casaHoje, donoHoje, outraHoje, pluggyHoje, agendadorHoje
     include donoHoje -> casaHoje with {
-      title 'Usa o app Finanças e administra o DataForge, o pipeline e o ninho no PC; usa o ninho no celular'
+      title 'Administra o DataForge, o pipeline e o ninho no PC; usa o ninho no celular'
     }
   }
   view hoje-conteineres of casaHoje {
@@ -181,7 +150,6 @@ views {
       casaHoje.dataforgeHoje.apiHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje,
       casaHoje.dataforgeHoje.apiHoje -> casaHoje.pipelineHoje.pastaScriptsHoje,
       casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje,
-      casaHoje.ninhoHoje.servidorHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje,
-      casaHoje.financasHoje.rotasFinancasHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
+      casaHoje.ninhoHoje.servidorHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
   }
 }

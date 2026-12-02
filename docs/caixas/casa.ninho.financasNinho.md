@@ -132,8 +132,8 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: does what the PC app does
-(df-8x0m.23.19) and becomes the only writer of the edits; reads published tables through domain
+Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: the only writer of the edits (the PC app
+was deleted, df-8x0m.23.61); reads published tables through domain
 routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed from
 its own package, not the workspace's (df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
 person sees (df-8x0m.23.6).

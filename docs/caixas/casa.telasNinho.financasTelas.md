@@ -31,15 +31,14 @@ status: pronto
   opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
   `::salvarRegra`, `::apagarRegra`); delete asks "Apagar esta regra?" / "Apagar esta categoria?" with
   "Confirmar apagar" and "Voltar". A refusal of the server (422, 409, 404) shows in the form with the
-  row kept. Saving a rule shows what it does to the published transactions as the PC app does
+  row kept. Saving a rule shows what it does to the published transactions
   (`src/financas/efeito.ts::textoEfeito`); null effect (no published table) shows nothing. An empty list
   is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda."). A write
   changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
 - Conferência: the balance check (`src/financas/Conferencia.tsx::Conferencia`, rules in
-  `src/financas/conferencia.ts::montarConferencia`, ported from the PC app's `conferencia.ts` with its tests;
-  nothing is imported from the PC app). The summary (each account's accumulated difference, the suspects
+  `src/financas/conferencia.ts::montarConferencia`, ported from the PC app's, deleted in df-8x0m.23.61). The summary (each account's accumulated difference, the suspects
   outside any interval) sits beside the list of intervals between collections, the ones that do not close
   first; opening one shows its difference, variation, sum of entries, suspects and the explanation of the
   difference, which can be marked (the reason) or undone for an interval that does not close
@@ -79,15 +78,15 @@ status: pronto
   `::opcoesDeMes`). Moving to another month clears the search and filters.
 - Search (description, ignoring case and accents) and the filters by category and by account type are
   applied on the device over the loaded month (`src/financas/filtro.ts::filtrar`, `::categoriasDe`,
-  `::contasDe`), as in the PC app (`workspaces/GetFinance/apps/financas/src/transacoes.ts`).
+  `::contasDe`).
 - "Há edições não aplicadas" shows while the edits are pending, nothing is applying and no apply error
   shows (`src/financas/Transacoes.tsx::Transacoes`).
 - "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
 - Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses`, `::lerResumo` to `::andamento`. Money arrives in reais as a JSON number
   and is rounded only on screen (`src/financas/api.ts::Transacao`, `::Resumo`, `src/financas/formato.ts`).
 - It has its own loading, not `useDados`; it uses `pedir` and `Logo` from
-  [Comum às telas](casa.telasNinho.comumTelas.md). It does not do what the PC Finanças app does
-  beyond this (df-8x0m.23.19).
+  [Comum às telas](casa.telasNinho.comumTelas.md). It covers what the PC Finanças app (deleted, df-8x0m.23.61) did
+  (df-8x0m.23.19).
 
 ## Rules and invariants
 
@@ -129,5 +128,4 @@ status: pronto
 | Finanças → Comum às telas (TS import) | none |
 
 Target (`financasTelasAlvo`): the arrow goes straight to the finance module
-(`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it gets what the PC Finanças app has, in the order the owner chooses
-(df-8x0m.23.19); whether edits work offline is df-8x0m.23.8.
+(`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it covers what the deleted PC Finanças app had (df-8x0m.23.19); whether edits work offline is df-8x0m.23.8.

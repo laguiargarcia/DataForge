@@ -1,6 +1,6 @@
 name: extrato
 # Relê os PDFs da conexão extratos (ninho-dados/extratos) e refaz o veredito dos suspeitos a partir do raw, cleansed e curated que já
-# existem (df-7xk9.1). NÃO chama o Pluggy. É o que o envio de um extrato pela tela do app Finanças dispara,
+# existem (df-7xk9.1). NÃO chama o Pluggy. É o que o envio de um extrato pela tela de finanças do ninho dispara,
 # para o veredito sair na hora e não na rodada do dia seguinte. Sem schedule: roda sob demanda.
 tasks:
   # As mesmas tasks, scripts e params do finance_daily. Um PDF ruim fica de fora, os bons são gravados e a

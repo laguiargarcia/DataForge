@@ -335,8 +335,7 @@ def test_the_committed_model_passes():
     real = fluxos.modelo.load()
     assert fluxos.problemas(real) == []
     dynamic = {v["id"] for v in real["views"] if v["type"] == "dynamic"}
-    assert {"fluxo-entrar", "fluxo-lista", "fluxo-desejos", "fluxo-corrigir-categoria-ninho",
-            "fluxo-resumo-financas", "fluxo-regra-financas"} <= dynamic
+    assert {"fluxo-entrar", "fluxo-lista", "fluxo-desejos", "fluxo-corrigir-categoria-ninho"} <= dynamic
 
 
 def test_the_command_takes_no_argument_and_exits_by_the_result():

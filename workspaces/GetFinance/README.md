@@ -1,7 +1,7 @@
 # GetFinance — the one GetFinance workspace
 
 GetFinance is a DataForge workspace: the daily job (`finance_daily`) collects bank data from Pluggy
-and builds the raw, cleansed and curated layers and the report tables behind the Finanças app. Since
+and builds the raw, cleansed and curated layers and the report tables behind the ninho finance screens. Since
 2026-11-12 (DataForge df-sgyf) there is **one** GetFinance workspace: this repo. There is no
 GetFinance-Dev any more (archived in `projects/_archive/GetFinance-Dev-2026-11-12`) and no deploy
 between workspaces.
@@ -23,7 +23,7 @@ folder that holds this workspace:
 DATAFORGE_HOME=<DataForge folder> dataforge run GetFinance finance_demo
 ```
 
-It writes `data/` here like the daily job, and the Finanças app then shows the synthetic data. To
+It writes `data/` here like the daily job, and the ninho finance screens then show the synthetic data. To
 start over, delete `data/`.
 
 The demo and the real data never share a `data/raw/`:
@@ -38,48 +38,13 @@ The demo and the real data never share a `data/raw/`:
 `tests/test_finance_demo.py` keeps every other task equal to `finance_daily`'s (the one intended
 difference is that the demo's `calendar` waits for `fetch`): change a task in both job files.
 
-## The Finanças app
+## The finance screens
 
-`apps/financas` is a React app over the `curated.report_*` tables. `dataforge serve` publishes its
-committed `dist/` at `/apps/GetFinance/financas/` (no Node needed to run it). Its tabs: **Resumo** and
-**Conferência** (read only), **Categorias** (the rules and the category dictionary, edited in place) and
-**Transações** (search and filter `fact_transaction_classified`, correct one transaction's category,
-delete corrections whose transaction is gone). Every save goes straight to `data/edicao.db`; the numbers
-change only after **Aplicar**, in the bar every tab shows while there are edits not yet recalculated.
-
-Its backend, `apps/financas/backend/main.py` (`backend:` in `app.yaml`), is what the edit screens call
-at `/apps/GetFinance/financas/api/...`: `GET /edicao` (categories, rules, corrections with `encontrada`,
-the allowed Tipos, `versao`, `aplicada`, `pendente`), create/change/delete of `/categorias`, `/regras`
-(the answer carries the rule's `efeito`: how many transactions it matches, wins and the direction gate
-leaves out) and `/correcoes/{id}`, `PUT`/`DELETE /explicacoes/{conta}/{ate}` (marks a balance-check
-interval that does not close as an explained divergence, with a reason; the backend takes the interval's
-`diferenca` from `curated.conferencia_saldo`, DataForge df-y26v), and `POST /aplicar` (asks DataForge for a `reclassificar` run, queued
-behind any job of the workspace) with `GET /aplicar/{id}` for its status. Saving writes straight to
-`data/edicao.db`; the validations live in `scripts/report/edicao.py`, the one module that writes there.
-`POST /extratos` takes a bank-statement PDF as the raw body (`Content-Type: application/pdf`, at most
-20 MB): it reads it with the task's reader, refuses it without saving when it is not a statement (422),
-its agency and account do not match exactly one BANK account (422), the same file (by its bytes) or a
-statement of that account for the same period is already stored (409) or it is too big (413); otherwise it saves it in `../../ninho-dados/extratos/` as
-`extrato_<from>_<to>.pdf` (`-2`, `-3`... when another account has that period; never the uploaded name),
-answers 201 with the period, the counts, the days whose balance differs from `curated.extrato_saldos`
-(accepted anyway) and the `execution_id` of the `extrato` job it asked for (follow it with
-`GET /aplicar/{id}`; 502 when DataForge did not answer, with the PDF already saved). `GET /extratos` lists
-the files of `curated.extrato_arquivos` with their period (DataForge df-7xk9.2).
-Tests: `tests/test_backend_edicao.py`, `tests/test_backend_extratos.py`.
-
-Node is needed only to change the front end, from the app folder after `npm ci`:
-
-- `npm test`: the unit tests (vitest).
-- `npm run build`: type-check and rebuild `dist/`. Commit `dist/` with every change to `src/`; CI
-  (job `app-financas`, needed by the required `tests` check) runs the tests and the build, and the
-  PR cannot merge when they fail or the committed `dist/` differs.
-- `npm run test:e2e`: builds, then runs Playwright (`npx playwright install chromium` once) against
-  a `dataforge serve` of this checkout on port 8765, started with the repo root's
-  `.venv/bin/dataforge` (or `DATAFORGE_BIN`). It needs the demo's data (run `finance_demo` first) and
-  refuses to start without `data/raw/SYNTHETIC`, so it never shows real data. The values it checks
-  and the screenshots in `e2e/referencia/` come from that synthetic data. The `edição` scenarios write
-  to the demo's `data/edicao.db` and run `reclassificar` for real; each one undoes what it created
-  through the backend and applies again, so the demo data ends as `finance_demo` left it.
+The screens over the report tables (Resumo, Conferência, Categorias, Transações, Extratos) are the
+finance module of ninho, the house app (`ninho/financas` for the server, `ninho/telas` for the screen;
+`docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to `data/edicao.db` (the validations live in
+`scripts/report/edicao.py`, the one module that writes there); the numbers change only after
+**Aplicar**, which asks the engine for a `reclassificar` run.
 
 ## Where it lives
 
@@ -109,7 +74,7 @@ Node is needed only to change the front end, from the app folder after `npm ci`:
 Rules that follow from this table:
 
 - **Never write to `data/raw/` or `data/edicao.db` from an experiment, a test or a one-off script.**
-  Only `landing/landing2raw.py` writes raw (new partitions only, never rewrites), and only the app or
+  Only `landing/landing2raw.py` writes raw (new partitions only, never rewrites), and only the house server or
   `scripts/report/carga_inicial_edicao.py` writes `edicao.db`. A change to `landing2raw.py` deserves
   extra care: it is the one script whose bug cannot be undone by a rerun.
 - Before a risky change near raw (a migration, a rename), run the backup by hand first:
@@ -133,13 +98,13 @@ the server again; sessions older than the copy are still valid, newer ones log i
 ## Bank statements (df-z4fh.5)
 
 The bank only exports the checking-account statement as a PDF. Add it on the **Extratos** screen of the
-Finanças app: "Escolher PDF" sends it to `POST /extratos` of its backend (above), which checks the file,
+ninho finance module: "Escolher PDF" sends it to `POST /api/financas/extratos` of the house server, which checks the file,
 saves it in `../../ninho-dados/extratos/` as `extrato_<from>_<to>.pdf` and runs the job `extrato` at once; the screen
 shows whether it was accepted (or why not), its period and counts, the days whose balance differs from a
 stored statement, and follows the job until the Conferência has the new verdict. If the file was saved
 but the job could not be asked for (502), the verdict comes with the next daily run: sending the same
 file again would be refused as already stored. The screen also lists the stored statements
-(`GET /extratos`). Saving the PDF by hand still works: as the bank's app exports it, in `ninho-dados/extratos/`
+(`GET /api/financas/extratos`). Saving the PDF by hand still works: as the bank's app exports it, in `ninho-dados/extratos/`
 of prod, beside `workspaces/` (create the folder the first time; any file name ending in `.pdf`). The upload refuses a file whose bytes are already in the folder under any name, and a
 statement of the same account and period that an earlier upload saved; a file saved by hand under another
 name with different bytes (another export of the same period) is not seen as the same one, so it is
