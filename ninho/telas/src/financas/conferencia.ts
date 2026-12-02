@@ -76,7 +76,7 @@ export function rotuloInstante(iso: string | null): string {
   return iso === null ? '—' : formatoInstante.format(paraMs(iso)).replace(', ', ' ')
 }
 
-const rotuloDia = (dia: string | null) => (dia === null ? '—' : `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`)
+export const rotuloDia = (dia: string | null) => (dia === null ? '—' : `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}`)
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
 const chave = (conta: string, ate: string) => `${conta}|${ate}`
 const estadoDe = (estado: string) => ESTADOS.get(estado) ?? { rotulo: estado, fecha: false, ordem: 0 }

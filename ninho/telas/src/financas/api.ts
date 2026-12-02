@@ -137,3 +137,15 @@ export const explicar = (conta: string, ate: string, motivo: string) =>
   pedir<Explicacao>('PUT', `explicacoes/${segmento(conta)}/${segmento(ate)}`, { motivo })
 export const desfazerExplicacao = (conta: string, ate: string) =>
   pedir<void>('DELETE', `explicacoes/${segmento(conta)}/${segmento(ate)}`)
+
+/** Um PDF de extrato guardado: o período vem do PDF; `enviado_em` é um instante ISO com fuso; o tamanho, em bytes. */
+export type ExtratoGuardado = { arquivo: string; tamanho: number; enviado_em: string; periodo: { de: string; ate: string } }
+/** A resposta do envio (201): o PDF fica guardado mesmo sem job; `execucao` é null, com o `aviso`, quando outro job segura o workspace. */
+export type Aceite = ExtratoGuardado & { execucao: Execucao | null; aviso: string | null }
+
+export const lerExtratos = () => pedir<{ arquivos: ExtratoGuardado[] }>('GET', 'extratos').then(c => c.arquivos)
+/** Sobe o PDF cru (Content-Type application/pdf; o nome vai em ?nome=, o servidor não lê multipart). */
+export const enviarPdf = (pdf: Blob, nome: string) => pedir<Aceite>('POST', `extratos?nome=${encodeURIComponent(nome)}`, pdf)
+export const pedirJobExtrato = () => pedir<Execucao>('POST', 'extratos/job')
+export const andamentoExtrato = (runId: string, esperar: number) =>
+  pedir<Execucao>('GET', `extratos/${segmento(runId)}?esperar=${esperar}`)

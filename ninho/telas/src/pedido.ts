@@ -34,12 +34,17 @@ export function aoFicarSemSessao(aviso: () => void): () => void {
 // segmentos de ponto e levarem o pedido a outra rota.
 export const segmento = (valor: string) => encodeURIComponent(valor).replaceAll('.', '%2E')
 
+// Um Blob (o PDF de um extrato) vai cru, com o tipo que ele traz; o resto vai em JSON.
+function opcoesDe(metodo: string, corpo: unknown): RequestInit {
+  if (corpo === undefined) return { method: metodo }
+  if (corpo instanceof Blob) return { method: metodo, headers: { 'content-type': corpo.type }, body: corpo }
+  return { method: metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }
+}
+
 /** Faz o pedido e devolve o corpo JSON (nada num 204); recusado, lança ErroPedido com a mensagem
  * do servidor (`detail`) ou, sem ela, o status. */
 export async function pedir<T>(metodo: string, endereco: string, corpo?: unknown): Promise<T> {
-  const opcoes: RequestInit = corpo === undefined
-    ? { method: metodo }
-    : { method: metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) }
+  const opcoes = opcoesDe(metodo, corpo)
   const feitoNa = epoca
   const r = await fetch(endereco, opcoes)
   if (!r.ok) {

@@ -11,7 +11,7 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo, Categorias and Conferência today; Extratos enters as one more item)
+  (`::PARTES`: Transações, Resumo, Categorias, Conferência and Extratos)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -58,7 +58,20 @@ status: pronto
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
   interval neither scrolls the page nor takes the focus out of the list.
-- Part switch: the four buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
+- Extratos: the person sends the PDF of the current-account statement, sees the ones sent and the progress of
+  the `extrato` job (`src/financas/Extratos.tsx::Extratos`, texts and rules in
+  `src/financas/extratos.ts::enviarExtrato`, `::jobDe`, `::textoJob`). The file picker is the system's
+  (`input type=file`, `accept="application/pdf"`) opened by a 44 px button, "Escolher PDF". The PDF goes raw
+  (`src/financas/api.ts::enviarPdf`: body the PDF, `Content-Type: application/pdf`, the file name in `?nome=`,
+  no multipart; `src/pedido.ts::pedir` sends a `Blob` as it is). While it goes the button is disabled
+  ("Enviando…") and a second pick is ignored. Each refusal shows the server's text: 409, 413, 415 and 422 as
+  "Extrato recusado: …", a 502 as the server's text (the PDF is kept, the job was not asked), anything else
+  as "Não foi possível enviar o extrato: …". An accepted upload (201) with `execucao` null, because another
+  job holds the workspace, shows the server's `aviso` and "Pedir o job" (`POST /extratos/job`). The list of
+  what was sent (newest first, the person's own) shows the PDF's period, the file name, the size and when it
+  went (Brasília time), and re-reads when the job ends; the job ending calls `aoTerminar`, so the Conferência
+  re-reads.
+- Part switch: the five buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
@@ -87,6 +100,10 @@ status: pronto
   ([Finanças no ninho](casa.ninho.financasNinho.md), df-8x0m.23.57).
 - The run id is kept in `localStorage` (`ninho.aplicar.run_id`) until the end, so a reloaded page
   resumes it (`src/financas/Transacoes.tsx::Transacoes`, `src/financas/aplicar.ts::guardaLocal`).
+- The `extrato` job is followed like the apply, by the same class: the upload hands the run it got to
+  `Aplicador.seguirPedida` (no second request), "Pedir o job" uses `iniciar`, and the id is kept in
+  `localStorage` (`ninho.extrato.run_id`), so a reloaded page resumes it (`src/financas/Extratos.tsx::Extratos`).
+  Leaving the part stops following (the run goes on on the server); coming back resumes.
 - A 401 stops following (no retry without a session); a 404 or 422 forgets the id
   (`src/financas/aplicar.ts::desconhecida`, `::semSessao`). Switching to another module does not stop it: the screen stays
   mounted (`src/App.tsx::App`). Logging out or losing the session stops following; the id stays,
@@ -94,9 +111,9 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,conferencia,efeito,filtro,formato,Linha}.test.ts`; browser tests
+`npm test` runs `src/financas/{api,aplicar,conferencia,efeito,extratos,filtro,formato,Linha}.test.ts`; browser tests
 `e2e/tela.spec.ts:41-175` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:717-776` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
-(after Sair nothing asks about the run); the Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as quatro partes cabem…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). Commands: [commands.md, "The ninho screen"](../commands.md).
+(after Sair nothing asks about the run); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as cinco partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerMeses, lerResumo, lerTransacoes } from './api'
+import { andamento, andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerMeses, lerResumo, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -94,5 +94,29 @@ describe('api', () => {
     expect(f.mock.calls[1][0]).toBe(`api/financas/explicacoes/${fim}`)
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ motivo: 'tarifa' }) })
     expect(f.mock.calls[1][1]).toMatchObject({ method: 'DELETE' })
+  })
+
+  it('lê os extratos enviados', async () => {
+    const f = falso(resposta(200, { arquivos: [{ arquivo: 'a.pdf' }] }))
+    expect(await lerExtratos()).toEqual([{ arquivo: 'a.pdf' }])
+    expect(f.mock.calls[0][0]).toBe('api/financas/extratos')
+  })
+
+  it('envia o PDF cru, com o nome na consulta e o tipo application/pdf', async () => {
+    const f = falso(resposta(201, { arquivo: 'meu extrato&1.pdf' }))
+    const pdf = new Blob(['%PDF-falso'], { type: 'application/pdf' })
+    await enviarPdf(pdf, 'meu extrato&1.pdf')
+    const [url, opcoes] = f.mock.calls[0]
+    expect(url).toBe('api/financas/extratos?nome=meu%20extrato%261.pdf')
+    expect(opcoes).toMatchObject({ method: 'POST', body: pdf })
+    expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/pdf')
+  })
+
+  it('pede o job de novo e acompanha a execução pelo id num segmento só', async () => {
+    const f = falso(resposta(202, { run_id: 'r1', state: 'pending' }), resposta(200, { run_id: 'r1', state: 'running' }))
+    await pedirJobExtrato()
+    await andamentoExtrato('r1', 20)
+    expect(f.mock.calls.map(c => [c[1]?.method, c[0]])).toEqual([
+      ['POST', 'api/financas/extratos/job'], ['GET', 'api/financas/extratos/r1?esperar=20']])
   })
 })

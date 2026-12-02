@@ -24,6 +24,15 @@ describe('pedido', () => {
     expect(new Headers(opcoes.headers).get('content-type')).toBe('application/json')
   })
 
+  it('um Blob vai cru, com o tipo que traz', async () => {
+    const f = falso(new Response(JSON.stringify({}), { status: 201 }))
+    const pdf = new Blob(['%PDF-falso'], { type: 'application/pdf' })
+    await pedir('POST', 'api/x', pdf)
+    const opcoes = f.mock.calls[0][1]!
+    expect(opcoes.body).toBe(pdf)
+    expect(new Headers(opcoes.headers).get('content-type')).toBe('application/pdf')
+  })
+
   it('um 204 não tem corpo', async () => {
     falso(new Response(null, { status: 204 }))
     await expect(pedir('DELETE', 'api/x')).resolves.toBeUndefined()

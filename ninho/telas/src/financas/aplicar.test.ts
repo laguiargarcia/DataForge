@@ -35,6 +35,31 @@ function montar(motor: Motor, guarda = guardaFalsa()) {
   return { aplicador, guarda, vistos, semContato, dormir }
 }
 
+describe('Aplicador.seguirPedida', () => {
+  it('segue a execução que a tela já tem, sem pedir outra, guarda o id e o esquece no fim', async () => {
+    const motor = { pedirAplicar: vi.fn(async () => exec('pending')), andamento: vi.fn(async () => exec('success', FIM)) }
+    const { aplicador, guarda, vistos } = montar(motor)
+    const guardou = vi.spyOn(guarda, 'guardar')
+    expect(await aplicador.seguirPedida('r9')).toEqual({ tipo: 'acabou', execucao: exec('success', FIM) })
+    expect(motor.pedirAplicar).not.toHaveBeenCalled()
+    expect(motor.andamento).toHaveBeenCalledWith('r9', ESPERA)
+    expect(guardou).toHaveBeenCalledWith('r9')
+    expect(vistos).toEqual(['success'])
+    expect(guarda.id).toBeNull()
+  })
+
+  it('não segue uma segunda enquanto a primeira vive', async () => {
+    const espera = adiado<Execucao>()
+    const motor = { pedirAplicar: vi.fn(async () => exec('pending')), andamento: vi.fn(() => espera.promessa) }
+    const { aplicador } = montar(motor)
+    const primeira = aplicador.seguirPedida('r1')
+    expect(aplicador.seguirPedida('r2')).toBeNull()
+    espera.responder(exec('success', FIM))
+    await primeira
+    expect(motor.andamento).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('Aplicador.iniciar', () => {
   it('pede, guarda o id, segue com espera até a hora do fim, avisa cada estado e esquece o id', async () => {
     const estados = [exec('running'), exec('success', FIM)]
