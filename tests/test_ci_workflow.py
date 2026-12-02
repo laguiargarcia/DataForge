@@ -197,6 +197,53 @@ def test_runs_of_main_do_not_wait_for_each_other_and_only_their_sonar_scans_queu
     assert _why_skipped(scan["if"], context | {"steps.tip.outputs.stale": "true"}, RUNNING) == "is skipped"
 
 
+def test_sonar_merges_the_coverage_itself_and_runs_after_the_test_jobs_whatever_they_did():
+    """df-n8ac.52.4: no job `coverage`; sonar needs the three jobs that write coverage parts and
+    classify, and runs after them failed or not (their failure fails `tests`). The combine step has no
+    `if:`: it fails the required sonar even when the scan is skipped (no token, stale tip), so a broken
+    merge never reads as green. With no part at all it only says so, and the scan goes on."""
+    jobs = _jobs()
+    sonar = jobs["sonar"]
+    assert "coverage" not in jobs
+    assert sorted(_needs(sonar)) == ["classify", "tests-getfinance", "tests-gui", "tests-shard"]
+    for failed in (None, *_needs(sonar)):
+        names, status = _scenario(jobs, sonar, failed, "pull_request")
+        assert _why_skipped(sonar["if"], names, status) is None, failed
+    docs_names, docs_status = _scenario(jobs, sonar, None, "pull_request")
+    docs_names["needs.classify.outputs.docs_only"] = "true"
+    assert _why_skipped(sonar["if"], docs_names, docs_status) == "is skipped"
+    steps = sonar["steps"]
+    download = next(s for s in _uses(steps, "actions/download-artifact"))
+    combine = next(s for s in steps if s.get("name") == "Coverage report (every part merged)")
+    scan = next(s for s in steps if s.get("name") == "SonarQube Cloud scan")
+    assert download["with"] == {"pattern": "coverage-part-*", "path": "coverage-parts", "merge-multiple": True}
+    assert "if" not in combine
+    assert "continue-on-error" not in combine
+    assert steps.index(download) < steps.index(combine) < steps.index(scan)
+    assert "coverage combine coverage-parts" in combine["run"]
+    assert "coverage xml -o coverage.xml" in combine["run"]
+    assert 'else\n  echo "no coverage data"' in combine["run"]
+
+
+def test_the_linux_durations_are_saved_by_tests_and_restored_by_the_shards_under_one_key_prefix():
+    """df-n8ac.52.4: the job `tests` merges durations-linux-* (as tests-windows does for Windows) and
+    saves the cache when the merge succeeded; the shards restore the same prefix."""
+    jobs = _jobs()
+    tests = jobs["tests"]["steps"]
+    download = next(s for s in _uses(tests, "actions/download-artifact"))
+    merge = next(s for s in tests if s.get("id") == "durations")
+    save, = _uses(tests, "actions/cache/save")
+    assert download["with"] == {"pattern": "durations-linux-*", "path": "durations"}
+    assert "scripts/ci_durations.py" in merge["run"]
+    assert save["if"] == "steps.durations.outputs.merged == 'true'"
+    assert save["with"] == {"path": ".test_durations", "key": "test-durations-linux-${{ github.run_id }}"}
+    restore, = _uses(jobs["tests-shard"]["steps"], "actions/cache/restore")
+    assert restore["with"]["path"] == ".test_durations"
+    assert restore["with"]["restore-keys"] == "test-durations-linux-"
+    assert restore["with"]["key"] == save["with"]["key"]
+    assert [i for i, s in enumerate(tests) if s is save] < [i for i, s in enumerate(tests) if s.get("name") == GATE_STEP]
+
+
 def test_a_pr_splits_by_the_costs_that_built_the_cache_it_reuses():
     """df-n8ac.39: a push saves, inside the mutmut cache, the costs file it split the shards by; a PR
     restores that cache in mutation-targets and packs, splits and hands the jobs that same file. Split by
@@ -271,10 +318,9 @@ SHELLS = {
 SKIPPED_OK = {"mutation-ok": {"mutation"}, "tests": {"tests-docs"}, "tests-windows": {"tests-docs"}}
 # The only continue-on-error a gating job may have, (job, artifact downloaded): why it is safe.
 CONTINUE_OK = {
-    ("coverage", "coverage-part-*"): "a part that died early leaves none; its own job fails tests",
-    ("coverage", "durations-linux-*"): "durations only order the next split",
+    ("sonar", "coverage-part-*"): "a part that died early leaves none; its own job fails tests",
+    ("tests", "durations-linux-*"): "durations only order the next split",
     ("tests-windows", "durations-windows-*"): "durations only order the next split",
-    ("sonar", "coverage"): "Sonar analyzes without coverage; tests gates the parts that write it",
     ("mutation-ok", "testloop-results-*"): "the gate exits 2 on a missing shard",
     ("mutation-ok", "mutmut-cache-*"): "only the cache for the next PRs",
 }
@@ -591,7 +637,7 @@ def _scenario(jobs: dict, job: dict, failed: str | None, event: str) -> tuple[di
 def _unread_needs_checks(jobs: dict) -> list[str]:
     """A required job that runs when a need failed passes unless it reads that need's result. A need
     may go unread only when its failure still blocks the merge: it is required itself, or another
-    required job reads its result (sonar needs coverage, which tests gates)."""
+    required job reads its result (sonar needs tests-shard, which tests gates)."""
     gated = {n for r in REQUIRED for n in _needs(jobs[r]) if f"needs.{n}.result" in str(jobs[r].get("steps", []))}
     problems = []
     for name in sorted(REQUIRED):
@@ -618,7 +664,7 @@ GATE_STEP = "Every part passed"
 NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true"}
 DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
-DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders", "orders-getfinance",
+DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
 # classify's whole commands: the event's values come in through env: only, each quoted.
 CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
@@ -1064,8 +1110,8 @@ LOOPHOLES = [
     # (4) a required job with needs that loses always().
     ("tests-without-always", _job_if_checks, _set("tests", None, {"if": None})),
     ("mutation-ok-on-success", _job_if_checks, _set("mutation-ok", None, {"if": "success()"})),
-    ("sonar-only-after-coverage", _job_if_checks,
-     _set("sonar", None, {"if": "!cancelled() && needs.coverage.result == 'success'"})),
+    ("sonar-only-after-the-shards-passed", _job_if_checks,
+     _set("sonar", None, {"if": "!cancelled() && needs.tests-shard.result == 'success'"})),
     ("tests-on-not-cancelled-orders-unread", _unread_needs_checks, _not_cancelled_without_orders),
     ("tests-on-not-cancelled-orders-getfinance-unread", _unread_needs_checks, _not_cancelled_without_orders_getfinance),
     # A name the test gives no value for: the step or job may be skipped on the PRs it names.
@@ -1113,8 +1159,6 @@ LOOPHOLES = [
     *[(f"{job}-skipped-on-a-tested-tree", _tested_checks, _set(job, None, {
         "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"}))
       for job in ("tests-shard", "tests-gui", "tests-getfinance")],
-    ("coverage-skipped-on-a-tested-tree", _tested_checks, _set("coverage", None, {
-        "if": "always() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     ("sonar-skipped-on-a-tested-tree", _tested_checks, _set("sonar", None, {
         "if": "always() && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     ("testloop-tools-skipped-when-tested-tree-is-not-false", _tested_checks, _set("testloop-tools", None, {
@@ -1140,7 +1184,7 @@ LOOPHOLES = [
      _replace("tests", GATE_STEP, 'if [ "$TESTED_TREE" = "true" ]', 'if [ "$TESTED_TREE" != "false" ]')),
     *[(f"tests-accepts-skipped-{part}-on-a-tested-tree", _tested_checks,
        _replace("tests", GATE_STEP, f'part "${part}"', f'again "${part}"'))
-      for part in ("SHARDS", "GUI", "GETFINANCE", "COVERAGE")],
+      for part in ("SHARDS", "GUI", "GETFINANCE")],
     ("tests-windows-ignores-a-failed-classify-on-a-tested-tree", _tested_checks,
      _replace("tests-windows", GATE_STEP, '[ "$CLASSIFY" = "success" ] || exit 1\n', "")),
     # classify's commands and env, pinned.
