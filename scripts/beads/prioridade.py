@@ -151,14 +151,13 @@ def hook(event: dict, project: Path) -> dict | None:
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}
 
 
-def run_hook(cwd: Path) -> int:
+def run_hook(cwd: Path) -> None:
     try:
         out = hook(json.loads(sys.stdin.read() or "{}"), cwd)
     except Exception:  # noqa: BLE001 -- fail open: a bug here must never stall a session
-        return 0
+        return
     if out:
         sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
-    return 0
 
 
 def check_lines(cwd: Path) -> list[str] | None:
@@ -179,7 +178,8 @@ def main(argv: list[str]) -> int:
     cwd = Path.cwd()
     verb = argv[0] if argv else ""
     if verb == "hook":
-        return run_hook(cwd)
+        run_hook(cwd)
+        return 0
     count = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 10
     answers = {"herdar": lambda: inherit(cwd), "conferir": lambda: check_lines(cwd),
                "proximo": lambda: next_lines(cwd, count)}
