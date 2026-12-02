@@ -860,6 +860,116 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 409'))
 })
 
+// A conferência do finance_demo não tem nenhum intervalo: estes testes dão à tela as tabelas que o pipeline
+// publicaria, com contas inventadas, e o servidor de mentira guarda a explicação como o de verdade.
+const ATE = '2026-09-08T15:30:00+00:00'
+const intervaloE2e = (p: Record<string, unknown> = {}) => ({
+  account_uuid: 'conta-e2e', de: '2026-09-06T12:00:00+00:00', ate: ATE, coletado_em: '2026-09-08', saldo_de: 100,
+  saldo_ate: 80, variacao_saldo: -20, soma_lancamentos: -140, n_lancamentos: 2, diferenca: 120,
+  diferenca_acumulada: 120, estado: 'nao_fecha', explicacao: null, ...p,
+})
+const suspeitoE2e = {
+  transaction_id: 'tx-e2e', account_uuid: 'conta-e2e', date: '2026-09-07', amount: -90, description: 'Loja Fictícia',
+  status: 'POSTED', motivo: 'sumiu_da_coleta', primeira_coleta: '2026-09-07', ultima_coleta: '2026-09-08',
+  n_coletas: 2, intervalo_de: '2026-09-06T12:00:00+00:00', intervalo_ate: ATE, intervalo_estado: 'nao_fecha',
+}
+
+async function servidorDeConferencia(page: Page, tabelas: { intervalos: unknown[] | null; suspeitos: unknown[] | null }) {
+  const marcas: Record<string, unknown>[] = []
+  let pendente = false
+  await page.route('**/api/financas/conferencia', r => r.fulfill({ json: { ...tabelas, explicacoes: marcas } }))
+  await page.route('**/api/financas/explicacoes/**', async r => {
+    if (r.request().method() === 'PUT') {
+      marcas.push({ conta: 'conta-e2e', ate: ATE, diferenca: 120, motivo: r.request().postDataJSON().motivo })
+      pendente = true
+      await r.fulfill({ json: marcas[0] })
+    } else {
+      marcas.length = 0
+      await r.fulfill({ status: 204 })
+    }
+  })
+  await page.route('**/api/financas/edicoes', r => r.fulfill({
+    json: { versao: marcas.length, versao_aplicada: pendente ? 0 : null, pendente, correcoes: [], categorias: [], regras: [], tipos: [] },
+  }))
+}
+
+test('na Conferência, abre um intervalo, marca e desfaz a explicação, e a pendência aparece sem recarregar', async ({ page }) => {
+  await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [suspeitoE2e] })
+  await page.goto('?parte=conferencia')
+  await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
+  const resumo = page.getByRole('region', { name: 'Resumo da conferência' })
+  await expect(resumo).toContainText('Diferença acumulada · conta-e2e')
+  await expect(resumo).toContainText('+R$')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expect(pendencia(page)).toHaveCount(0)
+
+  const lista = page.getByRole('region', { name: 'Intervalos entre coletas' })
+  await lista.getByRole('button').click()
+  const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
+  await expect(detalhe).toContainText('Loja Fictícia')
+  await expect(detalhe).toContainText('Sumiu da coleta')
+  await expect(lista).toBeHidden()   // no celular o intervalo aberto toma o lugar da lista
+
+  await detalhe.getByRole('button', { name: 'Marcar como explicado' }).click()
+  await expect(detalhe.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await detalhe.getByLabel('Motivo da divergência').fill('tarifa do banco')
+  await detalhe.getByRole('button', { name: 'Salvar' }).click()
+  await expect(detalhe.getByText('tarifa do banco')).toBeVisible()
+  await expect(detalhe.getByText('Vale depois do Aplicar.')).toBeVisible()
+  await expect(pendencia(page)).toBeVisible()
+
+  await detalhe.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(detalhe.getByRole('button', { name: 'Marcar como explicado' })).toBeVisible()
+  await expect(detalhe.getByText('tarifa do banco')).toHaveCount(0)
+
+  await detalhe.getByRole('button', { name: 'Conferência', exact: true }).click()
+  await expect(lista).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('na Conferência, num PC o resumo e a lista de intervalos ficam lado a lado', async ({ page }) => {
+  await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [suspeitoE2e] })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('?parte=conferencia')
+  const resumo = await page.getByRole('region', { name: 'Resumo da conferência' }).boundingBox()
+  const lista = page.getByRole('region', { name: 'Intervalos entre coletas' })
+  const caixa = await lista.boundingBox()
+  expect(caixa!.x).toBeGreaterThan(resumo!.x + resumo!.width - 1)
+  expect(resumo!.width).toBeGreaterThan(480)
+  await lista.getByRole('button').click()
+  await expect(page.getByRole('region', { name: 'Intervalo', exact: true })).toBeVisible()
+  await expect(lista).toBeVisible()   // lado a lado, a lista fica
+  await page.getByRole('region', { name: 'Intervalo', exact: true }).getByRole('button', { name: 'Conferência', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Resumo da conferência' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_demo, sem intervalos, diz que não há nenhum', async ({ page }) => {
+  await servidorDeConferencia(page, { intervalos: null, suspeitos: null })
+  await page.goto('?parte=conferencia')
+  await expect(page.getByText('A conferência pelo saldo ainda não foi calculada neste workspace.')).toBeVisible()
+  await expect(page.getByText('Os lançamentos suspeitos ainda não foram calculados neste workspace.')).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await page.goto('?parte=conferencia&mes=2026-06')
+  await expect(page.getByText('Nenhum intervalo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
+  await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
+})
+
+test('as quatro partes cabem num iPhone de 320 px, cada alvo de toque com 44 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('?parte=conferencia')
+  const botoes = page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button')
+  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Categorias', 'Conferência'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  for (const b of await botoes.all()) {
+    const caixa = (await b.boundingBox())!
+    expect(caixa.x).toBeGreaterThanOrEqual(0)
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(320)
+    expect(caixa.width).toBeGreaterThanOrEqual(44)
+    expect(caixa.height).toBeGreaterThanOrEqual(44)
+  }
+})
+
 test('a página servida mostra o logo do ninho e tem os ícones da identidade', async ({ page, request }) => {
   await page.goto(`?mes=${MES}`)
   const logo = page.getByRole('img', { name: 'ninho' }).first()

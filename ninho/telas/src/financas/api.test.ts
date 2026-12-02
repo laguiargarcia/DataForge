@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, apagarCategoria, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerMeses, lerResumo, lerTransacoes } from './api'
+import { andamento, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerMeses, lerResumo, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -76,5 +76,23 @@ describe('api', () => {
       'POST api/financas/regras', 'PUT api/financas/regras/x%2Fy', 'DELETE api/financas/regras/z',
     ])
     expect(JSON.parse(f.mock.calls[0][1]!.body as string)).toEqual({ subcategoria: 'a', categoria: 'b', tipo: 'Fixo' })
+  })
+
+  it('lê a conferência: cada tabela pode vir null', async () => {
+    const corpo = { intervalos: null, suspeitos: [], explicacoes: [] }
+    const f = falso(resposta(200, corpo))
+    expect(await lerConferencia()).toEqual(corpo)
+    expect(f.mock.calls[0][0]).toBe('api/financas/conferencia')
+  })
+
+  it('grava e apaga a explicação com a conta e o instante cada um num segmento', async () => {
+    const f = falso(resposta(200, { conta: 'c/1', ate: 'x', diferenca: 1, motivo: 'tarifa' }), resposta(204))
+    await explicar('c/1', '2026-09-08T15:30:00+00:00', 'tarifa')
+    await desfazerExplicacao('c/1', '2026-09-08T15:30:00+00:00')
+    const fim = 'c%2F1/2026-09-08T15%3A30%3A00%2B00%3A00'
+    expect(f.mock.calls[0][0]).toBe(`api/financas/explicacoes/${fim}`)
+    expect(f.mock.calls[1][0]).toBe(`api/financas/explicacoes/${fim}`)
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ motivo: 'tarifa' }) })
+    expect(f.mock.calls[1][1]).toMatchObject({ method: 'DELETE' })
   })
 })

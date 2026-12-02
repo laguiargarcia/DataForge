@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { lerMeses } from './api'
 import { Categorias } from './Categorias'
+import { Conferencia } from './Conferencia'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
@@ -8,7 +9,7 @@ import { Transacoes } from './Transacoes'
 import { Logo } from '../Logo'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
-// Resumo e Categorias; Conferência e Extratos entram acrescentando um item em PARTES) e a troca
+// Resumo, Categorias e Conferência; Extratos entra acrescentando um item em PARTES) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -18,9 +19,14 @@ const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
   { id: 'resumo', rotulo: 'Resumo' },
   { id: 'categorias', rotulo: 'Categorias' },
+  { id: 'conferencia', rotulo: 'Conferência' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
+// A Conferência é trabalho de mesa: usa a largura de um PC (lista e detalhe lado a lado); as outras partes
+// seguem na coluna estreita do celular.
+const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
+const LARGURA_PADRAO = 'max-w-[480px]'
 
 /** O mês do endereço (?mes=AAAA-MM), para recarregar a página no mesmo mês; senão, o mês de hoje. */
 function mesInicial(): string {
@@ -60,20 +66,21 @@ export function Financas() {
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
 
+  const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
-      <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
-        <div className="max-w-[480px] mx-auto">
+      <header className="min-[480px]:sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
+        <div className={`${largura} mx-auto`}>
           <div className="flex items-center justify-between gap-3">
             <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">
               {PARTES.find(p => p.id === parte)?.rotulo}
             </h1>
             <Logo />
           </div>
-          <nav className="flex mt-1" aria-label="Partes de Finanças">
+          <nav className="grid grid-cols-2 min-[480px]:flex mt-1" aria-label="Partes de Finanças">
             {PARTES.map(({ id, rotulo }) => (
               <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
-                className={`h-11 px-2 rounded-[999px] font-semibold ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
+                className={`h-11 px-2 rounded-[999px] font-semibold text-center ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
                 {rotulo}
               </button>
             ))}
@@ -97,10 +104,11 @@ export function Financas() {
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+      <main className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
         <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
         {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
         {parte === 'categorias' && <Categorias aplicados={aplicados} aoGravar={aoGravar} />}
+        {parte === 'conferencia' && <Conferencia aplicados={aplicados} aoGravar={aoGravar} />}
       </main>
     </div>
   )

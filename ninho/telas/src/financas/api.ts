@@ -88,3 +88,52 @@ export const apagarCategoria = (subcategoria: string) => pedir<void>('DELETE', `
 export const salvarRegra = (antigo: string | null, r: Regra) =>
   pedir<{ regra: Regra; efeito: Efeito | null }>(antigo === null ? 'POST' : 'PUT', antigo === null ? 'regras' : `regras/${segmento(antigo)}`, r)
 export const apagarRegra = (padrao: string) => pedir<void>('DELETE', `regras/${segmento(padrao)}`)
+
+/** Uma linha de curated.conferencia_saldo (ninho/financas/leitura.py::COLUNAS_CONFERENCIA): os instantes em
+ * ISO com fuso, os dias AAAA-MM-DD, o dinheiro em reais. */
+export type LinhaConferencia = {
+  account_uuid: string
+  de: string
+  ate: string
+  coletado_em: string | null
+  saldo_de: number | null
+  saldo_ate: number | null
+  variacao_saldo: number | null
+  soma_lancamentos: number | null
+  n_lancamentos: number | null
+  diferenca: number | null
+  diferenca_acumulada: number | null
+  estado: string
+  explicacao: string | null
+}
+/** Uma linha de curated.lancamentos_suspeitos (COLUNAS_SUSPEITOS): uma por lançamento e motivo; o lançamento
+ * fora de todo intervalo (cartão) vem com os intervalo_* nulos. */
+export type LinhaSuspeito = {
+  transaction_id: string
+  account_uuid: string
+  date: string | null
+  amount: number | null
+  description: string | null
+  status: string | null
+  motivo: string
+  primeira_coleta: string | null
+  ultima_coleta: string | null
+  n_coletas: number | null
+  intervalo_de: string | null
+  intervalo_ate: string | null
+  intervalo_estado: string | null
+}
+/** A divergência que a pessoa marcou como explicada: vale pela conta e pelo fim do intervalo. */
+export type Explicacao = { conta: string; ate: string; diferenca: number | null; motivo: string }
+/** A conferência de saldo; cada tabela é null enquanto o pipeline não a publicou. */
+export type DadosConferencia = {
+  intervalos: LinhaConferencia[] | null
+  suspeitos: LinhaSuspeito[] | null
+  explicacoes: Explicacao[]
+}
+export const lerConferencia = () => pedir<DadosConferencia>('GET', 'conferencia')
+// O fim do intervalo é um instante ISO ("2026-09-08T15:30:00+00:00"): vai inteiro num segmento.
+export const explicar = (conta: string, ate: string, motivo: string) =>
+  pedir<Explicacao>('PUT', `explicacoes/${segmento(conta)}/${segmento(ate)}`, { motivo })
+export const desfazerExplicacao = (conta: string, ate: string) =>
+  pedir<void>('DELETE', `explicacoes/${segmento(conta)}/${segmento(ate)}`)

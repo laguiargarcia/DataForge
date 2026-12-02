@@ -11,7 +11,7 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo and Categorias today; Conferência and Extratos enter as one more item)
+  (`::PARTES`: Transações, Resumo, Categorias and Conferência today; Extratos enters as one more item)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -37,6 +37,21 @@ status: pronto
   changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
+- Conferência: the balance check (`src/financas/Conferencia.tsx::Conferencia`, rules in
+  `src/financas/conferencia.ts::montarConferencia`, ported from the PC app's `conferencia.ts` with its tests;
+  nothing is imported from the PC app). The summary (each account's accumulated difference, the suspects
+  outside any interval) sits beside the list of intervals between collections, the ones that do not close
+  first; opening one shows its difference, variation, sum of entries, suspects and the explanation of the
+  difference, which can be marked (the reason) or undone for an interval that does not close
+  (`::Explicacao`; `src/financas/api.ts::lerConferencia`, `::explicar`, `::desfazerExplicacao`). The person's
+  marks come from the server (`explicacoes`) and win over the table's `explicacao`; a mark shows "Vale depois
+  do Aplicar." until the table says `explicado` (`::Intervalo.falta`). A write calls `aoGravar` like the
+  Categorias, so "Há edições não aplicadas" shows without reloading. Each missing table has its own message
+  (`::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`); no interval at all says "Nenhum intervalo.". Layout: the part
+  uses `max-w-[1100px]` (the others `480px`, `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px);
+  on a phone one column, and an open interval takes the list's place with "Conferência" to go back. The
+  four part buttons are a 2 x 2 grid under 480 px (a row of four does not fit in 320 px at 44 px targets)
+  and the header stops being sticky there.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
   if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
   `::opcoesDeMes`). Moving to another month clears the search and filters.
@@ -70,9 +85,9 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,filtro,formato,Linha}.test.ts`; browser tests
+`npm test` runs `src/financas/{api,aplicar,conferencia,efeito,filtro,formato,Linha}.test.ts`; browser tests
 `e2e/tela.spec.ts:41-175` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:717-776` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
-(after Sair nothing asks about the run). Commands: [commands.md, "The ninho screen"](../commands.md).
+(after Sair nothing asks about the run); the Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as quatro partes cabem…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
