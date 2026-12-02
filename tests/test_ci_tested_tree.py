@@ -231,6 +231,12 @@ def test_check_runs_on_two_pages_are_read_whole(tmp_path):
     assert len(calls) == 2
 
 
+def test_a_skipped_testloop_tools_is_a_tested_tree(tmp_path):
+    """A PR whose diff touches nothing the tool tests read skips the job (df-n8ac.52.1)."""
+    runs = _checks({"testloop-tools": {"conclusion": "skipped"}})
+    assert _classify(tmp_path, _merged(tmp_path), {PAGE1: _ok(_page(runs))})[0] == TESTED
+
+
 def test_a_check_that_failed_on_the_second_page_is_read(tmp_path):
     runs = _checks({"tests-shard (2/2)": {"conclusion": "failure"}})
     runs.sort(key=lambda run: run["name"] == "tests-shard (2/2)")
@@ -255,6 +261,12 @@ def test_a_check_that_failed_on_the_second_page_is_read(tmp_path):
     pytest.param(_checks({"tests": {"conclusion": "failure"}}), id="tests-failed"),
     pytest.param(_checks({"tests-windows": {"conclusion": "cancelled"}}), id="tests-windows-cancelled"),
     pytest.param(_checks(drop=("testloop-tools",)), id="testloop-tools-missing"),
+    pytest.param(_checks({"testloop-tools": {"conclusion": "failure"}}), id="testloop-tools-failed"),
+    pytest.param(_checks({"testloop-tools": {"conclusion": "cancelled"}}), id="testloop-tools-cancelled"),
+    pytest.param(_checks({"testloop-tools": {"status": "in_progress", "conclusion": "skipped"}}), id="testloop-tools-skipped-in-progress"),
+    pytest.param(_checks({"testloop-tools": {"check_suite": {"id": 1}, "conclusion": "skipped"}}), id="testloop-tools-skipped-in-another-suite"),
+    pytest.param(_checks({"tests": {"conclusion": "skipped"}}), id="tests-skipped"),
+    pytest.param(_checks({"tests-windows": {"conclusion": "skipped"}}), id="tests-windows-skipped"),
     pytest.param(_checks() + [_check("tested-head-tree", "success", 1)], id="two-tested-head-trees"),
     pytest.param([], id="no-check-run"),
 ])

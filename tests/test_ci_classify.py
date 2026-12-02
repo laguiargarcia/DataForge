@@ -53,6 +53,10 @@ def _classify(repo: Path, event: str = "pull_request", *branches: str) -> str:
     return proc.stdout
 
 
+def _answer(repo: Path, key: str, event: str = "pull_request", *branches: str) -> str:
+    return dict(line.split("=") for line in _classify(repo, event, *branches).split())[key]
+
+
 def _adds(files: dict[str, str]):
     return lambda repo: _write(repo, files)
 
@@ -77,16 +81,16 @@ def _adds(files: dict[str, str]):
     pytest.param(lambda repo: None, "false", id="no-changed-file"),
 ])
 def test_a_pull_request_is_docs_only_when_every_changed_path_is_a_doc(tmp_path, change, expected):
-    assert _classify(_repo(tmp_path, change)) == f"docs_only={expected}\n"
+    assert _answer(_repo(tmp_path, change), "docs_only") == expected
 
 
 @needs_git
 @pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
 def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event):
     repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
-    assert _classify(repo, event) == "docs_only=false\n"
+    assert _answer(repo, "docs_only", event) == "false"
     proc = _run(repo, "--event", event)
-    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\n")
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\n")
 
 
 @needs_git
@@ -101,7 +105,50 @@ def test_a_pull_request_into_another_branch_is_never_docs_only(tmp_path, branche
     """The required checks sit on the head commit and changing a PR's base starts no new run: a
     docs-only PR stacked on a feature branch and retargeted to main would carry that branch's code in
     on checks that never ran it."""
-    assert _classify(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "pull_request", *branches) == "docs_only=false\n"
+    assert _answer(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "docs_only", "pull_request", *branches) == "false"
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), [
+    pytest.param(_adds({"scripts/testloop/new.py": "x\n"}), "true", id="under-scripts-testloop"),
+    pytest.param(_adds({"testloop.toml": "x\n"}), "true", id="testloop-toml"),
+    pytest.param(_adds({"tests/test_testloop.py": "x\n"}), "true", id="test-testloop"),
+    pytest.param(_adds({"tests/test_testloop_gate.py": "x\n"}), "true", id="test-testloop-star"),
+    pytest.param(_adds({"tests/conftest.py": "x\n"}), "true", id="tests-conftest"),
+    pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
+    pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
+    pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
+    pytest.param(_adds({".github/workflows/ci.yml": "x\n"}), "true", id="ci-yml"),
+    pytest.param(lambda repo: (repo / "scripts" / "tool.py").unlink() or _write(repo, {"uv.lock": "x\n"}), "true", id="code-and-lock"),
+    pytest.param(lambda repo: ((repo / "scripts" / "testloop").mkdir(), _git(repo, "mv", "scripts/tool.py", "scripts/testloop/tool.py")), "true", id="renamed-into-testloop"),
+    pytest.param(_adds({"dataforge/m.py": "x = 2\n"}), "false", id="plain-code"),
+    pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
+    pytest.param(_adds({"scripts/testloops.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-folder"),
+    pytest.param(_adds({"testloop.toml.bak": "x\n"}), "false", id="a-name-that-only-starts-like-the-file"),
+    pytest.param(_adds({"tests/test_testlo.py": "x\n"}), "false", id="another-test"),
+    pytest.param(_adds({"workspaces/G/tests/conftest.py": "x\n"}), "false", id="another-conftest"),
+    pytest.param(_adds({".github/workflows/other.yml": "x\n"}), "false", id="another-workflow"),
+    pytest.param(_adds({"workspaces/G/uv.lock": "x\n", "sub/pyproject.toml": "x\n"}), "false", id="the-same-name-deeper"),
+    pytest.param(lambda repo: None, "true", id="no-changed-file"),
+])
+def test_testloop_is_true_when_the_diff_touches_the_mutation_tool_or_its_environment(tmp_path, change, expected):
+    assert _answer(_repo(tmp_path, change), "testloop") == expected
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_testloop_is_true_on_an_event_that_is_not_a_pull_request(tmp_path, event):
+    assert _answer(_repo(tmp_path, _adds({"dataforge/m.py": "x = 2\n"})), "testloop", event) == "true"
+
+
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+])
+def test_testloop_is_true_on_a_pull_request_into_another_branch(tmp_path, branches):
+    repo = _repo(tmp_path, _adds({"dataforge/m.py": "x = 2\n"}))
+    assert _answer(repo, "testloop", "pull_request", *branches) == "true"
 
 
 def test_a_pull_request_without_a_base_ref_is_refused(tmp_path):
