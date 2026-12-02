@@ -31,7 +31,7 @@ reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions
 
 ## How to run and test
 
-No task of its own: every `validate()` writes it, the `data_warnings` task reads it. Tests:
+No task of its own: every `validate()` writes it, the `data_warnings` and `alert_warnings` tasks read it. Tests:
 `tests/test_validation.py`.
 
 ## Known traps

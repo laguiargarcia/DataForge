@@ -91,7 +91,7 @@ model {
     }
     validationHoje = componente 'validation' {
       link ../docs/caixas/casa.pipeline.validation.md 'doc'
-      description 'Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum: a rodada fica failed com os dados gravados (o alert_warnings, que os citaria, está inativo)'
+      description 'Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
       technology 'Python'
       metadata {
         codigo ['workspaces/GetFinance/scripts/validation']
@@ -123,7 +123,7 @@ model {
     }
     arquivosWorkspaceHoje = banco 'Arquivos do workspace: workspace.yaml, jobs, conexões e config' {
       link ../docs/caixas/casa.pipeline.arquivosWorkspace.md 'doc'
-      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações e os extratos) e config/ (instituições, estabelecimentos, investimentos sintéticos e os CSV da semente do edicao.db). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as camadas, o ninho e o backend Finanças os leem. Os triggers/ e o config/investments.yaml existem só na prod, fora do git'
+      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos, investimentos sintéticos e os CSV da semente do edicao.db). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as camadas, o ninho e o backend Finanças os leem. Os triggers/ e o config/investments.yaml existem só na prod, fora do git'
       technology 'YAML e CSV'
       metadata {
         codigo [

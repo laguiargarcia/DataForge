@@ -17,7 +17,7 @@ The files that say what the workspace runs and where its data is. No code runs h
 | --- | --- |
 | `workspace.yaml` | name, and two vestigial fields (`engine: duckdb`, `database: sqlite`) that nothing uses: only `dataforge validate` prints the engine (`dataforge/cli.py::_check_workspace_yaml`); nothing uses DuckDB (df-kmnai) (`workspaces/GetFinance/workspace.yaml::engine`); its presence is what makes a folder a workspace (`dataforge/compat.py::resolve_workspace`) |
 | `jobs/<job>/job.yaml` | tasks, script, params, `depends_on`, retry, schedule; one folder per job ([the job list](casa.pipeline.md)) |
-| `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`) and the statements (`extratos`) live (`connections/connections.yaml::connections`) |
+| `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`), the pending notices (`avisos`) and the statements (`extratos`) live (`connections/connections.yaml::connections`) |
 | `config/` | institutions, merchant map, synthetic investments, `investments.example.yaml`, and the `edicao/` CSVs of the demo seed |
 
 ## What it does not hold

@@ -28,7 +28,7 @@ stays on the same disk; and when the daily job fails nobody is told (the two `me
 | **The smoke test** | From Windows, with nobody's password: `/` answers 200, `/api/eu` and one route of each module answer 401. It is the check a session does by hand today. |
 | **Dev and prod** | The same code; only the configuration differs. Dev is a worktree with the synthetic data of `finance_demo` and a throwaway app database; prod is the Windows folder with the real ones. No third environment: a new screen is tried on prod (Lucas, 2026-11-24). |
 | **Backup** | Stays as it is: the weekly zip (raw, the app database, the edits, the statements) on the same disk. A copy off this disk waits until v2 is stable (df-8x0m.19). |
-| **Notice of a failure** | The pipeline writes what went wrong to a file channel inside the workspace: a data warning (df-hsey) and a failed run (df-ahua.3.2). The ninho finance screen shows what is pending at the top (df-8x0m.23.68). The pipeline is the only writer, so it is also the one that clears a notice, on the next good run. Nothing is sent outside the house network. |
+| **Notice of a failure** | The pipeline writes what went wrong to a file channel inside the workspace, `data/avisos/pendentes.jsonl` (its format: `docs/caixas/casa.pipeline.validation.md`, "The pending notices file"): a data warning (done, df-hsey) and a failed run (df-ahua.3.2). The ninho finance screen shows what is pending at the top (df-8x0m.23.68). The pipeline is the only writer, so it is also the one that clears a notice, on the next good run. Nothing is sent outside the house network. |
 
 ## Owners
 

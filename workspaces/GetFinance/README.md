@@ -69,6 +69,7 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 | `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
+| `data/validation/`, `data/avisos/` (the checks' findings and the pending notices) | Yes | Rewritten on every `finance_daily` run |
 | `data/bridge/`, `report/` | Yes / ignored | Workbook era, not maintained |
 
 Rules that follow from this table:
@@ -208,8 +209,6 @@ whose coverage goes to SonarQube Cloud with the engine's, and again on Windows i
   locally with `GETFINANCE_DATA` set.
 - **Fake values only.** A test never pins a real account, agency, document, name or id: the leak guard
   blocks the commit. Build examples from fakes (`901/0001/00012345-6`, CPF/CNPJ with invalid check digits).
-- `tests/test_job_wiring.py::test_finance_daily_warning_does_not_fail_the_run` is an expected
-  failure (`xfail`, strict) on the current engine until the owner decides df-vlfl.
 
 ## Git
 

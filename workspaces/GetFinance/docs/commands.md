@@ -133,6 +133,7 @@ python scripts/cleansed2curated/cleansed2curated_extrato.py --source extratos --
 python scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py --source raw --target curated
 python scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py --source cleansed --target curated
 python scripts/validation/data_warnings.py
+python scripts/validation/alert_warnings.py
 ```
 
 Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cleansed --entity all`.

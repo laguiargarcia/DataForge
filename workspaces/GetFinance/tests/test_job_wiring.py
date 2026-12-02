@@ -138,31 +138,45 @@ def test_extrato_runs_once(monkeypatch, tmp_path):
     assert calls == ["extrato"]
 
 
-# A suspicious finding fails data_warnings but not the run: the data was written.
-# Not so on the current engine: since its PR #49 (df-h864) a failure is absorbed only by a dependent
-# that ran with an edge accepting it, and alert_warnings, the one that has it, is inactive. Owner's
-# decision pending (df-vlfl): accept the failed run, or change the wiring. strict: it must flip.
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason="df-vlfl: with alert_warnings inactive, the current engine fails the run on a data warning")
+# A suspicious finding fails data_warnings but not the run: the data was written, and
+# alert_warnings, which runs with an edge accepting that failure, delivered the notice (df-hsey).
 def test_finance_daily_warning_does_not_fail_the_run(tmp_path, db_url, global_engine, outcomes):
     outcomes["data_warnings"] = 1
     status, results = _run("finance_daily", tmp_path, db_url, global_engine)
     assert status == "success"
+    assert results["alert_warnings"] == 0
     assert results["job_failed"] == "skipped"
 
 
-def test_the_pending_warning_test_expects_only_its_assertion_to_fail():
-    """A fixture, import or engine error in it must fail the suite, not pass as the expected failure."""
-    (mark,) = test_finance_daily_warning_does_not_fail_the_run.pytestmark
-    assert (mark.name, mark.kwargs["strict"], mark.kwargs["raises"]) == ("xfail", True, AssertionError)
+# A notice that could not be written is not a delivered one: the run fails (df-hsey).
+@pytest.mark.parametrize("warnings_rc", [0, 1])
+def test_finance_daily_fails_when_the_notice_cannot_be_written(tmp_path, db_url, global_engine,
+                                                               outcomes, warnings_rc):
+    outcomes["data_warnings"] = warnings_rc
+    outcomes["alert_warnings"] = 1
+    status, _ = _run("finance_daily", tmp_path, db_url, global_engine)
+    assert status == "failed"
 
 
-# Once the owner activates the alerts (df-ahua.3.2): a warning sends alert_warnings, and a failure
-# sends alert_failure and still fails the run.
+# alert_warnings writes the same lines every time, so a write that failed is tried again: on
+# Windows the move onto the file fails while a reader holds it open (df-hsey).
+def test_alert_warnings_is_tried_again(monkeypatch, tmp_path):
+    job = load_job(WORKSPACE, "finance_daily")
+    task = next(t for t in job.tasks if t.name == "alert_warnings")
+    calls, waits = [], []
+    monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
+    monkeypatch.setattr(engine.time, "sleep", waits.append)
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert calls == ["alert_warnings"] * 3
+    assert waits == [10] * 2
+
+
+# Once the owner activates the failure alert (df-ahua.3.2): a warning does not send it, and a
+# failure sends it and still fails the run.
 def test_finance_daily_alerts_once_activated(tmp_path, db_url, global_engine, outcomes):
     outcomes["data_warnings"] = 1
     status, results = _run("finance_daily", tmp_path, db_url, global_engine,
-                           activate=("alert_warnings", "alert_failure"))
+                           activate=("alert_failure",))
     assert status == "success"
     assert results["alert_warnings"] == 0
     assert results["alert_failure"] == "skipped"
@@ -174,10 +188,11 @@ def test_finance_daily_failure_alerts_and_fails_once_activated(tmp_path, db_url,
                                                                outcomes, failing):
     outcomes[failing] = 1
     status, results = _run("finance_daily", tmp_path, db_url, global_engine,
-                           activate=("alert_warnings", "alert_failure"))
+                           activate=("alert_failure",))
     assert status == "failed"
     assert results["alert_failure"] == 0
-    assert results["alert_warnings"] == "skipped"
+    # alert_warnings follows data_warnings, which is skipped only when report did not succeed
+    assert results["alert_warnings"] == ("skipped" if failing == "transform" else 0)
 
 
 # data_warnings answers from the findings this run recorded: a retry repeats the same answer
@@ -206,13 +221,12 @@ def test_fetch_waits_up_to_thirty_minutes_for_the_network(monkeypatch, tmp_path)
     assert waits == [300] * 6
 
 
-def test_alert_tasks_ship_inactive_and_without_recipients():
+def test_the_message_task_ships_inactive_and_without_recipients():
     job = load_job(WORKSPACE, "finance_daily")
-    alerts = [t for t in job.tasks if t.type == "message"]
-    assert {t.name for t in alerts} == {"alert_warnings", "alert_failure"}
-    for t in alerts:
-        assert t.active is False
-        assert t.params["recipients"] == {}
+    (alert,) = [t for t in job.tasks if t.type == "message"]
+    assert alert.name == "alert_failure"
+    assert alert.active is False
+    assert alert.params["recipients"] == {}
 
 
 @pytest.mark.parametrize("case", [(None, "success"), ("classify", "failed"), ("report", "failed"),

@@ -892,12 +892,12 @@ def test_transactions_script_refuses_a_flipped_sign(tmp_path):
 
 # --- data_warnings -------------------------------------------------------------------------------
 
-def _run_data_warnings(tmp_path):
-    script = SCRIPTS / "validation" / "data_warnings.py"
+def _run_validation_script(tmp_path, name):
+    script = SCRIPTS / "validation" / f"{name}.py"
     code = _delta_util.compile_script(script)
     ns = _load_functions(tmp_path)
     ns["__file__"] = str(script)
-    old_argv, sys.argv = sys.argv, ["data_warnings"]
+    old_argv, sys.argv = sys.argv, [name]
     try:
         exec(code, ns)
     except SystemExit as e:
@@ -907,15 +907,18 @@ def _run_data_warnings(tmp_path):
     return 0
 
 
-# Without findings data_warnings exits 0, so the alert_warnings message task is skipped.
+def _run_data_warnings(tmp_path):
+    return _run_validation_script(tmp_path, "data_warnings")
+
+
+# Without findings data_warnings exits 0.
 def test_data_warnings_passes_without_findings(F, tmp_path, capsys):
     F["validate"](_frame(id=["a"]), "t.ok", [("never", F["SUSPICIOUS"], pl.lit(False))])
     assert _run_data_warnings(tmp_path) == 0
     assert "no suspicious findings" in capsys.readouterr().out
 
 
-# With findings it prints each one (ids only) and exits 1, which triggers alert_warnings; the
-# summary is the last line, so the message's {failed_tasks_summary} always carries it.
+# With findings it prints each one (ids only) and exits 1; the summary is the last line.
 def test_data_warnings_fails_and_lists_findings(F, tmp_path, capsys):
     F["validate"](_frame(id=["k1"], amount=[SECRET_AMOUNT]), "raw.x",
                   [("amount is set", F["SUSPICIOUS"], pl.col("amount").is_not_null())])
@@ -925,3 +928,71 @@ def test_data_warnings_fails_and_lists_findings(F, tmp_path, capsys):
     assert out[-1] == "2 suspicious finding(s) in curated.y, raw.x"
     assert "curated.y: always: 1 (e.g. k2)" in out
     assert SECRET_AMOUNT not in "\n".join(out)
+
+
+# --- alert_warnings: the pending notices file (df-hsey) -----------------------------------------
+
+def _pending(tmp_path):
+    lines = (tmp_path / "avisos" / "pendentes.jsonl").read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+# One line per check and rule, with the count and the run day; neither the value nor the sample keys.
+def test_alert_warnings_writes_one_notice_per_finding(F, tmp_path, capsys):
+    F["validate"](_frame(id=["k1", "k2"], amount=[SECRET_AMOUNT, SECRET_AMOUNT]), "raw.x",
+                  [("amount is set", F["SUSPICIOUS"], pl.col("amount").is_not_null())])
+    F["validate"](_frame(id=["k3"]), "curated.y", [("always", F["SUSPICIOUS"], pl.lit(True))])
+    assert _run_validation_script(tmp_path, "alert_warnings") == 0
+    day = F["run_day"]().isoformat()
+    assert _pending(tmp_path) == [
+        {"kind": "data", "key": "curated.y: always", "check": "curated.y", "rule": "always",
+         "count": 1, "date": day},
+        {"kind": "data", "key": "raw.x: amount is set", "check": "raw.x", "rule": "amount is set",
+         "count": 2, "date": day},
+    ]
+    text = (tmp_path / "avisos" / "pendentes.jsonl").read_text(encoding="utf-8")
+    assert SECRET_AMOUNT not in text
+    assert "k1" not in text
+    assert "2 data notice(s) pending" in capsys.readouterr().out
+
+
+# A run without findings leaves no data notice pending, and keeps the notices of other kinds.
+def test_alert_warnings_clears_the_data_notices_of_a_clean_run(F, tmp_path):
+    other = {"kind": "run", "key": "finance_daily"}
+    F["write_pending_notices"]("run", [other])
+    F["validate"](_frame(id=["k1"]), "raw.x", [("always", F["SUSPICIOUS"], pl.lit(True))])
+    assert _run_validation_script(tmp_path, "alert_warnings") == 0
+    assert [n["kind"] for n in _pending(tmp_path)] == ["run", "data"]
+    F["validate"](_frame(id=["k1"]), "raw.x", [("always", F["SUSPICIOUS"], pl.lit(False))])
+    assert _run_validation_script(tmp_path, "alert_warnings") == 0
+    assert _pending(tmp_path) == [other]
+
+
+# The same findings on a later run give the same keys: the key does not carry the count or the day.
+def test_a_notice_key_is_the_check_and_the_rule(F):
+    finding = {"rule": "r", "severity": "suspicious", "count": 3, "keys": ["k"]}
+    (first,) = F["data_notices"]([("t", finding)], date(2026, 1, 1))
+    (later,) = F["data_notices"]([("t", {**finding, "count": 9})], date(2026, 1, 2))
+    assert first["key"] == later["key"] == "t: r"
+    assert (later["count"], later["date"]) == (9, "2026-01-02")
+
+
+# A file that cannot be written fails the task (and so the run): the notice was not delivered.
+def test_alert_warnings_fails_when_the_file_cannot_be_written(F, tmp_path):
+    F["validate"](_frame(id=["k1"]), "raw.x", [("always", F["SUSPICIOUS"], pl.lit(True))])
+    (tmp_path / "avisos").write_bytes(b"")   # a file where the folder should be
+    with pytest.raises(OSError):
+        _run_validation_script(tmp_path, "alert_warnings")
+
+
+# A line that is not a notice does not stop the next write: it is dropped, the notices are kept.
+@pytest.mark.parametrize("broken", [b"\n", b"{\"kind\": \"ru", b"\x00\x00\x00", b"[1]\n", b"{\"key\": \"k\"}\n",
+                                    b"\xff\xfe\n"])
+def test_a_broken_line_of_the_notices_file_is_dropped(F, tmp_path, broken):
+    other = {"kind": "run", "key": "finance_daily"}
+    path = F["write_pending_notices"]("run", [other])
+    path.write_bytes(path.read_bytes() + broken)
+    F["validate"](_frame(id=["k1"]), "raw.x", [("always", F["SUSPICIOUS"], pl.lit(True))])
+    assert _run_validation_script(tmp_path, "alert_warnings") == 0
+    assert [(n["kind"], n["key"]) for n in _pending(tmp_path)] == [("run", "finance_daily"),
+                                                                   ("data", "raw.x: always")]
