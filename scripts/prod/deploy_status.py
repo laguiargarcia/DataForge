@@ -82,7 +82,7 @@ def notice(seen: Seen, now: int) -> str | None:
         return (f"The timer {TIMER} is not active, so nothing deploys main by itself. If nobody turned it off on "
                 f"purpose: systemctl --user enable --now {TIMER}. {HOW}")
     if pending_since is not None and now - pending_since > LATE_SECONDS:
-        why = TRIED_AGAIN.get(code, "not finished") if what == "finished" else "a deploy that does not reach its end"
+        why = "the last try: " + (TRIED_AGAIN.get(code, f"exit {code}") if what == "finished" else "did not end, or runs now")
         seen = f"{what} {which[:12]} {code}".strip() or "no state file"
         return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
                 f"{HOW}")
@@ -96,7 +96,8 @@ def timer_is_off() -> bool:
     """True when the timer's unit is installed for this user and systemd does not say `active`."""
     if not (Path.home() / ".config" / "systemd" / "user" / TIMER).exists():
         return False
-    return _run("systemctl", "--user", "is-active", TIMER).stdout.strip() != "active"
+    said = _run("systemctl", "--user", "is-active", TIMER).stdout.strip()
+    return said not in ("active", "")   # "": no user bus in this session, so nothing is known
 
 
 def main() -> None:

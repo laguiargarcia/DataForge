@@ -40,11 +40,11 @@ def test_a_failure_of_another_commit_is_not_this_commits_failure():
 
 
 @pytest.mark.parametrize(("state", "why"), [
-    (f"finished {HEAD} 3\n", "refused, prod is busy"),
-    (f"finished {HEAD} 5\n", "refused, a job runs or a closed window"),
-    (f"finished {HEAD} 8\n", "update-prod -Check itself fails"),
-    (f"running {HEAD} 2026-12-02T12:00:00-03:00\n", "a deploy that does not reach its end"),
-    (f"finished {OTHER} 6\n", "not finished"),
+    (f"finished {HEAD} 3\n", "the last try: refused, prod is busy"),
+    (f"finished {HEAD} 5\n", "the last try: refused, a job runs or a closed window"),
+    (f"finished {HEAD} 8\n", "the last try: update-prod -Check itself fails"),
+    (f"running {HEAD} 2026-12-02T12:00:00-03:00\n", "the last try: did not end, or runs now"),
+    (f"finished {OTHER} 6\n", "the last try: exit 6"),
 ])
 def test_prod_that_does_not_follow_main_is_said_after_two_hours_of_tries(state, why):
     assert _notice(state, pending=2 * HOUR) is None
@@ -97,7 +97,7 @@ def test_read_config_takes_plain_and_exported_and_quoted_assignments(tmp_path):
     assert ds.read_config(config) == {"PROD_HOME": "/mnt/c/x y", "PROD_TMP": "/mnt/c/tmp", "OTHER": "q"}
 
 
-_SYSTEMCTL = '#!/usr/bin/env bash\necho "$*" >> "$STUB_LOG"\necho "${STUB_TIMER:-active}"\n'
+_SYSTEMCTL = '#!/usr/bin/env bash\necho "$*" >> "$STUB_LOG"\necho "${STUB_TIMER-active}"\n'
 
 
 @pytest.fixture
@@ -174,6 +174,8 @@ def test_the_hook_says_a_timer_installed_and_not_active_and_asks_only_when_it_is
     _install_timer(checkout)
     assert "is not active" in checkout["run"](STUB_TIMER="inactive").stdout
     assert (checkout["tmp"] / "systemctl.log").read_text(encoding="utf-8") == "--user is-active dataforge-auto-deploy.timer\n"
+    assert checkout["run"](STUB_TIMER="").stdout == ""   # no user bus: systemctl says nothing, nothing is known
+    assert checkout["run"](STUB_TIMER="active").stdout == ""
 
 
 def test_the_hook_says_a_checkout_long_behind_origin_and_nothing_with_no_state_file(checkout):
