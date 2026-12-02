@@ -228,6 +228,43 @@ def excluir_regra(padrao: str, pessoa: Annotated[dict, Depends(exigir("financas"
     _escrever(workspace, "excluir_regra", pessoa, financistas, padrao)
 
 
+class Explicacao(BaseModel):
+    motivo: str
+
+
+@app.get("/api/financas/conferencia")
+def conferencia(pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """The balance check: the intervals by account (``intervalos``), the suspect entries (``suspeitos``)
+    and the explanations the person marked (``explicacoes``). A table the pipeline has not published
+    is null, so the screen says which one is missing. The two tables are the house's, not filtered by person."""
+    try:
+        explicacoes = edicoes.explicacoes(workspace, pessoa["id"], financistas)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return {"intervalos": leitura.conferencia_saldo(workspace), "suspeitos": leitura.lancamentos_suspeitos(workspace),
+            "explicacoes": explicacoes}
+
+
+@app.put("/api/financas/explicacoes/{conta}/{ate:path}")
+def explicar(conta: str, ate: str, corpo: Explicacao, pessoa: Annotated[dict, Depends(exigir("financas"))],  # noqa: PLR0913 -- the two parts of the path, the body, the person, the list and the workspace
+             financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """Mark an interval that does not close as a difference the person explains."""
+    try:
+        return edicoes.explicar(workspace, pessoa["id"], financistas, conta, ate, corpo.motivo)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@app.delete("/api/financas/explicacoes/{conta}/{ate:path}", status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_explicacao(conta: str, ate: str, pessoa: Annotated[dict, Depends(exigir("financas"))],
+                        financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> None:
+    try:
+        edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, conta, ate)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
 def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
     """The reason goes to the server's log, not to the screen: it can carry paths of this machine."""
     _log.error("o DataForge não respondeu: %s", erro)

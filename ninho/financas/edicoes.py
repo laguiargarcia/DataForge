@@ -11,7 +11,10 @@ have the finance module, which the database opens with to migrate a database fro
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
+
+import polars as pl
 
 from ninho import banco
 from ninho.financas import leitura, regras
@@ -76,7 +79,7 @@ def _aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connect
         raise Recusa(recusa.motivo, str(recusa)) from recusa
 
 
-def _gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str | None) -> None:
+def _gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str | float | None) -> None:
     with _aberto(workspace, financistas) as conn:
         getattr(regras.edicao(workspace), funcao)(conn, pessoa, *args)
 
@@ -110,3 +113,38 @@ def salvar_regra(workspace: Path, pessoa: str, financistas: list[str], antigo: s
 
 def excluir_regra(workspace: Path, pessoa: str, financistas: list[str], padrao: str) -> None:
     _gravar(workspace, financistas, "excluir_regra", pessoa, padrao)
+
+
+def explicacoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[dict]:
+    """The explanations of differences the person marked (account, end of the interval as ISO text,
+    the difference then, the reason). Another person's are never in it."""
+    with _aberto(workspace, financistas) as conn:
+        return regras.edicao(workspace).ler_explicacoes(conn, pessoa).to_dicts()
+
+
+def _instante(workspace: Path, ate: str) -> datetime:
+    """The end of an interval as the balance check holds it (UTC), read the way the pipeline reads it,
+    or a refusal if the text is not an instant."""
+    conferencia = regras.conferencia(workspace)
+    valor = pl.DataFrame({"ate": [ate]}).select(conferencia._instante("ate"))["ate"][0]  # the pipeline's one reading of an instant, not copied here
+    if valor is None:
+        raise Recusa("invalido", "o fim do intervalo não é um instante")
+    return valor
+
+
+def explicar(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str, motivo: str) -> dict:  # noqa: PLR0913 -- the person and the three fields of the record
+    """Mark the interval as a difference the person explains, with the difference it has now in the
+    published table; only an interval that does not close can be explained. Returns the record."""
+    conferencia = regras.conferencia(workspace)
+    instante = _instante(workspace, ate)
+    linha = leitura.intervalo(workspace, conta, instante)
+    if linha is None:
+        raise Recusa("invalido", "intervalo não encontrado na conferência")
+    if linha["estado"] not in (conferencia.NAO_FECHA, conferencia.EM_ABERTO, conferencia.EXPLICADO):
+        raise Recusa("invalido", "esse intervalo já fecha: não há divergência a explicar")
+    _gravar(workspace, financistas, "salvar_explicacao", pessoa, conta, instante.isoformat(), linha["diferenca"], motivo)
+    return {"conta": conta, "ate": instante.isoformat(), "diferenca": linha["diferenca"], "motivo": motivo.strip()}
+
+
+def desfazer_explicacao(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str) -> None:
+    _gravar(workspace, financistas, "excluir_explicacao", pessoa, conta, _instante(workspace, ate).isoformat())

@@ -36,6 +36,14 @@ the raw daily `investments` partitions hold it (df-0xtw).
   through routes that say what they mean ("transactions of this month"), not by handing over a
   whole table by name.
 
+## Routes of the house server
+
+- `GET /api/financas/conferencia` hands out `conferencia_saldo` and `lancamentos_suspeitos` whole (the
+  columns the screen reads, listed in `leitura.py` as `COLUNAS_CONFERENCIA` and `COLUNAS_SUSPEITOS`; a date or an
+  instant as ISO text; an instant keeps its UTC offset, never converted to another zone), each null when the pipeline has not published
+  it. Not filtered by person yet (df-8x0m.23.6.8.8). The explanations come from the app database, not the lake.
+  The interval an explanation covers is read from `conferencia_saldo` on the write (`ninho/financas/leitura.py::intervalo`).
+
 ## Owners
 
 - The pipeline is the only writer of the lake and owns the published list and its schema.
@@ -53,7 +61,7 @@ the raw daily `investments` partitions hold it (df-0xtw).
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Read so far:
 `fact_transaction_classified`, by `GET /api/financas/transacoes?mes=AAAA-MM`, `GET /api/financas/meses` and the cash lines of the summary; `report_saude`, `report_saude_categoria`, `report_liquidity` (`caixa_saldo`), `report_investimentos` (`posicao`) and `report_cartao` (`proxima_fatura`), by `GET /api/financas/resumo?mes=AAAA-MM` (df-8x0m.23.19.2; the phone's summary needs all five, as the PC's does: totals, by category, and the three single figures); plus
-`edicao_aplicada` for the version applied. Tests in `tests/ninho/test_leitura.py` unless said otherwise:
+`edicao_aplicada` for the version applied; `conferencia_saldo` and `lancamentos_suspeitos`, by `GET /api/financas/conferencia` (df-8x0m.23.19.6). Tests in `tests/ninho/test_leitura.py` unless said otherwise:
 
 - the server reads the table of the synthetic run through its route: `test_transacoes_do_mes_com_a_senha`,
   `test_transacoes_vem_da_mais_recente_para_a_mais_antiga`, `test_mes_sem_transacao_devolve_lista_vazia`,

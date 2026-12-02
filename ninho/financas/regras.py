@@ -13,6 +13,7 @@ from types import ModuleType
 
 _carregados: dict[Path, ModuleType] = {}
 _classificacoes: dict[Path, ModuleType] = {}
+_conferencias: dict[Path, ModuleType] = {}
 _carregando = threading.Lock()   # the server answers on several threads; the load swaps sys.modules
 
 
@@ -37,3 +38,19 @@ def classificacao(workspace: Path) -> ModuleType:
     the very one its ``edicao`` imported."""
     edicao(workspace)
     return _classificacoes[(workspace / "scripts" / "report").resolve()]
+
+
+def conferencia(workspace: Path) -> ModuleType:
+    """The workspace's ``conferencia_saldo`` module (the states of the balance check and how it reads an
+    instant); it imports ``classificacao``, so it is loaded after ``edicao`` has put that one in place."""
+    pasta = (workspace / "scripts" / "report").resolve()
+    edicao(workspace)
+    with _carregando:
+        if pasta not in _conferencias:
+            sys.path.insert(0, str(pasta))
+            try:
+                sys.modules.pop("conferencia_saldo", None)
+                _conferencias[pasta] = importlib.import_module("conferencia_saldo")
+            finally:
+                sys.path.remove(str(pasta))
+        return _conferencias[pasta]

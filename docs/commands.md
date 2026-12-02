@@ -460,6 +460,11 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esper
   categories come biggest first. Reads `report_saude`, `report_saude_categoria`, `report_liquidity`,
   `report_investimentos`, `report_cartao` and `fact_transaction_classified`. Same 401, 403, 422 as
   the routes above; 503 names the first table that does not exist.
+- `GET /api/financas/conferencia`: `{"intervalos", "suspeitos", "explicacoes"}`: the rows of `conferencia_saldo` and
+  `lancamentos_suspeitos` (dates and instants as ISO text; each `null` when the pipeline has not published it, still
+  200) and the logged person's explanations. `PUT` and `DELETE /api/financas/explicacoes/<account>/<end of the
+  interval>` (body `{"motivo"}` on PUT) mark and unmark a difference as explained: 422 for an interval that does not
+  exist or already closes, an end that is not an instant or an empty reason; 404 for undoing what is not marked.
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping list** (`ninho/lista`, df-8x0m.23.20.1): one list shared by everyone, in the table

@@ -7,7 +7,7 @@ process: on Windows a Delta read on a thread that then ends crashes the process 
 """
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -28,6 +28,19 @@ FATURA = ("report_cartao", "proxima_fatura")
 NA_CONTA = ("report_liquidity", "caixa_saldo")
 INVESTIDO = ("report_investimentos", "posicao")
 GRUPO_ENTRADAS = "Entradas"   # the group of the incomes in report_saude_categoria; the others are the outgoings' Tipo
+
+CONFERENCIA = "conferencia_saldo"
+SUSPEITOS = "lancamentos_suspeitos"
+# What the balance check's screen reads of the two tables, as the pipeline names them; a column
+# missing here fails the read instead of reaching the screen as a missing field.
+COLUNAS_CONFERENCIA = (
+    "account_uuid", "de", "ate", "coletado_em", "saldo_de", "saldo_ate", "variacao_saldo", "soma_lancamentos",
+    "n_lancamentos", "diferenca", "diferenca_acumulada", "estado", "explicacao",
+)
+COLUNAS_SUSPEITOS = (
+    "transaction_id", "account_uuid", "date", "amount", "description", "status", "motivo", "primeira_coleta",
+    "ultima_coleta", "n_coletas", "intervalo_de", "intervalo_ate", "intervalo_estado",
+)
 
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 
@@ -132,3 +145,41 @@ def fatos(workspace: Path) -> pl.DataFrame | None:
         return _ler(workspace / "data" / "curated" / "fact_transaction", lambda t: t)
     except TabelaAusente:
         return None
+
+
+def conferencia_saldo(workspace: Path) -> list[dict] | None:
+    """The balance check, one row per account and interval, as the pipeline publishes it; None when
+    the pipeline has not published it yet. Not filtered by person: the table is the house's
+    (df-8x0m.23.6.8.8). Dates and instants come as ISO text."""
+    return _publicada(workspace, CONFERENCIA, COLUNAS_CONFERENCIA)
+
+
+def lancamentos_suspeitos(workspace: Path) -> list[dict] | None:
+    """The suspect entries, one row per entry and reason; None when not published yet. Same as above."""
+    return _publicada(workspace, SUSPEITOS, COLUNAS_SUSPEITOS)
+
+
+def _publicada(workspace: Path, tabela: str, colunas: tuple[str, ...]) -> list[dict] | None:
+    try:
+        linhas = _ler(workspace / "data" / "curated" / tabela, lambda t: t.select(colunas)).to_dicts()
+    except TabelaAusente:
+        return None
+    return [{coluna: _iso(valor) for coluna, valor in linha.items()} for linha in linhas]
+
+
+def _iso(valor):
+    """A date or instant as ISO text. An instant keeps the offset the table holds it with (UTC): it is
+    written, never converted to another zone (polars hands it back with the UTC zone, which needs the
+    ``tzdata`` package on Windows, a dependency since df-i4vo)."""
+    return valor.isoformat() if isinstance(valor, date | datetime) else valor
+
+
+def intervalo(workspace: Path, conta: str, ate: datetime) -> dict | None:
+    """The interval of the account ending at ``ate`` (an instant, UTC), or None when the table or
+    the interval does not exist."""
+    try:
+        linhas = _ler(workspace / "data" / "curated" / CONFERENCIA, lambda t: t.filter(
+            (pl.col("account_uuid") == conta) & (pl.col("ate") == ate)).select("estado", "diferenca"))
+    except TabelaAusente:
+        return None
+    return linhas.row(0, named=True) if linhas.height else None
