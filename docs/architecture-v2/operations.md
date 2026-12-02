@@ -69,7 +69,9 @@ Lucas, 2026-12-01:
   his credentials.
 - **The deploy stops and starts the server by itself** ("sim"), with about a minute down, a smoke
   test and a rollback (df-8x0m.23.67). A timer deploys main by itself when origin/main moves
-  (df-8x0m.23.58; `docs/commands.md`, "The automatic deploy").
+  (df-8x0m.23.58; `docs/commands.md`, "The automatic deploy"). When it is stuck, the session that
+  starts is told (df-yxaly; `docs/commands.md`, "Who is told when it is stuck"); no message leaves
+  the house for it either.
 - **No third environment** ("isso"): dev on synthetic data, new screens tried on prod.
 - **No backup off the disk for now**: "backup so quando tudo tiver estavel e funcionando". The
   weekly zip on the same disk stays; the copy elsewhere is asked again when v2 is stable

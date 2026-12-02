@@ -104,7 +104,7 @@ def test_nothing_new_and_prod_on_head_deploys_nothing(prod):
     assert _deploys(prod) == []
 
 
-@pytest.mark.parametrize("code", ["3", "5"])
+@pytest.mark.parametrize("code", ["3", "5", "8"])
 def test_a_refused_deploy_is_tried_again_on_the_next_run(prod, code):
     new = _new_commit_on_origin(prod)
     first = _run(prod, FAKE_DEPLOY_RC=f"{code} 0")

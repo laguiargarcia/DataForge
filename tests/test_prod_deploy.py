@@ -330,13 +330,29 @@ def test_a_refusal_before_the_stop_touches_nothing(prod, rcs, said):
 
 @pytest.mark.parametrize("code", ["1", "127"])
 def test_a_check_that_breaks_changes_nothing_and_ends_as_a_refusal(prod, code):
-    """The timer tries a refusal again (exit 3); any other code it would never retry (df-yxaly)."""
+    """Exit 8, which the timer tries again; the check's own code it would never retry (df-yxaly)."""
     r = _deploy(prod["repo"], _with(prod, check=code))
-    assert r.returncode == 3
+    assert r.returncode == 8
     assert f"-Check failed (exit {code}); nothing changed, run scripts/prod/deploy.sh again later" in r.stderr
     assert _kinds(prod) == ["check"]
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
-    assert _state(prod) == f"finished {sha} 3\n"
+    assert _state(prod) == f"finished {sha} 8\n"
+
+
+def _pending(prod) -> Path:
+    return prod["tmp"] / "ctmp" / "df-deploy.pending"
+
+
+def test_the_pending_mark_keeps_the_time_of_the_first_try_until_a_deploy_goes_through(prod):
+    """deploy_status.py reads it: since when prod does not follow main (df-yxaly)."""
+    assert _deploy(prod["repo"], _with(prod, check="5")).returncode == 5
+    first = _pending(prod).read_text(encoding="utf-8")
+    assert abs(int(first) - time.time()) < 60
+    _pending(prod).write_text("1000\n", encoding="utf-8")   # as if that try were long ago
+    assert _deploy(prod["repo"], _with(prod, smoke="1")).returncode == 6
+    assert _pending(prod).read_text(encoding="utf-8") == "1000\n"   # a later try does not restart the clock
+    assert _deploy(prod["repo"], prod["env"]).returncode == 0
+    assert not _pending(prod).exists()
 
 
 @pytest.mark.parametrize("now", ["2026-12-02 05:30", "2026-12-02 06:29", "2026-12-06 05:45",

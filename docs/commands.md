@@ -171,11 +171,12 @@ Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
 before df-8x0m.23.67 has no copy: rolling back to it leaves the scripts as they are.
 
 **Exit codes of `scripts/prod/deploy.sh`:** 0 deployed; 3 prod is busy (another deploy holds the
-lock, a process runs from `.venv-prod`, or `update-prod -Check` itself broke), nothing changed, run it again
+lock, or a process runs from `.venv-prod`), nothing changed, run it again
 later; 4 the move to the release's Python failed and the old venv is back; 5 refused inside a
 closed window or while a job runs, nothing changed, run it again after; 6 the smoke test failed and
 prod went back to the release before; 7 the ninho server did not stop in time, nothing was
-installed and it was started again; 129, 130, 143 killed by HUP, INT, TERM (the server started
+installed and it was started again; 8 `update-prod -Check` itself failed, nothing changed, run it
+again later; 129, 130, 143 killed by HUP, INT, TERM (the server started
 again); anything else, a failed step (rolled back) or a failed `ninho-task -Stop` (nothing changed).
 
 One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
@@ -192,7 +193,7 @@ prod within about 6 minutes (with WSL off, when it comes back). Each run:
 1. `git fetch origin main`; when the main checkout is behind, `git pull --ff-only`, and the
    post-merge hook deploys as above.
 2. It reads `$PROD_TMP/df-deploy.state` for the commit checked out. `finished <HEAD> 0`: nothing to
-   do. Refused (`3`, `5`: prod busy, a closed window, a job running), a `running` left by a killed
+   do. Refused (`3`, `5`, `8`: prod busy, a closed window, a job running, a check that broke), a `running` left by a killed
    deploy, or another commit: it runs `scripts/prod/deploy.sh`, so a refused deploy is tried again
    on every run until it goes. Any other code: that deploy failed and prod went back to the release
    before; it is **not** tried again (each try takes the ninho server down for a minute), and every
@@ -205,14 +206,23 @@ the pull of that run. A refusal has no limit of tries and leaves the unit green:
 dies before the server is stopped (a failed `uv build`) leaves `running` and is tried again on
 every run too.
 
-**Who is told when it is stuck** (df-yxaly). No message is sent. `scripts/prod/deploy_status.py`
-runs at the start of every Claude session (a SessionStart hook in `.claude/settings.json`) and
-prints one notice, which the session sees, when: the last deploy of the commit checked out failed
-(any code but 0, 3, 5; it is not tried again); prod is not on the main checkout's commit two hours
-after that commit was made (a refusal or a dying deploy repeated all that time); or the main
-checkout is behind origin/main by a commit older than half an hour (the timer is not pulling). It
-prints nothing while prod follows main. The session that sees the notice opens a bead and fixes
-the cause. By hand: `python3 scripts/prod/deploy_status.py`. To see it:
+**Who is told when it is stuck** (df-yxaly; the owner's choice: a notice to the session, no
+message to a phone). `scripts/prod/deploy_status.py` runs at the start of every Claude session (a
+SessionStart hook in `.claude/settings.json`) and prints one notice, which the session sees, for
+the first of these:
+
+- the last deploy of the commit checked out failed (any code but 0, 3, 5, 8; it is not tried again);
+- the timer is installed and not active (someone turned it off, or it died);
+- prod has not followed main for two hours. The clock is `$PROD_TMP/df-deploy.pending`: `deploy.sh`
+  writes the time there at the first deploy tried after the last one that went through, and removes
+  the file when a deploy goes through, so later merges and later tries do not restart it, and the
+  time WSL was off does not count;
+- the main checkout is behind origin/main by a commit older than half an hour (the pull fails: the
+  checkout is off main or cannot fast-forward).
+
+It prints nothing while prod follows main. The session that sees the notice runs `bd search deploy`
+first and opens a bead only when none is open for it, then fixes the cause. By hand:
+`python3 scripts/prod/deploy_status.py`. To see it:
 
 ```bash
 systemctl --user list-timers dataforge-auto-deploy.timer   # the next run

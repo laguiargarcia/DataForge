@@ -3,34 +3,48 @@
     python3 scripts/prod/deploy_status.py
 
 The SessionStart hook runs it (.claude/settings.json); what it prints reaches the session as
-context. It prints nothing while prod follows main, and one notice when:
+context. It prints nothing while prod follows main, and one notice for the first of these:
 
-- the last deploy of the commit checked out FAILED (any exit but 0, 3, 5): it is not tried again;
-- prod is not on the main checkout's commit two hours after that commit was made: a deploy refused
-  over and over (prod busy, a job row stuck), or one that dies before its end on every run;
-- the main checkout is behind origin/main by a commit older than half an hour: the timer
-  dataforge-auto-deploy.timer is not pulling.
+- the last deploy of the commit checked out FAILED (any exit but 0, 3, 5, 8): it is not tried again;
+- the timer dataforge-auto-deploy.timer is installed but not active (turned off, or it died);
+- prod has not followed main for two hours: $PROD_TMP/df-deploy.pending, which deploy.sh writes at
+  the first deploy tried after the last one that went through and removes when one goes through,
+  is that old. A deploy refused over and over (prod busy, a job row stuck), a check that keeps
+  breaking, or a deploy that dies before its end on every run. A later merge does not restart it;
+- the main checkout is behind origin/main by a commit older than half an hour: the pull fails
+  (the checkout is off main or cannot fast-forward).
 
-It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the state file
-scripts/prod/deploy.sh writes ($PROD_TMP/df-deploy.state) and git's own refs (no fetch). Without the
-config (a clone that is not the prod machine) it says nothing. It never fails a session: any error
-ends it silently with exit 0. Standard library only: the hook runs it with `python3 -S`.
+It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the two files of
+scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and `systemctl --user is-active`.
+Without the config (a clone that is not the prod machine) it says nothing. It never fails a
+session: any error or a command slower than five seconds ends it silently with exit 0. Standard
+library only: the hook runs it with `python3 -S`.
 """
 import os
 import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import NamedTuple
 
-REFUSED = ("3", "5")
+TRIED_AGAIN = {"3": "refused, prod is busy", "5": "refused, a job runs or a closed window",
+               "8": "update-prod -Check itself fails"}
 LATE_SECONDS = 2 * 3600
 BEHIND_SECONDS = 30 * 60
+TIMER = "dataforge-auto-deploy.timer"
 HOW = ("docs/commands.md, 'The automatic deploy'; the last deploy's output: $PROD_TMP/df-deploy.log; "
        "run it now: systemctl --user start dataforge-auto-deploy.service")
 
 
+def _run(*command: str) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, text=True, check=False, timeout=5)
+
+
 def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+    done = _run("git", "-C", str(repo), *args)
+    if done.returncode != 0:
+        raise OSError(done.stderr)
+    return done.stdout.strip()
 
 
 def read_config(path: Path) -> dict[str, str]:
@@ -43,40 +57,61 @@ def read_config(path: Path) -> dict[str, str]:
     return values
 
 
-def notice(state: str, head: str, head_time: int, behind_time: int | None, now: int) -> str | None:
-    """The one line to show, or None. `state` is the text of df-deploy.state ("" when missing),
-    `head_time` when the checked-out commit was made, `behind_time` when origin/main's was (None
-    when the checkout is level with it)."""
-    what, which, code = (state.split() + ["", "", ""])[:3]
-    short = head[:12]
-    on_head = which == head
-    if what == "finished" and on_head and code not in ("0", *REFUSED):
-        return (f"The automatic deploy of {short} FAILED (exit {code}) and is not tried again: prod is on the "
+class Seen(NamedTuple):
+    """What the script read. `state` is the text of df-deploy.state ("" when missing); `head` the
+    main checkout's commit; `pending_since` the time in df-deploy.pending (None when the file is
+    not there: the last deploy went through); `behind_time` when origin/main's commit was made
+    (None when the checkout is level with it); `timer_off` True when the timer is installed and
+    not active."""
+    state: str
+    head: str
+    pending_since: int | None = None
+    behind_time: int | None = None
+    timer_off: bool = False
+
+
+def notice(seen: Seen, now: int) -> str | None:
+    """The one line to show, or None."""
+    head, pending_since, behind_time, timer_off = seen.head, seen.pending_since, seen.behind_time, seen.timer_off
+    what, which, code = (seen.state.split() + ["", "", ""])[:3]
+    if what == "finished" and which == head and code != "0" and code not in TRIED_AGAIN:
+        return (f"The automatic deploy of {head[:12]} FAILED (exit {code}) and is not tried again: prod is on the "
                 f"release before. Find the cause and merge a fix, or run scripts/prod/deploy.sh. {HOW}")
-    if behind_time is not None and now - behind_time > BEHIND_SECONDS:
-        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the timer "
-                f"dataforge-auto-deploy.timer is not pulling (systemctl --user list-timers). {HOW}")
-    if not (what == "finished" and on_head and code == "0") and now - head_time > LATE_SECONDS:
-        why = {"3": "refused, prod is busy", "5": "refused, a job runs or a closed window"}.get(code, "not finished")
+    if timer_off:
+        return (f"The timer {TIMER} is not active, so nothing deploys main by itself. If nobody turned it off on "
+                f"purpose: systemctl --user enable --now {TIMER}. {HOW}")
+    if pending_since is not None and now - pending_since > LATE_SECONDS:
+        why = TRIED_AGAIN.get(code, "not finished") if what == "finished" else "a deploy that does not reach its end"
         seen = f"{what} {which[:12]} {code}".strip() or "no state file"
-        return (f"Prod is not on {short} {(now - head_time) // 3600} h after it reached main "
-                f"(df-deploy.state: {seen}; {why}). {HOW}")
+        return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
+                f"{HOW}")
+    if behind_time is not None and now - behind_time > BEHIND_SECONDS:
+        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the pull of the "
+                f"automatic deploy fails (journalctl --user -u dataforge-auto-deploy.service -n 20). {HOW}")
     return None
+
+
+def timer_is_off() -> bool:
+    """True when the timer's unit is installed for this user and systemd does not say `active`."""
+    if not (Path.home() / ".config" / "systemd" / "user" / TIMER).exists():
+        return False
+    return _run("systemctl", "--user", "is-active", TIMER).stdout.strip() != "active"
 
 
 def main() -> int:
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
     if not config.is_file():
         return 0
-    state_file = Path(read_config(config)["PROD_TMP"]) / "df-deploy.state"
+    tmp = Path(read_config(config)["PROD_TMP"])
     here = Path(__file__).resolve().parent
     main_checkout = Path(_git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
     head = _git(main_checkout, "rev-parse", "HEAD")
-    head_time = int(_git(main_checkout, "log", "-1", "--format=%ct", "HEAD"))
     behind = int(_git(main_checkout, "rev-list", "--count", "HEAD..origin/main"))
     behind_time = int(_git(main_checkout, "log", "-1", "--format=%ct", "origin/main")) if behind else None
+    state_file, pending_file = tmp / "df-deploy.state", tmp / "df-deploy.pending"
     state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
-    text = notice(state, head, head_time, behind_time, int(time.time()))
+    pending_since = int(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else None
+    text = notice(Seen(state, head, pending_since, behind_time, timer_is_off()), int(time.time()))
     if text:
         print(f"Automatic deploy (scripts/prod/deploy_status.py): {text}")
     return 0
