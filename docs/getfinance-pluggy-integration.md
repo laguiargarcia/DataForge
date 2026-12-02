@@ -97,7 +97,7 @@ real-world account); **Churns** = a fresh Pluggy UUID is minted on re-create.
 | `id` | `11111111-…` | **Churns** | Pluggy account UUID |
 | `itemId` | `22222222-…` | **Churns** | Pluggy connection UUID |
 | `type` | `BANK` / `CREDIT` | Stable | top-level kind |
-| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`cleansed2curated_accounts.py::_kind`, `::kind`) |
+| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`functions.py::_kind`, `cleansed2curated_accounts.py::kind`) |
 | `number` | `00012345-6` (bank) / `1234` (card last-4) | **Stable** | account / card number |
 | `name` | `itau` | semi | connector-supplied label |
 | `marketingName` | `null` | semi | product name |
@@ -174,12 +174,13 @@ than trusting the per-account fields.
   bank (`config/institutions.yaml::banks`).
 - A BANK account's institution is its bank code from `transferNumber`; a code missing from
   `banks:` gives `unknown-<code>`, and no code gives `unknown`
-  (`cleansed2curated_accounts.py::_bank_code`, `::institution`). A CREDIT account takes the institution of
+  (`functions.py::_bank_code`, `cleansed2curated_accounts.py::institution`). A CREDIT account takes the institution of
   a BANK account of the same item.
 - `account_uuid` is `<institution slug>-<kind>-<last4>`: `kind` from `type`/`subtype`, last 4
   from `number`, or from the account segment of `transferNumber`
-  (`cleansed2curated_accounts.py::_last4`, `::_account_segment`, `::account_uuid`). A new
-  `account.id` after a churn gets the same `account_uuid` as the old one; today that is the trap below.
+  (`functions.py::_last4`, `::_account_segment`, `cleansed2curated_accounts.py::account_uuid`). A new
+  `account.id` after a churn gets the same `account_uuid` as the old one, and the two are read as one
+  account (below).
 - No account is filtered out: every account flows to `dim_account` (the comment over
   `cleansed2curated_accounts.py::dim`).
 - A holding's identity survives a reconnect too (df-bl6n): the new `pluggy_holding_id` continues
@@ -188,15 +189,15 @@ than trusting the per-account fields.
   `item_id` (see §5). Two holdings with the same institution, kind and maturity day cannot be told
   apart once both ids change: they are matched in id order.
 
-**Known trap: a delete-and-recreate stops `finance_daily` at `dim_accounts` (df-plnmm, open).**
-`cleansed.accounts` keeps the latest row per `id` over every raw partition
-(`raw2cleansed_accounts.py::df`, through `functions.py::latest_by_key`), so after a re-create it holds the old and the new
-`account.id` of the same account. Both get the same `account_uuid`, and the rule
-"account_uuid is not unique" is impossible (`functions.py::DIM_ACCOUNT_RULES`): `dim_accounts`
-fails and every task after it is skipped, every day, until someone fixes it by hand. Even past that,
-transactions may double: the old account is absent from the latest fetch, so its ids are never judged
-gone (`functions.py::gone_from_latest_fetch`), while the new item brings the same transactions under new ids. Until
-df-plnmm is fixed, do not reconnect by editing `ITEM_IDS` alone.
+**Known trap: a delete-and-recreate stops `finance_daily` at `curate` (df-plnmm.2, open).**
+The accounts side is done (df-plnmm.1): `functions.py::current_account_ids` reads the old and the new
+`account.id` as one account when both have the same bank code, kind and last 4 digits and the old one
+stopped arriving before the new one first arrived, so `cleansed.accounts` and `dim_account` have the
+new id only, and bills, balance snapshots, the balance check and the holdings' institution follow it
+(`cleansed.account_ids` keeps every id). `cleansed.transactions` still carries the old id: `curate`
+fails on "rows not carried one to one" and every task after it is skipped, every day, and the new item
+brings the same transactions under new ids. Until df-plnmm.2 is fixed, do not reconnect by editing
+`ITEM_IDS` alone.
 
 ---
 

@@ -510,3 +510,24 @@ def test_propriedade_explicacao_so_vale_no_intervalo_solto_e_com_a_diferenca_mar
         vale = antes in (NAO_FECHA, EM_ABERTO) and desvio is not None and abs(desvio) < 0.005
         assert depois["estado"] == (EXPLICADO if vale else antes)
         assert depois["explicacao"] == (MOTIVO if vale else None)
+
+
+def test_task_segue_a_conta_que_o_pluggy_recriou_sob_id_nova(tmp_path):
+    # df-plnmm: a conta chega sob "p-velha" em 01 e 02/06 e sob BANK de 03/06 em diante (mesmo banco e
+    # número). dim_account só tem a id atual; os saldos da id velha são da mesma conta, então todo
+    # intervalo tem account_uuid, inclusive o que atravessa a reconexão.
+    conta = {"itemId": "item", "subtype": "CHECKING_ACCOUNT", "number": "12345123-6",
+             "bankData": "{'transferNumber': '901/0001/12345123-6'}"}
+    for d, (id_, saldo) in enumerate([("p-velha", 100.0), ("p-velha", 70.0), (BANK, 60.0), (BANK, 60.0)], 1):
+        _seed_partition(tmp_path, "accounts", f"2026-06-{d:02d}",
+                        _accounts({**_snap(id_, f"2026-06-{d:02d}T19:00:00.000Z", saldo), **conta}))
+    _seed_partition(tmp_path, "transactions", "2026-06-03",
+                    _raw(("t1", "2026-06-02T03:00:00.000Z", "2026-06-03"),
+                         ("t2", "2026-06-03T03:00:00.000Z", "2026-06-03")))
+    _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(*TXNS))
+    _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
+        {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"]}))
+    _run(tmp_path, 4)
+    out = _delta_util.read(tmp_path, "curated", "conferencia_saldo").sort("ate")
+    assert out.select("account_uuid", "coletado_em", "diferenca").rows() == [
+        ("banco-conta-0001", JUN[2], 0.0), ("banco-conta-0001", JUN[3], 0.0), ("banco-conta-0001", JUN[4], 0.0)]

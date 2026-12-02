@@ -21,6 +21,9 @@ src_root = _connection_root(args.source)
 acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
 files = sorted(_glob.glob(acc_glob))
 accounts = pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
+# The snapshots of an account Pluggy re-created under a new id continue under the current id, the
+# one dim_account has (df-plnmm).
+accounts = to_current_account(accounts, "id", current_account_ids(accounts))
 
 # Pluggy omits creditData on bank-only fetches, so the raw writer may not emit the column at
 # all. Project it defensively as typed NULL (mirrors raw2cleansed_accounts.py).

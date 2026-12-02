@@ -57,6 +57,8 @@ def _seed_institution_via_accounts(tmp_path: Path, institutions: dict) -> None:
         acc = acc.with_columns(pl.lit(None, dtype=pl.Utf8).alias(c))
     acc = acc.with_columns(pl.lit(None, dtype=pl.Float64).alias("balance"))
     _delta_util.seed(tmp_path, "cleansed", "accounts", acc)
+    _delta_util.seed(tmp_path, "cleansed", "account_ids",
+                     acc.select("id", "itemId", pl.col("id").alias("current_id")))
 
     dim = pl.DataFrame(
         {
@@ -209,6 +211,24 @@ def test_reconnected_holding_outside_the_yaml_keeps_one_identity(tmp_path):
     assert [(r["holding_uuid"], r["pluggy_holding_id"]) for r in dim] == [
         ("banco-ficticio-cdb-2031-07-22", "inv-new")]
     assert {r["holding_uuid"] for r in _read_unmapped(tmp_path)} == {"banco-ficticio-cdb-2031-07-22"}
+
+
+def test_holding_of_a_reconnected_item_keeps_its_institution_and_identity(tmp_path):
+    # df-plnmm: Pluggy re-created the item. cleansed.accounts has the new account only, and cleansed
+    # keeps the old holding under the old itemId: account_ids still leads it to its institution, so
+    # the old and the new id are one holding of one bank.
+    cdb = {"type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB", "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_cleansed_investments(tmp_path, [
+        {**cdb, "id": "inv-old", "itemId": "item-old", "ingested_at": "2026-01-01T00:00:00Z"},
+        {**cdb, "id": "inv-new", "itemId": "item-new", "ingested_at": "2026-01-02T00:00:00Z"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-new": "Banco Fictício"})
+    _delta_util.seed(tmp_path, "cleansed", "account_ids", pl.DataFrame(
+        {"id": ["acc-old", "acc-0"], "itemId": ["item-old", "item-new"], "current_id": ["acc-0", "acc-0"]}))
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert [(r["holding_uuid"], r["pluggy_holding_id"], r["institution"]) for r in _read_dim(tmp_path)] == [
+        ("banco-ficticio-cdb-2031-07-22", "inv-new", "Banco Fictício")]
 
 
 def test_two_holdings_of_one_fetch_with_the_same_derived_identity_stay_two(tmp_path):
