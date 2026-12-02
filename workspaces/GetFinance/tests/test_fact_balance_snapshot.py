@@ -242,3 +242,18 @@ def test_no_duckdb_import():
     # Delta port: the script must not import duckdb (the package is uninstalled in this env).
     src = (SCRIPTS / "cleansed2curated" / "fact_balance_snapshot.py").read_text()
     assert "import duckdb" not in src, "fact_balance_snapshot must not import duckdb (Delta port)"
+
+
+def test_snapshots_of_a_reconnected_account_continue_under_one_account(tmp_path):
+    # df-plnmm: the account came back under a new Pluggy id. dim_account has the new id only; the
+    # old id's days are still that account's history.
+    conta = {"itemId": "item", "type": "BANK", "subtype": "CHECKING_ACCOUNT", "number": "12345123-6",
+             "bankData": "{'transferNumber': '901/0001/12345123-6'}", "currencyCode": "BRL"}
+    _seed_raw_accounts(tmp_path, "2026-05-28", [
+        {**conta, "id": "p-old", "balance": "100.00", "ingested_at": "2026-05-28T03:00:00Z"}])
+    _seed_raw_accounts(tmp_path, "2026-05-29", [
+        {**conta, "id": "p-new", "balance": "150.00", "ingested_at": "2026-05-29T03:00:00Z"}])
+    _seed_dim_account(tmp_path, {"p-new": "acme-checking"})
+    _run(tmp_path)
+    assert [(r["account_uuid"], str(r["snapshot_date"]), r["balance"]) for r in _read_fact(tmp_path)] == [
+        ("acme-checking", "2026-05-28", 100.0), ("acme-checking", "2026-05-29", 150.0)]

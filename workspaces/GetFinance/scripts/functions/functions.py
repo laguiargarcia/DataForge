@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 import re
@@ -248,6 +249,109 @@ def slugify(text):
     # 'Banco Fictício' -> 'banco-ficticio', 'C6 Bank' -> 'c6-bank'.
     folded = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii")
     return re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+
+
+def _parse_transfer_number(bank_data):
+    """transferNumber out of the raw bankData column, a Python-repr string (or null/None) —
+    parsed defensively, mirroring how U4 repr-parses creditData. Returns None for a credit
+    card / no-bankData account (transferNumber absent), a malformed blob, or a missing column."""
+    if bank_data is None:
+        return None
+    try:
+        bd = ast.literal_eval(str(bank_data))
+        return bd.get("transferNumber")
+    except (ValueError, SyntaxError, AttributeError):
+        return None
+
+
+def _last4(number):
+    """last4: last 4 digits of `number` after stripping non-digits ('00012345-6' -> '3456')."""
+    digits = re.sub(r"\D", "", str(number or ""))
+    return digits[-4:] if digits else ""
+
+
+def _account_segment(transfer_number):
+    """Account-number segment of transferNumber (its last '/'-part) — used as the last4 source
+    when a BANK account has no `number` ('001/0001/00012345-6' -> '00012345-6')."""
+    if not transfer_number:
+        return None
+    return str(transfer_number).split("/")[-1].strip()
+
+
+def _kind(account_type, subtype):
+    """checking / savings (from subtype) for BANK; credit for CREDIT."""
+    if account_type == "CREDIT":
+        return "credit"
+    sub = (subtype or "").upper()
+    if "SAVING" in sub:
+        return "savings"
+    return "checking"
+
+
+def _bank_code(transfer_number):
+    """bank (COMPE) code = first '/'-segment of transferNumber ('001/0001/00012345-6' -> '001').
+    COMPE codes are always exactly 3 digits; some connectors instead return only 'agency/account'
+    (no bank code — see getfinance-pluggy-integration.md §4), where the first segment is the agency.
+    Return None unless the first segment is a 3-digit code, so those fall to the plain `unknown`
+    placeholder rather than being mis-keyed as `unknown-{agency}`."""
+    if not transfer_number:
+        return None
+    first = str(transfer_number).split("/")[0].strip()
+    return first if re.fullmatch(r"\d{3}", first) else None
+
+
+def current_account_ids(raw_accounts):
+    # id -> current_id for every account id raw ever had (df-plnmm). After a Pluggy delete-and-recreate
+    # the same bank account comes back under a new id, and raw keeps the rows of the old one. Two ids
+    # are one account when they have the same natural key (the bank code of their item's BANK account,
+    # the kind and the last 4 digits: the parts of account_uuid, without the names config) and the old
+    # one stopped arriving before the new one first arrived, never sharing a fetch day with any other
+    # id of that key. Two ids with one key in the same fetch are two accounts, left as they are:
+    # dim_account's "account_uuid is not unique" then stops the run.
+    # `raw_accounts` is every raw accounts partition combined (id, itemId, type, subtype, number,
+    # bankData, ingested_at; a column no fetch carried may be missing).
+    for col in ("itemId", "bankData", "subtype", "number"):
+        if col not in raw_accounts.columns:
+            raw_accounts = raw_accounts.with_columns(pl.lit(None, dtype=pl.Utf8).alias(col))
+    days = raw_accounts.group_by("id").agg(pl.col("ingested_at").str.slice(0, 10).min().alias("first_day"),
+                                           pl.col("ingested_at").str.slice(0, 10).max().alias("last_day"))
+    latest = latest_by_key([raw_accounts], ["id"], "ingested_at").join(days, on="id").sort("id")
+    accounts = [dict(a, transfer_number=_parse_transfer_number(a["bankData"])) for a in latest.to_dicts()]
+    current = {a["id"]: a["id"] for a in accounts}
+    for same_key in _accounts_by_natural_key(accounts).values():
+        last_day = max(a["last_day"] for a in same_key)
+        newest = [a for a in same_key if a["last_day"] == last_day]
+        if len(newest) == 1:
+            for a in same_key:
+                alone = all(a["last_day"] < b["first_day"] or b["last_day"] < a["first_day"]
+                            for b in same_key if b is not a)
+                if alone and a["last_day"] < newest[0]["first_day"]:
+                    current[a["id"]] = newest[0]["id"]
+    return pl.DataFrame({"id": list(current), "current_id": list(current.values())},
+                        schema={"id": pl.Utf8, "current_id": pl.Utf8})
+
+
+def _accounts_by_natural_key(accounts):
+    # The accounts (dicts with itemId, type, subtype, number, transfer_number) grouped by natural key:
+    # (bank code, kind, last 4 digits). A CREDIT account takes the bank code of a BANK account of its
+    # item, as its institution does in dim_account. An account with no digits has no key.
+    item_bank = {}
+    for a in accounts:
+        if a["type"] == "BANK":
+            item_bank.setdefault(a["itemId"], _bank_code(a["transfer_number"]))
+    by_key = {}
+    for a in accounts:
+        bank = _bank_code(a["transfer_number"]) if a["type"] == "BANK" else item_bank.get(a["itemId"])
+        last4 = _last4(a["number"] or _account_segment(a["transfer_number"]))
+        if last4:
+            by_key.setdefault((bank, _kind(a["type"], a["subtype"]), last4), []).append(a)
+    return by_key
+
+
+def to_current_account(df, col, account_ids):
+    # `df` with the account id in `col` replaced by its current id (current_account_ids).
+    return (df.join(account_ids, left_on=col, right_on="id", how="left")
+            .with_columns(pl.coalesce("current_id", col).alias(col)).drop("current_id"))
 
 
 def holding_natural_key(institution, kind, due_date, name):

@@ -1,4 +1,6 @@
 import polars as pl
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from pathlib import Path
 
 from tests import _delta_util
@@ -181,3 +183,90 @@ def test_malformed_bankData_transfer_number_none(tmp_path):
     _run(tmp_path)
     r = _read_accounts(tmp_path)[0]
     assert r["transfer_number"] is None
+
+
+def _bank(account_id, item, day, number="12345123-6", bank="901"):
+    return {"id": account_id, "itemId": item, "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+            "name": "Conta", "balance": "10.0", "currencyCode": "BRL", "number": number,
+            "bankData": f"{{'transferNumber': '{bank}/0001/{number}'}}", "ingested_at": day}
+
+
+def _card(account_id, item, day, number="7781"):
+    return {"id": account_id, "itemId": item, "type": "CREDIT", "subtype": "CREDIT_CARD",
+            "name": "Cartao", "balance": "5.0", "currencyCode": "BRL", "number": number,
+            "ingested_at": day}
+
+
+def test_reconnected_account_is_one_account_under_its_new_id(tmp_path):
+    # df-plnmm: after a Pluggy delete-and-recreate the same accounts come back under new ids and a
+    # new item. cleansed keeps one row of each, the new id's; the card follows its item's bank.
+    raw = tmp_path / "raw"
+    _write_partition(raw, [_bank("acc-old", "item-old", "2026-01-01"),
+                           _card("card-old", "item-old", "2026-01-01")], "2026-01-01")
+    _write_partition(raw, [_bank("acc-new", "item-new", "2026-01-02"),
+                           _card("card-new", "item-new", "2026-01-02")], "2026-01-02")
+    _run(tmp_path)
+    assert [(r["id"], r["itemId"]) for r in _read_accounts(tmp_path)] == [
+        ("acc-new", "item-new"), ("card-new", "item-new")]
+
+
+def test_dim_account_has_one_row_for_a_reconnected_account(tmp_path):
+    # The two tasks in sequence: before df-plnmm the second one failed on "account_uuid is not unique".
+    raw = tmp_path / "raw"
+    _write_partition(raw, [_bank("acc-old", "item-old", "2026-01-01")], "2026-01-01")
+    _write_partition(raw, [_bank("acc-new", "item-new", "2026-01-02")], "2026-01-02")
+    _run(tmp_path)
+    cfg = tmp_path / "institutions.yaml"
+    cfg.write_text("banks: {'901': Banco Ficticio}\n", encoding="utf-8")
+    _delta_util.run_script("cleansed2curated", "cleansed2curated_accounts",
+                           ["--source", "cleansed", "--target", "curated", "--institutions-config", str(cfg)],
+                           tmp_path)
+    dim = _delta_util.read(tmp_path, "curated", "dim_account").to_dicts()
+    assert [(r["account_uuid"], r["pluggy_account_id"]) for r in dim] == [
+        ("banco-ficticio-checking-1236", "acc-new")]
+
+
+def test_two_ids_with_one_natural_key_in_the_same_fetch_stay_two_accounts(tmp_path):
+    # Not a reconnect: both arrive together, so they are two accounts (dim_account's rule
+    # "account_uuid is not unique" then stops the run, as before).
+    raw = tmp_path / "raw"
+    _write_partition(raw, [_bank("acc-a", "item-A", "2026-01-01"),
+                           _bank("acc-b", "item-B", "2026-01-01")], "2026-01-01")
+    _run(tmp_path)
+    assert [r["id"] for r in _read_accounts(tmp_path)] == ["acc-a", "acc-b"]
+
+
+def test_accounts_of_other_banks_or_numbers_are_not_joined(tmp_path):
+    raw = tmp_path / "raw"
+    _write_partition(raw, [_bank("acc-old", "item-old", "2026-01-01"),
+                           _bank("acc-outro-banco", "item-x", "2026-01-01", bank="902"),
+                           _bank("acc-outro-numero", "item-y", "2026-01-01", number="99999999-9")],
+                     "2026-01-01")
+    _write_partition(raw, [_bank("acc-new", "item-new", "2026-01-02")], "2026-01-02")
+    _run(tmp_path)
+    assert [r["id"] for r in _read_accounts(tmp_path)] == ["acc-new", "acc-outro-banco", "acc-outro-numero"]
+
+
+_FN = _delta_util.exec_functions({})
+# One fetch: which of six account ids arrive. Ids 0-2 share one natural key, ids 3-5 another.
+_FETCHES = st.lists(st.sets(st.integers(0, 5), min_size=1), min_size=1, max_size=6)
+
+
+@settings(max_examples=200, deadline=None)
+@given(fetches=_FETCHES)
+def test_current_account_ids_never_join_two_accounts_of_one_fetch(fetches):
+    # Whatever arrives over the days: two ids seen in the same fetch are never made one account, an
+    # id still arriving in the latest fetch is itself, and a current id is its own current id.
+    rows = [_bank(f"acc-{n}", f"item-{n}", f"2026-01-{day + 1:02d}", number="11111111-1" if n < 3 else "22222222-2")
+            for day, fetch in enumerate(fetches) for n in sorted(fetch)]
+    raw = pl.DataFrame({c: [r.get(c) for r in rows] for c in ACC_RAW_COLS}, schema={c: pl.Utf8 for c in ACC_RAW_COLS})
+    current = dict(_FN["current_account_ids"](raw).iter_rows())
+
+    assert set(current) == {r["id"] for r in rows}
+    for fetch in fetches:
+        ids = [current[f"acc-{n}"] for n in fetch]
+        assert len(set(ids)) == len(ids), "two accounts of one fetch became one"
+    for n in fetches[-1]:
+        assert current[f"acc-{n}"] == f"acc-{n}"
+    for target in current.values():
+        assert current[target] == target

@@ -1,5 +1,4 @@
 import argparse
-import ast
 import glob as _glob
 import polars as pl
 from pathlib import Path
@@ -29,19 +28,6 @@ OUTPUT_SCHEMA = {
 }
 
 
-def _parse_transfer_number(bank_data):
-    """transferNumber out of the raw bankData column, a Python-repr string (or null/None) —
-    parsed defensively, mirroring how U4 repr-parses creditData. Returns None for a credit
-    card / no-bankData account (transferNumber absent), a malformed blob, or a missing column."""
-    if bank_data is None:
-        return None
-    try:
-        bd = ast.literal_eval(str(bank_data))
-        return bd.get("transferNumber")
-    except (ValueError, SyntaxError, AttributeError):
-        return None
-
-
 files = sorted(_glob.glob(acc_glob))
 
 if not files:
@@ -58,6 +44,9 @@ if not files:
 # drop and rebuild every run (unlike snapshot facts, which have no replay source).
 raw = read_raw(files)
 validate(raw, "raw.accounts", RAW_ACCOUNTS_RULES)
+# An account Pluggy re-created under a new id (a reconnect) is one account: its old rows count as
+# rows of the current id, so the latest of them all is the account (df-plnmm).
+raw = to_current_account(raw, "id", current_account_ids(raw))
 df = latest_by_key([raw], ["id"], "ingested_at")
 
 # Pluggy omits a key when no account in the fetch carries it, and the raw writer only emits

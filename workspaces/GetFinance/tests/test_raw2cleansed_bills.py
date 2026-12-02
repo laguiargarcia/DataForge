@@ -131,3 +131,29 @@ def test_zero_total_bill_carried(tmp_path):
     assert r["totalAmount"] == 0.0
     assert r["allowsInstallments"] is False
     assert r["payments"] == "[]"
+
+
+def _write_accounts(raw_root: Path, account_id: str, day: str) -> None:
+    part_dir = raw_root / "accounts" / f"ingestion_date={day}"
+    part_dir.mkdir(parents=True, exist_ok=True)
+    row = {"id": account_id, "itemId": f"item-{account_id}", "type": "CREDIT", "subtype": "CREDIT_CARD",
+           "number": "7781", "ingested_at": day}
+    pl.DataFrame({k: [v] for k, v in row.items()}, schema={k: pl.Utf8 for k in row}).write_parquet(
+        str(part_dir / "data.parquet"))
+
+
+def test_bills_of_a_reconnected_account_come_out_under_its_new_id(tmp_path):
+    # df-plnmm: the card came back under a new account id. Its old bill is a bill of the same card.
+    raw = tmp_path / "raw"
+    _write_accounts(raw, "card-old", "2026-06-04")
+    _write_accounts(raw, "card-new", "2026-06-05")
+    bill = {"accountName": "Cartao", "totalAmount": "318.45", "totalAmountCurrencyCode": "BRL",
+            "minimumPaymentAmount": "31.85", "financeCharges": "[]", "payments": FULL_PAYMENT,
+            "allowsInstallments": "True", "updatedAt": "2026-05-19T00:00:00.000Z"}
+    _write_partition(raw, [{**bill, "id": "bill-old", "accountId": "card-old",
+                            "dueDate": "2026-05-17T00:00:00.000Z", "ingested_at": "2026-06-04"}], "2026-06-04")
+    _write_partition(raw, [{**bill, "id": "bill-new", "accountId": "card-new",
+                            "dueDate": "2026-06-17T00:00:00.000Z", "ingested_at": "2026-06-05"}], "2026-06-05")
+    _run(tmp_path)
+    assert [(r["id"], r["accountId"]) for r in _read_bills(tmp_path)] == [
+        ("bill-new", "card-new"), ("bill-old", "card-new")]

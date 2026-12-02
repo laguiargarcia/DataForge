@@ -97,7 +97,7 @@ real-world account); **Churns** = a fresh Pluggy UUID is minted on re-create.
 | `id` | `11111111-…` | **Churns** | Pluggy account UUID |
 | `itemId` | `22222222-…` | **Churns** | Pluggy connection UUID |
 | `type` | `BANK` / `CREDIT` | Stable | top-level kind |
-| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`cleansed2curated_accounts.py::_kind`, `::kind`) |
+| `subtype` | `CHECKING_ACCOUNT` / `CREDIT_CARD` | Stable | carried to cleansed (`raw2cleansed_accounts.py::OUTPUT_SCHEMA`, `::latest`); sets the `kind` of `account_uuid` (`functions.py::_kind`, `cleansed2curated_accounts.py::kind`) |
 | `number` | `00012345-6` (bank) / `1234` (card last-4) | **Stable** | account / card number |
 | `name` | `itau` | semi | connector-supplied label |
 | `marketingName` | `null` | semi | product name |
@@ -174,11 +174,11 @@ than trusting the per-account fields.
   bank (`config/institutions.yaml::banks`).
 - A BANK account's institution is its bank code from `transferNumber`; a code missing from
   `banks:` gives `unknown-<code>`, and no code gives `unknown`
-  (`cleansed2curated_accounts.py::_bank_code`, `::institution`). A CREDIT account takes the institution of
+  (`functions.py::_bank_code`, `cleansed2curated_accounts.py::institution`). A CREDIT account takes the institution of
   a BANK account of the same item.
 - `account_uuid` is `<institution slug>-<kind>-<last4>`: `kind` from `type`/`subtype`, last 4
   from `number`, or from the account segment of `transferNumber`
-  (`cleansed2curated_accounts.py::_last4`, `::_account_segment`, `::account_uuid`). A new
+  (`functions.py::_last4`, `::_account_segment`, `cleansed2curated_accounts.py::account_uuid`). A new
   `account.id` after a churn gets the same `account_uuid` as the old one; today that is the trap below.
 - No account is filtered out: every account flows to `dim_account` (the comment over
   `cleansed2curated_accounts.py::dim`).
