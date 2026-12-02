@@ -235,13 +235,21 @@ def _deploy_with_output_closed(prod, env: dict, *, terminal: bool) -> int:
     return p.wait(timeout=60)
 
 
+def _log_has(prod, text: str) -> bool:
+    """The tee that writes df-deploy.log ends a moment after the deploy does: wait for the text."""
+    log = prod["tmp"] / "ctmp" / "df-deploy.log"
+    limit = time.monotonic() + 10
+    while text not in log.read_text(encoding="utf-8") and time.monotonic() < limit:
+        time.sleep(0.05)
+    return text in log.read_text(encoding="utf-8")
+
+
 @pytest.mark.parametrize("terminal", [False, True], ids=["pipe", "terminal"])
 def test_a_deploy_killed_after_its_output_died_still_starts_the_server(prod, terminal):
     env = {**prod["env"], "STUB_WAIT_install": str(prod["tmp"] / "sync"), "STUB_SIGNAL_install": "HUP"}
     assert _deploy_with_output_closed(prod, env, terminal=terminal) == 129
     assert _kinds(prod) == ["check", "stop", "install", "start"]
-    log = (prod["tmp"] / "ctmp" / "df-deploy.log").read_text(encoding="utf-8")
-    assert "killed by SIGHUP with the ninho server stopped; started it again" in log
+    assert _log_has(prod, "killed by SIGHUP with the ninho server stopped; started it again")
 
 
 @pytest.mark.parametrize("terminal", [False, True], ids=["pipe", "terminal"])
@@ -252,14 +260,13 @@ def test_a_deploy_whose_output_died_goes_on_to_its_end(prod, terminal):
     assert _mirrored(prod).is_file()   # the mirror printed into the dead output and went on
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
     assert _state(prod) == f"finished {sha} 0\n"
-    assert f"deploy: {sha[:12]} OK" in (prod["tmp"] / "ctmp" / "df-deploy.log").read_text(encoding="utf-8")
+    assert _log_has(prod, f"deploy: {sha[:12]} OK")
 
 
 def test_the_deploy_output_is_kept_in_the_log(prod):
     r = _deploy(prod["repo"], prod["env"])
-    log = (prod["tmp"] / "ctmp" / "df-deploy.log").read_text(encoding="utf-8")
-    assert r.stdout.strip().splitlines()[-1] in log
-    assert "1 written" in log
+    assert _log_has(prod, r.stdout.strip().splitlines()[-1])
+    assert _log_has(prod, "1 written")
 
 
 def test_a_deploy_killed_before_the_stop_starts_nothing(prod):
