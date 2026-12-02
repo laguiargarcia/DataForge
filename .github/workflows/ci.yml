@@ -126,6 +126,8 @@ jobs:
   # the suite; a rerun keeps the seed. Each shard stores its own tests' durations, and the job
   # `durations` merges them into the cache the next run splits by. The required checks are
   # those two jobs, which pass only when every part passed.
+  # Each shard's log lists its 30 slowest setups and tests of 2 s or more (--durations): what a
+  # shard spends that does not shrink with more shards is read there (df-n8ac.75).
   tests-shard:
     name: tests-shard (${{ matrix.shard }}/2)
     needs: [classify]
@@ -152,7 +154,7 @@ jobs:
         run: |
           mkdir -p report
           uv run --frozen --no-sync python -m pytest tests -m 'not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
-            -n auto --randomly-seed=${{ github.run_id }} \
+            -n auto --randomly-seed=${{ github.run_id }} --durations=30 --durations-min=2 \
             --splits 2 --group "$SHARD" --store-durations --clean-durations \
             --cov=dataforge --cov=ninho --cov-branch --cov-report= 2>&1 | tee "report/tests-engine-$SHARD.txt"
       - name: Name the coverage data after the shard
@@ -475,7 +477,7 @@ jobs:
         run: |
           mkdir -p report
           uv run --frozen --no-sync python -m pytest tests -m 'not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
-            -n auto --randomly-seed=${{ github.run_id }} \
+            -n auto --randomly-seed=${{ github.run_id }} --durations=30 --durations-min=2 \
             --splits 4 --group "$SHARD" --store-durations --clean-durations 2>&1 | tee "report/tests-windows-$SHARD.txt"
       - uses: actions/upload-artifact@v7
         if: always()
