@@ -6,7 +6,8 @@
 #
 #   scripts/prod/deploy.sh
 #
-# Steps: refuse inside the closed windows (below); the wheel of HEAD (git archive + uv build),
+# Steps: refuse inside the closed windows (below); the ninho screens of HEAD built (git archive, then
+# npm ci and npm run build in ninho/telas), then its wheel (uv build),
 # uv.lock's runtime versions as pip constraints (uv export); `update-prod.ps1 -Check` of that same
 # commit refuses while a job runs; scripts/prod/ninho-task.ps1 -Stop stops the ninho server through
 # its task (df-8x0m.23.67); update-prod.ps1 moves the venv to the release's Python when it changed,
@@ -34,6 +35,9 @@
 # finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
 # time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
 # Exit 6 means the smoke test failed and prod went back to the previous release.
+# Exit 9 means the ninho screens did not build (npm ci or npm run build in ninho/telas of the exported
+# tree, before the wheel): nothing changed, and it is not tried again by itself, since the same commit
+# fails the same way (a type error, a missing node or npm in the bash -l PATH, a registry down).
 # Exit 7 means the ninho server did not stop in time: nothing was installed and it was started
 # again, but the stop was tried, so this is not a "run it again" refusal (df-8x0m.23.58: the retry task
 # would take the server down on every run).
@@ -62,6 +66,7 @@ fi
 source "$config"
 : "${PROD_HOME:?set PROD_HOME in $config}" "${PROD_TMP:?set PROD_TMP in $config}"
 uv=${UV:-uv}
+npm=${NPM:-npm}
 top=$(git rev-parse --show-toplevel)
 sha=$(git -C "$top" rev-parse HEAD)
 work="$PROD_TMP/df-deploy-${sha:0:12}"
@@ -107,6 +112,13 @@ fi
 rm -rf "$work"
 mkdir -p "$work/src"
 git -C "$top" archive "$sha" | tar -x -C "$work/src"
+# The ninho screens of the commit are built here, so the wheel carries them and not the versioned
+# dist (df-n8ac.56.1). Nothing has changed in prod yet: a failure ends the deploy, exit 9.
+if ! (cd "$work/src/ninho/telas" && "$npm" ci && "$npm" run build); then
+    finished 9
+    echo "deploy: ${sha:0:12} FAILED building the ninho screens (npm ci / npm run build in ninho/telas); nothing changed, fix the build and run scripts/prod/deploy.sh again" >&2
+    exit 9
+fi
 "$uv" build --quiet --wheel --out-dir "$work" "$work/src"
 "$uv" export --quiet --frozen --project "$work/src" --no-default-groups --no-emit-project --no-hashes \
     --output-file "$work/constraints.txt"

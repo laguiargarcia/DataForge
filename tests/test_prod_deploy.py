@@ -69,6 +69,12 @@ var=STUB_RC_$kind
 rcs=(${!var:-})
 exit "${rcs[$((n-1))]:-0}"
 """,
+    # npm ci / npm run build, in the screens' folder: logs where it ran; STUB_NPM_FAIL=<word> makes
+    # the call whose arguments contain that word exit 1 with a message.
+    "npm": """#!/usr/bin/env bash
+echo "npm $* @ $PWD" >> "$STUB_LOG"
+if [[ -n ${STUB_NPM_FAIL:-} && " $* " == *" $STUB_NPM_FAIL "* ]]; then echo "npm: $STUB_NPM_FAIL broke" >&2; exit 1; fi
+""",
     # npx --yes likec4@V validate|build ... -o DIR SRC; every call exits STUB_NPX_RC (0 by default).
     "npx": """#!/usr/bin/env bash
 echo "npx $*" >> "$STUB_LOG"
@@ -88,6 +94,7 @@ def prod(tmp_path):
     write(repo / ".python-version", "3.14\n")
     write(repo / "scripts" / "prod" / "mirror_workspace.py", MIRROR.read_text(encoding="utf-8"))
     write(repo / "scripts" / "arquitetura" / "modelo.py", MODELO.read_text(encoding="utf-8"))
+    write(repo / "ninho" / "telas" / "package.json", "{}\n")
     write(repo / "workspaces" / "GetFinance" / "scripts" / "a.py", "a = 1\n")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "release")
@@ -103,7 +110,7 @@ def prod(tmp_path):
     config.write_text(f"PROD_HOME={home}\nPROD_TMP={tmp_path / 'ctmp'}\n", encoding="utf-8")
     # UV: `uv run` exports the real uv's path, which deploy.sh prefers to PATH (df-n8ac.28).
     # DEPLOY_NOW: a Wednesday noon, outside the closed windows, whatever the real clock says.
-    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "UV": str(bin_dir / "uv"),
+    env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "UV": str(bin_dir / "uv"), "NPM": str(bin_dir / "npm"),
            "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log"),
            "DEPLOY_NOW": OPEN, "STUB_SEE": str(home / "workspaces" / "GetFinance" / "scripts" / "a.py")}
     return {"repo": repo, "env": env, "log": tmp_path / "calls.log", "home": home, "tmp": tmp_path}
@@ -664,3 +671,38 @@ def test_a_deploy_that_did_not_go_through_removes_no_work_folder(prod, rcs):
     old = _work_folder(prod, "5" * 12)
     assert _deploy(prod["repo"], _with(prod, **rcs)).returncode != 0
     assert old.is_dir()
+
+
+def _calls(prod, tool: str) -> list[str]:
+    log = prod["log"]
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    return [line for line in lines if line.startswith(f"{tool} ")]
+
+
+def test_the_ninho_screens_are_built_in_the_exported_tree_before_the_wheel(prod):
+    r = _deploy(prod["repo"], prod["env"])
+    assert r.returncode == 0, r.stderr
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    telas = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}" / "src" / "ninho" / "telas"
+    assert _calls(prod, "npm") == [f"npm ci @ {telas}", f"npm run build @ {telas}"]
+    order = [line.split()[0] for line in prod["log"].read_text(encoding="utf-8").splitlines()]
+    assert order.index("npm") < order.index("uv")
+
+
+@pytest.mark.parametrize("step", ["ci", "build"])
+def test_a_failed_screens_build_ends_the_deploy_before_prod_is_touched(prod, step):
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_NPM_FAIL": step})
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert r.returncode == 9
+    assert _kinds(prod) == []   # no check, no stop, no install
+    assert _calls(prod, "uv") == []
+    assert "FAILED building the ninho screens" in r.stderr
+    state = (prod["tmp"] / "ctmp" / "df-deploy.state").read_text(encoding="utf-8")
+    assert state.strip() == f"finished {sha} 9"
+
+
+def test_npm_comes_from_the_NPM_variable(prod):
+    env = {**prod["env"], "NPM": str(prod["tmp"] / "no-such-npm")}
+    r = _deploy(prod["repo"], env)
+    assert r.returncode == 9
+    assert _kinds(prod) == []

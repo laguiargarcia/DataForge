@@ -76,7 +76,11 @@ Prod is `.venv-prod` in the Windows folder, a non-editable install that the Task
 plus the workspaces under `<win>/workspaces/`. `scripts/prod/deploy.sh` updates both, and the
 post-merge hook runs it after a fast-forward of main in the main checkout (paths from
 `~/.config/dataforge/prod.env`; read its header); the deploy workflow and a Windows task make that
-fast-forward to a commit whose CI is green ("The automatic deploy" below). It builds the wheel of HEAD, stops the ninho
+fast-forward to a commit whose CI is green ("The automatic deploy" below). It builds the ninho screens of HEAD
+(`npm ci` and `npm run build` in `ninho/telas` of the exported tree; `node` and `npm` must be on the PATH of
+`bash -l` in WSL, `NPM` overrides the command), then the wheel, which carries that build (df-n8ac.56.1). A build that fails
+exits 9 before anything changes in prod and is not tried again by itself (the same commit fails the
+same way): read `$PROD_TMP/df-deploy.log`, fix, merge or run `scripts/prod/deploy.sh` by hand. It stops the ninho
 server, runs `scripts/prod/update-prod.ps1` (keeps every release for `-Rollback`), then
 `scripts/prod/mirror_workspace.py` copies `workspaces/GetFinance` of the same commit over prod's
 (df-bsb2.2.6.2), and last starts the server again and runs its smoke test ("The deploy stops and
@@ -224,7 +228,8 @@ Each run:
 It forces nothing: a main checkout off main, or one that cannot fast-forward, fails the run and
 deploys nothing. A `git fetch` that fails (no network yet, after WSL or Windows wakes up) only skips
 the pull of that run. A refusal has no limit of tries (a check that broke, exit 8, is tried again too): a job row stuck in
-`running`, or the DataForge app left open, holds every deploy back until it is gone. A deploy that
+`running`, or the DataForge app left open, holds every deploy back until it is gone. A failed
+screens build (exit 9) is not tried again. A deploy that
 dies before the server is stopped (a failed `uv build`) leaves `running` and is tried again on
 every run too.
 
