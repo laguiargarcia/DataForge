@@ -158,7 +158,7 @@ def test_a_refused_deploy_is_tried_again_on_the_next_run(prod, code):
     assert _deploys(prod) == [new, new]
 
 
-@pytest.mark.parametrize("code", ["1", "4", "6", "7", "127"])
+@pytest.mark.parametrize("code", ["1", "4", "6", "7", "9", "127"])
 def test_a_failed_deploy_is_not_tried_again_and_every_run_says_so(prod, code):
     head = _head(prod["repo"])
     _set_state(prod, f"finished {head} {code}\n")

@@ -25,8 +25,9 @@
 #      commit (the hook did not run): runs scripts/prod/deploy.sh, so a refused deploy is tried
 #      again on every run until it goes. HEAD's CI was green when it was merged here.
 #    - `finished <HEAD> <anything else>`: that deploy failed (prod went back to the release
-#      before) or could not stop the ninho server (exit 7). It is NOT tried again (each try would
-#      take the ninho server down for a minute): exit 1 on every run, until a new green commit
+#      before), could not stop the ninho server (exit 7) or did not build the ninho screens (exit 9).
+#      It is NOT tried again (each try would take the ninho server down for a minute, or, for 9,
+#      fail the same way again): exit 1 on every run, until a new green commit
 #      reaches main or someone runs scripts/prod/deploy.sh by hand.
 #
 # It never forces anything: a main checkout that is not on main, or that cannot fast-forward (local
