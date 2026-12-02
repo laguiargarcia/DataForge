@@ -1,8 +1,6 @@
 """The screen (df-8x0m.23.13.5): the server hands out the built page of ninho/telas and its files to
 anyone, logged in or not: they hold no data and the login form is part of them (df-8x0m.23.31).
 Nothing outside the built folder is handed out, and the data stays behind the session."""
-import re
-
 import pytest
 
 from ninho.servidor import app as servidor
@@ -72,18 +70,3 @@ def test_os_dados_seguem_atras_da_sessao(telas):
 def test_as_rotas_seguem_respondendo_antes_da_tela(telas, monkeypatch, tmp_path):
     monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path / "nao-e-workspace"))
     assert telas.get("/api/financas/edicoes", auth=AUTH).status_code == 503
-
-
-def test_a_tela_commitada_tem_a_pagina_e_os_arquivos_que_ela_pede():
-    pagina = (servidor.TELAS / "index.html").read_text(encoding="utf-8")
-    pedidos = re.findall(r'(?:src|href)="\./(assets/[^"]+)"', pagina)
-    assert pedidos
-    assert all((servidor.TELAS / pedido).is_file() for pedido in pedidos)
-
-
-def test_os_icones_que_a_pagina_commitada_pede_abrem_sem_login():
-    pagina = (servidor.TELAS / "index.html").read_text(encoding="utf-8")
-    icones = re.findall(r'<link rel="(?:icon|apple-touch-icon)"[^>]*href="\./([^"]+)"', pagina)
-    assert sorted(icones) == ["icone-180.png", "icone-64.png"]
-    cliente = Cliente(servidor.app)
-    assert all(cliente.get(f"/{icone}").status_code == 200 for icone in icones)

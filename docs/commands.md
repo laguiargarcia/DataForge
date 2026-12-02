@@ -762,7 +762,7 @@ own, and every `/api/desejos` answer `ana`'s page gets has `presente` null on he
 cd ninho/telas
 npm ci
 npm test           # unit tests (vitest)
-npm run build      # type-check + build dist/ (served by the ninho server; commit it)
+npm run build      # type-check + build dist/ (served by the ninho server; not versioned)
 npm run test:e2e   # builds, then Playwright at iPhone size against a ninho server on a scratch copy
                    # of the workspace after finance_demo (scripts/dev/esqueleto.py), on a free port it
                    # picks itself, so two sessions can run it at once (`NINHO_E2E_PORTA=<port>` fixes one)
@@ -774,8 +774,13 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   worktree's `.venv/bin/python` (`NINHO_PYTHON` to change it) and Chromium
   with the iPhone 15 size, touch and user agent. `NAVEGADOR=webkit` runs it on WebKit, Safari's
   engine, which needs system libraries (`sudo npx playwright install-deps`) this machine lacks.
-- CI job `telas-ninho` runs `npm test` and fails when the committed `dist/` differs from the build;
-  the browser test stays local.
+- `dist/` is not in git: a fresh worktree has none, and the ninho server answers 404 at `/` until you run
+  `npm ci && npm run build` here (`new-worktree.sh` does not build it). The deploy and `telas-ninho` build it with the
+  node of `ninho/telas/.node-version` (22, as installed in WSL; Renovate does not move it).
+- CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py` (the page's
+  files exist, its icons are the two expected) and uploads the build as artifact `telas-dist`; `windows-smoke`
+  downloads it before `uv build` and checks the wheel's copy with `--installed`. The screens do not build on
+  Windows (`src/financas` has file names that differ only in case); prod builds in WSL too. The browser test stays local.
 
 ## Architecture drawings (C4, LikeC4; df-8x0m.23.33)
 

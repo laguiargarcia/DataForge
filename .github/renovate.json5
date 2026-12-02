@@ -45,5 +45,8 @@
     // The quality gate's tools: the baseline counts their findings, so moving one is a deliberate
     // change made by hand (docs/quality-gate.md).
     { matchPackageNames: ["ruff", "vulture", "import-linter", "deptry"], enabled: false },
+    // ninho/telas/.node-version follows the node installed in WSL, which builds the screens at the
+    // deploy (df-n8ac.56): it is moved by hand, together with that install.
+    { matchFileNames: ["ninho/telas/.node-version"], enabled: false },
   ],
 }

@@ -1,6 +1,6 @@
 ---
 topic: "Telas do ninho / App no celular"
-read_when: "When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Finanças), its build in ninho/telas/dist, or the ninho visual identity"
+read_when: "When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
 code:
   - ninho/identidade
   - ninho/telas
@@ -12,7 +12,7 @@ status: pronto
 ## What it does, and what not
 
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
-  server hands out its committed build `ninho/telas/dist` at `/` (`ninho/servidor/app.py::tela`;
+  server hands out its build `ninho/telas/dist` at `/` (`ninho/servidor/app.py::tela`;
   `vite.config.ts:8` builds with `base: './'`).
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
@@ -27,9 +27,15 @@ status: pronto
 
 ## Rules and invariants
 
-- The committed `dist/` must be the build of `src/`: CI job `telas-ninho` fails otherwise
-  (`.github/workflows/ci.yml::jobs.telas-ninho`). Run `npm run build` and commit `dist/` with any `src/` change.
-- Tailwind scans only `src/`, never the committed `dist/` (`src/index.css:7-8`).
+- `dist/` is not versioned (df-n8ac.56.2): the deploy and the CI job `telas-ninho`
+  build it on the spot, with the node of `.node-version` (22, the one installed in WSL; moved by hand);
+  `windows-smoke` takes `telas-ninho`'s build (artifact `telas-dist`), because the screens do not build on
+  Windows (`src/financas` has file names that differ only in case, which a case-insensitive disk merges),
+  which is fine: prod never builds there either, `deploy.sh` builds in WSL.
+  A dev worktree has no `dist/` until someone runs `npm ci && npm run build` in `ninho/telas`; without
+  it the server answers 404 at `/`. `telas-ninho` checks the build with `scripts/ci_telas_build.py` (`--installed` for a wheel's):
+  the page asks only for files the build holds and its icons are `icone-64.png` and `icone-180.png`.
+- Tailwind scans only `src/`, never the built `dist/` (`src/index.css:7-8`).
 - Brand blue is never text; text uses the derived dark tones (`ninho/identidade/README.md`, "Text
   needs a darker colour").
 

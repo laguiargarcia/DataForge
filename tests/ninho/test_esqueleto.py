@@ -20,6 +20,7 @@ import polars as pl
 import pytest
 
 from ninho.financas import leitura
+from ninho.servidor import app as servidor
 from ninho.servidor import sessoes
 from tests.ninho.conftest import ANA, BETO
 
@@ -115,8 +116,14 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         eu = http.get("/api/eu").json()
         assert (eu["nome"], eu["modulos"]) == (ANA[0], ["financas", "lista", "desejos"])
         pagina = http.get("/")
-        assert pagina.status_code == 200   # the screen comes from the same server
-        assert "<html" in pagina.text.lower()
+        # dist/ is not versioned (df-n8ac.56.2): a worktree that built the screens gets the page, one
+        # that did not (the CI shards) gets the server's 404. The page itself is checked by
+        # tests/ninho/test_telas.py on a fake build and by the telas-ninho job on the real one.
+        if (servidor.TELAS / "index.html").is_file():
+            assert pagina.status_code == 200
+            assert "<html" in pagina.text.lower()
+        else:
+            assert pagina.status_code == 404
 
         # Read: the transactions of a month of the synthetic run, through the domain route.
         anomes = pl.read_delta(str(workspace / "data" / "curated" / leitura.TABELA))["anomes_key"].max()

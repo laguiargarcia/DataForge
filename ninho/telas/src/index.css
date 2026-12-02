@@ -4,7 +4,7 @@
 @import '@fontsource/quicksand/latin-600.css';
 @import '@fontsource/quicksand/latin-700.css';
 @import 'tailwindcss/theme.css' layer(theme);
-/* Só src/ gera classes: o dist/ commitado não é ignorado pelo git e entraria na varredura. */
+/* Só src/ gera classes: o dist/ construído, que fica no disco ao lado de src/, entraria na varredura. */
 @import 'tailwindcss/utilities.css' layer(utilities) source('.');
 
 /* A identidade visual do ninho (ninho/identidade/README.md): creme de fundo, o azul da marca nos
