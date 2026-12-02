@@ -26,7 +26,11 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
 - Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
-- Edits categories, rules or explanations: not yet; the PC app [Finanças](casa.financas.md) does
+- Creates, changes and deletes the logged person's categories and classification rules
+  (`edicoes.py::salvar_categoria`, `::excluir_categoria`, `::salvar_regra`, `::excluir_regra`; routes
+  `POST`, `PUT` and `DELETE` on `/api/financas/categorias` and `/api/financas/regras`), with the
+  workspace's own refusals; saving a rule answers its effect on the published `fact_transaction` (null
+  without it; `edicoes.py::efeito_da_regra`). Explanations: not yet; the PC app [Finanças](casa.financas.md) does
   that (df-8x0m.23.19).
 
 ## Rules and invariants

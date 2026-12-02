@@ -122,3 +122,13 @@ def versao_aplicada(workspace: Path) -> int | None:
     except TabelaAusente:
         return None
     return linhas["versao"][0] if linhas.height else None
+
+
+def fatos(workspace: Path) -> pl.DataFrame | None:
+    """The published ``fact_transaction`` (every column, as the classification reads it); None when
+    the pipeline has not published it yet. Not filtered by person: the table is the house's
+    (df-8x0m.23.6.8.8)."""
+    try:
+        return _ler(workspace / "data" / "curated" / "fact_transaction", lambda t: t)
+    except TabelaAusente:
+        return None

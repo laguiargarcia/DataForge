@@ -117,7 +117,15 @@ is carried over, and the package's name.
   with `edicao.abrir_leitura`, which cannot write (and reads an empty in-memory database when the
   file does not exist yet, creating nothing).
 - Routes of the server: `GET /api/financas/edicoes` (corrections, categories, version, version
-  applied, `pendente`), `PUT` and `DELETE /api/financas/correcoes/<id>`. Only corrections so far.
+  applied, `pendente`, the person's `regras` and the allowed `tipos`, all read in one snapshot), `PUT` and `DELETE /api/financas/correcoes/<id>`, `POST /api/financas/categorias`
+  and `/api/financas/regras` (201), `PUT` and `DELETE` on `/api/financas/categorias/<subcategoria>` and
+  `/api/financas/regras/<padrao>`. Every write is of the person logged in (never a value of the
+  request), with the refusals of the workspace's rules (422, 409, 404 for what is not hers) and adds
+  1 to her version only. `POST` and `PUT` on `/regras` answer `{"regra", "efeito"}`, the effect
+  (`casa`, `vence`, `barradas`) computed by the pipeline's `efeito_da_regra` over the published
+  `fact_transaction` (the whole table, not filtered by person yet, df-8x0m.23.6.8.8) and the
+  person's dictionary, rules and corrections; `efeito` is null while that table is not published.
+  Explanations: not yet.
 - The rules have one copy, the workspace's `scripts/report/edicao.py`, which ninho loads from the
   workspace folder (`ninho/financas/regras.py`). It becomes an importable package when the workspace
   moves into `ninho/financas` (df-8x0m.23.14).
