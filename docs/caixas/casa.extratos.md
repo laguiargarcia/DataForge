@@ -20,7 +20,12 @@ cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4fh.5). The 
 connection beside the backup job's `ninho` param.
 
 **In the target** (`casaAlvo.extratosAlvo`): the same folder; what changes is who writes it, the house
-server (df-8x0m.23.19.8) instead of today's Finanças backend.
+server instead of today's Finanças backend. The server already does (df-8x0m.23.19.8): `POST` and `GET
+/api/financas/extratos`, in `ninho/financas/extratos.py`, writing to `extratos` beside `NINHO_BANCO`
+([Finanças](casa.ninho.financasNinho.md)). Who sent a file is kept in the app database, not in the folder. The upload
+repeats the Finanças app's refusals with the pipeline's own reader before the file is named (unknown layout,
+not exactly one BANK account, same period of the account already sent), because a PDF the task cannot read fails
+every later run of `extrato` and `finance_daily`.
 
 ## What it does, and what not
 

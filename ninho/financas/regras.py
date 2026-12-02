@@ -14,6 +14,7 @@ from types import ModuleType
 _carregados: dict[Path, ModuleType] = {}
 _classificacoes: dict[Path, ModuleType] = {}
 _conferencias: dict[Path, ModuleType] = {}
+_extratos: dict[Path, ModuleType] = {}
 _carregando = threading.Lock()   # the server answers on several threads; the load swaps sys.modules
 
 
@@ -54,3 +55,18 @@ def conferencia(workspace: Path) -> ModuleType:
             finally:
                 sys.path.remove(str(pasta))
         return _conferencias[pasta]
+
+
+def extrato(workspace: Path) -> ModuleType:
+    """The workspace's ``extrato`` module, the very reader of the pipeline's ``extrato`` task (it imports
+    only the standard library and polars, so it needs nothing loaded before it)."""
+    pasta = (workspace / "scripts" / "report").resolve()
+    with _carregando:
+        if pasta not in _extratos:
+            sys.path.insert(0, str(pasta))
+            try:
+                sys.modules.pop("extrato", None)
+                _extratos[pasta] = importlib.import_module("extrato")
+            finally:
+                sys.path.remove(str(pasta))
+        return _extratos[pasta]

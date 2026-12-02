@@ -11,7 +11,7 @@ from fastapi.routing import APIRoute
 
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, edicoes, leitura
+from ninho.financas import aplicar, edicoes, extratos, leitura
 from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco as banco_do_app
@@ -37,7 +37,11 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("PUT", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", {"motivo": "tarifa"}, 200),
             ("DELETE", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", None, 204),
             ("POST", "/api/financas/aplicar", None, 202),
-            ("GET", f"/api/financas/aplicar/{RUN}", None, 200)]
+            ("GET", f"/api/financas/aplicar/{RUN}", None, 200),
+            ("GET", "/api/financas/extratos", None, 200),
+            ("POST", "/api/financas/extratos?nome=a.pdf", None, 201),
+            ("POST", "/api/financas/extratos/job", None, 202),
+            ("GET", f"/api/financas/extratos/{RUN}", None, 200)]
 LISTA = [("GET", "/api/lista/itens", None, 200),
          ("POST", "/api/lista/itens", {"texto": "pão"}, 201),
          ("PATCH", "/api/lista/itens/{id}", {"comprado": True}, 200),
@@ -82,6 +86,8 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "explicar", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_explicacao", lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})
+    monkeypatch.setattr(extratos, "pedir", lambda *_: {"run_id": RUN})
+    monkeypatch.setattr(extratos, "guardar", lambda *_: {"arquivo": "a.pdf"})
     monkeypatch.setattr(aplicar, "andamento", lambda *_: {"run_id": RUN, "finished_at": None})
     return Cliente()
 
@@ -95,6 +101,9 @@ def _pedir(servidor, banco, rota, auth):
                                        {ana: "ana"})
             caminho = caminho.format(id=itens.adicionar(conn, "leite", "ana")["id"], desejo=desejo["id"],
                                      anotacao=desejo["anotacoes"][0]["id"])
+    if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
+        return servidor.request(metodo, caminho, content=b"%PDF-1.4\n%%EOF\n", headers={"Content-Type": "application/pdf"},
+                                auth=auth)
     return servidor.request(metodo, caminho, json=corpo, auth=auth)
 
 

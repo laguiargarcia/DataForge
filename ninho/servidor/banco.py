@@ -1,6 +1,6 @@
 """The app database of ninho (docs/architecture-v2/server-modules.md): one SQLite file named by
-``NINHO_BANCO``, read on every request. Every module but finances keeps its tables here, each module
-creating its own on first use. The server process writes to it, and so does the command
+``NINHO_BANCO``, read on every request. Every module keeps its tables here (finances only the PDFs it was sent,
+``financas_extratos_enviados``; its edits stay in the workspace), each module creating its own on first use. The server process writes to it, and so does the command
 ``python -m ninho pessoas`` (the table ``pessoas``), run on the same machine.
 
 The folder of the file must exist: the server creates the file, never a folder, so a mistyped path is

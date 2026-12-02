@@ -147,6 +147,15 @@ def fatos(workspace: Path) -> pl.DataFrame | None:
         return None
 
 
+def contas(workspace: Path) -> pl.DataFrame | None:
+    """``cleansed.accounts`` (id, type, number, transfer_number: what a statement's account is matched
+    against); None when the pipeline has not published it yet."""
+    try:
+        return _ler(workspace / "data" / "cleansed" / "accounts", lambda t: t)
+    except TabelaAusente:
+        return None
+
+
 def conferencia_saldo(workspace: Path) -> list[dict] | None:
     """The balance check, one row per account and interval, as the pipeline publishes it; None when
     the pipeline has not published it yet. Not filtered by person: the table is the house's
