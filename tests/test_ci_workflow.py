@@ -1040,6 +1040,46 @@ def test_tests_docs_runs_the_tests_that_read_the_repo():
     assert sorted(CI.parents[2].glob("tests/test_arquitetura_*.py"))
 
 
+# A line of a test that reaches a real doc: a path built from the repo root (one of these names) that
+# names docs/, arquitetura/ (the model's folder, not scripts/arquitetura) or a .md file. A path under
+# tmp_path is a fake, and a line that names a .py file reaches code (scripts/arquitetura/modelo.py
+# through a `scripts` folder name). It cannot see a doc read through a script the test runs.
+REPO_ROOT_NAME = re.compile(r"\b(?:ROOT|REPO_ROOT|parents\[\d\]|parent\.parent)")
+PYTHON_FILE = re.compile(r"""\.py["']""")
+REAL_DOC = re.compile(r"""(?<!"scripts" / )(?<!scripts/)["'](?:docs|arquitetura)(?:/[^"']*)?["']|\.md["']""")
+
+
+def _reads_a_real_doc(line: str) -> bool:
+    return bool(REPO_ROOT_NAME.search(line) and REAL_DOC.search(line)) and "tmp_path" not in line and not PYTHON_FILE.search(line)
+
+
+@pytest.mark.parametrize(("line", "reads"), [
+    ('text = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")', True),
+    ('model = json.loads((SCRIPT.parents[2] / "arquitetura" / "modelo.json").read_text())', True),
+    ('for doc in sorted((ROOT / "docs").rglob("*.md")):', True),
+    ('commands = (Path(__file__).resolve().parent.parent / "docs/commands.md").read_text()', True),
+    ('SCRIPT = ROOT / "scripts" / "arquitetura" / "fluxos.py"', False),
+    ('run([sys.executable, str(ROOT / "scripts/arquitetura/docs.py"), "conferir"])', False),
+    ('env = {"SUMMARY": str(tmp_path / "summary.md"), "ROOT": str(ROOT)}', False),
+    ('_write(repo, {"docs/a.md": "b"})', False),
+    ('MODELO = SCRIPT.parents[1] / "arquitetura" / "modelo.py"', False),
+])
+def test_a_line_reads_a_real_doc_when_it_reaches_docs_from_the_repo_root(line, reads):
+    assert _reads_a_real_doc(line) is reads
+
+
+def test_every_test_that_reads_the_repos_own_docs_runs_in_tests_docs():
+    """df-n8ac.67: on a docs-only PR only DOCS_TEST_FILES run before the merge, so a test that reads a
+    real doc and is not listed would first fail on main. Add it to the tests-docs step and to
+    DOCS_TEST_FILES."""
+    root = CI.parents[2]
+    listed = {path for pattern in DOCS_TEST_FILES for path in root.glob(pattern)}
+    reading = {path for path in root.glob("tests/*.py")
+               if any(_reads_a_real_doc(line) for line in path.read_text(encoding="utf-8").splitlines())}
+    assert sorted(p.name for p in reading - listed) == []
+    assert reading   # the rule still finds the tests it is about
+
+
 def test_the_arquitetura_job_validates_the_c4_folder_and_fails_on_a_warning():
     """`likec4 validate` of a folder with no .c4, or none at all, exits 0 with 'Valid (0 files)'
     (df-il2f); the folder is checked here, since a check in the step would also run on the stubs."""
