@@ -11,7 +11,8 @@
 #    the ninho server's stop and start, the smoke test and the rollback are all its own).
 # 2. Reads $PROD_TMP/df-deploy.state, which deploy.sh writes, for the commit now checked out:
 #    - `finished <HEAD> 0`: prod is on HEAD, nothing to do.
-#    - `finished <HEAD> 3` or `5` (prod was busy, a closed window, a job running: nothing changed),
+#    - `finished <HEAD> 3`, `5` or `8` (prod was busy, a closed window, a job running, the check
+#      itself broke: nothing changed),
 #      a `running` left by a deploy that was killed, or another commit (the hook did not run):
 #      runs scripts/prod/deploy.sh, so a refused deploy is tried again on every run until it goes.
 #    - `finished <HEAD> <anything else>`: that deploy failed (prod went back to the release
@@ -22,7 +23,7 @@
 # It never forces anything: a main checkout that is not on main, or that cannot fast-forward (local
 # commits, edited files in the way), makes `git pull --ff-only` fail and this script with it.
 # Exit codes: 0 prod is on HEAD or nothing to do here; 1 the last deploy of HEAD failed; otherwise
-# the code of the pull or of deploy.sh (3 and 5: refused, the next run tries again).
+# the code of the pull or of deploy.sh (3, 5 and 8: nothing changed, the next run tries again).
 # Without ~/.config/dataforge/prod.env (a clone that is not the prod machine) it does nothing.
 set -euo pipefail
 
@@ -65,7 +66,7 @@ if [[ $what == finished && $which == "$sha" ]]; then
     case $code in
         0) echo "auto-deploy: prod is on ${sha:0:12}"
            exit 0 ;;
-        3|5) if [[ $pulled == 1 ]]; then   # the hook's deploy, a moment ago: the next run tries again
+        3|5|8) if [[ $pulled == 1 ]]; then   # the hook's deploy, a moment ago: the next run tries again
                  echo "auto-deploy: the deploy of ${sha:0:12} was refused (exit $code); the next run tries again"
                  exit "$code"
              fi

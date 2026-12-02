@@ -27,6 +27,8 @@
 # and "finished <sha> <exit>" at the end, so a deploy that never reached its end (its shell was
 # killed mid-run, or a step before update-prod failed) is reported by the next one (df-4j83).
 # update-prod exit 3 means prod was busy and nothing changed: run this again later.
+# Exit 8 means update-prod -Check itself failed (any code but 0, 3, 5): nothing changed either, run
+# this again later.
 # Exit 4 means the move to a new Python failed and update-prod put the old venv back as it was.
 # Exit 5 means refused, nothing changed: inside a closed window (05:30 to 06:30 every day, the
 # finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
@@ -84,7 +86,14 @@ if [[ -f $state ]] && read -r what prev when _ < "$state" && [[ $what == running
     echo "deploy: the deploy of ${prev:0:12} started at $when did not reach its end (killed, or a step before update-prod failed); this one starts over" >&2
 fi
 echo "running $sha $(date -Iseconds)" > "$state"
-finished() { echo "finished $sha $1" > "$state"; }
+# Since when prod does not follow main: the time of the first deploy tried after the last one that
+# went through. scripts/prod/deploy_status.py tells a session when that is long ago (df-yxaly).
+pending="$PROD_TMP/df-deploy.pending"
+[[ -f $pending ]] || date +%s > "$pending"
+finished() {
+    echo "finished $sha $1" > "$state"
+    [[ $1 != 0 ]] || rm -f "$pending"
+}
 
 # DEPLOY_NOW (any `date -d` time) stands for the clock in the tests.
 read -r weekday hhmm < <(TZ=America/Sao_Paulo date -d "${DEPLOY_NOW:-now}" '+%u %H%M')
@@ -208,9 +217,11 @@ case $rc in
            exit "$rc"
        fi ;;
     3|5) ;;   # refused before anything was stopped: said below
-    *) finished "$rc"
-       echo "deploy: update-prod -Check failed (exit $rc); nothing changed" >&2
-       exit "$rc" ;;
+    *) # The check itself broke (a PowerShell or interop hiccup): it changes nothing, so the timer
+       # tries again, under a code of its own: nobody has to close anything (df-yxaly).
+       echo "deploy: update-prod -Check failed (exit $rc); nothing changed, run scripts/prod/deploy.sh again later" >&2
+       finished 8
+       exit 8 ;;
 esac
 if [[ $rc == 0 ]]; then
     update_prod "${args[@]}" || rc=$?
