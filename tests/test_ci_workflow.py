@@ -542,6 +542,9 @@ DOCS_OUTPUTS = {"docs_only": "true", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
+# classify's whole command: the event's values come in through env: only, each quoted.
+CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
+                ' --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"')
 # The tests tests-docs runs: those that read the repo's own docs, model and ci.yml.
 DOCS_TEST_FILES = ("tests/test_arquitetura_*.py", "tests/test_beads_check.py", "tests/test_ci_workflow.py",
                    "tests/test_ci_classify.py")
@@ -758,14 +761,20 @@ def test_the_checks_cover_the_steps_that_matter():
 
 def test_classify_answers_from_the_script_and_tests_docs_runs_the_tests_that_read_the_repo():
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
-    the PR's base branch; tests-docs runs the tests that read the real docs, model and ci.yml."""
+    the PR's base branch, told the base and the default branch (only a PR into the default branch
+    may be docs-only). The whole command is pinned: the event's values reach it only through env:,
+    quoted, and nothing else can write docs_only. tests-docs runs the tests that read the real docs,
+    model and ci.yml."""
     jobs = _jobs()
     classify, = jobs[CLASSIFY]["steps"][1:]
     assert jobs[CLASSIFY]["outputs"] == {"docs_only": f"${{{{ steps.{classify['id']}.outputs.docs_only }}}}"}
-    assert classify["run"].startswith('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}')
-    assert classify["run"].rstrip().endswith('>> "$GITHUB_OUTPUT"')
-    assert classify["env"]["EVENT"] == "${{ github.event_name }}"
-    assert classify["env"]["BASE_REF"] == _step(jobs, "quality", "Quality gate")["env"]["BASE_REF"]
+    assert classify["run"].strip() == CLASSIFY_RUN
+    assert classify["env"] == {
+        "EVENT": "${{ github.event_name }}",
+        "BASE_REF": _step(jobs, "quality", "Quality gate")["env"]["BASE_REF"],
+        "BASE_BRANCH": "${{ github.base_ref }}",
+        "DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+    }
     assert jobs[CLASSIFY]["steps"][0]["with"]["fetch-depth"] == 0
     run = _step(jobs, DOCS_TESTS, "Tests that read the docs and the model")["run"]
     assert all(f" {path}" in run for path in DOCS_TEST_FILES)

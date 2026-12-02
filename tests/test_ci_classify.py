@@ -43,8 +43,12 @@ def _run(repo: Path, *args: str) -> subprocess.CompletedProcess:
     return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, check=False)
 
 
-def _classify(repo: Path, event: str = "pull_request") -> str:
-    proc = _run(repo, "--event", event, "--base-ref", "main")
+# A PR into the repository's default branch, the only kind that may be docs-only.
+INTO_MAIN = ("--base-branch", "main", "--default-branch", "main")
+
+
+def _classify(repo: Path, event: str = "pull_request", *branches: str) -> str:
+    proc = _run(repo, "--event", event, "--base-ref", "main", *(branches or INTO_MAIN))
     assert proc.returncode == 0, proc.stderr
     return proc.stdout
 
@@ -59,7 +63,8 @@ def _adds(files: dict[str, str]):
     pytest.param(_adds({"arquitetura/modelo.json": "{}\n", "arquitetura/hoje.c4": "x\n"}), "true", id="only-arquitetura"),
     pytest.param(_adds({"README.md": "y\n"}), "true", id="readme-at-the-root"),
     pytest.param(_adds({"ninho/identidade/README.md": "y\n", "docs/a.md": "b\n"}), "true", id="md-in-a-product-folder"),
-    pytest.param(_adds({"scripts/testloop/evals/prompt.md": "p\n"}), "false", id="md-under-scripts"),
+    # scripts/ and tests/ hold code and what tests read: a .md there may be a test's input.
+    pytest.param(_adds({"scripts/tool/notes.md": "p\n"}), "false", id="md-under-scripts"),
     pytest.param(_adds({"tests/fixture.md": "p\n"}), "false", id="md-under-tests"),
     pytest.param(_adds({"workspaces/GetFinance/tests/notes.md": "p\n"}), "false", id="md-under-a-nested-tests"),
     pytest.param(_adds({"docs/a.md": "b\n", "dataforge/m.py": "x = 2\n"}), "false", id="docs-and-a-py"),
@@ -84,6 +89,21 @@ def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event)
     assert (proc.returncode, proc.stdout) == (0, "docs_only=false\n")
 
 
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "main", "--default-branch", "trunk"), id="into-main-that-is-not-the-default"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+    pytest.param(("--default-branch", "main"), id="no-base-branch"),
+    pytest.param(("--base-branch", "main"), id="no-default-branch"),
+])
+def test_a_pull_request_into_another_branch_is_never_docs_only(tmp_path, branches):
+    """The required checks sit on the head commit and changing a PR's base starts no new run: a
+    docs-only PR stacked on a feature branch and retargeted to main would carry that branch's code in
+    on checks that never ran it."""
+    assert _classify(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "pull_request", *branches) == "docs_only=false\n"
+
+
 def test_a_pull_request_without_a_base_ref_is_refused(tmp_path):
     proc = _run(tmp_path, "--event", "pull_request")
     assert proc.returncode == 2
@@ -94,6 +114,6 @@ def test_a_pull_request_without_a_base_ref_is_refused(tmp_path):
 @pytest.mark.parametrize("ref", ["-p", "--output=x", "main..HEAD;x", "no-such-branch"])
 def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     """A failed classify leaves docs_only empty, so every job runs (ci.yml)."""
-    proc = _run(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "--event", "pull_request", f"--base-ref={ref}")
+    proc = _run(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "--event", "pull_request", f"--base-ref={ref}", *INTO_MAIN)
     assert proc.returncode == 1
     assert proc.stdout == ""

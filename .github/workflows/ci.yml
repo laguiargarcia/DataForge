@@ -13,10 +13,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   classify:
-    # Whether this run is a pull request that touches only docs (scripts/ci_classify.py, df-n8ac.53):
-    # every changed path under docs/ or arquitetura/, or a *.md outside scripts/ and tests/. Then the
-    # jobs that only test code are skipped and tests-docs runs the tests that read the docs and the
-    # model instead. Push and manual runs are never docs-only. Fails safe: a skipped job counts as
+    # Whether this run is a pull request into the default branch that touches only docs
+    # (scripts/ci_classify.py, df-n8ac.53): every changed path under docs/ or arquitetura/, or a *.md
+    # outside scripts/ and tests/. Then the jobs that only test code are skipped and tests-docs runs
+    # the tests that read the docs and the model instead. Push and manual runs are never docs-only. Fails safe: a skipped job counts as
     # green for a required check, so each skipped job runs unless docs_only is 'true', and a classify
     # that failed (docs_only empty) runs everything; tests and tests-windows accept a skipped part
     # only when classify passed and said 'true'. Standard library only: no install.
@@ -31,7 +31,10 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
-        run: python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"} >> "$GITHUB_OUTPUT"
+          # Only a PR into the default branch may be docs-only: changing a PR's base starts no new run.
+          BASE_BRANCH: ${{ github.base_ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"} --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"
   leak-scan:
     runs-on: ubuntu-latest
     steps:

@@ -4,14 +4,16 @@ Run by the `classify` job in .github/workflows/ci.yml, from the repository root,
 library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`
 for $GITHUB_OUTPUT; the reasons go to stderr.
 
-A run is docs-only when it is a pull_request and every path it changes, against the merge base with
---base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/ or tests/ folder
-in its path (tests read some of those, such as scripts/testloop/evals/prompt.md). A rename counts
+A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
+--default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/ or tests/ folder
+in its path (those folders hold code and what tests read, so a doc there may be a test's input). A rename counts
 as the deletion of its old path and the addition of its new one, so moving code into docs/ is not
-docs-only. A push, a manual run and a pull request that changes no file are never docs-only: then
-every job runs. On a docs-only run CI skips the jobs that only test code (docs/testing.md).
+docs-only. A push, a manual run, a pull request that changes no file and a pull request into any
+other branch are never docs-only: then every job runs. The base matters because the required checks
+sit on the PR's head commit and changing a PR's base starts no new run: a docs-only PR stacked on a
+feature branch, retargeted to main, would carry that branch's code in on checks that never ran it. On a docs-only run CI skips the jobs that only test code (docs/testing.md).
 
-    python3 scripts/ci_classify.py --event pull_request --base-ref origin/main
+    python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push
 """
 
@@ -36,8 +38,12 @@ def is_doc(path: str) -> bool:
     return path.endswith(".md") and not any(folder in CODE_FOLDERS for folder in parts[:-1])
 
 
-def docs_only(event: str, paths: list[str]) -> bool:
-    return event == "pull_request" and bool(paths) and all(is_doc(p) for p in paths)
+def into_default(event: str, base_branch: str, default_branch: str) -> bool:
+    return event == "pull_request" and bool(base_branch) and base_branch == default_branch
+
+
+def docs_only(event: str, paths: list[str], base_branch: str, default_branch: str) -> bool:
+    return into_default(event, base_branch, default_branch) and bool(paths) and all(is_doc(p) for p in paths)
 
 
 def changed_paths(repo: Path, base_ref: str) -> list[str]:
@@ -57,19 +63,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--event", required=True, help="github.event_name")
     parser.add_argument("--base-ref", help="e.g. origin/main; required on a pull_request")
+    parser.add_argument("--base-branch", default="", help="github.base_ref: the branch the PR merges into")
+    parser.add_argument("--default-branch", default="", help="the repository's default branch")
     args = parser.parse_args(argv)
     paths: list[str] = []
-    if args.event == "pull_request":
-        if not args.base_ref:
-            parser.error("a pull_request needs --base-ref")
+    if args.event == "pull_request" and not args.base_ref:
+        parser.error("a pull_request needs --base-ref")
+    if into_default(args.event, args.base_branch, args.default_branch):
         try:
             paths = changed_paths(Path.cwd(), args.base_ref)
         except ValueError as error:
             print(f"ci_classify: {error}", file=sys.stderr)
             return 1
     code = [p for p in paths if not is_doc(p)]
-    result = docs_only(args.event, paths)
-    print(f"ci_classify: {args.event}, {len(paths)} changed path(s), {len(code)} not docs"
+    result = docs_only(args.event, paths, args.base_branch, args.default_branch)
+    print(f"ci_classify: {args.event} into {args.base_branch or '-'} (default {args.default_branch or '-'}), "
+          f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
     return 0
