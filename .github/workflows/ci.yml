@@ -447,12 +447,12 @@ jobs:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
     # the 70 bugs on record existed only on Windows (NTFS path rules, quoting, cp1252). No coverage
     # (the sonar job reads the ubuntu run) and no GUI tests.
-    name: tests-windows-shard (${{ matrix.shard }}/3)
+    name: tests-windows-shard (${{ matrix.shard }}/4)
     needs: [classify]
     if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     strategy:
       fail-fast: false
-      matrix: { shard: [1, 2, 3] }
+      matrix: { shard: [1, 2, 3, 4] }
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -474,7 +474,7 @@ jobs:
           mkdir -p report
           uv run --frozen --no-sync python -m pytest tests -m 'not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
             -n auto --randomly-seed=${{ github.run_id }} \
-            --splits 3 --group "$SHARD" --store-durations --clean-durations 2>&1 | tee "report/tests-windows-$SHARD.txt"
+            --splits 4 --group "$SHARD" --store-durations --clean-durations 2>&1 | tee "report/tests-windows-$SHARD.txt"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "durations-windows-${{ matrix.shard }}", path: .test_durations, include-hidden-files: true, if-no-files-found: ignore }
@@ -513,8 +513,8 @@ jobs:
   tests-windows:
     # Required check: every Windows shard, the GetFinance tests on Windows and the install-like-prod
     # smoke passed. Merges the shards' durations for the next run. On a docs-only PR (df-n8ac.53) the
-    # three are skipped and tests-docs must have passed instead, as in `tests`.
-    # On a push of a tested tree (df-n8ac.65) the three may be skipped: no durations to merge then.
+    # shards are skipped and tests-docs must have passed instead, as in `tests`.
+    # On a push of a tested tree (df-n8ac.65) the shards may be skipped: no durations to merge then.
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
