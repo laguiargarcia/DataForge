@@ -615,8 +615,8 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
@@ -700,7 +700,7 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true"}
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
@@ -748,6 +748,32 @@ def _tested_checks(jobs: dict) -> list[str]:
     return problems
 
 
+def _testloop_checks(jobs: dict) -> list[str]:
+    """df-n8ac.52.1: testloop-tools is skipped only when classify passed and said testloop=false, on
+    any event: a PR that touches nothing of the mutation tool skips it and every other job runs; an
+    empty, 'true' or any other value, a failed or cancelled classify, runs it. A skipped required
+    check counts as green, so that is the one skip it may have."""
+    problems = []
+    for event in ("pull_request", "push", "workflow_dispatch"):
+        for classify, value, skips in [
+            ("success", "false", True), ("success", "true", False), ("success", "", False),
+            ("success", '["target"]', False),
+            ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
+        ]:
+            results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"testloop": value})
+            if (results["testloop-tools"] == "skipped") != skips:
+                problems.append(f"testloop-tools on {event} with classify {classify} and testloop {value!r} "
+                                f"is {results['testloop-tools']}")
+            others = {n for n, r in results.items() if r == "skipped"} - {"testloop-tools"}
+            plain = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS)
+            if others != {n for n, r in plain.items() if r == "skipped"} - {"testloop-tools"}:
+                problems.append(f"testloop={value!r} changes what else runs on {event}")
+            gates = [g for g in GATES if _gate_passes(jobs, g, results, NOT_DOCS_OUTPUTS | {"testloop": value})]
+            if classify == "success" and set(gates) != set(GATES):
+                problems.append(f"{sorted(set(GATES) - set(gates))} fail when testloop-tools is {results['testloop-tools']}")
+    return problems
+
+
 def _classify_checks(jobs: dict) -> list[str]:
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
     the PR's base branch, told the base and the default branch (only a PR into the default branch
@@ -763,6 +789,7 @@ def _classify_checks(jobs: dict) -> list[str]:
         "steps": (len(classify["steps"]), 3),
         "fetch-depth": (checkout.get("with", {}).get("fetch-depth"), 0),
         "outputs": (classify.get("outputs"), {"docs_only": "${{ steps.paths.outputs.docs_only }}",
+                                              "testloop": "${{ steps.paths.outputs.testloop }}",
                                               "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
         "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
@@ -905,6 +932,7 @@ CHECKS = [
     pytest.param(_unread_needs_checks, id="unread-needs"),
     pytest.param(_docs_checks, marks=needs_bash, id="docs-only"),
     pytest.param(_tested_checks, marks=needs_bash, id="tested-tree"),
+    pytest.param(_testloop_checks, marks=needs_bash, id="testloop"),
     pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
@@ -1077,6 +1105,14 @@ LOOPHOLES = [
         "if": "always() && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     ("testloop-tools-skipped-when-tested-tree-is-not-false", _tested_checks, _set("testloop-tools", None, {
         "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'false'"})),
+    # df-n8ac.52.1: testloop-tools skips when classify did not say testloop=false, never runs on a
+    # testloop=false PR, or loses another condition.
+    ("testloop-tools-skipped-when-classify-failed-testloop", _testloop_checks, _set("testloop-tools", None, {
+        "if": "needs.classify.outputs.testloop == 'true' && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+    ("testloop-tools-without-the-testloop-condition", _testloop_checks, _set("testloop-tools", None, {
+        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+    ("testloop-tools-skipped-when-classify-did-not-succeed", _testloop_checks, _set("testloop-tools", None, {
+        "if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
     # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.
@@ -1145,7 +1181,7 @@ LOOPHOLES = [
 
 @pytest.mark.parametrize(
     ("check", "inject"),
-    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks) else [])
+    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks) else [])
      for name, check, inject in LOOPHOLES],
 )
 def test_the_checks_catch_each_loophole(check, inject):
