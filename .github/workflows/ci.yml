@@ -123,8 +123,8 @@ jobs:
   # The engine suite runs split across shards (pytest-split, by each test's duration) and, inside each
   # shard, across the runner's cores (pytest-xdist): adding tests adds shards, not minutes (df-n8ac.13).
   # Every shard of a run uses the same shuffle seed (the run id), so the groups are disjoint and cover
-  # the suite; a rerun keeps the seed. Each shard stores its own tests' durations, and the `tests` /
-  # `tests-windows` jobs merge them into the cache the next run splits by. The required checks are
+  # the suite; a rerun keeps the seed. Each shard stores its own tests' durations, and the job
+  # `durations` merges them into the cache the next run splits by. The required checks are
   # those two jobs, which pass only when every part passed.
   tests-shard:
     name: tests-shard (${{ matrix.shard }}/2)
@@ -168,6 +168,44 @@ jobs:
         if: always()
         # Read by the report job, which comments on the PR.
         with: { name: "report-tests-engine-${{ matrix.shard }}", path: report/, if-no-files-found: ignore }
+  durations:
+    # Merges what each shard stored into the caches the next run splits by (scripts/ci_durations.py,
+    # df-n8ac.13, df-n8ac.73). Not a required check and in no job's needs: the download once took
+    # 181 s and held the last required check, and durations only order the next split. Runs when the
+    # shards ran, failed or not; not on a docs-only PR (no shard) and not when cancelled. On a push of a
+    # tested tree the Windows shards are skipped: there is no durations-windows-* artifact, the merge
+    # finds nothing, and the Windows cache stays the one older runs saved (the Linux shards do run and
+    # their cache is saved). A merge that finds nothing is not a failure of the job (the `if` wrapper).
+    # The save keys are the prefixes the shards restore. Standard library only: runner's python3, no uv.
+    needs: [tests-shard, tests-windows-shard, classify]
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: scripts/ci_durations.py, sparse-checkout-cone-mode: false }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true   # durations only order the next split
+        with: { pattern: durations-linux-*, path: durations }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { pattern: durations-windows-*, path: durations }
+      - name: Merge the Linux shards' durations
+        id: linux
+        shell: bash
+        run: |
+          if python3 scripts/ci_durations.py 'durations-linux-*'; then echo "merged=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/cache/save@v6
+        if: steps.linux.outputs.merged == 'true'
+        with: { path: .test_durations, key: "test-durations-linux-${{ github.run_id }}" }
+      - name: Merge the Windows shards' durations
+        id: windows
+        shell: bash
+        run: |
+          if python3 scripts/ci_durations.py 'durations-windows-*'; then echo "merged=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/cache/save@v6
+        if: steps.windows.outputs.merged == 'true'
+        with: { path: .test_durations, key: "test-durations-windows-${{ github.run_id }}", enableCrossOsArchive: true }
   tests-gui:
     # Its own process: the GUI first crashed the full suite (df-t5cg). One job, not split: about 15 s.
     needs: [classify]
@@ -372,8 +410,8 @@ jobs:
   tests:
     # Required check: every engine shard, the GUI job, the GetFinance tests, the ninho screen, the
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
-    # df-n8ac.29) passed. It also merges the Linux shards' durations into the cache the next run splits
-    # by, as tests-windows does for Windows (df-n8ac.52.4). A failure to merge the coverage parts is not
+    # df-n8ac.29) passed. Only the gate step: the durations are merged by the job `durations`
+    # (df-n8ac.73). A failure to merge the coverage parts is not
     # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
     # On a push of a tested tree (df-n8ac.65) telas-ninho, orders and orders-getfinance may be skipped, nothing else.
@@ -381,20 +419,6 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
-        with: { enable-cache: true, cache-python: true }
-      - uses: actions/download-artifact@v8
-        continue-on-error: true   # durations only order the next split
-        with: { pattern: durations-linux-*, path: durations }
-      - name: Merge the shards' durations
-        id: durations
-        shell: bash
-        run: |
-          if uv run --no-project python scripts/ci_durations.py; then echo "merged=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/cache/save@v6
-        if: steps.durations.outputs.merged == 'true'
-        with: { path: .test_durations, key: "test-durations-linux-${{ github.run_id }}" }
       - name: Every part passed
         env:
           SHARDS: "${{ needs.tests-shard.result }}"
@@ -490,27 +514,13 @@ jobs:
         with: { name: report-tests-getfinance-windows, path: report/, if-no-files-found: ignore }
   tests-windows:
     # Required check: every Windows shard, the GetFinance tests on Windows and the install-like-prod
-    # smoke passed. Merges the shards' durations for the next run. On a docs-only PR (df-n8ac.53) the
-    # shards are skipped and tests-docs must have passed instead, as in `tests`.
-    # On a push of a tested tree (df-n8ac.65) the shards may be skipped: no durations to merge then.
+    # smoke passed. Only the gate step (the durations are merged by `durations`, df-n8ac.73). On a docs-only PR
+    # (df-n8ac.53) the shards are skipped and tests-docs must have passed instead, as in `tests`.
+    # On a push of a tested tree (df-n8ac.65) the shards may be skipped.
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
-        with: { enable-cache: true, cache-python: true }
-      - uses: actions/download-artifact@v8
-        continue-on-error: true
-        with: { pattern: durations-windows-*, path: durations }
-      - name: Merge the shards' durations
-        id: durations
-        shell: bash
-        run: |
-          if uv run --no-project python scripts/ci_durations.py; then echo "merged=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/cache/save@v6
-        if: steps.durations.outputs.merged == 'true'
-        with: { path: .test_durations, key: "test-durations-windows-${{ github.run_id }}", enableCrossOsArchive: true }
       - name: Every part passed
         env:
           SHARDS: "${{ needs.tests-windows-shard.result }}"
