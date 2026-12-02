@@ -148,7 +148,10 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    registered it, it is disabled, or it runs another venv): the deploy goes on with no stop, start
    or smoke test; a server started by hand from `.venv-prod` then makes update-prod refuse (exit 3).
    A deploy killed (HUP, TERM, INT; a closed session) while the server is stopped starts the task on
-   its way out and says so; the state file stays `running`, so the next deploy reports it.
+   its way out, before it writes anything, and then says so; the state file stays `running`, so the
+   next deploy reports it. The deploy's output goes through `tee` processes that outlive a closed
+   session's pipe or terminal, so a dead reader never ends a deploy halfway; the whole output of
+   the last deploy is in `$PROD_TMP/df-deploy.log` (`PROD_TMP` of `prod.env`).
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
    Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,

@@ -85,15 +85,19 @@ class Mirror:
             return False
         self.save(rel)
         target.unlink()
-        parent = target.parent
-        while parent != self.dst and not any(parent.iterdir()):
+        self._drop_empty_parents(target)
+        return True
+
+    def _drop_empty_parents(self, path: Path) -> None:
+        parent = path.parent
+        while parent != self.dst and parent.is_dir() and not any(parent.iterdir()):
             parent.rmdir()
             parent = parent.parent
-        return True
 
     def undo(self) -> None:
         for rel in self.created:
             (self.dst / rel).unlink(missing_ok=True)
+            self._drop_empty_parents(self.dst / rel)
         for rel in self.saved:
             (self.dst / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.backup / rel, self.dst / rel)
@@ -152,7 +156,7 @@ def undo(dst: Path, backup: Path) -> int:
         return 0
     try:
         Mirror.from_journal(dst, backup).undo()
-    except OSError as exc:
+    except (OSError, ValueError) as exc:   # ValueError: a journal line that is not "<kind> <path>"
         print(f"mirror: undo FAILED ({exc}); {dst} needs a look", file=sys.stderr)
         return 1
     (backup / JOURNAL).unlink()
@@ -166,14 +170,13 @@ def _usage() -> int:
 
 
 def main(argv: list[str]) -> int:
-    try:
-        if argv[:1] == ["--undo"]:
-            dst, backup = (Path(a) for a in argv[1:])
-            return undo(dst, backup)
-        src, dst, backup = (Path(a) for a in argv)
-    except ValueError:
+    if argv[:1] == ["--undo"]:
+        if len(argv) != len(("--undo", "dst", "backup")):
+            return _usage()
+        return undo(Path(argv[1]), Path(argv[2]))
+    if len(argv) != len(("src", "dst", "backup")):
         return _usage()
-    return mirror(src, dst, backup)
+    return mirror(Path(argv[0]), Path(argv[1]), Path(argv[2]))
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

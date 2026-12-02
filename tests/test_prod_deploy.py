@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,7 @@ from tests.sessions_repo import add_worktree, git, make_repo, write
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="deploy.sh runs in WSL (bash, wslpath)")
 fcntl = pytest.importorskip("fcntl")  # POSIX only, like the whole module
+pty = pytest.importorskip("pty")
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "prod" / "deploy.sh"
 MIRROR = SCRIPT.with_name("mirror_workspace.py")
@@ -40,6 +42,8 @@ done
     # Each call is one kind; its exit codes come from STUB_RC_<kind> ("3" or "1 0"...), one per
     # call of that kind, and 0 once they run out. A start logs "mirrored" when STUB_SEE exists;
     # STUB_SIGNAL_<kind> (TERM, HUP...) sends that signal to the deploy during that kind of call.
+    # STUB_WAIT_<kind>=<dir>: that call writes <dir>/ready and waits for <dir>/go (the test closes
+    # the deploy's output in between).
     "powershell.exe": """#!/usr/bin/env bash
 case "$*" in
   *"ninho-task.ps1 -Stop"*) kind=stop ;;
@@ -53,6 +57,11 @@ esac
 seen=""
 [[ $kind == start && -e ${STUB_SEE:-/nonexistent} ]] && seen=" mirrored"
 echo "ps $kind $*$seen" >> "$STUB_LOG"
+wait=STUB_WAIT_$kind
+if [[ -n ${!wait:-} ]]; then
+  touch "${!wait}/ready"
+  for _ in $(seq 200); do [[ -e ${!wait}/go ]] && break; sleep 0.1; done
+fi
 sig=STUB_SIGNAL_$kind
 [[ -z ${!sig:-} ]] || kill -s "${!sig}" "$PPID"
 n=$(grep -c "^ps $kind " "$STUB_LOG")
@@ -166,15 +175,97 @@ def test_a_deploy_killed_with_the_server_stopped_starts_it_again(prod, signal, r
     """A session closed mid-deploy (df-4j83) must not leave the server down until the next boot."""
     r = _deploy(prod["repo"], {**prod["env"], "STUB_SIGNAL_install": signal})
     assert r.returncode == rc
-    assert f"killed by SIG{signal} with the ninho server stopped; starting it again" in r.stderr
+    assert f"killed by SIG{signal} with the ninho server stopped; started it again" in r.stderr
     assert _kinds(prod) == ["check", "stop", "install", "start"]
     assert _state(prod).startswith("running ")   # the next deploy reports this one
+
+
+def test_a_deploy_killed_during_the_stop_starts_the_task_again(prod):
+    """Stop-ScheduledTask may have run before the signal: the task is started whatever -Stop answers."""
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_SIGNAL_stop": "TERM"})
+    assert r.returncode == 143
+    assert "killed by SIGTERM during ninho-task -Stop; asked the task to start" in r.stderr
+    assert _kinds(prod) == ["check", "stop", "start"]
+
+
+def test_a_deploy_killed_after_a_stop_that_found_no_task_says_only_that(prod):
+    r = _deploy(prod["repo"], {**_with(prod, stop="2"), "STUB_SIGNAL_install": "TERM"})
+    assert r.returncode == 143
+    assert "killed by SIGTERM" in r.stderr
+    assert "stopped" not in r.stderr
+    assert _kinds(prod) == ["check", "stop", "install"]
+
+
+def test_a_deploy_killed_during_the_rollback_starts_the_server_again(prod):
+    r = _deploy(prod["repo"], {**_with(prod, smoke="1"), "STUB_SIGNAL_rollback": "HUP"})
+    assert r.returncode == 129
+    assert "with the ninho server stopped; started it again" in r.stderr
+    assert _kinds(prod) == [*DEPLOYED, "stop", "rollback", "start"]
+
+
+def test_a_server_that_does_not_start_after_a_signal_is_reported(prod):
+    r = _deploy(prod["repo"], {**_with(prod, start="1"), "STUB_SIGNAL_install": "TERM"})
+    assert r.returncode == 143
+    assert "it did not start, prod needs a look" in r.stderr
+
+
+def _deploy_with_output_closed(prod, env: dict, *, terminal: bool) -> int:
+    """Runs the deploy, and once the stub's call is waiting, closes what reads the deploy's
+    output: a pipe's read end, or a terminal's master side (a session closed during `git pull`)."""
+    sync = prod["tmp"] / "sync"
+    sync.mkdir()
+    if terminal:
+        master, slave = pty.openpty()
+        p = subprocess.Popen(["bash", str(SCRIPT)], cwd=prod["repo"], env=env, stdout=slave, stderr=slave)
+        os.close(slave)
+    else:
+        p = subprocess.Popen(["bash", str(SCRIPT)], cwd=prod["repo"], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    for _ in range(300):
+        if (sync / "ready").exists() or p.poll() is not None:
+            break
+        time.sleep(0.1)
+    assert (sync / "ready").exists(), "the deploy never reached the stub's call"
+    if terminal:
+        os.close(master)
+    else:
+        p.stdout.close()
+        p.stderr.close()
+    (sync / "go").touch()
+    return p.wait(timeout=60)
+
+
+@pytest.mark.parametrize("terminal", [False, True], ids=["pipe", "terminal"])
+def test_a_deploy_killed_after_its_output_died_still_starts_the_server(prod, terminal):
+    env = {**prod["env"], "STUB_WAIT_install": str(prod["tmp"] / "sync"), "STUB_SIGNAL_install": "HUP"}
+    assert _deploy_with_output_closed(prod, env, terminal=terminal) == 129
+    assert _kinds(prod) == ["check", "stop", "install", "start"]
+    log = (prod["tmp"] / "ctmp" / "df-deploy.log").read_text(encoding="utf-8")
+    assert "killed by SIGHUP with the ninho server stopped; started it again" in log
+
+
+@pytest.mark.parametrize("terminal", [False, True], ids=["pipe", "terminal"])
+def test_a_deploy_whose_output_died_goes_on_to_its_end(prod, terminal):
+    env = {**prod["env"], "STUB_WAIT_install": str(prod["tmp"] / "sync")}
+    assert _deploy_with_output_closed(prod, env, terminal=terminal) == 0
+    assert _kinds(prod) == DEPLOYED
+    assert _mirrored(prod).is_file()   # the mirror printed into the dead output and went on
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert _state(prod) == f"finished {sha} 0\n"
+    assert f"deploy: {sha[:12]} OK" in (prod["tmp"] / "ctmp" / "df-deploy.log").read_text(encoding="utf-8")
+
+
+def test_the_deploy_output_is_kept_in_the_log(prod):
+    r = _deploy(prod["repo"], prod["env"])
+    log = (prod["tmp"] / "ctmp" / "df-deploy.log").read_text(encoding="utf-8")
+    assert r.stdout.strip().splitlines()[-1] in log
+    assert "1 written" in log
 
 
 def test_a_deploy_killed_before_the_stop_starts_nothing(prod):
     r = _deploy(prod["repo"], {**prod["env"], "STUB_SIGNAL_check": "TERM"})
     assert r.returncode == 143
-    assert "killed" not in r.stderr
+    assert r.stderr.splitlines()[-1] == "deploy: killed by SIGTERM"
     assert _kinds(prod) == ["check"]
 
 
@@ -205,9 +296,18 @@ def test_a_stop_that_fails_is_not_reported_as_busy(prod):
     assert r.returncode == 1
     assert "ninho-task -Stop failed with exit 1" in r.stderr
     assert "again later" not in r.stderr
+    assert "does not answer" not in r.stderr   # the smoke test passed (the stub's default)
     assert _kinds(prod) == ["check", "stop", "start", "smoke"]
     assert not _mirrored(prod).exists()
     assert "rollback" not in _kinds(prod)
+
+
+def test_a_failed_stop_then_a_failed_start_says_so_not_that_the_server_does_not_answer(prod):
+    r = _deploy(prod["repo"], _with(prod, stop="1", start="1"))
+    assert r.returncode == 1
+    assert "the ninho server did not start (ninho-task -Start exit 1); prod needs a look" in r.stderr
+    assert "does not answer" not in r.stderr
+    assert _kinds(prod) == ["check", "stop", "start"]
 
 
 @pytest.mark.parametrize(("rcs", "said"), [({"check": "5"}, "a job runs"), ({"check": "3"}, "prod is busy")])
@@ -298,11 +398,12 @@ def test_a_rollback_without_a_ninho_task_does_not_say_the_server_answers(prod):
     assert "answers" not in r.stderr
 
 
-@pytest.mark.parametrize("rcs", [{"smoke": "1"}, {"start": "1"}])
-def test_a_server_that_does_not_come_back_after_a_refusal_is_reported(prod, rcs):
+@pytest.mark.parametrize(("rcs", "said"), [({"smoke": "1"}, "does not answer"),
+                                           ({"start": "1"}, "did not start (ninho-task -Start exit 1)")])
+def test_a_server_that_does_not_come_back_after_a_refusal_is_reported(prod, rcs, said):
     r = _deploy(prod["repo"], _with(prod, install="3", **rcs))
     assert r.returncode == 3
-    assert "the ninho server does not answer; prod needs a look" in r.stderr
+    assert f"the ninho server {said}; prod needs a look" in r.stderr
     assert "rollback" not in _kinds(prod)
 
 
@@ -353,7 +454,7 @@ def test_a_workspace_that_does_not_go_back_is_reported(prod):
 def test_a_release_before_that_does_not_answer_either_is_reported(prod):
     r = _deploy(prod["repo"], _with(prod, smoke="1 1"))
     assert r.returncode == 6
-    assert "does not answer after the rollback either" in r.stderr
+    assert "after the rollback the ninho server does not answer; prod needs a look" in r.stderr
 
 
 def test_a_worktree_never_deploys(prod):

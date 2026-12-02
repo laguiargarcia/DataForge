@@ -16,7 +16,8 @@
 # ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ 200, /api/eu and one
 # route of each module 401). Without the task (not registered yet, disabled, or another venv's) the
 # server is neither stopped, started nor checked. A deploy killed (HUP, TERM, INT) while the server
-# is stopped starts it again on its way out and says so; a SIGKILL cannot be caught.
+# is stopped starts it again on its way out and says so; a SIGKILL cannot be caught. Its output is
+# also in $PROD_TMP/df-deploy.log, and a reader that died (a closed session) does not stop it.
 # After a deploy that went through, the C4 diagrams of that commit are built (modelo.py html, LikeC4
 # by npx) and copied to $PROD_HOME/arquitetura.html, the page to open on Windows (df-oa3j); a failed
 # build only warns, since prod is already deployed.
@@ -67,6 +68,15 @@ if ! flock -n 9; then
     exit 3
 fi
 mkdir -p "$PROD_TMP"
+# The output goes through two tee processes that outlive whoever reads it (df-8x0m.23.67): when the
+# session that ran `git pull` closes, its pipe or terminal dies and a write would kill this script
+# (SIGPIPE, or set -e on EIO), maybe with the ninho server stopped. tee ignores HUP, INT and TERM,
+# goes on after a failed write, and copies everything to $PROD_TMP/df-deploy.log (this deploy's
+# output, kept until the next one starts). It ends when this script and its children close it.
+log="$PROD_TMP/df-deploy.log"
+: > "$log"
+exec > >(trap '' HUP INT TERM; exec 9>&- tee -a --output-error=warn "$log") \
+    2> >(trap '' HUP INT TERM; exec 9>&- tee -a --output-error=warn "$log" >&2)
 if [[ -f $state ]] && read -r what prev when _ < "$state" && [[ $what == running ]]; then
     echo "deploy: the deploy of ${prev:0:12} started at $when did not reach its end (killed, or a step before update-prod failed); this one starts over" >&2
 fi
@@ -101,38 +111,58 @@ ninho() {
 args=(-Wheel "$(win "${wheels[0]}")" -Constraints "$(win "$work/constraints.txt")"
       -Python "$(tr -d '[:space:]' < "$work/src/.python-version")")
 
-# The ninho server: task=1 while its task exists, up=1 while this deploy has not stopped it.
-task=1 up=1
-# A deploy killed while the server is stopped starts it before it goes (df-8x0m.23.67). The state
-# file stays "running", so the next deploy reports this one.
+# The ninho server: task=1 while its task exists, up=1 while this deploy has not stopped it,
+# stopping=1 during ninho-task -Stop (whose answer a signal may cut off).
+task=1 up=1 stopping=0
+say() { echo "$*" >&2 || true; }   # a write that cannot end the script (set -e)
+# A deploy killed while the server is stopped starts it before it goes, and only then writes: the
+# output may be dead (df-8x0m.23.67). The state file stays "running", so the next deploy reports it.
 on_signal() {
-    trap - HUP TERM INT
+    trap '' PIPE HUP INT TERM
+    local started=""
     if [[ $task == 1 && $up == 0 ]]; then
-        echo "deploy: killed by SIG$1 with the ninho server stopped; starting it again (prod may be half deployed: run scripts/prod/deploy.sh again)" >&2
-        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || echo "deploy: the ninho server did not start; prod needs a look" >&2
+        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" >/dev/null 2>&1 && started=1 || started=0
     fi
+    case $started in
+        1) if [[ $stopping == 1 ]]; then
+               say "deploy: killed by SIG$1 during ninho-task -Stop; asked the task to start (nothing happens if it was not this venv's); run scripts/prod/deploy.sh again"
+           else
+               say "deploy: killed by SIG$1 with the ninho server stopped; started it again (prod may be half deployed: run scripts/prod/deploy.sh again)"
+           fi ;;
+        0) say "deploy: killed by SIG$1 with the ninho server stopped; it did not start, prod needs a look" ;;
+        *) say "deploy: killed by SIG$1" ;;
+    esac
     exit "$2"
 }
 trap 'on_signal HUP 129' HUP
 trap 'on_signal INT 130' INT
 trap 'on_signal TERM 143' TERM
+trap 'on_signal PIPE 141' PIPE
 stop_server() {
     [[ $task == 1 && $up == 1 ]] || return 0
     local stop=0
-    up=0   # from here a signal starts it again: Stop-ScheduledTask may already have run
+    up=0 stopping=1   # from here a signal starts it again: Stop-ScheduledTask may already have run
     ninho -Stop -VenvPath "$(win "$PROD_HOME/.venv-prod")" || stop=$?
+    stopping=0
     case $stop in
         0) ;;
         2) task=0 ;;
         *) return "$stop" ;;
     esac
 }
-start_server() {   # starts it and runs the smoke test; fails when the smoke test does
+why=""   # what start_server found wrong: "did not start" or "does not answer"
+start_server() {   # starts it and runs the smoke test; fails when either fails
     [[ $task == 1 ]] || return 0
     if [[ $up == 0 ]]; then
-        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || return
+        local rc=0
+        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || rc=$?
+        if [[ $rc != 0 ]]; then
+            why="did not start (ninho-task -Start exit $rc)"
+            return "$rc"
+        fi
         up=1
     fi
+    why="does not answer"
     ninho -Smoke
 }
 mirrored=0   # 1 once the mirror went through: a rollback then puts the workspace back too
@@ -153,7 +183,7 @@ roll_back() {   # says only what it checked
             echo "deploy: the ninho server answers, but the rollback did not go through; prod needs a look" >&2
         fi
     else
-        echo "deploy: the ninho server does not answer after the rollback either; prod needs a look" >&2
+        echo "deploy: after the rollback the ninho server $why; prod needs a look" >&2
     fi
 }
 
@@ -164,7 +194,7 @@ case $rc in
     0) stop_server || rc=$?
        if [[ $rc != 0 ]]; then
            # The task may be stopped or not: start it (a no-op on a running one) and check it.
-           start_server || echo "deploy: the ninho server does not answer; prod needs a look" >&2
+           start_server || echo "deploy: the ninho server $why; prod needs a look" >&2
            if [[ $rc == 3 ]]; then
                echo "deploy: the ninho server did not stop in time; nothing changed, run scripts/prod/deploy.sh again later" >&2
            else
@@ -198,7 +228,7 @@ case $rc in
            echo "deploy: the C4 diagrams did not build; $PROD_HOME/arquitetura.html is the previous one" >&2
        fi ;;
     3|4|5)
-       [[ $up == 1 ]] || start_server || echo "deploy: the ninho server does not answer; prod needs a look" >&2
+       [[ $up == 1 ]] || start_server || echo "deploy: the ninho server $why; prod needs a look" >&2
        finished "$rc"
        case $rc in
            3) echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2 ;;

@@ -30,8 +30,9 @@ def _tree(root: Path, files: dict[str, str]) -> None:
         (root / rel).write_bytes(text.encode())   # bytes: Windows text mode would write \r\n
 
 
-def _snapshot(root: Path) -> dict[str, bytes]:
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+def _snapshot(root: Path) -> dict[str, bytes | None]:
+    """Every file with its bytes and every folder (None), so a folder left behind shows."""
+    return {p.relative_to(root).as_posix(): p.read_bytes() if p.is_file() else None for p in root.rglob("*")}
 
 
 @pytest.fixture
@@ -199,6 +200,28 @@ def test_undo_without_a_mirror_changes_nothing(ws, capsys):
     assert mw.main(["--undo", str(dst), str(backup)]) == 0
     assert _snapshot(dst) == before
     assert "nothing to undo" in capsys.readouterr().out
+
+
+def test_undo_removes_the_folders_the_mirror_made(ws):
+    src, dst, backup = ws
+    _tree(src, {"apps/novo/deep/x.py": "x\n"})
+    before = _snapshot(dst)
+    assert mw.mirror(src, dst, backup) == 0
+    assert (dst / "apps" / "novo" / "deep").is_dir()
+    assert mw.undo(dst, backup) == 0
+    assert _snapshot(dst) == before
+    assert not (dst / "apps" / "novo").exists()
+    assert (dst / "apps" / "financas").is_dir()   # a folder prod had stays
+
+
+def test_a_malformed_journal_is_a_failed_undo_not_bad_arguments(ws, capsys):
+    _, dst, backup = ws
+    backup.mkdir()
+    (backup / mw.JOURNAL).write_text("garbage\n", encoding="utf-8")
+    assert mw.main(["--undo", str(dst), str(backup)]) == 1
+    err = capsys.readouterr().err
+    assert "undo FAILED" in err
+    assert "mirror_workspace.py" not in err
 
 
 def test_an_undo_that_fails_says_so(ws, monkeypatch, capsys):
