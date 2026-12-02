@@ -163,7 +163,8 @@ def test_the_command_line_takes_release_prod_and_backup(ws):
     src, dst, backup = ws
     assert mw.main([str(src), str(dst), str(backup)]) == 0
     assert (dst / "scripts" / "a.py").is_file()
-    assert not backup.exists()   # nothing in prod changed before the first write: no backup needed
+    # nothing in prod changed before the first write: the backup holds only the journal
+    assert [p.name for p in backup.iterdir()] == [mw.JOURNAL]
     (src / "scripts" / "a.py").write_text("a = 2\n", encoding="utf-8")
     assert mw.main([str(src), str(dst), str(backup)]) == 0
     assert (backup / "scripts" / "a.py").read_text(encoding="utf-8") == "a = 1\n"
@@ -171,7 +172,47 @@ def test_the_command_line_takes_release_prod_and_backup(ws):
 
 def test_bad_arguments_print_the_usage(capsys):
     assert mw.main(["only-one"]) == 2
-    assert "mirror_workspace.py" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "mirror_workspace.py" in err
+    assert "--undo" in err
+    assert mw.main(["--undo", "only-one"]) == 2
+
+
+def test_undo_puts_prod_back_as_it_was_before_a_mirror_that_went_through(ws, capsys):
+    """df-8x0m.23.67: a smoke test that fails after the mirror takes the workspace back with the engine."""
+    src, dst, backup = ws
+    _tree(dst, {"scripts/a.py": "a = 0\n", "scripts/old/gone.py": "x\n", mw.MANIFEST: "scripts/a.py\nscripts/old/gone.py\n"})
+    before = _snapshot(dst)
+    assert mw.main([str(src), str(dst), str(backup)]) == 0
+    assert _snapshot(dst) != before
+    assert mw.main(["--undo", str(dst), str(backup)]) == 0
+    assert _snapshot(dst) == before
+    assert "back as it was" in capsys.readouterr().out
+    assert mw.main(["--undo", str(dst), str(backup)]) == 0   # the journal is spent: a second undo does nothing
+    assert "nothing to undo" in capsys.readouterr().out
+    assert _snapshot(dst) == before
+
+
+def test_undo_without_a_mirror_changes_nothing(ws, capsys):
+    _, dst, backup = ws
+    before = _snapshot(dst)
+    assert mw.main(["--undo", str(dst), str(backup)]) == 0
+    assert _snapshot(dst) == before
+    assert "nothing to undo" in capsys.readouterr().out
+
+
+def test_an_undo_that_fails_says_so(ws, monkeypatch, capsys):
+    src, dst, backup = ws
+    _tree(dst, {"scripts/a.py": "a = 0\n"})
+    assert mw.mirror(src, dst, backup) == 0
+
+    def copy2(*_a, **_k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(mw.shutil, "copy2", copy2)
+    assert mw.main(["--undo", str(dst), str(backup)]) == 1
+    assert "undo FAILED" in capsys.readouterr().err
+    assert (backup / mw.JOURNAL).is_file()   # kept, so the undo can be run again
 
 
 # Two levels, file names never folder names: any two paths can live in one tree.
@@ -196,6 +237,7 @@ def _check_one_mirror(root: Path, old: set[str], new: set[str], local: set[str])
     prod_own = {p: f"prod {p}\n" for p in local | old}
     _tree(dst, prod_own)
     (dst / mw.MANIFEST).write_text("".join(f"{p}\n" for p in old), encoding="utf-8")
+    before = _snapshot(dst)
     assert mw.mirror(src, dst, root / "bk") == 0
     after = _snapshot(dst)
     for p in new - {p for p in new if mw.is_local(p)}:
@@ -207,3 +249,5 @@ def _check_one_mirror(root: Path, old: set[str], new: set[str], local: set[str])
             assert p not in after
         elif p not in new:
             assert after[p] == text.encode()
+    assert mw.undo(dst, root / "bk") == 0
+    assert _snapshot(dst) == before

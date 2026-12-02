@@ -14,8 +14,9 @@
 # scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit over prod's,
 # leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2); last,
 # ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ 200, /api/eu and one
-# route of each module 401). Without the task (not registered yet) the server is neither stopped,
-# started nor checked.
+# route of each module 401). Without the task (not registered yet, disabled, or another venv's) the
+# server is neither stopped, started nor checked. A deploy killed (HUP, TERM, INT) while the server
+# is stopped starts it again on its way out and says so; a SIGKILL cannot be caught.
 # After a deploy that went through, the C4 diagrams of that commit are built (modelo.py html, LikeC4
 # by npx) and copied to $PROD_HOME/arquitetura.html, the page to open on Windows (df-oa3j); a failed
 # build only warns, since prod is already deployed.
@@ -31,9 +32,11 @@
 # time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
 # Exit 6 means the smoke test failed and prod went back to the previous release.
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
-# previous release. After every rollback the server is started and checked again, and the output
-# says whether the release before answers.
-# In cases 3, 4 and 5 a server this deploy stopped is started again.
+# previous release. A rollback after the mirror went through (a failed smoke test) also puts the
+# workspace back (mirror_workspace.py --undo). After every rollback the server is started and
+# checked again, and the output says only what was checked.
+# In cases 3, 4 and 5 a server this deploy stopped is started again. A ninho-task -Stop that fails
+# (not "still up") exits with its own code: nothing changed, but retrying will not help.
 #
 # Paths come from ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), never from the
 # repository: PROD_HOME, the Windows prod folder as WSL sees it, and PROD_TMP, a work folder on C:
@@ -100,12 +103,26 @@ args=(-Wheel "$(win "${wheels[0]}")" -Constraints "$(win "$work/constraints.txt"
 
 # The ninho server: task=1 while its task exists, up=1 while this deploy has not stopped it.
 task=1 up=1
+# A deploy killed while the server is stopped starts it before it goes (df-8x0m.23.67). The state
+# file stays "running", so the next deploy reports this one.
+on_signal() {
+    trap - HUP TERM INT
+    if [[ $task == 1 && $up == 0 ]]; then
+        echo "deploy: killed by SIG$1 with the ninho server stopped; starting it again (prod may be half deployed: run scripts/prod/deploy.sh again)" >&2
+        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || echo "deploy: the ninho server did not start; prod needs a look" >&2
+    fi
+    exit "$2"
+}
+trap 'on_signal HUP 129' HUP
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
 stop_server() {
     [[ $task == 1 && $up == 1 ]] || return 0
     local stop=0
+    up=0   # from here a signal starts it again: Stop-ScheduledTask may already have run
     ninho -Stop -VenvPath "$(win "$PROD_HOME/.venv-prod")" || stop=$?
     case $stop in
-        0) up=0 ;;
+        0) ;;
         2) task=0 ;;
         *) return "$stop" ;;
     esac
@@ -118,11 +135,23 @@ start_server() {   # starts it and runs the smoke test; fails when the smoke tes
     fi
     ninho -Smoke
 }
-roll_back() {
+mirrored=0   # 1 once the mirror went through: a rollback then puts the workspace back too
+roll_back() {   # says only what it checked
+    local back=1
     stop_server || echo "deploy: the ninho server did not stop for the rollback" >&2
-    update_prod -Rollback || echo "deploy: the rollback failed too; prod needs a look" >&2
-    if start_server; then
-        echo "deploy: the release before is back and the ninho server answers" >&2
+    if [[ $mirrored == 1 ]]; then
+        python3 "$work/src/scripts/prod/mirror_workspace.py" --undo "$PROD_HOME/workspaces/GetFinance" \
+            "$work/workspace-backup" || { back=0; echo "deploy: the workspace did not go back; prod needs a look" >&2; }
+    fi
+    update_prod -Rollback || { back=0; echo "deploy: the rollback failed too; prod needs a look" >&2; }
+    if [[ $task == 0 ]]; then
+        [[ $back == 0 ]] || echo "deploy: the release before is back (no ninho task: the server was not checked)" >&2
+    elif start_server; then
+        if [[ $back == 1 ]]; then
+            echo "deploy: the release before is back and the ninho server answers" >&2
+        else
+            echo "deploy: the ninho server answers, but the rollback did not go through; prod needs a look" >&2
+        fi
     else
         echo "deploy: the ninho server does not answer after the rollback either; prod needs a look" >&2
     fi
@@ -134,10 +163,15 @@ update_prod -Check || rc=$?
 case $rc in
     0) stop_server || rc=$?
        if [[ $rc != 0 ]]; then
-           echo "deploy: the ninho server did not stop (exit $rc); nothing changed" >&2
-           ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || true
-           finished 3
-           exit 3
+           # The task may be stopped or not: start it (a no-op on a running one) and check it.
+           start_server || echo "deploy: the ninho server does not answer; prod needs a look" >&2
+           if [[ $rc == 3 ]]; then
+               echo "deploy: the ninho server did not stop in time; nothing changed, run scripts/prod/deploy.sh again later" >&2
+           else
+               echo "deploy: ninho-task -Stop failed with exit $rc (a PowerShell error, such as access denied to the task); nothing changed, prod needs a look" >&2
+           fi
+           finished "$rc"
+           exit "$rc"
        fi ;;
     3|5) ;;   # refused before anything was stopped: said below
     *) finished "$rc"
@@ -150,6 +184,7 @@ fi
 if [[ $rc == 0 ]]; then
     python3 "$work/src/scripts/prod/mirror_workspace.py" "$work/src/workspaces/GetFinance" \
         "$PROD_HOME/workspaces/GetFinance" "$work/workspace-backup" || rc=$?
+    [[ $rc != 0 ]] || mirrored=1
 fi
 if [[ $rc == 0 ]] && ! start_server; then
     rc=6

@@ -56,8 +56,9 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 
 ## Known traps
 
-- In prod the running server holds the install: a deploy refuses while it runs, so stop it first
-  and start it again after (`docs/commands.md`, "Updating prod"; df-5dy3).
+- In prod the running server holds the install: `scripts/prod/deploy.sh` stops it through its task
+  before the install and starts it again after, then runs the smoke test (df-8x0m.23.67);
+  update-prod run by hand still refuses while it runs (`docs/commands.md`, "Updating prod"; df-5dy3).
 - The screen route `/{caminho:path}` is declared last and is a GET: a GET route added after it is never
   reached; other methods still are (`ninho/servidor/app.py::tela`).
 - The 200 of a data route needs a real session, so its prod check is done with a real session: the screen opened on the phone or the PC, or the route called with a session cookie

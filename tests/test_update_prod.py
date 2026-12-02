@@ -212,6 +212,17 @@ def test_only_the_ninho_task_running_from_the_venv_refuses_the_update(prod, ninh
     assert "STARTED" in r.stdout
     _wait_ninho_task("Running")
 
+    # A disabled task is like no task: Start-ScheduledTask would throw, and the deploy would read
+    # that as a failed smoke test and roll a good release back.
+    assert _ps(f"Stop-ScheduledTask {NINHO_TASK}; Disable-ScheduledTask {NINHO_TASK} | Out-Null").returncode == 0
+    _wait_ninho_task("Disabled")
+    r = _ninho("-Stop", prod["venv"])
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert "is disabled" in r.stdout
+    r = _ninho("-Start", prod["venv"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "STARTED" not in r.stdout
+
     ninho_task(prod["tmp"] / "another" / ".venv-prod")
     r = _update(prod, "self")
     assert r.returncode == 4, r.stdout + r.stderr

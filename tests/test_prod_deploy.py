@@ -4,7 +4,8 @@ The script runs for real in a throwaway git repository; uv, wslpath and powershe
 PATH that record their arguments, so no test touches prod, Windows or the network. npx (LikeC4) is a
 stub too: its build writes a placeholder page. The ninho server is a fake too (df-8x0m.23.67): the
 powershell.exe stub names each call by what it does (check, stop, install, start, smoke, rollback)
-and answers the exit codes a test gives for that kind of call.
+and answers the exit codes a test gives for that kind of call. A start notes whether the mirror
+had already run, and a call can send the deploy a signal, as a closed session would.
 """
 import os
 import shutil
@@ -37,7 +38,8 @@ done
 """,
     "wslpath": '#!/usr/bin/env bash\necho "W:$2"\n',
     # Each call is one kind; its exit codes come from STUB_RC_<kind> ("3" or "1 0"...), one per
-    # call of that kind, and 0 once they run out.
+    # call of that kind, and 0 once they run out. A start logs "mirrored" when STUB_SEE exists;
+    # STUB_SIGNAL_<kind> (TERM, HUP...) sends that signal to the deploy during that kind of call.
     "powershell.exe": """#!/usr/bin/env bash
 case "$*" in
   *"ninho-task.ps1 -Stop"*) kind=stop ;;
@@ -48,7 +50,11 @@ case "$*" in
   *update-prod.ps1*) kind=install ;;
   *) kind=unknown ;;
 esac
-echo "ps $kind $*" >> "$STUB_LOG"
+seen=""
+[[ $kind == start && -e ${STUB_SEE:-/nonexistent} ]] && seen=" mirrored"
+echo "ps $kind $*$seen" >> "$STUB_LOG"
+sig=STUB_SIGNAL_$kind
+[[ -z ${!sig:-} ]] || kill -s "${!sig}" "$PPID"
 n=$(grep -c "^ps $kind " "$STUB_LOG")
 var=STUB_RC_$kind
 rcs=(${!var:-})
@@ -90,7 +96,7 @@ def prod(tmp_path):
     # DEPLOY_NOW: a Wednesday noon, outside the closed windows, whatever the real clock says.
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "UV": str(bin_dir / "uv"),
            "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log"),
-           "DEPLOY_NOW": OPEN}
+           "DEPLOY_NOW": OPEN, "STUB_SEE": str(home / "workspaces" / "GetFinance" / "scripts" / "a.py")}
     return {"repo": repo, "env": env, "log": tmp_path / "calls.log", "home": home, "tmp": tmp_path}
 
 
@@ -150,8 +156,32 @@ def test_the_ninho_server_is_stopped_before_the_install_and_started_and_checked_
     assert f"-File W:{work}/src/scripts/prod/update-prod.ps1 {venv} -DataForgeHome W:{prod['home']} -Check" in calls[0]
     for call in calls[1], calls[3]:   # the release's own ninho-task.ps1, on prod's venv
         assert f"-File W:{work}/src/scripts/prod/ninho-task.ps1 -" in call
-        assert call.endswith(venv)
+        assert f" {venv}" in call
     assert calls[4].endswith("ninho-task.ps1 -Smoke")
+    assert calls[3].endswith(" mirrored")   # the server starts on the mirrored workspace
+
+
+@pytest.mark.parametrize(("signal", "rc"), [("HUP", 129), ("INT", 130), ("TERM", 143)])
+def test_a_deploy_killed_with_the_server_stopped_starts_it_again(prod, signal, rc):
+    """A session closed mid-deploy (df-4j83) must not leave the server down until the next boot."""
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_SIGNAL_install": signal})
+    assert r.returncode == rc
+    assert f"killed by SIG{signal} with the ninho server stopped; starting it again" in r.stderr
+    assert _kinds(prod) == ["check", "stop", "install", "start"]
+    assert _state(prod).startswith("running ")   # the next deploy reports this one
+
+
+def test_a_deploy_killed_before_the_stop_starts_nothing(prod):
+    r = _deploy(prod["repo"], {**prod["env"], "STUB_SIGNAL_check": "TERM"})
+    assert r.returncode == 143
+    assert "killed" not in r.stderr
+    assert _kinds(prod) == ["check"]
+
+
+def test_a_deploy_killed_without_a_ninho_task_starts_nothing(prod):
+    r = _deploy(prod["repo"], {**_with(prod, stop="2"), "STUB_SIGNAL_install": "TERM"})
+    assert r.returncode == 143
+    assert _kinds(prod) == ["check", "stop", "install"]
 
 
 def test_without_the_ninho_task_the_server_is_neither_started_nor_checked(prod):
@@ -164,9 +194,20 @@ def test_without_the_ninho_task_the_server_is_neither_started_nor_checked(prod):
 def test_a_server_that_does_not_stop_changes_nothing_and_is_started_again(prod):
     r = _deploy(prod["repo"], _with(prod, stop="3"))
     assert r.returncode == 3
-    assert "did not stop" in r.stderr
-    assert _kinds(prod) == ["check", "stop", "start"]
+    assert "did not stop in time; nothing changed, run scripts/prod/deploy.sh again later" in r.stderr
+    assert _kinds(prod) == ["check", "stop", "start", "smoke"]
     assert not _mirrored(prod).exists()
+
+
+def test_a_stop_that_fails_is_not_reported_as_busy(prod):
+    """An error of ninho-task -Stop (access denied to the task) never passes on a retry."""
+    r = _deploy(prod["repo"], _with(prod, stop="1"))
+    assert r.returncode == 1
+    assert "ninho-task -Stop failed with exit 1" in r.stderr
+    assert "again later" not in r.stderr
+    assert _kinds(prod) == ["check", "stop", "start", "smoke"]
+    assert not _mirrored(prod).exists()
+    assert "rollback" not in _kinds(prod)
 
 
 @pytest.mark.parametrize(("rcs", "said"), [({"check": "5"}, "a job runs"), ({"check": "3"}, "prod is busy")])
@@ -246,6 +287,23 @@ def test_a_failed_rollback_is_reported(prod):
     r = _deploy(prod["repo"], _with(prod, install="1", rollback="1"))
     assert r.returncode == 1
     assert "the rollback failed too" in r.stderr
+    assert "the release before is back" not in r.stderr
+    assert "the ninho server answers, but the rollback did not go through" in r.stderr
+
+
+def test_a_rollback_without_a_ninho_task_does_not_say_the_server_answers(prod):
+    r = _deploy(prod["repo"], _with(prod, stop="2", install="1"))
+    assert r.returncode == 1
+    assert "the release before is back (no ninho task: the server was not checked)" in r.stderr
+    assert "answers" not in r.stderr
+
+
+@pytest.mark.parametrize("rcs", [{"smoke": "1"}, {"start": "1"}])
+def test_a_server_that_does_not_come_back_after_a_refusal_is_reported(prod, rcs):
+    r = _deploy(prod["repo"], _with(prod, install="3", **rcs))
+    assert r.returncode == 3
+    assert "the ninho server does not answer; prod needs a look" in r.stderr
+    assert "rollback" not in _kinds(prod)
 
 
 def test_a_failed_smoke_test_rolls_back_and_starts_the_release_before(prod):
@@ -257,6 +315,39 @@ def test_a_failed_smoke_test_rolls_back_and_starts_the_release_before(prod):
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
     assert _state(prod) == f"finished {sha} 6\n"
     assert not _page(prod).exists()
+
+
+@pytest.mark.parametrize("before", ["a = 0\n", None])
+def test_a_failed_smoke_test_puts_the_workspace_back_too(prod, before):
+    """The mirror ran before the smoke test: engine and workspace go back together."""
+    if before is not None:
+        _mirrored(prod).parent.mkdir(parents=True)
+        _mirrored(prod).write_text(before, encoding="utf-8")
+    r = _deploy(prod["repo"], _with(prod, smoke="1 0"))
+    assert r.returncode == 6
+    if before is None:
+        assert not _mirrored(prod).exists()
+    else:
+        assert _mirrored(prod).read_text(encoding="utf-8") == before
+    assert (prod["home"] / "workspaces" / "GetFinance" / ".env").read_text(encoding="utf-8") == "prod's own\n"
+    assert "back as it was before the mirror" in r.stdout
+
+
+def test_a_workspace_that_does_not_go_back_is_reported(prod):
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    journal = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}" / "workspace-backup" / ".mirror-journal"
+    # The smoke test's call removes what the undo needs: a journal naming a backup that is not there.
+    env = _with(prod, smoke="1 0")
+    _mirrored(prod).parent.mkdir(parents=True)
+    _mirrored(prod).write_text("a = 0\n", encoding="utf-8")
+    bin_dir = Path(env["PATH"].split(os.pathsep)[0])
+    real = (bin_dir / "powershell.exe").read_text(encoding="utf-8")
+    (bin_dir / "powershell.exe").write_text(
+        real.replace('seen=""', f'seen=""\n[[ $kind == smoke ]] && rm -rf "{journal.parent}/scripts"'), encoding="utf-8")
+    r = _deploy(prod["repo"], env)
+    assert r.returncode == 6
+    assert "the workspace did not go back; prod needs a look" in r.stderr
+    assert "the release before is back" not in r.stderr
 
 
 def test_a_release_before_that_does_not_answer_either_is_reported(prod):

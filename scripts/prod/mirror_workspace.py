@@ -1,6 +1,7 @@
 """Mirror a workspace of a release onto prod, leaving prod's own files alone (df-bsb2.2.6.2).
 
     python3 scripts/prod/mirror_workspace.py <release workspace dir> <prod workspace dir> <backup dir>
+    python3 scripts/prod/mirror_workspace.py --undo <prod workspace dir> <backup dir>
 
 scripts/prod/deploy.sh runs it after update-prod installed the release, with the workspace from the
 same commit (git archive), so prod's engine and workspace come from one commit.
@@ -14,6 +15,10 @@ same commit (git archive), so prod's engine and workspace come from one commit.
   from that checkout is done by hand once (df-bsb2.2.6.3).
 - Any failure puts back every file it changed (from the backup dir) and exits 1, so the caller can
   roll back the engine too.
+- A mirror that went through leaves JOURNAL in the backup dir (what it created and what it saved);
+  --undo reads it and puts prod's workspace back as it was before that mirror. deploy.sh runs it
+  when a later step fails, the smoke test of the ninho server included, so the workspace goes back
+  with the engine (df-8x0m.23.67).
 
 Exit codes: 0 mirrored or nothing to do, 1 failed (prod's workspace is as it was), 2 bad arguments.
 Standard library only: it runs on the WSL system Python, outside any venv.
@@ -23,6 +28,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 MANIFEST = ".mirrored-files"
+JOURNAL = ".mirror-journal"
 LOCAL_DIRS = ("data", "report", "triggers", "deploy/.ledger", ".venv", ".git")
 LOCAL_FILES = (".env", "dataforge.db", "config/investments.yaml", MANIFEST)
 CACHE_DIRS = ("__pycache__", ".pytest_cache", "node_modules")
@@ -92,6 +98,19 @@ class Mirror:
             (self.dst / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.backup / rel, self.dst / rel)
 
+    def keep_journal(self) -> None:
+        self.backup.mkdir(parents=True, exist_ok=True)
+        lines = [f"created {rel}" for rel in self.created] + [f"saved {rel}" for rel in self.saved]
+        (self.backup / JOURNAL).write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+
+    @classmethod
+    def from_journal(cls, dst: Path, backup: Path) -> "Mirror":
+        run = cls(dst, dst, backup)
+        for line in (backup / JOURNAL).read_text(encoding="utf-8").splitlines():
+            kind, rel = line.split(" ", 1)
+            (run.created if kind == "created" else run.saved).append(rel)
+        return run
+
 
 def mirror(src: Path, dst: Path, backup: Path) -> int:
     if not src.is_dir():
@@ -117,6 +136,7 @@ def mirror(src: Path, dst: Path, backup: Path) -> int:
         manifest = dst / MANIFEST
         run.save(MANIFEST)
         manifest.write_text("".join(f"{rel}\n" for rel in files), encoding="utf-8")
+        run.keep_journal()
     except OSError as exc:
         print(f"mirror: FAILED ({exc}); putting {dst} back as it was", file=sys.stderr)
         run.undo()
@@ -125,14 +145,35 @@ def mirror(src: Path, dst: Path, backup: Path) -> int:
     return 0
 
 
+def undo(dst: Path, backup: Path) -> int:
+    """Puts prod's workspace back as it was before the mirror whose JOURNAL is in backup."""
+    if not (backup / JOURNAL).is_file():
+        print(f"mirror: no {JOURNAL} in {backup}, nothing to undo")
+        return 0
+    try:
+        Mirror.from_journal(dst, backup).undo()
+    except OSError as exc:
+        print(f"mirror: undo FAILED ({exc}); {dst} needs a look", file=sys.stderr)
+        return 1
+    (backup / JOURNAL).unlink()
+    print(f"mirror: {dst} is back as it was before the mirror")
+    return 0
+
+
+def _usage() -> int:
+    print("\n".join(line.strip() for line in __doc__.strip().splitlines()[2:4]), file=sys.stderr)
+    return 2
+
+
 def main(argv: list[str]) -> int:
     try:
+        if argv[:1] == ["--undo"]:
+            dst, backup = (Path(a) for a in argv[1:])
+            return undo(dst, backup)
         src, dst, backup = (Path(a) for a in argv)
     except ValueError:
-        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
-        return 2
+        return _usage()
     return mirror(src, dst, backup)
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

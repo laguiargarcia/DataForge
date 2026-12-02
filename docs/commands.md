@@ -142,18 +142,24 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    `aplicar`).
 3. **Stop.** `scripts/prod/ninho-task.ps1 -Stop` stops the task `\ninho\servidor` when it runs the
    server from `.venv-prod`, and waits (up to 60 s) until the task is not `Running` and nothing
-   listens on port 8100. A server that does not stop: it is started again, exit 3. No such task
-   (Lucas has not registered it, or it runs another venv): the deploy goes on with no stop, start or
-   smoke test; a server started by hand from `.venv-prod` then makes update-prod refuse (exit 3).
+   listens on port 8100. A server that does not stop in time: it is started again and checked,
+   exit 3. A `-Stop` that fails otherwise (a PowerShell error, such as access denied to the task)
+   exits with its own code: nothing changed, but a retry will not help. No such task (Lucas has not
+   registered it, it is disabled, or it runs another venv): the deploy goes on with no stop, start
+   or smoke test; a server started by hand from `.venv-prod` then makes update-prod refuse (exit 3).
+   A deploy killed (HUP, TERM, INT; a closed session) while the server is stopped starts the task on
+   its way out and says so; the state file stays `running`, so the next deploy reports it.
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
    Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,
    `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens` and `/api/desejos` must answer 401. It
    prints one `<route> <status>` line each.
-6. **A failed smoke test** stops the server, rolls back to the release before (`update-prod.ps1
-   -Rollback`), starts it and runs the smoke test again: exit 6, and the output says whether the
-   release before answers (`the release before is back and the ninho server answers`) or not
-   (`prod needs a look`). Any other failure after the stop (install, mirror) rolls back and starts
+6. **A failed smoke test** stops the server, puts `workspaces/GetFinance` back as it was before the
+   mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
+   rolls back to the release before (`update-prod.ps1 -Rollback`), starts it and runs the smoke test
+   again: exit 6. The output says only what was checked: `the release before is back and the ninho
+   server answers`, `no ninho task: the server was not checked`, or `prod needs a look` when the
+   undo, the rollback or the server failed. Any other failure after the stop (install, mirror) rolls back and starts
    the server the same way; a refusal or a failed Python move (3, 4, 5) starts it on the release
    that was there.
 
@@ -166,7 +172,8 @@ before df-8x0m.23.67 has no copy: rolling back to it leaves the scripts as they 
 lock, a process runs from `.venv-prod`, or the server did not stop), nothing changed, run it again
 later; 4 the move to the release's Python failed and the old venv is back; 5 refused inside a
 closed window or while a job runs, nothing changed, run it again after; 6 the smoke test failed and
-prod went back to the release before; anything else, a failed step, rolled back.
+prod went back to the release before; 129, 130, 143 killed by HUP, INT, TERM (the server started
+again); anything else, a failed step (rolled back) or a failed `ninho-task -Stop` (nothing changed).
 
 One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
 `$PROD_TMP/df-deploy.state` (`PROD_TMP` of `prod.env`) says `running <sha> <time>` from the start and `finished <sha> <exit>` at
