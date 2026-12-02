@@ -1,0 +1,9 @@
+[Unit]
+Description=Every 5 min: deploy DataForge main to prod when origin/main moved (df-8x0m.23.58)
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

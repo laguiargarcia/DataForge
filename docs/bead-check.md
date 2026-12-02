@@ -45,7 +45,7 @@ hook does not read, so create them one at a time. `bd todo add` is refused too: 
 labels (df-8x0m.23.51).
 
 The ids come from `origin/main:arquitetura/modelo.json` (`model_on_main`), not from the checkout:
-the hook runs the main checkout's `check.py`, whose tree only moves on Lucas's pull, while
+the hook runs the main checkout's `check.py`, whose tree only moves when the automatic deploy pulls, while
 `origin/main` moves with any `git fetch`. So a box created on your own branch only counts after it
 merges: until then, use its parent box or `c4:transversal`. With no `modelo.json` on `origin/main`,
 or one that is not a JSON object with element ids, the rule does not run (fail open). The main

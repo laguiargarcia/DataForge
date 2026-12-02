@@ -75,7 +75,8 @@ someone with no real data at all). The workspace's own README, section "Leak gua
 Prod is `.venv-prod` in the Windows folder, a non-editable install that the Task Scheduler runs,
 plus the workspaces under `<win>/workspaces/`. `scripts/prod/deploy.sh` updates both, and the
 post-merge hook runs it after `git pull --ff-only` on main in the main checkout (paths from
-`~/.config/dataforge/prod.env`; read its header). It builds the wheel of HEAD, stops the ninho
+`~/.config/dataforge/prod.env`; read its header); a timer makes that pull when origin/main moves
+("The automatic deploy" below). It builds the wheel of HEAD, stops the ninho
 server, runs `scripts/prod/update-prod.ps1` (keeps every release for `-Rollback`), then
 `scripts/prod/mirror_workspace.py` copies `workspaces/GetFinance` of the same commit over prod's
 (df-bsb2.2.6.2), and last starts the server again and runs its smoke test ("The deploy stops and
@@ -181,6 +182,45 @@ One deploy runs at a time: a second one while another holds the lock exits 3 and
 the end; when the shell that ran the pull dies mid-deploy (a session closed during `git pull`), the
 next deploy says `did not reach its end` and starts over (df-4j83). Prod itself then is the release
 before, as `.venv-prod\dataforge-releases\current.json` shows.
+
+**The automatic deploy** (df-8x0m.23.58). Nobody runs `git pull` for a deploy: the systemd user
+timer `dataforge-auto-deploy.timer` runs `scripts/prod/auto-deploy.sh` in the main checkout 3
+minutes after WSL starts and then 5 minutes after each run ends. So a PR merged into main is on
+prod within about 6 minutes (with WSL off, when it comes back). Each run:
+
+1. `git fetch origin main`; when the main checkout is behind, `git pull --ff-only`, and the
+   post-merge hook deploys as above.
+2. It reads `$PROD_TMP/df-deploy.state` for the commit checked out. `finished <HEAD> 0`: nothing to
+   do. Refused (`3`, `5`: prod busy, a closed window, a job running), a `running` left by a killed
+   deploy, or another commit: it runs `scripts/prod/deploy.sh`, so a refused deploy is tried again
+   on every run until it goes. Any other code: that deploy failed and prod went back to the release
+   before; it is **not** tried again (each try takes the ninho server down for a minute), and every
+   run exits 1 until a new commit reaches main or someone runs `scripts/prod/deploy.sh` by hand.
+
+It forces nothing: a main checkout off main, or one that cannot fast-forward, fails the run and
+deploys nothing. To see it:
+
+```bash
+systemctl --user list-timers dataforge-auto-deploy.timer   # the next run
+systemctl --user status dataforge-auto-deploy.service      # the last run: failed = a deploy failed
+journalctl --user -u dataforge-auto-deploy.service -n 50   # what the last runs said
+cat "$PROD_TMP/df-deploy.state"                            # finished <sha> <exit> (PROD_TMP of prod.env)
+systemctl --user start dataforge-auto-deploy.service       # run it now instead of waiting (it waits for the deploy)
+```
+
+A session that needs its merged PR on prod now runs that last command, without asking; it never
+needs `git pull` in the main checkout (which still deploys, through the same lock). Installing it,
+once per machine (the units are `scripts/prod/systemd/`, linked from the main checkout, so a pull
+updates them; after a change to a unit, `systemctl --user daemon-reload`):
+
+```bash
+systemctl --user link ~/src/DataForge/scripts/prod/systemd/dataforge-auto-deploy.service \
+                      ~/src/DataForge/scripts/prod/systemd/dataforge-auto-deploy.timer
+systemctl --user enable --now dataforge-auto-deploy.timer
+```
+
+To stop it (a risky change is about to merge, prod must stay as it is):
+`systemctl --user disable --now dataforge-auto-deploy.timer`; the same `enable --now` turns it on.
 
 By hand, the engine only (the copy of update-prod in use lives in
 `.venv-prod\dataforge-releases\tooling\`):
