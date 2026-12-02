@@ -60,7 +60,7 @@ def _preparar(tmp_path, so_banco=False, carregar=True):
         seed(tmp_path, "curated", t, df)
     if carregar:
         with closing(abrir(tmp_path / "edicao")) as conn:
-            carga_inicial(conn, *_dic_rules())
+            carga_inicial(conn, "p-ana", *_dic_rules())
     return tabelas
 
 

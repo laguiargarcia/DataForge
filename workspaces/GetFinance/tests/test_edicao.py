@@ -2,6 +2,9 @@
 e versão (df-cns.8.1)."""
 import sqlite3
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 
 import polars as pl
@@ -9,12 +12,35 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
 
-from edicao import abrir, carga_inicial, ler_correcoes, ler_dicionario, ler_tabelas, ler_versao
+from edicao import (
+    DONO_PROVISORIO,
+    Recusa,
+    VariasPessoas,
+    abrir,
+    abrir_leitura,
+    carga_inicial,
+    dono_ou_provisorio,
+    dono_unico,
+    excluir_categoria,
+    excluir_correcao,
+    ler_correcoes,
+    ler_dicionario,
+    ler_explicacoes,
+    ler_mapeamento,
+    ler_tabelas,
+    ler_versao,
+    leitura_consistente,
+    salvar_categoria,
+    salvar_correcao,
+    salvar_explicacao,
+    salvar_regra,
+)
 
 DIC = pl.DataFrame({"subcategoria": ["Groceries", "Salario"],
                     "categoria": ["Alimentação", "Salário"],
                     "Tipo": ["Essencial", "Salário"]})
 RULES = pl.DataFrame({"padrao": ["viacao ficticia"], "subcategoria": ["Onibus"]})
+ANA, BETO = "p-ana", "p-beto"
 
 
 @pytest.fixture
@@ -34,41 +60,41 @@ def aberto(tmp_path):
 def test_abrir_cria_esquema(aberto):
     aberto().close()
     conn = aberto()
-    dic = ler_dicionario(conn)
+    dic = ler_dicionario(conn, ANA)
     assert dic.height == 0
     assert dic.columns == ["subcategoria", "categoria", "Tipo"]
 
 
 def test_carga_inicial_insere(aberto):
     conn = aberto()
-    assert carga_inicial(conn, DIC, RULES) == (2, 1)
-    dic, rules = ler_tabelas(conn)
+    assert carga_inicial(conn, ANA, DIC, RULES) == (2, 1)
+    dic, rules = ler_tabelas(conn, ANA)
     assert dic.sort("subcategoria").equals(DIC.sort("subcategoria"))
     assert rules.equals(RULES)
 
 
 def test_carga_inicial_nao_sobrescreve(aberto):
     conn = aberto()
-    carga_inicial(conn, DIC, RULES)
+    carga_inicial(conn, ANA, DIC, RULES)
     with conn:
         conn.execute("UPDATE categorias SET categoria = 'Editada' WHERE subcategoria = 'Groceries'")
-    assert carga_inicial(conn, DIC, RULES) == (0, 0)
-    dic = ler_dicionario(conn)
+    assert carga_inicial(conn, ANA, DIC, RULES) == (0, 0)
+    dic = ler_dicionario(conn, ANA)
     assert dic.filter(pl.col("subcategoria") == "Groceries")["categoria"].item() == "Editada"
 
 
 def test_ler_tabelas_falha_sem_carga(aberto):
     conn = aberto()
     with pytest.raises(RuntimeError, match="carga_inicial_edicao"):
-        ler_tabelas(conn)
+        ler_tabelas(conn, ANA)
 
 
 def test_subcategoria_duplicada_rejeitada(aberto):
     conn = aberto()
     dup = pl.concat([DIC, DIC.head(1)])
     with pytest.raises(sqlite3.IntegrityError):
-        carga_inicial(conn, dup, RULES)
-    assert ler_dicionario(conn).height == 0
+        carga_inicial(conn, ANA, dup, RULES)
+    assert ler_dicionario(conn, ANA).height == 0
 
 
 def test_chaves_nao_aceitam_nulo(aberto):
@@ -76,65 +102,307 @@ def test_chaves_nao_aceitam_nulo(aberto):
     sem_sub = pl.DataFrame({"subcategoria": [None], "categoria": ["X"], "Tipo": ["Essencial"]},
                            schema={"subcategoria": pl.String, "categoria": pl.String, "Tipo": pl.String})
     with pytest.raises(sqlite3.IntegrityError):
-        carga_inicial(conn, sem_sub, RULES)
+        carga_inicial(conn, ANA, sem_sub, RULES)
     sem_padrao = pl.DataFrame({"padrao": [None], "subcategoria": ["Onibus"]},
                               schema={"padrao": pl.String, "subcategoria": pl.String})
     with pytest.raises(sqlite3.IntegrityError):
-        carga_inicial(conn, DIC, sem_padrao)
+        carga_inicial(conn, ANA, DIC, sem_padrao)
 
 
 def test_correcoes_e_versao_vazias_num_banco_novo(aberto):
     conn = aberto()
-    assert ler_correcoes(conn).columns == ["transacao_id", "subcategoria"]
-    assert ler_correcoes(conn).height == 0
-    assert ler_versao(conn) == 0
+    assert ler_correcoes(conn, ANA).columns == ["transacao_id", "subcategoria"]
+    assert ler_correcoes(conn, ANA).height == 0
+    assert ler_versao(conn, ANA) == 0
 
 
-def test_abrir_banco_antigo_cria_as_tabelas_novas(tmp_path, aberto):
-    antigo = sqlite3.connect(tmp_path / "e.db")
-    antigo.executescript("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
-                         "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
-                         "INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial');")
-    antigo.commit()
-    antigo.close()
+ANTIGO = """
+CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);
+CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);
+CREATE TABLE correcoes (transacao_id TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);
+CREATE TABLE explicacoes (conta TEXT NOT NULL, ate TEXT NOT NULL, diferenca REAL NOT NULL, motivo TEXT NOT NULL,
+                          PRIMARY KEY (conta, ate));
+CREATE TABLE versao (id INTEGER PRIMARY KEY CHECK (id = 1), numero INTEGER NOT NULL, editado_em TEXT);
+INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial'), ('Salario', 'Salário', 'Salário');
+INSERT INTO mapeamento VALUES ('viacao ficticia', 'Groceries');
+INSERT INTO correcoes VALUES ('tx1', 'Salario');
+INSERT INTO explicacoes VALUES ('conta-ficticia', '2026-05-28T19:00:00+00:00', 9.93, 'seguro');
+INSERT INTO versao VALUES (1, 7, '2026-11-20T12:00:00Z');
+"""
+
+
+@pytest.fixture
+def antigo(tmp_path):
+    """Um edicao.db no esquema de antes das pessoas, com uma linha de cada tabela (duas categorias)."""
+    caminho = tmp_path / "e.db"
+    conn = sqlite3.connect(caminho)
+    conn.executescript(ANTIGO)
+    conn.close()
+    return caminho
+
+
+def _tudo(conn, pessoa):
+    return (ler_dicionario(conn, pessoa).rows(), ler_mapeamento(conn, pessoa).rows(),
+            ler_correcoes(conn, pessoa).rows(), ler_explicacoes(conn, pessoa).rows(), ler_versao(conn, pessoa))
+
+
+def test_um_banco_antigo_migra_com_todas_as_linhas_para_a_unica_pessoa_com_financas(antigo):
+    conn = abrir(antigo, [ANA])
+    assert _tudo(conn, ANA) == (
+        [("Groceries", "Alimentação", "Essencial"), ("Salario", "Salário", "Salário")],
+        [("viacao ficticia", "Groceries")], [("tx1", "Salario")],
+        [("conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro")], 7)
+    assert _tudo(conn, BETO) == ([], [], [], [], 0)
+    assert dono_unico(conn) == ANA
+    assert not [t for (t,) in conn.execute("SELECT name FROM sqlite_master WHERE name LIKE '%antiga'")]
+    conn.close()
+
+
+def test_com_mais_de_uma_pessoa_com_financas_a_migracao_recusa_e_nada_muda(antigo):
+    antes = antigo.read_bytes()
+    with pytest.raises(Recusa, match="2 pessoas com o módulo finanças"):
+        abrir(antigo, [ANA, BETO])
+    with pytest.raises(Recusa, match="0 pessoas"):
+        abrir(antigo, [])
+    assert antigo.read_bytes() == antes
+
+
+def test_uma_migracao_que_falha_no_meio_nao_deixa_nada_pela_metade(antigo):
+    conn = sqlite3.connect(antigo)
+    conn.execute("DROP TABLE explicacoes")
+    conn.execute("CREATE TABLE explicacoes (conta TEXT, ate TEXT, diferenca REAL, motivo TEXT)")
+    conn.execute("INSERT INTO explicacoes VALUES ('c', 'a', NULL, 'm')")   # o esquema novo não aceita nulo
+    conn.commit()
+    conn.close()
+    with pytest.raises(sqlite3.IntegrityError):
+        abrir(antigo, [ANA])
+    conn = sqlite3.connect(antigo)
+    assert [c[1] for c in conn.execute("PRAGMA table_info(categorias)")] == ["subcategoria", "categoria", "tipo"]
+    assert conn.execute("SELECT COUNT(*) FROM categorias").fetchone()[0] == 2
+    conn.close()
+
+
+def test_o_banco_antigo_lido_so_para_leitura_e_de_uma_pessoa_so_como_antes(antigo):
+    conn = abrir_leitura(antigo)
+    assert dono_unico(conn) is None
+    assert _tudo(conn, None)[0:3] == ([("Groceries", "Alimentação", "Essencial"), ("Salario", "Salário", "Salário")],
+                                      [("viacao ficticia", "Groceries")], [("tx1", "Salario")])
+    assert ler_versao(conn, None) == 7
+    conn.close()
+    with closing(sqlite3.connect(antigo)) as bruto:   # a leitura não migra
+        assert "pessoa" not in [c[1] for c in bruto.execute("PRAGMA table_info(categorias)")]
+
+
+def test_quem_nao_conhece_pessoas_migra_para_o_dono_provisorio_e_o_ninho_o_adota(antigo):
+    abrir(antigo).close()
+    leitura = abrir_leitura(antigo)
+    assert dono_unico(leitura) == DONO_PROVISORIO
+    leitura.close()
+    conn = abrir(antigo, [ANA])
+    assert dono_unico(conn) == ANA
+    assert _tudo(conn, ANA)[4] == 7
+    conn.close()
+
+
+def test_adotar_com_duas_pessoas_ou_chaves_repetidas_recusa(antigo):
+    abrir(antigo).close()
+    with pytest.raises(Recusa, match="2 pessoas"):
+        abrir(antigo, [ANA, BETO])
+    conn = sqlite3.connect(antigo)
+    conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Groceries', 'x', 'y')")
+    conn.commit()
+    conn.close()
+    with pytest.raises(Recusa, match="mesma chave"):
+        abrir(antigo, [ANA])
+    conn = abrir_leitura(antigo)
+    assert sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM categorias")) == sorted([DONO_PROVISORIO, ANA])
+    conn.close()
+
+
+def test_duas_pessoas_tem_cada_uma_o_seu_mercado(aberto):
     conn = aberto()
-    assert ler_dicionario(conn).height == 1
-    assert ler_correcoes(conn).height == 0
-    assert ler_versao(conn) == 0
+    salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
+    salvar_categoria(conn, BETO, None, "Mercado", "Compras", "Não Essencial")
+    salvar_regra(conn, BETO, None, "padaria ficticia", "Mercado")
+    assert ler_dicionario(conn, ANA).rows() == [("Mercado", "Alimentação", "Essencial")]
+    assert ler_dicionario(conn, BETO).rows() == [("Mercado", "Compras", "Não Essencial")]
+    assert ler_mapeamento(conn, ANA).is_empty()
+    salvar_categoria(conn, ANA, "Mercado", "Supermercado", "Alimentação", "Essencial")   # renomear não toca o dele
+    assert ler_dicionario(conn, BETO).rows() == [("Mercado", "Compras", "Não Essencial")]
+    assert ler_mapeamento(conn, BETO).rows() == [("padaria ficticia", "Mercado")]
+    with pytest.raises(Recusa) as recusa:   # a regra dele aponta para uma subcategoria que ela não tem
+        salvar_regra(conn, ANA, None, "padaria ficticia", "Mercado")
+    assert recusa.value.motivo == "invalido"
+
+
+def test_a_edicao_de_uma_pessoa_nao_sobe_a_versao_da_outra(aberto):
+    conn = aberto()
+    salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
+    salvar_categoria(conn, ANA, None, "Lazer", "Lazer", "Não Essencial")
+    salvar_categoria(conn, BETO, None, "Mercado", "Compras", "Não Essencial")
+    assert (ler_versao(conn, ANA), ler_versao(conn, BETO)) == (2, 1)
+    salvar_correcao(conn, BETO, "tx1", "Mercado")
+    excluir_correcao(conn, BETO, "tx1")
+    salvar_explicacao(conn, BETO, "conta-ficticia", "2026-05-28T19:00:00+00:00", 1.0, "motivo")
+    assert (ler_versao(conn, ANA), ler_versao(conn, BETO)) == (2, 4)
+    with pytest.raises(Recusa):
+        excluir_categoria(conn, BETO, "Lazer")   # é da ana
+    assert (ler_versao(conn, ANA), ler_versao(conn, BETO)) == (2, 4)
+    assert ler_correcoes(conn, ANA).is_empty()
+    assert ler_explicacoes(conn, ANA).is_empty()
+
+
+def test_o_etl_recusa_com_edicoes_de_duas_pessoas(aberto):
+    conn = aberto()
+    salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
+    assert dono_unico(conn) == ANA
+    salvar_categoria(conn, BETO, None, "Mercado", "Compras", "Não Essencial")
+    with pytest.raises(VariasPessoas, match="2 pessoas"):
+        dono_unico(conn)
+    with pytest.raises(VariasPessoas):
+        dono_ou_provisorio(conn)
 
 
 def test_ler_correcoes_e_versao(aberto):
     conn = aberto()
     with conn:
-        conn.execute("INSERT INTO correcoes VALUES ('tx1', 'Groceries')")
-        conn.execute("INSERT INTO versao (id, numero, editado_em) VALUES (1, 7, '2026-11-20T12:00:00Z')")
-    assert ler_correcoes(conn).rows() == [("tx1", "Groceries")]
-    assert ler_versao(conn) == 7
+        conn.execute("INSERT INTO correcoes VALUES ('p-ana', 'tx1', 'Groceries')")
+        conn.execute("INSERT INTO versao (pessoa, numero, editado_em) VALUES ('p-ana', 7, '2026-11-20T12:00:00Z')")
+    assert ler_correcoes(conn, ANA).rows() == [("tx1", "Groceries")]
+    assert ler_versao(conn, ANA) == 7
 
 
-def test_versao_tem_uma_linha_so(aberto):
+def test_versao_tem_uma_linha_por_pessoa(aberto):
     conn = aberto()
+    conn.execute("INSERT INTO versao (pessoa, numero) VALUES ('p-ana', 1)")
+    conn.execute("INSERT INTO versao (pessoa, numero) VALUES ('p-beto', 1)")
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO versao (id, numero) VALUES (2, 1)")
+        conn.execute("INSERT INTO versao (pessoa, numero) VALUES ('p-ana', 2)")
 
 
 # --- divergências explicadas da conferência pelo saldo (df-y26v) ----------------------------------
 
 def test_explicacao_grava_troca_e_desfaz_subindo_a_versao(aberto):
-    from edicao import Recusa, excluir_explicacao, ler_explicacoes, salvar_explicacao
+    from edicao import excluir_explicacao
     conn = aberto()
-    assert ler_explicacoes(conn).is_empty()
-    salvar_explicacao(conn, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "  seguro antes da coleta ")
-    salvar_explicacao(conn, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro do cartão")
-    assert ler_explicacoes(conn).rows() == [("conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro do cartão")]
-    assert ler_versao(conn) == 2
-    excluir_explicacao(conn, "conta-ficticia", "2026-05-28T19:00:00+00:00")
-    assert ler_explicacoes(conn).is_empty()
-    assert ler_versao(conn) == 3
+    assert ler_explicacoes(conn, ANA).is_empty()
+    salvar_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "  seguro antes da coleta ")
+    salvar_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro do cartão")
+    assert ler_explicacoes(conn, ANA).rows() == [("conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro do cartão")]
+    assert ler_versao(conn, ANA) == 2
+    excluir_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00")
+    assert ler_explicacoes(conn, ANA).is_empty()
+    assert ler_versao(conn, ANA) == 3
     with pytest.raises(Recusa) as recusa:
-        excluir_explicacao(conn, "conta-ficticia", "2026-05-28T19:00:00+00:00")
+        excluir_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00")
     assert recusa.value.motivo == "ausente"
     with pytest.raises(Recusa) as recusa:
-        salvar_explicacao(conn, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "   ")
+        salvar_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "   ")
     assert recusa.value.motivo == "invalido"
-    assert ler_versao(conn) == 3   # recusa não muda nada
+    assert ler_versao(conn, ANA) == 3   # recusa não muda nada
+
+
+# --- as corridas e os cantos que a revisão achou (df-8x0m.23.6.8.2, rodada 1) ---------------------
+
+def _provisorio_e_ana(caminho):
+    """O estado da corrida: o app do PC gravou como provisório num banco que o ninho já adotou."""
+    conn = abrir(caminho)
+    with conn:
+        conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Mercado', 'Alimentação', 'Essencial')")
+        conn.execute("INSERT INTO versao VALUES ('provisorio', 2, '2026-11-20T12:00:00Z')")
+        conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Lazer', 'Lazer', 'Não Essencial')")
+        conn.execute("INSERT INTO versao VALUES ('p-ana', 3, '2026-11-21T12:00:00Z')")
+    conn.close()
+
+
+def test_um_banco_com_linhas_do_provisorio_e_da_pessoa_se_cura_na_abertura_do_ninho(tmp_path):
+    caminho = tmp_path / "e.db"
+    _provisorio_e_ana(caminho)
+    conn = abrir(caminho, [ANA])
+    assert sorted(ler_dicionario(conn, ANA)["subcategoria"]) == ["Lazer", "Mercado"]
+    assert ler_versao(conn, ANA) == 5   # a soma: nunca volta, e difere da aplicada
+    assert dono_unico(conn) == ANA
+    assert conn.execute("SELECT editado_em FROM versao").fetchone()[0] == "2026-11-21T12:00:00Z"
+    assert conn.execute("SELECT COUNT(*) FROM versao").fetchone()[0] == 1
+    conn.close()
+
+
+def _escrever_sem_pessoa(caminho):
+    with closing(abrir(caminho)) as conn:
+        salvar_categoria(conn, None, None, "Mercado", "Alimentação", "Essencial")
+
+
+def test_quem_nao_conhece_pessoas_grava_como_a_unica_que_o_banco_tem_mesmo_se_o_ninho_adota_no_meio(tmp_path):
+    """A pessoa é escolhida dentro da transação: o ninho adota enquanto o escritor espera o bloqueio."""
+    caminho = tmp_path / "e.db"
+    with closing(abrir(caminho)) as conn, conn:
+        conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Lazer', 'Lazer', 'Não Essencial')")
+    adotando = sqlite3.connect(caminho)
+    adotando.execute("BEGIN IMMEDIATE")   # o ninho está no meio da adoção
+    with ThreadPoolExecutor(1) as pool:
+        escrita = pool.submit(_escrever_sem_pessoa, caminho)
+        time.sleep(0.3)
+        adotando.execute("UPDATE categorias SET pessoa = 'p-ana'")
+        adotando.commit()
+        escrita.result(timeout=10)
+    adotando.close()
+    with closing(abrir(caminho)) as conn:
+        assert sorted(ler_dicionario(conn, ANA)["subcategoria"]) == ["Lazer", "Mercado"]
+        assert dono_unico(conn) == ANA
+        assert ler_versao(conn, ANA) == 1
+
+
+def test_a_leitura_consistente_segura_a_migracao_ate_acabar(antigo):
+    leitura = abrir_leitura(antigo)
+    escritor = sqlite3.connect(antigo, timeout=0.1)
+    with leitura_consistente(leitura) as pessoa:
+        assert pessoa is None
+        escritor.execute("BEGIN IMMEDIATE")
+        escritor.execute("ALTER TABLE categorias RENAME TO outra")
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            escritor.commit()
+    escritor.rollback()
+    escritor.close()
+    leitura.close()
+
+
+def test_a_versao_sozinha_nao_faz_dono(aberto):
+    conn = aberto()
+    salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
+    excluir_categoria(conn, ANA, "Mercado")   # sobra só a linha da versão dela
+    salvar_categoria(conn, BETO, None, "Lazer", "Lazer", "Não Essencial")
+    assert dono_unico(conn) == BETO
+    assert ler_versao(conn, ANA) == 2
+
+
+def _abrir_e_ler(caminho, financistas, dono):
+    with closing(abrir(caminho, financistas)) as conn:
+        return ler_dicionario(conn, dono).height, ler_versao(conn, dono), dono_unico(conn)
+
+
+def test_dois_abridores_ao_mesmo_tempo_migram_uma_vez_com_e_sem_a_lista(antigo, tmp_path):
+    for financistas in ([ANA], None):
+        caminho = tmp_path / f"{financistas}.db"
+        caminho.write_bytes(antigo.read_bytes())
+        dono = ANA if financistas else DONO_PROVISORIO
+        with ThreadPoolExecutor(4) as pool:
+            lidos = [f.result(timeout=30) for f in [pool.submit(_abrir_e_ler, caminho, financistas, dono) for _ in range(4)]]
+        assert lidos == [(2, 7, dono)] * 4
+
+
+def test_um_banco_antigo_so_com_parte_das_tabelas_migra_e_ganha_as_outras(tmp_path):
+    caminho = tmp_path / "e.db"
+    with closing(sqlite3.connect(caminho)) as antigo, antigo:
+        antigo.executescript("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
+                             "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+                             "INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial');")
+    conn = abrir(caminho, [ANA])
+    assert ler_dicionario(conn, ANA).height == 1
+    assert ler_correcoes(conn, ANA).is_empty()
+    assert ler_versao(conn, ANA) == 0
+    conn.close()
+
+
+def test_a_recusa_diz_a_saida_que_existe(antigo):
+    with pytest.raises(Recusa, match="python -m ninho pessoas modulos"):
+        abrir(antigo, [ANA, BETO])

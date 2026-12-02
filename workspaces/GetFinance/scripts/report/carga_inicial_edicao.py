@@ -12,7 +12,7 @@ import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent))
-from edicao import abrir, carga_inicial
+from edicao import abrir, carga_inicial, dono_ou_provisorio
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--dicionario", required=True)
@@ -31,7 +31,7 @@ dicionario = pl.read_csv(_caminho(args.dicionario), encoding="utf8", infer_schem
 mapeamento = pl.read_csv(_caminho(args.mapeamento), encoding="utf8", infer_schema_length=0)
 
 with closing(abrir(_connection_root("edicao"))) as conn:   # fecha também quando a carga falha
-    n_dic, n_map = carga_inicial(conn, dicionario, mapeamento)
+    n_dic, n_map = carga_inicial(conn, dono_ou_provisorio(conn), dicionario, mapeamento)
 
 
 def _msg(n):

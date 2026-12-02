@@ -428,7 +428,7 @@ def test_task_le_as_explicacoes_do_banco_de_edicao(tmp_path):
     # df-y26v: a marca feita no app (edicao.db) chega à tabela; o aviso da quebra não sai para ela.
     _seed(tmp_path, 40.0, 40.0)
     conn = abrir(tmp_path / "edicao")   # a conexão edicao do teste é o próprio arquivo
-    salvar_explicacao(conn, "banco-conta-0001", "2026-06-02T19:00:00+00:00", -20.0, MOTIVO)
+    salvar_explicacao(conn, "p-ana", "banco-conta-0001", "2026-06-02T19:00:00+00:00", -20.0, MOTIVO)
     conn.close()
     _run(tmp_path, 4)
     out = _delta_util.read(tmp_path, "curated", "conferencia_saldo").sort("ate")

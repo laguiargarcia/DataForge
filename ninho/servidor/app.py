@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.financas import aplicar, edicoes, leitura
 from ninho.lista.rotas import rotas as rotas_lista
-from ninho.servidor import dependencias, sessoes
+from ninho.servidor import dependencias, pessoas, sessoes
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir
 
 TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
@@ -120,17 +120,30 @@ def _recusada(recusa: edicoes.Recusa) -> HTTPException:
     return HTTPException(_STATUS[recusa.motivo], str(recusa))
 
 
-@app.get("/api/financas/edicoes", dependencies=_FINANCAS)
-def ler_edicoes(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
-    """The corrections, the categories to choose from and whether there are edits not applied yet."""
-    return edicoes.ler(workspace)
+def _financistas(conn: Annotated[sqlite3.Connection, Depends(conexao)]) -> list[str]:
+    """The ids of the people who have the finance module: who may inherit the edits from before they had owners."""
+    return [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
 
 
-@app.put("/api/financas/correcoes/{transacao_id:path}", dependencies=_FINANCAS)
-def corrigir(transacao_id: str, corpo: Correcao, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+Financistas = Annotated[list[str], Depends(_financistas)]
+
+
+@app.get("/api/financas/edicoes")
+def ler_edicoes(pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """The person's corrections, the categories to choose from and whether there are edits not applied yet."""
+    try:
+        return edicoes.ler(workspace, pessoa["id"], financistas)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@app.put("/api/financas/correcoes/{transacao_id:path}")
+def corrigir(transacao_id: str, corpo: Correcao, pessoa: Annotated[dict, Depends(exigir("financas"))],
+             financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
     """Set the category of one transaction; the published tables change at the next "apply"."""
     try:
-        edicoes.corrigir(workspace, transacao_id, corpo.subcategoria)
+        edicoes.corrigir(workspace, pessoa["id"], financistas, transacao_id, corpo.subcategoria)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
     except edicoes.Recusa as recusa:
@@ -138,11 +151,11 @@ def corrigir(transacao_id: str, corpo: Correcao, workspace: Annotated[Path, Depe
     return {"transacao_id": transacao_id, "subcategoria": corpo.subcategoria.strip()}
 
 
-@app.delete("/api/financas/correcoes/{transacao_id:path}", status_code=status.HTTP_204_NO_CONTENT,
-            dependencies=_FINANCAS)
-def desfazer_correcao(transacao_id: str, workspace: Annotated[Path, Depends(_workspace)]) -> None:
+@app.delete("/api/financas/correcoes/{transacao_id:path}", status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_correcao(transacao_id: str, pessoa: Annotated[dict, Depends(exigir("financas"))],
+                      financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> None:
     try:
-        edicoes.desfazer(workspace, transacao_id)
+        edicoes.desfazer(workspace, pessoa["id"], financistas, transacao_id)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 

@@ -1,6 +1,7 @@
 """The app database and the finance edits (df-8x0m.23.13.3, docs/architecture-v2/edits.md): only the
 server writes; a correction is saved at once and adds 1 to the version; the pipeline reads the same
 database, read-only, and its next "apply" (the reclassificar job) publishes the corrected category."""
+import os
 import sqlite3
 
 import polars as pl
@@ -8,7 +9,9 @@ import pytest
 
 from ninho import banco
 from ninho.financas import leitura, regras
-from tests.ninho.conftest import AUTH, WORKSPACE, rodar_job
+from ninho.servidor import banco as banco_do_app
+from ninho.servidor import pessoas
+from tests.ninho.conftest import AUTH, BETO, WORKSPACE, rodar_job
 
 
 
@@ -76,7 +79,7 @@ def test_a_abertura_do_pipeline_nao_consegue_escrever(workspace):
     edicao = regras.edicao(workspace)
     conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
-        assert edicao.ler_versao(conn) >= 0
+        assert edicao.ler_versao(conn, None) >= 0
         with pytest.raises(sqlite3.OperationalError):
             conn.execute("INSERT INTO correcoes (transacao_id, subcategoria) VALUES ('x', 'y')")
     finally:
@@ -88,7 +91,7 @@ def test_a_abertura_do_pipeline_sem_arquivo_le_vazio_e_nao_cria_nada(workspace, 
     ausente = tmp_path / "data" / "edicao.db"
     conn = edicao.abrir_leitura(ausente)
     try:
-        assert edicao.ler_correcoes(conn).is_empty()
+        assert edicao.ler_correcoes(conn, None).is_empty()
         with pytest.raises(sqlite3.OperationalError):
             conn.execute("INSERT INTO correcoes (transacao_id, subcategoria) VALUES ('x', 'y')")
     finally:
@@ -117,3 +120,71 @@ def test_pasta_que_nao_e_um_workspace_nao_ganha_banco(cliente, tmp_path, monkeyp
 
 def test_o_banco_do_app_e_o_arquivo_da_conexao_edicao_do_workspace(workspace):
     assert banco.caminho(workspace) == workspace / "data" / "edicao.db"
+
+
+def _dar_financas_ao_beto() -> None:
+    with banco_do_app.aberto(os.environ["NINHO_BANCO"]) as conn:
+        pessoas.definir_modulos(conn, "beto", ["financas", "lista", "desejos"])
+
+
+def _id(cliente, auth) -> str:
+    return cliente.get("/api/eu", auth=auth).json()["id"]
+
+
+def _donos(workspace) -> list[str]:
+    conn = regras.edicao(workspace).abrir_leitura(banco.caminho(workspace))
+    try:
+        return sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM categorias"))
+    finally:
+        conn.close()
+
+
+def test_as_edicoes_semeadas_sem_dono_passam_para_a_unica_pessoa_com_financas(cliente, workspace):
+    assert _donos(workspace) == [regras.edicao(workspace).DONO_PROVISORIO]
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
+    assert _donos(workspace) == [_id(cliente, AUTH)]
+
+
+def test_com_duas_pessoas_com_financas_o_banco_sem_dono_nao_abre_e_diz_por_que(cliente, workspace):
+    transacao, nova = _classificada(workspace)["id"][0], "Groceries"
+    _dar_financas_ao_beto()
+    antes = banco.caminho(workspace).read_bytes()
+    r = cliente.get("/api/financas/edicoes", auth=AUTH)
+    assert r.status_code == 409
+    assert "2 pessoas com o módulo finanças" in r.json()["detail"]
+    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 409
+    assert banco.caminho(workspace).read_bytes() == antes
+
+
+def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(cliente, workspace):
+    transacao, nova = _alvo(cliente, workspace)   # ana tem o dicionario semeado
+    _dar_financas_ao_beto()
+    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 200
+    ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
+    beto = cliente.get("/api/financas/edicoes", auth=BETO).json()
+    assert ana["pendente"] is True
+    assert (beto["versao"], beto["correcoes"], beto["categorias"]) == (0, [], [])   # a lista de quem chega começa vazia
+    edicao = regras.edicao(workspace)
+    with banco.aberto(workspace, [_id(cliente, AUTH), _id(cliente, BETO)]) as conn:
+        edicao.salvar_categoria(conn, _id(cliente, AUTH), None, "Mercado", "Alimentação", "Essencial")
+        edicao.salvar_categoria(conn, _id(cliente, BETO), None, "Mercado", "Compras", "Essencial")
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["versao"] == ana["versao"] + 1   # só a dela
+    depois = cliente.get("/api/financas/edicoes", auth=BETO).json()
+    assert (depois["versao"], [c["subcategoria"] for c in depois["categorias"]]) == (1, ["Mercado"])
+    dela = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
+    assert [c["categoria"] for c in dela if c["subcategoria"] == "Mercado"] == ["Alimentação"]
+    assert [c["categoria"] for c in depois["categorias"]] == ["Compras"]
+    # a correção dela, na transação dela, não vale para ele: ele não tem a subcategoria dela
+    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=BETO).status_code == 422
+
+
+def test_uma_pessoa_nao_desfaz_a_correcao_da_outra(cliente, workspace):
+    transacao, nova = _alvo(cliente, workspace)
+    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 200
+    _dar_financas_ao_beto()
+    ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
+
+    assert cliente.delete(f"/api/financas/correcoes/{transacao}", auth=BETO).status_code == 404
+
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json() == ana
+    assert cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"] == 0

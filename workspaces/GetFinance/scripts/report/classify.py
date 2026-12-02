@@ -14,17 +14,20 @@ import polars as pl
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent))
 from classificacao import SUB_SEM_CATEGORIA, classificar
-from edicao import abrir_leitura, ler_correcoes, ler_tabelas, ler_versao
+from edicao import abrir_leitura, ler_correcoes, ler_tabelas, ler_versao, leitura_consistente
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # curated
 parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
-with closing(abrir_leitura(_connection_root("edicao"))) as conn:   # fecha também quando a leitura falha
-    dicionario, mapeamento = ler_tabelas(conn)
-    correcoes = ler_correcoes(conn)
-    versao = ler_versao(conn)
+# Fecha também quando a leitura falha. Até classificar por pessoa: as edições da única pessoa que tem linhas
+# (um banco ainda no esquema antigo é de uma pessoa só); com duas, a leitura recusa e a rodada para.
+# Tudo no mesmo retrato do banco.
+with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
+    dicionario, mapeamento = ler_tabelas(conn, pessoa)
+    correcoes = ler_correcoes(conn, pessoa)
+    versao = ler_versao(conn, pessoa)
 
 fact = read_delta_table(args.source, "fact_transaction")
 classificada = classificar(fact, dicionario, mapeamento, correcoes)
