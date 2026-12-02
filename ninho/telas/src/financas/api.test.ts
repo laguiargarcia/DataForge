@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, corrigir, desfazer, lerMeses, lerResumo, lerTransacoes } from './api'
+import { andamento, apagarCategoria, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerMeses, lerResumo, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -61,5 +61,20 @@ describe('api', () => {
     const f = falso(resposta(200, { mes: '2026-06', entrou: null, categorias: [] }))
     expect((await lerResumo('2026-06')).categorias).toEqual([])
     expect(f.mock.calls[0][0]).toBe('api/financas/resumo?mes=2026-06')
+  })
+
+  it('cria e muda categorias e regras, com o nome antigo num segmento só', async () => {
+    const f = falso(resposta(201, {}), resposta(200, {}), resposta(204), resposta(200, { regra: {}, efeito: null }), resposta(200, {}), resposta(204))
+    await salvarCategoria(null, { subcategoria: 'a', categoria: 'b', tipo: 'Fixo' })
+    await salvarCategoria('a/..', { subcategoria: 'c', categoria: 'b', tipo: 'Fixo' })
+    await apagarCategoria('c d')
+    await salvarRegra(null, { padrao: 'x', subcategoria: 'a' })
+    await salvarRegra('x/y', { padrao: 'z', subcategoria: 'a' })
+    await apagarRegra('z')
+    expect(f.mock.calls.map(([u, o]) => `${o?.method} ${u}`)).toEqual([
+      'POST api/financas/categorias', 'PUT api/financas/categorias/a%2F%2E%2E', 'DELETE api/financas/categorias/c%20d',
+      'POST api/financas/regras', 'PUT api/financas/regras/x%2Fy', 'DELETE api/financas/regras/z',
+    ])
+    expect(JSON.parse(f.mock.calls[0][1]!.body as string)).toEqual({ subcategoria: 'a', categoria: 'b', tipo: 'Fixo' })
   })
 })

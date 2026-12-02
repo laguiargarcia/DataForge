@@ -19,9 +19,11 @@ type Props = Readonly<{
   visivel: boolean
   /** Um aplicar terminou e as tabelas publicadas podem ter mudado: quem as mostra relê. */
   aoAplicar: () => void
+  /** Quantas gravações de outra parte (as Categorias) mudaram a versão das edições: relê, para a faixa de pendência aparecer. */
+  gravacoes: number
 }>
 
-export function Transacoes({ mes, visivel, aoAplicar }: Props) {
+export function Transacoes({ mes, visivel, aoAplicar, gravacoes }: Props) {
   const mesAtual = useRef(mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
   const [edicoes, setEdicoes] = useState<Carga<Edicoes>>({ fase: 'carregando' })
@@ -52,7 +54,7 @@ export function Transacoes({ mes, visivel, aoAplicar }: Props) {
     setFiltro(SEM_FILTRO)
     carregarTransacoes(mes)
   }, [mes, carregarTransacoes])
-  useEffect(() => { carregarEdicoes() }, [carregarEdicoes])
+  useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
     if (!execucaoInteira) return   // um aplicar já está em curso: o toque não pede outro
