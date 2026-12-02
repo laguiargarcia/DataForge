@@ -171,12 +171,27 @@ def test_the_command_line_takes_release_prod_and_backup(ws):
     assert (backup / "scripts" / "a.py").read_text(encoding="utf-8") == "a = 1\n"
 
 
-def test_bad_arguments_print_the_usage(capsys):
-    assert mw.main(["only-one"]) == 2
-    err = capsys.readouterr().err
-    assert "mirror_workspace.py" in err
-    assert "--undo" in err
-    assert mw.main(["--undo", "only-one"]) == 2
+USAGE = (
+    "python3 scripts/prod/mirror_workspace.py <release workspace dir> <prod workspace dir> <backup dir>\n"
+    "python3 scripts/prod/mirror_workspace.py --undo <prod workspace dir> <backup dir>\n"
+)
+
+
+@pytest.mark.parametrize("argv", [["only-one"], ["a", "b", "c", "d"], ["--undo", "only-one"],
+                                  ["--undo", "a", "b", "c"], ["--undo"], []])
+def test_bad_arguments_print_the_usage(argv, capsys):
+    assert mw.main(argv) == 2
+    assert capsys.readouterr().err == USAGE
+
+
+def test_the_journal_names_what_was_created_and_saved_and_its_folder_is_made(tmp_path):
+    """keep_journal makes the backup folder, parents included, even when nothing was saved."""
+    src, dst = tmp_path / "release", tmp_path / "prod"
+    _tree(src, {"novo.py": "n\n"})
+    _tree(dst, {"velho.py": "v\n"})
+    backup = tmp_path / "work" / "deep" / "bk"
+    assert mw.mirror(src, dst, backup) == 0
+    assert (backup / mw.JOURNAL).read_bytes() == b"created novo.py\ncreated .mirrored-files\n"
 
 
 def test_undo_puts_prod_back_as_it_was_before_a_mirror_that_went_through(ws, capsys):
@@ -274,3 +289,40 @@ def _check_one_mirror(root: Path, old: set[str], new: set[str], local: set[str])
             assert after[p] == text.encode()
     assert mw.undo(dst, root / "bk") == 0
     assert _snapshot(dst) == before
+
+
+# File names a journal line must carry whole: spaces (also leading), non-ASCII (the test loop runs
+# with an ASCII default encoding, so a dropped encoding= fails here). Lower case only, no trailing
+# space or dot, and no "s" (so no name is "sub"): every name is a valid, distinct file on Windows too.
+_NAME = st.text(alphabet="abé ç1", min_size=1, max_size=5).filter(lambda n: not n.endswith(" "))
+_REL = st.one_of(_NAME, st.builds("sub/{}".format, _NAME))
+
+
+@settings(max_examples=60, deadline=None)
+@given(old=st.dictionaries(_REL, st.sampled_from(["0", "1"]), max_size=5),
+       new=st.dictionaries(_REL, st.sampled_from(["0", "1"]), max_size=5),
+       manifest=st.booleans())
+def test_property_the_journal_lists_each_change_and_undo_puts_prod_back(old, new, manifest):
+    """The journal says, one line each, which files the mirror created and which it saved; --undo
+    from it puts prod back byte for byte, folders included."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        src, dst, backup = root / "src", root / "dst", root / "bk"
+        src.mkdir()
+        dst.mkdir()
+        _tree(src, new)
+        _tree(dst, old)
+        if manifest:
+            _tree(dst, {mw.MANIFEST: "".join(f"{rel}\n" for rel in old)})
+        before = _snapshot(dst)
+        assert mw.mirror(src, dst, backup) == 0
+        after = _snapshot(dst)
+        files = {rel for rel, data in after.items() if data is not None} | {rel for rel, data in before.items() if data is not None}
+        created = {rel for rel in files if before.get(rel) is None and after.get(rel) is not None}
+        saved = {rel for rel in files if before.get(rel) is not None and after.get(rel) != before[rel]}
+        if manifest:
+            saved.add(mw.MANIFEST)   # always rewritten, so always saved
+        lines = (backup / mw.JOURNAL).read_text(encoding="utf-8").splitlines()
+        assert sorted(lines) == sorted([f"created {rel}" for rel in created] + [f"saved {rel}" for rel in saved])
+        assert mw.main(["--undo", str(dst), str(backup)]) == 0
+        assert _snapshot(dst) == before

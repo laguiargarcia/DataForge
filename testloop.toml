@@ -238,9 +238,12 @@ min_score = 1.0
 # Only its own tests: test_prod_deploy.py runs it as a subprocess, which a mutant cannot (mutmut's trampoline).
 tests = ["tests/test_prod_mirror.py"]
 copy = ["scripts/prod/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 172 mutants, 167 killed. The 5 survivors are Equivalent: the manifest's encoding="utf-8" turned into
-# None, "UTF-8" or dropped, on read and write; the mirror runs in WSL, whose default is UTF-8.
-min_score = 0.9709
+# 255 mutants, 250 killed (df-8x0m.23.67: the journal and --undo). The 5 survivors are Equivalent:
+# encoding="utf-8" turned into "UTF-8" (the same codec) on the manifest's read and write and the
+# journal's read and write, and from_journal's Mirror(None, dst, backup) for (dst, dst, backup):
+# undo() never reads src, only dst and backup. None or a dropped encoding dies on the non-ASCII
+# names of test_property_the_journal_lists_each_change_and_undo_puts_prod_back.
+min_score = 0.9803
 
 # GetFinance's report scripts (df-mbi7). The workspace tests import them by bare name (a sys.path.insert
 # of scripts/report), and its `tests` package is the one copied here, not the engine's. `tests` lists the
