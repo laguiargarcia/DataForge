@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { lerMeses } from './api'
+import { Categorias } from './Categorias'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Logo } from '../Logo'
 
-// A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Resumo e
-// Transações; Categorias, Conferência e Extratos entram acrescentando um item em PARTES) e a troca
+// A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
+// Resumo e Categorias; Conferência e Extratos entram acrescentando um item em PARTES) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -16,6 +17,7 @@ import { Logo } from '../Logo'
 const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
   { id: 'resumo', rotulo: 'Resumo' },
+  { id: 'categorias', rotulo: 'Categorias' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
@@ -41,6 +43,8 @@ export function Financas() {
   const [parte, setParte] = useState(parteInicial)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
+  const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
+  const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
 
   useEffect(() => {
@@ -66,10 +70,10 @@ export function Financas() {
             </h1>
             <Logo />
           </div>
-          <nav className="flex gap-2 mt-1" aria-label="Partes de Finanças">
+          <nav className="flex mt-1" aria-label="Partes de Finanças">
             {PARTES.map(({ id, rotulo }) => (
               <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
-                className={`h-11 px-4 rounded-[999px] font-semibold ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
+                className={`h-11 px-2 rounded-[999px] font-semibold ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
                 {rotulo}
               </button>
             ))}
@@ -94,8 +98,9 @@ export function Financas() {
       </header>
 
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
-        <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} />
+        <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
         {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
+        {parte === 'categorias' && <Categorias aplicados={aplicados} aoGravar={aoGravar} />}
       </main>
     </div>
   )
