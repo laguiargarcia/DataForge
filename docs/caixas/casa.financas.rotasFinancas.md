@@ -29,6 +29,7 @@ It does not classify and does not compute the balance check: those are the pipel
 ## Rules and invariants
 
 - A refusal of `edicao` maps to 422/409/404 (`main.py::_STATUS`, `::_gravar`); DataForge down or erroring is 502 (`::_pedir`).
+- The app does not know people: it writes and reads as the only owner `edicao.db` has (the placeholder owner on a database from before the owners) and answers 409 when the database has more than one (`main.py::_dono`; [edits](../architecture-v2/edits.md), "Edits per person").
 - Saving writes the official `edicao.db` directly, with no draft; Apply only queues the job, which
   waits if another job of the workspace runs (`main.py::_gravar`, `::aplicar`).
 - Paths come from the workspace's `connections/connections.yaml` (`main.py::_conexao`), the same the scripts use.

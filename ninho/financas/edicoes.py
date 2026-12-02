@@ -3,7 +3,14 @@
 The skeleton handles one kind of edit, the correction of one transaction's category; the rest of
 today's edits (categories, rules, explanations) come with the screens that need them. Every write
 goes through the rules module, which validates, writes and adds 1 to the version in one transaction.
+
+The edits are a person's own (docs/architecture-v2/people-and-visibility.md, "Finances per person"):
+every function takes the id of the person logged in, and ``financistas``, the ids of the people who
+have the finance module, which the database opens with to migrate a database from before the owners.
 """
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from ninho import banco
@@ -19,34 +26,41 @@ class Recusa(Exception):
         self.motivo = motivo
 
 
-def ler(workspace: Path) -> dict:
-    """What a screen needs to edit: the corrections, the categories to choose from, the version of
-    the edits and the version the pipeline last applied (``pendente`` when they differ)."""
+def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
+    """What a screen needs to edit: the person's corrections, the categories to choose from, the
+    version of her edits and the version the pipeline last applied (``pendente`` when they differ)."""
     edicao = regras.edicao(workspace)
-    with banco.aberto(workspace) as conn:
-        versao = edicao.ler_versao(conn)
-        correcoes = edicao.ler_correcoes(conn).to_dicts()
-        categorias = edicao.ler_dicionario(conn).rename({"Tipo": "tipo"}).to_dicts()
+    with _aberto(workspace, financistas) as conn:
+        versao = edicao.ler_versao(conn, pessoa)
+        correcoes = edicao.ler_correcoes(conn, pessoa).to_dicts()
+        categorias = edicao.ler_dicionario(conn, pessoa).rename({"Tipo": "tipo"}).to_dicts()
     aplicada = leitura.versao_aplicada(workspace)
     return {"versao": versao, "versao_aplicada": aplicada, "pendente": versao != (aplicada or 0),
             "correcoes": correcoes, "categorias": categorias}
 
 
-def _gravar(workspace: Path, funcao: str, *args: str) -> None:
-    edicao = regras.edicao(workspace)
-    with banco.aberto(workspace) as conn:
-        try:
-            getattr(edicao, funcao)(conn, *args)
-        except edicao.Recusa as recusa:
-            raise Recusa(recusa.motivo, str(recusa)) from recusa
+@contextmanager
+def _aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connection]:
+    """The database open, with the rules' refusal (more than one person to inherit the old rows)
+    turned into this module's."""
+    try:
+        with banco.aberto(workspace, financistas) as conn:
+            yield conn
+    except regras.edicao(workspace).Recusa as recusa:
+        raise Recusa(recusa.motivo, str(recusa)) from recusa
 
 
-def corrigir(workspace: Path, transacao_id: str, subcategoria: str) -> None:
+def _gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str) -> None:
+    with _aberto(workspace, financistas) as conn:
+        getattr(regras.edicao(workspace), funcao)(conn, pessoa, *args)
+
+
+def corrigir(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str, subcategoria: str) -> None:
     """Set the category of one transaction, which must be one the pipeline published."""
     if not leitura.existe(workspace, transacao_id):
         raise Recusa("ausente", "essa transação não existe")
-    _gravar(workspace, "salvar_correcao", transacao_id, subcategoria)
+    _gravar(workspace, financistas, "salvar_correcao", pessoa, transacao_id, subcategoria)
 
 
-def desfazer(workspace: Path, transacao_id: str) -> None:
-    _gravar(workspace, "excluir_correcao", transacao_id)
+def desfazer(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str) -> None:
+    _gravar(workspace, financistas, "excluir_correcao", pessoa, transacao_id)

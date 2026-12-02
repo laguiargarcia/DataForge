@@ -66,6 +66,35 @@ Left for later: the `sys.path` rule (the rules are still loaded from the workspa
 of categories and rules is still written by the pipeline (`carga_inicial_edicao`) and today's
 Finanças backend still writes the same file, so "one writer" holds only for the corrections.
 
+## Edits per person (df-8x0m.23.6.8.2, 2026-12-02)
+
+The decision is in [people-and-visibility.md](people-and-visibility.md), "Finances per person".
+
+- Every table carries the owner, `pessoa`, the id of the `pessoas` table of `NINHO_BANCO` (text; no
+  foreign key, this file does not know that one): it is in the key of `categorias`, `mapeamento`,
+  `correcoes` and `explicacoes`, so two people may each have a "Mercado". `versao` has one row per
+  person, so one person's edit never raises another's. Every read and write function of `edicao.py`
+  takes the person. A new person's list of categories starts empty.
+- Migration, in the write open only (`edicao.abrir(caminho, financistas)`): a database from before
+  the owners is migrated in one transaction (rename, create, copy, drop) and every row goes to the one
+  person who has the finance module. With more than one the open refuses (`Recusa`, "conflito": 409
+  on the route) and the file is untouched. The server (`ninho/banco.py::aberto`) passes the ids of
+  the people with the module, read from `pessoas` on each request.
+- The Finanças backend of the PC does not know people (until it goes, df-8x0m.23.61): it opens with
+  no list, so a database before the owners is migrated to the placeholder owner `DONO_PROVISORIO`, and
+  it writes as the only owner the database has (`dono_ou_provisorio`); with two it refuses with 409.
+  The first server open with a list of exactly one person moves the placeholder's rows to her.
+  The seed of `finance_demo` (`carga_inicial`) is written under the placeholder too.
+- The pipeline opens read-only and migrates nothing: a database still in the old schema reads as
+  before (everything is of one person); in the new one, until `classify` runs per person, it reads
+  the edits of the one person who has rows (`dono_unico`) and refuses to run when there are two.
+  `pendente` compares a person's version with the one global `edicao_aplicada`, which stays so until
+  the pipeline classifies per person.
+- Tests: `workspaces/GetFinance/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
+  old schema and its refusal, adoption), `test_classify_script.py` (refuses with two people, reads an
+  old schema), `test_backend_edicao.py` (the PC backend with one and two owners),
+  `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person).
+
 ## Left to the implementer
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether

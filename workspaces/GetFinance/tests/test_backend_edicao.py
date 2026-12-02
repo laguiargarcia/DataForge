@@ -69,7 +69,7 @@ def ws(tmp_path, monkeypatch):
     pl.DataFrame({"versao": [0]}).write_delta(str(curated / "edicao_aplicada"))
     _conferencia().write_delta(str(curated / "conferencia_saldo"))
     conn = edicao.abrir(tmp_path / "data" / "edicao.db")
-    edicao.carga_inicial(conn, DIC, REGRAS)
+    edicao.carga_inicial(conn, edicao.DONO_PROVISORIO, DIC, REGRAS)
     conn.close()
     monkeypatch.setenv("DATAFORGE_WORKSPACE_DIR", str(tmp_path))
     monkeypatch.setenv("DATAFORGE_WORKSPACE", "Meu WS")
@@ -136,6 +136,22 @@ def test_sem_edicao_aplicada_nada_pendente(cliente, ws):
 def test_criar_categoria(cliente):
     assert cliente.post("/categorias", json=_categoria()).status_code == 201
     assert _categoria() in cliente.get("/edicao").json()["categorias"]
+
+
+def test_o_app_escreve_como_o_unico_dono_do_banco_e_recusa_com_dois(cliente, ws):
+    """O app do PC não conhece pessoas (df-8x0m.23.6.8.2): escreve como a única que o banco tem; se o
+    ninho já separou as edições de duas, recusa a escrita e a leitura com 409 e a mensagem."""
+    with closing(sqlite3.connect(ws / "data" / "edicao.db")) as conn, conn:
+        conn.execute("UPDATE categorias SET pessoa = 'p-ana'")
+        conn.execute("UPDATE mapeamento SET pessoa = 'p-ana'")
+    assert cliente.post("/categorias", json=_categoria()).status_code == 201
+    with closing(sqlite3.connect(ws / "data" / "edicao.db")) as conn:
+        assert conn.execute("SELECT pessoa, numero FROM versao").fetchall() == [("p-ana", 1)]
+        conn.execute("INSERT INTO categorias VALUES ('p-beto', 'Mercado', 'Compras', 'Essencial')")
+        conn.commit()
+    for resposta in (cliente.post("/categorias", json=_categoria("Outra", "Outra")), cliente.get("/edicao")):
+        assert resposta.status_code == 409
+        assert "2 pessoas" in resposta.json()["detail"]
 
 
 @pytest.mark.parametrize(("corpo", "trecho"), [

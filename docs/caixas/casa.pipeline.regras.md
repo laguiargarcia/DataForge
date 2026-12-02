@@ -29,13 +29,17 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
 
 - Precedence (the user's correction wins, then `etl_tag`, then the rules): the docstring of
   `classificacao.py`.
+- The edits are a person's own: `pessoa` is in the key of every table, every function takes it, and
+  `versao` is one row per person; a database from before is migrated on the write open
+  ([edits.md](../architecture-v2/edits.md), "Edits per person"; `scripts/report/edicao.py::abrir`, `::_migrar`).
+  The ETL reads the one person who has rows and refuses with two (`::dono_unico`).
 - The ETL only reads, through `scripts/report/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
   [edits.md](../architecture-v2/edits.md)). With no file yet it reads an empty database, which has no
   categories, so `classify` then fails (`::ler_tabelas`; [report](casa.pipeline.report.md)).
 - Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
   write raises `Recusa` and changes nothing (`scripts/report/edicao.py::Recusa`, `::_gravacao`).
 - A Tipo outside the lists is refused, else a rule would match no row (`scripts/report/edicao.py::salvar_categoria`; df-8uck).
-- `carga_inicial` fills only empty tables (`scripts/report/edicao.py::carga_inicial`); it runs only in `finance_demo`.
+- `carga_inicial` fills only a person's empty tables (`scripts/report/edicao.py::carga_inicial`; under the placeholder owner `DONO_PROVISORIO` in `finance_demo`); it runs only there.
 
 ## How to run and test
 

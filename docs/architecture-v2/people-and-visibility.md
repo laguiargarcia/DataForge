@@ -114,9 +114,11 @@ this section goes away.
   modules, the admin mark. The pipeline does not read this file.
 - Edits: `data/edicao.db` of the workspace, written by the server (`ninho/banco.py::aberto`,
   `ninho/financas/edicoes.py`), read read-only by the pipeline (`report/edicao.py::abrir_leitura`).
-  Tables `categorias` (key `subcategoria`), `mapeamento` (key `padrao`), `correcoes` (key
-  `transacao_id`), `explicacoes` (key `conta, ate`), and one global `versao`
-  (`report/edicao.py::_ESQUEMA`). None has an owner yet.
+  Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
+  (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`) and `versao` (one row per
+  `pessoa`) (`report/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
+  foreign key. The owner of a correction is not yet checked against the owner of the transaction
+  (that waits for the owner of each account, df-8x0m.23.6.8.3).
 
 ### The options
 

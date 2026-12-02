@@ -111,10 +111,19 @@ def _ids_vivos() -> set[str] | None:
     return None if classificada is None else set(classificada["id"].to_list())
 
 
+def _dono(conn) -> str:
+    """De quem são as edições que este app mexe: este app não conhece pessoas, então é a única que o banco
+    tem. Com mais de uma (o ninho já separou as edições), recusa com 409 e a mensagem."""
+    try:
+        return edicao.dono_ou_provisorio(conn)
+    except edicao.Recusa as recusa:
+        raise HTTPException(status_code=_STATUS[recusa.motivo], detail=str(recusa)) from recusa
+
+
 def _gravar(funcao, *args) -> None:
     conn = _abrir()
     try:
-        funcao(conn, *args)
+        funcao(conn, _dono(conn), *args)
     except edicao.Recusa as recusa:
         raise HTTPException(status_code=_STATUS[recusa.motivo], detail=str(recusa)) from recusa
     finally:
@@ -127,8 +136,9 @@ def _efeito(padrao: str) -> dict[str, int] | None:
         return None
     conn = _abrir()
     try:
-        dicionario, mapeamento = edicao.ler_dicionario(conn), edicao.ler_mapeamento(conn)
-        correcoes = edicao.ler_correcoes(conn)
+        pessoa = _dono(conn)
+        dicionario, mapeamento = edicao.ler_dicionario(conn, pessoa), edicao.ler_mapeamento(conn, pessoa)
+        correcoes = edicao.ler_correcoes(conn, pessoa)
     finally:
         conn.close()
     return efeito_da_regra(fact, dicionario, mapeamento, padrao, correcoes)
@@ -138,11 +148,12 @@ def _efeito(padrao: str) -> dict[str, int] | None:
 def ler_edicao() -> dict:
     conn = _abrir()
     try:
-        categorias = edicao.ler_dicionario(conn).rename({"Tipo": "tipo"}).to_dicts()
-        regras = edicao.ler_mapeamento(conn).to_dicts()
-        correcoes = edicao.ler_correcoes(conn).to_dicts()
-        explicacoes = edicao.ler_explicacoes(conn).to_dicts()
-        versao = edicao.ler_versao(conn)
+        pessoa = _dono(conn)
+        categorias = edicao.ler_dicionario(conn, pessoa).rename({"Tipo": "tipo"}).to_dicts()
+        regras = edicao.ler_mapeamento(conn, pessoa).to_dicts()
+        correcoes = edicao.ler_correcoes(conn, pessoa).to_dicts()
+        explicacoes = edicao.ler_explicacoes(conn, pessoa).to_dicts()
+        versao = edicao.ler_versao(conn, pessoa)
     finally:
         conn.close()
     ids = _ids_vivos() or set()

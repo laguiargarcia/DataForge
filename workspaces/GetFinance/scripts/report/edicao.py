@@ -6,6 +6,15 @@ então uma edição nunca é sobrescrita e cada workspace tem as suas. O ETL só
 carga inicial (uma vez) e o backend do app Finanças (apps/financas/backend), pelas funções de
 escrita no fim deste módulo. Cada uma valida, grava e soma 1 em `versao` numa transação só; uma
 gravação recusada levanta `Recusa` e não muda nada.
+
+As edições são de uma pessoa (df-8x0m.23.6.8.2): categorias e mapeamento têm a pessoa na chave, correções
+e explicações têm a pessoa na chave também, e a versão é uma por pessoa. A pessoa é o id da tabela
+`pessoas` do banco do ninho (texto); este banco não aponta para lá. Toda função de leitura e de escrita
+recebe a pessoa. Um banco no esquema de antes das pessoas migra, numa transação só, na abertura de
+escrita (`abrir`): todas as linhas vão para a única pessoa com o módulo finanças, e com mais de uma
+`abrir` recusa e diz. O ETL, que só lê, lê um banco ainda no esquema antigo como antes (tudo é de uma
+pessoa só) e, num já migrado, lê as edições da única pessoa que tem linhas (`dono_unico`), recusando
+se houver duas: até o pipeline classificar por pessoa, ele não sabe de quem é cada transação.
 """
 import sqlite3
 from collections.abc import Iterator
@@ -33,45 +42,153 @@ COLS_MAPEAMENTO = {"padrao": "padrao", "subcategoria": "subcategoria"}
 COLS_CORRECOES = {"transacao_id": "transacao_id", "subcategoria": "subcategoria"}
 SCHEMA_EXPLICACOES = {"conta": pl.String, "ate": pl.String, "diferenca": pl.Float64, "motivo": pl.String}
 
-_ESQUEMA = f"""
-CREATE TABLE IF NOT EXISTS {T_CATEGORIAS} (
-    subcategoria TEXT PRIMARY KEY NOT NULL,
+# Um dono que ninguém escolheu: o app Finanças do PC (apps/financas/backend) não conhece pessoas e
+# escreve num banco que ainda não tem dono (esquema antigo, ou vazio), e a carga inicial do finance_demo
+# semeia um banco sem ninho. As linhas ficam deste dono até o ninho abrir o banco com a pessoa que tem o
+# módulo finanças: a abertura passa tudo para ela (`_adotar`).
+DONO_PROVISORIO = "provisorio"
+
+_TABELAS = (
+    f"""CREATE TABLE IF NOT EXISTS {T_CATEGORIAS} (
+    pessoa       TEXT NOT NULL,
+    subcategoria TEXT NOT NULL,
     categoria    TEXT,
-    tipo         TEXT
-);
-CREATE TABLE IF NOT EXISTS {T_MAPEAMENTO} (
-    padrao       TEXT PRIMARY KEY NOT NULL,
-    subcategoria TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS {T_CORRECOES} (
-    transacao_id TEXT PRIMARY KEY NOT NULL,
-    subcategoria TEXT NOT NULL
-);
--- Divergências da conferência pelo saldo que o dono explicou (df-y26v): um intervalo (conta = account_uuid,
--- ate = o fim do intervalo em ISO UTC), a diferença que ele tinha na marcação e o motivo. A conferência só o
--- mostra como explicado enquanto a diferença for essa: dinheiro novo no intervalo volta a acusar.
-CREATE TABLE IF NOT EXISTS {T_EXPLICACOES} (
+    tipo         TEXT,
+    PRIMARY KEY (pessoa, subcategoria)
+)""",
+    f"""CREATE TABLE IF NOT EXISTS {T_MAPEAMENTO} (
+    pessoa       TEXT NOT NULL,
+    padrao       TEXT NOT NULL,
+    subcategoria TEXT NOT NULL,
+    PRIMARY KEY (pessoa, padrao)
+)""",
+    f"""CREATE TABLE IF NOT EXISTS {T_CORRECOES} (
+    pessoa       TEXT NOT NULL,
+    transacao_id TEXT NOT NULL,
+    subcategoria TEXT NOT NULL,
+    PRIMARY KEY (pessoa, transacao_id)
+)""",
+    # Divergências da conferência pelo saldo que o dono explicou (df-y26v): um intervalo (conta = account_uuid,
+    # ate = o fim do intervalo em ISO UTC), a diferença que ele tinha na marcação e o motivo. A conferência só o
+    # mostra como explicado enquanto a diferença for essa: dinheiro novo no intervalo volta a acusar.
+    f"""CREATE TABLE IF NOT EXISTS {T_EXPLICACOES} (
+    pessoa    TEXT NOT NULL,
     conta     TEXT NOT NULL,
     ate       TEXT NOT NULL,
     diferenca REAL NOT NULL,
     motivo    TEXT NOT NULL,
-    PRIMARY KEY (conta, ate)
-);
--- Uma linha só: quem grava nas tabelas acima soma 1 em `numero` na mesma transação. O classify
--- grava a versão que leu em curated.edicao_aplicada; a tela compara as duas (df-cns.8).
-CREATE TABLE IF NOT EXISTS {T_VERSAO} (
-    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    PRIMARY KEY (pessoa, conta, ate)
+)""",
+    # Uma linha por pessoa: quem grava nas tabelas acima soma 1 em `numero` na mesma transação. O classify
+    # grava a versão que leu em curated.edicao_aplicada; a tela compara as duas (df-cns.8).
+    f"""CREATE TABLE IF NOT EXISTS {T_VERSAO} (
+    pessoa     TEXT PRIMARY KEY NOT NULL,
     numero     INTEGER NOT NULL,
     editado_em TEXT
-);
-"""
+)""",
+)
+_NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
+# As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
+_ANTIGAS = {
+    T_CATEGORIAS: ("subcategoria", "categoria", "tipo"),
+    T_MAPEAMENTO: ("padrao", "subcategoria"),
+    T_CORRECOES: ("transacao_id", "subcategoria"),
+    T_EXPLICACOES: ("conta", "ate", "diferenca", "motivo"),
+    T_VERSAO: ("numero", "editado_em"),
+}
 
 
-def abrir(caminho: Path) -> sqlite3.Connection:
-    """Abre o banco, criando o arquivo e o esquema se faltarem."""
+class Recusa(ValueError):
+    """Gravação recusada, com a mensagem para a tela. `motivo`: "invalido" (o pedido em si está
+    errado), "conflito" (choca com o que já está no banco) ou "ausente" (a linha não existe)."""
+
+    def __init__(self, motivo: str, mensagem: str) -> None:
+        super().__init__(mensagem)
+        self.motivo = motivo
+
+
+def _criar(conn: sqlite3.Connection) -> None:
+    for tabela in _TABELAS:
+        conn.execute(tabela)
+
+
+def _tem_pessoa(conn: sqlite3.Connection, tabela: str) -> bool:
+    """Se a tabela já é a de depois das pessoas (a tabela que falta não é nem antiga nem nova)."""
+    return any(coluna[1] == "pessoa" for coluna in conn.execute(f"PRAGMA table_info({tabela})"))
+
+
+def _antigo(conn: sqlite3.Connection) -> bool:
+    """Se alguma tabela ainda é a de antes das pessoas: existe e não tem a coluna `pessoa`."""
+    return any(not _tem_pessoa(conn, t) and conn.execute(f"PRAGMA table_info({t})").fetchone()
+               for t in _NOMES)
+
+
+def _herdeiro(financistas: list[str] | None, o_que: str) -> str:
+    """A pessoa que fica com as linhas que ainda não têm dono: sem lista (quem não conhece pessoas) é o
+    dono provisório; com a lista, a única pessoa com o módulo finanças, e com outro número recusa."""
+    if financistas is None:
+        return DONO_PROVISORIO
+    if len(financistas) != 1:
+        raise Recusa("conflito", f"{o_que}, mas há {len(financistas)} pessoas com o módulo finanças: "
+                                 "diga de quem são as edições de hoje antes de abrir o banco")
+    return financistas[0]
+
+
+def _migrar(conn: sqlite3.Connection, herdeiro: str) -> None:
+    """Do esquema de antes das pessoas para o de agora, numa transação só: um erro não deixa nada pela
+    metade. Todas as linhas passam a ser de `herdeiro`; a linha única de `versao` é a versão dele."""
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not _antigo(conn):   # outro abridor migrou enquanto esperávamos o bloqueio
+            return
+        existentes = [t for t in _NOMES if conn.execute(f"PRAGMA table_info({t})").fetchone()]
+        for tabela in existentes:
+            conn.execute(f"ALTER TABLE {tabela} RENAME TO {tabela}_antiga")
+        _criar(conn)
+        for tabela in existentes:
+            colunas = ", ".join(_ANTIGAS[tabela])
+            conn.execute(f"INSERT INTO {tabela} (pessoa, {colunas}) SELECT ?, {colunas} FROM {tabela}_antiga ORDER BY rowid",  # noqa: S608 -- nomes constantes do módulo
+                         (herdeiro,))
+            conn.execute(f"DROP TABLE {tabela}_antiga")
+
+
+def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
+    """As linhas do dono provisório passam para `herdeiro`, numa transação só. Se ele já tem linhas com
+    a mesma chave não há como juntar sem escolher, e recusa."""
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for tabela in _NOMES:
+                conn.execute(f"UPDATE {tabela} SET pessoa = ? WHERE pessoa = ?", (herdeiro, DONO_PROVISORIO))  # noqa: S608 -- tabela é constante do módulo
+    except sqlite3.IntegrityError as erro:
+        raise Recusa("conflito", "o dono provisório e a pessoa têm linhas com a mesma chave: "
+                                 "as edições de uma não cabem nas da outra sem escolher") from erro
+
+
+def _tem_dono(conn: sqlite3.Connection, dono: str) -> bool:
+    return any(conn.execute(f"SELECT 1 FROM {t} WHERE pessoa = ? LIMIT 1", (dono,)).fetchone()  # noqa: S608 -- tabela é constante do módulo
+               for t in _NOMES)
+
+
+def abrir(caminho: Path, financistas: list[str] | None = None) -> sqlite3.Connection:
+    """Abre o banco para escrita, criando o arquivo e o esquema se faltarem, e migra um banco no esquema
+    de antes das pessoas. `financistas`: os ids das pessoas com o módulo finanças, para quem conhece
+    pessoas (o servidor do ninho); com ela, as linhas sem dono vão para a única pessoa da lista, e com
+    outro número `Recusa` (o banco fica como estava). Sem ela (o app do PC, a carga inicial), as linhas
+    antigas ficam do dono provisório."""
     Path(caminho).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(caminho)
-    conn.executescript(_ESQUEMA)
+    try:
+        if _antigo(conn):
+            _migrar(conn, _herdeiro(financistas, "o banco de edições ainda é de antes das pessoas"))
+        else:
+            with conn:
+                _criar(conn)
+        if financistas is not None and _tem_dono(conn, DONO_PROVISORIO):
+            _adotar(conn, _herdeiro(financistas, "o banco tem edições do app do PC, sem dono"))
+    except BaseException:
+        conn.close()
+        raise
     return conn
 
 
@@ -83,7 +200,7 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
     caminho = Path(caminho)
     if not caminho.is_file():
         conn = sqlite3.connect(":memory:")
-        conn.executescript(_ESQUEMA)
+        _criar(conn)
         conn.execute("PRAGMA query_only = ON")
         return conn
     # absolute(), não resolve(): resolve() troca uma unidade mapeada pelo caminho de rede, e o SQLite
@@ -91,75 +208,101 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"{caminho.absolute().as_uri()}?mode=ro", uri=True)
 
 
-def _ler(conn: sqlite3.Connection, tabela: str, colunas: dict[str, str]) -> pl.DataFrame:
-    sql = f"SELECT {', '.join(colunas)} FROM {tabela} ORDER BY rowid"  # noqa: S608 -- nomes vêm das constantes do módulo
-    rows = conn.execute(sql).fetchall()
+class VariasPessoas(Recusa):
+    """O banco tem edições de mais de uma pessoa e quem pergunta (o ETL, o app do PC) ainda não sabe
+    de quem é cada coisa."""
+
+    def __init__(self, donos: list[str]) -> None:
+        super().__init__("conflito", f"o banco de edições tem edições de {len(donos)} pessoas e este passo "
+                                     "ainda trabalha com uma só: classificar por pessoa é outro passo")
+
+
+def dono_unico(conn: sqlite3.Connection) -> str | None:
+    """A única pessoa que tem linhas no banco; None se ninguém tem, ou se o banco ainda é o de antes das
+    pessoas (lê-se como antes, tudo de uma pessoa só). Com duas ou mais levanta `VariasPessoas`."""
+    donos = sorted({dono for tabela in _NOMES if _tem_pessoa(conn, tabela)
+                    for (dono,) in conn.execute(f"SELECT DISTINCT pessoa FROM {tabela}")})  # noqa: S608 -- tabela é constante do módulo
+    if len(donos) > 1:
+        raise VariasPessoas(donos)
+    return donos[0] if donos else None
+
+
+def dono_ou_provisorio(conn: sqlite3.Connection) -> str:
+    """Para quem escreve sem conhecer pessoas: a única pessoa que o banco tem, ou o dono provisório."""
+    return dono_unico(conn) or DONO_PROVISORIO
+
+
+def _de(conn: sqlite3.Connection, tabela: str, pessoa: str | None) -> tuple[str, tuple]:
+    """O filtro de uma leitura: as linhas da pessoa; num banco ainda no esquema antigo, todas."""
+    return (" WHERE pessoa = ?", (pessoa,)) if _tem_pessoa(conn, tabela) else ("", ())
+
+
+def _ler(conn: sqlite3.Connection, tabela: str, colunas: dict[str, str], pessoa: str | None) -> pl.DataFrame:
+    filtro, args = _de(conn, tabela, pessoa)
+    sql = f"SELECT {', '.join(colunas)} FROM {tabela}{filtro} ORDER BY rowid"  # noqa: S608 -- nomes vêm das constantes do módulo
+    rows = conn.execute(sql, args).fetchall()
     return pl.DataFrame(rows, schema={alvo: pl.String for alvo in colunas.values()}, orient="row")
 
 
-def ler_dicionario(conn: sqlite3.Connection) -> pl.DataFrame:
-    return _ler(conn, T_CATEGORIAS, COLS_DICIONARIO)
+def ler_dicionario(conn: sqlite3.Connection, pessoa: str | None) -> pl.DataFrame:
+    return _ler(conn, T_CATEGORIAS, COLS_DICIONARIO, pessoa)
 
 
-def ler_mapeamento(conn: sqlite3.Connection) -> pl.DataFrame:
-    return _ler(conn, T_MAPEAMENTO, COLS_MAPEAMENTO)
+def ler_mapeamento(conn: sqlite3.Connection, pessoa: str | None) -> pl.DataFrame:
+    return _ler(conn, T_MAPEAMENTO, COLS_MAPEAMENTO, pessoa)
 
 
-def ler_correcoes(conn: sqlite3.Connection) -> pl.DataFrame:
-    return _ler(conn, T_CORRECOES, COLS_CORRECOES)
+def ler_correcoes(conn: sqlite3.Connection, pessoa: str | None) -> pl.DataFrame:
+    return _ler(conn, T_CORRECOES, COLS_CORRECOES, pessoa)
 
 
-def ler_explicacoes(conn: sqlite3.Connection) -> pl.DataFrame:
-    rows = conn.execute(f"SELECT {', '.join(SCHEMA_EXPLICACOES)} FROM {T_EXPLICACOES} ORDER BY rowid").fetchall()  # noqa: S608 -- nomes vêm das constantes do módulo
+def ler_explicacoes(conn: sqlite3.Connection, pessoa: str | None) -> pl.DataFrame:
+    filtro, args = _de(conn, T_EXPLICACOES, pessoa)
+    rows = conn.execute(f"SELECT {', '.join(SCHEMA_EXPLICACOES)} FROM {T_EXPLICACOES}{filtro} ORDER BY rowid", args).fetchall()  # noqa: S608 -- nomes vêm das constantes do módulo
     return pl.DataFrame(rows, schema=SCHEMA_EXPLICACOES, orient="row")
 
 
-def ler_versao(conn: sqlite3.Connection) -> int:
-    """Quantas gravações as tabelas editáveis já tiveram (0 antes da primeira)."""
-    row = conn.execute(f"SELECT numero FROM {T_VERSAO} WHERE id = 1").fetchone()  # noqa: S608 -- tabela é constante do módulo
+def ler_versao(conn: sqlite3.Connection, pessoa: str | None) -> int:
+    """Quantas gravações as tabelas editáveis da pessoa já tiveram (0 antes da primeira). No esquema
+    antigo, a versão única do banco."""
+    if _tem_pessoa(conn, T_VERSAO):
+        row = conn.execute(f"SELECT numero FROM {T_VERSAO} WHERE pessoa = ?", (pessoa,)).fetchone()  # noqa: S608 -- tabela é constante do módulo
+    else:
+        row = conn.execute(f"SELECT numero FROM {T_VERSAO} WHERE id = 1").fetchone()  # noqa: S608 -- tabela é constante do módulo
     return row[0] if row else 0
 
 
-def ler_tabelas(conn: sqlite3.Connection) -> tuple[pl.DataFrame, pl.DataFrame]:
+def ler_tabelas(conn: sqlite3.Connection, pessoa: str | None) -> tuple[pl.DataFrame, pl.DataFrame]:
     """(dicionario, mapeamento). Dicionário vazio é erro: rotear sem ele classificaria tudo pelo
     padrão do lado, em silêncio."""
-    dicionario = ler_dicionario(conn)
+    dicionario = ler_dicionario(conn, pessoa)
     if dicionario.is_empty():
         raise RuntimeError(
             f"tabela {T_CATEGORIAS!r} vazia — rode carga_inicial_edicao.py neste workspace"
         )
-    return dicionario, ler_mapeamento(conn)
+    return dicionario, ler_mapeamento(conn, pessoa)
 
 
-def _inserir_se_vazia(conn: sqlite3.Connection, tabela: str, colunas: dict[str, str],
+def _inserir_se_vazia(conn: sqlite3.Connection, pessoa: str, tabela: str, colunas: dict[str, str],
                       df: pl.DataFrame) -> int:
-    if conn.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0] > 0:  # noqa: S608 -- tabela é constante do módulo
+    if conn.execute(f"SELECT COUNT(*) FROM {tabela} WHERE pessoa = ?", (pessoa,)).fetchone()[0] > 0:  # noqa: S608 -- tabela é constante do módulo
         return 0
-    sql = f"INSERT INTO {tabela} ({', '.join(colunas)}) VALUES ({', '.join('?' * len(colunas))})"  # noqa: S608 -- nomes constantes e valores por parâmetro
-    conn.executemany(sql, df.select(list(colunas.values())).rows())
+    sql = f"INSERT INTO {tabela} (pessoa, {', '.join(colunas)}) VALUES (?, {', '.join('?' * len(colunas))})"  # noqa: S608 -- nomes constantes e valores por parâmetro
+    conn.executemany(sql, [(pessoa, *linha) for linha in df.select(list(colunas.values())).rows()])
     return df.height
 
 
-def carga_inicial(conn: sqlite3.Connection, dicionario: pl.DataFrame,
+def carga_inicial(conn: sqlite3.Connection, pessoa: str, dicionario: pl.DataFrame,
                   mapeamento: pl.DataFrame) -> tuple[int, int]:
-    """Grava cada tabela só se estiver vazia (nunca sobrescreve edição). Devolve quantas linhas
+    """Grava cada tabela da pessoa só se estiver vazia (nunca sobrescreve edição). Devolve quantas linhas
     entraram em cada uma. Tudo numa transação: um erro não deixa carga pela metade."""
     with conn:
-        n_dic = _inserir_se_vazia(conn, T_CATEGORIAS, COLS_DICIONARIO, dicionario)
-        n_map = _inserir_se_vazia(conn, T_MAPEAMENTO, COLS_MAPEAMENTO, mapeamento)
+        n_dic = _inserir_se_vazia(conn, pessoa, T_CATEGORIAS, COLS_DICIONARIO, dicionario)
+        n_map = _inserir_se_vazia(conn, pessoa, T_MAPEAMENTO, COLS_MAPEAMENTO, mapeamento)
     return n_dic, n_map
 
 
-# --- escrita (backend do app) ---------------------------------------------------------------------
-
-class Recusa(ValueError):
-    """Gravação recusada, com a mensagem para a tela. `motivo`: "invalido" (o pedido em si está
-    errado), "conflito" (choca com o que já está no banco) ou "ausente" (a linha não existe)."""
-
-    def __init__(self, motivo: str, mensagem: str) -> None:
-        super().__init__(mensagem)
-        self.motivo = motivo
-
+# --- escrita (servidor do ninho, app do PC) --------------------------------------------------------
 
 _CAMPO_SUBCATEGORIA = "a subcategoria"
 
@@ -171,139 +314,140 @@ def _texto(valor: str | None, campo: str) -> str:
     return texto
 
 
-def _subir_versao(conn: sqlite3.Connection) -> None:
+def _subir_versao(conn: sqlite3.Connection, pessoa: str) -> None:
     conn.execute(
-        f"INSERT INTO {T_VERSAO} (id, numero, editado_em) VALUES (1, 1, ?) "  # noqa: S608 -- tabela é constante do módulo
-        "ON CONFLICT(id) DO UPDATE SET numero = numero + 1, editado_em = excluded.editado_em",
-        (datetime.now(UTC).isoformat(timespec="seconds"),),
+        f"INSERT INTO {T_VERSAO} (pessoa, numero, editado_em) VALUES (?, 1, ?) "  # noqa: S608 -- tabela é constante do módulo
+        "ON CONFLICT(pessoa) DO UPDATE SET numero = numero + 1, editado_em = excluded.editado_em",
+        (pessoa, datetime.now(UTC).isoformat(timespec="seconds")),
     )
 
 
 @contextmanager
-def _gravacao(conn: sqlite3.Connection) -> Iterator[None]:
-    """Uma gravação: BEGIN IMMEDIATE (a checagem e a escrita não deixam outro escritor entrar no
-    meio), o corpo e a versão somada; uma exceção desfaz tudo."""
+def _gravacao(conn: sqlite3.Connection, pessoa: str) -> Iterator[None]:
+    """Uma gravação da pessoa: BEGIN IMMEDIATE (a checagem e a escrita não deixam outro escritor entrar no
+    meio), o corpo e a versão dela somada; uma exceção desfaz tudo."""
     with conn:
         conn.execute("BEGIN IMMEDIATE")
         yield
-        _subir_versao(conn)
+        _subir_versao(conn, pessoa)
 
 
-def _existe(conn: sqlite3.Connection, tabela: str, coluna: str, valor: str) -> bool:
-    sql = f"SELECT 1 FROM {tabela} WHERE {coluna} = ?"  # noqa: S608 -- nomes constantes do módulo
-    return conn.execute(sql, (valor,)).fetchone() is not None
+def _existe(conn: sqlite3.Connection, pessoa: str, tabela: str, coluna: str, valor: str) -> bool:
+    sql = f"SELECT 1 FROM {tabela} WHERE pessoa = ? AND {coluna} = ?"  # noqa: S608 -- nomes constantes do módulo
+    return conn.execute(sql, (pessoa, valor)).fetchone() is not None
 
 
-def _exigir_subcategoria(conn: sqlite3.Connection, subcategoria: str) -> None:
-    if not _existe(conn, T_CATEGORIAS, "subcategoria", subcategoria):
+def _exigir_subcategoria(conn: sqlite3.Connection, pessoa: str, subcategoria: str) -> None:
+    if not _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", subcategoria):
         raise Recusa("invalido", f"a subcategoria {subcategoria!r} não está no dicionário")
 
 
-def salvar_categoria(conn: sqlite3.Connection, antiga: str | None, subcategoria: str,
+def salvar_categoria(conn: sqlite3.Connection, pessoa: str, antiga: str | None, subcategoria: str,  # noqa: PLR0913 -- a pessoa se soma às cinco do registro
                      categoria: str, tipo: str) -> None:
-    """Cria (antiga None) ou altera a categoria `antiga`. Renomear leva junto as regras e as
-    correções que apontam para ela."""
+    """Cria (antiga None) ou altera a categoria `antiga` da pessoa. Renomear leva junto as regras e as
+    correções dela que apontam para ela."""
     subcategoria = _texto(subcategoria, _CAMPO_SUBCATEGORIA)
     categoria = _texto(categoria, "a categoria")
     if tipo not in TIPOS:
         raise Recusa("invalido", f"Tipo {tipo!r} fora da lista: {', '.join(TIPOS)}")
-    with _gravacao(conn):
-        if antiga is not None and not _existe(conn, T_CATEGORIAS, "subcategoria", antiga):
+    with _gravacao(conn, pessoa):
+        if antiga is not None and not _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", antiga):
             raise Recusa("ausente", f"a subcategoria {antiga!r} não existe")
-        if subcategoria != antiga and _existe(conn, T_CATEGORIAS, "subcategoria", subcategoria):
+        if subcategoria != antiga and _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", subcategoria):
             raise Recusa("conflito", f"a subcategoria {subcategoria!r} já existe")
         if antiga is None:
-            conn.execute(f"INSERT INTO {T_CATEGORIAS} (subcategoria, categoria, tipo) VALUES (?, ?, ?)",  # noqa: S608 -- tabela é constante do módulo
-                         (subcategoria, categoria, tipo))
+            conn.execute(f"INSERT INTO {T_CATEGORIAS} (pessoa, subcategoria, categoria, tipo) VALUES (?, ?, ?, ?)",  # noqa: S608 -- tabela é constante do módulo
+                         (pessoa, subcategoria, categoria, tipo))
         else:
             conn.execute(f"UPDATE {T_CATEGORIAS} SET subcategoria = ?, categoria = ?, tipo = ? "  # noqa: S608 -- tabela é constante do módulo
-                         "WHERE subcategoria = ?", (subcategoria, categoria, tipo, antiga))
+                         "WHERE pessoa = ? AND subcategoria = ?", (subcategoria, categoria, tipo, pessoa, antiga))
             for tabela in (T_MAPEAMENTO, T_CORRECOES):
-                conn.execute(f"UPDATE {tabela} SET subcategoria = ? WHERE subcategoria = ?",  # noqa: S608 -- tabela é constante do módulo
-                             (subcategoria, antiga))
+                conn.execute(f"UPDATE {tabela} SET subcategoria = ? WHERE pessoa = ? AND subcategoria = ?",  # noqa: S608 -- tabela é constante do módulo
+                             (subcategoria, pessoa, antiga))
 
 
-def excluir_categoria(conn: sqlite3.Connection, subcategoria: str) -> None:
-    """Recusa excluir uma subcategoria que alguma regra ou correção usa."""
-    with _gravacao(conn):
-        if not _existe(conn, T_CATEGORIAS, "subcategoria", subcategoria):
+def excluir_categoria(conn: sqlite3.Connection, pessoa: str, subcategoria: str) -> None:
+    """Recusa excluir uma subcategoria que alguma regra ou correção da pessoa usa."""
+    with _gravacao(conn, pessoa):
+        if not _existe(conn, pessoa, T_CATEGORIAS, "subcategoria", subcategoria):
             raise Recusa("ausente", f"a subcategoria {subcategoria!r} não existe")
         usos = []
         for tabela, nome in ((T_MAPEAMENTO, "regra(s)"), (T_CORRECOES, "correção(ões)")):
-            n = conn.execute(f"SELECT COUNT(*) FROM {tabela} WHERE subcategoria = ?",  # noqa: S608 -- tabela é constante do módulo
-                             (subcategoria,)).fetchone()[0]
+            n = conn.execute(f"SELECT COUNT(*) FROM {tabela} WHERE pessoa = ? AND subcategoria = ?",  # noqa: S608 -- tabela é constante do módulo
+                             (pessoa, subcategoria)).fetchone()[0]
             if n:
                 usos.append(f"{n} {nome}")
         if usos:
             raise Recusa("conflito", f"a subcategoria {subcategoria!r} está em uso: {' e '.join(usos)}")
-        conn.execute(f"DELETE FROM {T_CATEGORIAS} WHERE subcategoria = ?", (subcategoria,))  # noqa: S608 -- tabela é constante do módulo
+        conn.execute(f"DELETE FROM {T_CATEGORIAS} WHERE pessoa = ? AND subcategoria = ?", (pessoa, subcategoria))  # noqa: S608 -- tabela é constante do módulo
 
 
-def salvar_regra(conn: sqlite3.Connection, antigo: str | None, padrao: str, subcategoria: str) -> None:
-    """Cria (antigo None) ou altera a regra `antigo`. O padrão é único sem diferenciar maiúsculas,
+def salvar_regra(conn: sqlite3.Connection, pessoa: str, antigo: str | None, padrao: str, subcategoria: str) -> None:
+    """Cria (antigo None) ou altera a regra `antigo` da pessoa. O padrão é único sem diferenciar maiúsculas,
     porque o ETL compara em maiúsculas: duas regras iguais assim empatariam em silêncio."""
     if not (padrao or "").strip():
         raise Recusa("invalido", "o padrão não pode ficar vazio")
     if padrao != padrao.strip():
         raise Recusa("invalido", "o padrão não pode começar nem terminar com espaço")
     subcategoria = _texto(subcategoria, _CAMPO_SUBCATEGORIA)
-    with _gravacao(conn):
-        if antigo is not None and not _existe(conn, T_MAPEAMENTO, "padrao", antigo):
+    with _gravacao(conn, pessoa):
+        if antigo is not None and not _existe(conn, pessoa, T_MAPEAMENTO, "padrao", antigo):
             raise Recusa("ausente", f"a regra {antigo!r} não existe")
-        _exigir_subcategoria(conn, subcategoria)
-        outros = [p for (p,) in conn.execute(f"SELECT padrao FROM {T_MAPEAMENTO}") if p != antigo]  # noqa: S608 -- tabela é constante do módulo
+        _exigir_subcategoria(conn, pessoa, subcategoria)
+        outros = [p for (p,) in conn.execute(f"SELECT padrao FROM {T_MAPEAMENTO} WHERE pessoa = ?", (pessoa,)) if p != antigo]  # noqa: S608 -- tabela é constante do módulo
         igual = next((p for p in outros if p.upper() == padrao.upper()), None)
         if igual is not None:
             raise Recusa("conflito", f"já existe a regra {igual!r} (maiúsculas não contam)")
         if antigo is None:
-            conn.execute(f"INSERT INTO {T_MAPEAMENTO} (padrao, subcategoria) VALUES (?, ?)",  # noqa: S608 -- tabela é constante do módulo
-                         (padrao, subcategoria))
+            conn.execute(f"INSERT INTO {T_MAPEAMENTO} (pessoa, padrao, subcategoria) VALUES (?, ?, ?)",  # noqa: S608 -- tabela é constante do módulo
+                         (pessoa, padrao, subcategoria))
         else:
-            conn.execute(f"UPDATE {T_MAPEAMENTO} SET padrao = ?, subcategoria = ? WHERE padrao = ?",  # noqa: S608 -- tabela é constante do módulo
-                         (padrao, subcategoria, antigo))
+            conn.execute(f"UPDATE {T_MAPEAMENTO} SET padrao = ?, subcategoria = ? WHERE pessoa = ? AND padrao = ?",  # noqa: S608 -- tabela é constante do módulo
+                         (padrao, subcategoria, pessoa, antigo))
 
 
-def excluir_regra(conn: sqlite3.Connection, padrao: str) -> None:
-    with _gravacao(conn):
-        if conn.execute(f"DELETE FROM {T_MAPEAMENTO} WHERE padrao = ?", (padrao,)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
+def excluir_regra(conn: sqlite3.Connection, pessoa: str, padrao: str) -> None:
+    with _gravacao(conn, pessoa):
+        if conn.execute(f"DELETE FROM {T_MAPEAMENTO} WHERE pessoa = ? AND padrao = ?", (pessoa, padrao)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", f"a regra {padrao!r} não existe")
 
 
-def salvar_correcao(conn: sqlite3.Connection, transacao_id: str, subcategoria: str) -> None:
-    """Cria ou troca a correção de uma transação. Se a transação existe é o backend que confere:
+def salvar_correcao(conn: sqlite3.Connection, pessoa: str, transacao_id: str, subcategoria: str) -> None:
+    """Cria ou troca a correção de uma transação da pessoa. Se a transação existe é o backend que confere:
     este módulo não lê o curated."""
     transacao_id = _texto(transacao_id, "o id da transação")
     subcategoria = _texto(subcategoria, _CAMPO_SUBCATEGORIA)
-    with _gravacao(conn):
-        _exigir_subcategoria(conn, subcategoria)
+    with _gravacao(conn, pessoa):
+        _exigir_subcategoria(conn, pessoa, subcategoria)
         conn.execute(
-            f"INSERT INTO {T_CORRECOES} (transacao_id, subcategoria) VALUES (?, ?) "  # noqa: S608 -- tabela é constante do módulo
-            "ON CONFLICT(transacao_id) DO UPDATE SET subcategoria = excluded.subcategoria",
-            (transacao_id, subcategoria),
+            f"INSERT INTO {T_CORRECOES} (pessoa, transacao_id, subcategoria) VALUES (?, ?, ?) "  # noqa: S608 -- tabela é constante do módulo
+            "ON CONFLICT(pessoa, transacao_id) DO UPDATE SET subcategoria = excluded.subcategoria",
+            (pessoa, transacao_id, subcategoria),
         )
 
 
-def excluir_correcao(conn: sqlite3.Connection, transacao_id: str) -> None:
-    with _gravacao(conn):
-        if conn.execute(f"DELETE FROM {T_CORRECOES} WHERE transacao_id = ?", (transacao_id,)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
+def excluir_correcao(conn: sqlite3.Connection, pessoa: str, transacao_id: str) -> None:
+    with _gravacao(conn, pessoa):
+        if conn.execute(f"DELETE FROM {T_CORRECOES} WHERE pessoa = ? AND transacao_id = ?", (pessoa, transacao_id)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "essa transação não tem correção")
 
 
-def salvar_explicacao(conn: sqlite3.Connection, conta: str, ate: str, diferenca: float, motivo: str) -> None:
-    """Marca (ou remarca) o intervalo (conta, ate) da conferência pelo saldo como divergência explicada. Se o
-    intervalo existe, e qual a diferença dele, é o backend que confere: este módulo não lê o curated."""
+def salvar_explicacao(conn: sqlite3.Connection, pessoa: str, conta: str, ate: str, diferenca: float,  # noqa: PLR0913 -- a pessoa se soma às cinco do registro
+                      motivo: str) -> None:
+    """Marca (ou remarca) o intervalo (conta, ate) da conferência pelo saldo como divergência explicada pela
+    pessoa. Se o intervalo existe, e qual a diferença dele, é o backend que confere: este módulo não lê o curated."""
     conta = _texto(conta, "a conta")
     ate = _texto(ate, "o fim do intervalo")
     motivo = _texto(motivo, "o motivo")
-    with _gravacao(conn):
+    with _gravacao(conn, pessoa):
         conn.execute(
-            f"INSERT INTO {T_EXPLICACOES} (conta, ate, diferenca, motivo) VALUES (?, ?, ?, ?) "  # noqa: S608 -- tabela é constante do módulo
-            "ON CONFLICT(conta, ate) DO UPDATE SET diferenca = excluded.diferenca, motivo = excluded.motivo",
-            (conta, ate, diferenca, motivo),
+            f"INSERT INTO {T_EXPLICACOES} (pessoa, conta, ate, diferenca, motivo) VALUES (?, ?, ?, ?, ?) "  # noqa: S608 -- tabela é constante do módulo
+            "ON CONFLICT(pessoa, conta, ate) DO UPDATE SET diferenca = excluded.diferenca, motivo = excluded.motivo",
+            (pessoa, conta, ate, diferenca, motivo),
         )
 
 
-def excluir_explicacao(conn: sqlite3.Connection, conta: str, ate: str) -> None:
-    with _gravacao(conn):
-        if conn.execute(f"DELETE FROM {T_EXPLICACOES} WHERE conta = ? AND ate = ?", (conta, ate)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
+def excluir_explicacao(conn: sqlite3.Connection, pessoa: str, conta: str, ate: str) -> None:
+    with _gravacao(conn, pessoa):
+        if conn.execute(f"DELETE FROM {T_EXPLICACOES} WHERE pessoa = ? AND conta = ? AND ate = ?", (pessoa, conta, ate)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "esse intervalo não está marcado como explicado")

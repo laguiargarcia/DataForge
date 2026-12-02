@@ -30,5 +30,5 @@ def renomear_categoria(workdir: Path) -> None:
     """The app renames a subcategory: the dictionary, the rules and the corrections that point to it,
     and the version, in one write (edicao.salvar_categoria)."""
     conn = sqlite3.connect(workdir / EDICAO_DB, factory=Conn)
-    edicao.salvar_categoria(conn, "Mercado", "Supermercado", "Alimentação", "Essencial")
+    edicao.salvar_categoria(conn, "p-ana", "Mercado", "Supermercado", "Alimentação", "Essencial")
     conn.close()

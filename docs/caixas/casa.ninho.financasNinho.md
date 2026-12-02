@@ -18,10 +18,10 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
 - Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
-- Reads the corrections, the categories and the edits version, and compares it with the version the
+- Reads the logged person's corrections, categories and edits version, and compares it with the version the
   pipeline last applied (`edicao_aplicada`) to say whether an edit is pending
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
-- Writes and undoes a correction; a transaction that was never published is refused
+- Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published is refused
   (`edicoes.py::corrigir`, `::desfazer`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
@@ -76,6 +76,9 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 - Sonar S6350 flags the `subprocess.run` of `_chamar` (`ninho/financas/aplicar.py::_chamar`) as command injection;
   `workspace.name` comes from `NINHO_WORKSPACE`, not the request, so it is marked a false positive
   (PR #199).
+- The edits have an owner, the person's id: the routes pass the person logged in and the ids of the people with
+  the module, with which the first open migrates a database from before the owners; more than one such
+  person refuses with 409 ([edits.md](../architecture-v2/edits.md), "Edits per person").
 - ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
   `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls the workspace's `edicao.abrir`
   (`workspaces/GetFinance/scripts/report/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
