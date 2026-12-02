@@ -101,7 +101,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
 | docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |
 | docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping list's routes (/api/lista) or the rules and table of its items |
-| docs/architecture-v2/people-and-visibility.md | CLI de pessoas | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
+| docs/architecture-v2/people-and-visibility.md | CLI de pessoas | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
 | docs/caixas/casa.ninho.servidor.md | Núcleo do servidor | When changing login, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served |
 | docs/architecture-v2/operations.md | Servidor da casa (ninho) | Changing how the ninho server starts on the prod machine, what a deploy does to a running server, where a backup is written, or how a failed job or a data warning reaches a person; building the automatic deploy |
 
@@ -149,7 +149,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/caixas/agendador.md | Agendador do Windows | Working on the C4 box agendadorHoje, agendadorAlvo or the code it covers |
-| docs/architecture-v2/people-and-visibility.md | Dono da casa, Outra pessoa da casa | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
+| docs/architecture-v2/people-and-visibility.md | Dono da casa, Outra pessoa da casa | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
 | docs/caixas/outrasFontes.md | Outras fontes | Working on the C4 box outrasFontesAlvo or the code it covers |
 | docs/getfinance-pluggy-integration.md | Pluggy | When working on the GetFinance ETL or Pluggy integration; onboarding a new bank/account, debugging the GetFinance fetch, or when Pluggy item/account IDs change after a reconnect |
 
@@ -157,7 +157,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Topic | Read when |
 | --- | --- | --- |
-| docs/bead-check.md | Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves) | A "Conferência do bead" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a "Subagente sem bead" refusal (participants hook) |
+| docs/bead-check.md | Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves) | A "Conferência do bead" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a "Subagente sem bead" refusal (participants hook); what each priority P0-P4 means; which ready bead to pick next; a "Prioridade herdada" notice |
 | docs/commands.md | Commands | When invoking project CLI / scripts, running tests, or the API server; running the GetFinance workspace's demo (`finance_demo`) or its tests; opening a workspace app (`dataforge app`, `--atalho`), `dataforge stop`, the background process and its auto-shutdown |
 | docs/conventions.md | Project-wide conventions (codebase exploration, audience principle) | Starting a new task that touches code; when deciding how to explore the codebase; when writing Obsidian-facing notes |
 | docs/documentation.md | Documentation | When writing, naming, or maintaining files under docs/ |

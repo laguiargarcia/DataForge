@@ -17,7 +17,8 @@ Update or roll back a NON-editable DataForge install in a Windows venv (df-qryy)
 
 What it does:
   1. Refuses while DataForge is in use (exit 3, nothing changed): a process running from the
-     venv, or a job_runs row still 'running'/'pending' in <DataForgeHome>\dataforge.db.
+     venv, the task \ninho\servidor running the ninho server from the venv, or a job_runs row
+     still 'running'/'pending' in <DataForgeHome>\dataforge.db.
      Exit 4: a Python move failed and the old venv is back, nothing changed either.
   2. Records what is installed now (pip freeze, source of the dataforge distribution).
   3. Installs the wheel non-editable, then lets pip add whatever dependency is missing,
@@ -165,6 +166,16 @@ function Assert-NotRunning {
         throw "DataForge is running from $venv ($($procs.Count) process(es)). Wait for the job, or stop the API/GUI, then retry."
     }
     Write-Host "No process is running from $venv"
+
+    # The ninho server runs from the venv in the task's own session (S4U), whose processes a
+    # non-elevated caller sees without path or command line: the scan above misses it, so the
+    # task's state is the signal (df-8x0m.23.66).
+    $ninho = Get-ScheduledTask -TaskPath "\ninho\" -TaskName "servidor" -ErrorAction SilentlyContinue
+    if ($ninho -and $ninho.State -eq "Running" -and
+        $ninho.Actions[0].Arguments.IndexOf($prefix.TrimEnd("\") + '"', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+        throw "The ninho server runs from $venv (task \ninho\servidor). Stop it (Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'), retry, then start it again."
+    }
+    Write-Host "The task \ninho\servidor is not running from $venv"
 
     # 2. Run-level rows of the global database (JobRunORM, dataforge/db.py).
     if (-not $DataForgeHome) {
