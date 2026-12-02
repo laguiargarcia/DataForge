@@ -17,7 +17,7 @@ The files that say what the workspace runs and where its data is. No code runs h
 | --- | --- |
 | `workspace.yaml` | name, and two vestigial fields (`engine: duckdb`, `database: sqlite`) that nothing uses: only `dataforge validate` prints the engine (`dataforge/cli.py::_check_workspace_yaml`); nothing uses DuckDB (df-kmnai) (`workspaces/GetFinance/workspace.yaml::engine`); its presence is what makes a folder a workspace (`dataforge/compat.py::resolve_workspace`) |
 | `jobs/<job>/job.yaml` | tasks, script, params, `depends_on`, retry, schedule; one folder per job ([the job list](casa.pipeline.md)) |
-| `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`) and the statements (`extratos`) live (`connections/connections.yaml::connections`) |
+| `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`), the pending notices (`avisos`) and the statements (`extratos`) live (`connections/connections.yaml::connections`) |
 | `config/` | institutions, merchant map, synthetic investments, `investments.example.yaml`, and the `edicao/` CSVs of the demo seed |
 
 ## What it does not hold
@@ -54,7 +54,7 @@ the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backu
 | DataForge compat: finds and lists workspaces by `workspace.yaml` | `arquitetura/componentes-dataforge.c4::compatHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/engine-interface.md` |
 | DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4::apiHoje->arquivosWorkspaceHoje` | `docs/subsystems/api.md` |
 | functions, raw2cleansed, cleansed2curated, report (seed) | `arquitetura/componentes-pipeline.c4::functionsHoje->arquivosWorkspaceHoje` and the three arrows after it | none (same container) |
-| ninho: finds `edicao.db`; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje`, `::servidorHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
+| ninho: finds `edicao.db` and the pending notices file; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje`, `::servidorHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
 
 ## Target
 

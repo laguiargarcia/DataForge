@@ -19,9 +19,23 @@ jobs:
     # green for a required check, so each skipped job runs unless docs_only is 'true', and a classify
     # that failed (docs_only empty) runs everything; tests and tests-windows accept a skipped part
     # only when classify passed and said 'true'. Standard library only: no install.
+    # Also, on a pull request, whether the commit it tests (the PR's head merged into its base) has
+    # the head's own tree, and on a push to main whether this is a tree such a run passed
+    # (scripts/ci_tested_tree.py, df-n8ac.65). A PR run whose tree is its head's runs the job
+    # tested-head-tree, which states so on the head commit; a push is a tested tree when it is a merge
+    # whose tree is its second parent's, the PR's head, and that head's check runs hold, in one run,
+    # tested-head-tree, tests, tests-windows, testloop-tools and every tests-shard passed. Then the
+    # Linux chain, sonar and the affected mutation run again (the caches and Sonar's history of main)
+    # and the jobs that only repeat that run are skipped: the Windows ones, orders, testloop-tools,
+    # telas-ninho. Fails safe the same way: tested_tree empty or anything but 'true' runs everything,
+    # and the gates accept those skipped parts only when classify passed and said 'true'.
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
+    permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
     outputs:
       docs_only: "${{ steps.paths.outputs.docs_only }}"
+      head_tree: "${{ steps.tree.outputs.head_tree }}"
+      tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # the merge base with the PR's base branch
@@ -34,6 +48,27 @@ jobs:
           BASE_BRANCH: ${{ github.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"} --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"
+      - id: tree
+        name: Does this run test its head's tree, or push a tree a PR run passed
+        # A PR asks git only; a push also reads the head's check runs; any other event prints false.
+        # A missing or failing gh, an answer it cannot read, any error: false, and every job runs.
+        env:
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_tested_tree.py --event "$EVENT" --repo "$REPO" >> "$GITHUB_OUTPUT"
+  tested-head-tree:
+    # The PR run's word, read by a later push to main (scripts/ci_tested_tree.py, df-n8ac.65): this run
+    # tests exactly the tree of the PR's head. Skipped otherwise. It gates nothing and no job needs it,
+    # so it can never be the reason a required check is skipped.
+    needs: [classify]
+    if: needs.classify.outputs.head_tree == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: This run tests the tree of the PR's head
+        run: echo "the merge this run tests has the tree of the PR's head"
   leak-scan:
     runs-on: ubuntu-latest
     steps:
@@ -195,7 +230,7 @@ jobs:
     # test stays local (it runs finance_demo on a scratch copy and needs a browser).
     # Not a required check itself: the required `tests` job needs it.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: ubuntu-latest
     permissions: { contents: read }
     defaults: { run: { working-directory: ninho/telas } }
@@ -372,6 +407,7 @@ jobs:
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
     # df-n8ac.29) and the coverage merge passed. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
+    # On a push of a tested tree (df-n8ac.65) telas-ninho and orders may be skipped, nothing else.
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, coverage, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -387,15 +423,20 @@ jobs:
           COVERAGE: "${{ needs.coverage.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
+          TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
+          tested=false
+          if [ "$TESTED_TREE" = "true" ]; then tested=true; fi
           # A part passed, or was skipped on a docs-only PR.
           part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && part "$TELAS" && [ "$ARQUITETURA" = "success" ] && part "$ORDERS" && part "$COVERAGE" || exit 1
+          # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
+          again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
+          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && part "$COVERAGE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -403,7 +444,7 @@ jobs:
     # (the sonar job reads the ubuntu run) and no GUI tests.
     name: tests-windows-shard (${{ matrix.shard }}/3)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     strategy:
       fail-fast: false
       matrix: { shard: [1, 2, 3] }
@@ -441,7 +482,7 @@ jobs:
     # in production, which has had bugs Linux never shows (df-i4vo: no time-zone database). Same
     # tests as tests-getfinance, without coverage (the sonar job reads the ubuntu run).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -468,6 +509,7 @@ jobs:
     # Required check: every Windows shard, the GetFinance tests on Windows and the install-like-prod
     # smoke passed. Merges the shards' durations for the next run. On a docs-only PR (df-n8ac.53) the
     # three are skipped and tests-docs must have passed instead, as in `tests`.
+    # On a push of a tested tree (df-n8ac.65) the three may be skipped: no durations to merge then.
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -493,14 +535,17 @@ jobs:
           SMOKE: "${{ needs.windows-smoke.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
+          TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
-          # A part passed, or was skipped on a docs-only PR.
-          part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
+          tested=false
+          if [ "$TESTED_TREE" = "true" ]; then tested=true; fi
+          # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
+          part() { [ "$1" = "success" ] || { { [ "$docs" = true ] || [ "$tested" = true ]; } && [ "$1" = "skipped" ]; }; }
           part "$SHARDS" && part "$GETFINANCE" && part "$SMOKE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
@@ -511,7 +556,7 @@ jobs:
     # --hypothesis-profile=explore --hypothesis-seed=<seed> reproduces them.
     name: orders (${{ matrix.order }}/2)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     strategy:
       fail-fast: false
       matrix: { order: [1, 2] }
@@ -598,10 +643,11 @@ jobs:
     # Which testloop.toml targets to mutate (df-gqke). On a PR and on a push to main, only those
     # whose module, tests or first-party imports changed, or every one when a shared file changed
     # (scripts/testloop/affected.py): a PR against its base branch, a push against the commit main
-    # was at before it. By hand: every target, the full run, which also audits what the others
-    # skipped or reused (df-n8ac.64). `matrix` is the mutation jobs (df-n8ac.39): every shard of each
+    # was at before it. A full run picks every target and also audits what the others
+    # skipped or reused (df-n8ac.64): a manual run, or a push that found no verdicts for this
+    # environment (df-n8ac.66; output `full`). `matrix` is the mutation jobs (df-n8ac.39): every shard of each
     # target (`shards` in testloop.toml, df-n8ac.32) packed by its measured cost into jobs of about
-    # 200 s of mutate, so a full run fits GitHub Free's 20 jobs at a time. A manual run packs and
+    # 200 s of mutate, so a full run fits GitHub Free's 20 jobs at a time. A full run packs and
     # splits by the costs mutation-ok measured in the last full run. A PR or a push packs and splits
     # by the costs that built the cache it reuses (split-costs.json, saved inside it): split by other
     # costs, a function would change shard and lose its cached verdicts. Without either, every shard
@@ -610,6 +656,7 @@ jobs:
     outputs:
       targets: "${{ steps.pick.outputs.targets }}"
       matrix: "${{ steps.pick.outputs.matrix }}"
+      full: "${{ steps.pick.outputs.full }}"
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # the merge base with the PR's base branch, or the commit before the push
@@ -622,6 +669,7 @@ jobs:
           key: "mutation-costs-${{ github.run_id }}"
           restore-keys: "mutation-costs-"
       - name: Verdicts of the last full run, with the costs it split by
+        id: verdicts
         if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v6
         with:
@@ -632,8 +680,13 @@ jobs:
         name: Pick targets
         shell: bash
         env:
-          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'push' && github.event.before || '' }}
+          # A full run (df-n8ac.66): by hand, or a push to main that found no verdicts for this
+          # environment (the cache key changes with uv.lock and .python-version). It gets no base
+          # ref, so every target is picked, and mutation-ok saves its verdicts and costs.
+          FULL: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && steps.verdicts.outputs.cache-matched-key == '') }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'push' && steps.verdicts.outputs.cache-matched-key != '' && github.event.before || '' }}
         run: |
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
           split="$RUNNER_TEMP/mutmut-cache/split-costs.json"
           if [ -f "$split" ]; then cp -f "$split" .mutation_costs.json; fi   # a PR or a push: as its cache was built
           [ -f .mutation_costs.json ] || echo '{}' > .mutation_costs.json   # no measure yet: lines
@@ -675,7 +728,7 @@ jobs:
       # may kill them, so then they run again). A reused verdict stays through any other change
       # outside its function: a weakened test (killed), module constants or imports, a called
       # function (this module or another), a base class, `copy` files, conftest.py, `env` in
-      # testloop.toml. A manual run starts empty, mutates everything (the audit of what the others
+      # testloop.toml. A full run starts empty, mutates everything (the audit of what the others
       # reused, df-n8ac.35, df-n8ac.64) and uploads its items' verdicts, which mutation-ok saves as one
       # cache for the next PRs and pushes (df-n8ac.39: a job's items change from run to run, so the cache holds every item,
       # each in its own <module>-<I>of<N> directory). The key changes with the environment (uv.lock,
@@ -705,7 +758,7 @@ jobs:
           exit "$failed"
       # mutate writes an item's cache only when its run is complete: a failed item leaves its directory out.
       - name: Hand the verdicts to mutation-ok to save
-        if: "!cancelled() && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && needs.mutation-targets.outputs.full == 'true'"
         uses: actions/upload-artifact@v7
         with: { name: "mutmut-cache-${{ matrix.job }}", path: "${{ runner.temp }}/mutmut-cache", if-no-files-found: ignore }
       # Artifact names must be unique across the matrix and cannot hold '/': use the job index.
@@ -750,31 +803,31 @@ jobs:
           exit "$failed"
       # The verdicts of every item of a full run, as one cache for the next PRs and pushes (df-n8ac.38, df-n8ac.39).
       - uses: actions/download-artifact@v8
-        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && env.GATE == 'true' && needs.mutation-targets.outputs.full == 'true'"
         continue-on-error: true   # no complete item left a cache
         with: { pattern: mutmut-cache-*, path: "${{ runner.temp }}/mutmut-cache", merge-multiple: true }
       # The costs this run split the shards by, kept with the verdicts: a PR that reuses them splits alike.
       - uses: actions/download-artifact@v8
-        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && env.GATE == 'true' && needs.mutation-targets.outputs.full == 'true'"
         with: { name: mutation-costs, path: "${{ runner.temp }}/split" }
       - name: Keep the split costs beside the verdicts
-        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && env.GATE == 'true' && needs.mutation-targets.outputs.full == 'true'"
         run: |
           mkdir -p "$RUNNER_TEMP/mutmut-cache"
           mv -f "$RUNNER_TEMP/split/.mutation_costs.json" "$RUNNER_TEMP/mutmut-cache/split-costs.json"
       - name: Save the verdicts for the next PRs and pushes
-        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && env.GATE == 'true' && needs.mutation-targets.outputs.full == 'true'"
         uses: actions/cache/save@v6
         with:
           path: "${{ runner.temp }}/mutmut-cache"
           key: "mutmut-all-${{ hashFiles('uv.lock', '.python-version') }}-${{ github.run_id }}"
-      # The seconds each target and function took (df-n8ac.39), for the next manual run to pack
+      # The seconds each target and function took (df-n8ac.39), for the next full run to pack
       # the jobs and split the shards by. Only a full run measures every target with no cache.
       - name: Measure the costs
-        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && env.GATE == 'true' && needs.mutation-targets.outputs.full == 'true'"
         run: uv run --no-project python scripts/testloop/costs.py > .mutation_costs.json
       - name: Save the costs for the next runs
-        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
+        if: "!cancelled() && env.GATE == 'true' && needs.mutation-targets.outputs.full == 'true'"
         uses: actions/cache/save@v6
         with:
           path: .mutation_costs.json
@@ -802,7 +855,7 @@ jobs:
   testloop-tools:
     # Tests of the test loop tools themselves (map, check, mutate, gate).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -823,7 +876,7 @@ jobs:
   windows-smoke:
     # Installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

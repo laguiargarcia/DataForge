@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerMeses } from './api'
+import { Avisos } from './Avisos'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { Extratos } from './Extratos'
@@ -14,7 +15,7 @@ import { Logo } from '../Logo'
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
-// um aplicar termina, o Resumo aberto relê.
+// um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 
 const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
@@ -112,6 +113,7 @@ export function Financas() {
       </header>
 
       <main className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
+        <Avisos aplicados={aplicados} />
         <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
         {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
         {parte === 'categorias' && <Categorias aplicados={aplicados} aoGravar={aoGravar} />}

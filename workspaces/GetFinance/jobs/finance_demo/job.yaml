@@ -287,24 +287,23 @@ tasks:
       attempts: 1
       delay_seconds: 0
 
-  # Sends the warnings. INACTIVE until the owner picks a channel and a recipient (df-ahua.3.2):
-  # set params.channels and params.recipients, put the channel's variables in .env (never here),
-  # then set active: true. Its {failed_tasks_summary} quotes data_warnings' last lines.
+  # Delivers the warnings through the file channel (DataForge df-hsey): rewrites the pending data
+  # notices in data/avisos/pendentes.jsonl, which the ninho finance screen shows. It runs whether
+  # data_warnings failed (findings: one line each) or succeeded (none: no data notice stays
+  # pending). It writes the same lines every time, so it is tried again: on Windows the move onto
+  # the file fails while a reader (the ninho server, the antivirus) holds it open. A channel that
+  # sends outside (e-mail) would be a `type: message` task beside this one, on `when: failed`.
   - name: alert_warnings
-    type: message
-    active: false
+    script: validation/alert_warnings.py
     depends_on:
-      - {task: data_warnings, when: failed}
-    params:
-      channels: []
-      recipients: {}
-      subject: "GetFinance {job}: dado suspeito ({run_id})"
-      body: |
-        O job {job} terminou, mas as checagens de dados acharam algo suspeito.
-        Os dados foram gravados. Ids (sem valores):
-        {failed_tasks_summary}
+      - {task: data_warnings, when: completed}
+    retry:
+      attempts: 3
+      delay_seconds: 10
 
-  # Sends the failure alert. INACTIVE for the same reason (df-ahua.3.2). Same edges as job_failed:
+  # Sends the failure alert. INACTIVE until the owner picks a channel and a recipient (df-ahua.3.2):
+  # set params.channels and params.recipients, put the channel's variables in .env (never here),
+  # then set active: true. Same edges as job_failed:
   # report did not succeed (something upstream failed and the rest was skipped), conferencia_saldo,
   # lancamentos_suspeitos, extrato, veredito_suspeitos or conferencia_fatura failed, or calendar failed.
   - name: alert_failure
@@ -334,9 +333,8 @@ tasks:
   # is skipped only when report did not succeed, which its own edge catches). It was added so
   # data_warnings would not be a leaf, which under the old leaf-only rule kept a suspicious finding
   # from failing the run. Since core PR #49 it no longer does that: a `when: skipped` edge does not
-  # take a failure over, so while alert_warnings is inactive a suspicious finding leaves the run
-  # `failed` (exit 1) with the data written and job_failed skipped. With alert_warnings active and
-  # sent, the run is `success` again. Whether to keep this wiring is an open owner decision (DataForge df-vlfl).
+  # take a failure over. alert_warnings is what takes it over: with the notice written the run is
+  # `success`, and if it cannot write the notice the run is `failed` (DataForge df-vlfl, df-hsey).
   - name: job_failed
     type: error
     match: any

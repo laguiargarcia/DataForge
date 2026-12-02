@@ -206,7 +206,8 @@ prod within about 6 minutes (with WSL off, when it comes back). Each run:
 
 It forces nothing: a main checkout off main, or one that cannot fast-forward, fails the run and
 deploys nothing. A `git fetch` that fails (no network yet, after WSL or Windows wakes up) only skips
-the pull of that run. A refusal has no limit of tries and leaves the unit green: a job row stuck in
+the pull of that run. A refusal has no limit of tries and leaves the unit green (a check that broke, exit 8, is tried
+again too but leaves the unit failed, so it shows): a job row stuck in
 `running`, or the DataForge app left open, holds every deploy back until it is gone. A deploy that
 dies before the server is stopped (a failed `uv build`) leaves `running` and is tried again on
 every run too.
@@ -217,11 +218,12 @@ SessionStart hook in `.claude/settings.json`) and prints one notice, which the s
 the first of these:
 
 - the last deploy of the commit checked out failed (any code but 0, 3, 5, 8; it is not tried again);
-- the timer is installed and not active (someone turned it off, or it died);
+- the timer is installed and not active (someone turned it off, or it died); a session with no
+  user systemd bus cannot ask and says nothing;
 - prod has not followed main for two hours. The clock is `$PROD_TMP/df-deploy.pending`: `deploy.sh`
   writes the time there at the first deploy tried after the last one that went through, and removes
-  the file when a deploy goes through, so later merges and later tries do not restart it, and the
-  time WSL was off does not count;
+  the file when a deploy goes through, so later merges and later tries do not restart it. Time with WSL off
+  counts only after a first try: a refusal late at night is "9 h" to the first session of the morning;
 - the main checkout is behind origin/main by a commit older than half an hour (the pull fails: the
   checkout is off main or cannot fast-forward).
 
@@ -521,6 +523,7 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", 
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/transacoes?mes=2026-03'
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/resumo?mes=2026-03'  # totals and the outgoings by category, ready to show
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
+curl -b ninho.cookies http://127.0.0.1:8100/api/financas/avisos      # what the pipeline left pending (data warnings); empty after a good run
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"subcategoria": "<one of the categories>"}' \
   http://127.0.0.1:8100/api/financas/correcoes/<transaction id>      # saved in the workspace's edits file (data/edicao.db)
 curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/aplicar                # "apply": the server asks the engine (`dataforge run ... --detach --if-busy refuse`); answers the run id (of the apply already running, if any, with only `run_id`, `job`, `state`); 409 while another job runs

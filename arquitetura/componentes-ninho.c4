@@ -129,9 +129,9 @@ model {
       codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/financas/edicoes.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde está o edicao.db' {
+  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo' {
     metadata {
-      codigo ['ninho/banco.py']
+      codigo ['ninho/banco.py', 'ninho/financas/avisos.py']
     }
   }
   casaHoje.ninhoHoje.servidorHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {

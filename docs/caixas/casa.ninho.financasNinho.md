@@ -56,6 +56,12 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
+- Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...]}`): the lines of
+  `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
+  (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The
+  pending notices file"). Only `kind`, `key`, `check`, `rule`, `date` (text) and `count` (a whole number) leave
+  the server; a line without `kind` and `key`, or that is not JSON, is left out (`avisos.py::_aviso`). No file
+  yet, or nothing pending, is an empty list. The server never writes or clears the file: the pipeline does.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
   only (`GET /api/admin/contas`, `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}`, the account in the body so it never reaches the access log;
   `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`). A mark is an edit of the person who
@@ -87,7 +93,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 Run and route shapes: `docs/commands.md`, "ninho house server".
 
 ```bash
-pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py
+pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py
 ```
 
 `test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data).
@@ -134,7 +140,8 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
 | Here → `edicao.db`: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
-| Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho` |
+| Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho`, `ninho/financas/avisos.py::caminho` |
+| Here → the pending notices file: reads it | [operations.md](../architecture-v2/operations.md), "Notice of a failure"; [validation](casa.pipeline.validation.md) |
 
 ## Target
 

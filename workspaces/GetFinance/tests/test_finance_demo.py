@@ -211,3 +211,7 @@ def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):
                             cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8",
                             timeout=600, check=False)
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-2000:]
+    # The file channel ran for real (df-hsey): the synthetic data has no suspicious finding, so the
+    # notices file is there with no data notice pending.
+    pending = home / "workspaces" / "GetFinance" / "data" / "avisos" / "pendentes.jsonl"
+    assert pending.read_text(encoding="utf-8") == ""

@@ -2,6 +2,7 @@
 by its command line, the follow-up route answers the run's state, and the corrected category comes
 out in the published table the transactions route reads. No DataForge server is up."""
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 import uuid
@@ -116,6 +117,18 @@ def _espera_o_sinal(workspace) -> tuple[str, Path]:
             f"while not pathlib.Path({str(sinal)!r}).exists() and time.monotonic() < fim:\n    time.sleep(0.05)\n"), sinal
 
 
+def _espera_rodar(workspace, run_id: str) -> None:
+    """Wait until the run holds the workspace. A request that queues (no `--if-busy refuse`) is
+    answered when the detached process has taken the run over, which is before it takes the run
+    lock and turns `running`: `pending` is a valid first answer (engine-interface.md, "As built";
+    df-04bau), and an apply asked in that gap would find the workspace free."""
+    fim = time.monotonic() + 60
+    while (estado := aplicar.andamento(workspace, run_id)["state"]) != "running":
+        assert estado == "pending", estado
+        assert time.monotonic() < fim, "the run never turned running"
+        time.sleep(0.05)
+
+
 def _execucoes(workspace) -> list[tuple[str, str]]:
     """(job, status) of every row of the engine's run history, in the order they were recorded."""
     with closing(sqlite3.connect(workspace.parents[1] / "dataforge.db")) as banco:
@@ -146,7 +159,8 @@ def test_aplicar_com_outro_job_rodando_e_409_diz_qual_e_nao_entra_na_fila(client
     (workspace / "jobs" / "outro" / "job.yaml").write_text(
         "name: outro\ntasks:\n  - name: t\n    script: t_outro.py\n", encoding="utf-8")
     saida, outro = aplicar._chamar(workspace, ["run", "--detach", "--", workspace.name, "outro"])
-    assert (saida, outro["state"]) == (0, "running"), outro
+    assert saida == 0, outro
+    _espera_rodar(workspace, outro["run_id"])
 
     pedido = cliente.post(ROTA, auth=AUTH)
     assert pedido.status_code == 409, pedido.text

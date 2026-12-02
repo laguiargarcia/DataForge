@@ -25,7 +25,7 @@ status: pronto
     (`forces_run_failure = True`, `dataforge/tasks/error_handler.py::ErrorHandler`; used by the
     engine in `dataforge/engine.py::run_status`).
   - `message`: e-mail, SMS, WhatsApp; see [tasks-message.md](../subsystems/tasks-message.md). It is
-    off in today's jobs (`active: false`, `workspaces/GetFinance/jobs/finance_daily/job.yaml:279`).
+    off in today's jobs (`active: false` of `alert_failure` in `workspaces/GetFinance/jobs/finance_daily/job.yaml`).
 - It does not order tasks or decide skips: that is the [engine](../subsystems/engine.md).
 
 ## Rules and invariants
@@ -56,7 +56,7 @@ runs only when something failed, and no job has a `job` task. Tests:
   reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
   raises `ValueError` (`dataforge/tasks/__init__.py::register`).
 - While an alert task is inactive the engine drops edges to it, which changes the run's end state
-  (comments in `workspaces/GetFinance/jobs/finance_daily/job.yaml:316-322`).
+  (the comment over `job_failed` in `workspaces/GetFinance/jobs/finance_daily/job.yaml`).
 
 ## Who it talks to
 
@@ -68,4 +68,4 @@ runs only when something failed, and no job has a `job` task. Tests:
 | Tasks → definição, histórico, compat | none; Python import |
 | Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4::tasksAlvo->publicadasAlvo`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
 
-Target: a failed run or a data warning goes to a file channel that the ninho finance screen shows; no message leaves the house (`docs/architecture-v2/operations.md`; df-hsey, df-ahua.3.2).
+Target: a failed run or a data warning goes to a file channel that the ninho finance screen shows; no message leaves the house (`docs/architecture-v2/operations.md`). The data warning already does, through a script task of the workspace ([validation](casa.pipeline.validation.md), df-hsey); the failed run is df-ahua.3.2.
