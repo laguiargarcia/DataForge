@@ -130,12 +130,20 @@ or every bead on the whole system would be asked.
 
 What counts: any `Servido pela prod:` (any case, any spacing) followed by text, up to the next mark
 of the note or of this rule. Write the command used and the status, e.g. `Servido pela prod:
-Invoke-WebRequest .../tables/<table> 200`, or the ninho routes asked with a session; the hook only sees that
-there is text, so the honesty of the text is yours. A mark right after `não` (`Não servido pela
-prod: falta o deploy`) is not one. The refusal gives how to check: the `Invoke-WebRequest` command
-of CLAUDE.md on the DataForge port 8000, and for the ninho (port 8100, behind the login) the same
-check with a real session: `scripts/prod/ninho-com-login.sh <route>...`, or the screen opened on the
-phone or the PC (`docs/commands.md`).
+ninho-com-login.sh /api/lista/itens 200`; the hook only sees that there is text, so the honesty of
+the text is yours. A mark right after `não` (`Não servido pela prod: falta o deploy`) is not one.
+The refusal gives how to check (df-8x0m.23.64):
+
+- **A ninho route** (port 8100, behind the login): `scripts/prod/ninho-com-login.sh <route>...`,
+  which asks each route with Lucas's session and prints `<route> <status>`, or the screen opened on
+  the phone or the PC (`docs/commands.md`, "Prod is busy").
+- **A route with no login** (the DataForge admin API, port 8000, with `dataforge serve` of
+  `.venv-prod` up), from WSL: `curl.exe -s -o NUL -w '%{http_code}\n' 'http://127.0.0.1:<port><route>'`.
+  It prints the status whatever it is.
+- **A bead that deletes a served part** shows the opposite: after the deploy, the deleted route
+  answers 404 on the prod server (the command with no login: a route that does not exist answers
+  404 before any login is asked), and the screens that stay still answer 200. E.g. `Servido pela
+  prod: curl.exe .../api/rota-apagada 404 depois do deploy; ninho-com-login.sh /api/eu 200`.
 
 A bead that changed only docs on a covered box still writes the mark, saying why nothing was
 served: `Servido pela prod: não se aplica, só docs` (Lucas, 2026-11-30; df-fdy5). The rule keeps no
