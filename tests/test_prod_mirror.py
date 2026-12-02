@@ -191,7 +191,8 @@ def test_the_journal_names_what_was_created_and_saved_and_its_folder_is_made(tmp
     _tree(dst, {"velho.py": "v\n"})
     backup = tmp_path / "work" / "deep" / "bk"
     assert mw.mirror(src, dst, backup) == 0
-    assert (backup / mw.JOURNAL).read_bytes() == b"created novo.py\ncreated .mirrored-files\n"
+    # Text, not bytes: on Windows (tests-windows) write_text ends each line with CRLF.
+    assert (backup / mw.JOURNAL).read_text(encoding="utf-8") == "created novo.py\ncreated .mirrored-files\n"
 
 
 def test_undo_puts_prod_back_as_it_was_before_a_mirror_that_went_through(ws, capsys):
