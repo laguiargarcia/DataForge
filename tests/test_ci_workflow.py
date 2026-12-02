@@ -23,8 +23,13 @@ CI = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
 
 # The ruleset "Main: checks do CI obrigatórios" on GitHub; keep the two in step.
 REQUIRED = {"leak-scan", "quality", "tests", "tests-windows", "testloop-tools", "sonar", "mutation-ok"}
-# Comments on the PR; it reports the other jobs and gates nothing.
-NOT_GATING = {"report"}
+# The jobs no required check reaches, and why that is right. Neither may be needed by any job: a job
+# that needs one is skipped with it.
+NOT_GATING = {
+    "report": "comments on the PR; it reports the other jobs and gates nothing",
+    "tested-head-tree": "the PR run's word that it tested its head's tree, read only by a later push to "
+                        "main (scripts/ci_tested_tree.py, df-n8ac.65): skipped is its answer, not a failure",
+}
 # The measured mutation costs (scripts/testloop/costs.py, df-n8ac.39).
 COSTS = ".mutation_costs.json"
 # The costs a full run split its shards by, saved inside its mutmut cache (df-n8ac.39).
@@ -67,7 +72,12 @@ def test_the_required_checks_are_jobs():
 
 def test_every_job_is_required_or_needed_by_a_required_job():
     jobs = _jobs()
-    assert set(jobs) - _gating_jobs(jobs) - NOT_GATING == set()
+    assert set(jobs) - _gating_jobs(jobs) - set(NOT_GATING) == set()
+    assert _needing_not_gating(jobs) == []
+
+
+def _needing_not_gating(jobs: dict) -> list[str]:
+    return [f"{name} needs {need}" for name, job in jobs.items() for need in _needs(job) if need in NOT_GATING]
 
 
 def _uses(steps: list[dict], action: str) -> list[dict]:
@@ -91,7 +101,7 @@ def test_a_pr_or_push_mutates_from_the_full_runs_cache_and_only_a_manual_run_sav
     cache = "${{ runner.temp }}/mutmut-cache"
     assert restore["if"] == "github.event_name != 'workflow_dispatch'"
     for step in (upload, download, save):
-        assert "github.event_name == 'workflow_dispatch'" in step["if"]
+        assert "needs.mutation-targets.outputs.full == 'true'" in step["if"]
     assert restore["with"]["key"] == save["with"]["key"]
     assert restore["with"]["key"].startswith(restore["with"]["restore-keys"])
     assert restore["with"]["path"] == mutate["env"]["CACHE"] == upload["with"]["path"] == cache
@@ -112,7 +122,7 @@ def test_the_matrix_and_mutate_read_the_same_costs_that_only_a_full_run_saves():
     save = next(s for s in _uses(ok, "actions/cache/save") if s["with"]["path"] == COSTS)
     assert save["with"]["key"].startswith(restore["with"]["restore-keys"])
     assert restore["with"]["path"] == save["with"]["path"] == COSTS
-    assert "github.event_name == 'workflow_dispatch'" in save["if"]
+    assert "needs.mutation-targets.outputs.full == 'true'" in save["if"]
     pick = next(s for s in targets if s.get("id") == "pick")
     assert f"--matrix --costs {COSTS}" in pick["run"]
     upload, = (s for s in targets if str(s.get("uses", "")).startswith("actions/upload-artifact"))
@@ -125,19 +135,36 @@ def test_the_matrix_and_mutate_read_the_same_costs_that_only_a_full_run_saves():
     assert ok.index(build) < ok.index(save)
 
 
-def test_a_pr_and_a_push_pick_against_a_base_and_a_manual_run_picks_every_target():
+def test_a_pr_and_a_push_pick_against_a_base_and_a_full_run_picks_every_target():
     """df-n8ac.64: affected.py with a base ref picks what changed, without one every target. A PR
-    gives its base branch, a push the commit main was at before it, a manual run none."""
-    pick = next(s for s in _jobs()["mutation-targets"]["steps"] if s.get("id") == "pick")
-    expression, = EXPRESSION.findall(pick["env"]["BASE_REF"])
-    names = {"github.base_ref": "main", "github.event.before": "0123abc"}
+    gives its base branch, a push the commit main was at before it. df-n8ac.66: a full run gives
+    none: a manual run, and a push that found no verdicts for this environment (the cache key
+    changes with uv.lock and .python-version). The job says which it is (`full`), and only a full
+    run saves the verdicts and the costs. A PR without a cache stays a PR: its cache would not reach
+    the others."""
+    targets = _jobs()["mutation-targets"]
+    steps = targets["steps"]
+    pick = next(s for s in steps if s.get("id") == "pick")
+    verdicts = next(s for s in steps if s.get("id") == "verdicts")
+    assert verdicts["with"]["path"] == "${{ runner.temp }}/mutmut-cache"
+    assert steps.index(verdicts) < steps.index(pick)
+    assert targets["outputs"]["full"] == "${{ steps.pick.outputs.full }}"
+    assert pick["run"].startswith('echo "full=$FULL" >> "$GITHUB_OUTPUT"\n')
+    base_expression, = EXPRESSION.findall(pick["env"]["BASE_REF"])
+    full_expression, = EXPRESSION.findall(pick["env"]["FULL"])
+    assert "format('origin/{0}', github.base_ref)" in base_expression
 
-    def base(event):
-        return _Expression(expression.replace("format('origin/{0}', github.base_ref)", "'origin/main'"),
-                           names | {"github.event_name": event}, RUNNING).value()
+    def answers(event, matched):
+        names = {"github.event.before": "0123abc", "github.event_name": event,
+                 "steps.verdicts.outputs.cache-matched-key": matched}
+        base = _Expression(base_expression.replace("format('origin/{0}', github.base_ref)", "'origin/main'"), names, RUNNING)
+        return base.value(), _text(_Expression(full_expression, names, RUNNING).value())
 
-    assert "format('origin/{0}', github.base_ref)" in expression
-    assert [base("pull_request"), base("push"), base("workflow_dispatch")] == ["origin/main", "0123abc", ""]
+    assert answers("pull_request", "mutmut-all-abc-1") == ("origin/main", "false")
+    assert answers("pull_request", "") == ("origin/main", "false")
+    assert answers("push", "mutmut-all-abc-1") == ("0123abc", "false")
+    assert answers("push", "") == ("", "true")
+    assert answers("workflow_dispatch", "") == ("", "true")
     assert pick["run"].count('${BASE_REF:+--base-ref "$BASE_REF"}') == 2
 
 
@@ -588,14 +615,16 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false"}
-DOCS_OUTPUTS = {"docs_only": "true", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
-# classify's whole command: the event's values come in through env: only, each quoted.
+# classify's whole commands: the event's values come in through env: only, each quoted.
 CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
                 ' --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"')
+TREE_RUN = 'python3 scripts/ci_tested_tree.py --event "$EVENT" --repo "$REPO" >> "$GITHUB_OUTPUT"'
+TREE_ENV = {"EVENT": "${{ github.event_name }}", "REPO": "${{ github.repository }}", "GH_TOKEN": "${{ github.token }}"}
 # The tests tests-docs runs: those that read the repo's own docs, model and ci.yml.
 DOCS_TEST_FILES = ("tests/test_arquitetura_*.py", "tests/test_beads_check.py", "tests/test_ci_workflow.py",
                    "tests/test_ci_classify.py")
@@ -641,11 +670,11 @@ def _docs_checks(jobs: dict) -> list[str]:
     a docs-only PR only while classify passed and said so, and every part it does not skip passed."""
     problems = []
     runs = [
-        ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED, True),
-        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS}, True),
-        ("a push", "push", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report"}, True),
-        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report"}, True),
-        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS}, False),
+        ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED | {MARKER}, True),
+        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, True),
+        ("a push", "push", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
+        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
+        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, False),
     ]
     for label, event, classify, outputs, expected, gates_pass in runs:
         results = _simulate(jobs, event, classify, outputs)
@@ -666,6 +695,99 @@ def _docs_checks(jobs: dict) -> list[str]:
                 if _gate_passes(jobs, gate, docs | {need: result}, DOCS_OUTPUTS):
                     problems.append(f"{gate} passes a docs-only PR when {need} is {result}")
     return problems
+
+
+# --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
+# classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
+# chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true"}
+# A PR run whose tested merge has its head's tree.
+HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
+MARKER = "tested-head-tree"
+# The jobs a push of a tested tree skips besides those every push skips (tests-docs, report).
+TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "orders", "testloop-tools",
+                  "telas-ninho"}
+# Of those, the required checks: skipped counts as green, and the PR run they repeat passed them.
+TESTED_REQUIRED_SKIPPED = {"testloop-tools"}
+
+
+def _tested_checks(jobs: dict) -> list[str]:
+    """A push of a tested tree skips exactly TESTED_SKIPPED (and what every push skips) and both gates
+    pass; a push whose classify failed runs every job and fails them. A PR run of its head's tree runs
+    every job and tested-head-tree too, which a failed classify skips. Each gate passes a tested tree
+    only while classify passed and said so, and every part it does not skip passed."""
+    problems = []
+    every_push = {DOCS_TESTS, "report", MARKER}
+    runs = [
+        ("a push of a tested tree", "push", "success", TESTED_OUTPUTS, TESTED_SKIPPED | every_push, True),
+        ("a push whose classify failed", "push", "failure", TESTED_OUTPUTS, every_push, False),
+        ("a push whose classify was cancelled", "push", "cancelled", TESTED_OUTPUTS, every_push, False),
+        ("a PR run of its head's tree", "pull_request", "success", HEAD_TREE_OUTPUTS, {DOCS_TESTS}, True),
+        ("a PR run of its head's tree whose classify failed", "pull_request", "failure", HEAD_TREE_OUTPUTS,
+         {DOCS_TESTS, MARKER}, False),
+    ]
+    for label, event, classify, outputs, expected, gates_pass in runs:
+        results = _simulate(jobs, event, classify, outputs)
+        skipped = {name for name, result in results.items() if result == "skipped"}
+        if skipped != expected:
+            problems.append(f"{label} skips {sorted(skipped - expected)} and runs {sorted(expected - skipped)}")
+        allowed = TESTED_REQUIRED_SKIPPED if gates_pass else set()
+        if REQUIRED & skipped - allowed:
+            problems.append(f"{label} leaves required checks skipped: {sorted(REQUIRED & skipped - allowed)}")
+        problems += [f"{gate} {'fails' if gates_pass else 'passes'} on {label}" for gate in GATES
+                     if _gate_passes(jobs, gate, results, outputs) != gates_pass]
+    tested = _simulate(jobs, "push", "success", TESTED_OUTPUTS)
+    for gate in GATES:
+        for value in ("false", "", "True", '["target"]'):
+            if _gate_passes(jobs, gate, tested, TESTED_OUTPUTS | {"tested_tree": value}):
+                problems.append(f"{gate} accepts skipped parts when classify said tested_tree {value!r}")
+        for need in (n for n in _needs(jobs[gate]) if tested[n] == "success"):
+            for result in ("failure", "cancelled", "skipped"):
+                if _gate_passes(jobs, gate, tested | {need: result}, TESTED_OUTPUTS):
+                    problems.append(f"{gate} passes a tested tree when {need} is {result}")
+    return problems
+
+
+def _classify_checks(jobs: dict) -> list[str]:
+    """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
+    the PR's base branch, told the base and the default branch (only a PR into the default branch
+    may be docs-only). df-n8ac.65: its tested_tree is what scripts/ci_tested_tree.py prints, told the
+    event and the repository, with a read-only token that may read check runs, and so is its
+    head_tree, which alone runs tested-head-tree: a job of one step, with no token, that nothing
+    needs. Both whole commands and their env are pinned: the event's values reach them only through
+    env:, quoted, and nothing else can write an output. classify has a timeout: a hung gh call
+    would hold every job that needs it."""
+    classify, marker = jobs[CLASSIFY], jobs.get(MARKER, {})
+    checkout, paths, tree = (classify["steps"] + [{}, {}, {}])[:3]
+    expected = {
+        "steps": (len(classify["steps"]), 3),
+        "fetch-depth": (checkout.get("with", {}).get("fetch-depth"), 0),
+        "outputs": (classify.get("outputs"), {"docs_only": "${{ steps.paths.outputs.docs_only }}",
+                                              "head_tree": "${{ steps.tree.outputs.head_tree }}",
+                                              "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
+        "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
+        "timeout": (type(classify.get("timeout-minutes")) is int and 0 < classify["timeout-minutes"] <= 10, True),
+        "marker needs": (marker.get("needs"), [CLASSIFY]),
+        "marker if": (marker.get("if"), "needs.classify.outputs.head_tree == 'true'"),
+        "marker permissions": (marker.get("permissions"), {}),
+        "marker steps": (len(marker.get("steps", [])), 1),
+        "marker step": (sorted((marker.get("steps") or [{}])[0]), ["name", "run"]),
+        "needs of the marker": (_needing_not_gating(jobs), []),
+        "paths id": (paths.get("id"), "paths"),
+        "paths run": (str(paths.get("run")).strip(), CLASSIFY_RUN),
+        "paths env": (paths.get("env"), {
+            "EVENT": "${{ github.event_name }}",
+            "BASE_REF": _step(jobs, "quality", "Quality gate")["env"]["BASE_REF"],
+            "BASE_BRANCH": "${{ github.base_ref }}",
+            "DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+        }),
+        "tree id": (tree.get("id"), "tree"),
+        "tree run": (str(tree.get("run")).strip(), TREE_RUN),
+        "tree env": (tree.get("env"), TREE_ENV),
+        "paths if": (paths.get("if"), None),
+        "tree if": (tree.get("if"), None),
+    }
+    return [f"classify's {what} is {got!r}, not {want!r}" for what, (got, want) in expected.items() if got != want]
 
 
 DRAWING_STEP = "Diff the drawing against the base"
@@ -782,6 +904,8 @@ CHECKS = [
     pytest.param(_job_if_checks, id="job-if"),
     pytest.param(_unread_needs_checks, id="unread-needs"),
     pytest.param(_docs_checks, marks=needs_bash, id="docs-only"),
+    pytest.param(_tested_checks, marks=needs_bash, id="tested-tree"),
+    pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
 
@@ -810,23 +934,9 @@ def test_the_checks_cover_the_steps_that_matter():
     assert all(set(needs) <= set(_needs(jobs[name])) for name, needs in SKIPPED_OK.items())
 
 
-def test_classify_answers_from_the_script_and_tests_docs_runs_the_tests_that_read_the_repo():
-    """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
-    the PR's base branch, told the base and the default branch (only a PR into the default branch
-    may be docs-only). The whole command is pinned: the event's values reach it only through env:,
-    quoted, and nothing else can write docs_only. tests-docs runs the tests that read the real docs,
-    model and ci.yml."""
+def test_tests_docs_runs_the_tests_that_read_the_repo():
+    """tests-docs runs the tests that read the real docs, model and ci.yml (df-n8ac.53)."""
     jobs = _jobs()
-    classify, = jobs[CLASSIFY]["steps"][1:]
-    assert jobs[CLASSIFY]["outputs"] == {"docs_only": f"${{{{ steps.{classify['id']}.outputs.docs_only }}}}"}
-    assert classify["run"].strip() == CLASSIFY_RUN
-    assert classify["env"] == {
-        "EVENT": "${{ github.event_name }}",
-        "BASE_REF": _step(jobs, "quality", "Quality gate")["env"]["BASE_REF"],
-        "BASE_BRANCH": "${{ github.base_ref }}",
-        "DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
-    }
-    assert jobs[CLASSIFY]["steps"][0]["with"]["fetch-depth"] == 0
     run = _step(jobs, DOCS_TESTS, "Tests that read the docs and the model")["run"]
     assert all(f" {path}" in run for path in DOCS_TEST_FILES)
     assert sorted(CI.parents[2].glob("tests/test_arquitetura_*.py"))
@@ -889,6 +999,7 @@ def _tee_after_a_command(jobs: dict):
 
 
 GATE = "Gate each target on its shards"
+TREE_STEP = "Does this run test its head's tree, or push a tree a PR run passed"
 CHECK_MUTATION = "Check the mutation jobs"
 LOOPHOLES = [
     # (1) continue-on-error on a step that gates, or on a gating job.
@@ -952,6 +1063,62 @@ LOOPHOLES = [
     ]],
     ("tests-accepts-skipped-arquitetura-on-docs", _docs_checks,
      _replace("tests", GATE_STEP, '[ "$ARQUITETURA" = "success" ]', 'part "$ARQUITETURA"')),
+    # df-n8ac.65: a job a tested tree skips loses that condition, a job of the Linux chain gains it,
+    # or a job skips when classify failed.
+    *[(f"{job}-without-the-tested-tree-condition", _tested_checks,
+       _set(job, None, {"if": "!cancelled() && needs.classify.outputs.docs_only != 'true'"}))
+      for job in sorted(TESTED_SKIPPED)],
+    *[(f"{job}-skipped-on-a-tested-tree", _tested_checks, _set(job, None, {
+        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"}))
+      for job in ("tests-shard", "tests-gui", "tests-getfinance")],
+    ("coverage-skipped-on-a-tested-tree", _tested_checks, _set("coverage", None, {
+        "if": "always() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+    ("sonar-skipped-on-a-tested-tree", _tested_checks, _set("sonar", None, {
+        "if": "always() && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+    ("testloop-tools-skipped-when-tested-tree-is-not-false", _tested_checks, _set("testloop-tools", None, {
+        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'false'"})),
+    ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
+        "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
+    # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.
+    ("tests-tested-without-classify-saying-so", _tested_checks,
+     _replace("tests", GATE_STEP, 'if [ "$TESTED_TREE" = "true" ]; then tested=true; fi', "tested=true")),
+    ("tests-windows-tested-without-classify-saying-so", _tested_checks,
+     _replace("tests-windows", GATE_STEP, 'if [ "$TESTED_TREE" = "true" ]; then tested=true; fi', "tested=true")),
+    ("tests-tested-when-not-false", _tested_checks,
+     _replace("tests", GATE_STEP, 'if [ "$TESTED_TREE" = "true" ]', 'if [ "$TESTED_TREE" != "false" ]')),
+    *[(f"tests-accepts-skipped-{part}-on-a-tested-tree", _tested_checks,
+       _replace("tests", GATE_STEP, f'part "${part}"', f'again "${part}"'))
+      for part in ("SHARDS", "GUI", "GETFINANCE", "COVERAGE")],
+    ("tests-windows-ignores-a-failed-classify-on-a-tested-tree", _tested_checks,
+     _replace("tests-windows", GATE_STEP, '[ "$CLASSIFY" = "success" ] || exit 1\n', "")),
+    # classify's commands and env, pinned.
+    ("tree-run-defaults-to-tested", _classify_checks,
+     _replace(CLASSIFY, TREE_STEP, '>> "$GITHUB_OUTPUT"',
+              '|| echo tested_tree=true >> "$GITHUB_OUTPUT"')),
+    ("tree-run-reads-the-event-inline", _classify_checks,
+     _replace(CLASSIFY, TREE_STEP, '"$EVENT"', '"${{ github.event_name }}"')),
+    ("tree-env-another-repo", _classify_checks, lambda jobs: _step(jobs, CLASSIFY, TREE_STEP)["env"].update(REPO="${{ github.event.pull_request.head.repo.full_name }}")),
+    ("tree-step-skipped-on-a-pr", _classify_checks,
+     _set(CLASSIFY, TREE_STEP, {"if": "github.event_name == 'push'"})),
+    ("tested-tree-output-from-elsewhere", _classify_checks,
+     lambda jobs: jobs[CLASSIFY]["outputs"].update(tested_tree="${{ github.event_name == 'push' }}")),
+    ("classify-reading-actions-not-checks", _classify_checks,
+     _set(CLASSIFY, None, {"permissions": {"contents": "read", "actions": "read"}})),
+    ("classify-without-a-timeout", _classify_checks, _set(CLASSIFY, None, {"timeout-minutes": None})),
+    ("head-tree-output-from-elsewhere", _classify_checks,
+     lambda jobs: jobs[CLASSIFY]["outputs"].update(head_tree="${{ github.event_name == 'pull_request' }}")),
+    ("marker-on-every-run", _tested_checks, _set(MARKER, None, {"if": "always()"})),
+    ("marker-when-head-tree-is-not-false", _tested_checks,
+     _set(MARKER, None, {"if": "!cancelled() && needs.classify.outputs.head_tree != 'false'"})),
+    ("marker-on-the-tested-tree", _tested_checks,
+     _set(MARKER, None, {"if": "needs.classify.outputs.tested_tree == 'true'"})),
+    ("marker-pinned-if", _classify_checks, _set(MARKER, None, {"if": "needs.classify.outputs.head_tree != 'false'"})),
+    ("marker-with-a-token", _classify_checks, _set(MARKER, None, {"permissions": {"checks": "write"}})),
+    ("a-job-needs-the-marker", _classify_checks, lambda jobs: jobs["testloop-tools"].update(needs=["classify", MARKER])),
+    ("classify-with-a-write-token", _classify_checks,
+     _set(CLASSIFY, None, {"permissions": {"contents": "read", "actions": "write"}})),
+    ("paths-run-defaults-to-docs", _classify_checks,
+     _replace(CLASSIFY, "Classify the changed paths", '>> "$GITHUB_OUTPUT"', '|| echo docs_only=true >> "$GITHUB_OUTPUT"')),
     # The bugs df-g2ot injected.
     ("pick-not-gated", _needs_checks,
      _replace("mutation-ok", CHECK_MUTATION, '[ "$PICK" = "success" ] || exit 1', '[ "$PICK" = "success" ] || echo')),
