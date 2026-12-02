@@ -127,7 +127,9 @@ is carried over, and the package's name.
   (`casa`, `vence`, `barradas`) computed by the pipeline's `efeito_da_regra` over the published
   `fact_transaction` (the whole table, not filtered by person yet, df-8x0m.23.6.8.8) and the
   person's dictionary, rules and corrections; `efeito` is null while that table is not published.
-  Explanations: not yet.
+  `PUT` and `DELETE /api/financas/explicacoes/<account>/<end of the interval>` mark and unmark a difference as
+  explained (the person's own; the refusals are the PC backend's, with the pipeline's states and instant reading
+  loaded by `regras.conferencia`); `GET /api/financas/conferencia` hands them out with the two published tables.
 - The rules have one copy, the workspace's `scripts/report/edicao.py`, which ninho loads from the
   workspace folder (`ninho/financas/regras.py`). It becomes an importable package when the workspace
   moves into `ninho/financas` (df-8x0m.23.14).

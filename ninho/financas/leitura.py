@@ -31,6 +31,16 @@ GRUPO_ENTRADAS = "Entradas"   # the group of the incomes in report_saude_categor
 
 CONFERENCIA = "conferencia_saldo"
 SUSPEITOS = "lancamentos_suspeitos"
+# What the balance check's screen reads of the two tables, as the pipeline names them; a column
+# missing here fails the read instead of reaching the screen as a missing field.
+COLUNAS_CONFERENCIA = (
+    "account_uuid", "de", "ate", "coletado_em", "saldo_de", "saldo_ate", "variacao_saldo", "soma_lancamentos",
+    "n_lancamentos", "diferenca", "diferenca_acumulada", "estado", "explicacao",
+)
+COLUNAS_SUSPEITOS = (
+    "transaction_id", "account_uuid", "date", "amount", "description", "status", "motivo", "primeira_coleta",
+    "ultima_coleta", "n_coletas", "intervalo_de", "intervalo_ate", "intervalo_estado",
+)
 
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 
@@ -141,38 +151,35 @@ def conferencia_saldo(workspace: Path) -> list[dict] | None:
     """The balance check, one row per account and interval, as the pipeline publishes it; None when
     the pipeline has not published it yet. Not filtered by person: the table is the house's
     (df-8x0m.23.6.8.8). Dates and instants come as ISO text."""
-    return _publicada(workspace, CONFERENCIA)
+    return _publicada(workspace, CONFERENCIA, COLUNAS_CONFERENCIA)
 
 
 def lancamentos_suspeitos(workspace: Path) -> list[dict] | None:
     """The suspect entries, one row per entry and reason; None when not published yet. Same as above."""
-    return _publicada(workspace, SUSPEITOS)
+    return _publicada(workspace, SUSPEITOS, COLUNAS_SUSPEITOS)
 
 
-def _publicada(workspace: Path, tabela: str) -> list[dict] | None:
+def _publicada(workspace: Path, tabela: str, colunas: tuple[str, ...]) -> list[dict] | None:
     try:
-        linhas = _ler(workspace / "data" / "curated" / tabela, lambda t: t).to_dicts()
+        linhas = _ler(workspace / "data" / "curated" / tabela, lambda t: t.select(colunas)).to_dicts()
     except TabelaAusente:
         return None
     return [{coluna: _iso(valor) for coluna, valor in linha.items()} for linha in linhas]
 
 
 def _iso(valor):
-    """A date or instant as ISO text (an instant keeps its offset, as the table holds it: UTC); no
-    time-zone conversion by name, the Windows prod has no zone database (df-i4vo)."""
+    """A date or instant as ISO text. An instant keeps the offset the table holds it with (UTC): it is
+    written, never converted to another zone (polars hands it back with the UTC zone, which needs the
+    ``tzdata`` package on Windows, a dependency since df-i4vo)."""
     return valor.isoformat() if isinstance(valor, date | datetime) else valor
 
 
 def intervalo(workspace: Path, conta: str, ate: datetime) -> dict | None:
     """The interval of the account ending at ``ate`` (an instant, UTC), or None when the table or
     the interval does not exist."""
-    linhas = _ler_ou_vazio(workspace / "data" / "curated" / CONFERENCIA, lambda t: t.filter(
-        (pl.col("account_uuid") == conta) & (pl.col("ate") == ate)).select("estado", "diferenca"))
-    return linhas.row(0, named=True) if linhas.height else None
-
-
-def _ler_ou_vazio(caminho: Path, consulta) -> pl.DataFrame:
     try:
-        return _ler(caminho, consulta)
+        linhas = _ler(workspace / "data" / "curated" / CONFERENCIA, lambda t: t.filter(
+            (pl.col("account_uuid") == conta) & (pl.col("ate") == ate)).select("estado", "diferenca"))
     except TabelaAusente:
-        return pl.DataFrame()
+        return None
+    return linhas.row(0, named=True) if linhas.height else None
