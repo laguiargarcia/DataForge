@@ -2,7 +2,6 @@ import argparse
 import ast
 import os
 import re
-import unicodedata
 import yaml
 import polars as pl
 from pathlib import Path
@@ -26,13 +25,6 @@ config_path = Path(
 # 'banco-fictacio'. Always read utf-8.
 cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
 bank_names = cfg.get("banks") or {}                 # "001" -> "Banco do Brasil"
-
-
-def _slugify(institution):
-    """institution-slug: ASCII-fold (strip diacritics), lowercase, non-alnum runs -> single '-'
-    (e.g. 'Banco Fictício' -> 'banco-ficticio', 'C6 Bank' -> 'c6-bank'). Trailing/leading '-' stripped."""
-    folded = unicodedata.normalize("NFKD", institution or "").encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
 
 
 def _last4(number):
@@ -125,7 +117,7 @@ for a in accounts:
     # Prefer the account's `number`; fall back to the transferNumber account segment for a BANK
     # account that arrives without a `number` (keeps the uuid stable instead of degenerate).
     last4 = _last4(a.get("number") or _account_segment(a.get("transfer_number")))
-    slug = _slugify(institution)
+    slug = slugify(institution)
     account_uuid = f"{slug}-{kind}-{last4}"
 
     # alias (report-visible). BANK -> '{institution} Conta Corrente' (checking) / 'Poupança'

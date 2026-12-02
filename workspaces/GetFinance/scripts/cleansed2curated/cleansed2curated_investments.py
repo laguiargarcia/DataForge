@@ -12,10 +12,10 @@ parser.add_argument("--target", required=True)   # curated
 parser.add_argument("--investments-config", default=None)
 args = parser.parse_args()
 
-# investments.yaml owns the holding_uuid surrogate map (pluggy_holding_id -> holding_uuid).
-# (df-6j6: accounts.yaml is deleted; the itemId -> institution map is now DERIVED from the
-# account layers below, not from an accounts.yaml `institutions:` block. Investments natural-key
-# derivation itself stays deferred to df-rir — this is the minimal change to survive the delete.)
+# investments.yaml names holdings by hand (pluggy_holding_id -> holding_uuid, alias). A holding it
+# does not name still flows, under an identity derived below (df-bl6n); retiring the file for the
+# holdings it names is df-rir. The itemId -> institution map is derived from the account layers
+# (df-6j6), not from a config.
 # A relative path starts at the workspace root, not at the caller's directory: the demo job passes
 # config/investments.synthetic.yaml, and `dataforge run` may be started from anywhere.
 investments_config_path = _workspace_root() / Path(
@@ -57,25 +57,64 @@ holding_map = pl.DataFrame(
 
 investments = read_delta_table(args.source, "investments")
 
-# dim_investment (spec §5, grain holding_uuid): only holdings present in investments.yaml
-# (mapped). The surrogate holding_uuid comes FROM that map (JOIN) — a user-controlled slug like
-# "bank-cdb-2031-03" (NOT a hash of the Pluggy id), so on reconnect the new pluggy_holding_id is
-# repointed to the same holding_uuid and snapshot history does not split (A1). pluggy_holding_id
-# is the current-link column. name = COALESCE(alias, raw Pluggy name) (mirrors U3): several CDBs of one
-# bank can share one raw name (e.g. "CDB - BANCO EXEMPLO S.A."), so the alias is what distinguishes them.
-# institution is resolved via the holding's itemId against the derived item->institution map
-# (supplies it for FIXED_INCOME holdings where Pluggy leaves it NULL). subtype is carried through (A19): within
-# type=FIXED_INCOME, subtype (CDB vs TREASURY) is what tells one investment kind from another. Descriptive-only: measures
-# (balance/amountOriginal) and currency stay in U7's
-# fact (A18; spec §5 omits both). Safe to drop/rebuild from the accumulating cleansed layer each
-# run. INNER JOIN on holding_map excludes unmapped holdings (quarantined below).
-# Drop cleansed's own `institution` column before the institution_map join: the dim's
-# institution is the config-resolved name (SQL used i.institution), and for FIXED_INCOME the
-# Pluggy-supplied cleansed institution is NULL anyway. Dropping it also avoids a join-suffix clash.
-dim = (
+# Every cleansed holding gets an identity (df-bl6n): the one investments.yaml gives it or, without
+# an entry there, a derived one (functions.py::derived_holding_uuid). Left out of the map, a holding
+# used to leave the position without a word (two real holdings did, for months). Drop cleansed's own
+# `institution` before the join: the dim's institution is the one derived from the item's accounts
+# (for FIXED_INCOME Pluggy leaves it NULL anyway), and dropping it avoids a join-suffix clash.
+identified = (
     investments.drop("institution")
-    .join(holding_map, left_on="id", right_on="pluggy_holding_id", how="inner")
+    .join(holding_map, left_on="id", right_on="pluggy_holding_id", how="left")
     .join(institution_map, on="itemId", how="left")
+    .with_columns(
+        pl.col("holding_uuid").is_null().alias("derived"),
+        pl.struct("institution", "subtype", "type", "dueDate", "name").map_elements(
+            lambda h: derived_holding_uuid(h["institution"], h["subtype"] or h["type"], h["dueDate"], h["name"]),
+            return_dtype=pl.Utf8,
+        ).alias("derived_uuid"),
+    )
+    # Two holdings of one fetch with the same derived identity (same bank, kind and maturity day) are
+    # two holdings: the second on gets "-2", "-3"..., in id order. The same identity in different
+    # fetches is one holding whose Pluggy id changed (a reconnect), so it keeps one holding_uuid.
+    .with_columns(
+        pl.col("id").rank("ordinal").over("derived", "derived_uuid", pl.col("ingested_at").str.slice(0, 10))
+        .alias("nth")
+    )
+    .with_columns(
+        pl.coalesce(
+            "holding_uuid",
+            pl.when(pl.col("nth") > 1)
+            .then(pl.format("{}-{}", "derived_uuid", "nth"))
+            .otherwise("derived_uuid"),
+        ).alias("holding_uuid")
+    )
+)
+
+# Fail loud if a holding's itemId resolves to a NULL/blank institution: a half-resolved identity
+# would silently mis-scope downstream (A1: never write a half-resolved identity). Placed before
+# the write so dim_investment is never left half-built.
+missing_df = identified.filter(
+    pl.col("institution").is_null()
+    | (pl.col("institution").str.strip_chars() == "")
+)
+if len(missing_df) > 0:
+    missing = list(zip(missing_df["id"].to_list(), missing_df["holding_uuid"].to_list(), strict=True))
+    raise SystemExit(
+        f"dim_investment: {len(missing)} holding(s) have an itemId that resolves to no "
+        f"institution via the account layers — {missing}. Ensure the holding's Pluggy item has a "
+        f"bank/credit account in dim_account (so its institution is derivable) and re-run."
+    )
+
+# dim_investment (spec §5, grain holding_uuid). When two Pluggy ids carry one holding_uuid (the old
+# and the new id of a reconnected holding: cleansed keeps both), the row of the latest fetch stays,
+# so pluggy_holding_id is the current link and the report's joins on holding_uuid never double.
+# name = COALESCE(alias, raw Pluggy name): several CDBs of one bank share one raw name, so the alias
+# is what tells them apart. subtype is carried through (A19): within type=FIXED_INCOME it tells a
+# CDB from a TREASURY. Descriptive only: measures and currency stay in the fact (A18). Safe to
+# drop and rebuild from cleansed each run.
+dim = (
+    identified.sort("ingested_at", "id")
+    .unique(subset=["holding_uuid"], keep="last", maintain_order=True)
     .select(
         "holding_uuid",
         pl.col("id").alias("pluggy_holding_id"),
@@ -88,35 +127,17 @@ dim = (
         pl.col("dueDate").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("due_date"),
     )
 )
-
-# Fail loud if a MAPPED holding's itemId resolves to a NULL/blank institution — a half-resolved
-# identity would silently mis-scope downstream (A1: never write a half-resolved identity; A10:
-# institutions is the authoritative known-set). Placed before the write so dim_investment is
-# never left half-built. (Unmapped holdings are excluded by the holding_map JOIN and quarantined;
-# this guard catches mapped holdings whose itemId is missing/blank in institutions:.)
-missing_df = dim.filter(
-    pl.col("institution").is_null()
-    | (pl.col("institution").str.strip_chars() == "")
-)
-if len(missing_df) > 0:
-    missing = list(zip(missing_df["pluggy_holding_id"].to_list(),
-                       missing_df["holding_uuid"].to_list(), strict=True))
-    raise SystemExit(
-        f"dim_investment: {len(missing)} mapped holding(s) have an itemId that resolves to no "
-        f"institution via the account layers — {missing}. Ensure the holding's Pluggy item has a "
-        f"bank/credit account in dim_account (so its institution is derivable) and re-run."
-    )
-
 write_delta_overwrite(args.target, "dim_investment", dim)
 
-# Quarantine: cleansed holdings with no mapping entry in investments.yaml — surfaced for manual
-# repoint/onboarding (add the pluggy_holding_id under holdings:), never auto-resolved (A1).
-# Written back to the cleansed db (holding-grain LEFT-JOIN-NULL on pluggy_holding_id); accounts
-# have no such table since df-6j6, where every account flows. This realizes the investments quarantine table A1 deferred to U5–U7.
+# The holdings investments.yaml does not name, with the identity each one got: they are in
+# dim_investment and in the position like any other, under Pluggy's raw name. To give one an alias,
+# add it to investments.yaml with this same holding_uuid (another one would start a new history).
+# Written back to the cleansed layer.
 unmapped = (
-    investments.join(holding_map, left_on="id", right_on="pluggy_holding_id", how="anti")
+    identified.filter(pl.col("derived"))
     .select(
         pl.col("id").alias("pluggy_holding_id"),
+        "holding_uuid",
         "itemId",
         "type",
         "name",
@@ -125,4 +146,5 @@ unmapped = (
 )
 write_delta_overwrite(args.source, "investments_unmapped", unmapped)
 
-print(f"dim_investment: {len(dim)} rows -> curated ({len(unmapped)} unmapped quarantined)")
+print(f"dim_investment: {len(dim)} rows -> curated ({len(unmapped)} holding(s) not in "
+      f"investments.yaml, entered with a derived identity)")

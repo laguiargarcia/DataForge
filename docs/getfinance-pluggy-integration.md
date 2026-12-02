@@ -317,14 +317,16 @@ changelog) reaches GetFinance through that layer, not through a connector of our
    trap in §4 (df-plnmm). When the item has investments it also needs step 3.
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
-3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → map each
-   new holding under `holdings:`, as `"<pluggy_holding_id>": {holding_uuid, alias}`. On a
-   reconnect, repoint the new `pluggy_holding_id` to the same `holding_uuid`: an unmapped holding
-   is left out of `fact_investment_position` (`fact_investment_position.py:13-16`), so those days
-   are missing from it; raw still holds them, and no code rebuilds the fact from it yet (df-0xtw).
+3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → optional
+   for a new holding: without an entry it enters the position under a derived `holding_uuid`
+   (institution, kind, maturity day) and Pluggy's raw name (df-bl6n). An entry under `holdings:`,
+   `"<pluggy_holding_id>": {holding_uuid, alias}`, gives it an alias; use the derived
+   `holding_uuid` there, or the holding starts a new history. A holding that has an entry needs it
+   repointed on a reconnect (new `pluggy_holding_id`, same `holding_uuid`); until then the new id
+   runs under the derived identity, apart from the history of the named one.
 
-Accounts are never quarantined (§4). Holdings not in `investments.yaml` go to
-`cleansed.investments_unmapped` and never reach curated
+Neither accounts (§4) nor holdings are quarantined. `cleansed.investments_unmapped` lists the
+holdings `investments.yaml` does not name, each with the `holding_uuid` it got
 (`cleansed2curated_investments.py::unmapped`).
 
 ---

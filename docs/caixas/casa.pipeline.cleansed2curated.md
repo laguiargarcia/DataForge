@@ -61,8 +61,10 @@ where to look up the script that writes a table; what each curated table holds:
   unique" and every task after it is skipped (`scripts/functions/functions.py::DIM_ACCOUNT_RULES`,
   checked in `scripts/cleansed2curated/cleansed2curated_accounts.py`; df-plnmm, open). The whole
   trap: [Pluggy doc](../getfinance-pluggy-integration.md), §4 "Known trap".
-- `dim_investments` writes its quarantine `investments_unmapped` into **cleansed**, not curated
-  (`cleansed2curated_investments.py::unmapped`).
+- `dim_investments` writes `investments_unmapped` into **cleansed**, not curated
+  (`cleansed2curated_investments.py::unmapped`). It is a list, not a quarantine: a holding that
+  `config/investments.yaml` does not name is in `dim_investment` and in the position, under a
+  derived `holding_uuid` (df-bl6n).
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were
   (header of `cleansed2curated_extrato.py`); a bad PDF is left out and the task fails after writing
   the good ones, with one attempt (the comment over the `extrato` task in `jobs/finance_daily/job.yaml`).

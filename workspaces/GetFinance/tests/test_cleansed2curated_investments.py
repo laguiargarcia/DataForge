@@ -1,7 +1,10 @@
+import tempfile
 from datetime import date
 
 import polars as pl
 import yaml
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from pathlib import Path
 
 from tests import _delta_util
@@ -150,13 +153,18 @@ def test_itemId_resolves_to_institution(tmp_path):
     assert _read_dim(tmp_path)[0]["institution"] == "Banco Fictício"
 
 
-def test_unmapped_holding_quarantined(tmp_path):
-    # A holding whose pluggy_holding_id is absent from investments.yaml's holdings: map is
-    # quarantined (holding-grain), never emitted to dim_investment (A1: unknowns surfaced, never
-    # auto-resolved). Mirrors U3's accounts_unmapped LEFT-JOIN-NULL on the natural key.
+def _read_unmapped(tmp_path: Path) -> list[dict]:
+    return _delta_util.read(tmp_path, "cleansed", "investments_unmapped").sort("pluggy_holding_id").to_dicts()
+
+
+def test_holding_outside_the_yaml_enters_with_a_derived_identity(tmp_path):
+    # df-bl6n: a holding investments.yaml does not name used to leave the position without a word.
+    # It enters dim_investment under an identity made of institution, kind and maturity day, with
+    # Pluggy's raw name, and investments_unmapped lists it with that identity.
     _seed_cleansed_investments(tmp_path, [
         {"id": "inv-known", "itemId": "item-ficticio", "type": "EQUITY", "name": "Known"},
-        {"id": "inv-stranger", "itemId": "item-ficticio", "type": "EQUITY", "name": "Mystery"},
+        {"id": "inv-stranger", "itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB",
+         "name": "CDB - BANCO EXEMPLO S.A.", "dueDate": "2031-07-22T03:00:00.000Z"},
     ])
     _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
     inv_cfg = _write_investments_config(tmp_path, holdings={
@@ -164,11 +172,84 @@ def test_unmapped_holding_quarantined(tmp_path):
     })
     _run(tmp_path, inv_cfg)
 
-    dim = _read_dim(tmp_path)
-    assert [r["pluggy_holding_id"] for r in dim] == ["inv-known"], "only mapped holdings in dim"
+    dim = {r["pluggy_holding_id"]: r for r in _read_dim(tmp_path)}
+    assert set(dim) == {"inv-known", "inv-stranger"}, "every cleansed holding is in the dim"
+    assert dim["inv-known"]["holding_uuid"] == "ficticio-known", "the yaml identity still wins"
+    assert dim["inv-stranger"]["holding_uuid"] == "banco-ficticio-cdb-2031-07-22"
+    assert dim["inv-stranger"]["name"] == "CDB - BANCO EXEMPLO S.A.", "no alias: Pluggy's raw name"
 
-    unmapped = _delta_util.read(tmp_path, "cleansed", "investments_unmapped")["pluggy_holding_id"].to_list()
-    assert unmapped == ["inv-stranger"], "unmapped holding must be quarantined"
+    unmapped = _read_unmapped(tmp_path)
+    assert [(r["pluggy_holding_id"], r["holding_uuid"]) for r in unmapped] == [
+        ("inv-stranger", "banco-ficticio-cdb-2031-07-22")], "only the holding outside the yaml is listed"
+
+
+def test_derived_identity_without_maturity_or_subtype_uses_name_and_type(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-fund", "itemId": "item-ficticio", "type": "MUTUAL_FUND", "name": "Fundo Ação Fictícia FIC"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    assert [r["holding_uuid"] for r in _read_dim(tmp_path)] == [
+        "banco-ficticio-mutual-fund-fundo-acao-ficticia-fic"]
+
+
+def test_reconnected_holding_outside_the_yaml_keeps_one_identity(tmp_path):
+    # cleansed keeps the old and the new Pluggy id of a reconnected holding. The derived identity
+    # does not use the id, so both get one holding_uuid, and the dim keeps the id of the latest fetch.
+    cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+           "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_cleansed_investments(tmp_path, [
+        {**cdb, "id": "inv-old", "ingested_at": "2026-01-01T00:00:00Z"},
+        {**cdb, "id": "inv-new", "ingested_at": "2026-02-01T00:00:00Z"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    dim = _read_dim(tmp_path)
+    assert [(r["holding_uuid"], r["pluggy_holding_id"]) for r in dim] == [
+        ("banco-ficticio-cdb-2031-07-22", "inv-new")]
+    assert {r["holding_uuid"] for r in _read_unmapped(tmp_path)} == {"banco-ficticio-cdb-2031-07-22"}
+
+
+def test_two_holdings_of_one_fetch_with_the_same_derived_identity_stay_two(tmp_path):
+    cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+           "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_cleansed_investments(tmp_path, [{**cdb, "id": "inv-b"}, {**cdb, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert {r["pluggy_holding_id"]: r["holding_uuid"] for r in _read_dim(tmp_path)} == {
+        "inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
+
+
+_KINDS = st.sampled_from([("FIXED_INCOME", "CDB"), ("FIXED_INCOME", "TREASURY"), ("EQUITY", None),
+                          ("MUTUAL_FUND", None)])
+_HOLDING = st.tuples(_KINDS, st.sampled_from([None, "2030-01-10T03:00:00.000Z", "2031-07-22T03:00:00.000Z"]),
+                     st.sampled_from(["CDB", "Fundo A", "Ação B"]), st.booleans())
+
+
+@settings(max_examples=30, deadline=None)
+@given(holdings=st.lists(_HOLDING, min_size=1, max_size=8))
+def test_no_holding_of_a_fetch_is_left_out_of_the_dim(holdings):
+    # The rule df-bl6n broke: whatever a fetch lists, named in investments.yaml or not, and however
+    # alike two holdings look, each one is one row of dim_investment under its own holding_uuid.
+    rows, named = [], {}
+    for n, ((type_, subtype), due, name, in_yaml) in enumerate(holdings):
+        rows.append({"id": f"inv-{n}", "itemId": "item-ficticio", "type": type_, "subtype": subtype,
+                     "name": name, "dueDate": due})
+        if in_yaml:
+            named[f"inv-{n}"] = {"holding_uuid": f"named-{n}", "alias": None}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        _seed_cleansed_investments(tmp_path, rows)
+        _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+        _run(tmp_path, _write_investments_config(tmp_path, named))
+        dim = _read_dim(tmp_path)
+        unmapped = _read_unmapped(tmp_path)
+
+    assert sorted(r["pluggy_holding_id"] for r in dim) == sorted(r["id"] for r in rows)
+    assert len({r["holding_uuid"] for r in dim}) == len(rows), "one holding_uuid per holding"
+    assert {r["pluggy_holding_id"] for r in unmapped} == {r["id"] for r in rows} - set(named)
 
 
 def test_mapped_but_unresolvable_itemId_fails_loud(tmp_path):

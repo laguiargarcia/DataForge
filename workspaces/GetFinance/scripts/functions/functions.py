@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 from datetime import date, datetime, timedelta, timezone
 from http import HTTPStatus
 
@@ -240,6 +241,22 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
         os.fsync(f.fileno())
     os.replace(tmp_path, out_path)
     return out_path
+
+
+def slugify(text):
+    # ASCII-fold (strip diacritics), lowercase, non-alnum runs -> single '-', none at the ends:
+    # 'Banco Fictício' -> 'banco-ficticio', 'C6 Bank' -> 'c6-bank'.
+    folded = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
+
+
+def derived_holding_uuid(institution, kind, due_date, name):
+    # The identity of a holding that config/investments.yaml does not name (df-bl6n), from what
+    # stays the same when Pluggy's id changes on a reconnect: institution, kind (subtype, or type
+    # when Pluggy sends none) and the maturity day; a holding with no maturity uses its name.
+    # 'Banco Fictício', 'CDB', '2031-07-22T03:00:00.000Z' -> 'banco-ficticio-cdb-2031-07-22'.
+    tail = (due_date or "")[:10] or slugify(name)
+    return "-".join(part for part in (slugify(institution), slugify(kind), tail) if part)
 
 
 def latest_by_key(frames, keys, order_by):
