@@ -91,6 +91,17 @@ def test_suppression_needs_a_reason(tmp_path, monkeypatch):
     assert rules_for(tmp_path, monkeypatch, "pkg/m.py", source) == [("DF001", 1), ("DF001", 3)]
 
 
+def test_a_noqa_whose_reason_has_a_comma_is_a_finding(tmp_path, monkeypatch):
+    """df-n8ac.71: SonarQube reads a comma after `noqa:` as one more code, reason or not (S7632)."""
+    source = (
+        "import os  # noqa: F401 -- kept, callers import it from here\n"
+        "import sys  # noqa: F401, E402 -- two codes and a reason without a comma\n"
+        "x = 1  # type: ignore[arg-type] -- a comma here, in a type ignore, is fine\n"
+        "y = 2  # noqa: E501 -- ends here  # another comment, with a comma\n"
+    )
+    assert rules_for(tmp_path, monkeypatch, "pkg/m.py", source) == [("DF005", 1)]
+
+
 def test_sqlite_url_only_in_compat_and_tests(tmp_path, monkeypatch):
     source = 'a = "sqlite:///x.db"\nb = f"sqlite:///{a}"\n# sqlite:/// in a comment is fine\n'
     assert rules_for(tmp_path, monkeypatch, "pkg/m.py", source) == [("DF002", 1), ("DF002", 2)]
