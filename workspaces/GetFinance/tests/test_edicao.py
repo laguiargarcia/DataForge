@@ -23,6 +23,7 @@ from edicao import (
     dono_unico,
     excluir_categoria,
     excluir_correcao,
+    excluir_regra,
     ler_correcoes,
     ler_dicionario,
     ler_explicacoes,
@@ -305,7 +306,7 @@ def test_explicacao_grava_troca_e_desfaz_subindo_a_versao(aberto):
 # --- as corridas e os cantos que a revisão achou (df-8x0m.23.6.8.2, rodada 1) ---------------------
 
 def _provisorio_e_ana(caminho):
-    """O estado da corrida: o app do PC gravou como provisório num banco que o ninho já adotou."""
+    """O estado da corrida: quem não conhece pessoas gravou como provisório num banco que o ninho já adotou."""
     conn = abrir(caminho)
     with conn:
         conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Mercado', 'Alimentação', 'Essencial')")
@@ -406,3 +407,98 @@ def test_um_banco_antigo_so_com_parte_das_tabelas_migra_e_ganha_as_outras(tmp_pa
 def test_a_recusa_diz_a_saida_que_existe(antigo):
     with pytest.raises(Recusa, match="python -m ninho pessoas modulos"):
         abrir(antigo, [ANA, BETO])
+
+
+# --- as validações das gravações (antes cobertas só pelas rotas do backend do app do PC, apagado) -----
+
+REGRAS_DA_PESSOA = pl.DataFrame({"padrao": ["MERCADO"], "subcategoria": ["Groceries"]})
+
+
+@pytest.fixture
+def semeado(aberto):
+    conn = aberto()
+    carga_inicial(conn, ANA, DIC, REGRAS_DA_PESSOA)
+    return conn
+
+
+@pytest.mark.parametrize(("subcategoria", "categoria", "tipo", "trecho"), [
+    ("Lazer", "Lazer", "Lazer", "fora da lista"),
+    ("  ", "Lazer", "Essencial", "subcategoria não pode ficar vazio"),
+    ("Lazer", "", "Essencial", "categoria não pode ficar vazio"),
+])
+def test_categoria_invalida_e_recusada(semeado, subcategoria, categoria, tipo, trecho):
+    with pytest.raises(Recusa, match=trecho) as erro:
+        salvar_categoria(semeado, ANA, None, subcategoria, categoria, tipo)
+    assert erro.value.motivo == "invalido"
+    assert ler_dicionario(semeado, ANA).height == 2
+
+
+def test_categoria_repetida_ou_ausente_e_recusada(semeado):
+    with pytest.raises(Recusa, match="já existe") as repetida:
+        salvar_categoria(semeado, ANA, None, "Groceries", "x", "Essencial")
+    with pytest.raises(Recusa, match="já existe"):
+        salvar_categoria(semeado, ANA, "Groceries", "Salario", "x", "Essencial")
+    with pytest.raises(Recusa, match="não existe") as ausente:
+        salvar_categoria(semeado, ANA, "Nada", "Lazer", "Lazer", "Essencial")
+    assert (repetida.value.motivo, ausente.value.motivo) == ("conflito", "ausente")
+
+
+def test_renomear_categoria_leva_as_regras_e_as_correcoes(semeado):
+    salvar_correcao(semeado, ANA, "t1", "Groceries")
+    salvar_categoria(semeado, ANA, "Groceries", "Mercado", "Alimentação", "Essencial")
+    assert "Groceries" not in ler_dicionario(semeado, ANA)["subcategoria"].to_list()
+    assert ler_mapeamento(semeado, ANA).to_dicts() == [{"padrao": "MERCADO", "subcategoria": "Mercado"}]
+    assert ler_correcoes(semeado, ANA)["subcategoria"].to_list() == ["Mercado"]
+
+
+def test_subcategoria_com_barra_vale_como_qualquer_outra(semeado):
+    salvar_categoria(semeado, ANA, None, "Casa/Reforma", "Casa", "Essencial")
+    salvar_categoria(semeado, ANA, "Casa/Reforma", "Casa/Reforma", "Casa nova", "Essencial")
+    excluir_categoria(semeado, ANA, "Casa/Reforma")
+    assert ler_dicionario(semeado, ANA).height == 2
+
+
+def test_excluir_categoria_em_uso_ausente_e_livre(semeado):
+    salvar_correcao(semeado, ANA, "t1", "Groceries")
+    with pytest.raises(Recusa, match=r"em uso: 1 regra\(s\) e 1 correção\(ões\)"):
+        excluir_categoria(semeado, ANA, "Groceries")
+    excluir_categoria(semeado, ANA, "Salario")
+    with pytest.raises(Recusa, match="não existe"):
+        excluir_categoria(semeado, ANA, "Salario")
+
+
+@pytest.mark.parametrize(("padrao", "motivo", "trecho"), [
+    ("", "invalido", "não pode ficar vazio"),
+    (" MERC", "invalido", "espaço"),
+    ("mercado", "conflito", "já existe a regra 'MERCADO'"),
+])
+def test_regra_invalida_ou_repetida_e_recusada(semeado, padrao, motivo, trecho):
+    with pytest.raises(Recusa, match=trecho) as erro:
+        salvar_regra(semeado, ANA, None, padrao, "Salario")
+    assert erro.value.motivo == motivo
+
+
+def test_regra_para_subcategoria_fora_do_dicionario_e_recusada(semeado):
+    with pytest.raises(Recusa, match="não está no dicionário"):
+        salvar_regra(semeado, ANA, None, "UBER", "Transporte")
+
+
+def test_alterar_regra_pode_mudar_so_a_caixa_do_padrao(semeado):
+    salvar_regra(semeado, ANA, "MERCADO", "Mercado", "Groceries")
+    assert ler_mapeamento(semeado, ANA).to_dicts() == [{"padrao": "Mercado", "subcategoria": "Groceries"}]
+
+
+def test_excluir_regra_apaga_e_recusa_a_que_nao_existe(semeado):
+    excluir_regra(semeado, ANA, "MERCADO")
+    assert ler_mapeamento(semeado, ANA).is_empty()
+    with pytest.raises(Recusa, match="não existe") as erro:
+        excluir_regra(semeado, ANA, "MERCADO")
+    assert erro.value.motivo == "ausente"
+
+
+def test_correcao_para_subcategoria_fora_do_dicionario_e_recusada_e_trocar_vale(semeado):
+    with pytest.raises(Recusa):
+        salvar_correcao(semeado, ANA, "t1", "Nada")
+    salvar_correcao(semeado, ANA, "t3", "Salario")
+    salvar_correcao(semeado, ANA, "t3", "Groceries")
+    assert ler_correcoes(semeado, ANA).to_dicts() == [{"transacao_id": "t3", "subcategoria": "Groceries"}]

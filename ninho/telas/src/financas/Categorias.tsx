@@ -3,7 +3,7 @@ import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra,
 import { mensagem } from './aplicar'
 import { textoEfeito } from './efeito'
 
-// A parte Categorias do módulo finanças (df-8x0m.23.19.5), com o desenho do app do PC: as regras
+// A parte Categorias do módulo finanças (df-8x0m.23.19.5): as regras
 // (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
 // para criar, mudar e apagar (apagar pede confirmação). Cada gravação vale na hora no servidor; os
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)

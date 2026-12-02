@@ -2,9 +2,9 @@ import { ErroPedido } from '../pedido'
 import { type Aceite, type Execucao, type ExtratoGuardado } from './api'
 import { rotuloDia, rotuloInstante } from './conferencia'
 
-// Os textos e as regras da parte Extratos (df-8x0m.23.19.9), do app do PC (extratos.ts): o envio do PDF e
+// Os textos e as regras da parte Extratos (df-8x0m.23.19.9): o envio do PDF e
 // o que dizer de cada resposta, a linha de um extrato guardado e o andamento do job `extrato`. A tela
-// do ninho não repete a contagem de lançamentos que o PC mostra: a lista do servidor não a traz.
+// não mostra a contagem de lançamentos de cada extrato: a lista do servidor não a traz.
 
 /** O que a pessoa vê do envio de um PDF. */
 export type Envio =

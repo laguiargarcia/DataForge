@@ -68,7 +68,7 @@ def meses(workspace: Path) -> list[str]:
 def resumo(workspace: Path, mes: date) -> dict:
     """The summary of the month of ``mes``: totals, the single figures and the outgoings by category.
 
-    Does the arithmetic the PC app's ``resumirMes`` did: ``parcela`` is the category's fraction of
+    ``parcela`` is the category's fraction of
     what went out (None when nothing went out), ``largura`` its fraction of the biggest category.
     Money is in the published unit, as in the transactions route; a figure the month has no row for
     is None. Categories come biggest first, ties by name as a person reads it (accents and case do
@@ -108,7 +108,7 @@ def resumo(workspace: Path, mes: date) -> dict:
 
 def _alfabetica(nome: str) -> tuple[str, str]:
     """The sort key of a name in reading order: without accents and case first, the name itself to
-    settle what is left (the PC app sorted with the pt-BR collation)."""
+    settle what is left."""
     sem_acento = "".join(c for c in unicodedata.normalize("NFD", nome) if not unicodedata.combining(c))
     return sem_acento.casefold(), nome
 

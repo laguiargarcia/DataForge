@@ -93,7 +93,7 @@ model {
   // Seta de contêiner só onde mais de uma seta de componente liga os dois (contando as que a vista
   // exclui): ela é o resumo que hoje-conteineres mostra. Com uma só, o rótulo é o título dela
   // (README, Regras do desenho, 5; df-8x0m.23.47.13).
-  donoHoje -> casaHoje.dataforgeHoje 'Abre o app pelo atalho e administra o DataForge (GUI Qt, bandeja, CLI)'
+  donoHoje -> casaHoje.dataforgeHoje 'Administra o DataForge (GUI Qt, bandeja, CLI)'
 
   casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale)' {
     metadata {

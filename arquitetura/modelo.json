@@ -6399,7 +6399,7 @@
     },
     {
       "description": null,
-      "id": "donoHoje -> casaHoje.dataforgeHoje.cliHoje: Abre o app pelo atalho (dataforge app) e administra pela CLI",
+      "id": "donoHoje -> casaHoje.dataforgeHoje.cliHoje: Administra pela CLI",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6407,11 +6407,11 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.cliHoje",
       "technology": null,
-      "title": "Abre o app pelo atalho (dataforge app) e administra pela CLI"
+      "title": "Administra pela CLI"
     },
     {
       "description": null,
-      "id": "donoHoje -> casaHoje.dataforgeHoje.guiHoje: Usa a janela do app e administra pela janela admin",
+      "id": "donoHoje -> casaHoje.dataforgeHoje.guiHoje: Administra pela janela admin",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6419,7 +6419,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.guiHoje",
       "technology": null,
-      "title": "Usa a janela do app e administra pela janela admin"
+      "title": "Administra pela janela admin"
     },
     {
       "description": null,
@@ -6437,7 +6437,7 @@
     },
     {
       "description": null,
-      "id": "donoHoje -> casaHoje.dataforgeHoje: Abre o app pelo atalho e administra o DataForge (GUI Qt, bandeja, CLI)",
+      "id": "donoHoje -> casaHoje.dataforgeHoje: Administra o DataForge (GUI Qt, bandeja, CLI)",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -6445,7 +6445,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje",
       "technology": null,
-      "title": "Abre o app pelo atalho e administra o DataForge (GUI Qt, bandeja, CLI)"
+      "title": "Administra o DataForge (GUI Qt, bandeja, CLI)"
     },
     {
       "description": null,

@@ -48,8 +48,7 @@ What each part of `dataforge/` becomes:
 Nothing moves into the product: each part that leaves already has its replacement in ninho, written
 for ninho, so the old code is deleted, not carried over.
 
-**When the API process exists.** The API has four clients today: the admin screen, the Finanças app
-(deleted), `dataforge stop` and the notice a scheduled run sends so an open screen refreshes.
+**When the API process exists.** The API has three clients today: the admin screen, `dataforge stop` and the notice a scheduled run sends so an open screen refreshes.
 None is the product, so it exists only while an admin window is open or a job it started is still
 running: the window starts the background process when it does not find one, and the process exits
 by itself when no window and no job is left (as today, minus the app). The scheduled jobs and the

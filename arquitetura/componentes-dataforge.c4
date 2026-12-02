@@ -120,8 +120,8 @@ model {
   }
 
   // Pessoas e sistemas de fora que chamam um componente do DataForge.
-  donoHoje -> casaHoje.dataforgeHoje.guiHoje 'Usa a janela do app e administra pela janela admin'
-  donoHoje -> casaHoje.dataforgeHoje.cliHoje 'Abre o app pelo atalho (dataforge app) e administra pela CLI'
+  donoHoje -> casaHoje.dataforgeHoje.guiHoje 'Administra pela janela admin'
+  donoHoje -> casaHoje.dataforgeHoje.cliHoje 'Administra pela CLI'
   agendadorHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge scheduled-run'
   donoHoje -> casaHoje.dataforgeHoje.segundoPlanoHoje 'Abre a janela admin e encerra o DataForge pela bandeja' {
     metadata {

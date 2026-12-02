@@ -1,5 +1,4 @@
-// Conferência pelo saldo (df-8x0m.23.19.7): as regras de montar a tela, portadas de
-// workspaces/GetFinance/apps/financas/src/conferencia.ts (o ninho não importa do app do PC). Os estados
+// Conferência pelo saldo (df-8x0m.23.19.7): as regras de montar a tela. Os estados
 // de cada intervalo e o motivo de cada suspeito vêm do ETL (curated.conferencia_saldo e
 // curated.lancamentos_suspeitos): aqui só se ordena, agrupa e formata. Os instantes chegam em texto ISO com
 // fuso (às vezes com fração de segundo) e os dias como AAAA-MM-DD; dias nunca vão para Date.

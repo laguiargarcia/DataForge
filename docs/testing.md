@@ -69,9 +69,9 @@ whether something passed.
   What is measured: `diff-cover` covers `dataforge/` and each workspace's `scripts/`; CI's
   `tests-shard` jobs measure `dataforge/` and `ninho/` (`--cov=dataforge --cov=ninho`), `tests-gui`
   `dataforge/`, and `tests-getfinance` the workspace's `scripts/`, and Sonar leaves
-  out `scripts/**`, `workspaces/GetFinance/apps/**` and `ninho/telas/**`
+  out `scripts/**` and `ninho/telas/**`
   (`sonar-project.properties:21`). So a change under `ninho/` is checked only by Sonar, and one
-  under the repo's `scripts/`, an app or the ninho screens by neither: there the rule rests on the
+  under the repo's `scripts/` or the ninho screens by neither: there the rule rests on the
   PR and its review (df-0gtj). Test selection was dropped for
   pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
 - **Every bug is generalized** into the most general protection that fits (the bead rule in

@@ -120,7 +120,7 @@ when bd is missing or fails) are the halves of the rule that know open from clos
 server on Windows served it (CLAUDE.md, df-p0pu): dev, CI and reviewers run on Linux, and prod's
 Windows Python lacks things Linux has. The smallest elements that a screen or the API reads and that
 run on Windows carry the tag `servidoPelaProd` in `arquitetura/*.c4` (`arquitetura/README.md`): the
-components that serve or read (the DataForge API, the ninho routes, the Finanças backend routes),
+components that serve or read (the DataForge API, the ninho routes),
 the front components that call a server, and the data stores a screen shows. At `bd close` the hook
 reads `origin/main:arquitetura/modelo.json` and asks for `Servido pela prod:` in the `--reason` when
 a `c4:` label of the bead is covered: the box is tagged, sits under a tagged element
