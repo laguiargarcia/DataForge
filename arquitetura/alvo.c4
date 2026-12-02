@@ -50,7 +50,7 @@ model {
       description 'Roda no PC da casa. Único processo sempre ligado; conhece pessoas e login; serve as telas. Módulos: finanças, lista, desejos, agenda. Nunca roda pipeline nem escreve no lago. Muda: o módulo finanças faz o que o app Finanças do PC faz hoje; a agenda entra. Sobe com a máquina e volta sozinho depois de cair: a tarefa servidor (pasta ninho) do Agendador de Tarefas roda o script de início, que o sobe de novo (operations.md)'
       technology 'Python, FastAPI'
       metadata {
-        bead ['df-8x0m.23.19', 'df-8x0m.23.21']
+        bead 'df-8x0m.23.21'
         codigo ['ninho']
       }
     }
@@ -66,10 +66,10 @@ model {
     extratosAlvo = banco 'Extratos em PDF' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: quem grava passa a ser o servidor, no lugar do backend do app Finanças do PC'
+      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: o servidor já grava; o backend do app Finanças do PC, que ainda grava também, sai com o app'
       technology 'Pasta de arquivos (ninho-dados/extratos)'
       metadata {
-        bead 'df-8x0m.23.19.8'
+        bead 'df-8x0m.23.61'
       }
     }
     lagoAlvo = banco 'Lago' {
@@ -114,7 +114,7 @@ model {
       description 'O backend do app Finanças do PC, iniciado pelo DataForge: segundo escritor das edições, lê o lago direto e importa internos do DataForge e as regras do pipeline. Sai: o que ele faz passa para o módulo finanças do servidor (df-8x0m.23.19), e o DataForge deixa de hospedar apps (df-8x0m.23.62); apagado, não movido (engine-scope.md, df-8x0m.23.61)'
       technology 'Python, FastAPI'
       metadata {
-        bead ['df-8x0m.23.61', 'df-8x0m.23.19']
+        bead 'df-8x0m.23.61'
         codigo ['workspaces/GetFinance/apps/financas/backend']
       }
     }
@@ -124,7 +124,7 @@ model {
       description 'As telas do app Finanças no PC: tabelas, edição de categorias, regras e correções, conferência e extratos. Sai: as telas passam para a tela de finanças do app no celular (df-8x0m.23.19), e o DataForge deixa de servir o build e a rota de tabelas (df-8x0m.23.62, df-8x0m.23.63); apagado (df-8x0m.23.61)'
       technology 'React, TypeScript; na janela Qt do DataForge ou no navegador do PC'
       metadata {
-        bead ['df-8x0m.23.19', 'df-8x0m.23.61']
+        bead 'df-8x0m.23.61'
         codigo ['workspaces/GetFinance/apps/financas']
       }
     }
@@ -133,7 +133,7 @@ model {
   donoAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos, as finanças e a agenda pelo celular' {
     #muda
     metadata {
-      bead ['df-8x0m.23.19', 'df-8x0m.23.21']
+      bead 'df-8x0m.23.21'
     }
   }
   outraAlvo -> casaAlvo.appCelularAlvo 'Usa a lista, os desejos e a agenda pelo celular' {
@@ -158,7 +158,7 @@ model {
   donoAlvo -> casaAlvo.frontFinancasAlvo 'Usa o app Finanças no PC (janela Qt ou navegador)' {
     #sai
     metadata {
-      bead 'df-8x0m.23.19'
+      bead 'df-8x0m.23.61'
     }
   }
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
@@ -170,12 +170,7 @@ model {
       bead 'df-8x0m.23.14'
     }
   }
-  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados' {
-    #novo
-    metadata {
-      bead 'df-8x0m.23.19.8'
-    }
-  }
+  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados'
   casaAlvo.servidorAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas' {
     #muda
     metadata {
@@ -214,7 +209,7 @@ model {
   casaAlvo.frontFinancasAlvo -> casaAlvo.dataforgeAlvo 'Baixa o build (dist); lê tabelas pela rota genérica e chama o backend pelo proxy /apps/<ws>/financas/api' {
     #sai
     metadata {
-      bead ['df-8x0m.23.19', 'df-8x0m.23.61']
+      bead 'df-8x0m.23.61'
     }
   }
   casaAlvo.dataforgeAlvo -> casaAlvo.financasAlvo 'Inicia e para o backend; repassa as chamadas do app Finanças' {

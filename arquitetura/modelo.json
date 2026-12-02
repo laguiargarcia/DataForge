@@ -439,7 +439,7 @@
       "title": "Tela dos desejos"
     },
     {
-      "description": "As transações de um mês, com a troca de mês; corrigir e desfazer a subcategoria de uma transação; o aviso de que há correções ainda não aplicadas; e aplicar as correções, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar). Muda: passa a ter o que o app Finanças do PC tem, na ordem que o dono escolher (df-8x0m.23.19)",
+      "description": "As cinco partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
       "id": "casaAlvo.appCelularAlvo.financasTelasAlvo",
       "kind": "componente",
       "links": [
@@ -449,11 +449,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.19",
         "codigo": "ninho/telas/src/financas"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -865,7 +863,7 @@
       "title": "Tipos de task"
     },
     {
-      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: quem grava passa a ser o servidor, no lugar do backend do app Finanças do PC",
+      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: o servidor já grava; o backend do app Finanças do PC, que ainda grava também, sai com o app",
       "id": "casaAlvo.extratosAlvo",
       "kind": "banco",
       "links": [
@@ -875,7 +873,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.19.8"
+        "bead": "df-8x0m.23.61"
       },
       "tags": [
         "muda",
@@ -895,10 +893,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.61",
-          "df-8x0m.23.19"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/backend"
       },
       "tags": [
@@ -919,10 +914,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.61"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas"
       },
       "tags": [
@@ -1173,10 +1165,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.21"
-        ],
+        "bead": "df-8x0m.23.21",
         "codigo": "ninho"
       },
       "tags": [
@@ -1236,7 +1225,6 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.19",
           "df-8x0m.23.45",
           "df-8x0m.23.14",
           "df-7cyk",
@@ -1285,7 +1273,6 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.19",
           "df-8x0m.23.21",
           "df-8x0m.23.14"
         ],
@@ -2427,7 +2414,7 @@
       "title": "Tela dos desejos"
     },
     {
-      "description": "As transações de um mês, com a troca de mês; corrigir e desfazer a subcategoria de uma transação; o aviso de que há correções ainda não aplicadas; e aplicar as correções, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
+      "description": "As cinco partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
       "id": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "kind": "componente",
       "links": [
@@ -2890,11 +2877,11 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças (/api/financas): hoje as transações do mês, as correções e o aplicar; muda: o que o app Finanças do PC faz",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças (/api/financas): transações, resumo, categorias e regras, conferência e extratos; muda: chama o router do módulo, hoje as rotas moram no servidor",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.19",
+        "bead": "df-8x0m.23.70",
         "codigo": [
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/pedido.ts"
@@ -2906,7 +2893,7 @@
       ],
       "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "technology": null,
-      "title": "Lê e edita as finanças (/api/financas): hoje as transações do mês, as correções e o aplicar; muda: o que o app Finanças do PC faz"
+      "title": "Lê e edita as finanças (/api/financas): transações, resumo, categorias e regras, conferência e extratos; muda: chama o router do módulo, hoje as rotas moram no servidor"
     },
     {
       "description": null,
@@ -3690,10 +3677,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.61",
-          "df-8x0m.23.19"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
       },
       "source": "casaAlvo.financasAlvo",
@@ -3710,10 +3694,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.61",
-          "df-8x0m.23.19"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
       },
       "source": "casaAlvo.financasAlvo",
@@ -3730,10 +3711,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.61",
-          "df-8x0m.23.19"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
       },
       "source": "casaAlvo.financasAlvo",
@@ -3750,10 +3728,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.61",
-          "df-8x0m.23.19"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
       },
       "source": "casaAlvo.financasAlvo",
@@ -3802,10 +3777,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.61",
-          "df-8x0m.23.19"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/backend/main.py"
       },
       "source": "casaAlvo.financasAlvo",
@@ -3838,10 +3810,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.61"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": [
           "workspaces/GetFinance/apps/financas/dist/index.html",
           "workspaces/GetFinance/apps/financas/src/edicao.ts"
@@ -3861,10 +3830,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.61"
-        ],
+        "bead": "df-8x0m.23.61",
         "codigo": "workspaces/GetFinance/apps/financas/src/api.ts"
       },
       "source": "casaAlvo.frontFinancasAlvo",
@@ -3881,10 +3847,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.61"
-        ]
+        "bead": "df-8x0m.23.61"
       },
       "source": "casaAlvo.frontFinancasAlvo",
       "tags": [
@@ -4258,13 +4221,9 @@
       "id": "casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo: Grava o PDF enviado e lista os guardados",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.19.8"
-      },
+      "metadata": {},
       "source": "casaAlvo.servidorAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "Grava o PDF enviado e lista os guardados"
@@ -4363,14 +4322,11 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as edições (único escritor); hoje só as correções",
+      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as edições (único escritor)",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.14"
-        ],
+        "bead": "df-8x0m.23.14",
         "codigo": [
           "ninho/financas/edicoes.py",
           "ninho/banco.py"
@@ -4382,7 +4338,7 @@
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve as edições (único escritor); hoje só as correções"
+      "title": "Lê e escreve as edições (único escritor)"
     },
     {
       "description": null,
@@ -4404,12 +4360,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.19.8"
+        "codigo": "ninho/financas/extratos.py"
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "Grava o PDF enviado, relê os guardados para achar repetidos e os lista"
@@ -4544,7 +4498,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.19",
+        "bead": "df-8x0m.23.70",
         "codigo": "ninho/servidor/app.py"
       },
       "source": "casaAlvo.servidorAlvo.nucleoAlvo",
@@ -6309,7 +6263,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje: Lê e escreve: correções",
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje: Lê e escreve as edições: categorias, regras, correções e explicações",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6322,7 +6276,21 @@
       "tags": [],
       "target": "casaHoje.edicaoHoje",
       "technology": null,
-      "title": "Lê e escreve: correções"
+      "title": "Lê e escreve as edições: categorias, regras, correções e explicações"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.extratosHoje: Grava o PDF enviado, relê os guardados para achar repetidos e os lista",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/extratos.py"
+      },
+      "source": "casaHoje.ninhoHoje.financasNinhoHoje",
+      "tags": [],
+      "target": "casaHoje.extratosHoje",
+      "technology": null,
+      "title": "Grava o PDF enviado, relê os guardados para achar repetidos e os lista"
     },
     {
       "description": null,
@@ -6464,7 +6432,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Atende /api/financas com a leitura, as edições e o aplicar (só para quem tem o módulo financas)",
+      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Atende /api/financas com a leitura, as edições, a conferência, os extratos e o aplicar (só para quem tem o módulo financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6474,7 +6442,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.financasNinhoHoje",
       "technology": null,
-      "title": "Atende /api/financas com a leitura, as edições e o aplicar (só para quem tem o módulo financas)"
+      "title": "Atende /api/financas com a leitura, as edições, a conferência, os extratos e o aplicar (só para quem tem o módulo financas)"
     },
     {
       "description": null,
@@ -7305,7 +7273,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Lê as transações do mês e as edições, corrige e desfaz, pede o aplicar e o acompanha (/api/financas)",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -7319,7 +7287,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Lê as transações do mês e as edições, corrige e desfaz, pede o aplicar e o acompanha (/api/financas)"
+      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)"
     },
     {
       "description": null,
@@ -7381,10 +7349,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.21"
-        ]
+        "bead": "df-8x0m.23.21"
       },
       "source": "donoAlvo",
       "tags": [
@@ -7400,10 +7365,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.19",
-          "df-8x0m.23.21"
-        ]
+        "bead": "df-8x0m.23.21"
       },
       "source": "donoAlvo",
       "tags": [
@@ -7467,7 +7429,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.19"
+        "bead": "df-8x0m.23.61"
       },
       "source": "donoAlvo",
       "tags": [
