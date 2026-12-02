@@ -43,13 +43,13 @@ status: pronto
   outside any interval) sits beside the list of intervals between collections, the ones that do not close
   first; opening one shows its difference, variation, sum of entries, suspects and the explanation of the
   difference, which can be marked (the reason) or undone for an interval that does not close
-  (`::Explicacao`; `src/financas/api.ts::lerConferencia`, `::explicar`, `::desfazerExplicacao`). The person's
+  (`src/financas/api.ts::Explicacao`, `::lerConferencia`, `::explicar`, `::desfazerExplicacao`). The person's
   marks come from the server (`explicacoes`) and win over the table's `explicacao`; what the next Aplicar
-  does to a mark is `::Intervalo.falta`: `aplicar` ("Vale depois do Aplicar."), `desfeita` (undone while the
+  does to a mark is `src/financas/conferencia.ts::faltaDaMarca`: `aplicar` ("Vale depois do Aplicar."), `desfeita` (undone while the
   table still says explicado: it stops counting after the Aplicar) and `mudou` (the interval's difference is
   no longer the mark's, beyond the pipeline's 0.005, so it is not accepted: undo and mark again). A write
   calls `aoGravar` like the Categorias, so "Há edições não aplicadas" shows without reloading, and focus goes
-  to the explanation block. Each missing table has its own message (`::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
+  to the explanation block. Each missing table has its own message (`src/financas/conferencia.ts::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
   no interval at all says "Nenhum intervalo.". Reads are numbered: an older answer arriving late does not
   win; a failed read offers "Tentar de novo".
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
