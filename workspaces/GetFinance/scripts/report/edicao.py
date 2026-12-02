@@ -14,6 +14,11 @@ escrita (`abrir`): todas as linhas vão para a única pessoa com o módulo finan
 `abrir` recusa e diz. O ETL, que só lê, lê um banco ainda no esquema antigo como antes (tudo é de uma
 pessoa só) e, num já migrado, lê as edições da única pessoa que tem linhas (`dono_unico`), recusando
 se houver duas: até o pipeline classificar por pessoa, ele não sabe de quem é cada transação.
+
+O dono de cada conta (df-8x0m.23.6.8.3) é a tabela `contas_donos` (account_uuid -> pessoa), que o admin
+do ninho marca. Marcar, trocar ou tirar um dono é uma edição: soma 1 na versão de quem ganha e de quem
+perde a conta. Conta sem linha não tem dono. O account_uuid traz dígitos reais: nunca vai para mensagem
+de erro nem para log.
 """
 import sqlite3
 from collections.abc import Iterator
@@ -34,6 +39,7 @@ T_MAPEAMENTO = "mapeamento"
 T_CORRECOES = "correcoes"
 T_EXPLICACOES = "explicacoes"
 T_VERSAO = "versao"
+T_DONOS = "contas_donos"
 
 # Colunas no banco -> colunas no DataFrame (o v3 chama a coluna de "Tipo").
 COLS_DICIONARIO = {"subcategoria": "subcategoria", "categoria": "categoria", "tipo": "Tipo"}
@@ -84,6 +90,12 @@ _TABELAS = (
     pessoa     TEXT PRIMARY KEY NOT NULL,
     numero     INTEGER NOT NULL,
     editado_em TEXT
+)""",
+    # De quem é cada conta (df-8x0m.23.6.8.3): nasceu já com pessoas, então não entra na migração nem
+    # na adoção (`_NOMES`), e ter contas não faz de ninguém o dono das edições (`dono_unico`).
+    f"""CREATE TABLE IF NOT EXISTS {T_DONOS} (
+    account_uuid TEXT PRIMARY KEY NOT NULL,
+    pessoa       TEXT NOT NULL
 )""",
 )
 _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
@@ -476,3 +488,49 @@ def excluir_explicacao(conn: sqlite3.Connection, pessoa: str | None, conta: str,
     with _gravacao(conn, pessoa) as pessoa:
         if conn.execute(f"DELETE FROM {T_EXPLICACOES} WHERE pessoa = ? AND conta = ? AND ate = ?", (pessoa, conta, ate)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "esse intervalo não está marcado como explicado")
+
+
+# --- dono de cada conta (admin do ninho) ---------------------------------------------------------------
+
+
+def ler_donos(conn: sqlite3.Connection) -> dict[str, str]:
+    """account_uuid -> pessoa, de toda conta que tem dono. Vazio também num banco que ainda não tem a
+    tabela (o ETL só lê e não a cria: ela nasce na primeira abertura de escrita do servidor)."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (T_DONOS,)).fetchone() is None:
+        return {}
+    return dict(conn.execute(f"SELECT account_uuid, pessoa FROM {T_DONOS} ORDER BY account_uuid"))  # noqa: S608 -- tabela é constante do módulo
+
+
+def marcar_dono(conn: sqlite3.Connection, conta: str, pessoa: str | None) -> bool:
+    """Diz que a conta é da pessoa (None: de ninguém). Devolve se algo mudou: marcar o dono que a conta já
+    tem não grava nem sobe versão. Se a conta e a pessoa existem é o backend que confere: este módulo
+    não lê o curated nem o banco das pessoas."""
+    conta = _texto(conta, "a conta")
+    with conn:
+        conn.execute(_ESCRITA)
+        linha = conn.execute(f"SELECT pessoa FROM {T_DONOS} WHERE account_uuid = ?", (conta,)).fetchone()  # noqa: S608 -- tabela é constante do módulo
+        anterior = linha[0] if linha else None
+        if anterior == pessoa:
+            return False
+        if pessoa is None:
+            conn.execute(f"DELETE FROM {T_DONOS} WHERE account_uuid = ?", (conta,))  # noqa: S608 -- tabela é constante do módulo
+        else:
+            conn.execute(f"INSERT INTO {T_DONOS} (account_uuid, pessoa) VALUES (?, ?) "  # noqa: S608 -- tabela é constante do módulo
+                         "ON CONFLICT(account_uuid) DO UPDATE SET pessoa = excluded.pessoa", (conta, pessoa))
+        for afetada in (anterior, pessoa):
+            if afetada is not None:
+                _subir_versao(conn, afetada)
+    return True
+
+
+def marcar_sem_dono(conn: sqlite3.Connection, contas: list[str], pessoa: str) -> int:
+    """O passo único: cada conta de `contas` que ainda não tem dono passa a ser da pessoa, numa transação
+    só. Devolve quantas ganharam dono; a versão dela sobe uma vez, e só se alguma ganhou."""
+    with conn:
+        conn.execute(_ESCRITA)
+        marcadas = sum(
+            conn.execute(f"INSERT OR IGNORE INTO {T_DONOS} (account_uuid, pessoa) VALUES (?, ?)", (conta, pessoa)).rowcount  # noqa: S608 -- tabela é constante do módulo
+            for conta in contas)
+        if marcadas:
+            _subir_versao(conn, pessoa)
+    return marcadas

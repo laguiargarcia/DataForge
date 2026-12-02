@@ -106,6 +106,34 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   Also there: two openers at once, an old database with only some tables, the merge of versions, the
   owner chosen inside the transaction, the read snapshot.
 
+## The owner of each account (df-8x0m.23.6.8.3, 2026-12-02)
+
+The decision is in [people-and-visibility.md](people-and-visibility.md), "Finances per person".
+
+- The table `contas_donos` (`account_uuid` the key, `pessoa`) holds one row per account that has an
+  owner; an account without a row is nobody's. It is created by the write open with the other
+  tables, but is not part of the migration or the adoption (it was born with people), and owning an
+  account does not make a person an owner of edits for `dono_unico`.
+- Setting, changing or clearing an owner is an edit (`edicao.py::marcar_dono`): in one
+  `BEGIN IMMEDIATE` transaction it writes the row and adds 1 to the version of the person who gets
+  the account and of the one who loses it, so each sees "edits not applied" until an apply. Marking
+  the owner an account already has writes nothing.
+- The pipeline reads it with `edicao.py::ler_donos` (`account_uuid -> pessoa`), which answers empty
+  on a database that does not have the table yet (the read-only open creates nothing). Nothing in
+  the pipeline uses it yet: stamping `pessoa` on `dim_account` is df-8x0m.23.6.8.4.
+- Routes, admin only (`ninho/servidor/dependencias.py::exigir_admin`, 403 for anyone else):
+  `GET /api/admin/contas` answers `{"contas": [{account_uuid, nome, instituicao, tipo, pessoa_id}]}`,
+  every account of the published `dim_account` with its owner's id or null;
+  `PUT /api/admin/contas/<account_uuid>` with `{"pessoa_id": <id> | null}` sets or clears it (404 for
+  an account that is not published or a person who does not exist, 422 without the field, 503 while
+  `dim_account` is not published).
+- The one-time step: `python -m ninho financas contas-sem-dono <nome>` gives every published account
+  nobody owns to the person, in one transaction, and adds 1 to her version once (`docs/commands.md`,
+  "ninho house server"). It prints how many, never which.
+- An `account_uuid` carries real digits: no message of these functions holds one, and it is in the
+  path of the `PUT`, as it already is in `/api/financas/explicacoes/<account>/...`.
+- Tests: `tests/ninho/test_donos.py`.
+
 ## Left to the implementer
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether

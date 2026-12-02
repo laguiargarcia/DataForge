@@ -33,7 +33,7 @@ def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
     """What a screen needs to edit: the person's corrections, the categories to choose from, the
     version of her edits and the version the pipeline last applied (``pendente`` when they differ)."""
     edicao = regras.edicao(workspace)
-    with _aberto(workspace, financistas) as conn:
+    with aberto(workspace, financistas) as conn:
         conn.execute("BEGIN")   # one snapshot: a write between the reads would show a version the rows do not match
         try:
             versao = edicao.ler_versao(conn, pessoa)
@@ -54,7 +54,7 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
     transactions are the house's, not filtered by person (df-8x0m.23.6.8.8); the dictionary, rules
     and corrections are the person's, read in one snapshot."""
     edicao = regras.edicao(workspace)
-    with _aberto(workspace, financistas) as conn:
+    with aberto(workspace, financistas) as conn:
         conn.execute("BEGIN")
         try:
             dicionario = edicao.ler_dicionario(conn, pessoa)
@@ -69,7 +69,7 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
 
 
 @contextmanager
-def _aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connection]:
+def aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connection]:
     """The database open, with the rules' refusal (more than one person to inherit the old rows)
     turned into this module's."""
     try:
@@ -80,7 +80,7 @@ def _aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connect
 
 
 def _gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str | float | None) -> None:
-    with _aberto(workspace, financistas) as conn:
+    with aberto(workspace, financistas) as conn:
         getattr(regras.edicao(workspace), funcao)(conn, pessoa, *args)
 
 
@@ -118,7 +118,7 @@ def excluir_regra(workspace: Path, pessoa: str, financistas: list[str], padrao: 
 def explicacoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[dict]:
     """The explanations of differences the person marked (account, end of the interval as ISO text,
     the difference then, the reason). Another person's are never in it."""
-    with _aberto(workspace, financistas) as conn:
+    with aberto(workspace, financistas) as conn:
         return regras.edicao(workspace).ler_explicacoes(conn, pessoa).to_dicts()
 
 

@@ -65,7 +65,8 @@ only a label. This contract replaces it with people.
 ## Finances per person: the owner's mark of an account
 
 Decided by Lucas on 2026-12-01 (df-8x0m.23.6.8; the options that lost and why are in that bead and
-in this file's history). Not built yet: the implementation is the children of df-8x0m.23.6.8.
+in this file's history). Built so far: the edits per person (df-8x0m.23.6.8.2) and the mark itself with the
+admin's routes (df-8x0m.23.6.8.3; `edits.md`, "The owner of each account"); the rest is the other children of df-8x0m.23.6.8.
 
 - **The mark is per account, in the edits database, read by the pipeline.** A table
   `contas_donos` (`account_uuid -> pessoa_id`) in `data/edicao.db`, written only by the server like
@@ -134,8 +135,8 @@ in this file's history). Not built yet: the implementation is the children of df
 - Edits: `data/edicao.db` of the workspace, written by the server (`ninho/banco.py::aberto`,
   `ninho/financas/edicoes.py`), read read-only by the pipeline (`report/edicao.py::abrir_leitura`).
   Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
-  (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`) and `versao` (one row per
-  `pessoa`) (`report/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
+  (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per
+  `pessoa`) and `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) (`report/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
   foreign key. The owner of a correction is not yet checked against the owner of the transaction
   (that waits for the owner of each account, df-8x0m.23.6.8.3).
 

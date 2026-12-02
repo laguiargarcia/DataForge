@@ -448,6 +448,9 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `GET /api/eu`: `{"id", "nome", "modulos"}` of who is logged in, never the hash.
 - `GET /api/pessoas`: `{"pessoas": [{"id", "nome"}]}`, everyone who may log in, in the order they
   were created; never the hash nor the modules. What a wish's `de_quem` points to.
+- `GET /api/admin/contas` and `PUT /api/admin/contas/<account_uuid>` (`{"pessoa_id": <id> | null}`): whose each
+  published account is, for a person with the admin mark only, 403 to anyone else
+  (`docs/architecture-v2/edits.md`, "The owner of each account").
 - `GET /api/financas/transacoes?mes=AAAA-MM`: `{"mes", "transacoes": [...]}`, the rows of
   `fact_transaction_classified` whose `anomes_key` is that month, newest first, with the columns
   in `ninho/financas/leitura.py` (`COLUNAS`). 401 without a valid login, 403 to a person without `financas`, 422 for a bad `mes`, 503
@@ -545,6 +548,7 @@ python -m ninho pessoas sair <nome>                              # ends every se
 python -m ninho pessoas modulos <nome> lista                     # replaces the modules; 'nenhum' leaves none; unknown module: error
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
 python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
+python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;

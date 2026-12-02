@@ -1224,7 +1224,7 @@
       "title": "Núcleo do servidor"
     },
     {
-      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor",
+      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono",
       "id": "casaAlvo.servidorAlvo.pessoasCliAlvo",
       "kind": "componente",
       "links": [
@@ -1729,7 +1729,7 @@
       "title": "Lista de compras"
     },
     {
-      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor",
+      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono",
       "id": "casaHoje.ninhoHoje.pessoasCliHoje",
       "kind": "componente",
       "links": [
@@ -4012,6 +4012,20 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/__main__.py"
+      },
+      "source": "casaAlvo.servidorAlvo.pessoasCliAlvo",
+      "tags": [],
+      "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
+      "technology": null,
+      "title": "Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Usa as regras de pessoas e a abertura do ninho.db (pessoas, banco)",
       "kind": null,
       "links": [],
@@ -5331,6 +5345,20 @@
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/__main__.py"
+      },
+      "source": "casaHoje.ninhoHoje.pessoasCliHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.financasNinhoHoje",
+      "technology": null,
+      "title": "Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)"
     },
     {
       "description": null,

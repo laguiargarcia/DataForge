@@ -56,6 +56,12 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
+- Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
+  only (`GET /api/admin/contas`, `PUT /api/admin/contas/<account_uuid>` with `{"pessoa_id": <id> | null}`;
+  `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`). A mark is an edit of the person who
+  gets the account and of the one who loses it: their versions go up and an apply publishes it. The one-time
+  `python -m ninho financas contas-sem-dono <nome>` gives her every account nobody owns (`donos.py::marcar_sem_dono`).
+  No published table carries the owner yet (df-8x0m.23.6.8.4), so the mark changes nothing a finance screen shows.
 
 ## Rules and invariants
 
@@ -125,8 +131,8 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | --- | --- |
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
 | Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
-| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `edicao_aplicada` | `docs/architecture-v2/published-tables.md` |
-| Here → `edicao.db`: reads and writes corrections | `docs/architecture-v2/edits.md` |
+| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
+| Here → `edicao.db`: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho` |
 

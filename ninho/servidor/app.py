@@ -12,7 +12,8 @@ route answers 401 without a live session. Each module answers only to a person w
 anyone else: the finance routes below need ``financas``, the list's router (``/api/lista``,
 ``ninho.lista.rotas``) needs ``lista``, the wishlist's (``/api/desejos``, ``ninho.desejos.rotas``)
 needs ``desejos``. ``GET /api/eu`` says who is logged in and which modules they have;
-``GET /api/pessoas``, the people of the house.
+``GET /api/pessoas``, the people of the house. The ``/api/admin/`` routes (whose each account is)
+answer only to a person with the admin mark, 403 to anyone else.
 
 The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to anyone: it holds no
 data, and the login form is part of it.
@@ -34,10 +35,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, edicoes, extratos, leitura
+from ninho.financas import aplicar, donos, edicoes, extratos, leitura
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco, dependencias, pessoas, sessoes
-from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir
+from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir, exigir_admin
 
 TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
 MES = r"^\d{4}-(0[1-9]|1[0-2])$"
@@ -364,6 +365,43 @@ def andamento_extrato(run_id: uuid.UUID, workspace: Annotated[Path, Depends(_wor
                       esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
     """The state of an ``extrato`` run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
     return andamento_aplicar(run_id, workspace, esperar)
+
+
+class Dono(BaseModel):
+    pessoa_id: str | None   # required: null says "nobody's", a missing field is a mistake
+
+
+_CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.CONTAS}")
+
+
+@app.get("/api/admin/contas", dependencies=[Depends(exigir_admin)])
+def contas_e_donos(financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """Every account the pipeline published (``account_uuid``, ``nome``, ``instituicao``, ``tipo``)
+    with ``pessoa_id``, its owner's id, or null when nobody was marked. Admin only."""
+    try:
+        return {"contas": donos.listar(workspace, financistas)}
+    except leitura.TabelaAusente as erro:
+        raise _CONTAS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@app.put("/api/admin/contas/{account_uuid}", dependencies=[Depends(exigir_admin)])
+def marcar_dono(account_uuid: str, corpo: Dono, financistas: Financistas,
+                conn: Annotated[sqlite3.Connection, Depends(conexao)],
+                workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """Say whose the account is (``{"pessoa_id": <id>}``) or that it is nobody's (``null``). Admin
+    only. An account that was not published or a person who does not exist is 404. It is an edit:
+    the published tables change at the next "apply"."""
+    if corpo.pessoa_id is not None and pessoas.por_id(conn, corpo.pessoa_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
+    try:
+        donos.marcar(workspace, financistas, account_uuid, corpo.pessoa_id)
+    except leitura.TabelaAusente as erro:
+        raise _CONTAS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return {"account_uuid": account_uuid, "pessoa_id": corpo.pessoa_id}
 
 
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])
