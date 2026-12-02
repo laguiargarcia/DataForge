@@ -239,8 +239,9 @@ SHELLS = {
 # The needs whose result may be `skipped`, per job; anywhere else skipped means nothing ran.
 # mutation-ok's mutation is skipped when no target was picked. PICK gates a failed pick; a mutation
 # job skipped while targets were picked is held only by the gate, which refuses a target with no mutate
-# result (scripts/testloop/gate_cmd.py, _load).
-SKIPPED_OK = {"mutation-ok": {"mutation"}}
+# result (scripts/testloop/gate_cmd.py, _load). tests-docs runs only on a docs-only PR, where the two
+# gates that need it require it themselves (_docs_checks).
+SKIPPED_OK = {"mutation-ok": {"mutation"}, "tests": {"tests-docs"}, "tests-windows": {"tests-docs"}}
 # The only continue-on-error a gating job may have, (job, artifact downloaded): why it is safe.
 CONTINUE_OK = {
     ("coverage", "coverage-part-*"): "a part that died early leaves none; its own job fails tests",
@@ -413,12 +414,16 @@ def _label(name: str, step: dict) -> str:
     return f"{name} / {step.get('name') or step.get('uses')}"
 
 
-def _run_step(job: dict, step: dict, needs: dict[str, str], fail_call: int = 0) -> tuple[int, int]:
-    """Run the step's script with each ${{ needs.X.result }} replaced from `needs` and any other
-    expression by "x"; the commands it runs are the stubs, and the one called `fail_call`-th fails
-    (0: none). Returns the exit code and how many stub calls were made."""
+def _run_step(job: dict, step: dict, needs: dict[str, str], fail_call: int = 0,
+              values: dict[str, str] | None = None) -> tuple[int, int]:
+    """Run the step's script with each ${{ needs.X.result }} replaced from `needs`, any other
+    expression from `values` and else by "x"; the commands it runs are the stubs, and the one called
+    `fail_call`-th fails (0: none). Returns the exit code and how many stub calls were made."""
     def result(match):
-        return needs.get(match[1].strip().removeprefix("needs.").removesuffix(".result"), "x")
+        expr = match[1].strip()
+        if NEED_RESULT.fullmatch(expr):
+            return needs.get(expr.removeprefix("needs.").removesuffix(".result"), "x")
+        return (values or {}).get(expr, "x")
 
     def fill(text):
         return EXPRESSION.sub(result, text)
@@ -542,15 +547,17 @@ def _job_if_checks(jobs: dict) -> list[str]:
         job = jobs[name]
         for failed in [None, *_needs(job)]:
             for event in EVENTS:
-                if why := _why_skipped(job.get("if"), *_scenario(job, failed, event)):
+                if why := _why_skipped(job.get("if"), *_scenario(jobs, job, failed, event)):
                     problems.append(f"{name} {why} on a {event} when {failed or 'nothing'} failed")
     return problems
 
 
-def _scenario(job: dict, failed: str | None, event: str) -> tuple[dict, dict]:
+def _scenario(jobs: dict, job: dict, failed: str | None, event: str) -> tuple[dict, dict]:
     """The names and status functions of a job's `if:` on `event` when its need `failed` failed (None:
-    every need succeeded)."""
+    every need succeeded), on a run that is not docs-only. A failed job's outputs are empty."""
     names = {f"needs.{n}.result": "failure" if n == failed else "success" for n in _needs(job)}
+    names |= {f"needs.{n}.outputs.{o}": "" if n == failed else NOT_DOCS_OUTPUTS.get(o, '["target"]')
+              for n in _needs(job) for o in jobs[n].get("outputs", {})}
     return names | {"github.event_name": event}, RUNNING if failed is None else NEED_FAILED
 
 
@@ -565,8 +572,99 @@ def _unread_needs_checks(jobs: dict) -> list[str]:
         for need in _needs(job):
             if need in REQUIRED | gated or f"needs.{need}.result" in str(job.get("steps", [])):
                 continue
-            if any(_why_skipped(job.get("if"), *_scenario(job, need, event)) is None for event in EVENTS):
+            if any(_why_skipped(job.get("if"), *_scenario(jobs, job, need, event)) is None for event in EVENTS):
                 problems.append(f"{name} passes even when {need} failed")
+    return problems
+
+
+# --- A pull request that touches only docs (df-n8ac.53) ---------------------------------------------
+# classify says whether it is one; then the jobs that only test code are skipped and tests-docs runs
+# instead. A skipped job counts as green for a required check, also when it is skipped because a need
+# failed, so the whole run is simulated: each job's `if:` evaluated from its needs' results and
+# outputs, every job that runs passing, and the two gates' steps run on the results.
+CLASSIFY = "classify"
+DOCS_TESTS = "tests-docs"
+GATES = ("tests", "tests-windows")
+GATE_STEP = "Every part passed"
+# The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
+# target there); any other output is a target.
+NOT_DOCS_OUTPUTS = {"docs_only": "false"}
+DOCS_OUTPUTS = {"docs_only": "true", "targets": "[]", "matrix": "[]"}
+# The jobs a docs-only PR skips; it runs every other one.
+DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders",
+                "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
+# classify's whole command: the event's values come in through env: only, each quoted.
+CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
+                ' --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"')
+# The tests tests-docs runs: those that read the repo's own docs, model and ci.yml.
+DOCS_TEST_FILES = ("tests/test_arquitetura_*.py", "tests/test_beads_check.py", "tests/test_ci_workflow.py",
+                   "tests/test_ci_classify.py")
+
+
+def _simulate(jobs: dict, event: str, classify: str, outputs: dict[str, str]) -> dict[str, str]:
+    """Each job's result on `event` when classify ends `classify` and the jobs that pass give
+    `outputs`: "skipped" when its `if:` is false, else "success" (classify's own result as given)."""
+    results: dict[str, str] = {}
+    while len(results) < len(jobs):
+        for name, job in jobs.items():
+            needs = _needs(job)
+            if name in results or any(n not in results for n in needs):
+                continue
+            if name == CLASSIFY:
+                results[name] = classify
+                continue
+            got = [results[n] for n in needs]
+            status = {"always": True, "cancelled": False, "success": all(r == "success" for r in got),
+                      "failure": "failure" in got}
+            names = {f"needs.{n}.result": results[n] for n in needs} | {"github.event_name": event}
+            names |= _outputs(jobs, needs, results, outputs)
+            results[name] = "success" if _condition(job.get("if"), names, status) else "skipped"
+    return results
+
+
+def _outputs(jobs: dict, needs: list[str], results: dict[str, str], outputs: dict[str, str]) -> dict[str, str]:
+    """needs.<n>.outputs.<o> of each need: empty when it did not pass, as GitHub gives it."""
+    return {f"needs.{n}.outputs.{o}": outputs.get(o, '["target"]') if results[n] == "success" else ""
+            for n in needs for o in jobs[n].get("outputs", {})}
+
+
+def _gate_passes(jobs: dict, gate: str, results: dict[str, str], outputs: dict[str, str]) -> bool:
+    job = jobs[gate]
+    values = _outputs(jobs, _needs(job), results, outputs)
+    return _run_step(job, _step(jobs, gate, GATE_STEP), {n: results[n] for n in _needs(job)}, values=values)[0] == 0
+
+
+def _docs_checks(jobs: dict) -> list[str]:
+    """A docs-only PR skips exactly DOCS_SKIPPED and its required checks end green or skipped; a code
+    PR, a push and a manual run skip only tests-docs (and report off a PR), as before df-n8ac.53; a
+    PR whose classify failed runs every job too, and leaves no required check skipped. Each gate passes
+    a docs-only PR only while classify passed and said so, and every part it does not skip passed."""
+    problems = []
+    runs = [
+        ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED, True),
+        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS}, True),
+        ("a push", "push", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report"}, True),
+        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report"}, True),
+        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS}, False),
+    ]
+    for label, event, classify, outputs, expected, gates_pass in runs:
+        results = _simulate(jobs, event, classify, outputs)
+        skipped = {name for name, result in results.items() if result == "skipped"}
+        if skipped != expected:
+            problems.append(f"{label} skips {sorted(skipped - expected)} and runs {sorted(expected - skipped)}")
+        if outputs is not DOCS_OUTPUTS and REQUIRED & skipped:
+            problems.append(f"{label} leaves required checks skipped: {sorted(REQUIRED & skipped)}")
+        problems += [f"{gate} {'fails' if gates_pass else 'passes'} on {label}" for gate in GATES
+                     if _gate_passes(jobs, gate, results, outputs) != gates_pass]
+    docs = _simulate(jobs, "pull_request", "success", DOCS_OUTPUTS)
+    for gate in GATES:
+        for docs_only in ("false", ""):
+            if _gate_passes(jobs, gate, docs, DOCS_OUTPUTS | {"docs_only": docs_only}):
+                problems.append(f"{gate} accepts skipped parts when classify said {docs_only!r}")
+        for need in (n for n in _needs(jobs[gate]) if docs[n] == "success"):
+            for result in ("failure", "cancelled", "skipped"):
+                if _gate_passes(jobs, gate, docs | {need: result}, DOCS_OUTPUTS):
+                    problems.append(f"{gate} passes a docs-only PR when {need} is {result}")
     return problems
 
 
@@ -683,6 +781,7 @@ CHECKS = [
     pytest.param(_work_checks, id="step-if"),
     pytest.param(_job_if_checks, id="job-if"),
     pytest.param(_unread_needs_checks, id="unread-needs"),
+    pytest.param(_docs_checks, marks=needs_bash, id="docs-only"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
 
@@ -701,13 +800,36 @@ def test_the_checks_cover_the_steps_that_matter():
             "arquitetura / Validate the model", "arquitetura / modelo.json is the export of the .c4, and every view edge reads at its word",
             "arquitetura / Every mark of the target carries a bead, and every unmarked component arrow mirrors today",
             "arquitetura / The component model matches the code",
-            "arquitetura / Every flow names its end-to-end test"} <= steps["command"]
+            "arquitetura / Every flow names its end-to-end test",
+            "tests-docs / Tests that read the docs and the model"} <= steps["command"]
     assert steps["action"] == {"leak-scan / gitleaks", "sonar / SonarQube Cloud scan"}
     assert all(f"secrets.{secret}" in CI.read_text(encoding="utf-8") for secret in SECRETS_SET)
     downloads = {(n, s.get("with", {}).get("pattern") or s.get("with", {}).get("name"))
                  for n in _gating_jobs(jobs) for s in jobs[n].get("steps", []) if "continue-on-error" in s}
     assert downloads == set(CONTINUE_OK)
     assert all(set(needs) <= set(_needs(jobs[name])) for name, needs in SKIPPED_OK.items())
+
+
+def test_classify_answers_from_the_script_and_tests_docs_runs_the_tests_that_read_the_repo():
+    """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
+    the PR's base branch, told the base and the default branch (only a PR into the default branch
+    may be docs-only). The whole command is pinned: the event's values reach it only through env:,
+    quoted, and nothing else can write docs_only. tests-docs runs the tests that read the real docs,
+    model and ci.yml."""
+    jobs = _jobs()
+    classify, = jobs[CLASSIFY]["steps"][1:]
+    assert jobs[CLASSIFY]["outputs"] == {"docs_only": f"${{{{ steps.{classify['id']}.outputs.docs_only }}}}"}
+    assert classify["run"].strip() == CLASSIFY_RUN
+    assert classify["env"] == {
+        "EVENT": "${{ github.event_name }}",
+        "BASE_REF": _step(jobs, "quality", "Quality gate")["env"]["BASE_REF"],
+        "BASE_BRANCH": "${{ github.base_ref }}",
+        "DEFAULT_BRANCH": "${{ github.event.repository.default_branch }}",
+    }
+    assert jobs[CLASSIFY]["steps"][0]["with"]["fetch-depth"] == 0
+    run = _step(jobs, DOCS_TESTS, "Tests that read the docs and the model")["run"]
+    assert all(f" {path}" in run for path in DOCS_TEST_FILES)
+    assert sorted(CI.parents[2].glob("tests/test_arquitetura_*.py"))
 
 
 def test_the_arquitetura_job_validates_the_c4_folder_and_fails_on_a_warning():
@@ -758,7 +880,7 @@ def _not_cancelled_without_orders(jobs: dict):
     jobs["tests"]["if"] = "!cancelled()"
     step = _step(jobs, "tests", "Every part passed")
     del step["env"]["ORDERS"]
-    step["run"] = step["run"].replace(' && [ "$ORDERS" = "success" ]', "")
+    step["run"] = step["run"].replace(' && part "$ORDERS"', "")
 
 
 def _tee_after_a_command(jobs: dict):
@@ -809,9 +931,27 @@ LOOPHOLES = [
     ("validate-swallows-a-failure", _command_checks, _replace("arquitetura", "Validate the model", "arquitetura 2>&1", "arquitetura || true; true 2>&1")),
     ("tests-ignores-arquitetura", _needs_checks, _replace("tests", "Every part passed", ' && [ "$ARQUITETURA" = "success" ]', "")),
     # skipped, accepted only where SKIPPED_OK says.
-    ("tests-accepts-skipped-shards", _needs_checks, _replace("tests", "Every part passed", '[ "$SHARDS" = "success" ]',
-                                                              '{ [ "$SHARDS" = "success" ] || [ "$SHARDS" = "skipped" ]; }')),
+    ("tests-accepts-skipped-shards", _needs_checks, _replace("tests", "Every part passed", 'part "$SHARDS"',
+                                                              '{ part "$SHARDS" || [ "$SHARDS" = "skipped" ]; }')),
     ("mutation-ok-refuses-skipped", _needs_checks, _replace("mutation-ok", CHECK_MUTATION, ' || [ "$MUTATION" = "skipped" ]', "")),
+    # df-n8ac.53: a job a docs-only PR skips loses its condition, or skips when classify failed.
+    *[(f"{job}-without-the-docs-condition", _docs_checks, _set(job, None, {"if": None}))
+      for job in sorted(DOCS_SKIPPED - {"mutation"})],
+    ("tests-shard-only-not-cancelled", _docs_checks, _set("tests-shard", None, {"if": "!cancelled()"})),
+    ("tests-shard-only-when-classify-said-false", _docs_checks,
+     _set("tests-shard", None, {"if": "!cancelled() && needs.classify.outputs.docs_only == 'false'"})),
+    ("testloop-tools-skipped-when-classify-failed", _docs_checks,
+     _set("testloop-tools", None, {"if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true'"})),
+    ("tests-docs-on-every-run", _docs_checks, _set(DOCS_TESTS, None, {"if": None})),
+    # A gate that accepts a skipped part without classify saying docs, or with classify failed, or
+    # without tests-docs.
+    *[(f"{gate}-{name}", _docs_checks, _replace(gate, GATE_STEP, old, new)) for gate in GATES for name, old, new in [
+        ("docs-without-classify-saying-so", 'if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi', "docs=true"),
+        ("ignores-a-failed-classify", '[ "$CLASSIFY" = "success" ] || exit 1\n', ""),
+        ("docs-without-tests-docs", '[ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }', "true"),
+    ]],
+    ("tests-accepts-skipped-arquitetura-on-docs", _docs_checks,
+     _replace("tests", GATE_STEP, '[ "$ARQUITETURA" = "success" ]', 'part "$ARQUITETURA"')),
     # The bugs df-g2ot injected.
     ("pick-not-gated", _needs_checks,
      _replace("mutation-ok", CHECK_MUTATION, '[ "$PICK" = "success" ] || exit 1', '[ "$PICK" = "success" ] || echo')),
@@ -838,7 +978,7 @@ LOOPHOLES = [
 
 @pytest.mark.parametrize(
     ("check", "inject"),
-    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks) else [])
+    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks) else [])
      for name, check, inject in LOOPHOLES],
 )
 def test_the_checks_catch_each_loophole(check, inject):
