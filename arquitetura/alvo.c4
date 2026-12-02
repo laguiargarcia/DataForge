@@ -66,10 +66,10 @@ model {
     extratosAlvo = banco 'Extratos em PDF' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.extratos.md 'doc'
-      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: quem grava passa a ser o servidor, no lugar do backend do app Finanças do PC'
+      description 'Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: o servidor já grava; o backend do app Finanças do PC, que ainda grava também, sai com o app'
       technology 'Pasta de arquivos (ninho-dados/extratos)'
       metadata {
-        bead 'df-8x0m.23.19.8'
+        bead 'df-8x0m.23.61'
       }
     }
     lagoAlvo = banco 'Lago' {
@@ -170,12 +170,7 @@ model {
       bead 'df-8x0m.23.14'
     }
   }
-  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados' {
-    #novo
-    metadata {
-      bead 'df-8x0m.23.19.8'
-    }
-  }
+  casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados'
   casaAlvo.servidorAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas' {
     #muda
     metadata {

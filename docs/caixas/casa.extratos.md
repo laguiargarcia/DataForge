@@ -29,8 +29,9 @@ every later run of `extrato` and `finance_daily`.
 
 ## What it does, and what not
 
-- Written by the owner by hand, or by the Finanças app's `POST /extratos` (df-7xk9.2,
-  `apps/financas/backend/main.py::_guardar_extrato`); no pipeline script writes here
+- Written by the owner by hand, by the house server's `POST /api/financas/extratos`
+  (`ninho/financas/extratos.py::guardar`), or by the Finanças app's `POST /extratos` (df-7xk9.2,
+  `apps/financas/backend/main.py::_guardar_extrato`; it leaves with the app, df-8x0m.23.61); no pipeline script writes here
   (the comment over `connections/connections.yaml::extratos`).
 - Read by the task `extrato` into `curated.extrato`, `extrato_saldos`, `extrato_arquivos`
   (`cleansed2curated_extrato.py:1`), and zipped by the backup (`backup_dados.py::arquivos_extratos`).
@@ -68,6 +69,7 @@ every later run of `extrato` and `finance_daily`.
 | Arrow | Contract |
 | --- | --- |
 | Finanças routes → folder, write the PDF, reread for duplicates, clear temps (`arquitetura/componentes-app-financas.c4::rotasFinancasHoje->extratosHoje`) | none in v2; the route's responses are in `main.py::_RECUSA_EXTRATO` |
+| ninho finance module → folder, write the PDF, reread for duplicates, list (`arquitetura/componentes-ninho.c4::financasNinhoHoje->extratosHoje`) | `docs/architecture-v2/server-modules.md`; the refusals are the pipeline's own (`ninho/financas/extratos.py::guardar`) |
 | task `extrato` reads the PDFs (`arquitetura/componentes-pipeline.c4::cleansed2curatedHoje->extratosHoje`) | `docs/architecture-v2/published-tables.md` for the curated tables it writes |
 | backup copies the PDFs (`arquitetura/componentes-pipeline.c4::backupDadosHoje->extratosHoje`) | see `casa.backup.md` |
 | owner → folder, drops the PDFs by hand: missing from the model (df-h60r) | none; the folder rules above |

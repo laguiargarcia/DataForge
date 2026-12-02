@@ -865,7 +865,7 @@
       "title": "Tipos de task"
     },
     {
-      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: quem grava passa a ser o servidor, no lugar do backend do app Finanças do PC",
+      "description": "Os PDFs do banco que a pessoa envia pela tela de finanças; não se refazem. Pasta do servidor ao lado do banco do app, no mesmo backup; o pipeline lê como entrada, como as edições (decisão de df-8x0m.23.35). Muda: o servidor já grava; o backend do app Finanças do PC, que ainda grava também, sai com o app",
       "id": "casaAlvo.extratosAlvo",
       "kind": "banco",
       "links": [
@@ -875,7 +875,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.19.8"
+        "bead": "df-8x0m.23.61"
       },
       "tags": [
         "muda",
@@ -4258,13 +4258,9 @@
       "id": "casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo: Grava o PDF enviado e lista os guardados",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.19.8"
-      },
+      "metadata": {},
       "source": "casaAlvo.servidorAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "Grava o PDF enviado e lista os guardados"
@@ -4404,12 +4400,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.19.8"
+        "codigo": "ninho/financas/extratos.py"
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.extratosAlvo",
       "technology": null,
       "title": "Grava o PDF enviado, relê os guardados para achar repetidos e os lista"
@@ -6323,6 +6317,20 @@
       "target": "casaHoje.edicaoHoje",
       "technology": null,
       "title": "Lê e escreve: correções"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.extratosHoje: Grava o PDF enviado, relê os guardados para achar repetidos e os lista",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/extratos.py"
+      },
+      "source": "casaHoje.ninhoHoje.financasNinhoHoje",
+      "tags": [],
+      "target": "casaHoje.extratosHoje",
+      "technology": null,
+      "title": "Grava o PDF enviado, relê os guardados para achar repetidos e os lista"
     },
     {
       "description": null,
