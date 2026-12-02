@@ -100,6 +100,8 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
 - Tests: `workspaces/GetFinance/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
   old schema and its refusal, adoption), `test_classify_script.py` (refuses with two people, reads an
   old schema), `test_backend_edicao.py` (the PC backend with one and two owners),
+  `tests/ninho/test_conferencia.py` (the explanation of a difference per person: one cannot see or delete the other's, a write
+  of one does not raise the other's version; the server's routes `PUT` and `DELETE /api/financas/explicacoes/<account>/<end>`, df-8x0m.23.19.6),
   `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person, one person cannot undo the other's correction).
   Also there: two openers at once, an old database with only some tables, the merge of versions, the
   owner chosen inside the transaction, the read snapshot.

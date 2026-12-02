@@ -30,8 +30,15 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   (`edicoes.py::salvar_categoria`, `::excluir_categoria`, `::salvar_regra`, `::excluir_regra`; routes
   `POST`, `PUT` and `DELETE` on `/api/financas/categorias` and `/api/financas/regras`), with the
   workspace's own refusals; saving a rule answers its effect on the published `fact_transaction` (null
-  without it; `edicoes.py::efeito_da_regra`). Explanations: not yet; the PC app [Finanças](casa.financas.md) does
-  that (df-8x0m.23.19).
+  without it; `edicoes.py::efeito_da_regra`).
+- Answers the balance check (`GET /api/financas/conferencia`): the published `conferencia_saldo` (intervals by account) and
+  `lancamentos_suspeitos` (suspect entries) whole, dates and instants as ISO text, and the logged person's
+  explanations of differences. A table the pipeline has not published comes as null, so the screen says which one is
+  missing. The two tables are the house's, not yet filtered by person (df-8x0m.23.6.8.8). Writes and undoes the
+  person's explanation of a difference (`PUT` and `DELETE` on `/api/financas/explicacoes/<account>/<end of the interval>`;
+  `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
+  and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
+  reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
 
 ## Rules and invariants
 

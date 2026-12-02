@@ -7,7 +7,7 @@ process: on Windows a Delta read on a thread that then ends crashes the process 
 """
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import polars as pl
@@ -28,6 +28,9 @@ FATURA = ("report_cartao", "proxima_fatura")
 NA_CONTA = ("report_liquidity", "caixa_saldo")
 INVESTIDO = ("report_investimentos", "posicao")
 GRUPO_ENTRADAS = "Entradas"   # the group of the incomes in report_saude_categoria; the others are the outgoings' Tipo
+
+CONFERENCIA = "conferencia_saldo"
+SUSPEITOS = "lancamentos_suspeitos"
 
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 
@@ -132,3 +135,44 @@ def fatos(workspace: Path) -> pl.DataFrame | None:
         return _ler(workspace / "data" / "curated" / "fact_transaction", lambda t: t)
     except TabelaAusente:
         return None
+
+
+def conferencia_saldo(workspace: Path) -> list[dict] | None:
+    """The balance check, one row per account and interval, as the pipeline publishes it; None when
+    the pipeline has not published it yet. Not filtered by person: the table is the house's
+    (df-8x0m.23.6.8.8). Dates and instants come as ISO text."""
+    return _publicada(workspace, CONFERENCIA)
+
+
+def lancamentos_suspeitos(workspace: Path) -> list[dict] | None:
+    """The suspect entries, one row per entry and reason; None when not published yet. Same as above."""
+    return _publicada(workspace, SUSPEITOS)
+
+
+def _publicada(workspace: Path, tabela: str) -> list[dict] | None:
+    try:
+        linhas = _ler(workspace / "data" / "curated" / tabela, lambda t: t).to_dicts()
+    except TabelaAusente:
+        return None
+    return [{coluna: _iso(valor) for coluna, valor in linha.items()} for linha in linhas]
+
+
+def _iso(valor):
+    """A date or instant as ISO text (an instant keeps its offset, as the table holds it: UTC); no
+    time-zone conversion by name, the Windows prod has no zone database (df-i4vo)."""
+    return valor.isoformat() if isinstance(valor, date | datetime) else valor
+
+
+def intervalo(workspace: Path, conta: str, ate: datetime) -> dict | None:
+    """The interval of the account ending at ``ate`` (an instant, UTC), or None when the table or
+    the interval does not exist."""
+    linhas = _ler_ou_vazio(workspace / "data" / "curated" / CONFERENCIA, lambda t: t.filter(
+        (pl.col("account_uuid") == conta) & (pl.col("ate") == ate)).select("estado", "diferenca"))
+    return linhas.row(0, named=True) if linhas.height else None
+
+
+def _ler_ou_vazio(caminho: Path, consulta) -> pl.DataFrame:
+    try:
+        return _ler(caminho, consulta)
+    except TabelaAusente:
+        return pl.DataFrame()

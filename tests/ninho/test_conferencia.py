@@ -1,0 +1,143 @@
+"""The balance check at the server (df-8x0m.23.19.6): the two published tables as the pipeline writes
+them, and the explanation of a difference, which is the person's own (docs/architecture-v2/edits.md)."""
+import shutil
+from datetime import date, datetime
+
+import polars as pl
+import pytest
+
+from ninho.financas import leitura
+from tests.ninho.conftest import AUTH, BETO
+from tests.ninho.test_edicoes import _dar_financas_ao_beto, _versao
+
+CONTA = "conta-falsa-1"
+ATE = "2026-03-10T12:00:00+00:00"
+ROTA = f"/api/financas/explicacoes/{CONTA}/{ATE}"
+FECHA = "2026-04-10T12:00:00+00:00"
+
+
+def _instante(texto: str) -> datetime:
+    return datetime.fromisoformat(texto)
+
+
+def _publicar(workspace, tabela: str, linhas: list[dict], schema: dict) -> None:
+    pl.DataFrame(linhas, schema=schema).write_delta(str(workspace / "data" / "curated" / tabela), mode="overwrite")
+
+
+def _conferencia(workspace) -> None:
+    tz = pl.Datetime("us", "UTC")
+    base = {"account_uuid": CONTA, "de": _instante("2026-03-01T12:00:00+00:00"), "coletado_em": date(2026, 3, 10),
+            "saldo_de": 100.0, "saldo_ate": 150.0, "variacao_saldo": 50.0, "soma_lancamentos": 40.0,
+            "n_lancamentos": 3, "diferenca_acumulada": 10.0, "explicacao": None}
+    linhas = [{**base, "ate": _instante(ATE), "diferenca": 10.0, "estado": "nao_fecha"},
+              {**base, "ate": _instante(FECHA), "diferenca": 0.0, "estado": "fecha"}]
+    esquema = {"account_uuid": pl.String, "de": tz, "ate": tz, "coletado_em": pl.Date, "saldo_de": pl.Float64,
+               "saldo_ate": pl.Float64, "variacao_saldo": pl.Float64, "soma_lancamentos": pl.Float64,
+               "n_lancamentos": pl.Int64, "diferenca": pl.Float64, "diferenca_acumulada": pl.Float64,
+               "estado": pl.String, "explicacao": pl.String}
+    _publicar(workspace, "conferencia_saldo", linhas, esquema)
+    _publicar(workspace, "lancamentos_suspeitos", [{
+        "transaction_id": "t-falsa", "account_uuid": CONTA, "date": date(2026, 3, 5), "amount": -12.5,
+        "description": "LOJA FALSA", "status": "POSTED", "motivo": "uma_coleta_so", "primeira_coleta": date(2026, 3, 5),
+        "ultima_coleta": date(2026, 3, 5), "n_coletas": 1, "intervalo_de": _instante("2026-03-01T12:00:00+00:00"),
+        "intervalo_ate": _instante(ATE), "intervalo_estado": "nao_fecha"}],
+        {"transaction_id": pl.String, "account_uuid": pl.String, "date": pl.Date, "amount": pl.Float64,
+         "description": pl.String, "status": pl.String, "motivo": pl.String, "primeira_coleta": pl.Date,
+         "ultima_coleta": pl.Date, "n_coletas": pl.Int64, "intervalo_de": tz, "intervalo_ate": tz,
+         "intervalo_estado": pl.String})
+
+
+@pytest.fixture
+def com_conferencia(workspace):
+    _conferencia(workspace)
+    return workspace
+
+
+def test_a_conferencia_traz_as_duas_tabelas_com_datas_e_instantes_em_texto_iso(cliente, com_conferencia):
+    r = cliente.get("/api/financas/conferencia", auth=AUTH)
+
+    assert r.status_code == 200
+    corpo = r.json()
+    assert [(i["ate"], i["estado"], i["coletado_em"]) for i in corpo["intervalos"]] == [
+        (ATE, "nao_fecha", "2026-03-10"), (FECHA, "fecha", "2026-03-10")]
+    assert corpo["suspeitos"][0]["intervalo_ate"] == ATE
+    assert corpo["suspeitos"][0]["date"] == "2026-03-05"
+    assert corpo["explicacoes"] == []
+
+
+def test_sem_as_tabelas_publicadas_cada_uma_vem_nula_e_a_rota_responde_200(cliente, workspace):
+    shutil.rmtree(workspace / "data" / "curated" / "conferencia_saldo")
+    shutil.rmtree(workspace / "data" / "curated" / "lancamentos_suspeitos")
+
+    r = cliente.get("/api/financas/conferencia", auth=AUTH)
+
+    assert (r.status_code, r.json()) == (200, {"intervalos": None, "suspeitos": None, "explicacoes": []})
+    assert leitura.conferencia_saldo(workspace) is None
+
+
+def test_explicar_grava_a_diferenca_de_agora_sobe_a_versao_e_aparece_na_leitura(cliente, com_conferencia):
+    antes = _versao(cliente, AUTH)
+
+    r = cliente.put(ROTA, json={"motivo": "  tarifa antiga  "}, auth=AUTH)
+
+    assert (r.status_code, r.json()) == (200, {"conta": CONTA, "ate": ATE, "diferenca": 10.0, "motivo": "tarifa antiga"})
+    assert _versao(cliente, AUTH) == antes + 1
+    assert cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"] == [
+        {"conta": CONTA, "ate": ATE, "diferenca": 10.0, "motivo": "tarifa antiga"}]
+
+
+def test_explicar_de_novo_troca_o_motivo_e_desfazer_apaga(cliente, com_conferencia):
+    cliente.put(ROTA, json={"motivo": "um"}, auth=AUTH)
+    cliente.put(ROTA, json={"motivo": "dois"}, auth=AUTH)
+    assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["dois"]
+
+    assert cliente.delete(ROTA, auth=AUTH).status_code == 204
+
+    assert cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"] == []
+    assert cliente.delete(ROTA, auth=AUTH).status_code == 404
+
+
+@pytest.mark.parametrize(("rota", "corpo"), [
+    (f"/api/financas/explicacoes/{CONTA}/{FECHA}", {"motivo": "x"}),               # fecha: nada a explicar
+    (f"/api/financas/explicacoes/{CONTA}/2026-03-11T12:00:00+00:00", {"motivo": "x"}),   # intervalo que não existe
+    ("/api/financas/explicacoes/outra-conta/" + ATE, {"motivo": "x"}),
+    (f"/api/financas/explicacoes/{CONTA}/nao-e-instante", {"motivo": "x"}),
+    (ROTA, {"motivo": "   "}),
+])
+def test_explicacoes_recusadas_dao_422_e_nao_mexem_na_versao(cliente, com_conferencia, rota, corpo):
+    antes = _versao(cliente, AUTH)
+
+    assert cliente.put(rota, json=corpo, auth=AUTH).status_code == 422
+
+    assert _versao(cliente, AUTH) == antes
+
+
+def test_sem_a_tabela_da_conferencia_explicar_e_recusado(cliente, workspace):
+    shutil.rmtree(workspace / "data" / "curated" / "conferencia_saldo")
+
+    assert cliente.put(ROTA, json={"motivo": "x"}, auth=AUTH).status_code == 422
+
+
+def test_desfazer_com_instante_invalido_da_422(cliente, com_conferencia):
+    assert cliente.delete(f"/api/financas/explicacoes/{CONTA}/nao-e-instante", auth=AUTH).status_code == 422
+
+
+def test_uma_pessoa_nao_ve_nem_apaga_a_explicacao_da_outra_e_a_escrita_nao_sobe_a_versao_dela(cliente, com_conferencia):
+    assert cliente.put(ROTA, json={"motivo": "da ana"}, auth=AUTH).status_code == 200   # the first write adopts the old rows
+    _dar_financas_ao_beto()
+    versao_beto = _versao(cliente, BETO)
+
+    assert cliente.get("/api/financas/conferencia", auth=BETO).json()["explicacoes"] == []
+    assert cliente.delete(ROTA, auth=BETO).status_code == 404
+    assert _versao(cliente, BETO) == versao_beto
+    assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["da ana"]
+
+    assert cliente.put(ROTA, json={"motivo": "do beto"}, auth=BETO).status_code == 200
+    assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["da ana"]
+    assert _versao(cliente, BETO) == versao_beto + 1
+
+
+def test_a_conferencia_pede_login(cliente):
+    assert cliente.get("/api/financas/conferencia").status_code == 401
+    assert cliente.put(ROTA, json={"motivo": "x"}).status_code == 401
+    assert cliente.delete(ROTA).status_code == 401

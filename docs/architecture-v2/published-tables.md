@@ -36,6 +36,14 @@ the raw daily `investments` partitions hold it (df-0xtw).
   through routes that say what they mean ("transactions of this month"), not by handing over a
   whole table by name.
 
+## Routes of the house server
+
+- `GET /api/financas/conferencia` hands out `conferencia_saldo` and `lancamentos_suspeitos` whole (every
+  column, a date or an instant as ISO text; an instant keeps its UTC offset, with no time-zone conversion by
+  name: the Windows prod has no zone database, df-i4vo), each null when the pipeline has not published
+  it. Not filtered by person yet (df-8x0m.23.6.8.8). The explanations come from the app database, not the lake.
+  The interval an explanation covers is read from `conferencia_saldo` on the write (`ninho/financas/leitura.py::intervalo`).
+
 ## Owners
 
 - The pipeline is the only writer of the lake and owns the published list and its schema.
