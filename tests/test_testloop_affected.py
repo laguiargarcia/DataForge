@@ -80,6 +80,7 @@ def test_a_target_runs_when_its_module_tests_or_imports_change(repo, changed, ex
 @pytest.mark.parametrize("changed", [
     "testloop.toml",   # no base version given: what changed in it is unknown
     "pyproject.toml", "tests/conftest.py",
+    "uv.lock", ".python-version",   # the install every target runs on (df-n8ac.49)
     ".github/workflows/ci.yml",   # no base version given either
     "scripts/testloop/mutate_cmd.py", "scripts/testloop/common.py", "scripts/testloop/cli.py",
     "scripts/testloop/plugins/testloop_ascii_locale.py",
