@@ -33,7 +33,7 @@ LIMITE = 20 * 1024 * 1024      # bytes: the biggest body an upload may have
 VIDA_PARCIAL = 3600            # seconds a temporary file of a dead upload stays before the next upload deletes it
 _CABECALHO = b"%PDF-"
 _PREFIXO, _SUFIXO = ".subindo-", ".parcial"   # the temporary of an upload; the job reads only *.pdf
-_NOME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,95}\.pdf", re.IGNORECASE | re.ASCII)
+_NOME = re.compile(r"[a-z0-9][a-z0-9._ -]{0,95}\.pdf", re.IGNORECASE | re.ASCII)
 _RESERVADOS = {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
 _TRAVA = threading.Lock()
 
