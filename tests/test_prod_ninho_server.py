@@ -224,6 +224,20 @@ def test_a_venv_path_that_ends_in_a_backslash_does_not_break_the_arguments(insta
     assert '-VenvPath "C:\\casa\\.venv-prod" -Config' in _definition(r)["arguments"]
 
 
+def test_the_configuration_the_register_script_writes_starts_the_server(instalado, casa):
+    """The first registration on prod wrote each NAME= and its value on separate lines, and the
+    start script refused the file."""
+    r = _powershell(instalado / "register-ninho-task.ps1", "-WhatIf")
+    assert r.returncode == 0, r.stdout + r.stderr
+    home = instalado.parent
+    casa["config"].write_text("\n".join(_definition(r)["newConfig"]) + "\n", encoding="utf-8")
+    started = _start(casa, server_exit=0)
+    assert started.returncode == 0, started.stdout + started.stderr
+    [run] = _runs(casa)
+    assert run["env"] == {"NINHO_WORKSPACE": str(home / "workspaces" / "GetFinance"),
+                          "NINHO_BANCO": str(home / "ninho-dados" / "ninho.db")}
+
+
 def test_whatif_writes_no_configuration_file(instalado):
     r = _powershell(instalado / "register-ninho-task.ps1", "-WhatIf")
     assert r.returncode == 0, r.stdout + r.stderr
