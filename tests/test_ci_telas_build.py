@@ -45,3 +45,28 @@ def test_a_page_asking_for_no_asset_is_a_problem(tmp_path):
 def test_the_icons_must_be_the_two_expected(tmp_path):
     page = PAGE.replace("icone-64", "outro")
     assert check.problems(_dist(tmp_path, page=page, files=("assets/a.js", "assets/a.css", "outro.png", "icone-180.png", "icone-64.png"))) != []
+
+
+def test_without_an_argument_it_checks_the_checkouts_dist(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "checkout"
+    (root / "scripts").mkdir(parents=True)
+    monkeypatch.setattr(check, "__file__", str(root / "scripts" / "ci_telas_build.py"))
+    assert check.main([]) == 1   # no build yet
+    dist = root / "ninho" / "telas" / "dist"
+    dist.mkdir(parents=True)
+    _dist(dist)
+    assert check.main([]) == 0
+
+
+@pytest.mark.parametrize("argv", [["dist"], ["--installed", "x"], ["--other"], ["/etc"]])
+def test_any_other_argument_is_a_usage_error(argv, capsys):
+    assert check.main(argv) == 2
+    assert "usage" in capsys.readouterr().err
+
+
+def test_installed_checks_the_telas_folder_of_the_imported_ninho(tmp_path, monkeypatch, capsys):
+    from ninho.servidor import app
+    monkeypatch.setattr(app, "TELAS", _dist(tmp_path))
+    assert check.main(["--installed"]) == 0
+    monkeypatch.setattr(app, "TELAS", tmp_path / "none")
+    assert check.main(["--installed"]) == 1

@@ -1181,7 +1181,7 @@ LOOPHOLES = [
     ("quality-not-for-a-bot", _job_if_checks, _set("quality", None, {"if": "github.actor != 'renovate[bot]'"})),
     # (5) a non-required job's step that gates by a plain exit.
     ("mutate-swallows-a-failure", _command_checks, _replace("mutation", "Mutate", "|| failed=1", "|| true")),
-    ("telas-build-check-swallows-a-failure", _command_checks, _replace("telas-ninho", "The build holds the page and the files it asks for", "dist 2>&1", "dist || true; true 2>&1")),
+    ("telas-build-check-swallows-a-failure", _command_checks, _replace("telas-ninho", "The build holds the page and the files it asks for", 'build.py" 2>&1', 'build.py" || true; true 2>&1')),
     ("stale-model-passes", _command_checks, _set("arquitetura", "modelo.json is the export of the .c4, and every view edge reads at its word", {"shell": None})),
     ("unmarked-change-passes", _command_checks, _set("arquitetura", "Every mark of the target carries a bead, and every unmarked component arrow mirrors today", {"shell": None})),
     ("components-pass-without-pipefail", _command_checks, _set("arquitetura", "The component model matches the code", {"shell": None})),
@@ -1392,3 +1392,18 @@ def test_a_sharded_job_names_lists_and_splits_by_the_same_number_of_shards(name,
     assert job["name"] == f"{name} (${{{{ matrix.shard }}}}/{shards})"
     assert job["strategy"]["matrix"]["shard"] == list(range(1, shards + 1))
     assert re.findall(r"--splits (\d+)", runs) == [str(shards)]
+
+
+def test_windows_smoke_packs_the_build_of_telas_ninho_and_never_runs_without_it():
+    """The screens do not build on Windows (case pairs in src/financas): the smoke downloads the artifact
+    telas-ninho uploads, and runs only when telas-ninho succeeded (else tests-windows reads it as red)."""
+    jobs = _jobs()
+    smoke, telas = jobs["windows-smoke"], jobs["telas-ninho"]
+    assert "telas-ninho" in smoke["needs"]
+    assert "needs.telas-ninho.result == 'success'" in smoke["if"]
+    upload = [s["with"] for s in telas["steps"] if s.get("with", {}).get("name") == "telas-dist"]
+    assert upload
+    assert (upload[0]["if-no-files-found"], upload[0]["path"]) == ("error", "ninho/telas/dist")
+    download = [s["with"] for s in smoke["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact")]
+    assert [(d["name"], d["path"]) for d in download] == [("telas-dist", "ninho/telas/dist")]
+    assert not any("npm" in str(s.get("run", "")) or "setup-node" in str(s.get("uses", "")) for s in smoke["steps"])

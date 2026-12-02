@@ -298,7 +298,11 @@ jobs:
         shell: bash   # pipefail: the check's exit code survives the tee
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
-          python3 "$GITHUB_WORKSPACE/scripts/ci_telas_build.py" dist 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho-build.txt"
+          python3 "$GITHUB_WORKSPACE/scripts/ci_telas_build.py" 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho-build.txt"
+      - uses: actions/upload-artifact@v7
+        # The build windows-smoke packs: the screens do not build on Windows (src/financas has file
+        # names that differ only in case), and prod builds on Linux too (deploy.sh, in WSL).
+        with: { name: telas-dist, path: ninho/telas/dist, if-no-files-found: error, retention-days: 1 }
       - uses: actions/upload-artifact@v7
         if: always()
         # Read by the report job, which comments on the PR.
@@ -910,27 +914,21 @@ jobs:
         with: { name: report-testloop-tools, path: report/, if-no-files-found: ignore }
   windows-smoke:
     # Installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
-    needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    # The screens come from telas-ninho's Linux build (the artifact telas-dist): they do not build on
+    # Windows. Without a successful telas-ninho the smoke is skipped, which tests-windows reads as
+    # red on a code PR (skipped passes only on a docs-only PR or a tested tree, where telas-ninho
+    # is skipped too).
+    needs: [classify, telas-ninho]
+    if: "!cancelled() && needs.telas-ninho.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
         with: { enable-cache: true }   # no cache-python: uv uses the runner's Python here, nothing to cache (df-jm78)
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: ninho/telas/.node-version   # the node the deploy builds with
-          cache: npm
-          cache-dependency-path: ninho/telas/package-lock.json
-      - name: Build the ninho screens
-        # dist/ is not versioned: the wheel takes it from the tree, as deploy.sh builds it (df-n8ac.56.2).
-        working-directory: ninho/telas
-        shell: bash   # -e: a failing npm ci stops the step
-        run: |
-          set -e
-          npm ci --ignore-scripts
-          npm run build
+      - uses: actions/download-artifact@v8
+        # dist/ is not versioned: the wheel takes it from the tree (df-n8ac.56.2).
+        with: { name: telas-dist, path: ninho/telas/dist }
       - name: Install like prod, which has no C compiler
         # This runner has MSVC and prod does not, so a dependency with no wheel for prod's Python
         # builds here and fails only at the deploy (df-gwjh, df-mvls). Runs update-prod.ps1 as
@@ -954,10 +952,9 @@ jobs:
           # folder, so `ninho` is the install and not the checkout.
           Push-Location $work
           & "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; assert (TELAS / 'index.html').is_file() and any((TELAS / 'assets').iterdir()), TELAS"
-          $telas = (& "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; print(TELAS)").Trim()
-          Pop-Location
           # The wheel carries the page's files and both icons, not just some file (df-n8ac.56.2).
-          & "$work/venv/Scripts/python.exe" "$env:GITHUB_WORKSPACE/scripts/ci_telas_build.py" $telas
+          & "$work/venv/Scripts/python.exe" "$env:GITHUB_WORKSPACE/scripts/ci_telas_build.py" --installed
+          Pop-Location
           # update-prod leaves the ninho server's scripts in the home and registers no task (df-8x0m.23.66).
           foreach ($name in "start-ninho.ps1", "register-ninho-task.ps1") {
             if (-not (Test-Path -LiteralPath "$work/ninho-servidor/$name")) { throw "$name was not installed" }

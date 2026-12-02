@@ -775,10 +775,12 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   with the iPhone 15 size, touch and user agent. `NAVEGADOR=webkit` runs it on WebKit, Safari's
   engine, which needs system libraries (`sudo npx playwright install-deps`) this machine lacks.
 - `dist/` is not in git: a fresh worktree has none, and the ninho server answers 404 at `/` until you run
-  `npm ci && npm run build` here (`new-worktree.sh` does not build it). The deploy and CI build it with the
+  `npm ci && npm run build` here (`new-worktree.sh` does not build it). The deploy and `telas-ninho` build it with the
   node of `ninho/telas/.node-version` (22, as installed in WSL; Renovate does not move it).
-- CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py dist` (the page's
-  files exist, its icons are the two expected); `windows-smoke` builds before `uv build`. The browser test stays local.
+- CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py` (the page's
+  files exist, its icons are the two expected) and uploads the build as artifact `telas-dist`; `windows-smoke`
+  downloads it before `uv build` and checks the wheel's copy with `--installed`. The screens do not build on
+  Windows (`src/financas` has file names that differ only in case); prod builds in WSL too. The browser test stays local.
 
 ## Architecture drawings (C4, LikeC4; df-8x0m.23.33)
 

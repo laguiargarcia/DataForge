@@ -27,10 +27,13 @@ status: pronto
 
 ## Rules and invariants
 
-- `dist/` is not versioned (df-n8ac.56.2): the deploy and the CI jobs `telas-ninho` and `windows-smoke`
-  build it on the spot, with the node of `.node-version` (22, the one installed in WSL; moved by hand).
+- `dist/` is not versioned (df-n8ac.56.2): the deploy and the CI job `telas-ninho`
+  build it on the spot, with the node of `.node-version` (22, the one installed in WSL; moved by hand);
+  `windows-smoke` takes `telas-ninho`'s build (artifact `telas-dist`), because the screens do not build on
+  Windows (`src/financas` has file names that differ only in case, which a case-insensitive disk merges),
+  which is fine: prod never builds there either, `deploy.sh` builds in WSL.
   A dev worktree has no `dist/` until someone runs `npm ci && npm run build` in `ninho/telas`; without
-  it the server answers 404 at `/`. `telas-ninho` checks the build with `scripts/ci_telas_build.py`:
+  it the server answers 404 at `/`. `telas-ninho` checks the build with `scripts/ci_telas_build.py` (`--installed` for a wheel's):
   the page asks only for files the build holds and its icons are `icone-64.png` and `icone-180.png`.
 - Tailwind scans only `src/`, never the built `dist/` (`src/index.css:7-8`).
 - Brand blue is never text; text uses the derived dark tones (`ninho/identidade/README.md`, "Text
