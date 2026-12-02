@@ -1,8 +1,9 @@
 """Test loop CLI. Usage: cli.py <command> <module> [options], or cli.py diff-cover [--compare-branch REF]
 
 mutate takes --shard I/N to mutate one of N parts of the module; gate sums the target's `shards`.
-mutate --cache-dir DIR keeps mutmut's verdicts in DIR between runs: the next run tests again only the
-mutants of functions that changed (df-n8ac.38). mutate --shard I/N --costs FILE splits the module by the
+mutate --cache-dir DIR keeps mutmut's verdicts in DIR between runs: the next run tests again the mutants
+of functions that changed and, when a test file of the target changed, the survived, timed-out and
+no-tests ones too (df-n8ac.38, df-n8ac.44; mutate_cmd.py says the rest). mutate --shard I/N --costs FILE splits the module by the
 seconds each function took in the last full run (scripts/testloop/costs.py writes FILE; df-n8ac.39).
 
 Run from the repo root. Exit codes: 0 measured (and, for check and gate, passed);

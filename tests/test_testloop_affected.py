@@ -80,6 +80,7 @@ def test_a_target_runs_when_its_module_tests_or_imports_change(repo, changed, ex
 @pytest.mark.parametrize("changed", [
     "testloop.toml",   # no base version given: what changed in it is unknown
     "pyproject.toml", "tests/conftest.py",
+    "uv.lock", ".python-version",   # the install every target runs on (df-n8ac.49)
     ".github/workflows/ci.yml",   # no base version given either
     "scripts/testloop/mutate_cmd.py", "scripts/testloop/common.py", "scripts/testloop/cli.py",
     "scripts/testloop/plugins/testloop_ascii_locale.py",
@@ -226,6 +227,14 @@ jobs:
       - run: ci_report.py
 """
 CI = ".github/workflows/ci.yml"
+
+
+def test_the_mutation_jobs_are_the_workflows_jobs_named_mutation():
+    """df-n8ac.50: a mutation job renamed or added in the real ci.yml, and not in MUTATION_JOBS,
+    would make a change to it pick no target."""
+    workflow = Path(__file__).resolve().parent.parent / CI
+    jobs = [m.group(1) for line in workflow.read_text(encoding="utf-8").splitlines() if (m := affected.JOB_KEY.match(line))]
+    assert sorted(job for job in jobs if job.startswith("mutation")) == sorted(affected.MUTATION_JOBS)
 
 
 @pytest.mark.parametrize("head, expected", [
