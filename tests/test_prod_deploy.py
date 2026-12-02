@@ -617,3 +617,50 @@ def test_a_second_deploy_while_one_runs_changes_nothing(prod):
     assert r.returncode == 3
     assert "another deploy is running" in r.stderr
     assert not prod["log"].exists()
+
+
+def _work_folder(prod, sha: str, text: str = "x") -> Path:
+    folder = prod["tmp"] / "ctmp" / f"df-deploy-{sha}"
+    folder.mkdir(parents=True)
+    (folder / "constraints.txt").write_text(text, encoding="utf-8")
+    return folder
+
+
+def _cite(prod, name: str, folder: Path) -> None:
+    """A release record as update-prod writes it: JSON with the Windows path of its constraints."""
+    releases = prod["home"] / ".venv-prod" / "dataforge-releases"
+    releases.mkdir(parents=True, exist_ok=True)
+    win = f"C:\\\\tmp\\\\{folder.name}\\\\constraints.txt"
+    (releases / name).write_text(f'{{"id": "x", "constraints": "{win}"}}', encoding="utf-8")
+
+
+def test_a_deploy_that_went_through_keeps_only_the_work_folders_still_cited(prod):
+    """Its own folder and those current.json and previous.json name stay; the rest go (df-o8hd)."""
+    in_use = _work_folder(prod, "1" * 12)
+    before = _work_folder(prod, "2" * 12)
+    old = [_work_folder(prod, c * 12) for c in "3a"]
+    _cite(prod, "current.json", in_use)
+    _cite(prod, "previous.json", before)
+    other = prod["tmp"] / "ctmp" / "df-deploy.keep-me"   # not a work folder: no -<sha> name
+    other.write_text("k", encoding="utf-8")
+    assert _deploy(prod["repo"], prod["env"]).returncode == 0
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    left = sorted(p.name for p in (prod["tmp"] / "ctmp").glob("df-deploy-*"))
+    assert left == sorted([in_use.name, before.name, f"df-deploy-{sha[:12]}"])
+    assert not any(folder.exists() for folder in old)
+    assert other.read_text(encoding="utf-8") == "k"
+    assert (in_use / "constraints.txt").read_text(encoding="utf-8") == "x"
+
+
+def test_without_release_records_only_this_deploys_folder_stays(prod):
+    old = _work_folder(prod, "4" * 12)
+    assert _deploy(prod["repo"], prod["env"]).returncode == 0
+    assert not old.exists()
+
+
+@pytest.mark.parametrize("rcs", [{"check": "5"}, {"install": "3"}, {"install": "1"}, {"smoke": "1"}])
+def test_a_deploy_that_did_not_go_through_removes_no_work_folder(prod, rcs):
+    """A rollback reads previous.json's folder, and a refusal changes nothing."""
+    old = _work_folder(prod, "5" * 12)
+    assert _deploy(prod["repo"], _with(prod, **rcs)).returncode != 0
+    assert old.is_dir()
