@@ -4113,7 +4113,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje: Abre a janela admin e a janela do app",
+      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje: Abre a janela admin",
       "kind": null,
       "links": [],
       "metadata": {
@@ -4123,7 +4123,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.guiHoje",
       "technology": null,
-      "title": "Abre a janela admin e a janela do app"
+      "title": "Abre a janela admin"
     },
     {
       "description": null,

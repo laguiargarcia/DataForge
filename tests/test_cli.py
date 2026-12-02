@@ -407,3 +407,32 @@ def test_serve_reload_nao_registra_handler(fake_server, monkeypatch):
     assert calls == [(("dataforge.api:app",), {"host": "127.0.0.1", "port": 18998, "reload": True})]
     assert not hasattr(fake_server, "last")  # no uvicorn.Server was built
     assert instance.request_shutdown() is False
+
+
+def test_serve_warns_when_no_workspace_is_found(tmp_path, monkeypatch):
+    # df-pr6: with DATAFORGE_HOME on the wrong folder, serve must say where it looked.
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    monkeypatch.setattr("uvicorn.Server.run", lambda self: None)
+    out = CliRunner().invoke(app, ["serve"]).output
+    assert "nenhum workspace encontrado" in out
+    assert str(tmp_path / "workspaces") in out.replace("\n", "")
+
+
+def test_serve_binds_dataforge_port_when_no_port_is_given(tmp_path, monkeypatch):
+    # df-oift: serve, the GUI daemon and every client must agree on one port.
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    monkeypatch.setenv("DATAFORGE_PORT", "8123")
+    seen = {}
+    monkeypatch.setattr("uvicorn.Server.run", lambda self: seen.update(port=self.config.port))
+    CliRunner().invoke(app, ["serve"])
+    assert seen["port"] == 8123
+
+
+def test_serve_explains_an_invalid_dataforge_port(tmp_path, monkeypatch):
+    # df-yvgx: a clear message and exit 1, not a traceback.
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    monkeypatch.setenv("DATAFORGE_PORT", "abc")
+    monkeypatch.setattr("uvicorn.Server.run", lambda self: None)
+    result = CliRunner().invoke(app, ["serve"])
+    assert result.exit_code == 1
+    assert "DATAFORGE_PORT must be a port number" in result.output

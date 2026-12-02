@@ -84,6 +84,12 @@ def test_rota_presence_invalida_422(test_client, body):
     assert test_client.post("/api/instance/presence", json=body).status_code == 422
 
 
+def test_rota_presence_aceita_chaves_a_mais(test_client):
+    """A window of the release before still sends kind, workspace and app during a deploy."""
+    body = {"client_id": "x", "kind": "admin", "workspace": None, "app": None}
+    assert test_client.post("/api/instance/presence", json=body).status_code == 204
+
+
 def test_rota_delete_presence_e_idempotente(test_client):
     test_client.post("/api/instance/presence", json={"client_id": "x"})
     assert test_client.delete("/api/instance/presence/x").status_code == 204

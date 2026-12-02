@@ -249,7 +249,7 @@ model {
       codigo ['dataforge/cli.py']
     }
   }
-  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje 'Abre a janela admin e a janela do app' {
+  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.guiHoje 'Abre a janela admin' {
     metadata {
       codigo ['dataforge/cli.py']
     }

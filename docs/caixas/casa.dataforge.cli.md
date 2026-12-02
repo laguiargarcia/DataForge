@@ -78,8 +78,7 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | agendador → CLI: `scheduled-run`; CLI → agendador: register-triggers | none in `docs/architecture-v2/` |
 | CLI → API: `serve`; `stop` and the scheduled-run notice over HTTP | [api](../subsystems/api.md) |
 | CLI → motor, definição, histórico, banco | [engine](../subsystems/engine.md), [db](../subsystems/db.md) |
-| CLI → GUI, segundo plano, apps, instância, compat | none; Python import |
+| CLI → GUI, segundo plano, instância, compat | none; Python import |
 | motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
 
-Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia),
-the commands that serve an app leave (df-8x0m.23.62).
+Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia).

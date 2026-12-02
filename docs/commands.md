@@ -315,9 +315,8 @@ runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pendi
 (no `--force`: it answers `há job rodando` and stops nothing while a job runs); (3) an admin
 window still open (`dataforge gui`)
 is closed with `Stop-Process -Id <pid>`; (4) the listing below shows nothing, and
-`scripts/prod/deploy.sh` runs again. Outside a deploy a session does not stop it. A `-m uvicorn backend.main:app` with a dead parent
-comes only from a release before df-xy7c, whose server crashed (df-5lk8): those can be stopped by hand
-(`Stop-Process -Id <pid>`), nothing else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
+`scripts/prod/deploy.sh` runs again. Outside a deploy a session does not stop it.
+**The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
 (`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses (it
 reads the state of the task `\ninho\servidor`: the task's processes run in another Windows session,
 and a non-elevated process sees them without path or command line and cannot stop them; who listens

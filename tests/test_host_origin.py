@@ -139,3 +139,9 @@ def test_serve_without_previous_value_sets_only_the_host(monkeypatch):
     monkeypatch.setattr("uvicorn.Server.run", lambda self: None)
     CliRunner().invoke(cli_app, ["serve", "--host", "minha-maquina.lan"])
     assert os.environ["DATAFORGE_ALLOWED_HOSTS"] == "minha-maquina.lan"
+
+
+def test_cors_no_longer_allows_other_origins(test_client):
+    r = test_client.get("/health", headers={"Origin": "http://evil.example"})
+    assert r.status_code == 200
+    assert "access-control-allow-origin" not in r.headers
