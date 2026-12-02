@@ -532,7 +532,8 @@ python -m ninho pessoas criar <nome> --modulos financas,lista   # asks the passw
 python -m ninho pessoas senha <nome>                             # asks the new password twice; the old one stops working and every session of the person ends
 python -m ninho pessoas sair <nome>                              # ends every session of the person, on every device (a lost phone); the password stays
 python -m ninho pessoas modulos <nome> lista                     # replaces the modules; 'nenhum' leaves none; unknown module: error
-python -m ninho pessoas listar                                   # name, modules, created at (UTC); never the hash
+python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
+python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;

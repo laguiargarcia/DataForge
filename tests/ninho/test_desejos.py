@@ -299,7 +299,7 @@ def test_pessoas_sem_login_e_401(servidor, auth):
 
 
 def test_eu_diz_o_id(servidor, ids):
-    assert servidor.get("/api/eu", auth=BETO).json() == {"id": ids["beto"], "nome": "beto", "modulos": ["lista", "desejos"]}
+    assert servidor.get("/api/eu", auth=BETO).json() == {"id": ids["beto"], "nome": "beto", "modulos": ["lista", "desejos"], "admin": False}
 
 
 FAMILIA = "família \U0001F468‍\U0001F469‍\U0001F467 e hífen­mole"   # ZWJ emoji and a soft hyphen

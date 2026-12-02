@@ -130,7 +130,7 @@ in this file's history). Not built yet: the implementation is the children of df
 ### Where the people and the edits live
 
 - People: the table `pessoas` of `NINHO_BANCO` (`ninho/servidor/pessoas.py::_TABELA`), id, name,
-  modules. The pipeline does not read this file.
+  modules, the admin mark. The pipeline does not read this file.
 - Edits: `data/edicao.db` of the workspace, written by the server (`ninho/banco.py::aberto`,
   `ninho/financas/edicoes.py`), read read-only by the pipeline (`report/edicao.py::abrir_leitura`).
   Tables `categorias` (key `subcategoria`), `mapeamento` (key `padrao`), `correcoes` (key

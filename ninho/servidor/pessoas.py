@@ -39,8 +39,12 @@ CREATE TABLE IF NOT EXISTS pessoas (
     nome TEXT NOT NULL UNIQUE COLLATE NOCASE,
     senha_hash TEXT NOT NULL,
     modulos TEXT NOT NULL DEFAULT '',
-    criada_em TEXT NOT NULL
+    criada_em TEXT NOT NULL,
+    admin INTEGER NOT NULL DEFAULT 0
 )"""
+# The person with the admin mark sees everyone's finances and says which account is whose
+# (people-and-visibility.md, "Finances per person"). A database from before the mark gains the column.
+_COLUNA_ADMIN = "ALTER TABLE pessoas ADD COLUMN admin INTEGER NOT NULL DEFAULT 0"
 
 
 class Invalido(ValueError):
@@ -57,6 +61,8 @@ class Ausente(LookupError):
 
 def _tabela(conn: sqlite3.Connection) -> None:
     conn.execute(_TABELA)
+    if "admin" not in {coluna[1] for coluna in conn.execute("PRAGMA table_info(pessoas)")}:
+        conn.execute(_COLUNA_ADMIN)
 
 
 def _nfc(texto: str) -> str:
@@ -141,15 +147,16 @@ def modulos_validos(modulos: list[str]) -> list[str]:
 
 
 def _pessoa(linha: tuple) -> dict:
-    id_, nome, modulos, criada_em = linha
-    return {"id": id_, "nome": nome, "modulos": modulos.split(",") if modulos else [], "criada_em": criada_em}
+    id_, nome, modulos, criada_em, admin = linha
+    return {"id": id_, "nome": nome, "modulos": modulos.split(",") if modulos else [], "criada_em": criada_em,
+            "admin": bool(admin)}
 
 
 def _achar(conn: sqlite3.Connection, nome: str) -> tuple | None:
-    """The row (id, nome, modulos, criada_em, senha_hash) of <nome>, any case, or None. Compared in
+    """The row (id, nome, modulos, criada_em, admin, senha_hash) of <nome>, any case, or None. Compared in
     Python: SQLite's NOCASE folds only ASCII and knows nothing of NFC."""
     chave = _chave(nome)
-    for linha in conn.execute("SELECT id, nome, modulos, criada_em, senha_hash FROM pessoas"):
+    for linha in conn.execute("SELECT id, nome, modulos, criada_em, admin, senha_hash FROM pessoas"):
         if _chave(linha[1]) == chave:
             return linha
     return None
@@ -182,7 +189,7 @@ def criar(conn: sqlite3.Connection, nome: str, senha: str, modulos: list[str]) -
                          (uuid.uuid4().hex, nome, senha_hash, lista, datetime.now(UTC).isoformat()))
     except sqlite3.IntegrityError as erro:
         raise Repetido(f"já existe alguém com o nome {nome}") from erro
-    return _pessoa(_existente(conn, nome)[:4])
+    return _pessoa(_existente(conn, nome)[:5])
 
 
 def trocar_senha(conn: sqlite3.Connection, nome: str, senha: str) -> None:
@@ -227,7 +234,16 @@ def definir_modulos(conn: sqlite3.Connection, nome: str, modulos: list[str]) -> 
         _tabela(conn)
         id_ = _existente(conn, nome)[0]
         conn.execute("UPDATE pessoas SET modulos = ? WHERE id = ?", (lista, id_))
-    return _pessoa(_existente(conn, nome)[:4])
+    return _pessoa(_existente(conn, nome)[:5])
+
+
+def definir_admin(conn: sqlite3.Connection, nome: str, admin: bool) -> dict:
+    """Give <nome> the admin mark, or take it away."""
+    with conn:
+        _tabela(conn)
+        id_ = _existente(conn, nome)[0]
+        conn.execute("UPDATE pessoas SET admin = ? WHERE id = ?", (int(admin), id_))
+    return _pessoa(_existente(conn, nome)[:5])
 
 
 def conferir(conn: sqlite3.Connection, nome: str, senha: str) -> dict | None:
@@ -236,9 +252,9 @@ def conferir(conn: sqlite3.Connection, nome: str, senha: str) -> dict | None:
     carries ``precisa_refazer``: True when the stored hash is not at today's cost."""
     _tabela(conn)
     linha = _achar(conn, nome)
-    if not confere(senha, linha[4] if linha else None):
+    if not confere(senha, linha[5] if linha else None):
         return None
-    return _pessoa(linha[:4]) | {"precisa_refazer": precisa_refazer(linha[4])}
+    return _pessoa(linha[:5]) | {"precisa_refazer": precisa_refazer(linha[5])}
 
 
 def confere(senha: str, guardado: str | None) -> bool:
@@ -265,13 +281,13 @@ def achar(conn: sqlite3.Connection, nome: str) -> tuple[dict, str] | None:
     has that name."""
     _tabela(conn)
     linha = _achar(conn, nome)
-    return (_pessoa(linha[:4]), linha[4]) if linha else None
+    return (_pessoa(linha[:5]), linha[5]) if linha else None
 
 
 def por_id(conn: sqlite3.Connection, id_: str) -> dict | None:
     """The person of a session, as stored now; None when there is no such person any more."""
     _tabela(conn)
-    linha = conn.execute("SELECT id, nome, modulos, criada_em FROM pessoas WHERE id = ?", (id_,)).fetchone()
+    linha = conn.execute("SELECT id, nome, modulos, criada_em, admin FROM pessoas WHERE id = ?", (id_,)).fetchone()
     return _pessoa(linha) if linha else None
 
 
@@ -279,4 +295,4 @@ def listar(conn: sqlite3.Connection) -> list[dict]:
     """Everyone, in the order they were created, without the hash."""
     _tabela(conn)
     return [_pessoa(linha) for linha in
-            conn.execute("SELECT id, nome, modulos, criada_em FROM pessoas ORDER BY criada_em, rowid")]
+            conn.execute("SELECT id, nome, modulos, criada_em, admin FROM pessoas ORDER BY criada_em, rowid")]
