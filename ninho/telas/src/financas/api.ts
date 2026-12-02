@@ -20,13 +20,19 @@ export type Transacao = {
 }
 export type Categoria = { subcategoria: string; categoria: string; tipo: string }
 export type Correcao = { transacao_id: string; subcategoria: string }
+export type Regra = { padrao: string; subcategoria: string }
 export type Edicoes = {
   versao: number
   versao_aplicada: number | null
   pendente: boolean
   correcoes: Correcao[]
   categorias: Categoria[]
+  regras: Regra[]
+  tipos: string[]
 }
+/** O que uma regra recém-salva faz nas transações publicadas: quantas casam, em quantas ela é a mais
+ * longa (`vence`) e quantas dessas o portão de direção barra (`barradas`). */
+export type Efeito = { casa: number; vence: number; barradas: number }
 /** O estado de uma execução, como o motor responde (`dataforge run-state`). */
 export type Execucao = {
   run_id: string
@@ -74,3 +80,11 @@ export type Resumo = {
   categorias: CategoriaDoResumo[]
 }
 export const lerResumo = (mes: string) => pedir<Resumo>('GET', `resumo?mes=${mes}`)
+
+export const salvarCategoria = (antiga: string | null, c: Categoria) =>
+  antiga === null ? pedir<Categoria>('POST', 'categorias', c) : pedir<Categoria>('PUT', `categorias/${segmento(antiga)}`, c)
+export const apagarCategoria = (subcategoria: string) => pedir<void>('DELETE', `categorias/${segmento(subcategoria)}`)
+/** A regra salva e o efeito dela (null enquanto não há tabela publicada). */
+export const salvarRegra = (antigo: string | null, r: Regra) =>
+  pedir<{ regra: Regra; efeito: Efeito | null }>(antigo === null ? 'POST' : 'PUT', antigo === null ? 'regras' : `regras/${segmento(antigo)}`, r)
+export const apagarRegra = (padrao: string) => pedir<void>('DELETE', `regras/${segmento(padrao)}`)

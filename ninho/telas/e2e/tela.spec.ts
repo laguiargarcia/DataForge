@@ -775,6 +775,91 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
   await expect(pendencia(page)).toHaveCount(0)
 })
 
+test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendência aparece sem recarregar', async ({ page }) => {
+  await page.goto('?parte=categorias')
+  await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
+  const regras = page.getByRole('region', { name: 'Regras', exact: true })
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await expect(dicionario.getByRole('button', { name: 'Adicionar categoria' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await expect(pendencia(page)).toHaveCount(0)
+
+  // Categoria: criar. A faixa de pendência aparece sem recarregar a página.
+  await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
+  await dicionario.getByLabel('Subcategoria').fill('Subcat e2e')
+  await dicionario.getByLabel('Categoria', { exact: true }).fill('Grupo e2e')
+  const tipo = dicionario.getByLabel('Tipo')
+  await tipo.selectOption({ index: 1 })
+  const tipoEscolhido = await tipo.inputValue()
+  await dicionario.getByRole('button', { name: 'Salvar' }).click()
+  const categoria = (nome: string) => dicionario.getByRole('button', { name: new RegExp(`^${nome}`) })
+  await expect(categoria('Subcat e2e')).toContainText(`Grupo e2e · ${tipoEscolhido}`)
+  await expect(pendencia(page)).toBeVisible()
+
+  // Categoria: mudar o nome e o grupo.
+  await categoria('Subcat e2e').click()
+  await dicionario.getByLabel('Subcategoria').fill('Subcat e2e 2')
+  await dicionario.getByLabel('Categoria', { exact: true }).fill('Grupo e2e 2')
+  await dicionario.getByRole('button', { name: 'Salvar' }).click()
+  await expect(categoria('Subcat e2e 2')).toContainText('Grupo e2e 2')
+  await expect(categoria('Subcat e2e$')).toHaveCount(0)
+
+  // Regra: criar (a resposta traz o efeito), mudar o padrão.
+  await regras.getByRole('button', { name: 'Adicionar regra' }).click()
+  await regras.getByLabel('Padrão na descrição').fill('padraoe2eqq')
+  await regras.getByLabel('Subcategoria').selectOption('Subcat e2e 2')
+  await regras.getByRole('button', { name: 'Salvar' }).click()
+  await expect(regras.getByRole('status')).toContainText('Nenhuma transação tem esse padrão por enquanto.')
+  const regra = (padrao: string) => regras.getByRole('button', { name: new RegExp(`^${padrao}`) })
+  await expect(regra('padraoe2eqq')).toContainText('Subcat e2e 2')
+  await regra('padraoe2eqq').click()
+  await regras.getByLabel('Padrão na descrição').fill('padraoe2eqq2')
+  await regras.getByRole('button', { name: 'Salvar' }).click()
+  await expect(regra('padraoe2eqq2')).toBeVisible()
+
+  // Recarregar traz o que ficou gravado.
+  await page.reload()
+  await expect(regra('padraoe2eqq2')).toBeVisible()
+  await expect(categoria('Subcat e2e 2')).toBeVisible()
+
+  // Apagar pede confirmação: "Voltar" mantém, "Confirmar apagar" apaga.
+  await regra('padraoe2eqq2').click()
+  await regras.getByRole('button', { name: 'Apagar' }).click()
+  await expect(regras.getByText('Apagar esta regra?')).toBeVisible()
+  await regras.getByRole('button', { name: 'Voltar' }).click()
+  await expect(regra('padraoe2eqq2')).toBeVisible()
+  await regras.getByRole('button', { name: 'Apagar' }).click()
+  await regras.getByRole('button', { name: 'Confirmar apagar' }).click()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
+
+  await categoria('Subcat e2e 2').click()
+  await dicionario.getByRole('button', { name: 'Apagar' }).click()
+  await expect(dicionario.getByText('Apagar esta categoria?')).toBeVisible()
+  await dicionario.getByRole('button', { name: 'Confirmar apagar' }).click()
+  await expect(categoria('Subcat e2e 2')).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia diz que não há nada', async ({ page }) => {
+  await page.route('**/api/financas/edicoes', r => r.fulfill({
+    json: { versao: 0, versao_aplicada: null, pendente: false, correcoes: [], categorias: [], regras: [], tipos: ['Fixo'] },
+  }))
+  await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
+  await page.goto('?parte=categorias')
+  await expect(page.getByText('Nenhuma categoria ainda.')).toBeVisible()
+  await expect(page.getByText('Nenhuma regra ainda.')).toBeVisible()
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
+  await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await dicionario.getByLabel('Subcategoria').fill('A')
+  await dicionario.getByLabel('Categoria', { exact: true }).fill('B')
+  await dicionario.getByLabel('Tipo').selectOption('Fixo')
+  await dicionario.getByRole('button', { name: 'Salvar' }).click()
+  await expect(dicionario.getByRole('alert')).toHaveText('já existe')
+  await expect(dicionario.getByLabel('Subcategoria')).toHaveValue('A')
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 409'))
+})
+
 test('a página servida mostra o logo do ninho e tem os ícones da identidade', async ({ page, request }) => {
   await page.goto(`?mes=${MES}`)
   const logo = page.getByRole('img', { name: 'ninho' }).first()

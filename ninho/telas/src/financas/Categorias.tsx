@@ -1,0 +1,205 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type Edicoes, type Regra } from './api'
+import { mensagem } from './aplicar'
+import { textoEfeito } from './efeito'
+
+// A parte Categorias do módulo finanças (df-8x0m.23.19.5), com o desenho do app do PC: as regras
+// (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
+// para criar, mudar e apagar (apagar pede confirmação). Cada gravação vale na hora no servidor; os
+// números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
+// aparece por `aoGravar`. Lista vazia é o estado normal da pessoa nova.
+
+type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: Edicoes }
+type Campo<T> = { campo: keyof T & string; rotulo: string; opcoes?: string[] }
+type Aviso = { resumo: string; aviso: string | null }
+
+const NOVO = '\0novo'
+const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40'
+const botaoLeve = 'h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40'
+
+type SecaoProps<T extends Record<string, string>> = Readonly<{
+  titulo: string
+  adicionar: string
+  vazio: string
+  itens: T[]
+  chave: (item: T) => string
+  campos: Campo<T>[]
+  novo: T
+  /** O texto da linha: o primeiro é o destaque, o segundo a linha de baixo. */
+  linha: (item: T) => [string, string]
+  salvar: (antiga: string | null, item: T) => Promise<Aviso | null>
+  apagar: (chave: string) => Promise<void>
+  avisoDeApagar: string
+}>
+
+function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
+  const [aberta, setAberta] = useState<string | null>(null)   // a chave da linha aberta, ou NOVO
+  const [rascunho, setRascunho] = useState<T>(p.novo)
+  const [gravando, setGravando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [confirmando, setConfirmando] = useState(false)
+  const [aviso, setAviso] = useState<Aviso | null>(null)
+
+  const abrir = (chave: string, item: T) => {
+    setAberta(aberta === chave ? null : chave)
+    setRascunho(item)
+    setErro(null)
+    setConfirmando(false)
+    setAviso(null)
+  }
+  const executar = (pedido: Promise<Aviso | null | void>) => {
+    setGravando(true)
+    setErro(null)
+    pedido.then(
+      resultado => { setGravando(false); setAberta(null); setConfirmando(false); setAviso(resultado ?? null) },
+      e => { setGravando(false); setErro(mensagem(e)) },
+    )
+  }
+  const completo = p.campos.every(c => rascunho[c.campo].trim() !== '')
+
+  const formulario = (antiga: string | null) => (
+    <form className="px-4 pb-4 flex flex-col gap-3"
+      onSubmit={e => { e.preventDefault(); if (completo && !gravando) executar(p.salvar(antiga, rascunho)) }}>
+      {p.campos.map(c => (
+        <label key={c.campo} className="flex flex-col gap-1 text-[14px] text-secundario">
+          <span>{c.rotulo}</span>
+          {c.opcoes ? (
+            <select value={rascunho[c.campo]} disabled={gravando} onChange={e => setRascunho({ ...rascunho, [c.campo]: e.target.value })}
+              className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto">
+              {!c.opcoes.includes(rascunho[c.campo]) && <option value={rascunho[c.campo]} disabled>Escolha</option>}
+              {c.opcoes.map(o => <option key={o} value={o}>{o}</option>)}
+            </select>
+          ) : (
+            <input value={rascunho[c.campo]} disabled={gravando} onChange={e => setRascunho({ ...rascunho, [c.campo]: e.target.value })}
+              className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto" />
+          )}
+        </label>
+      ))}
+      {erro && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{erro}</p>}
+      {confirmando ? (
+        <div className="flex flex-col gap-2">
+          <p className="m-0">{p.avisoDeApagar}</p>
+          <div className="flex gap-3">
+            <button type="button" disabled={gravando} onClick={() => executar(p.apagar(antiga!).then(() => null))}
+              className="h-11 px-5 rounded-[999px] bg-alerta text-fundo font-semibold disabled:opacity-40">Confirmar apagar</button>
+            <button type="button" disabled={gravando} onClick={() => setConfirmando(false)} className={botaoLeve}>Voltar</button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex gap-3 flex-wrap">
+          <button type="submit" disabled={gravando || !completo} className={botao}>Salvar</button>
+          <button type="button" disabled={gravando} onClick={() => setAberta(null)} className={botaoLeve}>Cancelar</button>
+          {antiga !== null && (
+            <button type="button" disabled={gravando} onClick={() => setConfirmando(true)} className="h-11 px-4 rounded-[999px] text-alerta font-medium disabled:opacity-40">Apagar</button>
+          )}
+        </div>
+      )}
+    </form>
+  )
+
+  return (
+    <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label={p.titulo}>
+      <h2 className="m-0 mx-4 mb-2 text-[16px] font-semibold">{p.titulo}</h2>
+      {aviso && (
+        <output className="block mx-4 mb-2 rounded-[16px] bg-ativa px-3 py-2">
+          {aviso.resumo}
+          {aviso.aviso && <span className="block mt-1 text-alerta">{aviso.aviso}</span>}
+        </output>
+      )}
+      {p.itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}</p>}
+      <ul className="m-0 p-0 list-none">
+        {p.itens.map(item => {
+          const chave = p.chave(item)
+          const [destaque, detalhe] = p.linha(item)
+          return (
+            <li key={chave} className="border-t border-linha">
+              <button type="button" aria-expanded={aberta === chave} onClick={() => abrir(chave, item)}
+                className="w-full min-h-14 px-4 py-2.5 flex flex-col justify-center items-start text-left">
+                <span className="font-medium break-words max-w-full">{destaque}</span>
+                <span className="text-[14px] text-secundario break-words max-w-full">{detalhe}</span>
+              </button>
+              {aberta === chave && formulario(chave)}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="px-4 pt-2">
+        <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
+      </div>
+      {aberta === NOVO && <div className="pt-3">{formulario(null)}</div>}
+    </section>
+  )
+}
+
+export function Categorias({ aplicados, aoGravar }: Readonly<{
+  /** Quantos aplicar terminaram: o dicionário publicado pode ter mudado, relê. */
+  aplicados: number
+  /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
+  aoGravar: () => void
+}>) {
+  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
+  // Cada leitura tem o seu número: só a última vale, e sair da tela invalida a que estiver no ar.
+  const leitura = useRef(0)
+  const carregar = useCallback((silencioso: boolean) => {
+    const minha = ++leitura.current
+    if (!silencioso) setCarga({ fase: 'carregando' })
+    return lerEdicoes().then(
+      valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
+      e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
+    )
+  }, [])
+  useEffect(() => {
+    carregar(false)
+    return () => { leitura.current++ }
+  }, [carregar, aplicados])
+
+  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'erro') {
+    return (
+      <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
+        <p className="m-0">Não foi possível carregar as categorias: {carga.mensagem}</p>
+        <button type="button" className={botao} onClick={() => carregar(false)}>Tentar de novo</button>
+      </div>
+    )
+  }
+
+  const { categorias, regras, tipos } = carga.valor
+  // Gravou: a faixa de pendência relê e a lista também, sem voltar ao "Carregando".
+  const gravou = async <R,>(pedido: Promise<R>) => {
+    const resultado = await pedido
+    aoGravar()
+    await carregar(true)
+    return resultado
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="m-0 px-1 text-[14px] text-secundario">Cada gravação vale na hora; os números mudam depois do Aplicar.</p>
+      <Secao<Regra>
+        titulo="Regras" adicionar="Adicionar regra" vazio="Nenhuma regra ainda."
+        itens={regras} chave={r => r.padrao} novo={{ padrao: '', subcategoria: '' }}
+        campos={[
+          { campo: 'padrao', rotulo: 'Padrão na descrição' },
+          { campo: 'subcategoria', rotulo: 'Subcategoria', opcoes: categorias.map(c => c.subcategoria) },
+        ]}
+        linha={r => [r.padrao, r.subcategoria]}
+        salvar={(antigo, r) => gravou(salvarRegra(antigo, r)).then(({ efeito }) => (efeito ? textoEfeito(efeito, r.subcategoria) : null))}
+        apagar={chave => gravou(apagarRegra(chave))}
+        avisoDeApagar="Apagar esta regra?"
+      />
+      <Secao<Categoria>
+        titulo="Dicionário de categorias" adicionar="Adicionar categoria" vazio="Nenhuma categoria ainda."
+        itens={categorias} chave={c => c.subcategoria} novo={{ subcategoria: '', categoria: '', tipo: '' }}
+        campos={[
+          { campo: 'subcategoria', rotulo: 'Subcategoria' },
+          { campo: 'categoria', rotulo: 'Categoria' },
+          { campo: 'tipo', rotulo: 'Tipo', opcoes: tipos },
+        ]}
+        linha={c => [c.subcategoria, `${c.categoria} · ${c.tipo}`]}
+        salvar={(antiga, c) => gravou(salvarCategoria(antiga, c)).then(() => null)}
+        apagar={chave => gravou(apagarCategoria(chave))}
+        avisoDeApagar="Apagar esta categoria?"
+      />
+    </div>
+  )
+}

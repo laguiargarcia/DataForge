@@ -11,7 +11,7 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações and Resumo today; Categorias, Conferência and Extratos enter as one more item)
+  (`::PARTES`: Transações, Resumo and Categorias today; Conferência and Extratos enter as one more item)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -26,6 +26,17 @@ status: pronto
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
   null hides the share; the bar's `largura` (0 to 1, floor 0) gets a minimum visible width of 3 %
   (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail, and so does the end of an apply (`aplicados`). The detail opens scrolled to the top with the focus on "Resumo do mês".
+- Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
+  category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
+  opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
+  `::salvarRegra`, `::apagarRegra`); delete asks "Apagar esta regra?" / "Apagar esta categoria?" with
+  "Confirmar apagar" and "Voltar". A refusal of the server (422, 409, 404) shows in the form with the
+  row kept. Saving a rule shows what it does to the published transactions as the PC app does
+  (`src/financas/efeito.ts::textoEfeito`); null effect (no published table) shows nothing. An empty list
+  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda."). A write
+  changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
+  the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
+  each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
   if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
   `::opcoesDeMes`). Moving to another month clears the search and filters.
