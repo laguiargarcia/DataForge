@@ -159,7 +159,10 @@ dataforge.app_backend_host backend.main:app <port>`) are its children and stop w
 ends (df-xy7c). A `-m uvicorn backend.main:app` with a dead parent comes only from a release before
 df-xy7c, whose server crashed (df-5lk8): those can be stopped by hand (`Stop-Process -Id <pid>`), nothing
 else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
-(`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses, and
+(`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses (it
+reads the state of the task `\ninho\servidor`: the task's processes run in another Windows session,
+and a non-elevated process sees them without path or command line and cannot stop them; who listens
+on the port is `(Get-NetTCPConnection -LocalPort 8100 -State Listen).OwningProcess`), and
 `dataforge stop` does not know it. For a deploy Lucas asked for, the session stops it itself (Lucas,
 2026-11-24: permanent; an `autoMode.allow` rule in `.claude/settings.local.json`): no job running,
 `Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` (a `Stop-Process` of the server would
