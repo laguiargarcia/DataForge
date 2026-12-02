@@ -255,8 +255,10 @@ def conferencia(pessoa: Annotated[dict, Depends(exigir("financas"))], financista
 @app.get("/api/financas/avisos", dependencies=_FINANCAS)
 def avisos_do_pipeline(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
     """What the pipeline left pending (a data warning, a failed run), for the top of the finance
-    screens; an empty list after a good run. The server only reads: the pipeline clears it."""
-    return {"avisos": avisos.pendentes(workspace)}
+    screens; an empty list after a good run. The server only reads: the pipeline clears it.
+    ``ultima_rodada_boa`` is when the last good run ended (null when none is recorded): a run that
+    never starts leaves no notice, and the screen says how old the data is."""
+    return {"avisos": avisos.pendentes(workspace), "ultima_rodada_boa": avisos.ultima_rodada_boa(workspace)}
 
 
 @app.put("/api/financas/explicacoes/{conta}/{ate:path}")

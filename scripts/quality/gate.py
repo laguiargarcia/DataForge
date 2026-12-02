@@ -5,7 +5,7 @@ above the baseline. When a count falls, `check` lowers the baseline itself, so i
 down without anyone remembering to do it; a new file starts at zero. Raising it takes
 `update --allow-increase`, and CI fails any raise against the base branch (`check --base-ref`).
 A legitimate exception is a suppression comment with a reason, on the line itself:
-`# noqa: PLC0415 -- lazy, keeps CLI startup fast`.
+`# noqa: PLC0415 -- lazy import keeps CLI startup fast`.
 
 Usage:
   gate.py check                  full gate: ruff, vulture, import contracts, deptry, project rules
@@ -77,6 +77,7 @@ PACKAGE = "dataforge/"
 
 SUPPRESSION = re.compile(r"#\s*(?:noqa\b|ruff:\s*ignore\b|type:\s*ignore\b|pragma:\s*no\s*cover\b)(?P<rest>.*)", re.IGNORECASE)
 REASON = re.compile(r"\s--\s*\S")
+NOQA = re.compile(r"#\s*noqa\b", re.IGNORECASE)
 VULTURE_LINE = re.compile(r"^(?P<file>.+?):(?P<line>\d+): (?P<msg>.+)$")
 # A git ref name, never an option: a leading "-" would make git read it as a flag (as in affected.py).
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
@@ -255,7 +256,7 @@ def _tokens(rel: str) -> list[tokenize.TokenInfo]:
 
 
 def project_rules(files: list[str]) -> list[Finding]:
-    """DF001 suppression without a reason; DF002 SQLite URL spelled outside dataforge.compat;
+    """DF001 suppression without a reason; DF005 a noqa whose reason has a comma; DF002 SQLite URL spelled outside dataforge.compat;
     DF003 an app backend reading Delta without dataforge.delta_pool. (DF004 needs the whole workspace:
     orphan_scripts, in the full gate.)"""
     found = []
@@ -267,12 +268,24 @@ def project_rules(files: list[str]) -> list[Finding]:
     return found
 
 
+def _noqa_reason_has_comma(comment: str) -> bool:
+    """A noqa whose reason, the text after ' -- ' up to the next '#', has a comma: SonarQube reads
+    the comma as a list of codes (S7632, df-n8ac.71)."""
+    m = NOQA.search(comment)
+    if not m:
+        return False
+    _, dashes, reason = comment[m.end():].split("#")[0].partition(" -- ")
+    return bool(dashes) and "," in reason
+
+
 def _token_rule(rel: str, tok: tokenize.TokenInfo, sqlite_allowed: bool, backend: bool) -> Finding | None:
     """The project-rule finding one token breaks, if any."""
     if tok.type == tokenize.COMMENT:
         m = SUPPRESSION.search(tok.string)
         if m and not REASON.search(m["rest"]):
             return Finding(rel, "DF001", tok.start[0], "suppression without a reason: end it with ' -- why'")
+        if _noqa_reason_has_comma(tok.string):
+            return Finding(rel, "DF005", tok.start[0], "comma in the reason of a noqa: SonarQube reads it as a list of codes (S7632); reword it")
     elif tok.type in STRING_TOKENS and not sqlite_allowed and "sqlite:///" in tok.string:
         return Finding(rel, "DF002", tok.start[0], "SQLite URL spelled inline: use dataforge.compat.db_url()")
     elif tok.type == tokenize.NAME and backend and tok.string in DIRECT_DELTA_READS:

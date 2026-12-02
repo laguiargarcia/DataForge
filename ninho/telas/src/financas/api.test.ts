@@ -21,8 +21,9 @@ describe('api', () => {
   })
 
   it('pede os avisos pendentes do pipeline', async () => {
-    const f = falso(resposta(200, { avisos: [{ kind: 'data', key: 'raw.x: regra falsa' }] }))
-    expect(await lerAvisos()).toEqual([{ kind: 'data', key: 'raw.x: regra falsa' }])
+    const corpo = { avisos: [{ kind: 'data', key: 'raw.x: regra falsa' }], ultima_rodada_boa: '2026-01-15T09:03:11+00:00' }
+    const f = falso(resposta(200, corpo))
+    expect(await lerAvisos()).toEqual(corpo)
     expect(f.mock.calls[0][0]).toBe('api/financas/avisos')
   })
 

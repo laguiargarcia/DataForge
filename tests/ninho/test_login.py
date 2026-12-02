@@ -87,6 +87,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "explicar", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_explicacao", lambda *_: None)
     monkeypatch.setattr(avisos, "pendentes", lambda *_: [])
+    monkeypatch.setattr(avisos, "ultima_rodada_boa", lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})
     monkeypatch.setattr(extratos, "pedir", lambda *_: {"run_id": RUN})
     monkeypatch.setattr(extratos, "guardar", lambda *_: {"arquivo": "a.pdf"})

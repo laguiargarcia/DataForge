@@ -6,6 +6,7 @@ orders and windows-smoke failed unnoticed. A required job that runs `if: always(
 a job it needs failed, unless its steps read that need's result.
 """
 import json
+import os
 import re
 import shutil
 import stat
@@ -27,6 +28,8 @@ REQUIRED = {"leak-scan", "quality", "tests", "tests-windows", "testloop-tools", 
 # that needs one is skipped with it.
 NOT_GATING = {
     "report": "comments on the PR; it reports the other jobs and gates nothing",
+    "durations": "merges the shards' durations into the caches the next run splits by (df-n8ac.73); a slow "
+                 "download once held the last required check, so none waits for it",
     "tested-head-tree": "the PR run's word that it tested its head's tree, read only by a later push to "
                         "main (scripts/ci_tested_tree.py, df-n8ac.65): skipped is its answer, not a failure",
 }
@@ -225,23 +228,41 @@ def test_sonar_merges_the_coverage_itself_and_runs_after_the_test_jobs_whatever_
     assert 'else\n  echo "no coverage data"' in combine["run"]
 
 
-def test_the_linux_durations_are_saved_by_tests_and_restored_by_the_shards_under_one_key_prefix():
-    """df-n8ac.52.4: the job `tests` merges durations-linux-* (as tests-windows does for Windows) and
-    saves the cache when the merge succeeded; the shards restore the same prefix."""
+def test_the_durations_are_merged_and_saved_by_a_job_no_required_check_waits_for():
+    """df-n8ac.73: the download of the shards' durations once took 181 s inside `tests-windows` and held
+    the last required check. The job `durations` does it, in no job's needs; the gates are their gate
+    step alone, and the caches are saved under the prefixes the shards restore."""
     jobs = _jobs()
-    tests = jobs["tests"]["steps"]
-    download = next(s for s in _uses(tests, "actions/download-artifact"))
-    merge = next(s for s in tests if s.get("id") == "durations")
-    save, = _uses(tests, "actions/cache/save")
-    assert download["with"] == {"pattern": "durations-linux-*", "path": "durations"}
-    assert "scripts/ci_durations.py" in merge["run"]
-    assert save["if"] == "steps.durations.outputs.merged == 'true'"
-    assert save["with"] == {"path": ".test_durations", "key": "test-durations-linux-${{ github.run_id }}"}
-    restore, = _uses(jobs["tests-shard"]["steps"], "actions/cache/restore")
-    assert restore["with"]["path"] == ".test_durations"
-    assert restore["with"]["restore-keys"] == "test-durations-linux-"
-    assert restore["with"]["key"] == save["with"]["key"]
-    assert [i for i, s in enumerate(tests) if s is save] < [i for i, s in enumerate(tests) if s.get("name") == GATE_STEP]
+    for gate in GATES:
+        assert [s.get("name") for s in jobs[gate]["steps"]] == [GATE_STEP], gate
+    job = jobs["durations"]
+    assert "durations" not in {n for j in jobs.values() for n in _needs(j)}
+    assert "durations" not in _gating_jobs(jobs)
+    assert sorted(_needs(job)) == ["classify", "tests-shard", "tests-windows-shard"]
+    assert isinstance(job["timeout-minutes"], int)
+    assert job["if"] == "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    steps = job["steps"]
+    assert not _uses(steps, "astral-sh/setup-uv")
+    checkout, = _uses(steps, "actions/checkout")
+    assert checkout["with"]["sparse-checkout"] == "scripts/ci_durations.py"
+    downloads = _uses(steps, "actions/download-artifact")
+    assert [d["with"] for d in downloads] == [{"pattern": "durations-linux-*", "path": "durations"},
+                                              {"pattern": "durations-windows-*", "path": "durations"}]
+    assert all(d["continue-on-error"] is True for d in downloads)
+    saves = _uses(steps, "actions/cache/save")
+    assert [s["with"] for s in saves] == [
+        {"path": ".test_durations", "key": "test-durations-linux-${{ github.run_id }}"},
+        {"path": ".test_durations", "key": "test-durations-windows-${{ github.run_id }}", "enableCrossOsArchive": True}]
+    for system, shards, save in (("linux", "tests-shard", saves[0]), ("windows", "tests-windows-shard", saves[1])):
+        merge = next(s for s in steps if s.get("id") == system)
+        assert merge["run"].strip() == (f"if python3 scripts/ci_durations.py 'durations-{system}-*'; "
+                                        'then echo "merged=true" >> "$GITHUB_OUTPUT"; fi')
+        assert save["if"] == f"steps.{system}.outputs.merged == 'true'"
+        assert steps.index(merge) < steps.index(save)
+        restore, = _uses(jobs[shards]["steps"], "actions/cache/restore")
+        assert restore["with"]["path"] == save["with"]["path"]
+        assert restore["with"]["key"] == save["with"]["key"]
+        assert restore["with"]["restore-keys"] == save["with"]["key"].removesuffix("${{ github.run_id }}")
 
 
 def test_a_pr_splits_by_the_costs_that_built_the_cache_it_reuses():
@@ -319,8 +340,6 @@ SKIPPED_OK = {"mutation-ok": {"mutation"}, "tests": {"tests-docs"}, "tests-windo
 # The only continue-on-error a gating job may have, (job, artifact downloaded): why it is safe.
 CONTINUE_OK = {
     ("sonar", "coverage-part-*"): "a part that died early leaves none; its own job fails tests",
-    ("tests", "durations-linux-*"): "durations only order the next split",
-    ("tests-windows", "durations-windows-*"): "durations only order the next split",
     ("mutation-ok", "testloop-results-*"): "the gate exits 2 on a missing shard",
     ("mutation-ok", "mutmut-cache-*"): "only the cache for the next PRs",
 }
@@ -665,7 +684,7 @@ NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "
 DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
-                "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
+                "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations"}
 # classify's whole commands: the event's values come in through env: only, each quoted.
 CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
                 ' --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"')
@@ -1021,6 +1040,46 @@ def test_tests_docs_runs_the_tests_that_read_the_repo():
     assert sorted(CI.parents[2].glob("tests/test_arquitetura_*.py"))
 
 
+# A line of a test that reaches a real doc: a path built from the repo root (one of these names) that
+# names docs/, arquitetura/ (the model's folder, not scripts/arquitetura) or a .md file. A path under
+# tmp_path is a fake, and a line that names a .py file reaches code (scripts/arquitetura/modelo.py
+# through a `scripts` folder name). It cannot see a doc read through a script the test runs.
+REPO_ROOT_NAME = re.compile(r"\b(?:ROOT|REPO_ROOT|parents\[\d\]|parent\.parent)")
+PYTHON_FILE = re.compile(r"""\.py["']""")
+REAL_DOC = re.compile(r"""(?<!"scripts" / )(?<!scripts/)["'](?:docs|arquitetura)(?:/[^"']*)?["']|\.md["']""")
+
+
+def _reads_a_real_doc(line: str) -> bool:
+    return bool(REPO_ROOT_NAME.search(line) and REAL_DOC.search(line)) and "tmp_path" not in line and not PYTHON_FILE.search(line)
+
+
+@pytest.mark.parametrize(("line", "reads"), [
+    ('text = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")', True),
+    ('model = json.loads((SCRIPT.parents[2] / "arquitetura" / "modelo.json").read_text())', True),
+    ('for doc in sorted((ROOT / "docs").rglob("*.md")):', True),
+    ('commands = (Path(__file__).resolve().parent.parent / "docs/commands.md").read_text()', True),
+    ('SCRIPT = ROOT / "scripts" / "arquitetura" / "fluxos.py"', False),
+    ('run([sys.executable, str(ROOT / "scripts/arquitetura/docs.py"), "conferir"])', False),
+    ('env = {"SUMMARY": str(tmp_path / "summary.md"), "ROOT": str(ROOT)}', False),
+    ('_write(repo, {"docs/a.md": "b"})', False),
+    ('MODELO = SCRIPT.parents[1] / "arquitetura" / "modelo.py"', False),
+])
+def test_a_line_reads_a_real_doc_when_it_reaches_docs_from_the_repo_root(line, reads):
+    assert _reads_a_real_doc(line) is reads
+
+
+def test_every_test_that_reads_the_repos_own_docs_runs_in_tests_docs():
+    """df-n8ac.67: on a docs-only PR only DOCS_TEST_FILES run before the merge, so a test that reads a
+    real doc and is not listed would first fail on main. Add it to the tests-docs step and to
+    DOCS_TEST_FILES."""
+    root = CI.parents[2]
+    listed = {path for pattern in DOCS_TEST_FILES for path in root.glob(pattern)}
+    reading = {path for path in root.glob("tests/*.py")
+               if any(_reads_a_real_doc(line) for line in path.read_text(encoding="utf-8").splitlines())}
+    assert sorted(p.name for p in reading - listed) == []
+    assert reading   # the rule still finds the tests it is about
+
+
 def test_the_arquitetura_job_validates_the_c4_folder_and_fails_on_a_warning():
     """`likec4 validate` of a folder with no .c4, or none at all, exits 0 with 'Valid (0 files)'
     (df-il2f); the folder is checked here, since a check in the step would also run on the stubs."""
@@ -1278,6 +1337,29 @@ def test_an_expression_the_test_cannot_evaluate_fails_loudly(expr):
     names = {"github.event_name": "pull_request", "env.GATE": "true"}
     with pytest.raises(ValueError):
         _condition(expr, names, RUNNING)
+
+
+@needs_bash
+@pytest.mark.parametrize("system", ["linux", "windows"])
+def test_a_merge_that_finds_no_durations_does_not_fail_the_job(system, tmp_path):
+    """A docs-only run, a push of a tested tree (no Windows shard) and a run whose shards wrote nothing
+    leave no artifact: the script exits 1 and the step must still pass, with no `merged` output. A plain
+    `run:` of the script would fail the job."""
+    step = next(s for s in _jobs()["durations"]["steps"] if s.get("id") == system)
+    (tmp_path / "scripts").mkdir()
+    shutil.copy(CI.parents[2] / "scripts" / "ci_durations.py", tmp_path / "scripts")
+    out = tmp_path / "output"
+    r = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env={**os.environ, "GITHUB_OUTPUT": str(out)},
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    assert not out.exists() or "merged" not in out.read_text(encoding="utf-8")
+    shard = tmp_path / "durations" / f"durations-{system}-1"
+    shard.mkdir(parents=True)
+    (shard / ".test_durations").write_text('{"tests/t.py::a": 1.0}', encoding="utf-8")
+    r = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env={**os.environ, "GITHUB_OUTPUT": str(out)},
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    assert out.read_text(encoding="utf-8").strip() == "merged=true"
 
 
 @pytest.mark.parametrize(

@@ -56,12 +56,16 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
-- Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...]}`): the lines of
+- Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...], "ultima_rodada_boa": ...}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The
   pending notices file"). Only `kind`, `key`, `check`, `rule`, `tasks`, `date` (text) and `count` (a whole number) leave
   the server; a line without `kind` and `key`, or that is not JSON, is left out (`avisos.py::_aviso`). No file
   yet, or nothing pending, is an empty list. The server never writes or clears the file: the pipeline does.
+  `ultima_rodada_boa` is the instant the pipeline's last good run ended, read from
+  `ultima_rodada_boa.json` beside that file (`avisos.py::ultima_rodada_boa`; df-8x0m.23.69): ISO text with
+  its time zone, or null when there is no file or it does not hold such an instant. The server does not
+  judge the age: the screen does.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
   only (`GET /api/admin/contas`, `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}`, the account in the body so it never reaches the access log;
   `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`). A mark is an edit of the person who
