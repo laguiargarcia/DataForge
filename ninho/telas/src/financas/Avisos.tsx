@@ -4,7 +4,7 @@ import { mensagem } from './aplicar'
 import { textoAviso, tituloAvisos } from './avisos'
 
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
-// dado suspeito, uma rodada que falhou), em qualquer parte. A tela não limpa nada: mostra o que o arquivo
+// dado suspeito, a rodada que falhou e quais tasks), em qualquer parte. A tela não limpa nada: mostra o que o arquivo
 // traz, e o pipeline o limpa na rodada boa seguinte. Relê quando a página volta a ficar visível (o app deixado
 // aberto vê o aviso da rodada da manhã) e quando um aplicar ou um job de extrato termina.
 

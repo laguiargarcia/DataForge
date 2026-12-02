@@ -36,7 +36,7 @@ def test_a_workspace_no_run_wrote_to_has_no_notice(cliente, workspace):
 
 
 def test_a_pending_notice_comes_with_its_check_count_and_date(cliente, workspace):
-    falha = {"kind": "run", "key": "finance_daily", "date": "2026-01-16"}
+    falha = {"kind": "run", "key": "failed", "tasks": "fetch, transform", "date": "2026-01-16"}
     _gravar(workspace, json.dumps(DADO), json.dumps(falha))
     r = cliente.get(ROTA, auth=AUTH)
     assert (r.status_code, r.json()) == (200, {"avisos": [DADO, falha]})

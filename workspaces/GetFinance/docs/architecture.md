@@ -353,14 +353,15 @@ In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is w
 failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`,
 `conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
 `veredito_suspeitos`, `conferencia_fatura`; `jobs/finance_daily/job.yaml:204`, `:225`, `:240`,
-`:265-269`), so without it the run would end `success` (`:313-320`; `jobs/extrato/job.yaml:28-37`). In
+`:265-269`), so without it the run would end `success` (the comment over `job_failed`; `jobs/extrato/job.yaml:28-37`). In
 `reclassificar`, a linear chain, it only says why.
 A suspicious finding does not fail the run: `alert_warnings` takes the failure of `data_warnings`
 over once the notice is written, and fails the run if it cannot write it (DataForge df-vlfl, df-hsey).
 The notices file and each task's retry: [validation](../../../docs/caixas/casa.pipeline.validation.md).
 The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
-a task without its own gets the engine default, 3 attempts 30 s apart. The message task
-`alert_failure` ships inactive until a channel is chosen (DataForge df-ahua.3.2).
+a task without its own gets the engine default, 3 attempts 30 s apart. `alert_failure`, the last
+task, leaves the notice of a failed run in `data/avisos/pendentes.jsonl` (the tasks that failed and the
+run day) and clears it on a run where nothing failed (DataForge df-ahua.3.2).
 
 Data mutation (DataForge df-ahua.4) tests the checks themselves: `tests/data_mutator.py` corrupts a
 small valid dataset per boundary in named ways (null, duplicate key, flipped sign, broken encoding,

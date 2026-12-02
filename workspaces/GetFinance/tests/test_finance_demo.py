@@ -92,11 +92,16 @@ def _runs_only_after_fetch_succeeded(name, tasks):
     return bool(gated) and (all(gated) if task.match == "any" else any(gated))
 
 
+# The one script that runs after a refused fetch: it says the run failed, in the notices file, and
+# touches neither the lake nor the edits (df-ahua.3.2).
+RUNS_ON_A_FAILED_RUN = {"alert_failure"}
+
+
 def test_no_demo_script_runs_before_the_synthetic_fetch_passes():
     tasks = _tasks("finance_demo")
     scripts = [name for name, t in tasks.items() if t.script and name != "fetch"]
     assert scripts
-    assert [n for n in scripts if not _runs_only_after_fetch_succeeded(n, tasks)] == []
+    assert {n for n in scripts if not _runs_only_after_fetch_succeeded(n, tasks)} == RUNS_ON_A_FAILED_RUN
 
 
 def test_the_synthetic_fetch_is_not_retried():

@@ -4,8 +4,9 @@ name: finance_demo
 # Only fetch differs, plus the demo's own seed of the editable tables and its synthetic holdings
 # map; every other task is finance_daily's, and tests/test_finance_demo.py keeps the two equal.
 # Change a task in both files. The synthetic fetch refuses a data/raw/ it did not write, and every
-# task that writes waits for it, so on a checkout with real data this job stops at fetch, writes
-# nothing and ends failed.
+# task that writes data waits for it, so on a checkout with real data this job stops at fetch, writes
+# no data and ends failed; the one script that still runs is alert_failure, which leaves the failed
+# run's notice.
 retry:
   attempts: 2
   delay_seconds: 5
@@ -301,35 +302,9 @@ tasks:
       attempts: 3
       delay_seconds: 10
 
-  # Sends the failure alert. INACTIVE until the owner picks a channel and a recipient (df-ahua.3.2):
-  # set params.channels and params.recipients, put the channel's variables in .env (never here),
-  # then set active: true. Same edges as job_failed:
-  # report did not succeed (something upstream failed and the rest was skipped), conferencia_saldo,
-  # lancamentos_suspeitos, extrato, veredito_suspeitos or conferencia_fatura failed, or calendar failed.
-  - name: alert_failure
-    type: message
-    active: false
-    match: any
-    depends_on:
-      - {task: report, when: [failed, skipped]}
-      - {task: conferencia_saldo, when: failed}
-      - {task: lancamentos_suspeitos, when: failed}
-      - {task: extrato, when: failed}
-      - {task: veredito_suspeitos, when: failed}
-      - {task: conferencia_fatura, when: failed}
-      - {task: calendar, when: failed}
-    params:
-      channels: []
-      recipients: {}
-      subject: "GetFinance {job}: FALHOU ({run_id})"
-      body: |
-        Falharam: {failed_tasks}
-        O curated ficou com os dados da última execução boa.
-        {failed_tasks_summary}
-
-  # Trip-wire: forces the run to `failed` whenever any task failed. Its own edges (not "after
-  # alert_failure"): while alert_failure is inactive the engine drops edges to it, and job_failed
-  # would then run on every run. The data_warnings edge is never the one that fires (data_warnings
+  # Trip-wire: forces the run to `failed` whenever any task failed: report did not succeed
+  # (something upstream failed and the rest was skipped), a check task or calendar failed. The
+  # data_warnings edge is never the one that fires (data_warnings
   # is skipped only when report did not succeed, which its own edge catches). It was added so
   # data_warnings would not be a leaf, which under the old leaf-only rule kept a suspicious finding
   # from failing the run. Since core PR #49 it no longer does that: a `when: skipped` edge does not
@@ -349,3 +324,17 @@ tasks:
       - {task: data_warnings, when: skipped}
     params:
       message: "finance_demo: uma tarefa falhou (ver failed_tasks no histórico)"
+
+  # Leaves the notice of a failed run through the file channel (DataForge df-ahua.3.2): one line in
+  # data/avisos/pendentes.jsonl with the tasks that failed, which the ninho finance screen shows; a
+  # run where nothing failed clears it. It runs at the end of every run: job_failed either ran
+  # (failed) or was skipped. After job_failed and so after alert_warnings, one level before: the
+  # two write the same file and the engine runs a level's tasks at once. Tried again like
+  # alert_warnings, for the same reason.
+  - name: alert_failure
+    script: validation/alert_failure.py
+    depends_on:
+      - {task: job_failed, when: [failed, skipped]}
+    retry:
+      attempts: 3
+      delay_seconds: 10

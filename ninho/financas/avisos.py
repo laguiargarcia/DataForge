@@ -11,8 +11,9 @@ from pathlib import Path
 import yaml
 
 ARQUIVO = "pendentes.jsonl"
-# What a notice is made of: the kind and the stable key always; what a data notice adds is optional.
-TEXTOS = ("kind", "key", "check", "rule", "date")
+# What a notice is made of: the kind and the stable key always; the rest is optional: a data notice
+# adds its check, rule and count, a failed run's adds the tasks that failed.
+TEXTOS = ("kind", "key", "check", "rule", "tasks", "date")
 OBRIGATORIOS = ("kind", "key")
 
 

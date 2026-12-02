@@ -996,3 +996,50 @@ def test_a_broken_line_of_the_notices_file_is_dropped(F, tmp_path, broken):
     assert _run_validation_script(tmp_path, "alert_warnings") == 0
     assert [(n["kind"], n["key"]) for n in _pending(tmp_path)] == [("run", "finance_daily"),
                                                                    ("data", "raw.x: always")]
+
+
+# --- alert_failure: the notice of a failed run (df-ahua.3.2) -------------------------------------
+
+# The engine's list, without the task whose failure is a data warning; nothing when it is unset.
+@pytest.mark.parametrize(("told", "failed"), [
+    ("fetch,transform", ["fetch", "transform"]), ("fetch,data_warnings", ["fetch"]),
+    ("data_warnings", []), ("", []), (None, [])])
+def test_failed_tasks_are_the_ones_the_engine_tells(F, monkeypatch, told, failed):
+    monkeypatch.delenv("DATAFORGE_FAILED_TASKS", raising=False)
+    if told is not None:
+        monkeypatch.setenv("DATAFORGE_FAILED_TASKS", told)
+    assert F["failed_tasks"]() == failed
+
+
+# A failed run leaves one line with the tasks and the run day, beside the data notices.
+def test_alert_failure_writes_the_notice_of_a_failed_run(F, tmp_path, monkeypatch, capsys):
+    F["validate"](_frame(id=["k1"]), "raw.x", [("always", F["SUSPICIOUS"], pl.lit(True))])
+    assert _run_validation_script(tmp_path, "alert_warnings") == 0
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "fetch,conferencia_saldo")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    dado, rodada = _pending(tmp_path)
+    assert dado["kind"] == "data"
+    assert rodada == {"kind": "run", "key": "failed", "tasks": "fetch, conferencia_saldo",
+                      "date": F["run_day"]().isoformat()}
+    assert "1 run notice(s) pending" in capsys.readouterr().out
+
+
+# The next run where nothing failed clears it and keeps the data notices; a second failed run
+# replaces the line instead of adding one.
+def test_alert_failure_clears_the_notice_on_a_run_where_nothing_failed(F, tmp_path, monkeypatch):
+    F["write_pending_notices"]("data", [{"kind": "data", "key": "raw.x: always"}])
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "fetch")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "transform")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    assert [(n["kind"], n.get("tasks")) for n in _pending(tmp_path)] == [("data", None), ("run", "transform")]
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    assert [n["kind"] for n in _pending(tmp_path)] == ["data"]
+
+
+# Only a data warning failed: that is not a failed run.
+def test_alert_failure_leaves_no_notice_for_a_data_warning(F, tmp_path, monkeypatch):
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "data_warnings")
+    assert _run_validation_script(tmp_path, "alert_failure") == 0
+    assert _pending(tmp_path) == []
