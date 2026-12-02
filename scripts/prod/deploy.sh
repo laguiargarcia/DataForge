@@ -35,7 +35,7 @@
 # time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
 # Exit 6 means the smoke test failed and prod went back to the previous release.
 # Exit 7 means the ninho server did not stop in time: nothing was installed and it was started
-# again, but the stop was tried, so this is not a "run it again" refusal (df-8x0m.23.58: the timer
+# again, but the stop was tried, so this is not a "run it again" refusal (df-8x0m.23.58: the retry task
 # would take the server down on every run).
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
 # previous release. A rollback after the mirror went through (a failed smoke test) also puts the
@@ -217,7 +217,7 @@ case $rc in
            exit "$rc"
        fi ;;
     3|5) ;;   # refused before anything was stopped: said below
-    *) # The check itself broke (a PowerShell or interop hiccup): it changes nothing, so the timer
+    *) # The check itself broke (a PowerShell or interop hiccup): it changes nothing, so the retry task
        # tries again, under a code of its own: nobody has to close anything (df-yxaly).
        echo "deploy: update-prod -Check failed (exit $rc); nothing changed, run scripts/prod/deploy.sh again later" >&2
        finished 8

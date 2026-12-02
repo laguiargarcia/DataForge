@@ -2,14 +2,15 @@
 # Deploy main to prod when a commit of origin/main has a green CI, with nobody running `git pull`
 # (df-8x0m.23.58, df-8glmv).
 #
-#   scripts/prod/auto-deploy.sh            the timer: asks GitHub which commit is green
+#   scripts/prod/auto-deploy.sh            the retry task: asks GitHub which commit is green
 #   scripts/prod/auto-deploy.sh <commit>   the deploy workflow: this commit's CI just passed
 #
-# Two things run it in the main checkout (docs/commands.md, "The automatic deploy"): the workflow
+# Two things run it in the main checkout, both from Windows through wsl.exe, which turns WSL on
+# when it is off (docs/commands.md, "The automatic deploy"): the workflow
 # .github/workflows/deploy.yml, on the self-hosted runner of this machine, as soon as the `ci` run
-# of a push to main ends green; and the systemd user timer dataforge-auto-deploy.timer every few
-# minutes (scripts/prod/systemd/), which tries a refused deploy again and catches up after WSL was
-# off. Each run:
+# of a push to main ends green; and the task \dataforge\deploy-retry every 5 minutes
+# (scripts/prod/register-deploy-tasks.ps1), which tries a refused deploy again and deploys what the
+# runner missed. Each run:
 #
 # 1. `git fetch origin main`, then picks the commit to bring the checkout to: the one given, or the
 #    newest commit of origin/main (first parents) ahead of HEAD whose `ci` run of the push ended in
@@ -25,8 +26,7 @@
 #      again on every run until it goes. HEAD's CI was green when it was merged here.
 #    - `finished <HEAD> <anything else>`: that deploy failed (prod went back to the release
 #      before) or could not stop the ninho server (exit 7). It is NOT tried again (each try would
-#      take the ninho server down for a minute): exit 1 on every run, so
-#      `systemctl --user status dataforge-auto-deploy` shows it failed, until a new green commit
+#      take the ninho server down for a minute): exit 1 on every run, until a new green commit
 #      reaches main or someone runs scripts/prod/deploy.sh by hand.
 #
 # It never forces anything: a main checkout that is not on main, or that cannot fast-forward (local

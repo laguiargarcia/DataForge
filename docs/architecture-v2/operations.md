@@ -74,7 +74,7 @@ Lucas, 2026-12-01:
 - **The deploy stops and starts the server by itself** ("sim"), with about a minute down, a smoke
   test and a rollback (df-8x0m.23.67). Main is deployed by itself, and only a commit whose CI is
   green: a workflow on a self-hosted runner of the prod machine as soon as the CI passes, and a
-  timer that tries again (df-8x0m.23.58, df-8glmv; `docs/commands.md`, "The automatic deploy"). When it is stuck, the session that
+  Windows task that tries again, both through `wsl.exe` (df-8x0m.23.58, df-8glmv; `docs/commands.md`, "The automatic deploy"). When it is stuck, the session that
   starts is told (df-yxaly; `docs/commands.md`, "Who is told when it is stuck"); no message leaves
   the house for it either.
 - **No third environment** ("isso"): dev on synthetic data, new screens tried on prod.

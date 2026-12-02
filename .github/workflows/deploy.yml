@@ -1,11 +1,12 @@
 name: deploy
 # Deploys a commit of main to prod as soon as its `ci` run ends green (df-8glmv). It runs on the
-# self-hosted runner of the prod machine (label dataforge-prod; how it is installed:
-# docs/commands.md, "The automatic deploy"), in the main checkout there, where
-# scripts/prod/auto-deploy.sh brings the checkout to that commit and the post-merge hook deploys.
+# self-hosted runner of the prod machine (label dataforge-prod), a Windows machine whose deploy is
+# Linux: the step starts scripts/prod/auto-deploy.sh in the main checkout inside WSL, through
+# wsl.exe, which turns WSL on when it is off. That script brings the checkout to the commit and the
+# post-merge hook deploys (docs/commands.md, "The automatic deploy").
 # A `workflow_run` workflow always runs the file of the default branch, so a pull request cannot
 # change what this job does. A refused deploy (prod busy, a closed window, a job running) is not a
-# failure of this job: the timer on the machine tries it again.
+# failure of this job: the task \dataforge\deploy-retry on the machine tries it again.
 on:
   workflow_run:
     workflows: [ci]
@@ -23,14 +24,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Deploy the commit whose CI passed
+        shell: powershell
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
-          cd "$HOME/src/DataForge"
-          rc=0
-          scripts/prod/auto-deploy.sh "$SHA" || rc=$?
-          case $rc in
-            3|5|8) echo "::warning::The deploy of $SHA was refused (exit $rc); the timer on the machine tries it again."
-                   exit 0 ;;
-          esac
-          exit "$rc"
+          if ($env:SHA -notmatch '^[0-9a-f]{40}$') {
+            Write-Host "::error::not a commit id"
+            exit 1
+          }
+          wsl.exe -d Ubuntu -- bash -lc "cd ~/src/DataForge && scripts/prod/auto-deploy.sh $env:SHA"
+          $rc = $LASTEXITCODE
+          if ($rc -in 3, 5, 8) {
+            Write-Host "::warning::The deploy of $env:SHA was refused (exit $rc); the task on the machine tries it again."
+            exit 0
+          }
+          exit $rc

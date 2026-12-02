@@ -75,7 +75,7 @@ someone with no real data at all). The workspace's own README, section "Leak gua
 Prod is `.venv-prod` in the Windows folder, a non-editable install that the Task Scheduler runs,
 plus the workspaces under `<win>/workspaces/`. `scripts/prod/deploy.sh` updates both, and the
 post-merge hook runs it after a fast-forward of main in the main checkout (paths from
-`~/.config/dataforge/prod.env`; read its header); the deploy workflow and a timer make that
+`~/.config/dataforge/prod.env`; read its header); the deploy workflow and a Windows task make that
 fast-forward to a commit whose CI is green ("The automatic deploy" below). It builds the wheel of HEAD, stops the ninho
 server, runs `scripts/prod/update-prod.ps1` (keeps every release for `-Rollback`), then
 `scripts/prod/mirror_workspace.py` copies `workspaces/GetFinance` of the same commit over prod's
@@ -142,7 +142,7 @@ anything by hand for a deploy; the server is down for about a minute. In order:
 3. **Stop.** `scripts/prod/ninho-task.ps1 -Stop` stops the task `\ninho\servidor` when it runs the
    server from `.venv-prod`, and waits (up to 60 s) until the task is not `Running` and nothing
    listens on port 8100. A server that does not stop in time: it is started again and checked,
-   exit 7 (not a "run it again" refusal: the stop was tried, and the timer does not repeat it). A `-Stop` that fails otherwise (a PowerShell error, such as access denied to the task)
+   exit 7 (not a "run it again" refusal: the stop was tried, and the retry task does not repeat it). A `-Stop` that fails otherwise (a PowerShell error, such as access denied to the task)
    exits with its own code: nothing changed, but a retry will not help. No such task (Lucas has not
    registered it, it is disabled, or it runs another venv): the deploy goes on with no stop, start
    or smoke test; a server started by hand from `.venv-prod` then makes update-prod refuse (exit 3).
@@ -188,16 +188,22 @@ before, as `.venv-prod\dataforge-releases\current.json` shows.
 **The automatic deploy** (df-8x0m.23.58, df-8glmv). Nobody runs `git pull` for a deploy, and only a
 commit of main whose CI is green reaches prod: the `ci` run of the push must end in success.
 A red main, a CI still running or a GitHub that does not answer deploy nothing; prod waits for the
-next green commit. Two things run `scripts/prod/auto-deploy.sh` in the main checkout:
+next green commit. The deploy is Linux (the clone inside WSL) on a Windows machine where nothing
+keeps WSL on, so what starts it lives in Windows and goes through `wsl.exe`, which turns WSL on
+when it is off. Two things run `scripts/prod/auto-deploy.sh` in the main checkout:
 
 - **The workflow `deploy`** (`.github/workflows/deploy.yml`), as soon as the `ci` run of a push to
   main ends green, on the self-hosted runner of this machine (label `dataforge-prod`). It gives the
   script the green commit, so a merge is on prod about a minute after its CI. The run shows on
   GitHub (`gh run list --workflow deploy`): red when the deploy failed, a warning when it was
   refused.
-- **The timer** `dataforge-auto-deploy.timer`, 3 minutes after WSL starts and then 5 minutes after
-  each run ends. It asks GitHub which commit ahead is green (`gh api`, the newest first) and is what
-  tries a refused deploy again and catches up after WSL or the runner was off.
+- **The Windows task `\dataforge\deploy-retry`**, at the logon and every 5 minutes. It asks GitHub
+  which commit ahead is green (`gh api`, the newest first) and is what tries a refused deploy again
+  and deploys what the runner missed (the machine was off, GitHub Actions was down).
+
+Both tasks (the runner is `\dataforge\deploy-runner`) run as the owner and only while the owner is
+logged on to Windows: after a restart with nobody logged on, the ninho server is up but nothing
+deploys until the logon.
 
 Each run:
 
@@ -212,8 +218,7 @@ Each run:
 
 It forces nothing: a main checkout off main, or one that cannot fast-forward, fails the run and
 deploys nothing. A `git fetch` that fails (no network yet, after WSL or Windows wakes up) only skips
-the pull of that run. A refusal has no limit of tries and leaves the unit green (a check that broke, exit 8, is tried
-again too but leaves the unit failed, so it shows): a job row stuck in
+the pull of that run. A refusal has no limit of tries (a check that broke, exit 8, is tried again too): a job row stuck in
 `running`, or the DataForge app left open, holds every deploy back until it is gone. A deploy that
 dies before the server is stopped (a failed `uv build`) leaves `running` and is tried again on
 every run too.
@@ -224,8 +229,8 @@ SessionStart hook in `.claude/settings.json`) and prints one notice, which the s
 the first of these:
 
 - the last deploy of the commit checked out failed (any code but 0, 3, 5, 8; it is not tried again);
-- the timer is installed and not active (someone turned it off, or it died); a session with no
-  user systemd bus cannot ask and says nothing;
+- the task `\dataforge\deploy-retry` is disabled (someone turned it off); when Windows does not
+  answer, nothing is said;
 - prod has not followed main for two hours. The clock is `$PROD_TMP/df-deploy.pending`: `deploy.sh`
   writes the time there at the first deploy tried after the last one that went through, and removes
   the file when a deploy goes through, so later merges and later tries do not restart it. Time with WSL off
@@ -239,55 +244,47 @@ first and opens a bead only when none is open for it, then fixes the cause. By h
 `python3 scripts/prod/deploy_status.py`. To see it:
 
 ```bash
-systemctl --user list-timers dataforge-auto-deploy.timer   # the next run
-systemctl --user status dataforge-auto-deploy.service      # the last run: failed = a deploy failed, or the checkout cannot follow main
-journalctl --user -u dataforge-auto-deploy.service -n 50   # what the last runs said
+cat ~/.cache/dataforge-auto-deploy.last                    # what the last run of the task said
 cat "$PROD_TMP/df-deploy.state"                            # finished <sha> <exit> (PROD_TMP of prod.env)
-systemctl --user start dataforge-auto-deploy.service       # run it now instead of waiting (it waits for the deploy)
-systemctl --user status dataforge-actions-runner.service   # the runner: active = it listens for the deploy workflow
+gh run list --workflow deploy --limit 5                    # the runner's deploys
 gh api repos/{owner}/{repo}/actions/runners -q '.runners[]|"\(.name) \(.status)"'   # online, as GitHub sees it
+powershell.exe -NoProfile -Command "Get-ScheduledTask -TaskPath '\dataforge\' | Get-ScheduledTaskInfo"   # last and next run
+scripts/prod/auto-deploy.sh                                # run it now, in the main checkout (it waits for the deploy)
 ```
 
 A session that needs its merged PR on prod waits for the CI of main (`gh run list --branch main
 --event push --limit 3`) and the `deploy` run after it; it never runs `git pull` in the main
-checkout, which would deploy a commit whose CI has not passed. Installing it,
-once per machine (the units are `scripts/prod/systemd/`, linked from the main checkout, so a pull
-updates them; after a change to a unit, `systemctl --user daemon-reload`):
+checkout, which would deploy a commit whose CI has not passed.
 
-```bash
-systemctl --user link ~/src/DataForge/scripts/prod/systemd/dataforge-auto-deploy.service \
-                      ~/src/DataForge/scripts/prod/systemd/dataforge-auto-deploy.timer
-systemctl --user enable --now dataforge-auto-deploy.timer
-```
+To stop it (a risky change is about to merge, prod must stay as it is): both tasks, or the other
+one deploys: `powershell.exe -NoProfile -Command "Stop-ScheduledTask -TaskPath '\dataforge\'
+-TaskName 'deploy-runner'; Disable-ScheduledTask -TaskPath '\dataforge\' -TaskName 'deploy-retry'"`
+(a `deploy` run then waits in GitHub's queue); `Start-ScheduledTask` and `Enable-ScheduledTask`
+turn them on.
 
-To stop it (a risky change is about to merge, prod must stay as it is): both, or the other one
-deploys: `systemctl --user disable --now dataforge-auto-deploy.timer` and
-`systemctl --user stop dataforge-actions-runner.service` (a `deploy` run then waits in GitHub's
-queue); the same `enable --now` and `start` turn them on.
-
-**The runner** (df-8glmv) is GitHub's Actions runner, in `~/actions-runner`, outside the
-repository, registered to this repository as `dataforge-prod` with the label `dataforge-prod`. Only
-the workflow `deploy` asks for that label; the CI runs on GitHub's own machines. The repository is
-public and this machine holds the real data, so workflow runs from a fork's pull request need
-approval from every outside contributor (`gh api
+**The runner** (df-8glmv) is GitHub's Actions runner for Windows, in `%USERPROFILE%\actions-runner`,
+outside the repository and the prod folder, registered to this repository as `dataforge-prod` with
+the label `dataforge-prod`. Only the workflow `deploy` asks for that label; the CI runs on GitHub's
+own machines. The repository is public and this machine holds the real data, so workflow runs from
+a fork's pull request need approval from every outside contributor (`gh api
 repos/{owner}/{repo}/actions/permissions/fork-pr-contributor-approval` says
 `all_external_contributors`): never approve a run of a pull request that changes a workflow. A
 `workflow_run` workflow runs the file of main, so a pull request cannot change what `deploy` does.
-Installing it, once per machine:
+Installing it, once per machine, in the owner's PowerShell (no administrator), then the two tasks:
 
-```bash
-ver=$(gh api repos/actions/runner/releases/latest -q .tag_name | sed 's/^v//')
-mkdir -p ~/actions-runner && cd ~/actions-runner
-curl -sSL -o runner.tar.gz "https://github.com/actions/runner/releases/download/v$ver/actions-runner-linux-x64-$ver.tar.gz"
-sha256sum runner.tar.gz    # compare with the release notes' linux-x64 checksum, then:
-tar xzf runner.tar.gz && rm -f runner.tar.gz
-./config.sh --unattended --url https://github.com/<owner>/DataForge --name dataforge-prod --labels dataforge-prod \
-    --work _work --replace --token "$(gh api -X POST repos/<owner>/DataForge/actions/runners/registration-token -q .token)"
-systemctl --user link ~/src/DataForge/scripts/prod/systemd/dataforge-actions-runner.service
-systemctl --user enable --now dataforge-actions-runner.service
+```powershell
+$ver = (gh api repos/actions/runner/releases/latest -q .tag_name).TrimStart("v")
+mkdir $env:USERPROFILE\actions-runner; cd $env:USERPROFILE\actions-runner
+Invoke-WebRequest "https://github.com/actions/runner/releases/download/v$ver/actions-runner-win-x64-$ver.zip" -OutFile runner.zip
+(Get-FileHash runner.zip -Algorithm SHA256).Hash    # compare with the release notes' win-x64 checksum, then:
+Expand-Archive runner.zip .; del runner.zip
+.\config.cmd --unattended --url https://github.com/<owner>/DataForge --name dataforge-prod --labels dataforge-prod `
+    --work _work --replace --token (gh api -X POST repos/<owner>/DataForge/actions/runners/registration-token -q .token)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File \\wsl.localhost\Ubuntu\home\<user>\src\DataForge\scripts\prod\register-deploy-tasks.ps1
 ```
 
-The runner updates itself. It lives while WSL has a session of the user, like the timer.
+`register-deploy-tasks.ps1` registers and starts both tasks (read its header); run it again only
+when it changes a task. The runner updates itself.
 
 By hand, the engine only (the copy of update-prod in use lives in
 `.venv-prod\dataforge-releases\tooling\`):

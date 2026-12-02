@@ -1,4 +1,4 @@
-"""scripts/prod/auto-deploy.sh (df-8x0m.23.58): when the timer pulls, deploys again, or leaves prod alone.
+"""scripts/prod/auto-deploy.sh (df-8x0m.23.58): when a run brings a green commit, deploys again, or leaves prod alone.
 
 The script runs for real in a throwaway main checkout with a bare origin. The deploy is a fake
 scripts/prod/deploy.sh committed in that repository: it records its call and writes
@@ -237,18 +237,8 @@ def test_without_the_network_the_run_goes_on_with_what_it_has(prod, tmp_path):
     assert _deploys(prod) == [head]   # the refused deploy is still tried again
 
 
-def test_the_units_run_the_script_with_the_tools_on_path_and_a_refusal_is_not_a_failure():
-    units = SCRIPT.parent / "systemd"
-    service = (units / "dataforge-auto-deploy.service").read_text(encoding="utf-8")
-    timer = (units / "dataforge-auto-deploy.timer").read_text(encoding="utf-8")
-    assert "ExecStart=%h/src/DataForge/scripts/prod/auto-deploy.sh\n" in service
-    assert os.access(SCRIPT, os.X_OK)
-    path = next(line for line in service.splitlines() if line.startswith("Environment=PATH=")).split("=", 2)[2]
-    assert {"%h/.local/bin", "/usr/bin", "/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0"} <= set(path.split(":"))
-    assert "SuccessExitStatus=3 5\n" in service
-    assert "Type=oneshot\n" in service
-    assert "OnUnitInactiveSec=5min\n" in timer
-    assert "WantedBy=timers.target\n" in timer
+def test_the_script_can_be_run_as_a_command():
+    assert os.access(SCRIPT, os.X_OK)   # the Windows task and the workflow run it by its path
 
 
 @pytest.mark.parametrize("env", [{"STUB_GREEN": ""}, {"STUB_GH_RC": "1"}], ids=["not green", "github does not answer"])
@@ -317,12 +307,19 @@ def test_the_deploy_workflow_runs_only_after_a_green_ci_of_a_push_to_main_on_the
             "github.event.workflow_run.event == 'push'\n") in text
     assert "    runs-on: [self-hosted, dataforge-prod]\n" in text
     assert "permissions: {}\n" in text
-    assert 'scripts/prod/auto-deploy.sh "$SHA" || rc=$?' in text
-    assert "${{" not in text.split("run: |")[1]   # the commit reaches the shell as a variable, never as text
-    runner = (SCRIPT.parent / "systemd" / "dataforge-actions-runner.service").read_text(encoding="utf-8")
-    assert "ExecStart=%h/actions-runner/run.sh\n" in runner
-    assert "%h/.local/bin:" in runner
-    assert "WindowsPowerShell" in runner
+    script = text.split("run: |")[1]
+    assert "${{" not in script   # the commit reaches the shell as a variable, never as text
+    assert "if ($env:SHA -notmatch '^[0-9a-f]{40}$') {" in script   # and only a commit id reaches bash
+    assert 'scripts/prod/auto-deploy.sh $env:SHA"' in script
+
+
+def test_the_windows_tasks_start_the_runner_and_the_retry_through_wsl():
+    text = (SCRIPT.parent / "register-deploy-tasks.ps1").read_text(encoding="utf-8")
+    assert "cd $Checkout && scripts/prod/auto-deploy.sh 2>&1" in text
+    assert """'--headless wsl.exe -d {0} -- bash -lc "{1}"' -f $Distro, $retryCommand""" in text
+    assert "everyMinutes = 5\n" in text
+    assert "-LogonType Interactive -RunLevel Limited" in text   # no administrator, no password
+    assert all(ord(c) < 128 for c in text)   # Windows PowerShell 5.1 reads a BOM-less file as ANSI
 
 
 def test_a_given_commit_of_a_merged_branch_is_refused(prod):
