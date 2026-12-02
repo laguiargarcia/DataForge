@@ -21,7 +21,7 @@ What it does:
   4. Starts the task, so the server is up without a reboot. Stop a server started by hand first:
      two cannot share the port.
 
-It always prints the task's definition as one line of JSON. With -WhatIf it prints that and
+It always prints the task's definition, and the lines step 1 writes, as one line of JSON. With -WhatIf it prints that and
 changes nothing, elevated or not (the tests use it).
 
 Defaults: -DataForgeHome is the folder above this script's (update-prod.ps1 installs it in
@@ -68,6 +68,17 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
     -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 5
 $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType S4U -RunLevel Limited
 
+# What step 1 writes when the file does not exist. One statement per line: inside @( ... ) a comma
+# binds tighter than +, which split each NAME= from its value (the first registration on prod).
+$workspaceLine = "NINHO_WORKSPACE=" + (Join-Path $DataForgeHome "workspaces\GetFinance")
+$bancoLine = "NINHO_BANCO=" + (Join-Path $DataForgeHome "ninho-dados\ninho.db")
+$newConfig = @(
+    "# The ninho server's configuration, read by ninho-servidor\start-ninho.ps1 at each start.",
+    "# This file is the owner's: no deploy writes it.",
+    $workspaceLine,
+    $bancoLine
+)
+
 [ordered]@{
     task = $taskPath + $taskName
     execute = $action.Execute
@@ -82,17 +93,12 @@ $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType S4U -R
     stopIfGoingOnBatteries = $settings.StopIfGoingOnBatteries
     disallowStartIfOnBatteries = $settings.DisallowStartIfOnBatteries
     config = $config
+    newConfig = $newConfig
 } | ConvertTo-Json -Compress
 
 if (-not (Test-Path -LiteralPath $config)) {
     if ($PSCmdlet.ShouldProcess($config, "write the server's configuration")) {
-        $lines = @(
-            "# The ninho server's configuration, read by ninho-servidor\start-ninho.ps1 at each start.",
-            "# This file is the owner's: no deploy writes it.",
-            "NINHO_WORKSPACE=" + (Join-Path $DataForgeHome "workspaces\GetFinance"),
-            "NINHO_BANCO=" + (Join-Path $DataForgeHome "ninho-dados\ninho.db")
-        )
-        [System.IO.File]::WriteAllLines($config, [string[]]$lines, $utf8)
+        [System.IO.File]::WriteAllLines($config, [string[]]$newConfig, $utf8)
         Write-Host "Wrote $config"
     }
 }
