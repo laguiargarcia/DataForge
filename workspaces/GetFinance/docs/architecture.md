@@ -119,7 +119,8 @@ writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated
 - `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
 - `dim_investment` — one row per stable investment identity (`holding_uuid`), for every cleansed holding:
   the identity `config/investments.yaml` gives it or, without an entry there, a derived one
-  (`functions.py::derived_holding_uuid`: institution, kind, maturity day; DataForge df-bl6n). Cleansed's
+  (`functions.py::assign_holding_uuids`: institution, kind, maturity day; DataForge df-bl6n), which the
+  holding keeps from one run to the next and across a reconnect. Cleansed's
   `investments_unmapped` lists the holdings that got a derived one. Full overwrite.
 - `dim_calendar` — date dimension (see below). Full overwrite.
 - `dim_counterparty` — one row per counterparty document of `cleansed.transactions` (`dim_counterparty.py:8-9`). Full overwrite.

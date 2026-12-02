@@ -222,6 +222,105 @@ def test_two_holdings_of_one_fetch_with_the_same_derived_identity_stay_two(tmp_p
         "inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
 
 
+def test_holding_named_with_a_derived_identity_keeps_it_when_a_twin_arrives(tmp_path):
+    # The owner gave inv-a an alias under the identity it already had. An unnamed holding with the
+    # same bank, kind and maturity day must not take that identity (the dim would keep only one).
+    cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+           "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_cleansed_investments(tmp_path, [{**cdb, "id": "inv-a"}, {**cdb, "id": "inv-b"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "banco-ficticio-cdb-2031-07-22", "alias": "Reserva"}}))
+
+    assert {r["pluggy_holding_id"]: r["holding_uuid"] for r in _read_dim(tmp_path)} == {
+        "inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
+
+
+def test_reconnected_holding_named_in_the_yaml_continues_under_its_name(tmp_path):
+    # The yaml still names the old Pluggy id. The new id continues that holding: same holding_uuid
+    # (a derived one would count the holding twice in the month of the reconnect) and same alias.
+    cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+           "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_cleansed_investments(tmp_path, [
+        {**cdb, "id": "inv-old", "ingested_at": "2026-01-01T00:00:00Z"},
+        {**cdb, "id": "inv-new", "ingested_at": "2026-01-20T00:00:00Z"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-old": {"holding_uuid": "ficticio-cdb-2031-07", "alias": "Reserva"}}))
+
+    assert [(r["holding_uuid"], r["pluggy_holding_id"], r["name"]) for r in _read_dim(tmp_path)] == [
+        ("ficticio-cdb-2031-07", "inv-new", "Reserva")]
+
+
+def test_unnamed_holding_keeps_its_identity_when_its_twin_stops_arriving(tmp_path):
+    # Day 1 lists two twins (inv-a, inv-b). From day 2 on only inv-b arrives: it stays "-2", or its
+    # two snapshots of the month would sit under two holding_uuids and count twice.
+    cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+           "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    inv_cfg = _write_investments_config(tmp_path, holdings={})
+    _seed_cleansed_investments(tmp_path, [{**cdb, "id": "inv-a"}, {**cdb, "id": "inv-b"}])
+    _run(tmp_path, inv_cfg)
+    _seed_cleansed_investments(tmp_path, [
+        {**cdb, "id": "inv-a"}, {**cdb, "id": "inv-b", "ingested_at": "2026-01-02T00:00:00Z"}])
+    _run(tmp_path, inv_cfg)
+
+    assert {r["pluggy_holding_id"]: r["holding_uuid"] for r in _read_dim(tmp_path)} == {
+        "inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
+
+
+def test_unnamed_holding_of_an_item_without_accounts_enters_as_unknown(tmp_path):
+    # It neither leaves the position nor stops the daily job (a NAMED one still fails loud, below).
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-orfao", "itemId": "item-sem-conta", "type": "FIXED_INCOME", "subtype": "CDB",
+         "name": "CDB", "dueDate": "2031-07-22T03:00:00.000Z"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert [(r["holding_uuid"], r["institution"]) for r in _read_dim(tmp_path)] == [
+        ("unknown-cdb-2031-07-22", "unknown")]
+
+
+_FN = _delta_util.exec_functions({})
+_FETCH = st.lists(st.tuples(st.integers(0, 5), st.sampled_from(["k1", "k2"])), max_size=5, unique_by=lambda h: h[0])
+
+
+@settings(max_examples=300, deadline=None)
+@given(days=st.lists(_FETCH, min_size=1, max_size=5),
+       named=st.dictionaries(st.integers(0, 5), st.sampled_from(["k1", "k1-2", "k2", "apelido-a", "apelido-b"]),
+                             max_size=3).filter(lambda m: len(set(m.values())) == len(m)))
+def test_identities_over_many_fetches(days, named):
+    # The daily job, day after day, as dim_investments does it: cleansed holds the latest row of
+    # every id ever fetched, the dim keeps the latest id of each holding_uuid, and the next run reads
+    # that dim back. Whatever arrives and whatever the yaml names (the derived identities included):
+    # the holdings of one fetch never share a holding_uuid (the dim would drop one, df-bl6n), and an
+    # id keeps its holding_uuid (a change counts it twice in the month) unless the yaml gives that
+    # identity to another holding of its fetch.
+    named = {f"inv-{n}": uuid for n, uuid in named.items()}
+    cleansed, previous, seen = {}, {}, {}
+    for day, fetch in enumerate(days):
+        for n, key in fetch:
+            cleansed[f"inv-{n}"] = {"id": f"inv-{n}", "day": f"2026-01-{day + 1:02d}", "key": seen.setdefault(n, key)}
+        uuids = _FN["assign_holding_uuids"](list(cleansed.values()), named, previous)
+
+        assert set(uuids) == set(cleansed), "every cleansed holding has an identity"
+        assert all(uuids.values()), "an identity is never empty"
+        today = [uuids[f"inv-{n}"] for n, _ in fetch]
+        assert len(set(today)) == len(today), "two holdings of one fetch share a holding_uuid"
+        for holding_id, uuid in previous.items():
+            day_of = cleansed[holding_id]["day"]
+            named_that_day = {named[i] for i, h in cleansed.items() if i in named and h["day"] == day_of}
+            if holding_id not in named and uuid not in named_that_day:
+                assert uuids[holding_id] == uuid, "a holding changed identity"
+
+        latest = {}
+        for h in sorted(cleansed.values(), key=lambda h: (h["day"], h["id"])):
+            latest[uuids[h["id"]]] = h["id"]
+        previous = {holding_id: uuid for uuid, holding_id in latest.items()}
+
+
 _KINDS = st.sampled_from([("FIXED_INCOME", "CDB"), ("FIXED_INCOME", "TREASURY"), ("EQUITY", None),
                           ("MUTUAL_FUND", None)])
 _HOLDING = st.tuples(_KINDS, st.sampled_from([None, "2030-01-10T03:00:00.000Z", "2031-07-22T03:00:00.000Z"]),

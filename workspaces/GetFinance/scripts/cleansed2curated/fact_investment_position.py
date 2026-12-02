@@ -12,7 +12,8 @@ args = parser.parse_args()
 
 # holding_uuid comes from dim_investment, which has every cleansed holding (df-bl6n): the one named
 # in investments.yaml or a derived one. The join leaves out only the old Pluggy id of a reconnected
-# holding (dim keeps the current id; that id's snapshots were written on their own days). A holding
+# holding (dim keeps the current id; the old id's snapshots were written on their own days, under
+# the same holding_uuid). A holding
 # that matured or was sold stops arriving, so no fact is written for it from then on: an honest gap,
 # never a carried-forward or fabricated value (A11).
 investments = read_delta_table(args.source, "investments")

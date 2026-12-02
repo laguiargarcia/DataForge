@@ -9,8 +9,8 @@
 # cleansed.investments_unmapped lists it with that holding_uuid. To give it an alias, add it below
 # with that same holding_uuid: another one would start a new history for it.
 #
-# Pluggy holding ids change on reconnect; the `holding_uuid` does not. For a holding listed here,
-# repoint the pluggy_holding_id key to the same holding_uuid on reconnect.
+# Pluggy holding ids change on reconnect; the `holding_uuid` does not: the new id continues the
+# holding with the same institution, kind and maturity day, alias included, with no edit here.
 #
 # Institution is NOT mapped here: one Pluggy item = one institution, derived from the account
 # layers (cleansed.accounts + curated.dim_account).

@@ -250,13 +250,65 @@ def slugify(text):
     return re.sub(r"[^a-z0-9]+", "-", folded.lower()).strip("-")
 
 
-def derived_holding_uuid(institution, kind, due_date, name):
-    # The identity of a holding that config/investments.yaml does not name (df-bl6n), from what
-    # stays the same when Pluggy's id changes on a reconnect: institution, kind (subtype, or type
-    # when Pluggy sends none) and the maturity day; a holding with no maturity uses its name.
+def holding_natural_key(institution, kind, due_date, name):
+    # What stays the same in a holding when Pluggy's id changes on a reconnect (df-bl6n):
+    # institution, kind (subtype, or type when Pluggy sends none) and the maturity day; a holding
+    # with no maturity uses its name. It is also the holding_uuid of a holding nobody named:
     # 'Banco Fictício', 'CDB', '2031-07-22T03:00:00.000Z' -> 'banco-ficticio-cdb-2031-07-22'.
     tail = (due_date or "")[:10] or slugify(name)
     return "-".join(part for part in (slugify(institution), slugify(kind), tail) if part)
+
+
+def _free_holding_uuids(key, named_here, named_anywhere):
+    # The identities a holding of natural key `key` may take, in order: the ones investments.yaml
+    # gives to this key's holdings, then the key itself, then key-2, key-3... never one the yaml
+    # gave to a holding of another key.
+    yield from sorted(named_here)
+    n = 1
+    while True:
+        candidate = key if n == 1 else f"{key}-{n}"
+        if candidate not in named_anywhere:
+            yield candidate
+        n += 1
+
+
+def assign_holding_uuids(holdings, named, previous):
+    # holding_uuid of every cleansed holding (df-bl6n). `holdings`: dicts with id, day (the fetch
+    # day of the id's latest row) and key (holding_natural_key); `named`: id -> holding_uuid of
+    # investments.yaml; `previous`: id -> holding_uuid of the dim_investment of the last run.
+    # No two holdings of one fetch day share an identity (dim_investment keeps one row of each):
+    # - an id the yaml names has that identity;
+    # - an id the last run identified keeps its identity, so a holding does not change holding_uuid
+    #   from one day to the next (unless the yaml now names another holding of its day with it);
+    # - any other id takes, in id order, the first identity of its natural key that no holding of
+    #   its day has. So the new id of a reconnected holding (the old id stopped on an earlier day)
+    #   continues it, named in the yaml or not, and two holdings of one fetch stay two.
+    # Two holdings with one natural key cannot be told apart once both ids change: they are then
+    # matched in id order.
+    named_anywhere = set(named.values())
+    named_by_key, by_day = {}, {}
+    for h in holdings:
+        by_day.setdefault(h["day"] or "", []).append(h)
+        if h["id"] in named:
+            named_by_key.setdefault(h["key"], set()).add(named[h["id"]])
+    out = {}
+    for same_day in by_day.values():
+        fetch = sorted(same_day, key=lambda h: (h["key"], h["id"]))
+        for h in fetch:
+            if h["id"] in named:
+                out[h["id"]] = named[h["id"]]
+        taken = {out[h["id"]] for h in fetch if h["id"] in out}
+        for h in fetch:
+            kept = previous.get(h["id"])
+            if h["id"] not in out and kept and kept not in taken:
+                out[h["id"]] = kept
+                taken.add(kept)
+        for h in fetch:
+            if h["id"] not in out:
+                free = _free_holding_uuids(h["key"], named_by_key.get(h["key"], ()), named_anywhere)
+                out[h["id"]] = next(u for u in free if u not in taken)
+                taken.add(out[h["id"]])
+    return out
 
 
 def latest_by_key(frames, keys, order_by):

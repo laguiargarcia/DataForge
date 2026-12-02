@@ -24,8 +24,9 @@ CLIENT_SECRET=<pluggy client secret>
 ITEM_IDS=<comma-separated pluggy item IDs>
 ```
 
-`config/investments.yaml` (gitignored; copy `config/investments.example.yaml`) maps each Pluggy
-holding to a stable slug and a display alias.
+`config/investments.yaml` (gitignored; copy `config/investments.example.yaml`) gives a Pluggy
+holding a display alias and an identity of your choice. A holding it does not name still enters
+the position, under a derived identity.
 
 `config/merchant_normalization.yaml` holds the rules that turn a transaction description into its
 merchant key: the first rule whose `match` hits the description has its `strip` patterns removed.
