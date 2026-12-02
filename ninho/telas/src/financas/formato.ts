@@ -6,6 +6,12 @@ const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric
 /** R$ com 2 casas; o número vem em reais (amount_signed) e só é arredondado aqui. */
 export const brl = (valor: number) => reais.format(valor)
 
+/** Como `brl`, com "—" quando a tabela não tem o valor. */
+export const brlOuTraco = (valor: number | null) => (valor === null ? '—' : brl(valor))
+
+/** Como `brlOuTraco`, com "+" na frente do que é positivo: é uma diferença. */
+export const brlComSinal = (valor: number | null) => (valor !== null && valor > 0 ? `+${brl(valor)}` : brlOuTraco(valor))
+
 /** "2026-06-30" vira "30/06". */
 export const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`
 
