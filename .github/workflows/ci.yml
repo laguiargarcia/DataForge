@@ -346,44 +346,6 @@ jobs:
         if: always()
         # Read by the report job, which comments on the PR.
         with: { name: report-arquitetura, path: report/, if-no-files-found: ignore }
-  coverage:
-    # Merges every part's coverage into the coverage.xml the sonar job reads, and the shards'
-    # durations into the cache the next run splits by. Waits only for the jobs that write them, so
-    # sonar starts without waiting for orders (df-n8ac.37).
-    needs: [tests-shard, tests-gui, tests-getfinance, classify]
-    if: always() && needs.classify.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
-        with: { enable-cache: true, cache-python: true }
-      - name: Install coverage (the dev group, without the project)
-        run: uv sync --frozen --only-group dev
-      - uses: actions/download-artifact@v8
-        continue-on-error: true   # a part that died before writing coverage leaves no artifact
-        with: { pattern: coverage-part-*, path: coverage-parts, merge-multiple: true }
-      - name: Coverage report (every part merged, for the sonar job)
-        run: |
-          if ls coverage-parts/.coverage.* >/dev/null 2>&1; then
-            uv run --frozen --no-sync python -m coverage combine coverage-parts
-            uv run --frozen --no-sync python -m coverage xml -o coverage.xml
-          else
-            echo "no coverage data"
-          fi
-      - uses: actions/upload-artifact@v7
-        # Read by the sonar job.
-        with: { name: coverage, path: coverage.xml, if-no-files-found: ignore }
-      - uses: actions/download-artifact@v8
-        continue-on-error: true
-        with: { pattern: durations-linux-*, path: durations }
-      - name: Merge the shards' durations
-        id: durations
-        shell: bash
-        run: |
-          if uv run --no-project python scripts/ci_durations.py; then echo "merged=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/cache/save@v6
-        if: steps.durations.outputs.merged == 'true'
-        with: { path: .test_durations, key: "test-durations-linux-${{ github.run_id }}" }
   tests-docs:
     # Only on a docs-only PR (df-n8ac.53), in place of the skipped test jobs: the tests that read the
     # repo's own docs, model and ci.yml, and the classifier's. Every other test reads fake files, so a
@@ -410,13 +372,29 @@ jobs:
   tests:
     # Required check: every engine shard, the GUI job, the GetFinance tests, the ninho screen, the
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
-    # df-n8ac.29) and the coverage merge passed. On a docs-only PR (classify passed and said so,
+    # df-n8ac.29) passed. It also merges the Linux shards' durations into the cache the next run splits
+    # by, as tests-windows does for Windows (df-n8ac.52.4). A failure to merge the coverage parts is not
+    # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
     # On a push of a tested tree (df-n8ac.65) telas-ninho, orders and orders-getfinance may be skipped, nothing else.
-    needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, coverage, classify, tests-docs]
+    needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with: { enable-cache: true, cache-python: true }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true   # durations only order the next split
+        with: { pattern: durations-linux-*, path: durations }
+      - name: Merge the shards' durations
+        id: durations
+        shell: bash
+        run: |
+          if uv run --no-project python scripts/ci_durations.py; then echo "merged=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/cache/save@v6
+        if: steps.durations.outputs.merged == 'true'
+        with: { path: .test_durations, key: "test-durations-linux-${{ github.run_id }}" }
       - name: Every part passed
         env:
           SHARDS: "${{ needs.tests-shard.result }}"
@@ -426,13 +404,12 @@ jobs:
           ARQUITETURA: "${{ needs.arquitetura.result }}"
           ORDERS: "${{ needs.orders.result }}"
           ORDERS_GETFINANCE: "${{ needs.orders-getfinance.result }}"
-          COVERAGE: "${{ needs.coverage.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE, coverage: $COVERAGE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -442,7 +419,7 @@ jobs:
           part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
           # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
           again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && again "$ORDERS_GETFINANCE" && part "$COVERAGE" || exit 1
+          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && again "$ORDERS_GETFINANCE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -620,11 +597,14 @@ jobs:
         with: { name: report-orders-getfinance, path: report/, if-no-files-found: ignore }
   sonar:
     # SonarQube Cloud (df-ahua.1): coverage of new code, cognitive complexity, duplication, history.
-    # Needs only the coverage merge, not the tests gate, so orders does not delay it (df-n8ac.37).
+    # Needs only the jobs that write coverage, not the tests gate, so orders does not delay it
+    # (df-n8ac.37). It merges their coverage parts itself (df-n8ac.52.4: a job of its own cost a hop and
+    # a runner). It runs after them whether they passed or not, and with no part at all it scans
+    # without coverage; their own failure fails `tests`.
     # A complement to the quality job, not a replacement. Required on main (repo ruleset,
     # df-ahua.1.6): a failed gate fails this check and blocks the merge. Left out of the report
     # job, since the SonarQube Cloud bot comments its own result on the PR.
-    needs: [coverage, classify]
+    needs: [tests-shard, tests-gui, tests-getfinance, classify]
     if: always() && !cancelled() && needs.classify.outputs.docs_only != 'true'
     # One scan of main at a time, in the order the runs reach this job (df-huj7, df-n8ac.55):
     # SonarCloud refuses an analysis of an older commit submitted after a newer one, which failed
@@ -639,9 +619,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # blame and new-code detection
+      - uses: astral-sh/setup-uv@v10.4.0
+        with: { enable-cache: true, cache-python: true }
+      - name: Install coverage (the dev group, without the project)
+        run: uv sync --frozen --only-group dev
       - uses: actions/download-artifact@v8
-        continue-on-error: true   # tests died before writing coverage: Sonar still analyzes, without it
-        with: { name: coverage }
+        continue-on-error: true   # a part that died before writing coverage leaves no artifact
+        with: { pattern: coverage-part-*, path: coverage-parts, merge-multiple: true }
+      - name: Coverage report (every part merged)
+        # Not under the token or the tip conditions: a combine that fails fails this required check
+        # whether or not the scan runs, so a broken merge never reads as green on a fork or a stale run.
+        # (It failed the job `coverage` and, through it, `tests` before df-n8ac.52.4.) With no part at
+        # all, the scan goes on without coverage, as it did.
+        run: |
+          if ls coverage-parts/.coverage.* >/dev/null 2>&1; then
+            uv run --frozen --no-sync python -m coverage combine coverage-parts
+            uv run --frozen --no-sync python -m coverage xml -o coverage.xml
+          else
+            echo "no coverage data"
+          fi
       - name: Is this commit still the tip of main
         # The group orders the runs by when they reach this job, not by commit: a run of an older
         # commit whose tests took longer arrives after the newer one was analyzed. Its scan is
