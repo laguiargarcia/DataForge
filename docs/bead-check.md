@@ -279,9 +279,9 @@ The five levels of bd, with what each one means here (Lucas, 2026-12-01). No lev
 | P3 | Worth doing, no date |
 | P4 | A minor review finding, an idea, or a bead that probably lost its meaning |
 
-Working default (Claude's proposal, which Lucas has not confirmed yet): a session creates what it
-finds at P3, or P2 when it is part of the planned work in hand, and P0 and P1 come from Lucas or
-from a request of his. Nothing is promoted when a level empties: the next level
+The session that creates a bead picks its level itself, from this table, and never asks Lucas which
+one it is (Lucas, 2026-12-01); the same when it sees an open bead at the wrong level: it moves it
+and says why in the notes. Nothing is promoted when a level empties: the next level
 is simply what comes first.
 
 `scripts/beads/prioridade.py` (tests: `tests/test_beads_prioridade.py`) keeps two rules:
