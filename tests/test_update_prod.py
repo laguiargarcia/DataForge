@@ -1,14 +1,18 @@
 """scripts/prod/update-prod.ps1 (df-n8ac.30): a failed move to another Python leaves prod as it was.
 
 Runs the real script in Windows PowerShell against throwaway venvs. uv is a fake (-Uv) that fails
-at the step a test names, so no test downloads anything or touches prod.
+at the step a test names, so no test downloads anything or touches prod. A job runs when a test
+writes a 'running' row in a throwaway dataforge.db: update-prod then refuses with exit 5
+(df-8x0m.23.67).
 
 One test registers a real task \\ninho\\servidor (df-86t9y): only where none exists and the process
-is elevated, as on the CI runner. Elsewhere it is skipped, so prod's own task is never touched.
+is elevated, as on the CI runner. Elsewhere it is skipped, so prod's own task is never touched. It
+also stops and starts that task with scripts/prod/ninho-task.ps1, the way deploy.sh does.
 """
 import ctypes
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import time
@@ -20,6 +24,7 @@ pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="update-prod.ps1
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "prod" / "update-prod.ps1"
 REGISTER = SCRIPT.with_name("register-ninho-task.ps1")
+NINHO = SCRIPT.with_name("ninho-task.ps1")
 NINHO_TASK = "-TaskPath '\\ninho\\' -TaskName 'servidor'"
 
 # Logs each call; exits 2 on the subcommand in FAKE_UV_FAIL; `venv` makes a real (pip-less) venv.
@@ -54,11 +59,29 @@ def _update(prod, fail: str) -> subprocess.CompletedProcess:
         env=env, capture_output=True, text=True, check=False)
 
 
+def _check(prod, *extra: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
+         "-VenvPath", str(prod["venv"]), "-Check", "-DataForgeHome", str(prod["tmp"]), *extra],
+        capture_output=True, text=True, check=False)
+
+
+def _job_runs(prod, status: str) -> None:
+    """dataforge.db of the home with one job_runs row in <status> (the columns update-prod reads)."""
+    with sqlite3.connect(prod["tmp"] / "dataforge.db") as conn:
+        conn.execute("create table job_runs (id integer primary key, workspace text, job text, "
+                     "status text, started_at text)")
+        conn.execute("insert into job_runs (workspace, job, status, started_at) values (?, ?, ?, ?)",
+                     ("GetFinance", "finance_daily", status, "2026-12-02T06:00:00"))
+    conn.close()
+
+
 def _assert_as_it_was(prod):
     assert (prod["venv"] / "marker.txt").read_text(encoding="utf-8") == "the old venv"
     state = prod["venv"] / "dataforge-releases"
     assert (state / "current.json").read_text(encoding="utf-8") == "{}"
-    assert [p.name for p in (state / "releases").iterdir()] == []
+    releases = state / "releases"   # a refusal comes before the folder is made
+    assert not releases.exists() or [p.name for p in releases.iterdir()] == []
     assert [p.name for p in prod["tmp"].iterdir() if p.name.startswith(".venv-prod.")] == []
 
 
@@ -75,6 +98,38 @@ def test_an_install_that_fails_in_the_new_venv_brings_the_old_one_back(prod):
     assert r.returncode == 4, r.stdout + r.stderr
     assert "venv --no-project --seed --python 3.0" in prod["log"].read_text(encoding="utf-8")
     _assert_as_it_was(prod)
+
+
+@pytest.mark.parametrize("status", ["running", "pending"])
+def test_a_job_running_refuses_with_its_own_code_and_changes_nothing(prod, status):
+    _job_runs(prod, status)
+    r = _update(prod, "none")
+    assert r.returncode == 5, r.stdout + r.stderr
+    assert "REFUSED: 1 job_runs row(s)" in r.stdout
+    assert not prod["log"].exists()   # uv never ran: the venv did not move
+    _assert_as_it_was(prod)
+
+
+def test_check_passes_with_no_job_and_refuses_one(prod):
+    r = _check(prod)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "CHECK OK" in r.stdout
+    assert not (prod["venv"] / "dataforge-releases" / "releases").exists()   # a check writes nothing
+    _job_runs(prod, "running")
+    r = _check(prod)
+    assert r.returncode == 5, r.stdout + r.stderr
+    r = _check(prod, "-IgnoreRunRows")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_ninho_task_without_a_task_for_the_venv_stops_and_starts_nothing(prod):
+    # The runner has no task of its own, and the one the test below registers runs from another venv.
+    for action, rc in (("-Stop", 2), ("-Start", 0)):
+        r = subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(NINHO),
+                            action, "-VenvPath", str(prod["venv"])], capture_output=True, text=True, check=False)
+        assert r.returncode == rc, r.stdout + r.stderr
+        assert "STOPPED" not in r.stdout
+        assert "STARTED" not in r.stdout
 
 
 def test_pyyaml_builds_as_pure_python_before_any_install():
@@ -126,8 +181,14 @@ def ninho_task():
         "$service.GetFolder('\\').DeleteFolder('ninho', 0)")
 
 
+def _ninho(action: str, venv: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(NINHO),
+                           action, "-VenvPath", str(venv)], capture_output=True, text=True, check=False)
+
+
 def test_only_the_ninho_task_running_from_the_venv_refuses_the_update(prod, ninho_task):
-    """One test for the three states: the task has one name on the machine, and tests run in parallel."""
+    """One test for the three states: the task has one name on the machine, and tests run in parallel.
+    The stops and starts are ninho-task.ps1's, as in a deploy (df-8x0m.23.67)."""
     passed = "The task \\ninho\\servidor is not running from"
 
     ninho_task(prod["venv"])
@@ -135,14 +196,26 @@ def test_only_the_ninho_task_running_from_the_venv_refuses_the_update(prod, ninh
     assert r.returncode == 3, r.stdout + r.stderr
     assert "REFUSED: The ninho server runs from" in r.stdout
     _assert_as_it_was(prod)
+    r = _check(prod)   # the deploy's check before the stop does not look at the task
+    assert r.returncode == 0, r.stdout + r.stderr
 
-    assert _ps(f"Stop-ScheduledTask {NINHO_TASK}").returncode == 0
-    _wait_ninho_task("Ready")
+    r = _ninho("-Stop", prod["venv"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "STOPPED" in r.stdout
+    assert _ps(f"(Get-ScheduledTask {NINHO_TASK}).State").stdout.strip() != "Running"
     r = _update(prod, "self")
     assert r.returncode == 4, r.stdout + r.stderr
     assert passed in r.stdout
+
+    r = _ninho("-Start", prod["venv"])
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "STARTED" in r.stdout
+    _wait_ninho_task("Running")
 
     ninho_task(prod["tmp"] / "another" / ".venv-prod")
     r = _update(prod, "self")
     assert r.returncode == 4, r.stdout + r.stderr
     assert passed in r.stdout
+    r = _ninho("-Stop", prod["venv"])   # another venv's server is not this deploy's to stop
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert _ps(f"(Get-ScheduledTask {NINHO_TASK}).State").stdout.strip() == "Running"

@@ -6,11 +6,16 @@
 #
 #   scripts/prod/deploy.sh
 #
-# Steps: the wheel of HEAD (git archive + uv build), uv.lock's runtime versions as pip constraints
-# (uv export), then scripts/prod/update-prod.ps1 of that same commit, which moves the venv to the
-# release's Python when it changed, installs, runs `pip check` and `dataforge --help`, and records
-# the release; last, scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit
-# over prod's, leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2).
+# Steps: refuse inside the closed windows (below); the wheel of HEAD (git archive + uv build),
+# uv.lock's runtime versions as pip constraints (uv export); `update-prod.ps1 -Check` of that same
+# commit refuses while a job runs; scripts/prod/ninho-task.ps1 -Stop stops the ninho server through
+# its task (df-8x0m.23.67); update-prod.ps1 moves the venv to the release's Python when it changed,
+# installs, runs `pip check` and `dataforge --help`, and records the release;
+# scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit over prod's,
+# leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2); last,
+# ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ 200, /api/eu and one
+# route of each module 401). Without the task (not registered yet) the server is neither stopped,
+# started nor checked.
 # After a deploy that went through, the C4 diagrams of that commit are built (modelo.py html, LikeC4
 # by npx) and copied to $PROD_HOME/arquitetura.html, the page to open on Windows (df-oa3j); a failed
 # build only warns, since prod is already deployed.
@@ -21,8 +26,14 @@
 # killed mid-run, or a step before update-prod failed) is reported by the next one (df-4j83).
 # update-prod exit 3 means prod was busy and nothing changed: run this again later.
 # Exit 4 means the move to a new Python failed and update-prod put the old venv back as it was.
+# Exit 5 means refused, nothing changed: inside a closed window (05:30 to 06:30 every day, the
+# finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
+# time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
+# Exit 6 means the smoke test failed and prod went back to the previous release.
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
-# previous release.
+# previous release. After every rollback the server is started and checked again, and the output
+# says whether the release before answers.
+# In cases 3, 4 and 5 a server this deploy stopped is started again.
 #
 # Paths come from ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), never from the
 # repository: PROD_HOME, the Windows prod folder as WSL sees it, and PROD_TMP, a work folder on C:
@@ -59,6 +70,15 @@ fi
 echo "running $sha $(date -Iseconds)" > "$state"
 finished() { echo "finished $sha $1" > "$state"; }
 
+# DEPLOY_NOW (any `date -d` time) stands for the clock in the tests.
+read -r weekday hhmm < <(TZ=America/Sao_Paulo date -d "${DEPLOY_NOW:-now}" '+%u %H%M')
+hhmm=$((10#$hhmm))
+if (( (hhmm >= 530 && hhmm < 630) || (weekday == 7 && hhmm >= 930 && hhmm < 1030) )); then
+    finished 5
+    echo "deploy: refused, nothing changed: a closed window (05:30-06:30, Sunday 09:30-10:30, Brasilia time); run scripts/prod/deploy.sh again after it" >&2
+    exit 5
+fi
+
 rm -rf "$work"
 mkdir -p "$work/src"
 git -C "$top" archive "$sha" | tar -x -C "$work/src"
@@ -72,15 +92,67 @@ update_prod() {
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(win "$work/src/scripts/prod/update-prod.ps1")" \
         -VenvPath "$(win "$PROD_HOME/.venv-prod")" -DataForgeHome "$(win "$PROD_HOME")" "$@"
 }
+ninho() {
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(win "$work/src/scripts/prod/ninho-task.ps1")" "$@"
+}
 args=(-Wheel "$(win "${wheels[0]}")" -Constraints "$(win "$work/constraints.txt")"
       -Python "$(tr -d '[:space:]' < "$work/src/.python-version")")
 
+# The ninho server: task=1 while its task exists, up=1 while this deploy has not stopped it.
+task=1 up=1
+stop_server() {
+    [[ $task == 1 && $up == 1 ]] || return 0
+    local stop=0
+    ninho -Stop -VenvPath "$(win "$PROD_HOME/.venv-prod")" || stop=$?
+    case $stop in
+        0) up=0 ;;
+        2) task=0 ;;
+        *) return "$stop" ;;
+    esac
+}
+start_server() {   # starts it and runs the smoke test; fails when the smoke test does
+    [[ $task == 1 ]] || return 0
+    if [[ $up == 0 ]]; then
+        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || return
+        up=1
+    fi
+    ninho -Smoke
+}
+roll_back() {
+    stop_server || echo "deploy: the ninho server did not stop for the rollback" >&2
+    update_prod -Rollback || echo "deploy: the rollback failed too; prod needs a look" >&2
+    if start_server; then
+        echo "deploy: the release before is back and the ninho server answers" >&2
+    else
+        echo "deploy: the ninho server does not answer after the rollback either; prod needs a look" >&2
+    fi
+}
+
 echo "deploy: ${sha:0:12} -> $PROD_HOME"
 rc=0
-update_prod "${args[@]}" || rc=$?
+update_prod -Check || rc=$?
+case $rc in
+    0) stop_server || rc=$?
+       if [[ $rc != 0 ]]; then
+           echo "deploy: the ninho server did not stop (exit $rc); nothing changed" >&2
+           ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || true
+           finished 3
+           exit 3
+       fi ;;
+    3|5) ;;   # refused before anything was stopped: said below
+    *) finished "$rc"
+       echo "deploy: update-prod -Check failed (exit $rc); nothing changed" >&2
+       exit "$rc" ;;
+esac
+if [[ $rc == 0 ]]; then
+    update_prod "${args[@]}" || rc=$?
+fi
 if [[ $rc == 0 ]]; then
     python3 "$work/src/scripts/prod/mirror_workspace.py" "$work/src/workspaces/GetFinance" \
         "$PROD_HOME/workspaces/GetFinance" "$work/workspace-backup" || rc=$?
+fi
+if [[ $rc == 0 ]] && ! start_server; then
+    rc=6
 fi
 case $rc in
     0) finished 0
@@ -90,14 +162,21 @@ case $rc in
        else
            echo "deploy: the C4 diagrams did not build; $PROD_HOME/arquitetura.html is the previous one" >&2
        fi ;;
-    3) finished 3
-       echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2
-       exit 3 ;;
-    4) finished 4
-       echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2
-       exit 4 ;;
+    3|4|5)
+       [[ $up == 1 ]] || start_server || echo "deploy: the ninho server does not answer; prod needs a look" >&2
+       finished "$rc"
+       case $rc in
+           3) echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2 ;;
+           4) echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2 ;;
+           5) echo "deploy: refused, nothing changed: a job runs; run scripts/prod/deploy.sh again when it ends" >&2 ;;
+       esac
+       exit "$rc" ;;
+    6) echo "deploy: ${sha:0:12} FAILED the smoke test; rolling back to the previous release" >&2
+       roll_back
+       finished 6
+       exit 6 ;;
     *) echo "deploy: ${sha:0:12} FAILED (exit $rc); rolling back to the previous release" >&2
-       update_prod -Rollback || echo "deploy: the rollback failed too; prod needs a look" >&2
+       roll_back
        finished "$rc"
        exit "$rc" ;;
 esac

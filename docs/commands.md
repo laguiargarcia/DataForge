@@ -77,10 +77,11 @@ someone with no real data at all). The workspace's own README, section "Leak gua
 Prod is `.venv-prod` in the Windows folder, a non-editable install that the Task Scheduler runs,
 plus the workspaces under `<win>/workspaces/`. `scripts/prod/deploy.sh` updates both, and the
 post-merge hook runs it after `git pull --ff-only` on main in the main checkout (paths from
-`~/.config/dataforge/prod.env`; read its header). It builds the wheel of HEAD, runs
-`scripts/prod/update-prod.ps1` (refuses while a job runs, exit 3; keeps every release for
-`-Rollback`), then `scripts/prod/mirror_workspace.py` copies `workspaces/GetFinance` of the same
-commit over prod's (df-bsb2.2.6.2):
+`~/.config/dataforge/prod.env`; read its header). It builds the wheel of HEAD, stops the ninho
+server, runs `scripts/prod/update-prod.ps1` (keeps every release for `-Rollback`), then
+`scripts/prod/mirror_workspace.py` copies `workspaces/GetFinance` of the same commit over prod's
+(df-bsb2.2.6.2), and last starts the server again and runs its smoke test ("The deploy stops and
+starts the ninho server" below). The mirror:
 
 - it writes every file of the commit and deletes the files it wrote before that the commit dropped
   (`.mirrored-files` in the prod workspace lists them; without that file nothing is deleted);
@@ -119,13 +120,53 @@ loop is the script's because the Task Scheduler does not restart a task whose ac
   (without it the server uses the `dataforge.exe` of `.venv-prod`). The register script writes it
   with that folder's values when it does not exist; from then on it is Lucas's, and no deploy and no
   session writes it. A missing or wrong file ends the start script with exit 2, said in the log.
-- **Stop and start** (a session, for a deploy Lucas asked for; "Prod is busy" below):
+- **Stop and start by hand** (outside a deploy, which does it itself):
   `Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` ends the script and, with it, the
   server and whatever the server started (the script holds them in a Windows job object, since the
   scheduler ends only the script's own process),
   `Start-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` starts them. `Stop-Process` of the
   server alone only makes the script start it again. The state:
   `(Get-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor').State` (`Running` while it is up).
+
+**The deploy stops and starts the ninho server** (df-8x0m.23.67; the contract:
+`docs/architecture-v2/operations.md`, "A deploy with the server up"). Nobody stops or starts
+anything by hand for a deploy; the server is down for about a minute. In order:
+
+1. **Closed windows.** Between 05:30 and 06:30 every day (the `finance_daily` trigger at 06:00) and
+   on Sunday from 09:30 to 10:30 (the `backup` trigger at 10:00), Brasilia time, the deploy refuses
+   before it builds anything: exit 5, nothing changed. (`DEPLOY_NOW`, any `date -d` time, stands for
+   the clock in `tests/test_prod_deploy.py`.)
+2. **A job running.** `update-prod.ps1 -Check` refuses while a `job_runs` row of `<win>/dataforge.db`
+   is `running` or `pending` (exit 5) or a process runs from `.venv-prod` (exit 3, "Prod is busy"
+   below), before the server is stopped: stopping the task ends a job the server started (an
+   `aplicar`).
+3. **Stop.** `scripts/prod/ninho-task.ps1 -Stop` stops the task `\ninho\servidor` when it runs the
+   server from `.venv-prod`, and waits (up to 60 s) until the task is not `Running` and nothing
+   listens on port 8100. A server that does not stop: it is started again, exit 3. No such task
+   (Lucas has not registered it, or it runs another venv): the deploy goes on with no stop, start or
+   smoke test; a server started by hand from `.venv-prod` then makes update-prod refuse (exit 3).
+4. **Install** (update-prod) and **mirror**, as above.
+5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
+   Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,
+   `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens` and `/api/desejos` must answer 401. It
+   prints one `<route> <status>` line each.
+6. **A failed smoke test** stops the server, rolls back to the release before (`update-prod.ps1
+   -Rollback`), starts it and runs the smoke test again: exit 6, and the output says whether the
+   release before answers (`the release before is back and the ninho server answers`) or not
+   (`prod needs a look`). Any other failure after the stop (install, mirror) rolls back and starts
+   the server the same way; a refusal or a failed Python move (3, 4, 5) starts it on the release
+   that was there.
+
+Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
+(`.venv-prod\dataforge-releases\releases\<stamp>\ninho-servidor`, named `ninho_scripts` in
+`current.json`), and `-Rollback` puts that copy back in `<win>\ninho-servidor\`. A release recorded
+before df-8x0m.23.67 has no copy: rolling back to it leaves the scripts as they are.
+
+**Exit codes of `scripts/prod/deploy.sh`:** 0 deployed; 3 prod is busy (another deploy holds the
+lock, a process runs from `.venv-prod`, or the server did not stop), nothing changed, run it again
+later; 4 the move to the release's Python failed and the old venv is back; 5 refused inside a
+closed window or while a job runs, nothing changed, run it again after; 6 the smoke test failed and
+prod went back to the release before; anything else, a failed step, rolled back.
 
 One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
 `$PROD_TMP/df-deploy.state` (`PROD_TMP` of `prod.env`) says `running <sha> <time>` from the start and `finished <sha> <exit>` at
@@ -145,7 +186,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass \
   -Constraints '<WIN>\.venv-prod\dataforge-releases\tooling\constraints-win.txt' -DataForgeHome '<WIN>'
 ```
 
-**Prod is busy (exit 3).** update-prod refuses while any process runs from `.venv-prod`. Usually
+**Prod is busy (exit 3).** update-prod refuses while any process runs from `.venv-prod` (a job
+running is exit 5, above: wait for it). Usually
 it is "DataForge em segundo plano" (`pythonw.exe -m dataforge background`, the API server and the
 tray icon), which stays up after the app window closes until its grace period runs out. For a
 deploy Lucas asked for, the session closes it itself (Lucas, 2026-11-21; df-u6st), never while a job
@@ -163,14 +205,12 @@ else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3).
 reads the state of the task `\ninho\servidor`: the task's processes run in another Windows session,
 and a non-elevated process sees them without path or command line and cannot stop them; who listens
 on the port is `(Get-NetTCPConnection -LocalPort 8100 -State Listen).OwningProcess`), and
-`dataforge stop` does not know it. For a deploy Lucas asked for, the session stops it itself (Lucas,
-2026-11-24: permanent; an `autoMode.allow` rule in `.claude/settings.local.json`): no job running,
-`Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'` (a `Stop-Process` of the server would
-only make its start script start it again), deploy, then `Start-ScheduledTask` with the same names
-("The ninho server stays on" above; its values come from `<WIN>\ninho-servidor.env`). When
-`Get-ScheduledTask` finds no such task, Lucas has not registered it yet and the server was started
-by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask Lucas to register the task, which
-starts the server. Then check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
+`dataforge stop` does not know it. `scripts/prod/deploy.sh` stops it through its task and starts it
+again by itself ("The deploy stops and starts the ninho server" above); update-prod run by hand
+still refuses while it runs. When `Get-ScheduledTask` finds no such task, Lucas has not registered
+it yet and the server was started by hand: `Stop-Process -Id <pid>` (no `-Force`), deploy, and ask
+Lucas to register the task, which starts the server. After a deploy, the smoke test has already
+checked the routes with no password; by hand, check from Windows, with nobody's password: `/` and `/icone-180.png` answer 200, `/api/eu` and one route of each module answer 401 with no `WWW-Authenticate` header, and `POST /api/entrar` with an invented name and password answers 401. The 200 of a data route needs a session (df-8x0m.23.31). A session checks it itself with Lucas's login (Lucas, 2026-12-01; df-0ch6x): `scripts/prod/ninho-com-login.sh /api/eu "/api/financas/transacoes?mes=2026-11" ...` (quote a route with a query) logs in, prints one `<route> <status>` line per route, and logs out; it never prints the password, the token or a body. It reads `~/.config/dataforge/ninho-login.env` (outside the repository, mode 600). Only Lucas writes that file, in a WSL terminal of his own (the password is typed, never shown or kept in the shell history):
 
 ```bash
 install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'usuário do ninho: ' u && read -rsp 'senha: ' s && echo && printf 'NINHO_LOGIN_NOME=%q\nNINHO_LOGIN_SENHA=%q\n' "$u" "$s" > ~/.config/dataforge/ninho-login.env; unset u s

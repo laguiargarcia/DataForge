@@ -2,7 +2,9 @@
 
 The script runs for real in a throwaway git repository; uv, wslpath and powershell.exe are stubs on
 PATH that record their arguments, so no test touches prod, Windows or the network. npx (LikeC4) is a
-stub too: its build writes a placeholder page.
+stub too: its build writes a placeholder page. The ninho server is a fake too (df-8x0m.23.67): the
+powershell.exe stub names each call by what it does (check, stop, install, start, smoke, rollback)
+and answers the exit codes a test gives for that kind of call.
 """
 import os
 import shutil
@@ -34,11 +36,22 @@ while [[ $# -gt 0 ]]; do
 done
 """,
     "wslpath": '#!/usr/bin/env bash\necho "W:$2"\n',
-    # One exit code per call, from STUB_RCS ("3" or "1 0"...); 0 once they run out.
+    # Each call is one kind; its exit codes come from STUB_RC_<kind> ("3" or "1 0"...), one per
+    # call of that kind, and 0 once they run out.
     "powershell.exe": """#!/usr/bin/env bash
-echo "ps $*" >> "$STUB_LOG"
-n=$(grep -c '^ps ' "$STUB_LOG")
-rcs=($STUB_RCS)
+case "$*" in
+  *"ninho-task.ps1 -Stop"*) kind=stop ;;
+  *"ninho-task.ps1 -Start"*) kind=start ;;
+  *"ninho-task.ps1 -Smoke"*) kind=smoke ;;
+  *update-prod.ps1*-Rollback*) kind=rollback ;;
+  *update-prod.ps1*-Check*) kind=check ;;
+  *update-prod.ps1*) kind=install ;;
+  *) kind=unknown ;;
+esac
+echo "ps $kind $*" >> "$STUB_LOG"
+n=$(grep -c "^ps $kind " "$STUB_LOG")
+var=STUB_RC_$kind
+rcs=(${!var:-})
 exit "${rcs[$((n-1))]:-0}"
 """,
     # npx --yes likec4@V validate|build ... -o DIR SRC; every call exits STUB_NPX_RC (0 by default).
@@ -74,8 +87,10 @@ def prod(tmp_path):
     config = tmp_path / "prod.env"
     config.write_text(f"PROD_HOME={home}\nPROD_TMP={tmp_path / 'ctmp'}\n", encoding="utf-8")
     # UV: `uv run` exports the real uv's path, which deploy.sh prefers to PATH (df-n8ac.28).
+    # DEPLOY_NOW: a Wednesday noon, outside the closed windows, whatever the real clock says.
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "UV": str(bin_dir / "uv"),
-           "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log"), "STUB_RCS": "0"}
+           "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log"),
+           "DEPLOY_NOW": OPEN}
     return {"repo": repo, "env": env, "log": tmp_path / "calls.log", "home": home, "tmp": tmp_path}
 
 
@@ -83,8 +98,28 @@ def _deploy(cwd: Path, env: dict) -> subprocess.CompletedProcess:
     return subprocess.run(["bash", str(SCRIPT)], cwd=cwd, env=env, capture_output=True, text=True, check=False)
 
 
+def _with(prod, **rcs: str) -> dict:
+    """The deploy's environment, with the exit codes of each kind of call (STUB_RC_<kind>)."""
+    return {**prod["env"], **{f"STUB_RC_{kind}": codes for kind, codes in rcs.items()}}
+
+
 def _ps_calls(log: Path) -> list[str]:
+    if not log.exists():
+        return []
     return [line for line in log.read_text(encoding="utf-8").splitlines() if line.startswith("ps ")]
+
+
+def _kinds(prod) -> list[str]:
+    return [line.split()[1] for line in _ps_calls(prod["log"])]
+
+
+def _install_calls(prod) -> list[str]:
+    return [line for line in _ps_calls(prod["log"]) if line.split()[1] == "install"]
+
+
+OPEN = "2026-12-02 12:00"   # a Wednesday
+DEPLOYED = ["check", "stop", "install", "start", "smoke"]
+ROLLED_BACK = ["check", "stop", "install", "rollback", "start", "smoke"]
 
 
 def test_deploys_head_with_the_lock_constraints_and_the_release_python(prod):
@@ -92,7 +127,7 @@ def test_deploys_head_with_the_lock_constraints_and_the_release_python(prod):
     assert r.returncode == 0, r.stderr
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
     assert f"deploy: {sha[:12]} OK" in r.stdout
-    [call] = _ps_calls(prod["log"])
+    [call] = _install_calls(prod)
     work = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}"
     assert f"-File W:{work}/src/scripts/prod/update-prod.ps1" in call   # the release's own update-prod
     assert f"-VenvPath W:{prod['home']}/.venv-prod" in call
@@ -104,34 +139,130 @@ def test_deploys_head_with_the_lock_constraints_and_the_release_python(prod):
     assert (work / "src" / "tracked.txt").is_file()   # the wheel is built from HEAD's tree
 
 
+def test_the_ninho_server_is_stopped_before_the_install_and_started_and_checked_after(prod):
+    r = _deploy(prod["repo"], prod["env"])
+    assert r.returncode == 0, r.stderr
+    assert _kinds(prod) == DEPLOYED
+    calls = _ps_calls(prod["log"])
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    work = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}"
+    venv = f"-VenvPath W:{prod['home']}/.venv-prod"
+    assert f"-File W:{work}/src/scripts/prod/update-prod.ps1 {venv} -DataForgeHome W:{prod['home']} -Check" in calls[0]
+    for call in calls[1], calls[3]:   # the release's own ninho-task.ps1, on prod's venv
+        assert f"-File W:{work}/src/scripts/prod/ninho-task.ps1 -" in call
+        assert call.endswith(venv)
+    assert calls[4].endswith("ninho-task.ps1 -Smoke")
+
+
+def test_without_the_ninho_task_the_server_is_neither_started_nor_checked(prod):
+    # ninho-task -Stop exits 2 when no task runs the server from prod's venv (not registered yet).
+    r = _deploy(prod["repo"], _with(prod, stop="2"))
+    assert r.returncode == 0, r.stderr
+    assert _kinds(prod) == ["check", "stop", "install"]
+
+
+def test_a_server_that_does_not_stop_changes_nothing_and_is_started_again(prod):
+    r = _deploy(prod["repo"], _with(prod, stop="3"))
+    assert r.returncode == 3
+    assert "did not stop" in r.stderr
+    assert _kinds(prod) == ["check", "stop", "start"]
+    assert not _mirrored(prod).exists()
+
+
+@pytest.mark.parametrize(("rcs", "said"), [({"check": "5"}, "a job runs"), ({"check": "3"}, "prod is busy")])
+def test_a_refusal_before_the_stop_touches_nothing(prod, rcs, said):
+    """update-prod -Check refuses while a job runs (exit 5) or the API holds the venv (exit 3):
+    stopping the server first would kill a job it started (df-8x0m.23.66)."""
+    r = _deploy(prod["repo"], _with(prod, **rcs))
+    assert r.returncode == int(rcs["check"])
+    assert said in r.stderr
+    assert "nothing changed" in r.stderr
+    assert _kinds(prod) == ["check"]
+
+
+def test_a_failed_check_changes_nothing_and_is_not_rolled_back(prod):
+    r = _deploy(prod["repo"], _with(prod, check="1"))
+    assert r.returncode == 1
+    assert "-Check failed (exit 1); nothing changed" in r.stderr
+    assert _kinds(prod) == ["check"]
+
+
+@pytest.mark.parametrize("now", ["2026-12-02 05:30", "2026-12-02 06:29", "2026-12-06 05:45",
+                                 "2026-12-06 09:30", "2026-12-06 10:29"])
+def test_a_deploy_inside_a_closed_window_changes_nothing(prod, now):
+    """05:30-06:30 every day (finance_daily at 06:00), Sunday 09:30-10:30 (backup at 10:00)."""
+    r = _deploy(prod["repo"], {**prod["env"], "DEPLOY_NOW": now})
+    assert r.returncode == 5
+    assert "closed window" in r.stderr
+    assert not prod["log"].exists()   # nothing built, nothing stopped, nothing installed
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert _state(prod) == f"finished {sha} 5\n"
+
+
+@pytest.mark.parametrize("now", ["2026-12-02 05:29", "2026-12-02 06:30", "2026-12-06 09:29",
+                                 "2026-12-06 10:30", "2026-12-05 09:45", "2026-12-02T09:45:00-03:00"])
+def test_a_deploy_outside_the_closed_windows_goes_on(prod, now):
+    r = _deploy(prod["repo"], {**prod["env"], "DEPLOY_NOW": now})
+    assert r.returncode == 0, r.stderr
+    assert _kinds(prod) == DEPLOYED
+
+
+def test_the_windows_are_in_brasilia_time(prod):
+    r = _deploy(prod["repo"], {**prod["env"], "DEPLOY_NOW": "2026-12-02T08:45:00Z", "TZ": "UTC"})
+    assert r.returncode == 5   # 05:45 in Brasilia
+
+
 def test_a_busy_prod_is_left_alone_not_rolled_back(prod):
-    r = _deploy(prod["repo"], {**prod["env"], "STUB_RCS": "3"})
+    r = _deploy(prod["repo"], _with(prod, install="3"))
     assert r.returncode == 3
     assert "nothing changed" in r.stderr
-    assert len(_ps_calls(prod["log"])) == 1
+    assert _kinds(prod) == DEPLOYED   # the server it stopped is started again
+
+
+def test_a_job_that_started_after_the_check_is_left_alone_not_rolled_back(prod):
+    r = _deploy(prod["repo"], _with(prod, install="5"))
+    assert r.returncode == 5
+    assert "a job runs" in r.stderr
+    assert _kinds(prod) == DEPLOYED
 
 
 def test_a_failed_python_move_is_not_rolled_back(prod):
     # update-prod already put the old venv back (exit 4, df-n8ac.30); a rollback would move prod.
-    r = _deploy(prod["repo"], {**prod["env"], "STUB_RCS": "4"})
+    r = _deploy(prod["repo"], _with(prod, install="4"))
     assert r.returncode == 4
     assert "prod is as it was" in r.stderr
-    assert len(_ps_calls(prod["log"])) == 1
+    assert _kinds(prod) == DEPLOYED
 
 
 def test_a_failed_install_rolls_back(prod):
-    r = _deploy(prod["repo"], {**prod["env"], "STUB_RCS": "1 0"})
+    r = _deploy(prod["repo"], _with(prod, install="1"))
     assert r.returncode == 1
-    calls = _ps_calls(prod["log"])
-    assert len(calls) == 2
-    assert "-Rollback" in calls[1]
+    assert _kinds(prod) == ROLLED_BACK
     assert "rolling back" in r.stderr
+    assert "the release before is back and the ninho server answers" in r.stderr
 
 
 def test_a_failed_rollback_is_reported(prod):
-    r = _deploy(prod["repo"], {**prod["env"], "STUB_RCS": "1 1"})
+    r = _deploy(prod["repo"], _with(prod, install="1", rollback="1"))
     assert r.returncode == 1
     assert "the rollback failed too" in r.stderr
+
+
+def test_a_failed_smoke_test_rolls_back_and_starts_the_release_before(prod):
+    r = _deploy(prod["repo"], _with(prod, smoke="1 0"))
+    assert r.returncode == 6
+    assert _kinds(prod) == [*DEPLOYED, "stop", "rollback", "start", "smoke"]
+    assert "FAILED the smoke test; rolling back" in r.stderr
+    assert "the release before is back and the ninho server answers" in r.stderr
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert _state(prod) == f"finished {sha} 6\n"
+    assert not _page(prod).exists()
+
+
+def test_a_release_before_that_does_not_answer_either_is_reported(prod):
+    r = _deploy(prod["repo"], _with(prod, smoke="1 1"))
+    assert r.returncode == 6
+    assert "does not answer after the rollback either" in r.stderr
 
 
 def test_a_worktree_never_deploys(prod):
@@ -167,9 +298,9 @@ def test_the_workspace_of_the_same_commit_is_mirrored_after_the_install(prod):
     assert "1 written" in r.stdout
 
 
-@pytest.mark.parametrize("rcs", ["3", "4", "1 0"])
-def test_no_mirror_when_the_install_did_not_go_through(prod, rcs):
-    _deploy(prod["repo"], {**prod["env"], "STUB_RCS": rcs})
+@pytest.mark.parametrize("rc", ["3", "4", "5", "1"])
+def test_no_mirror_when_the_install_did_not_go_through(prod, rc):
+    _deploy(prod["repo"], _with(prod, install=rc))
     assert not _mirrored(prod).exists()
 
 
@@ -179,7 +310,7 @@ def test_prod_still_a_git_checkout_installs_the_engine_but_keeps_the_workspace(p
     assert r.returncode == 0, r.stderr
     assert "still a git checkout" in r.stdout
     assert not _mirrored(prod).exists()
-    assert len(_ps_calls(prod["log"])) == 1
+    assert _kinds(prod) == DEPLOYED
 
 
 def test_a_failed_mirror_rolls_the_engine_back(prod):
@@ -188,9 +319,7 @@ def test_a_failed_mirror_rolls_the_engine_back(prod):
     ws.write_text("a file where the workspace folder goes\n", encoding="utf-8")
     r = _deploy(prod["repo"], prod["env"])
     assert r.returncode == 1
-    calls = _ps_calls(prod["log"])
-    assert len(calls) == 2
-    assert "-Rollback" in calls[1]
+    assert _kinds(prod) == ROLLED_BACK   # the server, still stopped, starts on the release before
     assert "mirror: FAILED" in r.stderr
 
 
@@ -215,12 +344,13 @@ def test_a_failed_c4_build_warns_and_keeps_the_deploy_and_the_previous_page(prod
     assert r.returncode == 0
     assert "did not build" in r.stderr
     assert _page(prod).read_text(encoding="utf-8") == "previous\n"
-    assert len(_ps_calls(prod["log"])) == 1
+    assert _kinds(prod) == DEPLOYED
 
 
-@pytest.mark.parametrize("rcs", ["3", "4", "1 0"])
+@pytest.mark.parametrize("rcs", [{"install": "3"}, {"install": "4"}, {"check": "5"}, {"install": "1"},
+                                 {"smoke": "1"}])
 def test_no_c4_build_when_the_deploy_did_not_go_through(prod, rcs):
-    _deploy(prod["repo"], {**prod["env"], "STUB_RCS": rcs})
+    _deploy(prod["repo"], _with(prod, **rcs))
     assert not _page(prod).exists()
 
 
@@ -228,9 +358,11 @@ def _state(prod) -> str:
     return (prod["tmp"] / "ctmp" / "df-deploy.state").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize(("rcs", "rc"), [("0", 0), ("3", 3), ("4", 4), ("1 0", 1)])
+@pytest.mark.parametrize(("rcs", "rc"), [({}, 0), ({"install": "3"}, 3), ({"install": "4"}, 4),
+                                        ({"check": "5"}, 5), ({"install": "1"}, 1), ({"smoke": "1"}, 6),
+                                        ({"stop": "3"}, 3)])
 def test_every_ending_is_recorded_as_finished(prod, rcs, rc):
-    r = _deploy(prod["repo"], {**prod["env"], "STUB_RCS": rcs})
+    r = _deploy(prod["repo"], _with(prod, **rcs))
     assert r.returncode == rc
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
     assert _state(prod) == f"finished {sha} {rc}\n"
@@ -254,7 +386,7 @@ def test_a_failed_build_leaves_the_deploy_running_for_the_next_to_report(prod):
     r = _deploy(prod["repo"], env)
     assert r.returncode != 0
     assert _state(prod).startswith("running ")
-    assert not prod["log"].exists() or not _ps_calls(prod["log"])   # update-prod never ran
+    assert not _ps_calls(prod["log"])   # update-prod never ran
     assert "did not reach its end" in _deploy(prod["repo"], prod["env"]).stderr
 
 
