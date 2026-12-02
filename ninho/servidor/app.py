@@ -33,9 +33,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, edicoes, leitura
+from ninho.financas import aplicar, edicoes, extratos, leitura
 from ninho.lista.rotas import rotas as rotas_lista
-from ninho.servidor import dependencias, pessoas, sessoes
+from ninho.servidor import banco, dependencias, pessoas, sessoes
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir
 
 TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
@@ -295,6 +295,74 @@ def andamento_aplicar(run_id: uuid.UUID, workspace: Annotated[Path, Depends(_wor
         raise HTTPException(status.HTTP_404_NOT_FOUND, "execução não encontrada") from erro
     except aplicar.SemMotor as erro:
         raise _sem_motor(erro) from erro
+
+
+_STATUS_EXTRATO = {"grande": 413, "tipo": 415, "nome": 422, "invalido": 422, "conflito": 409}
+
+
+def _pasta_extratos() -> Path:
+    """The folder of the statement PDFs, ``extratos`` beside the app database; it is made by the first upload."""
+    try:
+        return banco.caminho().parent / "extratos"
+    except banco.SemBanco as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
+
+
+def _extrato_pedido(workspace: Path) -> dict:
+    """The engine's answer to the ``extrato`` job. 409 while another job holds the workspace; 502 when the engine fails."""
+    try:
+        return extratos.pedir(workspace)
+    except aplicar.Ocupado as ocupado:
+        qual = f"o job {ocupado.job}" if ocupado.job else "outra execução"
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{qual} está rodando; tente de novo quando acabar") from ocupado
+    except aplicar.SemMotor as erro:
+        raise _sem_motor(erro) from erro
+
+
+@app.post("/api/financas/extratos", status_code=status.HTTP_201_CREATED)
+async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noqa: PLR0913 -- the request and the name and the person and the connection and the folder and the workspace
+                         pessoa: Annotated[dict, Depends(exigir("financas"))],
+                         conn: Annotated[sqlite3.Connection, Depends(conexao)],
+                         pasta: Annotated[Path, Depends(_pasta_extratos)],
+                         workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """Keep the PDF of a bank statement (the raw body, ``Content-Type: application/pdf``, its file name in
+    ``nome``) as sent by the person, and ask the engine for the ``extrato`` job. The PDF stays even
+    when the job cannot be asked: ``execucao`` is then null and ``aviso`` says why (502 when the engine fails)."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
+    try:
+        guardado = await extratos.guardar(conn, pasta, pessoa["id"], nome, request.stream(),
+                                          request.headers.get("content-length", ""))
+    except extratos.Recusa as recusa:
+        raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
+    try:
+        return {**guardado, "execucao": _extrato_pedido(workspace), "aviso": None}
+    except HTTPException as erro:
+        if erro.status_code == status.HTTP_409_CONFLICT:
+            return {**guardado, "execucao": None, "aviso": erro.detail}
+        raise HTTPException(erro.status_code, f"o PDF foi guardado como {guardado['arquivo']}, mas o job extrato "
+                                              f"não foi pedido: {erro.detail}") from erro
+
+
+@app.get("/api/financas/extratos")
+def listar_extratos(pessoa: Annotated[dict, Depends(exigir("financas"))],
+                    conn: Annotated[sqlite3.Connection, Depends(conexao)],
+                    pasta: Annotated[Path, Depends(_pasta_extratos)]) -> dict:
+    """The PDFs the person logged in sent, the newest first; nobody sees the ones of another person."""
+    return {"arquivos": extratos.listar(conn, pasta, pessoa["id"])}
+
+
+@app.post("/api/financas/extratos/job", status_code=status.HTTP_202_ACCEPTED, dependencies=_FINANCAS)
+def pedir_extrato(workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """Ask the engine for the ``extrato`` job again (when an upload found the workspace busy); the run to follow."""
+    return _extrato_pedido(workspace)
+
+
+@app.get("/api/financas/extratos/{run_id}", dependencies=_FINANCAS)
+def andamento_extrato(run_id: uuid.UUID, workspace: Annotated[Path, Depends(_workspace)],
+                      esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
+    """The state of an ``extrato`` run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
+    return andamento_aplicar(run_id, workspace, esperar)
 
 
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])

@@ -408,6 +408,11 @@ curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"subcatego
   http://127.0.0.1:8100/api/financas/correcoes/<transaction id>      # saved in the workspace's edits file (data/edicao.db)
 curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/aplicar                # "apply": the server asks the engine (`dataforge run ... --detach --if-busy refuse`); answers the run id (of the apply already running, if any, with only `run_id`, `job`, `state`); 409 while another job runs
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esperar=60'   # the run's state; esperar holds the answer until it ends (up to 60 s)
+curl -b ninho.cookies -H 'Content-Type: application/pdf' --data-binary @extrato.pdf \
+  'http://127.0.0.1:8100/api/financas/extratos?nome=extrato-2026-01.pdf'   # keeps the PDF in `extratos` beside NINHO_BANCO and asks the job `extrato`; 201 with `execucao`; 413 over 20 MB, 415, 422, 409 (same bytes or name)
+curl -b ninho.cookies http://127.0.0.1:8100/api/financas/extratos            # the PDFs the person logged in sent
+curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/extratos/job   # asks the `extrato` job again (409 while another job runs)
+curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?esperar=60'   # the state of that run
 ```
 
 - `NINHO_DATAFORGE`: the DataForge executable the server calls; default, the `dataforge` installed

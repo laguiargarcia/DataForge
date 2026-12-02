@@ -25,6 +25,17 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   (`edicoes.py::corrigir`, `::desfazer`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
+- Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
+  the raw body, `Content-Type: application/pdf`; no multipart, which is not a dependency) in `extratos` beside the app
+  database, then asks for the job `extrato` (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir_job`).
+  The answer has `execucao` (the run to follow at `GET /api/financas/extratos/<run id>`) or, when another job holds the
+  workspace, `execucao: null` and `aviso`; `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
+  declared length first, then what arrives), 415 not `application/pdf`, 422 a name that is not a plain `.pdf` file
+  name or content that does not start `%PDF-` and end `%%EOF`, 409 same bytes under any name or a name already taken,
+  502 (the PDF stays, the text says so) when the engine does not answer. The layout and the account are not read
+  here: the job does it. Who sent each file is a row of `extratos_enviados` in the app database, not a mark in the
+  folder, so the pipeline reads the folder as before; `GET /api/financas/extratos` lists only the files of the person
+  logged in (df-7m4yx). Files put in the folder by hand belong to nobody and are not listed.
 - Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
 - Creates, changes and deletes the logged person's categories and classification rules
   (`edicoes.py::salvar_categoria`, `::excluir_categoria`, `::salvar_regra`, `::excluir_regra`; routes
@@ -70,6 +81,11 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 `test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data).
 
 ## Known traps
+
+- The folder `extratos` is made by the first upload (its parent, the app database's, must exist); a list never makes it.
+  A PDF is written to a temporary `.subindo-*.parcial` of the same folder and linked to its name, so the job never reads
+  half a PDF; an upload that died leaves its temporary until the next upload deletes the ones over an hour old
+  (`extratos.py::_temporario`, `::_limpar_parciais`).
 
 - A second apply follows the run already going, so an edit made after that run read the edits is
   not in it: the run ends "applied" and the pending notice comes back, to apply again
