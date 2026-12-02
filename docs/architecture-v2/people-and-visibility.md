@@ -82,10 +82,10 @@ in this file's history). Not built yet: the implementation is the children of df
   reconnect can change the connection's id), the mark known only to the server (the pipeline has
   to pick each person's dictionary), and a mark per transaction (no account holds two people's
   rows).
-- **Still to be answered by Lucas:** whether her category list starts empty or as a copy of his;
-  whether, when one pays the other's card or sends the other money, each seeing only their own side
-  is fine; whether her investments follow the owner of the bank accounts of the same connection.
-  Until he answers, the implementation takes: empty, yes, yes.
+- **Also decided** (Lucas, 2026-12-01, "essas 3 perguntas é isso mesmo"): a new person's category
+  list starts empty, not as a copy of someone else's; when one pays the other's card or sends the
+  other money, each sees only their own side (an outgoing for one, an incoming for the other); a
+  person's investments follow the owner of the bank accounts of the same connection.
 
 ### What the mark has to serve
 
