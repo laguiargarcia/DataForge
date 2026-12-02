@@ -101,7 +101,7 @@ def test_quem_perde_e_quem_ganha_veem_a_pendencia_ate_o_aplicar_de_cada_um(clien
     assert (do_beto["versao"], do_beto["pendente"]) == (1, True)
 
 
-def test_banco_de_edicoes_de_antes_das_pessoas_com_dois_financistas_recusa_com_409(cliente, workspace, banco, ids):
+def test_banco_de_edicoes_de_antes_das_pessoas_com_dois_financistas_recusa_com_409(cliente, workspace, banco, ids, capsys):
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "beto", ["financas"])
     arquivo = banco_de_edicoes.caminho(workspace)
@@ -113,6 +113,8 @@ def test_banco_de_edicoes_de_antes_das_pessoas_com_dois_financistas_recusa_com_4
     conta = leitura.contas_publicadas(workspace)[0]["account_uuid"]
     assert cliente.get(ROTA, auth=ANA).status_code == 409
     assert cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": ids["ana"]}, auth=ANA).status_code == 409
+    assert main(["financas", "contas-sem-dono", "ana", "--banco", str(banco), "--workspace", str(workspace)]) == 1
+    assert "nada mudou" in capsys.readouterr().err
 
 
 def test_quem_nao_e_admin_recebe_403_e_sem_sessao_401(cliente, workspace, ids):
