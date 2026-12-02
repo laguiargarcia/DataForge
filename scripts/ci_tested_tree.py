@@ -15,7 +15,8 @@ the run tests another tree and MARKER is skipped.
 tested_tree, on a push: HEAD is a merge of exactly two parents whose tree is HEAD^2's (the PR's head),
 and the latest check runs of HEAD^2 (commits/<sha>/check-runs, every page) hold, from GitHub Actions
 and in ONE check suite (one run of this workflow): MARKER, tests, tests-windows and testloop-tools
-passed (testloop-tools may be skipped, see SKIPPABLE), and every `tests-shard (i/N)`, i = 1..N, passed (a docs-only PR's run skips them, df-n8ac.53,
+passed (testloop-tools may be skipped, see SKIPPABLE), and every `tests-shard (i/N)`, i = 1..N,
+passed (a docs-only PR's run skips them, df-n8ac.53,
 and tested no code). That run tested this push's very tree, so CI skips the Windows jobs and the
 other jobs that only repeat it (docs/testing.md). Anything else, and anything the script cannot know
 (another event, git failing, `gh` missing, failing or hanging, an answer that is not the JSON

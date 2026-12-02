@@ -31,7 +31,8 @@ jobs:
     # and the gates accept those skipped parts only when classify passed and said 'true'.
     # testloop (df-n8ac.52.1): 'false' only on a PR into the default branch whose changed paths touch
     # nothing the mutation tool or its environment is made of (ci_classify.py, TESTLOOP_PATHS); then
-    # testloop-tools is skipped. Anything else, an empty output included, runs it.
+    # testloop-tools is skipped. The skip needs classify's success explicitly (a failed or cancelled
+    # classify may still expose outputs of steps that ended before it failed): anything else runs it.
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
@@ -858,10 +859,10 @@ jobs:
           [ "$MUTATION" = "success" ] || [ "$MUTATION" = "skipped" ] || exit 1
   testloop-tools:
     # Tests of the test loop tools themselves (map, check, mutate, gate). A required check that a PR
-    # may skip (df-n8ac.52.1): only when classify passed and said testloop=false, so a failed classify
-    # runs it; ci_tested_tree.py accepts that skip on the PR head's check runs.
+    # may skip (df-n8ac.52.1): only when classify succeeded and said testloop=false, so a failed classify
+    # runs it whatever its outputs say; ci_tested_tree.py accepts that skip on the PR head's check runs.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.testloop != 'false')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

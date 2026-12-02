@@ -630,7 +630,7 @@ DOCS_TEST_FILES = ("tests/test_arquitetura_*.py", "tests/test_beads_check.py", "
                    "tests/test_ci_classify.py")
 
 
-def _simulate(jobs: dict, event: str, classify: str, outputs: dict[str, str]) -> dict[str, str]:
+def _simulate(jobs: dict, event: str, classify: str, outputs: dict[str, str], stale: bool = False) -> dict[str, str]:
     """Each job's result on `event` when classify ends `classify` and the jobs that pass give
     `outputs`: "skipped" when its `if:` is false, else "success" (classify's own result as given)."""
     results: dict[str, str] = {}
@@ -646,14 +646,16 @@ def _simulate(jobs: dict, event: str, classify: str, outputs: dict[str, str]) ->
             status = {"always": True, "cancelled": False, "success": all(r == "success" for r in got),
                       "failure": "failure" in got}
             names = {f"needs.{n}.result": results[n] for n in needs} | {"github.event_name": event}
-            names |= _outputs(jobs, needs, results, outputs)
+            names |= _outputs(jobs, needs, results, outputs, stale)
             results[name] = "success" if _condition(job.get("if"), names, status) else "skipped"
     return results
 
 
-def _outputs(jobs: dict, needs: list[str], results: dict[str, str], outputs: dict[str, str]) -> dict[str, str]:
-    """needs.<n>.outputs.<o> of each need: empty when it did not pass, as GitHub gives it."""
-    return {f"needs.{n}.outputs.{o}": outputs.get(o, '["target"]') if results[n] == "success" else ""
+def _outputs(jobs: dict, needs: list[str], results: dict[str, str], outputs: dict[str, str],
+             stale: bool = False) -> dict[str, str]:
+    """needs.<n>.outputs.<o> of each need: empty when it did not pass, as GitHub gives it, unless
+    `stale`: then they are kept, as when a job fails after its steps wrote them."""
+    return {f"needs.{n}.outputs.{o}": outputs.get(o, '["target"]') if stale or results[n] == "success" else ""
             for n in needs for o in jobs[n].get("outputs", {})}
 
 
@@ -752,7 +754,8 @@ def _testloop_checks(jobs: dict) -> list[str]:
     """df-n8ac.52.1: testloop-tools is skipped only when classify passed and said testloop=false, on
     any event: a PR that touches nothing of the mutation tool skips it and every other job runs; an
     empty, 'true' or any other value, a failed or cancelled classify, runs it. A skipped required
-    check counts as green, so that is the one skip it may have."""
+    check counts as green, so that is the one skip it may have. A failed or cancelled classify runs it
+    also when its outputs are still set, since GitHub may keep those of steps that ended before the failure."""
     problems = []
     for event in ("pull_request", "push", "workflow_dispatch"):
         for classify, value, skips in [
@@ -760,10 +763,12 @@ def _testloop_checks(jobs: dict) -> list[str]:
             ("success", '["target"]', False),
             ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
         ]:
+            for stale in (False, True):
+                results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"testloop": value}, stale)
+                if (results["testloop-tools"] == "skipped") != skips:
+                    problems.append(f"testloop-tools on {event} with classify {classify} and testloop {value!r} "
+                                    f"(outputs kept: {stale}) is {results['testloop-tools']}")
             results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"testloop": value})
-            if (results["testloop-tools"] == "skipped") != skips:
-                problems.append(f"testloop-tools on {event} with classify {classify} and testloop {value!r} "
-                                f"is {results['testloop-tools']}")
             others = {n for n, r in results.items() if r == "skipped"} - {"testloop-tools"}
             plain = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS)
             if others != {n for n, r in plain.items() if r == "skipped"} - {"testloop-tools"}:
@@ -1111,6 +1116,8 @@ LOOPHOLES = [
         "if": "needs.classify.outputs.testloop == 'true' && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     ("testloop-tools-without-the-testloop-condition", _testloop_checks, _set("testloop-tools", None, {
         "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+    ("testloop-tools-skipped-by-stale-outputs-of-a-failed-classify", _testloop_checks, _set("testloop-tools", None, {
+        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("testloop-tools-skipped-when-classify-did-not-succeed", _testloop_checks, _set("testloop-tools", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {

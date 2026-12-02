@@ -35,7 +35,8 @@ DOC_FOLDERS = ("docs", "arquitetura")
 CODE_FOLDERS = ("scripts", "tests")
 # What the mutation tool and its environment are made of: a path equal to one of these, or under
 # one that ends in "/", or starting with one that ends in "*" (df-n8ac.52.1).
-TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*", "uv.lock", "pyproject.toml",
+TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
+                  "tests/conftest.py", "uv.lock", "pyproject.toml",
                   ".python-version", ".github/workflows/ci.yml")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
