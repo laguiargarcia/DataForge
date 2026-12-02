@@ -122,8 +122,8 @@ The `itemId` also carries a **`connector`** block (from `GET /items/{id}`):
 **Pain (before df-6j6):** every time a connection is deleted and re-created, `item_id` and
 every `account.id` change; the old account map, keyed by `account.id`, then needed a manual edit.
 Today the account identity is derived from the natural key below, so no account map needs an
-edit. A delete-and-recreate still breaks the daily job today: see the known trap at the end of §4
-(df-plnmm).
+edit, and a delete-and-recreate is read as the same account: the end of §4 says how, and what it
+does not do (df-plnmm).
 
 ### When do IDs actually change?
 
@@ -189,15 +189,36 @@ than trusting the per-account fields.
   `item_id` (see §5). Two holdings with the same institution, kind and maturity day cannot be told
   apart once both ids change: they are matched in id order.
 
-**Known trap: a delete-and-recreate stops `finance_daily` at `curate` (df-plnmm.2, open).**
-The accounts side is done (df-plnmm.1): `functions.py::current_account_ids` reads the old and the new
-`account.id` as one account when both have the same bank code, kind and last 4 digits and the old one
-stopped arriving before the new one first arrived, so `cleansed.accounts` and `dim_account` have the
-new id only, and bills, balance snapshots, the balance check and the holdings' institution follow it
-(`cleansed.account_ids` keeps every id). `cleansed.transactions` still carries the old id: `curate`
-fails on "rows not carried one to one" and every task after it is skipped, every day, and the new item
-brings the same transactions under new ids. Until df-plnmm.2 is fixed, do not reconnect by editing
-`ITEM_IDS` alone.
+**A delete-and-recreate is read as the same account (df-plnmm).**
+`functions.py::current_account_ids` reads the old and the new `account.id` as one account when both
+have the same bank code, kind and last 4 digits and the old one stopped arriving before the new one
+first arrived. From raw on, every script uses the current id (`functions.py::to_current_account`):
+
+- `cleansed.accounts` and `dim_account` have the new id only; `cleansed.account_ids` keeps every id
+  raw ever had, which is how a holding fetched under the old item finds its institution.
+- Bills, balance snapshots and the balance check continue the account's history under the new id. A
+  statement the new item brings again is a re-issue of the same account and due month
+  (`functions.py::kept_bill_ids`).
+- Transactions: the new item brings its window again under new ids. A transaction of the old id
+  leaves cleansed when the new id has one of the same day, amount and description, repeats counted
+  (`functions.py::reconnect_twins`); raw keeps it. What only the old id has stays: the days before
+  the new window, and inside it the rule of any other day applies (a card row or a PENDING one that
+  is gone from the latest fetch leaves; a POSTED bank row stays, `functions.py::GONE_IS_REMOVED`).
+
+What it does not do:
+
+- **Both ids in one fetch are never joined.** If the old and the new item are both in `ITEM_IDS` for
+  one daily fetch, the two ids share a fetch day, are taken for two accounts, and `dim_accounts`
+  fails on "account_uuid is not unique" every day; raw is never edited, so it does not heal. Replace
+  the old item id by the new one in the same edit of `ITEM_IDS` (§9).
+- **An account with no bank code is never joined** (an item with no BANK account, or a connector
+  that sends only agency/account): two such accounts with the same last 4 digits cannot be told
+  from one, so `dim_accounts` fails as above.
+- **A correction made on a transaction of the old id does not follow its twin** (`data/edicao.db`
+  keys corrections by transaction id; df-z9tvs, open): the twin goes back to its automatic category.
+- Not checked against Pluggy itself: that a re-created item returns the same day, amount and
+  description (nobody has reconnected since the rule exists). A transaction that does not match
+  stays, and the balance check shows the difference.
 
 ---
 
@@ -315,9 +336,10 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 ## 9. How GetFinance onboards a new bank today
 
 1. `workspaces/GetFinance/.env` → a new bank appends its `item_id` to `ITEM_IDS`; a reconnect
-   replaces the old item's id with the new one (the old item is deleted at Pluggy). Today a
-   reconnect breaks the daily job at `dim_accounts` and may double transactions: see the known
-   trap in §4 (df-plnmm). When the item has investments it also needs step 3.
+   replaces the old item's id with the new one **in the same edit** (the old item is deleted at
+   Pluggy): a fetch that brings the old and the new item together keeps their accounts apart for
+   good (end of §4, df-plnmm). Nothing else needs an edit: accounts, bills, balances, transactions
+   and holdings continue under the new ids.
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
 3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → optional:
