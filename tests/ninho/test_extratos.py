@@ -236,8 +236,9 @@ def test_corpo_acima_do_limite_pelo_tamanho_dito_e_413_sem_ler_uma_parte_do_corp
         lido.append("lido")
         yield b"x"
 
+    leitura = extratos.ler_corpo(corpo(), str(extratos.LIMITE + 1))
     with pytest.raises(extratos.Recusa) as erro:
-        asyncio.run(extratos.ler_corpo(corpo(), str(extratos.LIMITE + 1)))
+        asyncio.run(leitura)
     assert erro.value.motivo == "grande"
     assert lido == []   # the generator never ran: not one chunk was read
 
