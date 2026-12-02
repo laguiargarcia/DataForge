@@ -15,7 +15,8 @@ the run tests another tree and MARKER is skipped.
 tested_tree, on a push: HEAD is a merge of exactly two parents whose tree is HEAD^2's (the PR's head),
 and the latest check runs of HEAD^2 (commits/<sha>/check-runs, every page) hold, from GitHub Actions
 and in ONE check suite (one run of this workflow): MARKER, tests, tests-windows and testloop-tools
-passed, and every `tests-shard (i/N)`, i = 1..N, passed (a docs-only PR's run skips them, df-n8ac.53,
+passed (testloop-tools may be skipped, see SKIPPABLE), and every `tests-shard (i/N)`, i = 1..N,
+passed (a docs-only PR's run skips them, df-n8ac.53,
 and tested no code). That run tested this push's very tree, so CI skips the Windows jobs and the
 other jobs that only repeat it (docs/testing.md). Anything else, and anything the script cannot know
 (another event, git failing, `gh` missing, failing or hanging, an answer that is not the JSON
@@ -37,6 +38,12 @@ from pathlib import Path
 MARKER = "tested-head-tree"
 # The required checks of the PR run besides the shards; sonar and mutation-ok run again on the push.
 PASSED = ("tests", "tests-windows", "testloop-tools")
+# testloop-tools alone may be skipped (df-n8ac.52.1): a PR run skips it when classify said
+# testloop=false, that is, its diff touches nothing the tool tests read, so the push, which has the
+# PR head's very tree, skips nothing it should have run. Any other cause of a skip leaves a mark
+# that fails this check: docs_only skips the shards too and tested_tree is false on a PR run, and a
+# classify that failed or was cancelled runs the job (fail-safe `if`) or leaves the shards unpassed.
+SKIPPABLE = ("testloop-tools",)
 ACTIONS = "github-actions"
 MERGE_PARENTS = 2
 PER_PAGE = 100
@@ -108,6 +115,10 @@ def passed(run: dict) -> bool:
     return run.get("status") == "completed" and run.get("conclusion") == "success"
 
 
+def skipped(run: dict) -> bool:
+    return run.get("status") == "completed" and run.get("conclusion") == "skipped"
+
+
 def suite(run: dict) -> object:
     check_suite = run.get("check_suite")
     return check_suite.get("id") if isinstance(check_suite, dict) else None
@@ -122,7 +133,7 @@ def suite_tested(runs: list[dict]) -> bool:
     same = [r for r in ours if suite(r) == suite(markers[0])]
     for name in PASSED:
         found = [r for r in same if r.get("name") == name]
-        if len(found) != 1 or not passed(found[0]):
+        if len(found) != 1 or not (passed(found[0]) or (name in SKIPPABLE and skipped(found[0]))):
             raise Unknown(f"{name} did not pass in the run that holds {MARKER}")
     shards = [(SHARD.fullmatch(str(r.get("name"))), r) for r in same]
     shards = [(int(m[1]), int(m[2]), r) for m, r in shards if m]

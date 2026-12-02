@@ -2,7 +2,7 @@
 
 Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
 library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`
-for $GITHUB_OUTPUT; the reasons go to stderr.
+and `testloop=true` or `testloop=false` for $GITHUB_OUTPUT; the reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
 --default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/ or tests/ folder
@@ -12,6 +12,12 @@ docs-only. A push, a manual run, a pull request that changes no file and a pull 
 other branch are never docs-only: then every job runs. The base matters because the required checks
 sit on the PR's head commit and changing a PR's base starts no new run: a docs-only PR stacked on a
 feature branch, retargeted to main, would carry that branch's code in on checks that never ran it. On a docs-only run CI skips the jobs that only test code (docs/testing.md).
+
+`testloop` (df-n8ac.52.1) is false only on a pull_request into the default branch whose changed paths
+(read the same way) touch nothing the mutation tool or its environment is made of: TESTLOOP_PATHS.
+Then the job testloop-tools is skipped. Anything else is true: a push, a manual run, a PR into
+another branch, a PR that changes no file, and paths that cannot be read (then this script fails and
+prints nothing, and the job's condition runs it too).
 
     python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push
@@ -27,6 +33,11 @@ from pathlib import Path, PurePosixPath
 
 DOC_FOLDERS = ("docs", "arquitetura")
 CODE_FOLDERS = ("scripts", "tests")
+# What the mutation tool and its environment are made of: a path equal to one of these, or under
+# one that ends in "/", or starting with one that ends in "*" (df-n8ac.52.1).
+TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
+                  "tests/conftest.py", "uv.lock", "pyproject.toml",
+                  ".python-version", ".github/workflows/ci.yml")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
@@ -36,6 +47,18 @@ def is_doc(path: str) -> bool:
     if len(parts) > 1 and parts[0] in DOC_FOLDERS:
         return True
     return path.endswith(".md") and not any(folder in CODE_FOLDERS for folder in parts[:-1])
+
+
+def is_testloop(path: str) -> bool:
+    return any(path.startswith(p.removesuffix("*")) if p.endswith(("/", "*")) else path == p for p in TESTLOOP_PATHS)
+
+
+def testloop(event: str, paths: list[str], base_branch: str, default_branch: str) -> bool:
+    """Whether job testloop-tools must run: false only for a PR into the default branch that reads
+    as a non-empty list of paths none of which is_testloop."""
+    if not (into_default(event, base_branch, default_branch) and paths):
+        return True
+    return any(is_testloop(p) for p in paths)
 
 
 def into_default(event: str, base_branch: str, default_branch: str) -> bool:
@@ -81,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
+    print(f"testloop={'true' if testloop(args.event, paths, args.base_branch, args.default_branch) else 'false'}")
     return 0
 
 
