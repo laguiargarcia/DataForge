@@ -989,12 +989,11 @@ def prod_problems(model: dict | None, issue: dict, reason: str, extra_labels, ch
     return [f"{what}. {boxes} {'tocam' if len(hits) > 1 else 'toca'} o que uma tela ou a API leem e roda na prod do Windows (a caixa, uma "
             f"mãe ou uma filha dela tem a tag `{SERVED_TAG}` no arquitetura/modelo.json do origin/main): só "
             "está pronto depois que o servidor da prod serviu (CLAUDE.md, df-p0pu). Depois do run na prod, "
-            "confira o que a tela lê e espere 200. DataForge e app Finanças (porta 8000): "
-            f"`{PROD_CHECK}` para cada tabela que a tela lê (o servidor de pé: abra o app pelo atalho "
-            "\"Finanças (GetFinance)\" da área de trabalho, ou `dataforge serve` do `.venv-prod`), ou abra "
-            "a tela no app. ninho (porta 8100, atrás do login): abra a tela no celular ou no navegador do "
-            "PC, ou peça a rota com uma sessão (`POST /api/entrar`, depois `/api/...` com o cookie; "
-            "docs/commands.md). Escreva no `--reason` `Servido pela prod:` com o que rodou e o status (ex.: "
+            "confira o que a tela lê e espere 200. DataForge (porta 8000): "
+            f"`{PROD_CHECK}` para cada tabela lida (o servidor de pé: `dataforge serve` do `.venv-prod`). "
+            "ninho (porta 8100, atrás do login): peça cada rota com o login de Lucas, "
+            "`scripts/prod/ninho-com-login.sh <rota>...` (docs/commands.md), ou abra a tela no celular ou "
+            "no navegador do PC. Escreva no `--reason` `Servido pela prod:` com o que rodou e o status (ex.: "
             "`Servido pela prod: Invoke-WebRequest .../tables/<tabela> 200`)."]
 
 
