@@ -9,7 +9,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from scripts.prod import deploy_status as ds
-from tests.sessions_repo import add_worktree, git, make_repo, write
+from tests.sessions_repo import GIT_ENV, add_worktree, git, make_repo, write
 
 SCRIPT = Path(ds.__file__)
 HEAD = "a" * 40
@@ -182,7 +182,7 @@ def test_the_hook_says_a_checkout_long_behind_origin_and_nothing_with_no_state_f
     write(repo / "novo.txt", "n\n")
     git(repo, "add", ".")
     subprocess.run(["git", "-C", str(repo), "commit", "-q", "-m", "merged long ago"], check=True,
-                   env={**os.environ, "GIT_COMMITTER_DATE": "2026-01-01T12:00:00"})
+                   env={**os.environ, **GIT_ENV, "GIT_COMMITTER_DATE": "2026-01-01T12:00:00"})
     git(repo, "push", "-q", "origin", "main")
     git(repo, "reset", "-q", "--hard", checkout["head"])
     assert "behind origin/main for" in checkout["run"]().stdout

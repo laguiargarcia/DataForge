@@ -20,6 +20,7 @@ Without the config (a clone that is not the prod machine) it says nothing. It ne
 session: any error or a command slower than five seconds ends it silently with exit 0. Standard
 library only: the hook runs it with `python3 -S`.
 """
+import contextlib
 import os
 import subprocess
 import sys
@@ -98,10 +99,10 @@ def timer_is_off() -> bool:
     return _run("systemctl", "--user", "is-active", TIMER).stdout.strip() != "active"
 
 
-def main() -> int:
+def main() -> None:
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
     if not config.is_file():
-        return 0
+        return
     tmp = Path(read_config(config)["PROD_TMP"])
     here = Path(__file__).resolve().parent
     main_checkout = Path(_git(here, "rev-parse", "--path-format=absolute", "--git-common-dir")).parent
@@ -114,11 +115,9 @@ def main() -> int:
     text = notice(Seen(state, head, pending_since, behind_time, timer_is_off()), int(time.time()))
     if text:
         print(f"Automatic deploy (scripts/prod/deploy_status.py): {text}")
-    return 0
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except Exception:  # noqa: BLE001 -- a SessionStart hook never fails the session
-        sys.exit(0)
+    with contextlib.suppress(Exception):   # a SessionStart hook never fails the session
+        main()
+    sys.exit(0)
