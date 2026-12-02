@@ -19,17 +19,22 @@ jobs:
     # green for a required check, so each skipped job runs unless docs_only is 'true', and a classify
     # that failed (docs_only empty) runs everything; tests and tests-windows accept a skipped part
     # only when classify passed and said 'true'. Standard library only: no install.
-    # Also whether a push to main is a tree a green PR run already tested (scripts/ci_tested_tree.py,
-    # df-n8ac.65): a merge whose tree is its PR head's, which a successful pull_request run of this
-    # workflow tested with every tests-shard passing. Then the Linux chain, sonar and the affected
-    # mutation run again (the caches and Sonar's history of main) and the jobs that only repeat that
-    # run are skipped: the Windows ones, orders, testloop-tools, telas-ninho. Fails safe the same
-    # way: tested_tree empty or anything but 'true' runs everything, and the gates accept those
-    # skipped parts only when classify passed and said 'true'.
+    # Also, on a pull request, whether the commit it tests (the PR's head merged into its base) has
+    # the head's own tree, and on a push to main whether this is a tree such a run passed
+    # (scripts/ci_tested_tree.py, df-n8ac.65). A PR run whose tree is its head's runs the job
+    # tested-head-tree, which states so on the head commit; a push is a tested tree when it is a merge
+    # whose tree is its second parent's, the PR's head, and that head's check runs hold, in one run,
+    # tested-head-tree, tests, tests-windows, testloop-tools and every tests-shard passed. Then the
+    # Linux chain, sonar and the affected mutation run again (the caches and Sonar's history of main)
+    # and the jobs that only repeat that run are skipped: the Windows ones, orders, testloop-tools,
+    # telas-ninho. Fails safe the same way: tested_tree empty or anything but 'true' runs everything,
+    # and the gates accept those skipped parts only when classify passed and said 'true'.
     runs-on: ubuntu-latest
-    permissions: { contents: read, actions: read }   # actions: the PR runs of the merged head
+    timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
+    permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
     outputs:
       docs_only: "${{ steps.paths.outputs.docs_only }}"
+      head_tree: "${{ steps.tree.outputs.head_tree }}"
       tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
       - uses: actions/checkout@v7
@@ -44,14 +49,26 @@ jobs:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"} --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"
       - id: tree
-        name: Is this push a tree a green PR run tested
-        # Only a push can be; any other event prints false without asking GitHub. An API error or an
-        # answer it cannot read is false too.
+        name: Does this run test its head's tree, or push a tree a PR run passed
+        # A PR asks git only; a push also reads the head's check runs; any other event prints false.
+        # A missing or failing gh, an answer it cannot read, any error: false, and every job runs.
         env:
           EVENT: ${{ github.event_name }}
           REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci_tested_tree.py --event "$EVENT" --repo "$REPO" >> "$GITHUB_OUTPUT"
+  tested-head-tree:
+    # The PR run's word, read by a later push to main (scripts/ci_tested_tree.py, df-n8ac.65): this run
+    # tests exactly the tree of the PR's head. Skipped otherwise. It gates nothing and no job needs it,
+    # so it can never be the reason a required check is skipped.
+    needs: [classify]
+    if: needs.classify.outputs.head_tree == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: This run tests the tree of the PR's head
+        run: echo "the merge this run tests has the tree of the PR's head"
   leak-scan:
     runs-on: ubuntu-latest
     steps:

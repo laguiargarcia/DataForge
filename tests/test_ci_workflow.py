@@ -23,8 +23,13 @@ CI = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
 
 # The ruleset "Main: checks do CI obrigatórios" on GitHub; keep the two in step.
 REQUIRED = {"leak-scan", "quality", "tests", "tests-windows", "testloop-tools", "sonar", "mutation-ok"}
-# Comments on the PR; it reports the other jobs and gates nothing.
-NOT_GATING = {"report"}
+# The jobs no required check reaches, and why that is right. Neither may be needed by any job: a job
+# that needs one is skipped with it.
+NOT_GATING = {
+    "report": "comments on the PR; it reports the other jobs and gates nothing",
+    "tested-head-tree": "the PR run's word that it tested its head's tree, read only by a later push to "
+                        "main (scripts/ci_tested_tree.py, df-n8ac.65): skipped is its answer, not a failure",
+}
 # The measured mutation costs (scripts/testloop/costs.py, df-n8ac.39).
 COSTS = ".mutation_costs.json"
 # The costs a full run split its shards by, saved inside its mutmut cache (df-n8ac.39).
@@ -67,7 +72,12 @@ def test_the_required_checks_are_jobs():
 
 def test_every_job_is_required_or_needed_by_a_required_job():
     jobs = _jobs()
-    assert set(jobs) - _gating_jobs(jobs) - NOT_GATING == set()
+    assert set(jobs) - _gating_jobs(jobs) - set(NOT_GATING) == set()
+    assert _needing_not_gating(jobs) == []
+
+
+def _needing_not_gating(jobs: dict) -> list[str]:
+    return [f"{name} needs {need}" for name, job in jobs.items() for need in _needs(job) if need in NOT_GATING]
 
 
 def _uses(steps: list[dict], action: str) -> list[dict]:
@@ -588,8 +598,8 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "tested_tree": "false"}
-DOCS_OUTPUTS = {"docs_only": "true", "tested_tree": "false", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
@@ -643,11 +653,11 @@ def _docs_checks(jobs: dict) -> list[str]:
     a docs-only PR only while classify passed and said so, and every part it does not skip passed."""
     problems = []
     runs = [
-        ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED, True),
-        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS}, True),
-        ("a push", "push", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report"}, True),
-        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report"}, True),
-        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS}, False),
+        ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED | {MARKER}, True),
+        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, True),
+        ("a push", "push", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
+        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
+        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, False),
     ]
     for label, event, classify, outputs, expected, gates_pass in runs:
         results = _simulate(jobs, event, classify, outputs)
@@ -673,7 +683,10 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "tested_tree": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true"}
+# A PR run whose tested merge has its head's tree.
+HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
+MARKER = "tested-head-tree"
 # The jobs a push of a tested tree skips besides those every push skips (tests-docs, report).
 TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "orders", "testloop-tools",
                   "telas-ninho"}
@@ -683,17 +696,21 @@ TESTED_REQUIRED_SKIPPED = {"testloop-tools"}
 
 def _tested_checks(jobs: dict) -> list[str]:
     """A push of a tested tree skips exactly TESTED_SKIPPED (and what every push skips) and both gates
-    pass; a push whose classify failed runs every job and fails them. Each gate passes a tested tree
+    pass; a push whose classify failed runs every job and fails them. A PR run of its head's tree runs
+    every job and tested-head-tree too, which a failed classify skips. Each gate passes a tested tree
     only while classify passed and said so, and every part it does not skip passed."""
     problems = []
-    every_push = {DOCS_TESTS, "report"}
+    every_push = {DOCS_TESTS, "report", MARKER}
     runs = [
-        ("a push of a tested tree", "success", TESTED_OUTPUTS, TESTED_SKIPPED | every_push, True),
-        ("a push whose classify failed", "failure", TESTED_OUTPUTS, every_push, False),
-        ("a push whose classify was cancelled", "cancelled", TESTED_OUTPUTS, every_push, False),
+        ("a push of a tested tree", "push", "success", TESTED_OUTPUTS, TESTED_SKIPPED | every_push, True),
+        ("a push whose classify failed", "push", "failure", TESTED_OUTPUTS, every_push, False),
+        ("a push whose classify was cancelled", "push", "cancelled", TESTED_OUTPUTS, every_push, False),
+        ("a PR run of its head's tree", "pull_request", "success", HEAD_TREE_OUTPUTS, {DOCS_TESTS}, True),
+        ("a PR run of its head's tree whose classify failed", "pull_request", "failure", HEAD_TREE_OUTPUTS,
+         {DOCS_TESTS, MARKER}, False),
     ]
-    for label, classify, outputs, expected, gates_pass in runs:
-        results = _simulate(jobs, "push", classify, outputs)
+    for label, event, classify, outputs, expected, gates_pass in runs:
+        results = _simulate(jobs, event, classify, outputs)
         skipped = {name for name, result in results.items() if result == "skipped"}
         if skipped != expected:
             problems.append(f"{label} skips {sorted(skipped - expected)} and runs {sorted(expected - skipped)}")
@@ -718,17 +735,27 @@ def _classify_checks(jobs: dict) -> list[str]:
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
     the PR's base branch, told the base and the default branch (only a PR into the default branch
     may be docs-only). df-n8ac.65: its tested_tree is what scripts/ci_tested_tree.py prints, told the
-    event and the repository, with a read-only token that may read the runs. Both whole commands and
-    their env are pinned: the event's values reach them only through env:, quoted, and nothing else
-    can write either output."""
-    classify = jobs[CLASSIFY]
+    event and the repository, with a read-only token that may read check runs, and so is its
+    head_tree, which alone runs tested-head-tree: a job of one step, with no token, that nothing
+    needs. Both whole commands and their env are pinned: the event's values reach them only through
+    env:, quoted, and nothing else can write an output. classify has a timeout: a hung gh call
+    would hold every job that needs it."""
+    classify, marker = jobs[CLASSIFY], jobs.get(MARKER, {})
     checkout, paths, tree = (classify["steps"] + [{}, {}, {}])[:3]
     expected = {
         "steps": (len(classify["steps"]), 3),
         "fetch-depth": (checkout.get("with", {}).get("fetch-depth"), 0),
         "outputs": (classify.get("outputs"), {"docs_only": "${{ steps.paths.outputs.docs_only }}",
+                                              "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
-        "permissions": (classify.get("permissions"), {"contents": "read", "actions": "read"}),
+        "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
+        "timeout": (type(classify.get("timeout-minutes")) is int and 0 < classify["timeout-minutes"] <= 10, True),
+        "marker needs": (marker.get("needs"), [CLASSIFY]),
+        "marker if": (marker.get("if"), "needs.classify.outputs.head_tree == 'true'"),
+        "marker permissions": (marker.get("permissions"), {}),
+        "marker steps": (len(marker.get("steps", [])), 1),
+        "marker step": (sorted((marker.get("steps") or [{}])[0]), ["name", "run"]),
+        "needs of the marker": (_needing_not_gating(jobs), []),
         "paths id": (paths.get("id"), "paths"),
         "paths run": (str(paths.get("run")).strip(), CLASSIFY_RUN),
         "paths env": (paths.get("env"), {
@@ -955,6 +982,7 @@ def _tee_after_a_command(jobs: dict):
 
 
 GATE = "Gate each target on its shards"
+TREE_STEP = "Does this run test its head's tree, or push a tree a PR run passed"
 CHECK_MUTATION = "Check the mutation jobs"
 LOOPHOLES = [
     # (1) continue-on-error on a step that gates, or on a gating job.
@@ -1048,15 +1076,28 @@ LOOPHOLES = [
      _replace("tests-windows", GATE_STEP, '[ "$CLASSIFY" = "success" ] || exit 1\n', "")),
     # classify's commands and env, pinned.
     ("tree-run-defaults-to-tested", _classify_checks,
-     _replace(CLASSIFY, "Is this push a tree a green PR run tested", '>> "$GITHUB_OUTPUT"',
+     _replace(CLASSIFY, TREE_STEP, '>> "$GITHUB_OUTPUT"',
               '|| echo tested_tree=true >> "$GITHUB_OUTPUT"')),
     ("tree-run-reads-the-event-inline", _classify_checks,
-     _replace(CLASSIFY, "Is this push a tree a green PR run tested", '"$EVENT"', '"${{ github.event_name }}"')),
-    ("tree-env-another-repo", _classify_checks, lambda jobs: _step(jobs, CLASSIFY, "Is this push a tree a green PR run tested")["env"].update(REPO="${{ github.event.pull_request.head.repo.full_name }}")),
+     _replace(CLASSIFY, TREE_STEP, '"$EVENT"', '"${{ github.event_name }}"')),
+    ("tree-env-another-repo", _classify_checks, lambda jobs: _step(jobs, CLASSIFY, TREE_STEP)["env"].update(REPO="${{ github.event.pull_request.head.repo.full_name }}")),
     ("tree-step-skipped-on-a-pr", _classify_checks,
-     _set(CLASSIFY, "Is this push a tree a green PR run tested", {"if": "github.event_name == 'push'"})),
+     _set(CLASSIFY, TREE_STEP, {"if": "github.event_name == 'push'"})),
     ("tested-tree-output-from-elsewhere", _classify_checks,
      lambda jobs: jobs[CLASSIFY]["outputs"].update(tested_tree="${{ github.event_name == 'push' }}")),
+    ("classify-reading-actions-not-checks", _classify_checks,
+     _set(CLASSIFY, None, {"permissions": {"contents": "read", "actions": "read"}})),
+    ("classify-without-a-timeout", _classify_checks, _set(CLASSIFY, None, {"timeout-minutes": None})),
+    ("head-tree-output-from-elsewhere", _classify_checks,
+     lambda jobs: jobs[CLASSIFY]["outputs"].update(head_tree="${{ github.event_name == 'pull_request' }}")),
+    ("marker-on-every-run", _tested_checks, _set(MARKER, None, {"if": "always()"})),
+    ("marker-when-head-tree-is-not-false", _tested_checks,
+     _set(MARKER, None, {"if": "!cancelled() && needs.classify.outputs.head_tree != 'false'"})),
+    ("marker-on-the-tested-tree", _tested_checks,
+     _set(MARKER, None, {"if": "needs.classify.outputs.tested_tree == 'true'"})),
+    ("marker-pinned-if", _classify_checks, _set(MARKER, None, {"if": "needs.classify.outputs.head_tree != 'false'"})),
+    ("marker-with-a-token", _classify_checks, _set(MARKER, None, {"permissions": {"checks": "write"}})),
+    ("a-job-needs-the-marker", _classify_checks, lambda jobs: jobs["testloop-tools"].update(needs=["classify", MARKER])),
     ("classify-with-a-write-token", _classify_checks,
      _set(CLASSIFY, None, {"permissions": {"contents": "read", "actions": "write"}})),
     ("paths-run-defaults-to-docs", _classify_checks,
