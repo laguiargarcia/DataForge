@@ -26,7 +26,7 @@ jobs:
     # whose tree is its second parent's, the PR's head, and that head's check runs hold, in one run,
     # tested-head-tree, tests, tests-windows, testloop-tools and every tests-shard passed. Then the
     # Linux chain, sonar and the affected mutation run again (the caches and Sonar's history of main)
-    # and the jobs that only repeat that run are skipped: the Windows ones, orders, testloop-tools,
+    # and the jobs that only repeat that run are skipped: the Windows ones, orders, orders-getfinance, testloop-tools,
     # telas-ninho. Fails safe the same way: tested_tree empty or anything but 'true' runs everything,
     # and the gates accept those skipped parts only when classify passed and said 'true'.
     # testloop (df-n8ac.52.1): 'false' only on a PR into the default branch whose changed paths touch
@@ -412,8 +412,8 @@ jobs:
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
     # df-n8ac.29) and the coverage merge passed. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
-    # On a push of a tested tree (df-n8ac.65) telas-ninho and orders may be skipped, nothing else.
-    needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, coverage, classify, tests-docs]
+    # On a push of a tested tree (df-n8ac.65) telas-ninho, orders and orders-getfinance may be skipped, nothing else.
+    needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, coverage, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -425,13 +425,14 @@ jobs:
           TELAS: "${{ needs.telas-ninho.result }}"
           ARQUITETURA: "${{ needs.arquitetura.result }}"
           ORDERS: "${{ needs.orders.result }}"
+          ORDERS_GETFINANCE: "${{ needs.orders-getfinance.result }}"
           COVERAGE: "${{ needs.coverage.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE, coverage: $COVERAGE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -441,7 +442,7 @@ jobs:
           part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
           # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
           again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && part "$COVERAGE" || exit 1
+          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && again "$ORDERS_GETFINANCE" && part "$COVERAGE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -583,22 +584,40 @@ jobs:
           echo "orders $ORDER: --randomly-seed=$seed --hypothesis-profile=explore --hypothesis-seed=$seed" >> "$GITHUB_STEP_SUMMARY"
           uv run --frozen --no-sync python -m pytest tests -m 'not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
             -n auto --randomly-seed="$seed" --hypothesis-profile=explore --hypothesis-seed="$seed" 2>&1 | tee "report/orders-$ORDER.txt"
-      # The GetFinance suite too (df-xkhx.1): tests-getfinance runs it in one order, seed run id. Its own
-      # process, as in tests-getfinance (its `tests` package cannot share one with the engine's). It runs
-      # even when the engine suite failed, so one red order does not hide the other suite's.
-      - name: GetFinance suite in another random order
-        if: "!cancelled()"
-        shell: bash
-        env: { ORDER: "${{ matrix.order }}", RUN: "${{ github.run_id }}" }
-        run: |
-          mkdir -p report
-          seed=$(( RUN + ORDER ))
-          echo "orders $ORDER GetFinance: --randomly-seed=$seed --hypothesis-profile=explore --hypothesis-seed=$seed" >> "$GITHUB_STEP_SUMMARY"
-          uv run --frozen --no-sync python -m pytest workspaces/GetFinance -m 'not integration' -p no:cacheprovider \
-            -n auto --randomly-seed="$seed" --hypothesis-profile=explore --hypothesis-seed="$seed" 2>&1 | tee "report/orders-getfinance-$ORDER.txt"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "report-orders-${{ matrix.order }}", path: report/, if-no-files-found: ignore }
+  orders-getfinance:
+    # The GetFinance suite in the same two random orders as `orders` (df-xkhx.1), in a job of its own so
+    # it runs beside the engine's two (df-n8ac.52.3). tests-getfinance runs it in one order, seed run id.
+    # Its own pytest process, as there (its `tests` package cannot share one with the engine's). The
+    # seeds are the ones `orders (k/2)` uses, run id + k. The second order runs even when the first
+    # failed, so one red order does not hide the other; the step fails when either did.
+    needs: [classify]
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with: { enable-cache: true, cache-python: true }
+      - name: Install
+        run: uv sync --frozen
+      - name: GetFinance suite in two other random orders
+        shell: bash
+        env: { RUN: "${{ github.run_id }}" }
+        run: |
+          mkdir -p report
+          failed=0
+          for ORDER in 1 2; do
+            seed=$(( RUN + ORDER ))
+            echo "orders $ORDER GetFinance: --randomly-seed=$seed --hypothesis-profile=explore --hypothesis-seed=$seed" >> "$GITHUB_STEP_SUMMARY"
+            uv run --frozen --no-sync python -m pytest workspaces/GetFinance -m 'not integration' -p no:cacheprovider \
+              -n auto --randomly-seed="$seed" --hypothesis-profile=explore --hypothesis-seed="$seed" 2>&1 | tee "report/orders-getfinance-$ORDER.txt" || failed=1
+          done
+          exit $failed
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: report-orders-getfinance, path: report/, if-no-files-found: ignore }
   sonar:
     # SonarQube Cloud (df-ahua.1): coverage of new code, cognitive complexity, duplication, history.
     # Needs only the coverage merge, not the tests gate, so orders does not delay it (df-n8ac.37).
@@ -930,7 +949,7 @@ jobs:
     if: always() && github.event_name == 'pull_request'
     # mutation-targets: a failed pick leaves mutation skipped, which alone would read as fine.
     # mutation-ok: it writes the mutation gate's report (df-n8ac.32).
-    needs: [leak-scan, quality, tests, tests-getfinance, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
+    needs: [leak-scan, quality, tests, tests-getfinance, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, orders-getfinance, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
     runs-on: ubuntu-latest
     # The only job with a write token: it also posts the drawing diff (df-8x0m.23.38), not a job of its own.
     permissions: { contents: read, issues: write, pull-requests: write }
