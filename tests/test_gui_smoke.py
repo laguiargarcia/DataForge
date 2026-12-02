@@ -46,9 +46,9 @@ def test_run_app_caminho_feliz(monkeypatch):
     class FakeHeartbeat(QObject):
         server_lost = Signal()
         server_ok = Signal()
-        def __init__(self, port, kind, *a, **k):
+        def __init__(self, port, *a, **k):
             super().__init__()
-            events.append(("init", port, kind))
+            events.append(("init", port))
         def start(self): events.append("start")
         def stop(self): events.append("stop")
 
@@ -61,5 +61,5 @@ def test_run_app_caminho_feliz(monkeypatch):
     monkeypatch.setattr(mw, "MainWindow", lambda: window)
     monkeypatch.setattr(app, "exec", lambda: 0, raising=False)
     assert gui.run_app() == 0
-    assert events == [("gc_guard", True), "ensure_server", ("init", 8123, "admin"), "start", "stop"]
+    assert events == [("gc_guard", True), "ensure_server", ("init", 8123), "start", "stop"]
     window.show.assert_called_once()

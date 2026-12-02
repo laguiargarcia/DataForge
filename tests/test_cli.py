@@ -385,8 +385,8 @@ def test_serve_que_nao_subiu_sai_com_3(fake_server):
 
 
 @pytest.mark.parametrize("before", [None, "8000"])
-def test_serve_porta_vale_para_os_backends(fake_server, monkeypatch, before):
-    """--port reaches DATAFORGE_PORT, so app backends get the right DATAFORGE_API (and clients find it)."""
+def test_serve_porta_vale_para_os_clientes(fake_server, monkeypatch, before):
+    """--port reaches DATAFORGE_PORT, so clients find it."""
     import os
     from dataforge import compat
     if before is None:
@@ -407,30 +407,3 @@ def test_serve_reload_nao_registra_handler(fake_server, monkeypatch):
     assert calls == [(("dataforge.api:app",), {"host": "127.0.0.1", "port": 18998, "reload": True})]
     assert not hasattr(fake_server, "last")  # no uvicorn.Server was built
     assert instance.request_shutdown() is False
-
-
-def test_cli_app_inexistente(dataforge_home, monkeypatch):
-    from unittest.mock import MagicMock
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")  # the window process creates a QApplication first
-    box = MagicMock()
-    monkeypatch.setattr("dataforge.gui.app_window.QMessageBox.critical", box)  # modal: would block the test
-    result = CliRunner().invoke(app, ["app", "nao_existe", "x"])
-    assert result.exit_code == 1
-    assert "nao_existe" in result.output
-    assert "nao_existe" in box.call_args.args[2]
-
-
-def test_cli_app_chama_janela_e_home(tmp_path, monkeypatch):
-    monkeypatch.delenv("DATAFORGE_HOME", raising=False)
-    seen = {}
-
-    def fake(ws, name):
-        import os
-        seen.update(ws=ws, name=name, home=os.environ.get("DATAFORGE_HOME"))
-        return 0
-
-    monkeypatch.setattr("dataforge.gui.app_window.run_app_window", fake)
-    result = CliRunner().invoke(app, ["app", "w", "a", "--home", str(tmp_path)])
-    assert result.exit_code == 0
-    assert seen == {"ws": "w", "name": "a", "home": str(tmp_path)}
-    monkeypatch.delenv("DATAFORGE_HOME", raising=False)

@@ -1,4 +1,4 @@
-"""PresenceHeartbeat: the admin/app window tells the server it is open (Task 8)."""
+"""PresenceHeartbeat: the admin window tells the server it is open (Task 8)."""
 import json
 import socket
 import threading
@@ -54,13 +54,12 @@ def test_heartbeat_envia_presenca_e_saida(server):
     _app()
     from dataforge.gui.presence_client import PresenceHeartbeat
     port, seen = server
-    hb = PresenceHeartbeat(port, "admin")
+    hb = PresenceHeartbeat(port)
     hb.start()
     assert _pump(lambda: len(seen) >= 1)
     method, path, body = seen[0]
     assert (method, path) == ("POST", "/api/instance/presence")
     assert body["client_id"] == hb.client_id
-    assert body["kind"] == "admin"
     hb.stop()
     assert ("DELETE", f"/api/instance/presence/{hb.client_id}", None) in seen
 
@@ -70,7 +69,7 @@ def test_heartbeat_usa_o_intervalo_do_presence(server):
     from dataforge import presence
     from dataforge.gui.presence_client import PresenceHeartbeat
     port, _ = server
-    hb = PresenceHeartbeat(port, "app", workspace="w", app="a")
+    hb = PresenceHeartbeat(port)
     hb.start()
     assert hb._timer.interval() == presence.HEARTBEAT_SECONDS * 1000
     hb.stop()
@@ -84,7 +83,7 @@ def test_heartbeat_emite_server_lost():
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
     s.close()  # nothing listens here: connection refused
-    hb = PresenceHeartbeat(port, "admin")
+    hb = PresenceHeartbeat(port)
     lost = []
     hb.server_lost.connect(lambda: lost.append(1))
     hb.start()
@@ -98,7 +97,7 @@ def test_heartbeat_emite_server_ok_em_sucesso(server):
     _app()
     from dataforge.gui.presence_client import PresenceHeartbeat
     port, _ = server
-    hb = PresenceHeartbeat(port, "admin")
+    hb = PresenceHeartbeat(port)
     ok = []
     hb.server_ok.connect(lambda: ok.append(1))
     hb.start()
@@ -112,7 +111,7 @@ def test_heartbeat_nao_empilha_beats_e_usa_timeout(server):
     _app()
     from dataforge.gui.presence_client import PresenceHeartbeat
     port, seen = server
-    hb = PresenceHeartbeat(port, "admin")
+    hb = PresenceHeartbeat(port)
     try:
         hb._beat()
         hb._beat()  # first still pending: skipped
@@ -129,7 +128,7 @@ def test_heartbeat_stop_aborta_beat_pendente_e_e_idempotente(server):
     _app()
     from dataforge.gui.presence_client import PresenceHeartbeat
     port, seen = server
-    hb = PresenceHeartbeat(port, "admin")
+    hb = PresenceHeartbeat(port)
     hb._beat()
     from shiboken6 import isValid
     pending = next(iter(hb._inflight))
@@ -143,18 +142,3 @@ def test_heartbeat_stop_aborta_beat_pendente_e_e_idempotente(server):
     assert time.monotonic() - t0 < 0.5
     _pump(lambda: False, timeout=0.2)
     assert len(deletes()) == 1
-
-
-def test_beat_now_envia_ja_e_respeita_beat_em_voo(server):
-    _app()
-    from dataforge.gui.presence_client import PresenceHeartbeat
-    port, seen = server
-    hb = PresenceHeartbeat(port, "admin")
-    try:
-        hb.beat_now()
-        hb.beat_now()  # first still pending: skipped
-        assert len(hb._inflight) == 1
-        assert _pump(lambda: len(seen) >= 1 and not hb._inflight)
-        assert [m for m, *_ in seen] == ["POST"]
-    finally:
-        hb.stop()

@@ -34,7 +34,7 @@ window is a plain client of the single local server: no tray, no embedded daemon
   a warning and the banner stays). A successful beat hides the banner by itself.
 - `dataforge/gui/background.py` — the background process (hidden `dataforge background` command):
   owns the server (`DaemonThread`) and the system tray; its menu opens the admin window. The tray icon is
-  `dataforge/gui/icons.py` `default_icon()` (blue square, white "D"), also the default app window icon.
+  `dataforge/gui/icons.py` `default_icon()` (blue square, white "D").
 - `dataforge/gui/daemon.py` — `DaemonThread` (used by the background process only) hosts the embedded FastAPI app
   (`dataforge.api:app`) via uvicorn in a background thread; `DaemonServer` suppresses
   uvicorn's signal handlers so Qt owns SIGINT/SIGTERM.
@@ -64,28 +64,6 @@ Panels under `dataforge/gui/panels/` each export `class Panel(QWidget)`:
   can instantiate them uniformly.
 - Connect `workspace_changed` to every panel **before** `_load_workspaces()` emits the first
   workspace name (the documented "Pitfall 4" ordering in `main_window.py`).
-- `gui/app_window.py` — `AppWindow` shows one workspace app in a `QWebEngineView` at
-  `http://127.0.0.1:<port>/apps/<ws>/<app>/` (`dataforge app <ws> <app>`, `run_app_window`).
-  Navigation: only **main-frame** navigation outside the app (`is_inside_app`) goes to the system
-  browser, and only for `http`/`https`; iframes (data:, blob:, other origins) are always allowed, and
-  other schemes (data:, blob:, javascript:, file:) are refused silently. `localhost` counts as outside
-  (only `127.0.0.1` is the app's host). `target=_blank` links (`createWindow` returns a throwaway page)
-  also go to the system browser (http/https only; other schemes are dropped).
-  Storage: one persistent web profile per process (`app_profile()`, folder from
-  `compat.webengine_profile_dir()` = `<home>/webengine`), so localStorage/IndexedDB/cookies survive a
-  restart. Downloads (e.g. CSV export) are accepted into the user's Downloads folder with a status-bar
-  message: "Baixado: <name>" when the download completed, "Falha ao baixar: <name>" when it was
-  interrupted or cancelled.
-  Icon: `info.icon`, else `gui/icons.py` `default_icon()`, the background tray's icon (above).
-  Geometry is saved in `QSettings("DataForge", "apps/<ws>/<app>")` on close and on `aboutToQuit`
-  (Ctrl+C). Presence: `start_presence()`/`stop_presence()` drive a `PresenceHeartbeat(kind="app")`.
-  Server notice: `loadFinished(False)` does NOT show the banner (a refused link, 404 or 503 is not a
-  dead server); it calls `PresenceHeartbeat.beat_now()` and `server_lost` decides. The shared
-  `server_lost_banner.ServerLostBanner` ("DataForge desligado" + **Ligar de novo** → `ensure_server`
-  then `reload()`) is also used by `MainWindow`. `run_app_window` sets `AA_ShareOpenGLContexts` before
-  the `QApplication` exists (QtWebEngine requirement), then creates it before validating the app: an
-  unknown workspace or app shows `QMessageBox.critical` (and prints to stderr when there is one), since
-  under `pythonw` (the desktop shortcut) a stderr message would be invisible.
 - The job editor's "Retry attempts" and delay fields (`dataforge/gui/panels/job_editor.py::JobEditorPanel.__init__`) edit the
   job-level `retry`, which the engine ignores: only a task's `retry` counts (df-a16k).
 <!-- MANUAL-END:rules -->

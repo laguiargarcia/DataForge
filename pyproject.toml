@@ -184,9 +184,8 @@ name = "Core does not import the surfaces (CLI, API, GUI)"
 type = "forbidden"
 source_modules = [
     "dataforge.engine", "dataforge.parser", "dataforge.dag", "dataforge.db", "dataforge.models",
-    "dataforge.compat", "dataforge.tasks", "dataforge.conditions", "dataforge.apps",
+    "dataforge.compat", "dataforge.tasks", "dataforge.conditions",
     "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
-    "dataforge.app_backends", "dataforge.app_guard", "dataforge.shortcut",
 ]
 forbidden_modules = ["dataforge.cli", "dataforge.api", "dataforge.gui"]
 
@@ -217,8 +216,7 @@ type = "forbidden"
 source_modules = [
     "dataforge.engine", "dataforge.parser", "dataforge.dag", "dataforge.db", "dataforge.models",
     "dataforge.compat", "dataforge.tasks", "dataforge.conditions",
-    "dataforge.api", "dataforge.apps", "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
-    "dataforge.app_backends", "dataforge.app_guard", "dataforge.shortcut",
+    "dataforge.api", "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
 ]
 forbidden_modules = ["PySide6"]
 # The API reaches Qt only through the known API -> CLI import above (cli lazily imports the GUI).

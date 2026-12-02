@@ -1,6 +1,6 @@
 ---
 topic: Commands
-read_when: "When invoking project CLI / scripts, running tests, or the API server; running the GetFinance workspace's demo (`finance_demo`) or its tests; opening a workspace app (`dataforge app`, `--atalho`), `dataforge stop`, the background process and its auto-shutdown"
+read_when: "When invoking project CLI / scripts, running tests, or the API server; running the GetFinance workspace's demo (`finance_demo`) or its tests; `dataforge stop`, the background process and its auto-shutdown"
 last_synced_at: "2026-05-23T01:13:02Z"
 related_issues: [df-3qd, df-3ul]
 transversal: true
@@ -308,18 +308,16 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass \
 **Prod is busy (exit 3).** update-prod refuses while any process runs from `.venv-prod` (a job
 running is exit 5, above: wait for it). Usually
 it is "DataForge em segundo plano" (`pythonw.exe -m dataforge background`, the API server and the
-tray icon), which stays up after the app window closes until its grace period runs out. For a
+tray icon), which stays up after the admin window closes until its grace period runs out. For a
 deploy Lucas asked for, the session closes it itself (Lucas, 2026-11-21; df-u6st), never while a job
 runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pending`; (2)
 `powershell.exe -NoProfile -Command "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' stop"`
-(no `--force`: it answers `há job rodando` and stops nothing while a job runs); (3) an app or admin
-window still open (`-m dataforge app ...`, `dataforge gui`, with its `QtWebEngineProcess.exe` children)
+(no `--force`: it answers `há job rodando` and stops nothing while a job runs); (3) an admin
+window still open (`dataforge gui`)
 is closed with `Stop-Process -Id <pid>`; (4) the listing below shows nothing, and
-`scripts/prod/deploy.sh` runs again. Outside a deploy a session does not stop it. App backends (`pythonw.exe -m
-dataforge.app_backend_host backend.main:app <port>`) are its children and stop with it, however it
-ends (df-xy7c). A `-m uvicorn backend.main:app` with a dead parent comes only from a release before
-df-xy7c, whose server crashed (df-5lk8): those can be stopped by hand (`Stop-Process -Id <pid>`), nothing
-else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
+`scripts/prod/deploy.sh` runs again. Outside a deploy a session does not stop it. A `-m uvicorn backend.main:app` with a dead parent
+comes only from a release before df-xy7c, whose server crashed (df-5lk8): those can be stopped by hand
+(`Stop-Process -Id <pid>`), nothing else holds them. **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
 (`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses (it
 reads the state of the task `\ninho\servidor`: the task's processes run in another Windows session,
 and a non-elevated process sees them without path or command line and cannot stop them; who listens
@@ -439,37 +437,19 @@ uvicorn dataforge.api:app --reload --port 8000
 ```
 
 ```bash
-# Start the server via the CLI (default 127.0.0.1:8000); also prints one URL per
-# discovered workspace app
+# Start the server via the CLI (default 127.0.0.1:8000)
 dataforge serve [--host H] [--port P] [--reload]
 ```
 
 `--host H` adds H to `DATAFORGE_ALLOWED_HOSTS` (the Host names the API accepts beyond
 loopback; see `docs/subsystems/api.md`). `--host 0.0.0.0` or `::` sets it to `*`, warns that
 the data is reachable on the network without login, and prints URLs with `127.0.0.1`.
-`--port P` also sets `DATAFORGE_PORT=P` for the process (and the `--reload` child), so the app
-backends it starts get `DATAFORGE_API=http://127.0.0.1:P` and every client it starts finds it.
-
-```bash
-# Open a workspace app in its own window (QWebEngine, no browser); starts the local server if needed
-dataforge app <workspace> <app> [--home PATH] [--atalho]
-```
-
-`--home PATH` sets `DATAFORGE_HOME` before anything else. An unknown workspace or app shows an error
-dialog (what a desktop-shortcut user sees: `pythonw` has no console), also prints the message when
-there is a console, and exits 1 without starting the server.
-`--atalho` creates a `.lnk` named `<title> (<workspace>).lnk` on the user's Desktop (the real folder,
-from PowerShell `GetFolderPath('Desktop')`, so OneDrive redirection works) and does NOT open the window.
-The shortcut runs `pythonw.exe -m dataforge app <ws> <app> --home <home>` with the home as working
-directory, so double-clicking opens the window without a console. The workspace and app are validated
-first (exit 1 if unknown). The icon is applied only if the app's `icon` is an `.ico`; otherwise the
-default icon is used and the command prints a note. Outside Windows (including WSL) it prints the
-open command and exits 0. The shortcut points at the interpreter that ran `--atalho` (recreate it
-if the venv moves) and starts in the home folder, which `-m` puts on `sys.path[0]`.
+`--port P` also sets `DATAFORGE_PORT=P` for the process (and the `--reload` child), so every client it
+starts finds it.
 
 ### One local server, started on demand
 
-`dataforge gui` and `dataforge app` are clients of a single local server on `127.0.0.1:<port>`
+`dataforge gui` is a client of a single local server on `127.0.0.1:<port>`
 (`$DATAFORGE_PORT`, default 8000). Each calls `instance.ensure_server()`: it asks `/health` who owns the
 port (service name, a fingerprint of the code, and the home), reuses the server when it is this
 DataForge (same home, same code), and otherwise starts the background process detached (below) and
@@ -485,17 +465,16 @@ dataforge background    # hidden command (not in --help); you normally never run
 `background` is the "DataForge em segundo plano" process: the API server, plus a tray icon when the
 desktop has one (menu "Abrir DataForge", which launches `dataforge gui`, and "Sair", which asks first
 if a job is running). It has no window of its own and its output goes to `<home>/logs/background.log`.
-"Sair" confirmed with a job running: the server stops answering at once and the app backends are
-stopped, but the process exits only when the task running at that moment finishes (its child process
+"Sair" confirmed with a job running: the server stops answering at once, but the process exits only when the task running at that moment finishes (its child process
 is not killed); the job's later tasks do not start and its run is left unfinished.
 
-**Auto-shutdown.** Every window (the admin and each app window) sends a presence heartbeat every
+**Auto-shutdown.** Every admin window sends a presence heartbeat every
 30 s (`HEARTBEAT_SECONDS`) and a goodbye when it closes; a window silent for 120 s (`EXPIRY_SECONDS`)
 counts as closed, so a crash does not keep the server up. The background process checks every 10 s and
 quits once no window is present and no job runs inside the server for 60 s (`GRACE_SECONDS`;
 override with `DATAFORGE_GRACE_SECONDS`, in seconds; an invalid or negative value falls back to 60).
 So it ends about 1 min after the last window closes. A server that no window ever connected to counts
-from its start. App backends are stopped with it.
+from its start.
 
 ```bash
 dataforge stop [--force]

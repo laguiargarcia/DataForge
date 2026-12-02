@@ -1,6 +1,6 @@
 ---
 topic: API
-read_when: "When working on the HTTP / FastAPI surface (routers, the app backend proxy, `/health`, `/api/instance` presence and shutdown)"
+read_when: "When working on the HTTP / FastAPI surface (routers, `/health`, `/api/instance` presence and shutdown)"
 subsystem: api
 last_synced_at: "2026-05-23T01:13:02Z"
 related_issues: [df-0lf, df-37a]
@@ -43,14 +43,6 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   every field the panel reads is one the stream sends.
 - `stream` — `GET /api/workspaces/{ws}/stream` (per-workspace SSE event feed).
 - `triggers` — under `/api/workspaces`: CRUD + `reconcile` for OS-scheduled triggers.
-- `apps` — mounted at `/apps`: static publication of workspace web apps.
-  `GET /apps/{workspace}/{app}` redirects (307) to the trailing-slash form;
-  `GET /apps/{workspace}/{app}/{path}` serves the file from `<workspace>/apps/<app>/dist/`
-  (`Cache-Control: no-cache`). A path with no match and no file extension falls back to
-  `dist/index.html` (SPA); a missing file with an extension, path traversal, an unknown
-  workspace or an invalid app (see `dataforge/apps.py`) returns 404. So does, before any disk
-  access, an app name outside `[A-Za-z0-9_-]+` or a path that starts with `/` or contains
-  `\`, `:` or NUL: on Windows these are drive, UNC or stream paths.
 - `tables` — under `/api/workspaces`: `GET /{ws}/tables/{table}` reads a curated Delta table
   (`curated_dir(ws)/<table>`, name `[A-Za-z0-9_]+`; unknown workspace/table -> 404). The read (schema,
   filters, collect) runs on `dataforge.delta_pool`, never on the request thread (df-5lk8;
@@ -61,10 +53,9 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   Bad filter, unknown column or bad value -> 422. Response:
   `{"columns": [...], "rows": [{...}], "truncated": bool}`; NaN and +/-inf floats become `null`.
 
-- `instance` — under `/api/instance` (`routers/instance.py`), used by the GUI, `dataforge app` and `dataforge stop`:
+- `instance` — under `/api/instance` (`routers/instance.py`), used by the GUI and `dataforge stop`:
 
-  - `POST /api/instance/presence` — body `{client_id, kind: "admin"|"app", workspace?, app?}`; `kind: "app"`
-  needs a valid workspace and app name (422 otherwise). Registers or refreshes that window in
+  - `POST /api/instance/presence` — body `{client_id}`. Registers or refreshes that admin window in
   `presence.registry`; 204. How often windows repeat it and when a silent one expires:
   [Instância e presença](../caixas/casa.dataforge.instancia.md).
   - `DELETE /api/instance/presence/{client_id}` — the window closed; 204 (also for an unknown id).
@@ -104,28 +95,6 @@ left `running` (alive, or not judgeable) are published; which reads reconcile to
 becomes: `subsystems/engine.md`, "Run states and orphaned runs". Each `executions` item carries
 `reason` (null unless the run was interrupted). A failing reconciliation is logged and never blocks
 startup or the read.
-
-**App backend proxy.** `/apps/<ws>/<app>/api/<path>` (any of GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS,
-registered before the static catch-all in `routers/apps.py`) is forwarded to the app's own ASGI
-backend (`supervisor.target(info)` starts or reuses it). Only the workspace and app names are
-validated; the path goes to the backend untouched (`raw_path` after `/api/` and the raw query bytes,
-so `:`, `;`, `%2F` etc. arrive as sent). The bare `/apps/<ws>/<app>/api` goes to the backend too
-(path `/`). Headers travel as bytes both ways. Dropped from the request: `host`, `content-length`,
-`accept-encoding`, hop-by-hop headers (incl. `proxy-connection` and any header named in
-`Connection`) and the client's `x-dataforge-app-token`, replaced by the real per-start secret. Dropped
-from the response: hop-by-hop headers (and those named in `Connection`), `date`, `server` (uvicorn adds
-its own), `content-length` and `content-encoding` - httpx decodes the body, so the client gets it
-decoded; repeated headers such as `Set-Cookie` are kept. Bodies are buffered in memory, not streamed.
-One shared `httpx.AsyncClient` (no env proxies, no redirects, 5 s connect / 300 s read timeout; a
-timeout answers 504). An app without `backend` answers 404. If the backend cannot start, refuses the
-connection (stopped by a concurrent sweep) or drops it mid-answer, the answer is
-`503 {"detail": <reason>, "log": <path to logs/app_<app>.log>}`; the server itself stays up. Because
-the api route comes first, **an app's `dist/` cannot have an `api/` folder**: those URLs never reach
-the static files. The Host/Origin check applies to the proxy like any other route.
-Lifespan: a task runs `supervisor.sweep(now, presence.registry)` every 10 s (`SWEEP_SECONDS`, in a
-thread) and `supervisor.stop_all()` runs at shutdown. A server that dies before its lifespan ends
-still leaves no backend, by the pipe on each backend's stdin:
-[workspace-layout.md](../workspace-layout.md), "Web apps" (df-xy7c).
 <!-- MANUAL-END:how-to-use -->
 
 ## Subsystem-specific rules
@@ -137,9 +106,8 @@ still leaves no backend, by the pipe on each backend's stdin:
 - Persistence is **SQLAlchemy over SQLite** (see `dataforge/db.py`), reached through
   `dataforge.compat.global_db_url()`. There is **no DuckDB anywhere in `dataforge/api/`** —
   do not reintroduce the old "endpoints open DuckDB read_only" model.
-- There is **no CORS middleware**: workspace apps are served from the API's own origin
-  (`/apps/...`) and call `/api/...` same-origin. Host and Origin checks are described above;
-  auth is deferred to Phase 4.1.
+- There is **no CORS middleware**: the API serves only the admin screen and the CLI, which send
+  no cross-site request. Host and Origin checks are described above; auth is deferred to Phase 4.1.
 <!-- MANUAL-END:rules -->
 
 ## Component diagram

@@ -23,7 +23,7 @@ model {
 
     dataforgeHoje = conteiner 'DataForge' {
       link ../docs/architecture.md 'doc'
-      description 'Motor, CLI, API e GUI Qt; serve e inicia os apps dos workspaces (app.yaml) e repassa as chamadas a eles com o token. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, janela do app, CLI e o run destacado (run --detach)'
+      description 'Motor, CLI, API e GUI Qt. Processos do mesmo código: segundo plano (API e bandeja), GUI admin, CLI e o run destacado (run --detach)'
       technology 'Python, FastAPI, PySide6'
       metadata {
         codigo ['dataforge']
@@ -93,7 +93,7 @@ model {
   // Seta de contêiner só onde mais de uma seta de componente liga os dois (contando as que a vista
   // exclui): ela é o resumo que hoje-conteineres mostra. Com uma só, o rótulo é o título dela
   // (README, Regras do desenho, 5; df-8x0m.23.47.13).
-  donoHoje -> casaHoje.dataforgeHoje 'Administra o DataForge (GUI Qt, bandeja, CLI)'
+  donoHoje -> casaHoje.dataforgeHoje 'Administra pela tela de admin e pela CLI'
 
   casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje 'Baixa o build (ninho/telas/dist) e chama /api (HTTPS pela Tailscale)' {
     metadata {

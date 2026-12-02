@@ -50,10 +50,9 @@ TAGS = modelo.MARCAS
 GEMEOS = {"nucleoAlvo": "servidorHoje", "historicoRunsAlvo": "historicoHoje", "rotaTabelasAlvo": "apiHoje",
           "historicoAlvo": "dbDataforgeHoje", "bancoAppAlvo": "bancoNinhoHoje", "appCelularAlvo": "telasNinhoHoje"}
 # The re-cut of the API (README, component rules): each target id, with the today component its moved
-# files come from. Its codigo is its twin's plus the moved files, each a part of that component's
-# codigo (appsAlvo: appsHoje's plus dataforge/api/routers/apps.py); when the twin is that component
-# itself, only the moved files (rotaTabelasAlvo: a part of apiHoje's). Every other twin keeps today's.
-RECORTES = {"appsAlvo": "apiHoje", "rotaTabelasAlvo": "apiHoje"}
+# files come from, which is its twin. Its codigo is only the moved files, each a part of that
+# component's codigo (rotaTabelasAlvo: a part of apiHoje's). Every other twin keeps today's.
+RECORTES = {"rotaTabelasAlvo": "apiHoje"}
 KEY = "bead"
 BEAD_ID = re.compile(r"df-[a-z0-9]+(?:\.\d+)*")  # used with fullmatch: no trailing newline
 BD_TIMEOUT = 20
@@ -206,7 +205,7 @@ def _element_twin_problem(e: dict, hoje_ids: dict[str, dict], hoje: dict[str, st
     found = []
     leaf = str(e.get("id")).rsplit(".", 1)[-1]
     if leaf in RECORTES:
-        found = _recorte_problems(e, twin, hoje_ids.get(hoje.get(RECORTES[leaf]) or ""))
+        found = _recorte_problems(e, hoje_ids.get(hoje.get(RECORTES[leaf]) or ""))
     elif modelo.codigo(e) != modelo.codigo(twin):
         found.append(f"{e.get('id')}: componente com codigo diferente do gêmeo de hoje {twin.get('id')}; "
                      "copie o codigo de hoje (só o re-corte de RECORTES tem outro)")
@@ -230,17 +229,14 @@ def _sob(path: str, roots: list) -> bool:
     return any(path == r or path.startswith(f"{r}/") for r in roots)
 
 
-def _recorte_problems(e: dict, twin: dict, origem: dict | None) -> list[str]:
-    """A re-cut's codigo is its twin's (unless the twin is the component the files leave) plus the
-    moved files, each a part of the codigo of the component they leave (RECORTES)."""
+def _recorte_problems(e: dict, origem: dict | None) -> list[str]:
+    """A re-cut's codigo is only the moved files, each a part of the codigo of the component they
+    leave, its twin (RECORTES)."""
     codigo, fonte = modelo.codigo(e), modelo.codigo(origem)
-    kept = [] if origem is twin else modelo.codigo(twin)
-    moved = [c for c in codigo if c not in kept]
-    if origem is not None and all(k in codigo for k in kept) and moved and all(_sob(m, fonte) for m in moved):
+    if origem is not None and codigo and all(_sob(c, fonte) for c in codigo):
         return []
     de = (origem or {}).get("id", "?")
-    base = "" if origem is twin else f"o codigo do gêmeo de hoje {twin.get('id')} mais "
-    return [f"{e.get('id')}: re-corte com codigo que não é {base}os arquivos que saem de {de} (uma parte "
+    return [f"{e.get('id')}: re-corte com codigo que não é os arquivos que saem de {de} (uma parte "
             f"do codigo dele); confira RECORTES"]
 
 

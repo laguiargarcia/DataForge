@@ -163,13 +163,6 @@ def test_set_data_dir_resolve_caminho_relativo_e_til(tmp_path, monkeypatch):
     assert os.environ["DATAFORGE_HOME"] == str((tmp_path / "h").resolve())
 
 
-def test_webengine_profile_dir_sob_o_data_dir(dataforge_home):
-    from dataforge.compat import webengine_profile_dir
-    d = webengine_profile_dir()
-    assert d.is_relative_to(dataforge_home)
-    assert d.is_dir()
-
-
 def test_locks_dir_e_criado_sob_o_data_dir(dataforge_home):
     from dataforge.compat import locks_dir, run_lock_path
     d = locks_dir()
@@ -202,7 +195,7 @@ def test_set_api_port_vale_para_api_port(monkeypatch):
 
 
 @pytest.mark.parametrize(("func", "folder"), [
-    ("webengine_profile_dir", "webengine"), ("locks_dir", "locks"), ("logs_dir", "logs"),
+    ("locks_dir", "locks"), ("logs_dir", "logs"),
 ])
 def test_pastas_do_data_dir_sao_criadas_com_os_pais_e_de_novo(tmp_path, monkeypatch, func, folder):
     """Each folder is exactly <home>/<folder>, created with any missing parent, and a second call

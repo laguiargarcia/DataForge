@@ -15,10 +15,8 @@ RUN_URL = "/api/workspaces/x/jobs/j/run"
 @pytest.mark.parametrize("url", [
     "/health",
     "/api/workspaces/test_ws/tables/vendas",
-    "/apps/test_ws/demo/",
 ])
-def test_foreign_host_is_403(workspace_dir, make_app, test_client, url):
-    make_app(workspace_dir, "demo")
+def test_foreign_host_is_403(test_client, url):
     assert test_client.get(url, headers={"Host": "evil.example"}).status_code == 403
 
 
@@ -113,15 +111,14 @@ def test_star_disables_only_the_host_check(test_client, monkeypatch):
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::"])
-def test_serve_on_all_interfaces_warns_and_prints_loopback_url(workspace_dir, make_app, monkeypatch, host):
-    make_app(workspace_dir, "demo")
+def test_serve_on_all_interfaces_warns_and_prints_loopback_url(monkeypatch, host):
     calls = []
     monkeypatch.setattr("uvicorn.Server.run", lambda self: calls.append({"host": self.config.host}))
     out = CliRunner().invoke(cli_app, ["serve", "--host", host, "--port", "8123"]).output
     warnings = [line for line in out.splitlines() if "sem login" in line]
     assert len(warnings) == 1
     assert "rede" in warnings[0]
-    assert "http://127.0.0.1:8123/apps/test_ws/demo/" in out
+    assert "http://127.0.0.1:8123" in out
     assert f"http://{host}" not in out
     assert os.environ["DATAFORGE_ALLOWED_HOSTS"] == "*"
     assert calls[0]["host"] == host
