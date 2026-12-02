@@ -10,7 +10,8 @@ item's estimate is its module's measured elapsed (FILE, from scripts/testloop/co
 shard's share of the module's function weights, split as `mutate --costs FILE` splits it; a module
 without a measure is UNMEASURED_SECONDS per shard, and an unusable FILE is a warning and no measure.
 
-Without --base-ref every target is printed: push to main and manual runs mutate everything. With it, the changed files are `git diff --name-only REF...HEAD`, and a target is
+Without --base-ref every target is printed: a manual run mutates everything (df-n8ac.64). With it
+(a PR's base branch, or the commit main was at before a push), the changed files are `git diff --name-only REF...HEAD`, and a target is
 kept when one of them is
 - the target's module, one of its test files, or a first-party module either of them imports,
   directly or through other first-party modules (imports inside functions included); a module under
