@@ -2878,6 +2878,7 @@
         "codigo": [
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
+          "ninho/telas/src/financas/extratos.ts",
           "ninho/telas/src/financas/Financas.tsx"
         ]
       },
@@ -7329,6 +7330,7 @@
         "codigo": [
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/financas/aplicar.ts",
+          "ninho/telas/src/financas/extratos.ts",
           "ninho/telas/src/financas/Financas.tsx"
         ]
       },

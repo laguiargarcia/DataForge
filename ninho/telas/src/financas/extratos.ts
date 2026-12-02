@@ -66,7 +66,8 @@ export function jobDe(e: Execucao): Job {
   if (e.finished_at == null) return { fase: 'rodando', estado: e.state }
   if (e.state === 'success') return { fase: 'concluido' }
   const onde = e.failed_task ? ` na tarefa ${e.failed_task}` : ''
-  return { fase: 'falhou', motivo: `falhou${onde}${e.reason ? `: ${e.reason}` : ''}` }
+  const porque = e.reason ? `: ${e.reason}` : ''
+  return { fase: 'falhou', motivo: `falhou${onde}${porque}` }
 }
 
 export function textoJob(job: Job): string {

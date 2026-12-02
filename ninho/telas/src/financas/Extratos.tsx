@@ -47,11 +47,12 @@ export function Extratos({ aoTerminar }: Props) {
     setAviso(null)
     setJob({ fase: 'rodando', estado: 'pending' })
     seguindo
-      .then(fim => {
+      .then(async fim => {
         if (fim.tipo === 'parada') return
         if (fim.tipo === 'naoComecou') { setJob(null); setAviso(`O job extrato não começou: ${mensagem(fim.erro)}`); return }
         if (fim.tipo === 'esquecida') { setJob(null); return }
-        return carregar().then(aoTerminar)
+        await carregar()
+        aoTerminar()
       })
       .catch((e: unknown) => setAviso(`Erro na tela ao acompanhar o job: ${mensagem(e)}`))
   }, [carregar, aoTerminar])
