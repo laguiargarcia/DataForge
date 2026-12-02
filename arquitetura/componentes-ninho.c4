@@ -74,7 +74,7 @@ model {
       codigo ['ninho/servidor/app.py']
     }
   }
-  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Atende /api/financas com a leitura, as edições e o aplicar (só para quem tem o módulo financas)' {
+  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Atende /api/financas com a leitura, as edições, a conferência, os extratos e o aplicar (só para quem tem o módulo financas)' {
     metadata {
       codigo ['ninho/servidor/app.py']
     }
@@ -139,7 +139,7 @@ model {
       codigo ['ninho/financas/leitura.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje 'Lê e escreve: correções' {
+  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje 'Lê e escreve as edições: categorias, regras, correções e explicações' {
     metadata {
       codigo ['ninho/financas/edicoes.py', 'ninho/banco.py']
     }
