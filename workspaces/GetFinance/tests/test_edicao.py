@@ -26,11 +26,14 @@ from edicao import (
     excluir_regra,
     ler_correcoes,
     ler_dicionario,
+    ler_donos,
     ler_explicacoes,
     ler_mapeamento,
     ler_tabelas,
     ler_versao,
     leitura_consistente,
+    marcar_dono,
+    marcar_sem_dono,
     salvar_categoria,
     salvar_correcao,
     salvar_explicacao,
@@ -502,3 +505,74 @@ def test_correcao_para_subcategoria_fora_do_dicionario_e_recusada_e_trocar_vale(
     salvar_correcao(semeado, ANA, "t3", "Salario")
     salvar_correcao(semeado, ANA, "t3", "Groceries")
     assert ler_correcoes(semeado, ANA).to_dicts() == [{"transacao_id": "t3", "subcategoria": "Groceries"}]
+
+
+# --- o dono de cada conta (df-8x0m.23.6.8.3) ----------------------------------------------------------
+
+CONTA_A, CONTA_B = "banco-x-checking-0000", "banco-x-credit-0001"
+
+
+def test_marcar_trocar_e_tirar_o_dono_sobe_a_versao_de_quem_ganha_e_de_quem_perde(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        assert ler_donos(conn) == {}
+        assert marcar_dono(conn, CONTA_A, ANA) is True
+        assert (ler_donos(conn), ler_versao(conn, ANA), ler_versao(conn, BETO)) == ({CONTA_A: ANA}, 1, 0)
+
+        assert marcar_dono(conn, CONTA_A, ANA) is False   # o dono que a conta já tem: nada é gravado
+        assert ler_versao(conn, ANA) == 1
+
+        assert marcar_dono(conn, CONTA_A, BETO) is True
+        assert (ler_donos(conn), ler_versao(conn, ANA), ler_versao(conn, BETO)) == ({CONTA_A: BETO}, 2, 1)
+
+        assert marcar_dono(conn, CONTA_A, None) is True
+        assert (ler_donos(conn), ler_versao(conn, ANA), ler_versao(conn, BETO)) == ({}, 2, 2)
+        assert marcar_dono(conn, CONTA_A, None) is False   # conta sem dono continua sem dono, sem gravar
+        assert ler_versao(conn, BETO) == 2
+
+
+def test_marcar_dono_recusa_conta_vazia_sem_gravar(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        with pytest.raises(Recusa) as recusa:
+            marcar_dono(conn, "  ", ANA)
+        assert recusa.value.motivo == "invalido"
+        assert (ler_donos(conn), ler_versao(conn, ANA)) == ({}, 0)
+
+
+def test_o_passo_unico_marca_so_as_contas_sem_dono_e_sobe_a_versao_uma_vez(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        marcar_dono(conn, CONTA_A, BETO)
+        assert marcar_sem_dono(conn, [CONTA_A, CONTA_B, "banco-y-checking-0002"], ANA) == 2
+        assert ler_donos(conn) == {CONTA_A: BETO, CONTA_B: ANA, "banco-y-checking-0002": ANA}
+        assert (ler_versao(conn, ANA), ler_versao(conn, BETO)) == (1, 1)
+
+        assert marcar_sem_dono(conn, [CONTA_A, CONTA_B], ANA) == 0   # nada a marcar não é uma edição
+        assert ler_versao(conn, ANA) == 1
+
+
+def test_ter_contas_nao_faz_de_ninguem_o_dono_das_edicoes(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        carga_inicial(conn, ANA, DIC, RULES)
+        marcar_dono(conn, CONTA_A, BETO)
+        assert dono_unico(conn) == ANA
+
+
+def test_o_etl_le_os_donos_e_um_banco_sem_a_tabela_le_vazio(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        marcar_dono(conn, CONTA_A, ANA)
+    with closing(abrir_leitura(caminho)) as conn:
+        assert ler_donos(conn) == {CONTA_A: ANA}
+    sem_tabela = tmp_path / "antes.db"
+    sqlite3.connect(sem_tabela).close()
+    with closing(abrir_leitura(sem_tabela)) as conn:
+        assert ler_donos(conn) == {}
+
+
+def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_donos_na_migracao(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(sqlite3.connect(caminho)) as conn, conn:
+        conn.execute("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
+        conn.execute("INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial')")
+    with closing(abrir(caminho, [ANA])) as conn:
+        assert marcar_dono(conn, CONTA_A, ANA) is True
+        assert (ler_donos(conn), dono_unico(conn)) == ({CONTA_A: ANA}, ANA)

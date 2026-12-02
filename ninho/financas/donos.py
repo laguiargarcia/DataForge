@@ -1,0 +1,36 @@
+"""Whose each account is (docs/architecture-v2/people-and-visibility.md, "Finances per person").
+
+The mark lives in the table ``contas_donos`` of the edits database, one row per account that has an
+owner; the accounts themselves are the published ``dim_account``. Only the admin's routes and the
+one-time command write it. Setting, changing or clearing an owner is an edit: it adds 1 to the
+version of the person who gets the account and of the one who loses it, so "apply" publishes it.
+
+An ``account_uuid`` carries real digits: no message or log of this module holds one.
+"""
+from pathlib import Path
+
+from ninho.financas import edicoes, leitura, regras
+
+
+def listar(workspace: Path, financistas: list[str]) -> list[dict]:
+    """Every published account with ``pessoa_id``, the id of its owner, or None when nobody was marked."""
+    contas = leitura.contas_publicadas(workspace)
+    with edicoes.aberto(workspace, financistas) as conn:
+        donos = regras.edicao(workspace).ler_donos(conn)
+    return [{**conta, "pessoa_id": donos.get(conta["account_uuid"])} for conta in contas]
+
+
+def marcar(workspace: Path, financistas: list[str], conta: str, pessoa: str | None) -> None:
+    """Say the account is the person's (None: nobody's). The account must be a published one; whether
+    the person exists is the caller's to check, this module does not know the people."""
+    if conta not in {c["account_uuid"] for c in leitura.contas_publicadas(workspace)}:
+        raise edicoes.Recusa("ausente", "essa conta não existe")
+    with edicoes.aberto(workspace, financistas) as conn:
+        regras.edicao(workspace).marcar_dono(conn, conta, pessoa)
+
+
+def marcar_sem_dono(workspace: Path, financistas: list[str], pessoa: str) -> int:
+    """The one-time step: every published account nobody owns becomes the person's. How many did."""
+    contas = [c["account_uuid"] for c in leitura.contas_publicadas(workspace)]
+    with edicoes.aberto(workspace, financistas) as conn:
+        return regras.edicao(workspace).marcar_sem_dono(conn, contas, pessoa)
