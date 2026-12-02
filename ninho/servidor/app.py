@@ -185,9 +185,9 @@ app.include_router(rotas_desejos, dependencies=[Depends(exigir("desejos"))])
 
 @app.get("/api/eu")
 def eu(pessoa: Pessoa) -> dict:
-    """Who is logged in (id and name) and the modules they may open (the screen's bottom bar shows
-    only those)."""
-    return {"id": pessoa["id"], "nome": pessoa["nome"], "modulos": pessoa["modulos"]}
+    """Who is logged in (id and name), the modules they may open (the screen's bottom bar shows
+    only those) and whether they have the admin mark."""
+    return {"id": pessoa["id"], "nome": pessoa["nome"], "modulos": pessoa["modulos"], "admin": pessoa["admin"]}
 
 
 @app.get("/api/pessoas", dependencies=[Depends(entrar)])

@@ -207,7 +207,33 @@ def test_listar_em_ordem_de_criacao_sem_hash(conn):
     pessoas.criar(conn, "ana", S2, ["lista"])
     todas = pessoas.listar(conn)
     assert [p["nome"] for p in todas] == ["beto", "ana"]
-    assert all(set(p) == {"id", "nome", "modulos", "criada_em"} for p in todas)
+    assert all(set(p) == {"id", "nome", "modulos", "criada_em", "admin"} for p in todas)
+
+
+def test_ninguem_nasce_admin_e_a_marca_se_da_e_se_tira(conn):
+    pessoas.criar(conn, "ana", S1, ["financas"])
+    pessoas.criar(conn, "beto", S2, ["lista"])
+    assert [p["admin"] for p in pessoas.listar(conn)] == [False, False]
+    assert pessoas.definir_admin(conn, "ANA", True)["admin"] is True
+    assert {p["nome"]: p["admin"] for p in pessoas.listar(conn)} == {"ana": True, "beto": False}
+    assert pessoas.conferir(conn, "ana", S1)["admin"] is True
+    assert pessoas.por_id(conn, pessoas.achar(conn, "ana")[0]["id"])["admin"] is True
+    assert pessoas.definir_admin(conn, "ana", False)["admin"] is False
+    with pytest.raises(pessoas.Ausente):
+        pessoas.definir_admin(conn, "ninguem", True)
+
+
+def test_banco_de_antes_da_marca_de_admin_ganha_a_coluna_e_guarda_as_pessoas(arquivo):
+    with banco.aberto(arquivo) as antigo:
+        antigo.execute("CREATE TABLE pessoas (id TEXT PRIMARY KEY, nome TEXT NOT NULL UNIQUE COLLATE NOCASE, "
+                       "senha_hash TEXT NOT NULL, modulos TEXT NOT NULL DEFAULT '', criada_em TEXT NOT NULL)")
+        antigo.execute("INSERT INTO pessoas VALUES ('p1', 'ana', ?, 'financas', '2026-01-01T00:00:00+00:00')",
+                       (pessoas.gerar_hash(S1),))
+        antigo.commit()
+    with banco.aberto(arquivo) as conn:
+        assert pessoas.conferir(conn, "ana", S1)["admin"] is False
+        assert pessoas.definir_admin(conn, "ana", True) == {
+            "id": "p1", "nome": "ana", "modulos": ["financas"], "criada_em": "2026-01-01T00:00:00+00:00", "admin": True}
 
 
 def test_a_pessoa_sobrevive_a_reabrir_o_banco(conn, arquivo):
@@ -274,6 +300,19 @@ def prompt(monkeypatch):
 
 def _rodar(*args):
     return comando.main(["pessoas", *args])
+
+
+def test_comando_admin_da_e_tira_a_marca_e_o_listar_mostra(arquivo, capsys):
+    with banco.aberto(arquivo) as conn:
+        pessoas.criar(conn, "ana", S1, ["financas"])
+    assert _rodar("admin", "ana", "--banco", str(arquivo)) == 0
+    assert capsys.readouterr().out.startswith("admin dado: ana\tfinancas\tadmin\t")
+    assert _rodar("listar", "--banco", str(arquivo)) == 0
+    assert capsys.readouterr().out.startswith("ana\tfinancas\tadmin\t")
+    assert _rodar("admin", "ana", "--tirar", "--banco", str(arquivo)) == 0
+    assert capsys.readouterr().out.startswith("admin tirado: ana\tfinancas\t2")
+    assert _rodar("admin", "ninguem", "--banco", str(arquivo)) == 1
+    assert "ninguém com o nome ninguem" in capsys.readouterr().err
 
 
 def test_comando_criar_trocar_senha_modulos_e_listar(arquivo, prompt, capsys):

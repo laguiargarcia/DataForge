@@ -15,7 +15,8 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 ## What it does, and what not
 
 - Opens and ends sessions (`POST /api/entrar`, `POST /api/sair`; `ninho/servidor/app.py::abrir_sessao`, `::encerrar_sessao`)
-  and answers who is in (`/api/eu`) and the people of the house (`/api/pessoas`; `::eu`, `::pessoas_da_casa`).
+  and answers who is in, with their modules and whether they have the admin mark (`/api/eu`), and the people of the house (`/api/pessoas`; `::eu`, `::pessoas_da_casa`).
+- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). No route uses it yet: the accounts' control panel will (df-8x0m.23.6.8).
 - Gives every module's route the person of the session, the module check and a connection to the
   app database (`ninho/servidor/dependencias.py::entrar`, `::exigir`, `::conexao`).
 - Mounts the list and wishlist routers behind their module (`app.py:177-178`) and, for now, holds

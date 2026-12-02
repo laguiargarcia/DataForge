@@ -110,6 +110,13 @@ def exigir(modulo: str) -> Callable[[dict], dict]:
     return com_o_modulo
 
 
+def exigir_admin(pessoa: Pessoa) -> dict:
+    """A dependency that lets in only a person with the admin mark; 403 for anyone else."""
+    if not pessoa["admin"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "só para quem administra o ninho")
+    return pessoa
+
+
 def pessoas_da_casa(conn: Annotated[sqlite3.Connection, Depends(conexao)]) -> list[dict]:
     """Everyone who may log in, as ``{id, nome}`` in the order they were created: never the hash nor
     the modules."""

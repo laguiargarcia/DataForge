@@ -1,4 +1,4 @@
-"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|listar>``.
+"""The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|admin|sair|listar>``.
 
 The only way to create a person or change a password (docs/architecture-v2/people-and-visibility.md):
 the password is asked at the prompt, twice, never taken as an argument nor read from a pipe (the
@@ -52,7 +52,8 @@ def _pedir_senha() -> str:
 
 
 def _linha(pessoa: dict) -> str:
-    return f"{pessoa['nome']}\t{','.join(pessoa['modulos']) or '(nenhum módulo)'}\t{pessoa['criada_em']}"
+    modulos = ",".join(pessoa["modulos"]) or "(nenhum módulo)"
+    return f"{pessoa['nome']}\t{modulos}{'\tadmin' if pessoa['admin'] else ''}\t{pessoa['criada_em']}"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -68,6 +69,9 @@ def _parser() -> argparse.ArgumentParser:
     modulos = acoes.add_parser("modulos", parents=[comum], help="define os módulos (substitui os de antes)")
     modulos.add_argument("nome")
     modulos.add_argument("modulos", help=f"separados por vírgula, entre: {','.join(pessoas.MODULOS)}; '{NENHUM}' para nenhum")
+    admin = acoes.add_parser("admin", parents=[comum], help="dá a marca de admin: vê as finanças de todos e diz de quem é cada conta")
+    admin.add_argument("nome")
+    admin.add_argument("--tirar", action="store_true", help="tira a marca")
     acoes.add_parser("sair", parents=[comum], help="encerra as sessões da pessoa em todos os aparelhos").add_argument("nome")
     acoes.add_parser("listar", parents=[comum], help="mostra as pessoas, sem senha")
     return raiz
@@ -89,6 +93,8 @@ def _executar(args: argparse.Namespace) -> None:
                 raise pessoas.Ausente(args.nome.strip())
             pessoas.trocar_senha(conn, args.nome, _pedir_senha())
             print(f"senha trocada: {args.nome.strip()} (as sessões abertas foram encerradas)")
+        elif args.acao == "admin":
+            print(f"admin {'tirado' if args.tirar else 'dado'}: {_linha(pessoas.definir_admin(conn, args.nome, not args.tirar))}")
         elif args.acao == "sair":
             print(f"sessões encerradas: {pessoas.sair(conn, args.nome)}")
         else:

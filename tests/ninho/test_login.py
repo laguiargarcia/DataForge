@@ -6,6 +6,7 @@ stubbed: what is under test is who gets in, not what the route does."""
 import re
 
 import pytest
+from fastapi import HTTPException
 from fastapi.routing import APIRoute
 
 from ninho.desejos import desejos
@@ -119,9 +120,23 @@ def test_eu_diz_o_id_o_nome_e_os_modulos_e_nunca_o_hash(servidor, banco, quem, m
     assert r.status_code == 200
     with banco_do_app.aberto(banco) as conn:
         pessoa, guardado = pessoas.achar(conn, quem)
-    assert r.json() == {"id": pessoa["id"], "nome": quem, "modulos": modulos}
+    assert r.json() == {"id": pessoa["id"], "nome": quem, "modulos": modulos, "admin": False}
     assert guardado not in r.text
     assert "scrypt" not in r.text
+
+
+def test_eu_diz_quem_e_admin_e_a_rota_so_de_admin_recusa_os_demais(servidor, banco):
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", True)
+    assert servidor.get("/api/eu", auth=ANA).json()["admin"] is True
+    assert servidor.get("/api/eu", auth=BETO).json()["admin"] is False
+
+    with banco_do_app.aberto(banco) as conn:
+        ana, beto = (pessoas.achar(conn, nome)[0] for nome in ("ana", "beto"))
+    assert dependencias.exigir_admin(ana) == ana
+    with pytest.raises(HTTPException) as recusa:
+        dependencias.exigir_admin(beto)
+    assert recusa.value.status_code == 403
 
 
 def test_eu_sem_ninho_banco_e_503(servidor, monkeypatch):
