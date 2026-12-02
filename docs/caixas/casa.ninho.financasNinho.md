@@ -59,7 +59,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 - Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...]}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The
-  pending notices file"). Only `kind`, `key`, `check`, `rule`, `date` (text) and `count` (a whole number) leave
+  pending notices file"). Only `kind`, `key`, `check`, `rule`, `tasks`, `date` (text) and `count` (a whole number) leave
   the server; a line without `kind` and `key`, or that is not JSON, is left out (`avisos.py::_aviso`). No file
   yet, or nothing pending, is an empty list. The server never writes or clears the file: the pipeline does.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin

@@ -19,9 +19,16 @@ describe('textoAviso', () => {
     expect(textoAviso({ kind: 'data', key: 'chave falsa' })).toBe('Dado suspeito em chave falsa')
     expect(textoAviso({ kind: 'data', key: 'chave falsa', check: 'raw.x' })).toBe('Dado suspeito em chave falsa')
   })
+  it('o aviso da rodada que falhou diz o dia e as tasks que falharam', () => {
+    expect(textoAviso({ kind: 'run', key: 'failed', tasks: 'fetch, transform', date: '2026-01-16' }))
+      .toBe('A rodada de 16/01 falhou: fetch, transform')
+    expect(textoAviso({ kind: 'run', key: 'failed', tasks: 'fetch' })).toBe('A rodada falhou: fetch')
+    expect(textoAviso({ kind: 'run', key: 'failed', date: '2026-01-16' })).toBe('A rodada de 16/01 falhou')
+    expect(textoAviso({ kind: 'run', key: 'failed', date: 'ontem' })).toBe('A rodada falhou')
+  })
   it('o aviso de outro tipo mostra a chave como veio', () => {
-    expect(textoAviso({ kind: 'run', key: 'finance_daily', date: '2026-01-16' })).toBe('finance_daily, rodada de 16/01')
-    expect(textoAviso({ kind: 'run', key: 'finance_daily' })).toBe('finance_daily')
+    expect(textoAviso({ kind: 'novo', key: 'chave falsa', date: '2026-01-16' })).toBe('chave falsa, rodada de 16/01')
+    expect(textoAviso({ kind: 'novo', key: 'chave falsa' })).toBe('chave falsa')
   })
 })
 

@@ -8,10 +8,12 @@ status: pronto
 
 # validation
 
-Two tasks at the end of `finance_daily` and `finance_demo`: `data_warnings`
-(`workspaces/GetFinance/scripts/validation/data_warnings.py`, decided in ADR 0004, df-ahua.3) and
+Three tasks at the end of `finance_daily` and `finance_demo`: `data_warnings`
+(`workspaces/GetFinance/scripts/validation/data_warnings.py`, decided in ADR 0004, df-ahua.3),
 `alert_warnings`, the file channel of the warnings
-(`workspaces/GetFinance/scripts/validation/alert_warnings.py`, df-hsey). The checks
+(`workspaces/GetFinance/scripts/validation/alert_warnings.py`, df-hsey), and `alert_failure`, the
+file channel of the failed run (`workspaces/GetFinance/scripts/validation/alert_failure.py`,
+df-ahua.3.2). The checks
 themselves are not here: they are the `validate()` calls inside each writing script
 (`scripts/functions/functions.py::validate`), which leave their suspicious findings in
 [achados](casa.pipeline.achados.md).
@@ -25,6 +27,13 @@ themselves are not here: they are the `validate()` calls inside each writing scr
   with the findings of this run (`alert_warnings.py`; `scripts/functions/functions.py::data_notices`,
   `::write_pending_notices`). With findings, that is what delivers them: it takes the failure of
   `data_warnings` over and the run ends `success`. With none, no data notice stays pending.
+- `alert_failure` runs at the end of every run, after the trip-wire `job_failed` ran or was skipped,
+  and rewrites the pending run notice: one line naming the tasks that failed, or none when nothing
+  failed, so the next run that ends well clears it (`alert_failure.py`;
+  `functions.py::failed_tasks`, `::run_notices`). The engine tells it which tasks failed, in
+  `DATAFORGE_FAILED_TASKS` ([engine-interface.md](../architecture-v2/engine-interface.md), "What a
+  task gets"); `data_warnings` is left out of the list, since its failure is the data warning
+  (`functions.py::WARNING_TASKS`). It does not fail or save the run: `job_failed` does.
 - Nothing is sent outside the machine. A channel that does (e-mail) would be a `type: message` task
   beside `alert_warnings`, on `when: failed` ([tasks-message.md](../subsystems/tasks-message.md)).
 
@@ -39,24 +48,35 @@ exists only where a job ran. UTF-8, one JSON object per line, no line when nothi
 {"kind": "data", "key": "raw.transactions: null status", "check": "raw.transactions", "rule": "null status", "count": 3, "date": "2026-01-15"}
 ```
 
-- `kind`: `data` for a suspicious finding. Another kind (a failed run, df-ahua.3.2) keeps its own
+```json
+{"kind": "run", "key": "failed", "tasks": "fetch, transform", "date": "2026-01-16"}
+```
+
+- `kind`: `data` for a suspicious finding, `run` for a run that failed (at most one line, the last
+  failed run: `key` is always `failed`, `tasks` the tasks that failed). Each kind keeps its own
   lines: `write_pending_notices(kind, notices)` replaces only the lines of its kind.
 - `key`: the check and the rule, the same on every run that finds the same thing; `count`: the
   offending rows (or missing columns); `date`: the run day, UTC (`functions.py::run_day`).
 - Never a value of the data, and not the sample ids the findings files hold: a screen shows it.
 - The pipeline is the only writer and the one that clears it. The reader is the ninho finance
   screen (df-8x0m.23.68) and the session hook of df-mdug. The file is replaced in one move
-  (`os.replace`), so a reader never sees half of it. A second writer must not run in the same
-  level of the job as `alert_warnings`: the read and the write are not locked.
+  (`os.replace`), so a reader never sees half of it. The read and the write are not locked, so the
+  two writers never share a level of the job: `alert_failure` comes after `job_failed`, a level
+  after `alert_warnings` (`tests/test_job_wiring.py::test_the_two_notice_tasks_never_share_a_level`).
 
 ## Rules and invariants
 
 - `data_warnings` has one attempt: a retry reads the same findings (its comment in
   `jobs/finance_daily/job.yaml`, df-ahua.3.4). `alert_warnings` has three, 10 s apart: it writes the
   same lines every time, and on Windows the move onto the file fails while a reader holds it open
-  (its comment there; `tests/test_job_wiring.py::test_alert_warnings_is_tried_again`).
+  (its comment there; `tests/test_job_wiring.py::test_alert_warnings_is_tried_again`). The same for
+  `alert_failure` (`::test_alert_failure_is_tried_again`).
 - A line of the file that is not a notice (blank, cut short, without `kind`) is dropped by the next
   write instead of failing it (`functions.py::_read_pending_notices`).
+- In `finance_demo`, `alert_failure` is the one script that runs when the synthetic fetch refuses a
+  raw layer it did not write: it writes the notices file and nothing else
+  (`tests/test_finance_demo.py::RUNS_ON_A_FAILED_RUN`).
+- A run that never starts leaves no notice: nothing ran to write it (df-8x0m.23.69).
 - A notice that could not be written is not delivered: `alert_warnings` fails and so does the run
   (`tests/test_job_wiring.py::test_finance_daily_fails_when_the_notice_cannot_be_written`).
 - It runs whatever the check tasks before it ended with (`when: completed` / `skipped` edges of

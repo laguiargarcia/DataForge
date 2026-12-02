@@ -133,13 +133,11 @@ model {
       }
     }
     tasksAlvo = componente 'Tipos de task' {
-      #muda
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
       link ../docs/subsystems/tasks-message.md 'doc extra'
-      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: o aviso de rodada que falhou vai para o arquivo de avisos pendentes do workspace, que a tela de finanças do ninho mostra (o aviso de dado já vai, por um script do workspace, df-hsey); nenhuma mensagem sai da casa (operations.md, df-ahua.3.2)'
+      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive'
       technology 'Python'
       metadata {
-        bead ['df-ahua.3.2']
         codigo ['dataforge/tasks', 'dataforge/__init__.py']
       }
     }

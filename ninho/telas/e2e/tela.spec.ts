@@ -1243,14 +1243,14 @@ test('depois de uma rodada boa, nenhum aviso do pipeline aparece nas telas de fi
 test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte, e cabe no iPhone', async ({ page }) => {
   await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [
     { kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' },
-    { kind: 'run', key: 'finance_daily', date: '2026-06-16' },
+    { kind: 'run', key: 'failed', tasks: 'fetch, transform', date: '2026-06-16' },
   ] } }))
   await page.goto(`?mes=${MES}`)
   const avisos = avisosDoPipeline(page)
   await expect(avisos.getByRole('heading', { name: '2 avisos do pipeline' })).toBeVisible()
   await expect(avisos.getByRole('listitem')).toHaveText([
     'Dado suspeito em raw.x: regra falsa (3), rodada de 15/06',
-    'finance_daily, rodada de 16/06',
+    'A rodada de 16/06 falhou: fetch, transform',
   ])
   // No topo: acima da busca e da lista do mês.
   await expect(linhas(page).first()).toBeVisible()

@@ -813,7 +813,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge. Muda: o aviso de rodada que falhou vai para o arquivo de avisos pendentes do workspace, que a tela de finanças do ninho mostra (o aviso de dado já vai, por um script do workspace, df-hsey); nenhuma mensagem sai da casa (operations.md, df-ahua.3.2)",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive",
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo",
       "kind": "componente",
       "links": [
@@ -827,15 +827,12 @@
         }
       ],
       "metadata": {
-        "bead": "df-ahua.3.2",
         "codigo": [
           "dataforge/tasks",
           "dataforge/__init__.py"
         ]
       },
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "technology": "Python",
       "title": "Tipos de task"
     },
@@ -1540,7 +1537,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; desligada nos jobs de hoje: finance_daily/job.yaml active false). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge, o backend do app inclusive",
       "id": "casaHoje.dataforgeHoje.tasksHoje",
       "kind": "componente",
       "links": [
@@ -2034,7 +2031,7 @@
       "title": "synthetic"
     },
     {
-      "description": "Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado",
+      "description": "Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado",
       "id": "casaHoje.pipelineHoje.validationHoje",
       "kind": "componente",
       "links": [
@@ -6080,7 +6077,8 @@
       "metadata": {
         "codigo": [
           "workspaces/GetFinance/scripts/validation/data_warnings.py",
-          "workspaces/GetFinance/scripts/validation/alert_warnings.py"
+          "workspaces/GetFinance/scripts/validation/alert_warnings.py",
+          "workspaces/GetFinance/scripts/validation/alert_failure.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.validationHoje",

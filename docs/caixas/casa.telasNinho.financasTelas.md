@@ -19,8 +19,8 @@ status: pronto
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
-  (`src/financas/avisos.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; another
-  kind shows its key). Nothing pending shows nothing. The screen clears nothing: the pipeline does, on the next
+  (`src/financas/avisos.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
+  run's says "A rodada de 16/06 falhou: fetch, transform"; another kind shows its key). Nothing pending shows nothing. The screen clears nothing: the pipeline does, on the next
   good run. It reads when the screen opens, when the page becomes visible again (an app left open sees the morning run's notice) and when an apply or a statement job ends; a read that fails says
   "Não foi possível ler os avisos do pipeline" and the rest of the screen goes on.
 - Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to

@@ -149,3 +149,70 @@ def test_the_script_runs_with_the_interpreter_running_dataforge(tmp_path, monkey
     assert kwargs["text"] is True
     assert kwargs.get("shell", False) is False
     assert _rows(url)[0].output == "done\n"
+
+
+# --- DATAFORGE_FAILED_TASKS: what a script is told about its run (df-ahua.3.2) ------------------
+
+_SAY_FAILED = "import os\nprint(repr(os.environ.get('DATAFORGE_FAILED_TASKS')))\n"
+
+
+def _told(tmp_path, earlier, tasks=(), run_id="r1", env_file=None):
+    """What the script reads in DATAFORGE_FAILED_TASKS after the `earlier` rows (task, status, run)."""
+    url = make_db_url(tmp_path / "dataforge.db")
+    engine = init_db(url)
+    with Session(engine) as s:
+        s.add_all(ExecucaoORM(job=job, task=name, status=status, run_id=run)
+                  for job, name, status, run in earlier)
+        s.commit()
+    engine.dispose()
+    _plant_script(tmp_path, "say.py", _SAY_FAILED)
+    task = Task(name="step", type="python", script="say.py", retry=_NO_RETRY)
+    job = Job(name="nightly", tasks=[*tasks, task], env_file=env_file, retry=_NO_RETRY)
+    assert PythonHandler().run(task, job, tmp_path, url, run_id=run_id) == 0
+    return _rows(url)[-1].output.strip()
+
+
+def test_a_script_is_told_the_tasks_of_its_run_that_failed(tmp_path):
+    """The names come in the order the tasks last ran; a task that passed, a task of another run or
+    of another job, and the script's own running row are not among them."""
+    earlier = [("nightly", "b", "failed", "r1"), ("nightly", "ok", "success", "r1"),
+               ("nightly", "a", "failed", "r1"), ("nightly", "skip", "skipped", "r1"),
+               ("nightly", "other_run", "failed", "r0"), ("weekly", "other_job", "failed", "r1")]
+    assert _told(tmp_path, earlier) == repr("b,a")
+
+
+def test_a_task_that_passed_on_a_retry_is_not_a_failed_one(tmp_path):
+    """Each attempt leaves a row: the last one says how the task ended."""
+    earlier = [("nightly", "flaky", "failed", "r1"), ("nightly", "dead", "failed", "r1"),
+               ("nightly", "flaky", "success", "r1"), ("nightly", "dead", "failed", "r1")]
+    assert _told(tmp_path, earlier) == repr("dead")
+
+
+def test_an_error_task_is_the_verdict_and_not_a_failed_task(tmp_path):
+    verdict = Task(name="job_failed", type="error", retry=_NO_RETRY)
+    earlier = [("nightly", "a", "failed", "r1"), ("nightly", "job_failed", "failed", "r1")]
+    assert _told(tmp_path, earlier, tasks=[verdict]) == repr("a")
+
+
+def test_an_earlier_attempt_of_the_script_itself_is_not_a_failed_task(tmp_path):
+    """A script tried again is not told that it failed: at the end of a good run it would otherwise
+    report its own first attempt (df-ahua.3.2)."""
+    earlier = [("nightly", "a", "failed", "r1"), ("nightly", "step", "failed", "r1")]
+    assert _told(tmp_path, earlier) == repr("a")
+    assert _told(tmp_path, [("nightly", "step", "failed", "r2")], run_id="r2") == repr("")
+
+
+def test_a_task_of_a_type_nobody_registered_does_not_stop_the_script(tmp_path):
+    """An inactive leftover of an unknown type, which the engine prunes, must not break the others."""
+    leftover = Task(name="old", type="nao_registrado", active=False, retry=_NO_RETRY)
+    assert _told(tmp_path, [("nightly", "a", "failed", "r1")], tasks=[leftover]) == repr("a")
+
+
+@pytest.mark.parametrize("run_id", ["r1", None])
+def test_with_nothing_failed_or_outside_a_run_the_variable_is_empty(tmp_path, monkeypatch, run_id):
+    """Set and empty, never inherited: a value in the caller's environment or in the env file does
+    not reach the script."""
+    monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "from_the_caller")
+    (tmp_path / "secrets.env").write_bytes(b"DATAFORGE_FAILED_TASKS=from_the_file\n")
+    earlier = [("nightly", "ok", "success", "r1"), ("nightly", "loose", "failed", None)]
+    assert _told(tmp_path, earlier, run_id=run_id, env_file="secrets.env") == repr("")

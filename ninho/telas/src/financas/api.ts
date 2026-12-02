@@ -138,9 +138,10 @@ export const explicar = (conta: string, ate: string, motivo: string) =>
 export const desfazerExplicacao = (conta: string, ate: string) =>
   pedir<void>('DELETE', `explicacoes/${segmento(conta)}/${segmento(ate)}`)
 
-/** Um aviso que o pipeline deixou pendente (ninho/financas/avisos.py): `kind` é `data` para um dado suspeito;
- * `key` é a mesma a cada rodada que acha a mesma coisa; `count` são linhas, `date` o dia da rodada (AAAA-MM-DD). */
-export type Aviso = { kind: string; key: string; check?: string; rule?: string; count?: number; date?: string }
+/** Um aviso que o pipeline deixou pendente (ninho/financas/avisos.py): `kind` é `data` para um dado suspeito e
+ * `run` para a rodada que falhou (`tasks`: as tasks que falharam, separadas por vírgula); `key` é a mesma a cada
+ * rodada que acha a mesma coisa; `count` são linhas, `date` o dia da rodada (AAAA-MM-DD). */
+export type Aviso = { kind: string; key: string; check?: string; rule?: string; tasks?: string; count?: number; date?: string }
 export const lerAvisos = () => pedir<{ avisos: Aviso[] }>('GET', 'avisos').then(c => c.avisos)
 
 /** Um PDF de extrato guardado: o período vem do PDF; `enviado_em` é um instante ISO com fuso; o tamanho, em bytes. */

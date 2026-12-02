@@ -778,6 +778,13 @@ def read_findings():
 # in PENDING_NOTICES_FILE under the `avisos` connection. The ninho finance screen reads it.
 PENDING_NOTICES_FILE = "pendentes.jsonl"
 PENDING_DATA = "data"   # the kind of a notice left by a suspicious finding
+PENDING_RUN = "run"     # the kind of the notice left by a run that failed
+RUN_FAILED = "failed"   # the key of that notice: one per file, the last failed run
+# What the engine tells a script about its run: the tasks that failed before it, comma-joined
+# (docs/architecture-v2/engine-interface.md, "What a task gets").
+FAILED_TASKS_ENV = "DATAFORGE_FAILED_TASKS"
+# A failed task that is not a failed run: its failure is the data warning, which has its own notices.
+WARNING_TASKS = ("data_warnings",)
 
 
 def pending_notices_path():
@@ -789,6 +796,20 @@ def data_notices(findings, day):
     # the finding's sample keys nor any value of the data: the file is shown on a screen.
     return [{"kind": PENDING_DATA, "key": f"{table}: {f['rule']}", "check": table, "rule": f["rule"],
              "count": f["count"], "date": day.isoformat()} for table, f in findings]
+
+
+def failed_tasks():
+    # The tasks of this run that failed, as the engine tells them, without the ones whose failure
+    # is a data warning. Empty when the run is going well, and when the script runs outside a run.
+    told = os.environ.get(FAILED_TASKS_ENV, "")
+    return [t for t in told.split(",") if t and t not in WARNING_TASKS]
+
+
+def run_notices(failed, day):
+    # The notice of a run that failed: which tasks and the run day. No notice when nothing failed.
+    if not failed:
+        return []
+    return [{"kind": PENDING_RUN, "key": RUN_FAILED, "tasks": ", ".join(failed), "date": day.isoformat()}]
 
 
 def _read_pending_notices(path):

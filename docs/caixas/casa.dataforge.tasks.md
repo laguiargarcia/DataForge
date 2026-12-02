@@ -19,13 +19,16 @@ status: pronto
   the app backend included (`dataforge/__init__.py:1-11`):
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
     params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
+    It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far
+    (`python_handler.py::_failed_tasks`; [engine-interface.md](../architecture-v2/engine-interface.md), "What a task gets").
   - `job`: runs another job of the workspace and answers 0 only on success
     (`dataforge/tasks/job_handler.py::JobHandler.run`).
   - `error`: writes a `failed` task row, returns 1 and always forces the run to fail
     (`forces_run_failure = True`, `dataforge/tasks/error_handler.py::ErrorHandler`; used by the
     engine in `dataforge/engine.py::run_status`).
-  - `message`: e-mail, SMS, WhatsApp; see [tasks-message.md](../subsystems/tasks-message.md). It is
-    off in today's jobs (`active: false` of `alert_failure` in `workspaces/GetFinance/jobs/finance_daily/job.yaml`).
+  - `message`: e-mail, SMS, WhatsApp; see [tasks-message.md](../subsystems/tasks-message.md). No job
+    of today uses it: the notices of `finance_daily` go to a file, by scripts of the workspace
+    ([validation](casa.pipeline.validation.md); `workspaces/GetFinance/tests/test_job_wiring.py::test_no_task_sends_a_message_out_of_the_house`).
 - It does not order tasks or decide skips: that is the [engine](../subsystems/engine.md).
 
 ## Rules and invariants
@@ -55,8 +58,8 @@ runs only when something failed, and no job has a `job` task. Tests:
 - The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
   reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
   raises `ValueError` (`dataforge/tasks/__init__.py::register`).
-- While an alert task is inactive the engine drops edges to it, which changes the run's end state
-  (the comment over `job_failed` in `workspaces/GetFinance/jobs/finance_daily/job.yaml`).
+- While a task is inactive the engine drops the edges to it, which can change the run's end state
+  (`dataforge/engine.py::_prune_inactive`).
 
 ## Who it talks to
 
@@ -68,4 +71,4 @@ runs only when something failed, and no job has a `job` task. Tests:
 | Tasks → definição, histórico, compat | none; Python import |
 | Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4::tasksAlvo->publicadasAlvo`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
 
-Target: a failed run or a data warning goes to a file channel that the ninho finance screen shows; no message leaves the house (`docs/architecture-v2/operations.md`). The data warning already does, through a script task of the workspace ([validation](casa.pipeline.validation.md), df-hsey); the failed run is df-ahua.3.2.
+A failed run and a data warning go to a file channel that the ninho finance screen shows, written by script tasks of the workspace; no message leaves the house (`docs/architecture-v2/operations.md`; [validation](casa.pipeline.validation.md); df-hsey, df-ahua.3.2).

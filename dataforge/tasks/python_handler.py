@@ -8,6 +8,10 @@ from sqlalchemy.orm import Session
 
 from ..db import ExecucaoORM, init_db, utcnow
 from ..models import Job, Task
+from . import get_handler
+
+# What the script is told about its run: the names of the run's tasks that failed before it started.
+FAILED_TASKS_ENV = "DATAFORGE_FAILED_TASKS"
 
 
 def _load_env_file(path: Path) -> dict[str, str]:
@@ -19,6 +23,33 @@ def _load_env_file(path: Path) -> dict[str, str]:
         key, _, value = line.partition("=")
         env[key.strip()] = value.strip().strip('"').strip("'")
     return env
+
+
+def _is_verdict(task: Task) -> bool:
+    """True for a task whose type forces the run to fail (`error`): the run's verdict, not a cause.
+    A type nobody registered is not one: saying so is not this handler's business."""
+    try:
+        return get_handler(task.type).forces_run_failure
+    except KeyError:
+        return False
+
+
+def _failed_tasks(session: Session, job: Job, task: Task, run_id: str | None) -> str:
+    """The job's other tasks whose last attempt in this run so far failed, comma-joined in the
+    order they last ran; empty outside a run. Left out: `task` itself (an earlier attempt of the
+    script that asks is not news to it), a task that failed and then passed on a retry, and the
+    verdict tasks. A `job` task writes no row of its own and a sub-job's rows carry its own name,
+    so neither is seen from here."""
+    if run_id is None:
+        return ""
+    left_out = {t.name for t in job.tasks if _is_verdict(t)} | {task.name}
+    last: dict[str, str] = {}
+    rows = session.query(ExecucaoORM.task, ExecucaoORM.status).filter(
+        ExecucaoORM.job == job.name, ExecucaoORM.run_id == run_id).order_by(ExecucaoORM.id)
+    for name, status in rows:
+        last.pop(name, None)   # so the dict keeps the order of each task's last row
+        last[name] = status
+    return ",".join(name for name, status in last.items() if status == "failed" and name not in left_out)
 
 
 class PythonHandler:
@@ -36,6 +67,7 @@ class PythonHandler:
         script_path = workspace_dir / "scripts" / task.script
 
         with Session(db_engine) as session:
+            failed_tasks = _failed_tasks(session, job, task, run_id)
             execucao = ExecucaoORM(
                 job=job.name, task=task.name,
                 status="running", inicio=utcnow(),
@@ -48,6 +80,7 @@ class PythonHandler:
         env = os.environ.copy()
         if job.env_file:
             env.update(_load_env_file(workspace_dir / job.env_file))
+        env[FAILED_TASKS_ENV] = failed_tasks   # after the env file: the engine's word, not the workspace's
 
         args = [sys.executable, str(script_path)]
         for k, v in task.params.items():

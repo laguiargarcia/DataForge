@@ -134,6 +134,7 @@ python scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py --source 
 python scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py --source cleansed --target curated
 python scripts/validation/data_warnings.py
 python scripts/validation/alert_warnings.py
+python scripts/validation/alert_failure.py   # by hand nothing failed: it clears the failed run's notice
 ```
 
 Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cleansed --entity all`.
