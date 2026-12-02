@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerMeses } from './api'
 import { Categorias } from './Categorias'
+import { Conferencia } from './Conferencia'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
@@ -8,7 +9,7 @@ import { Transacoes } from './Transacoes'
 import { Logo } from '../Logo'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
-// Resumo e Categorias; Conferência e Extratos entram acrescentando um item em PARTES) e a troca
+// Resumo, Categorias e Conferência; Extratos entra acrescentando um item em PARTES) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -18,9 +19,14 @@ const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
   { id: 'resumo', rotulo: 'Resumo' },
   { id: 'categorias', rotulo: 'Categorias' },
+  { id: 'conferencia', rotulo: 'Conferência' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
+// A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
+// partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
+const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
+const LARGURA_PADRAO = 'max-w-[480px]'
 
 /** O mês do endereço (?mes=AAAA-MM), para recarregar a página no mesmo mês; senão, o mês de hoje. */
 function mesInicial(): string {
@@ -60,6 +66,12 @@ export function Financas() {
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
 
+  // Quatro botões não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista. O respiro (p-1 com margem negativa) deixa o anel de foco inteiro, que o overflow cortaria.
+  const partes = useRef<HTMLElement>(null)
+  useEffect(() => {
+    partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [parte])
+  const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
@@ -70,10 +82,10 @@ export function Financas() {
             </h1>
             <Logo />
           </div>
-          <nav className="flex mt-1" aria-label="Partes de Finanças">
+          <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 py-1 -mb-1" aria-label="Partes de Finanças">
             {PARTES.map(({ id, rotulo }) => (
               <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
-                className={`h-11 px-2 rounded-[999px] font-semibold ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
+                className={`h-11 px-2 rounded-[999px] font-semibold shrink-0 ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
                 {rotulo}
               </button>
             ))}
@@ -97,10 +109,11 @@ export function Financas() {
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+      <main className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
         <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
         {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
         {parte === 'categorias' && <Categorias aplicados={aplicados} aoGravar={aoGravar} />}
+        {parte === 'conferencia' && <Conferencia aplicados={aplicados} aoGravar={aoGravar} />}
       </main>
     </div>
   )
