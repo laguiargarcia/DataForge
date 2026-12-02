@@ -169,7 +169,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
                 "ON CONFLICT(pessoa) DO UPDATE SET numero = numero + excluded.numero, "
                 "editado_em = coalesce(max(editado_em, excluded.editado_em), editado_em, excluded.editado_em)",
                 (herdeiro, DONO_PROVISORIO))
-            conn.execute(f"DELETE FROM {T_VERSAO} WHERE pessoa = ?", (DONO_PROVISORIO,))  # noqa: S608 -- tabela é constante do módulo  # noqa: S608 -- tabela é constante do módulo
+            conn.execute(f"DELETE FROM {T_VERSAO} WHERE pessoa = ?", (DONO_PROVISORIO,))  # noqa: S608 -- tabela é constante do módulo
     except sqlite3.IntegrityError as erro:
         raise Recusa("conflito", "o dono provisório e a pessoa têm linhas com a mesma chave: "
                                  "as edições de uma não cabem nas da outra sem escolher") from erro
