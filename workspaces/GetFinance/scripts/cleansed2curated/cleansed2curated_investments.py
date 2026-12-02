@@ -35,10 +35,11 @@ holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {ho
 # DATA DEP (df-6j6): this now requires curated.dim_account. In finance_daily the dim_accounts task
 # is transitively upstream (dim_accounts -> fact_balance -> ... -> transform_investments ->
 # dim_investments), so ordering holds; this guard makes a standalone/out-of-order run fail clearly.
-if not delta_table_exists(args.target, "dim_account"):
+if not (delta_table_exists(args.target, "dim_account") and delta_table_exists(args.source, "account_ids")):
     raise SystemExit(
-        "dim_investment requires curated.dim_account (itemId -> institution is derived from it). "
-        "Run the dim_accounts task first; finance_daily guarantees this ordering."
+        "dim_investment requires cleansed.account_ids and curated.dim_account (itemId -> institution "
+        "is derived from them). Run the transform_accounts and dim_accounts tasks first; "
+        "finance_daily guarantees this ordering."
     )
 _acc = read_delta_table(args.source, "account_ids").select(pl.col("current_id").alias("id"), "itemId")
 _dim_acc = read_delta_table(args.target, "dim_account").select("pluggy_account_id", "institution")

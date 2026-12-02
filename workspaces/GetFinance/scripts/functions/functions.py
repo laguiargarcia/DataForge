@@ -334,13 +334,13 @@ def current_account_ids(raw_accounts):
 def _accounts_by_natural_key(accounts):
     # The accounts (dicts with itemId, type, subtype, number, transfer_number) grouped by natural key:
     # (bank code, kind, last 4 digits). A CREDIT account takes the bank code of a BANK account of its
-    # item, as its institution does in dim_account (the first one in id order; dim_account takes the
-    # first in cleansed's row order, which only differs for an item with BANK accounts of two banks).
+    # item, as its institution does in dim_account (the first one with a code, in id order; dim_account
+    # takes the first in cleansed's row order, which only differs for an item with BANK accounts of two banks).
     # An account with no digits or no bank code has no key, so it is never joined to another: two
     # cards of unknown banks with the same last 4 digits stay two, and dim_account refuses them.
     item_bank = {}
     for a in accounts:
-        if a["type"] == "BANK":
+        if a["type"] == "BANK" and _bank_code(a["transfer_number"]):
             item_bank.setdefault(a["itemId"], _bank_code(a["transfer_number"]))
     by_key = {}
     for a in accounts:

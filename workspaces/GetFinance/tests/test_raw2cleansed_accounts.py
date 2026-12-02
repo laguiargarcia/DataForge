@@ -139,6 +139,8 @@ def test_empty_glob_creates_empty_typed_table(tmp_path):
     for c in ("id", "itemId", "type", "subtype", "number", "transfer_number",
               "name", "currency", "creditData", "ingested_at"):
         assert df.schema[c] == pl.Utf8
+    ids = _delta_util.read(tmp_path, "cleansed", "account_ids")
+    assert (ids.height, ids.columns) == (0, ["id", "itemId", "current_id"]), "dim_investments reads it"
 
 
 def test_carries_number_subtype_transfer_number(tmp_path):

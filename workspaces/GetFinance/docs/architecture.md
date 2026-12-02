@@ -76,7 +76,7 @@ An account Pluggy re-created under a new id (a delete-and-recreate of its item) 
 have the same bank code, kind and last 4 digits and the old one stopped arriving before the new one
 first arrived. `accounts` has the current id only; `account_ids` (`id, itemId, current_id`) keeps every
 id raw ever had. Bills, balance snapshots and the balance check read the old id's raw rows as rows of
-the current id. Transactions do not yet (DataForge df-plnmm.2), so a reconnect still stops the daily job.
+the current id. Transactions do not yet (DataForge df-plnmm.2), so a reconnect still stops the daily job, at `curate`.
 
 `transactions` key columns:
 ```
