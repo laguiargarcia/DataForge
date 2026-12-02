@@ -199,6 +199,21 @@ roll_back() {   # says only what it checked
     fi
 }
 
+# After a deploy that went through: of the work folders $PROD_TMP/df-deploy-<sha>, one per deploy,
+# keep this one and those the release in use and the one -Rollback returns to still cite
+# (current.json and previous.json name the constraints.txt of their folder); remove the rest (df-o8hd).
+prune_work() {
+    local releases="$PROD_HOME/.venv-prod/dataforge-releases" keep dir name
+    keep=$(cat "$releases/current.json" "$releases/previous.json" 2>/dev/null | grep -ao 'df-deploy-[0-9a-f]\{12\}' || true)
+    for dir in "$PROD_TMP"/df-deploy-*/; do
+        [[ -d $dir ]] || continue
+        name=$(basename "$dir")
+        [[ $name != "df-deploy-${sha:0:12}" ]] || continue
+        ! grep -qxF "$name" <<<"$keep" || continue
+        rm -rf "$dir"
+    done
+}
+
 echo "deploy: ${sha:0:12} -> $PROD_HOME"
 rc=0
 update_prod -Check || rc=$?
@@ -237,6 +252,7 @@ fi
 case $rc in
     0) finished 0
        echo "deploy: ${sha:0:12} OK"
+       prune_work || echo "deploy: the old work folders in $PROD_TMP were not all removed" >&2
        if python3 "$work/src/scripts/arquitetura/modelo.py" html; then
            cp -f "$work/src/arquitetura/dist/index.html" "$PROD_HOME/arquitetura.html"
        else

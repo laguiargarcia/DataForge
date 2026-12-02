@@ -179,6 +179,11 @@ installed and it was started again; 8 `update-prod -Check` itself failed, nothin
 again later; 129, 130, 143 killed by HUP, INT, TERM (the server started
 again); anything else, a failed step (rolled back) or a failed `ninho-task -Stop` (nothing changed).
 
+Each deploy works in its own folder, `$PROD_TMP/df-deploy-<sha>` (the wheel, the constraints, the
+workspace's backup). A deploy that went through removes the old ones and keeps its own and those
+`current.json` and `previous.json` of `.venv-prod\dataforge-releases` still name, which a
+`-Rollback` reads (df-o8hd); a deploy that did not go through removes none.
+
 One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
 `$PROD_TMP/df-deploy.state` (`PROD_TMP` of `prod.env`) says `running <sha> <time>` from the start and `finished <sha> <exit>` at
 the end; when the shell that ran the pull dies mid-deploy (a session closed during `git pull`), the
