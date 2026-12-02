@@ -4,12 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-# One run at a time per ref (df-huj7). On main, runs queue instead of overlapping: SonarCloud refuses
-# an analysis of an older commit submitted after a newer one, which failed the sonar job when merges
-# landed seconds apart. A queued run that a newer push replaces is cancelled; the newer commit holds
-# its changes. A new push to a PR cancels that PR's run in progress.
+# One run at a time per PR: a new push to a PR cancels that PR's run in progress. Runs of main and
+# manual runs do not wait for each other (df-n8ac.55): each has its own group, and only the sonar
+# job queues (see there).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   leak-scan:
@@ -478,6 +477,13 @@ jobs:
     # job, since the SonarQube Cloud bot comments its own result on the PR.
     needs: [coverage]
     if: always() && !cancelled()
+    # One scan of main at a time, in the order the runs reach this job (df-huj7, df-n8ac.55):
+    # SonarCloud refuses an analysis of an older commit submitted after a newer one, which failed
+    # this job when merges landed seconds apart. A scan waiting here is cancelled when a newer run
+    # arrives to wait; the newer commit holds its changes.
+    concurrency:
+      group: sonar-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -487,9 +493,20 @@ jobs:
       - uses: actions/download-artifact@v8
         continue-on-error: true   # tests died before writing coverage: Sonar still analyzes, without it
         with: { name: coverage }
+      - name: Is this commit still the tip of main
+        # The group orders the runs by when they reach this job, not by commit: a run of an older
+        # commit whose tests took longer arrives after the newer one was analyzed. Its scan is
+        # skipped, since the newer analysis holds its changes.
+        id: tip
+        if: github.event_name == 'push'
+        shell: bash
+        run: |
+          tip=$(git ls-remote origin "$GITHUB_REF" | cut -f1)
+          echo "main is at $tip, this run is $GITHUB_SHA"
+          if [ "$tip" != "$GITHUB_SHA" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; fi
       - name: SonarQube Cloud scan
         # No token on fork PRs: skip instead of failing.
-        if: env.SONAR_TOKEN != ''
+        if: env.SONAR_TOKEN != '' && steps.tip.outputs.stale != 'true'
         uses: SonarSource/sonarqube-scan-action@v8
         with:
           # qualitygate.wait: the scan waits for the server, so a failed gate fails this check.
@@ -498,33 +515,34 @@ jobs:
             -Dsonar.projectKey=${{ github.repository_owner }}_${{ github.event.repository.name }}
             -Dsonar.qualitygate.wait=true
   mutation-targets:
-    # Which testloop.toml targets to mutate (df-gqke). On a PR, only those whose module, tests or
-    # first-party imports changed, or every one when a shared file changed
-    # (scripts/testloop/affected.py). On push to main and by hand: every target, which also
-    # audits what PRs skipped. `matrix` is the mutation jobs (df-n8ac.39): every shard of each target
-    # (`shards` in testloop.toml, df-n8ac.32) packed by its measured cost into jobs of about 200 s of
-    # mutate, so a full run fits GitHub Free's 20 jobs at a time. A push or manual run packs and splits
-    # by the costs mutation-ok measured in main's last full run. A PR packs and splits by the costs
-    # that built the cache it reuses (split-costs.json, saved inside it): split by other costs, a
-    # function would change shard and lose its cached verdicts. Without either, every shard is
-    # estimated at 60 s and split by lines.
+    # Which testloop.toml targets to mutate (df-gqke). On a PR and on a push to main, only those
+    # whose module, tests or first-party imports changed, or every one when a shared file changed
+    # (scripts/testloop/affected.py): a PR against its base branch, a push against the commit main
+    # was at before it. By hand: every target, the full run, which also audits what the others
+    # skipped or reused (df-n8ac.64). `matrix` is the mutation jobs (df-n8ac.39): every shard of each
+    # target (`shards` in testloop.toml, df-n8ac.32) packed by its measured cost into jobs of about
+    # 200 s of mutate, so a full run fits GitHub Free's 20 jobs at a time. A manual run packs and
+    # splits by the costs mutation-ok measured in the last full run. A PR or a push packs and splits
+    # by the costs that built the cache it reuses (split-costs.json, saved inside it): split by other
+    # costs, a function would change shard and lose its cached verdicts. Without either, every shard
+    # is estimated at 60 s and split by lines.
     runs-on: ubuntu-latest
     outputs:
       targets: "${{ steps.pick.outputs.targets }}"
       matrix: "${{ steps.pick.outputs.matrix }}"
     steps:
       - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }   # the merge base with the PR's base branch
+        with: { fetch-depth: 0 }   # the merge base with the PR's base branch, or the commit before the push
       - uses: astral-sh/setup-uv@v10.4.0
         with: { enable-cache: true, cache-python: true }
-      - name: Costs of main's last full run
+      - name: Costs of the last full run
         uses: actions/cache/restore@v6
         with:
           path: .mutation_costs.json
           key: "mutation-costs-${{ github.run_id }}"
           restore-keys: "mutation-costs-"
-      - name: Verdicts of main's last run, with the costs it split by
-        if: github.event_name == 'pull_request'
+      - name: Verdicts of the last full run, with the costs it split by
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v6
         with:
           path: "${{ runner.temp }}/mutmut-cache"
@@ -534,10 +552,10 @@ jobs:
         name: Pick targets
         shell: bash
         env:
-          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event_name == 'push' && github.event.before || '' }}
         run: |
           split="$RUNNER_TEMP/mutmut-cache/split-costs.json"
-          if [ -f "$split" ]; then cp -f "$split" .mutation_costs.json; fi   # a PR: as its cache was built
+          if [ -f "$split" ]; then cp -f "$split" .mutation_costs.json; fi   # a PR or a push: as its cache was built
           [ -f .mutation_costs.json ] || echo '{}' > .mutation_costs.json   # no measure yet: lines
           targets=$(uv run --no-project python scripts/testloop/affected.py ${BASE_REF:+--base-ref "$BASE_REF"})
           matrix=$(uv run --no-project python scripts/testloop/affected.py ${BASE_REF:+--base-ref "$BASE_REF"} --matrix --costs .mutation_costs.json)
@@ -569,21 +587,21 @@ jobs:
         run: uv sync --frozen
       - uses: actions/download-artifact@v8
         with: { name: mutation-costs }
-      # mutmut's verdicts per item, a shard of a target (df-n8ac.38): a PR restores those of main's
-      # last run. It tests again every mutant of a function whose text the PR changed, comments
+      # mutmut's verdicts per item, a shard of a target (df-n8ac.38): a PR or a push restores those of
+      # the last full run. It tests again every mutant of a function whose text the PR changed, comments
       # included (all of them when the pytest arguments or the list of test files changed), and
       # reuses the other verdicts: killed always; survived, timeout and no tests only while every
       # test file of the target is byte for byte the one main ran (df-n8ac.44: a changed or new test
       # may kill them, so then they run again). A reused verdict stays through any other change
       # outside its function: a weakened test (killed), module constants or imports, a called
       # function (this module or another), a base class, `copy` files, conftest.py, `env` in
-      # testloop.toml. Push and manual runs start empty, mutate everything (the audit of what PRs
-      # reused, df-n8ac.35) and upload their items' verdicts, which mutation-ok saves as one cache for
-      # the next PRs (df-n8ac.39: a job's items change from run to run, so the cache holds every item,
+      # testloop.toml. A manual run starts empty, mutates everything (the audit of what the others
+      # reused, df-n8ac.35, df-n8ac.64) and uploads its items' verdicts, which mutation-ok saves as one
+      # cache for the next PRs and pushes (df-n8ac.39: a job's items change from run to run, so the cache holds every item,
       # each in its own <module>-<I>of<N> directory). The key changes with the environment (uv.lock,
       # .python-version).
-      - name: Verdicts of main's last run
-        if: github.event_name == 'pull_request'
+      - name: Verdicts of the last full run
+        if: github.event_name != 'workflow_dispatch'
         uses: actions/cache/restore@v6
         with:
           path: "${{ runner.temp }}/mutmut-cache"
@@ -607,7 +625,7 @@ jobs:
           exit "$failed"
       # mutate writes an item's cache only when its run is complete: a failed item leaves its directory out.
       - name: Hand the verdicts to mutation-ok to save
-        if: "!cancelled() && github.event_name != 'pull_request'"
+        if: "!cancelled() && github.event_name == 'workflow_dispatch'"
         uses: actions/upload-artifact@v7
         with: { name: "mutmut-cache-${{ matrix.job }}", path: "${{ runner.temp }}/mutmut-cache", if-no-files-found: ignore }
       # Artifact names must be unique across the matrix and cannot hold '/': use the job index.
@@ -650,33 +668,33 @@ jobs:
             uv run --no-project python scripts/testloop/cli.py gate "$module" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" "$out" || failed=1
           done
           exit "$failed"
-      # The verdicts of every item of a full run, as one cache for the next PRs (df-n8ac.38, df-n8ac.39).
+      # The verdicts of every item of a full run, as one cache for the next PRs and pushes (df-n8ac.38, df-n8ac.39).
       - uses: actions/download-artifact@v8
-        if: "!cancelled() && env.GATE == 'true' && github.event_name != 'pull_request'"
+        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
         continue-on-error: true   # no complete item left a cache
         with: { pattern: mutmut-cache-*, path: "${{ runner.temp }}/mutmut-cache", merge-multiple: true }
       # The costs this run split the shards by, kept with the verdicts: a PR that reuses them splits alike.
       - uses: actions/download-artifact@v8
-        if: "!cancelled() && env.GATE == 'true' && github.event_name != 'pull_request'"
+        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
         with: { name: mutation-costs, path: "${{ runner.temp }}/split" }
       - name: Keep the split costs beside the verdicts
-        if: "!cancelled() && env.GATE == 'true' && github.event_name != 'pull_request'"
+        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
         run: |
           mkdir -p "$RUNNER_TEMP/mutmut-cache"
           mv -f "$RUNNER_TEMP/split/.mutation_costs.json" "$RUNNER_TEMP/mutmut-cache/split-costs.json"
-      - name: Save the verdicts for the next PRs
-        if: "!cancelled() && env.GATE == 'true' && github.event_name != 'pull_request'"
+      - name: Save the verdicts for the next PRs and pushes
+        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
         uses: actions/cache/save@v6
         with:
           path: "${{ runner.temp }}/mutmut-cache"
           key: "mutmut-all-${{ hashFiles('uv.lock', '.python-version') }}-${{ github.run_id }}"
-      # The seconds each target and function took (df-n8ac.39), for the next push or manual run to pack
+      # The seconds each target and function took (df-n8ac.39), for the next manual run to pack
       # the jobs and split the shards by. Only a full run measures every target with no cache.
       - name: Measure the costs
-        if: "!cancelled() && env.GATE == 'true' && github.event_name != 'pull_request'"
+        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
         run: uv run --no-project python scripts/testloop/costs.py > .mutation_costs.json
       - name: Save the costs for the next runs
-        if: "!cancelled() && env.GATE == 'true' && github.event_name != 'pull_request'"
+        if: "!cancelled() && env.GATE == 'true' && github.event_name == 'workflow_dispatch'"
         uses: actions/cache/save@v6
         with:
           path: .mutation_costs.json

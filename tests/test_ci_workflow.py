@@ -74,9 +74,10 @@ def _uses(steps: list[dict], action: str) -> list[dict]:
     return [s for s in steps if str(s.get("uses", "")).startswith(action)]
 
 
-def test_a_pr_mutates_from_mains_cache_and_only_push_or_dispatch_saves_it():
-    """df-n8ac.38: a PR restores main's verdicts and never saves its own; the full run of main starts
-    empty (its audit of what PRs reused) and saves under the key the PRs restore from. df-n8ac.39: a
+def test_a_pr_or_push_mutates_from_the_full_runs_cache_and_only_a_manual_run_saves_it():
+    """df-n8ac.38, df-n8ac.64: a PR or a push restores the full run's verdicts and never saves its
+    own; the full run, started by hand, starts empty (its audit of what the others reused) and saves
+    under the key they restore from. df-n8ac.39: a
     job's items change from run to run, so the cache is one for every item: each PR job restores it
     whole, and mutation-ok saves what the full run's jobs uploaded, merged into the same directory."""
     jobs = _jobs()
@@ -88,9 +89,9 @@ def test_a_pr_mutates_from_mains_cache_and_only_push_or_dispatch_saves_it():
     download = next(s for s in _uses(ok, "actions/download-artifact") if "mutmut-cache" in s["with"]["pattern"])
     save = next(s for s in _uses(ok, "actions/cache/save") if s["with"]["path"] != COSTS)
     cache = "${{ runner.temp }}/mutmut-cache"
-    assert restore["if"] == "github.event_name == 'pull_request'"
+    assert restore["if"] == "github.event_name != 'workflow_dispatch'"
     for step in (upload, download, save):
-        assert "github.event_name != 'pull_request'" in step["if"]
+        assert "github.event_name == 'workflow_dispatch'" in step["if"]
     assert restore["with"]["key"] == save["with"]["key"]
     assert restore["with"]["key"].startswith(restore["with"]["restore-keys"])
     assert restore["with"]["path"] == mutate["env"]["CACHE"] == upload["with"]["path"] == cache
@@ -111,7 +112,7 @@ def test_the_matrix_and_mutate_read_the_same_costs_that_only_a_full_run_saves():
     save = next(s for s in _uses(ok, "actions/cache/save") if s["with"]["path"] == COSTS)
     assert save["with"]["key"].startswith(restore["with"]["restore-keys"])
     assert restore["with"]["path"] == save["with"]["path"] == COSTS
-    assert "github.event_name != 'pull_request'" in save["if"]
+    assert "github.event_name == 'workflow_dispatch'" in save["if"]
     pick = next(s for s in targets if s.get("id") == "pick")
     assert f"--matrix --costs {COSTS}" in pick["run"]
     upload, = (s for s in targets if str(s.get("uses", "")).startswith("actions/upload-artifact"))
@@ -124,6 +125,51 @@ def test_the_matrix_and_mutate_read_the_same_costs_that_only_a_full_run_saves():
     assert ok.index(build) < ok.index(save)
 
 
+def test_a_pr_and_a_push_pick_against_a_base_and_a_manual_run_picks_every_target():
+    """df-n8ac.64: affected.py with a base ref picks what changed, without one every target. A PR
+    gives its base branch, a push the commit main was at before it, a manual run none."""
+    pick = next(s for s in _jobs()["mutation-targets"]["steps"] if s.get("id") == "pick")
+    expression, = EXPRESSION.findall(pick["env"]["BASE_REF"])
+    names = {"github.base_ref": "main", "github.event.before": "0123abc"}
+
+    def base(event):
+        return _Expression(expression.replace("format('origin/{0}', github.base_ref)", "'origin/main'"),
+                           names | {"github.event_name": event}, RUNNING).value()
+
+    assert "format('origin/{0}', github.base_ref)" in expression
+    assert [base("pull_request"), base("push"), base("workflow_dispatch")] == ["origin/main", "0123abc", ""]
+    assert pick["run"].count('${BASE_REF:+--base-ref "$BASE_REF"}') == 2
+
+
+def test_runs_of_main_do_not_wait_for_each_other_and_only_their_sonar_scans_queue():
+    """df-n8ac.55: a PR's runs share a group, where a new push cancels the one in progress; a push to
+    main has a group of its own. Only the sonar job queues on main (df-huj7: SonarCloud refuses an
+    older commit after a newer one), never cancels a scan in progress, and skips the scan of a commit
+    that is no longer main's tip."""
+    workflow = yamlio.load(CI.read_text(encoding="utf-8"))
+    names = {"github.workflow": "ci", "github.ref": "refs/pull/1/merge", "github.run_id": "77"}
+
+    def filled(text, event):
+        return EXPRESSION.sub(lambda m: _text(_Expression(m[1], names | {"github.event_name": event}, RUNNING).value()), str(text))
+
+    group, cancel = workflow["concurrency"]["group"], workflow["concurrency"]["cancel-in-progress"]
+    assert [filled(group, e) for e in ("pull_request", "push", "workflow_dispatch")] == ["ci-refs/pull/1/merge", "ci-77", "ci-77"]
+    assert [filled(cancel, e) for e in ("pull_request", "push")] == ["true", "false"]
+    sonar = workflow["jobs"]["sonar"]
+    assert [filled(sonar["concurrency"]["group"], e) for e in ("pull_request", "push")] == ["sonar-refs/pull/1/merge", "sonar-main"]
+    assert sonar["concurrency"]["cancel-in-progress"] is False
+    assert [name for name, job in workflow["jobs"].items() if "concurrency" in job] == ["sonar"]
+    tip = next(s for s in sonar["steps"] if s.get("id") == "tip")
+    scan = next(s for s in sonar["steps"] if s.get("name") == "SonarQube Cloud scan")
+    assert tip["if"] == "github.event_name == 'push'"
+    assert 'git ls-remote origin "$GITHUB_REF"' in tip["run"]
+    assert 'if [ "$tip" != "$GITHUB_SHA" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; fi' in tip["run"]
+    assert sonar["steps"].index(tip) < sonar["steps"].index(scan)
+    context = {"github.event_name": "push", "env.SONAR_TOKEN": "set"}
+    assert _why_skipped(scan["if"], context | {"steps.tip.outputs.stale": ""}, RUNNING) is None
+    assert _why_skipped(scan["if"], context | {"steps.tip.outputs.stale": "true"}, RUNNING) == "is skipped"
+
+
 def test_a_pr_splits_by_the_costs_that_built_the_cache_it_reuses():
     """df-n8ac.39: a push saves, inside the mutmut cache, the costs file it split the shards by; a PR
     restores that cache in mutation-targets and packs, splits and hands the jobs that same file. Split by
@@ -134,7 +180,7 @@ def test_a_pr_splits_by_the_costs_that_built_the_cache_it_reuses():
     verdicts = next(s for s in _uses(targets, "actions/cache/restore") if s["with"]["path"] == cache)
     job_restore, = _uses(mutation, "actions/cache/restore")
     save = next(s for s in _uses(ok, "actions/cache/save") if s["with"]["path"] == cache)
-    assert verdicts["if"] == "github.event_name == 'pull_request'"
+    assert verdicts["if"] == "github.event_name != 'workflow_dispatch'"
     assert verdicts["with"] == job_restore["with"]
     assert verdicts["with"]["key"] == save["with"]["key"]
     pick = next(s for s in targets if s.get("id") == "pick")
@@ -180,6 +226,10 @@ GATING_ACTIONS = ("gitleaks/gitleaks-action", "SonarSource/sonarqube-scan-action
 # The secrets a gating step's `if:` may read, taken as set, and why a run without them may skip it.
 SECRETS_SET = {
     "SONAR_TOKEN": "a fork's PR gets no secrets, so the scan cannot run there; a PR of this repo has it",
+}
+# The step outputs a gating step's `if:` may read, taken as unset, and why a run that sets them may skip it.
+OUTPUTS_UNSET = {
+    "steps.tip.outputs.stale": "main moved on while this run tested: the newer commit's scan holds its changes (df-n8ac.55)",
 }
 # defaults.run.shell of the GitHub Actions docs, with the script path in place of {0}.
 SHELLS = {
@@ -477,6 +527,7 @@ def _work_checks(jobs: dict) -> list[str]:
         names |= {f"needs.{n}.outputs.{o}": '["target"]' for n in _needs(job) for o in jobs[n].get("outputs", {})}
         for event in EVENTS:
             context = names | {"github.event_name": event} | {f"secrets.{secret}": "set" for secret in SECRETS_SET}
+            context |= dict.fromkeys(OUTPUTS_UNSET, "")
             context |= _job_env(job, context)
             if why := _why_skipped(step.get("if"), context, RUNNING):
                 problems.append(f"{_label(name, step)} {why} on a {event} with work to gate")
