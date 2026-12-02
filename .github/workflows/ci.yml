@@ -8,7 +8,7 @@ on:
 # manual runs do not wait for each other (df-n8ac.55): each has its own group, and only the sonar
 # job queues (see there).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   leak-scan:
