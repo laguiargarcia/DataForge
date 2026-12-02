@@ -6061,7 +6061,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/validation/data_warnings.py"
+        "codigo": [
+          "workspaces/GetFinance/scripts/validation/data_warnings.py",
+          "workspaces/GetFinance/scripts/validation/alert_warnings.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.validationHoje",
       "tags": [],
@@ -6071,17 +6074,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: leitura dos achados",
+      "id": "casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: leitura dos achados e gravação dos avisos pendentes",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/validation/data_warnings.py"
+        "codigo": [
+          "workspaces/GetFinance/scripts/validation/data_warnings.py",
+          "workspaces/GetFinance/scripts/validation/alert_warnings.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.validationHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.functionsHoje",
       "technology": null,
-      "title": "Carrega por exec: leitura dos achados"
+      "title": "Carrega por exec: leitura dos achados e gravação dos avisos pendentes"
     },
     {
       "description": null,
