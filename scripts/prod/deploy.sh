@@ -32,12 +32,15 @@
 # finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
 # time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
 # Exit 6 means the smoke test failed and prod went back to the previous release.
+# Exit 7 means the ninho server did not stop in time: nothing was installed and it was started
+# again, but the stop was tried, so this is not a "run it again" refusal (df-8x0m.23.58: the timer
+# would take the server down on every run).
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
 # previous release. A rollback after the mirror went through (a failed smoke test) also puts the
 # workspace back (mirror_workspace.py --undo). After every rollback the server is started and
 # checked again, and the output says only what was checked.
 # In cases 3, 4 and 5 a server this deploy stopped is started again. A ninho-task -Stop that fails
-# (not "still up") exits with its own code: nothing changed, but retrying will not help.
+# for another reason exits with its own code: nothing changed, but retrying will not help.
 #
 # Paths come from ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), never from the
 # repository: PROD_HOME, the Windows prod folder as WSL sees it, and PROD_TMP, a work folder on C:
@@ -195,8 +198,9 @@ case $rc in
        if [[ $rc != 0 ]]; then
            # The task may be stopped or not: start it (a no-op on a running one) and check it.
            start_server || echo "deploy: the ninho server $why; prod needs a look" >&2
-           if [[ $rc == 3 ]]; then
-               echo "deploy: the ninho server did not stop in time; nothing changed, run scripts/prod/deploy.sh again later" >&2
+           if [[ $rc == 3 ]]; then   # ninho-task -Stop: still up after its timeout
+               rc=7
+               echo "deploy: the ninho server did not stop in time; nothing was installed, prod needs a look" >&2
            else
                echo "deploy: ninho-task -Stop failed with exit $rc (a PowerShell error, such as access denied to the task); nothing changed, prod needs a look" >&2
            fi

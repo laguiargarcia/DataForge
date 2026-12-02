@@ -291,8 +291,8 @@ def test_without_the_ninho_task_the_server_is_neither_started_nor_checked(prod):
 
 def test_a_server_that_does_not_stop_changes_nothing_and_is_started_again(prod):
     r = _deploy(prod["repo"], _with(prod, stop="3"))
-    assert r.returncode == 3
-    assert "did not stop in time; nothing changed, run scripts/prod/deploy.sh again later" in r.stderr
+    assert r.returncode == 7   # not 3: the stop was tried, so the timer must not try again (df-8x0m.23.58)
+    assert "did not stop in time; nothing was installed, prod needs a look" in r.stderr
     assert _kinds(prod) == ["check", "stop", "start", "smoke"]
     assert not _mirrored(prod).exists()
 
@@ -559,7 +559,7 @@ def _state(prod) -> str:
 
 @pytest.mark.parametrize(("rcs", "rc"), [({}, 0), ({"install": "3"}, 3), ({"install": "4"}, 4),
                                         ({"check": "5"}, 5), ({"install": "1"}, 1), ({"smoke": "1"}, 6),
-                                        ({"stop": "3"}, 3)])
+                                        ({"stop": "3"}, 7)])
 def test_every_ending_is_recorded_as_finished(prod, rcs, rc):
     r = _deploy(prod["repo"], _with(prod, **rcs))
     assert r.returncode == rc

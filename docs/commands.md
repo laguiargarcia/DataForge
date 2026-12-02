@@ -142,7 +142,7 @@ anything by hand for a deploy; the server is down for about a minute. In order:
 3. **Stop.** `scripts/prod/ninho-task.ps1 -Stop` stops the task `\ninho\servidor` when it runs the
    server from `.venv-prod`, and waits (up to 60 s) until the task is not `Running` and nothing
    listens on port 8100. A server that does not stop in time: it is started again and checked,
-   exit 3. A `-Stop` that fails otherwise (a PowerShell error, such as access denied to the task)
+   exit 7 (not a "run it again" refusal: the stop was tried, and the timer does not repeat it). A `-Stop` that fails otherwise (a PowerShell error, such as access denied to the task)
    exits with its own code: nothing changed, but a retry will not help. No such task (Lucas has not
    registered it, it is disabled, or it runs another venv): the deploy goes on with no stop, start
    or smoke test; a server started by hand from `.venv-prod` then makes update-prod refuse (exit 3).
@@ -171,10 +171,11 @@ Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
 before df-8x0m.23.67 has no copy: rolling back to it leaves the scripts as they are.
 
 **Exit codes of `scripts/prod/deploy.sh`:** 0 deployed; 3 prod is busy (another deploy holds the
-lock, a process runs from `.venv-prod`, or the server did not stop), nothing changed, run it again
+lock, or a process runs from `.venv-prod`), nothing changed, run it again
 later; 4 the move to the release's Python failed and the old venv is back; 5 refused inside a
 closed window or while a job runs, nothing changed, run it again after; 6 the smoke test failed and
-prod went back to the release before; 129, 130, 143 killed by HUP, INT, TERM (the server started
+prod went back to the release before; 7 the ninho server did not stop in time, nothing was
+installed and it was started again; 129, 130, 143 killed by HUP, INT, TERM (the server started
 again); anything else, a failed step (rolled back) or a failed `ninho-task -Stop` (nothing changed).
 
 One deploy runs at a time: a second one while another holds the lock exits 3 and changes nothing.
@@ -198,11 +199,14 @@ prod within about 6 minutes (with WSL off, when it comes back). Each run:
    run exits 1 until a new commit reaches main or someone runs `scripts/prod/deploy.sh` by hand.
 
 It forces nothing: a main checkout off main, or one that cannot fast-forward, fails the run and
-deploys nothing. To see it:
+deploys nothing. A `git fetch` that fails (no network yet, after WSL or Windows wakes up) only skips
+the pull of that run. A refusal has no limit of tries and leaves the unit green: a job row stuck in
+`running`, or the DataForge app left open, holds every deploy back until it is gone, and only
+`df-deploy.state` (`finished <sha> 3` or `5`) and the journal show it. To see it:
 
 ```bash
 systemctl --user list-timers dataforge-auto-deploy.timer   # the next run
-systemctl --user status dataforge-auto-deploy.service      # the last run: failed = a deploy failed
+systemctl --user status dataforge-auto-deploy.service      # the last run: failed = a deploy failed, or the checkout cannot follow main
 journalctl --user -u dataforge-auto-deploy.service -n 50   # what the last runs said
 cat "$PROD_TMP/df-deploy.state"                            # finished <sha> <exit> (PROD_TMP of prod.env)
 systemctl --user start dataforge-auto-deploy.service       # run it now instead of waiting (it waits for the deploy)

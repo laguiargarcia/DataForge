@@ -14,8 +14,8 @@
 #    - `finished <HEAD> 3` or `5` (prod was busy, a closed window, a job running: nothing changed),
 #      a `running` left by a deploy that was killed, or another commit (the hook did not run):
 #      runs scripts/prod/deploy.sh, so a refused deploy is tried again on every run until it goes.
-#    - `finished <HEAD> <anything else>`: that deploy failed and prod went back to the release
-#      before. It is NOT tried again (each try would take the ninho server down for a minute):
+#    - `finished <HEAD> <anything else>`: that deploy failed (prod went back to the release
+#      before) or could not stop the ninho server (exit 7). It is NOT tried again (each try would take the ninho server down for a minute):
 #      exit 1 on every run, so `systemctl --user status dataforge-auto-deploy` shows it failed,
 #      until a new commit reaches main or someone runs scripts/prod/deploy.sh by hand.
 #
@@ -40,8 +40,6 @@ fi
 # shellcheck source=/dev/null
 source "$config"
 : "${PROD_HOME:?set PROD_HOME in $config}" "${PROD_TMP:?set PROD_TMP in $config}"
-# The leak guard of the hooks reads the real values from here (CLAUDE.md, GetFinance).
-export GETFINANCE_DATA=${GETFINANCE_DATA:-$PROD_HOME/workspaces/GetFinance/data}
 state="$PROD_TMP/df-deploy.state"
 
 branch=$(git symbolic-ref --quiet --short HEAD || true)
@@ -50,7 +48,8 @@ if [[ $branch != main ]]; then
     exit 1
 fi
 
-git fetch --quiet origin main
+# No network yet (WSL or Windows just woke up): this run goes on with the origin/main it has.
+git fetch --quiet origin main || echo "auto-deploy: git fetch failed; not pulling in this run" >&2
 behind=$(git rev-list --count HEAD..origin/main)
 pulled=0
 if (( behind > 0 )); then

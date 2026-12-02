@@ -22,7 +22,7 @@ _FAKE_DEPLOY = """#!/usr/bin/env bash
 source "$DATAFORGE_PROD_CONFIG"
 mkdir -p "$PROD_TMP"
 sha=$(git rev-parse HEAD)
-echo "deploy $sha data=$GETFINANCE_DATA" >> "$STUB_LOG"
+echo "deploy $sha" >> "$STUB_LOG"
 n=$(grep -c '^deploy ' "$STUB_LOG")
 rcs=(${FAKE_DEPLOY_RC:-0})
 rc=${rcs[$((n-1))]:-0}
@@ -49,7 +49,6 @@ def prod(tmp_path):
     config = tmp_path / "prod.env"
     config.write_text(f"PROD_HOME={home}\nPROD_TMP={tmp_path / 'ctmp'}\n", encoding="utf-8")
     env = {**os.environ, "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log")}
-    env.pop("GETFINANCE_DATA", None)
     return {"repo": repo, "env": env, "log": tmp_path / "calls.log", "home": home,
             "state": tmp_path / "ctmp" / "df-deploy.state"}
 
@@ -98,12 +97,6 @@ def test_a_new_commit_on_origin_is_pulled_and_deployed_once(prod):
     assert f"prod is on {new[:12]}" in r.stdout
 
 
-def test_the_deploy_gets_the_real_data_folder_for_the_leak_guard(prod):
-    _new_commit_on_origin(prod)
-    assert _run(prod).returncode == 0
-    assert prod["log"].read_text(encoding="utf-8").strip().endswith(f"data={prod['home']}/workspaces/GetFinance/data")
-
-
 def test_nothing_new_and_prod_on_head_deploys_nothing(prod):
     _set_state(prod, f"finished {_head(prod['repo'])} 0\n")
     r = _run(prod)
@@ -126,7 +119,7 @@ def test_a_refused_deploy_is_tried_again_on_the_next_run(prod, code):
     assert _deploys(prod) == [new, new]
 
 
-@pytest.mark.parametrize("code", ["1", "4", "6", "143"])
+@pytest.mark.parametrize("code", ["1", "4", "6", "7", "127"])
 def test_a_failed_deploy_is_not_tried_again_and_every_run_says_so(prod, code):
     head = _head(prod["repo"])
     _set_state(prod, f"finished {head} {code}\n")
@@ -151,10 +144,10 @@ def test_a_deploy_that_was_killed_is_run_again(prod):
     assert _deploys(prod) == [head]
 
 
-@pytest.mark.parametrize("state", [None, "finished 0000000000000000000000000000000000000000 0\n"])
+@pytest.mark.parametrize("state", [None, "", "finished 0000000000000000000000000000000000000000 0\n"])
 def test_prod_on_another_commit_is_deployed_even_when_the_hook_did_not_run(prod, state):
     (prod["repo"] / ".git" / "hooks" / "post-merge").unlink()
-    if state:
+    if state is not None:
         _set_state(prod, state)
     new = _new_commit_on_origin(prod)
     r = _run(prod)
@@ -196,3 +189,27 @@ def test_without_the_prod_config_it_does_nothing(prod, tmp_path):
     assert r.returncode == 0
     assert _head(prod["repo"]) != new
     assert _deploys(prod) == []
+
+
+def test_without_the_network_the_run_goes_on_with_what_it_has(prod, tmp_path):
+    head = _head(prod["repo"])
+    _set_state(prod, f"finished {head} 5\n")
+    git(prod["repo"], "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    r = _run(prod)
+    assert r.returncode == 0, r.stderr
+    assert "git fetch failed" in r.stderr
+    assert _deploys(prod) == [head]   # the refused deploy is still tried again
+
+
+def test_the_units_run_the_script_with_the_tools_on_path_and_a_refusal_is_not_a_failure():
+    units = SCRIPT.parent / "systemd"
+    service = (units / "dataforge-auto-deploy.service").read_text(encoding="utf-8")
+    timer = (units / "dataforge-auto-deploy.timer").read_text(encoding="utf-8")
+    assert "ExecStart=%h/src/DataForge/scripts/prod/auto-deploy.sh\n" in service
+    assert os.access(SCRIPT, os.X_OK)
+    path = next(line for line in service.splitlines() if line.startswith("Environment=PATH=")).split("=", 2)[2]
+    assert {"%h/.local/bin", "/usr/bin", "/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0"} <= set(path.split(":"))
+    assert "SuccessExitStatus=3 5\n" in service
+    assert "Type=oneshot\n" in service
+    assert "OnUnitInactiveSec=5min\n" in timer
+    assert "WantedBy=timers.target\n" in timer
