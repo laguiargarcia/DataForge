@@ -29,6 +29,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -297,7 +298,7 @@ def andamento_aplicar(run_id: uuid.UUID, workspace: Annotated[Path, Depends(_wor
         raise _sem_motor(erro) from erro
 
 
-_STATUS_EXTRATO = {"grande": 413, "tipo": 415, "nome": 422, "invalido": 422, "conflito": 409}
+_STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409}
 
 
 def _pasta_extratos() -> Path:
@@ -331,12 +332,12 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
     try:
-        guardado = await extratos.guardar(conn, pasta, pessoa["id"], nome, request.stream(),
-                                          request.headers.get("content-length", ""))
+        dados = await extratos.ler_corpo(request.stream(), request.headers.get("content-length", ""))
+        guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa["id"], nome, dados)
     except extratos.Recusa as recusa:
         raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
     try:
-        return {**guardado, "execucao": _extrato_pedido(workspace), "aviso": None}
+        return {**guardado, "execucao": await run_in_threadpool(_extrato_pedido, workspace), "aviso": None}
     except HTTPException as erro:
         if erro.status_code == status.HTTP_409_CONFLICT:
             return {**guardado, "execucao": None, "aviso": erro.detail}

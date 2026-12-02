@@ -24,18 +24,24 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 - Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published is refused
   (`edicoes.py::corrigir`, `::desfazer`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
-  `run-state --wait` (`ninho/financas/aplicar.py::pedir`, `::andamento`).
+  `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
   the raw body, `Content-Type: application/pdf`; no multipart, which is not a dependency) in `extratos` beside the app
   database, then asks for the job `extrato` (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir_job`).
   The answer has `execucao` (the run to follow at `GET /api/financas/extratos/<run id>`) or, when another job holds the
   workspace, `execucao: null` and `aviso`; `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
   declared length first, then what arrives), 415 not `application/pdf`, 422 a name that is not a plain `.pdf` file
-  name or content that does not start `%PDF-` and end `%%EOF`, 409 same bytes under any name or a name already taken,
-  502 (the PDF stays, the text says so) when the engine does not answer. The layout and the account are not read
-  here: the job does it. Who sent each file is a row of `extratos_enviados` in the app database, not a mark in the
-  folder, so the pipeline reads the folder as before; `GET /api/financas/extratos` lists only the files of the person
-  logged in (df-7m4yx). Files put in the folder by hand belong to nobody and are not listed.
+  name (no device name such as `con.x.pdf`, ASCII only), content that does not start `%PDF-` and end `%%EOF`,
+  that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one BANK
+  account of `cleansed.accounts`, 409 same bytes under any name, a name already taken or the same period of the same
+  account already sent (the texts never say who sent it), 502 (the PDF stays, the text says so) when the engine
+  does not answer. The upload reads the statement with the workspace's own reader, loaded as the other pipeline
+  modules are (`ninho/financas/regras.py::extrato`), and refuses before the folder or any file exists: a PDF the job
+  cannot read would fail every later run of `extrato` and `finance_daily`. The blocking work (reading, writing, the
+  engine) runs off the event loop. Who sent each file, its period and its account are a row of
+  `financas_extratos_enviados` in the app database (made by the first upload, never by a list), not a mark in the
+  folder, so the pipeline reads the folder as before; `GET /api/financas/extratos` lists only the files of the
+  person logged in (df-7m4yx). Files put in the folder by hand belong to nobody and are not listed.
 - Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
 - Creates, changes and deletes the logged person's categories and classification rules
   (`edicoes.py::salvar_categoria`, `::excluir_categoria`, `::salvar_regra`, `::excluir_regra`; routes
@@ -64,7 +70,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   because an apply already holds the workspace, `POST /api/financas/aplicar` answers 202 with that
   run's id (`run_id`, `job`, `state: running`), so a lost answer or a second tab follows the same
   run; when another job holds it (the daily one), or the engine cannot say which run, it answers
-  409 with a text the screen shows (`ninho/financas/aplicar.py::pedir`, `::Ocupado`,
+  409 with a text the screen shows (`ninho/financas/aplicar.py::pedir_job`, `::Ocupado`,
   `ninho/servidor/app.py::pedir_aplicar`).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
   not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/servidor/app.py::_sem_motor`).
@@ -85,11 +91,11 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 - The folder `extratos` is made by the first upload (its parent, the app database's, must exist); a list never makes it.
   A PDF is written to a temporary `.subindo-*.parcial` of the same folder and linked to its name, so the job never reads
   half a PDF; an upload that died leaves its temporary until the next upload deletes the ones over an hour old
-  (`extratos.py::_temporario`, `::_limpar_parciais`).
+  (`extratos.py::_gravar`, `::_limpar_parciais`).
 
 - A second apply follows the run already going, so an edit made after that run read the edits is
   not in it: the run ends "applied" and the pending notice comes back, to apply again
-  (`ninho/financas/aplicar.py::pedir`).
+  (`ninho/financas/aplicar.py::pedir_job`).
 - When the run that held the workspace ends before the engine can name it (`held_by` null), the
   apply answers 409 "outra execução está rodando" though nothing runs any more; trying again
   starts an apply (df-8x0m.23.57).

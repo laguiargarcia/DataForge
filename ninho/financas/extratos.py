@@ -1,15 +1,19 @@
 """The bank statements in PDF, sent by a person (df-8x0m.23.19.8; docs/caixas/casa.extratos.md).
 
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
-``extrato`` job reads it as input; the PDF is not read here (the job reads the layout and the
-account). Who sent each file is a row of the table ``extratos_enviados`` of the app database, so the
-folder stays as the pipeline reads it and a person lists only their own.
+``extrato`` job reads it as input. The job fails on a PDF it cannot read, and the daily job with it,
+so the upload repeats the PC app's refusals before the file gets its name in the folder, with the
+workspace's own statement reader (``regras.extrato``, one copy of the rules): the layout must be
+known, exactly one BANK account of ``cleansed.accounts`` must match, and no earlier upload may hold
+the same period of that account. Who sent each file is a row of the table ``financas_extratos_enviados``
+of the app database, so the folder stays as the pipeline reads it and a person lists only their own.
 
-A PDF reaches the folder only whole: the body is streamed into a temporary file of the same folder
-(a name the job does not read), checked, and linked to its name; a name that exists is never
-overwritten. The job is asked of the engine by its command line, like the apply (``aplicar``).
+A PDF reaches the folder only whole: written to a temporary of the same folder (a name the job does
+not read) and linked to its name; a name that exists is never overwritten. The job is asked of the
+engine by its command line, like the apply (``aplicar``).
 """
 import hashlib
+import io
 import os
 import re
 import sqlite3
@@ -20,30 +24,35 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ninho.financas import aplicar
+from pypdf import PdfReader
+
+from ninho.financas import aplicar, leitura, regras
 
 JOB = "extrato"
 LIMITE = 20 * 1024 * 1024      # bytes: the biggest body an upload may have
 VIDA_PARCIAL = 3600            # seconds a temporary file of a dead upload stays before the next upload deletes it
 _CABECALHO = b"%PDF-"
 _PREFIXO, _SUFIXO = ".subindo-", ".parcial"   # the temporary of an upload; the job reads only *.pdf
-_NOME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,95}\.pdf$", re.IGNORECASE)
+_NOME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,95}\.pdf", re.IGNORECASE | re.ASCII)
 _RESERVADOS = {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
 _TRAVA = threading.Lock()
 
 _TABELA = """
-CREATE TABLE IF NOT EXISTS extratos_enviados (
+CREATE TABLE IF NOT EXISTS financas_extratos_enviados (
     arquivo TEXT PRIMARY KEY,
     pessoa_id TEXT NOT NULL,
     sha256 TEXT NOT NULL,
     tamanho INTEGER NOT NULL,
-    enviado_em TEXT NOT NULL
+    enviado_em TEXT NOT NULL,
+    periodo_de TEXT NOT NULL,
+    periodo_ate TEXT NOT NULL,
+    conta_id TEXT NOT NULL
 )"""
 
 
 class Recusa(Exception):
-    """An upload that was refused, with the message for the screen. ``motivo`` is "grande", "tipo",
-    "nome", "invalido" or "conflito"."""
+    """An upload that was refused, with the message for the screen. ``motivo`` is "grande", "nome",
+    "invalido" or "conflito"."""
 
     def __init__(self, motivo: str, mensagem: str) -> None:
         super().__init__(mensagem)
@@ -51,34 +60,79 @@ class Recusa(Exception):
 
 
 def conferir_nome(nome: str) -> str:
-    """<nome> when it is a plain file name of a PDF: no folder, no ``..``, nothing a path could be made of."""
-    ok = _NOME.fullmatch(nome) and ".." not in nome and nome.rsplit(".", 1)[0].strip().lower() not in _RESERVADOS
-    if not ok or nome != nome.strip():
+    """<nome> when it is a plain file name of a PDF: no folder, no ``..``, nothing a path could be made of,
+    and no Windows device name before the first dot (``con.x.pdf`` is the console there)."""
+    ok = (_NOME.fullmatch(nome) and ".." not in nome
+          and nome.split(".", 1)[0].strip().lower() not in _RESERVADOS)
+    if not ok:
         raise Recusa("nome", "o nome do arquivo deve ser só letras, números, espaço, ponto, hífen ou sublinhado, "
                              "terminar em .pdf e ter até 100 caracteres")
     return nome
 
 
-async def _receber(corpo: AsyncIterator[bytes], tamanho_dito: str, temporario: Path) -> tuple[str, int]:
-    """Stream the body into <temporario>; its SHA-256 and size. The limit is checked on the declared
-    length and again on what arrives, so a body is never read past it."""
+async def ler_corpo(corpo: AsyncIterator[bytes], tamanho_dito: str) -> bytes:
+    """The body of the request, up to ``LIMITE`` bytes: the limit is checked on the declared length before
+    anything is read and again on what arrives, so a body is never read past it."""
     grande = Recusa("grande", f"arquivo grande demais: o limite é {LIMITE // 2**20} MB")
     if tamanho_dito.isdigit() and int(tamanho_dito) > LIMITE:
         raise grande
-    resumo, total, inicio, fim = hashlib.sha256(), 0, b"", b""
-    with temporario.open("wb") as saida:
-        async for parte in corpo:
-            total += len(parte)
-            if total > LIMITE:
-                raise grande
-            if len(inicio) < len(_CABECALHO):
-                inicio += parte[:len(_CABECALHO) - len(inicio)]
-            fim = (fim + parte)[-1024:]
-            resumo.update(parte)
-            saida.write(parte)
-    if not inicio.startswith(_CABECALHO) or b"%%EOF" not in fim:
+    partes, total = [], 0
+    async for parte in corpo:
+        total += len(parte)
+        if total > LIMITE:
+            raise grande
+        partes.append(parte)
+    return b"".join(partes)
+
+
+def _conferir_pdf(dados: bytes) -> None:
+    if not dados.startswith(_CABECALHO) or b"%%EOF" not in dados[-1024:]:
         raise Recusa("invalido", "o arquivo não é um PDF")
-    return resumo.hexdigest(), total
+
+
+def _ler_extrato(modulo, dados: bytes) -> tuple:
+    """The statement read from the PDF and its period, or ``Recusa``; the text of a reader's error is not
+    sent on (it can carry content of the file)."""
+    try:
+        paginas = [pagina.extract_text() for pagina in PdfReader(io.BytesIO(dados)).pages]
+    except Exception as erro:   # pypdf raises many kinds of error on bytes that are not a readable PDF
+        raise Recusa("invalido", "o arquivo não é um PDF legível") from erro
+    layout = "o PDF não é um extrato do banco no layout conhecido"
+    try:
+        lido = modulo.ler(paginas)
+        return lido, modulo.periodo(lido)
+    except modulo.LayoutDesconhecido as erro:   # its messages carry only dates and fixed texts
+        raise Recusa("invalido", f"{layout}: {erro}") from erro
+    except ValueError as erro:   # another ValueError, such as an impossible date
+        raise Recusa("invalido", layout) from erro
+
+
+def _conta(workspace: Path, modulo, lido) -> str:
+    contas = leitura.contas(workspace)
+    ids = [] if contas is None else modulo.contas_do_extrato(lido, contas)
+    if len(ids) != 1:
+        raise Recusa("invalido", f"a agência e a conta do extrato casam com {len(ids)} contas BANK dos dados "
+                                 "(precisa ser 1)")
+    return ids[0]
+
+
+def _recusar_igual(pasta: Path, resumo: str, tamanho: int) -> None:
+    """409 when the folder already has a PDF with the same bytes, under any name."""
+    if not pasta.is_dir():
+        return
+    for arquivo in pasta.iterdir():
+        if arquivo.suffix.lower() == ".pdf" and arquivo.is_file() and arquivo.stat().st_size == tamanho \
+                and hashlib.sha256(arquivo.read_bytes()).hexdigest() == resumo:
+            raise Recusa("conflito", "este arquivo já está guardado")
+
+
+def _recusar_mesmo_periodo(conn: sqlite3.Connection, pasta: Path, periodo: tuple, conta: str) -> None:
+    """409 when an earlier upload still in the folder holds the same period of the same account."""
+    conn.execute(_TABELA)
+    nomes = conn.execute("SELECT arquivo FROM financas_extratos_enviados WHERE periodo_de = ? AND periodo_ate = ? "
+                         "AND conta_id = ?", (periodo[0].isoformat(), periodo[1].isoformat(), conta)).fetchall()
+    if any((pasta / nome).is_file() for (nome,) in nomes):
+        raise Recusa("conflito", "já há um extrato desta conta guardado para esse período")
 
 
 def _limpar_parciais(pasta: Path) -> None:
@@ -89,57 +143,62 @@ def _limpar_parciais(pasta: Path) -> None:
             arquivo.unlink(missing_ok=True)
 
 
-def _recusar_igual(pasta: Path, resumo: str, tamanho: int) -> None:
-    """409 when the folder already has a PDF with the same bytes, under any name."""
-    for arquivo in pasta.iterdir():
-        if arquivo.suffix.lower() == ".pdf" and arquivo.is_file() and arquivo.stat().st_size == tamanho \
-                and hashlib.sha256(arquivo.read_bytes()).hexdigest() == resumo:
-            raise Recusa("conflito", "este arquivo já está guardado")
-
-
-def _temporario(pasta: Path) -> Path:
-    """A new empty temporary in <pasta>, made when the folder is missing (its parent must exist)."""
+def _gravar(conn: sqlite3.Connection, pasta: Path, nome: str, dados: bytes, linha: tuple) -> None:
+    """Write <dados> as <nome> in the folder and its row in the table, together: the row waits for the
+    link and the commit, and a failure of either leaves neither the file nor the row."""
     pasta.mkdir(exist_ok=True)
     descritor, caminho = tempfile.mkstemp(dir=pasta, prefix=_PREFIXO, suffix=_SUFIXO)
-    os.close(descritor)
-    return Path(caminho)
-
-
-def _descartar(temporario: Path) -> None:
-    temporario.unlink(missing_ok=True)
-
-
-async def guardar(conn: sqlite3.Connection, pasta: Path, pessoa: str, nome: str,  # noqa: PLR0913 -- the database and the folder and who and the name and the body and its declared size
-                  corpo: AsyncIterator[bytes], tamanho_dito: str) -> dict:
-    """Keep the PDF as <nome> in <pasta>, sent by <pessoa>; what the screen shows of it. ``Recusa`` otherwise.
-    The folder is made on the first upload (its parent, beside the app database, must exist)."""
-    conferir_nome(nome)
-    temporario = _temporario(pasta)
+    temporario, destino, ligado = Path(caminho), pasta / nome, False
     try:
-        resumo, tamanho = await _receber(corpo, tamanho_dito, temporario)
-        with _TRAVA:
-            _limpar_parciais(pasta)
-            _recusar_igual(pasta, resumo, tamanho)
-            try:
-                os.link(temporario, pasta / nome)   # never over a name that exists, on any system
-            except FileExistsError as erro:
-                raise Recusa("conflito", f"já existe um arquivo chamado {nome}") from erro
-            conn.execute(_TABELA)
-            enviado = datetime.now(UTC).isoformat()
-            conn.execute("INSERT OR REPLACE INTO extratos_enviados VALUES (?, ?, ?, ?, ?)",
-                         (nome, pessoa, resumo, tamanho, enviado))
-            conn.commit()
+        with os.fdopen(descritor, "wb") as saida:
+            saida.write(dados)
+        conn.execute("INSERT OR REPLACE INTO financas_extratos_enviados VALUES (?, ?, ?, ?, ?, ?, ?, ?)", linha)
+        ligado = True   # from here the name may be ours, even if the link call itself fails half way
+        try:
+            os.link(temporario, destino)   # never over a name that exists, on any system
+        except FileExistsError as erro:
+            ligado = False   # the name belongs to someone else's file: not ours to remove
+            raise Recusa("conflito", "já existe um arquivo com esse nome") from erro
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        if ligado:
+            destino.unlink(missing_ok=True)
+        raise
     finally:
-        _descartar(temporario)
-    return {"arquivo": nome, "tamanho": tamanho, "enviado_em": enviado}
+        temporario.unlink(missing_ok=True)
+
+
+def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: str, nome: str,  # noqa: PLR0913 -- the database and the folder and the workspace and who and the name and the bytes
+            dados: bytes) -> dict:
+    """Keep the PDF <dados> as <nome> in <pasta>, sent by <pessoa>; what the screen shows of it. ``Recusa``
+    otherwise, before the folder is made or any file written. Blocking: the route runs it off the event loop."""
+    conferir_nome(nome)
+    _conferir_pdf(dados)
+    modulo = regras.extrato(workspace)
+    lido, periodo = _ler_extrato(modulo, dados)
+    conta = _conta(workspace, modulo, lido)
+    resumo = hashlib.sha256(dados).hexdigest()
+    enviado = datetime.now(UTC).isoformat()
+    with _TRAVA:
+        _recusar_igual(pasta, resumo, len(dados))
+        _recusar_mesmo_periodo(conn, pasta, periodo, conta)
+        if pasta.is_dir():
+            _limpar_parciais(pasta)
+        _gravar(conn, pasta, nome, dados, (nome, pessoa, resumo, len(dados), enviado,
+                                           periodo[0].isoformat(), periodo[1].isoformat(), conta))
+    return {"arquivo": nome, "tamanho": len(dados), "enviado_em": enviado,
+            "periodo": {"de": periodo[0].isoformat(), "ate": periodo[1].isoformat()}}
 
 
 def listar(conn: sqlite3.Connection, pasta: Path, pessoa: str) -> list[dict]:
-    """The PDFs <pessoa> sent that are still in the folder, the newest first."""
-    conn.execute(_TABELA)
-    linhas = conn.execute("SELECT arquivo, tamanho, enviado_em FROM extratos_enviados WHERE pessoa_id = ? "
-                          "ORDER BY enviado_em DESC, arquivo", (pessoa,)).fetchall()
-    return [{"arquivo": a, "tamanho": t, "enviado_em": e} for a, t, e in linhas if (pasta / a).is_file()]
+    """The PDFs <pessoa> sent that are still in the folder, the newest first; a read, so it creates nothing."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_extratos_enviados'").fetchone() is None:
+        return []
+    linhas = conn.execute("SELECT arquivo, tamanho, enviado_em, periodo_de, periodo_ate FROM financas_extratos_enviados "
+                          "WHERE pessoa_id = ? ORDER BY enviado_em DESC, arquivo", (pessoa,)).fetchall()
+    return [{"arquivo": a, "tamanho": t, "enviado_em": e, "periodo": {"de": de, "ate": ate}}
+            for a, t, e, de, ate in linhas if (pasta / a).is_file()]
 
 
 def pedir(workspace: Path) -> dict:
