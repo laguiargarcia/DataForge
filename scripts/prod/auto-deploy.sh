@@ -1,29 +1,38 @@
 #!/usr/bin/env bash
-# Deploy main to prod when origin/main moves, with nobody running `git pull` (df-8x0m.23.58).
+# Deploy main to prod when a commit of origin/main has a green CI, with nobody running `git pull`
+# (df-8x0m.23.58, df-8glmv).
 #
-#   scripts/prod/auto-deploy.sh
+#   scripts/prod/auto-deploy.sh            the timer: asks GitHub which commit is green
+#   scripts/prod/auto-deploy.sh <commit>   the deploy workflow: this commit's CI just passed
 #
-# The systemd user timer dataforge-auto-deploy.timer runs it every few minutes in the main checkout
-# (scripts/prod/systemd/; how to install: docs/commands.md, "The automatic deploy"). Each run:
+# Two things run it in the main checkout (docs/commands.md, "The automatic deploy"): the workflow
+# .github/workflows/deploy.yml, on the self-hosted runner of this machine, as soon as the `ci` run
+# of a push to main ends green; and the systemd user timer dataforge-auto-deploy.timer every few
+# minutes (scripts/prod/systemd/), which tries a refused deploy again and catches up after WSL was
+# off. Each run:
 #
-# 1. `git fetch origin main`; when the main checkout is behind, `git pull --ff-only`, whose
+# 1. `git fetch origin main`, then picks the commit to bring the checkout to: the one given, or the
+#    newest commit of origin/main (first parents) ahead of HEAD whose `ci` run of the push ended in
+#    success (`gh api`). A commit whose CI is red, still running or unknown (GitHub does not answer)
+#    is never deployed: main waits for a green one. Then `git merge --ff-only <commit>`, whose
 #    post-merge hook runs scripts/prod/deploy.sh (the deploy itself: closed windows, a job running,
 #    the ninho server's stop and start, the smoke test and the rollback are all its own).
 # 2. Reads $PROD_TMP/df-deploy.state, which deploy.sh writes, for the commit now checked out:
 #    - `finished <HEAD> 0`: prod is on HEAD, nothing to do.
 #    - `finished <HEAD> 3`, `5` or `8` (prod was busy, a closed window, a job running, the check
-#      itself broke: nothing changed),
-#      a `running` left by a deploy that was killed, or another commit (the hook did not run):
-#      runs scripts/prod/deploy.sh, so a refused deploy is tried again on every run until it goes.
+#      itself broke: nothing changed), a `running` left by a deploy that was killed, or another
+#      commit (the hook did not run): runs scripts/prod/deploy.sh, so a refused deploy is tried
+#      again on every run until it goes. HEAD's CI was green when it was merged here.
 #    - `finished <HEAD> <anything else>`: that deploy failed (prod went back to the release
-#      before) or could not stop the ninho server (exit 7). It is NOT tried again (each try would take the ninho server down for a minute):
-#      exit 1 on every run, so `systemctl --user status dataforge-auto-deploy` shows it failed,
-#      until a new commit reaches main or someone runs scripts/prod/deploy.sh by hand.
+#      before) or could not stop the ninho server (exit 7). It is NOT tried again (each try would
+#      take the ninho server down for a minute): exit 1 on every run, so
+#      `systemctl --user status dataforge-auto-deploy` shows it failed, until a new green commit
+#      reaches main or someone runs scripts/prod/deploy.sh by hand.
 #
 # It never forces anything: a main checkout that is not on main, or that cannot fast-forward (local
-# commits, edited files in the way), makes `git pull --ff-only` fail and this script with it.
+# commits, edited files in the way), makes the merge fail and this script with it.
 # Exit codes: 0 prod is on HEAD or nothing to do here; 1 the last deploy of HEAD failed; otherwise
-# the code of the pull or of deploy.sh (3, 5 and 8: nothing changed, the next run tries again).
+# the code of the merge or of deploy.sh (3, 5 and 8: nothing changed, the next run tries again).
 # Without ~/.config/dataforge/prod.env (a clone that is not the prod machine) it does nothing.
 set -euo pipefail
 
@@ -50,12 +59,37 @@ if [[ $branch != main ]]; then
 fi
 
 # No network yet (WSL or Windows just woke up): this run goes on with the origin/main it has.
-git fetch --quiet origin main || echo "auto-deploy: git fetch failed; not pulling in this run" >&2
-behind=$(git rev-list --count HEAD..origin/main)
+git fetch --quiet origin main || echo "auto-deploy: git fetch failed; this run goes on with the origin/main it has" >&2
+
+ci_green() {   # the `ci` run of the push of commit $1 ended in success (asks GitHub; no answer = no)
+    [[ -n $(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$1&event=push" \
+        -q '.workflow_runs[] | select(.name == "ci" and .conclusion == "success") | .id' 2>/dev/null) ]]
+}
+
+target=""
+if [[ -n ${1:-} ]]; then
+    given=$(git rev-parse --verify --quiet "$1^{commit}" || true)
+    if [[ -z $given ]] || ! git merge-base --is-ancestor "$given" origin/main; then
+        echo "auto-deploy: $1 is not a commit of origin/main; nothing deployed" >&2
+        exit 1
+    fi
+    git merge-base --is-ancestor "$given" HEAD || target=$given   # already here: nothing to bring
+else
+    for candidate in $(git rev-list --first-parent HEAD..origin/main); do   # newest first
+        if ci_green "$candidate"; then
+            target=$candidate
+            break
+        fi
+    done
+    behind=$(git rev-list --count HEAD..origin/main)
+    if [[ -z $target ]] && (( behind > 0 )); then
+        echo "auto-deploy: origin/main is $behind commit(s) ahead and none has a green CI yet; waiting"
+    fi
+fi
 pulled=0
-if (( behind > 0 )); then
-    echo "auto-deploy: origin/main is $behind commit(s) ahead; pulling (the post-merge hook deploys)"
-    git pull --ff-only origin main
+if [[ -n $target ]]; then
+    echo "auto-deploy: the CI of ${target:0:12} is green; bringing the main checkout to it (the post-merge hook deploys)"
+    git merge --ff-only "$target"
     pulled=1
 fi
 

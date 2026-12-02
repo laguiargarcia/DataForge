@@ -1,0 +1,36 @@
+name: deploy
+# Deploys a commit of main to prod as soon as its `ci` run ends green (df-8glmv). It runs on the
+# self-hosted runner of the prod machine (label dataforge-prod; how it is installed:
+# docs/commands.md, "The automatic deploy"), in the main checkout there, where
+# scripts/prod/auto-deploy.sh brings the checkout to that commit and the post-merge hook deploys.
+# A `workflow_run` workflow always runs the file of the default branch, so a pull request cannot
+# change what this job does. A refused deploy (prod busy, a closed window, a job running) is not a
+# failure of this job: the timer on the machine tries it again.
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+permissions: {}
+# One deploy at a time; of the runs that wait, only the newest stays (its commit holds the others).
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: [self-hosted, dataforge-prod]
+    timeout-minutes: 30
+    steps:
+      - name: Deploy the commit whose CI passed
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          cd "$HOME/src/DataForge"
+          rc=0
+          scripts/prod/auto-deploy.sh "$SHA" || rc=$?
+          case $rc in
+            3|5|8) echo "::warning::The deploy of $SHA was refused (exit $rc); the timer on the machine tries it again."
+                   exit 0 ;;
+          esac
+          exit "$rc"

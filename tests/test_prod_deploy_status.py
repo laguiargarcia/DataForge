@@ -65,10 +65,11 @@ def test_a_timer_that_is_off_is_said_even_with_prod_on_head():
 
 
 def test_a_checkout_behind_origin_is_said_after_half_an_hour():
-    assert _notice(OK, behind=30 * 60) is None
-    text = _notice(OK, behind=30 * 60 + 60)
-    assert "behind origin/main for 31 min" in text
-    assert "the pull of the automatic deploy fails" in text
+    assert _notice(OK, behind=3600) is None
+    text = _notice(OK, behind=3600 + 60)
+    assert "behind origin/main for 61 min" in text
+    assert "the CI of main is not green" in text
+    assert "or the merge of the automatic deploy fails" in text
 
 
 def test_the_failure_comes_first_then_the_timer_then_the_delay_then_the_checkout():
@@ -88,7 +89,7 @@ def test_property_silence_means_nothing_is_wrong(code, pending, behind, timer_of
         assert not timer_off
         assert not (what == "finished" and which == HEAD and code not in (0, 3, 5, 8))
         assert pending is None or pending <= 2 * HOUR
-        assert behind is None or behind <= 30 * 60
+        assert behind is None or behind <= 3600
 
 
 def test_read_config_takes_plain_and_exported_and_quoted_assignments(tmp_path):

@@ -11,8 +11,9 @@ context. It prints nothing while prod follows main, and one notice for the first
   the first deploy tried after the last one that went through and removes when one goes through,
   is that old. A deploy refused over and over (prod busy, a job row stuck), a check that keeps
   breaking, or a deploy that dies before its end on every run. A later merge does not restart it;
-- the main checkout is behind origin/main by a commit older than half an hour: the pull fails
-  (the checkout is off main or cannot fast-forward).
+- the main checkout is behind origin/main by a commit older than an hour (the CI of a push takes a quarter of that): no commit ahead
+  has a green CI (main is red, or GitHub does not answer), or the merge fails (the checkout is off
+  main or cannot fast-forward).
 
 It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the two files of
 scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and `systemctl --user is-active`.
@@ -31,7 +32,7 @@ from typing import NamedTuple
 TRIED_AGAIN = {"3": "refused, prod is busy", "5": "refused, a job runs or a closed window",
                "8": "update-prod -Check itself fails"}
 LATE_SECONDS = 2 * 3600
-BEHIND_SECONDS = 30 * 60
+BEHIND_SECONDS = 3600
 TIMER = "dataforge-auto-deploy.timer"
 HOW = ("docs/commands.md, 'The automatic deploy'; the last deploy's output: $PROD_TMP/df-deploy.log; "
        "run it now: systemctl --user start dataforge-auto-deploy.service")
@@ -87,8 +88,9 @@ def notice(seen: Seen, now: int) -> str | None:
         return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
                 f"{HOW}")
     if behind_time is not None and now - behind_time > BEHIND_SECONDS:
-        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the pull of the "
-                f"automatic deploy fails (journalctl --user -u dataforge-auto-deploy.service -n 20). {HOW}")
+        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the CI of main is not "
+                f"green (gh run list --branch main --event push --limit 5), or the merge of the automatic deploy "
+                f"fails (journalctl --user -u dataforge-auto-deploy.service -n 20). {HOW}")
     return None
 
 

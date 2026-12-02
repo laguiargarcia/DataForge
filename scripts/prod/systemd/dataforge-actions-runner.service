@@ -1,0 +1,17 @@
+[Unit]
+Description=GitHub Actions self-hosted runner of the prod machine: runs the deploy workflow (df-8glmv)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/actions-runner
+# The deploy needs ~/.local/bin (uv) and the Windows PowerShell, which a user service does not get.
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin:/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0
+ExecStart=%h/actions-runner/run.sh
+Restart=always
+RestartSec=10
+# run.sh ends its listener and workers on SIGINT; a deploy in progress starts the ninho server on its way out.
+KillSignal=SIGINT
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=default.target

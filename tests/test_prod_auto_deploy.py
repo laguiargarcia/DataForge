@@ -3,7 +3,9 @@
 The script runs for real in a throwaway main checkout with a bare origin. The deploy is a fake
 scripts/prod/deploy.sh committed in that repository: it records its call and writes
 df-deploy.state as the real one does, with the exit code the test gives. A post-merge hook runs
-it, as pre-commit's does in the real checkout. No test touches prod, Windows or the network.
+it, as pre-commit's does in the real checkout. GitHub is a fake `gh` on PATH: STUB_GREEN names
+the commits whose CI passed ("all" by default), and it records each question. No test touches prod,
+Windows or the network.
 """
 import os
 import subprocess
@@ -30,6 +32,15 @@ echo "finished $sha $rc" > "$PROD_TMP/df-deploy.state"
 exit "$rc"
 """
 _HOOK = "#!/usr/bin/env bash\nexec scripts/prod/deploy.sh\n"
+# gh api "repos/{owner}/{repo}/actions/runs?head_sha=<sha>&event=push" -q <filter>: prints a run id
+# when the commit is green. STUB_GH_RC makes every call fail with that code (GitHub does not answer).
+_GH = """#!/usr/bin/env bash
+echo "$2" >> "$GH_LOG"
+[[ -z ${STUB_GH_RC:-} ]] || exit "$STUB_GH_RC"
+sha=${2#*head_sha=}; sha=${sha%%&*}
+green=${STUB_GREEN-all}
+if [[ $green == all || " $green " == *" $sha "* ]]; then echo 1; fi
+"""
 
 
 @pytest.fixture
@@ -48,14 +59,28 @@ def prod(tmp_path):
     home = tmp_path / "prod"
     config = tmp_path / "prod.env"
     config.write_text(f"PROD_HOME={home}\nPROD_TMP={tmp_path / 'ctmp'}\n", encoding="utf-8")
-    env = {**os.environ, "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log")}
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "gh").write_text(_GH, encoding="utf-8")
+    (bin_dir / "gh").chmod(0o755)
+    env = {**os.environ, "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log"),
+           "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "GH_LOG": str(tmp_path / "gh.log")}
+    env.pop("STUB_GREEN", None)
     return {"repo": repo, "env": env, "log": tmp_path / "calls.log", "home": home,
             "state": tmp_path / "ctmp" / "df-deploy.state"}
 
 
-def _run(prod, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(SCRIPT)], cwd=cwd or prod["repo"], env={**prod["env"], **env},
+def _run(prod, *args: str, cwd: Path | None = None, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", str(SCRIPT), *args], cwd=cwd or prod["repo"], env={**prod["env"], **env},
                           capture_output=True, text=True, check=False)
+
+
+def _asked(prod) -> list[str]:
+    """The commits GitHub was asked about, in order."""
+    log = Path(prod["env"]["GH_LOG"])
+    if not log.exists():
+        return []
+    return [line.split("head_sha=")[1].split("&")[0] for line in log.read_text(encoding="utf-8").splitlines()]
 
 
 def _deploys(prod) -> list[str]:
@@ -69,18 +94,24 @@ def _head(repo: Path) -> str:
     return git(repo, "rev-parse", "HEAD").strip()
 
 
-def _new_commit_on_origin(prod) -> str:
-    """origin/main gains a commit the main checkout does not have; returns it."""
+def _new_commits_on_origin(prod, count: int) -> list[str]:
+    """origin/main gains `count` commits the main checkout does not have; returns them, oldest first."""
     repo = prod["repo"]
     before = _head(repo)
-    write(repo / "novo.txt", "n\n")
-    git(repo, "add", ".")
-    git(repo, "commit", "-q", "-m", "merged PR")
-    new = _head(repo)
+    new = []
+    for n in range(count):
+        write(repo / f"novo{n}.txt", "n\n")
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", f"merged PR {n}")
+        new.append(_head(repo))
     git(repo, "push", "-q", "origin", "main")
     git(repo, "reset", "-q", "--hard", before)
     git(repo, "update-ref", "refs/remotes/origin/main", before)   # as before any fetch
     return new
+
+
+def _new_commit_on_origin(prod) -> str:
+    return _new_commits_on_origin(prod, 1)[0]
 
 
 def _set_state(prod, text: str) -> None:
@@ -213,3 +244,75 @@ def test_the_units_run_the_script_with_the_tools_on_path_and_a_refusal_is_not_a_
     assert "Type=oneshot\n" in service
     assert "OnUnitInactiveSec=5min\n" in timer
     assert "WantedBy=timers.target\n" in timer
+
+
+@pytest.mark.parametrize("env", [{"STUB_GREEN": ""}, {"STUB_GH_RC": "1"}], ids=["not green", "github does not answer"])
+def test_a_commit_without_a_green_ci_is_not_deployed(prod, env):
+    """Red, still running or unknown: main waits (df-8glmv)."""
+    before = _head(prod["repo"])
+    new = _new_commit_on_origin(prod)
+    _set_state(prod, f"finished {before} 0\n")
+    r = _run(prod, **env)
+    assert r.returncode == 0, r.stderr
+    assert "1 commit(s) ahead and none has a green CI yet; waiting" in r.stdout
+    assert _head(prod["repo"]) == before
+    assert _deploys(prod) == []
+    assert _asked(prod) == [new]
+
+
+def test_under_a_tip_that_is_not_green_the_newest_green_commit_is_deployed(prod):
+    old, green, red, tip = _new_commits_on_origin(prod, 4)
+    r = _run(prod, STUB_GREEN=f"{old} {green}")
+    assert r.returncode == 0, r.stderr
+    assert _head(prod["repo"]) == green
+    assert _deploys(prod) == [green]
+    assert _asked(prod) == [tip, red, green]   # newest first, and no further than the first green
+
+
+def test_the_commit_the_workflow_gives_is_deployed_without_asking_github(prod):
+    first, _tip = _new_commits_on_origin(prod, 2)
+    r = _run(prod, first, STUB_GREEN="")
+    assert r.returncode == 0, r.stderr
+    assert _head(prod["repo"]) == first   # that commit, not the tip of main
+    assert _deploys(prod) == [first]
+    assert _asked(prod) == []
+
+
+def test_a_given_commit_already_deployed_brings_nothing(prod):
+    """The run of an older push that ends after a newer one was deployed."""
+    first, second = _new_commits_on_origin(prod, 2)
+    assert _run(prod, second).returncode == 0
+    r = _run(prod, first)
+    assert r.returncode == 0, r.stderr
+    assert _head(prod["repo"]) == second
+    assert _deploys(prod) == [second]
+
+
+def test_a_given_commit_that_is_not_on_origin_main_is_refused(prod):
+    new = _new_commit_on_origin(prod)
+    worktree = add_worktree(prod["repo"], "y")
+    git(worktree, "commit", "-q", "--allow-empty", "-m", "never merged")
+    stray = _head(worktree)
+    for given in (stray, "0" * 40, "not-a-commit"):
+        r = _run(prod, given)
+        assert r.returncode == 1
+        assert "is not a commit of origin/main; nothing deployed" in r.stderr
+    assert _head(prod["repo"]) != new
+    assert _deploys(prod) == []
+
+
+def test_the_deploy_workflow_runs_only_after_a_green_ci_of_a_push_to_main_on_the_prod_runner():
+    """What keeps a pull request, a red run or another machine away from prod (df-8glmv)."""
+    text = (SCRIPT.parents[2] / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+    assert "  workflow_run:\n    workflows: [ci]\n    types: [completed]\n    branches: [main]\n" in text
+    assert "pull_request" not in text
+    assert ("    if: github.event.workflow_run.conclusion == 'success' && "
+            "github.event.workflow_run.event == 'push'\n") in text
+    assert "    runs-on: [self-hosted, dataforge-prod]\n" in text
+    assert "permissions: {}\n" in text
+    assert 'scripts/prod/auto-deploy.sh "$SHA" || rc=$?' in text
+    assert "${{" not in text.split("run: |")[1]   # the commit reaches the shell as a variable, never as text
+    runner = (SCRIPT.parent / "systemd" / "dataforge-actions-runner.service").read_text(encoding="utf-8")
+    assert "ExecStart=%h/actions-runner/run.sh\n" in runner
+    assert "%h/.local/bin:" in runner
+    assert "WindowsPowerShell" in runner
