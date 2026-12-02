@@ -11,6 +11,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/architecture-v2/README.md | Sistema da casa | Building or changing anything that crosses a boundary between the house server (ninho), the app database, the lake and DataForge; writing one of the contracts; asking what is still undecided in the v2 design |
+| docs/architecture-v2/migration-order.md | Sistema da casa | Choosing which v2 bead to start next, asking whether a change may go to prod before another one, planning the move of the GetFinance workspace into ninho, or asking how a step is undone |
 
 #### App no celular
 

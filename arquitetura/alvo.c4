@@ -30,6 +30,7 @@ model {
 
   casaAlvo = sistema 'Sistema da casa' {
     link ../docs/architecture-v2/README.md 'doc'
+    link ../docs/architecture-v2/migration-order.md 'doc extra'
     description 'Quatro peças com contratos estreitos; o servidor e o DataForge rodam no PC da casa, o app no celular'
 
     appCelularAlvo = conteiner 'App no celular' {
