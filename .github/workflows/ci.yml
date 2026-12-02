@@ -270,9 +270,8 @@ jobs:
         # Read by the report job, which comments on the PR.
         with: { name: report-tests-getfinance, path: report/, if-no-files-found: ignore }
   telas-ninho:
-    # The ninho screen (df-8x0m.23.13.5): unit tests, and the committed
-    # dist/ (which the ninho server hands out) must be the build of the current src/. The Playwright
-    # test stays local (it runs finance_demo on a scratch copy and needs a browser).
+    # The ninho screen (df-8x0m.23.13.5): unit tests and the build, whose page must ask for files the
+    # build holds (dist/ is not versioned: df-n8ac.56.2). The Playwright test stays local (it runs finance_demo on a scratch copy and needs a browser).
     # Not a required check itself: the required `tests` job needs it.
     needs: [classify]
     if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
@@ -283,7 +282,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version-file: ninho/telas/.node-version   # the node the deploy builds with
           cache: npm
           cache-dependency-path: ninho/telas/package-lock.json
       - name: Install
@@ -293,11 +292,13 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
           { npm test && npm run build; } 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho.txt"
-      - name: Committed dist is the build
-        shell: bash
+      - name: The build holds the page and the files it asks for
+        # What the server hands out at / (the wheel takes dist/ as package data): the page's assets
+        # exist and its icons are the two expected (scripts/ci_telas_build.py).
+        shell: bash   # pipefail: the check's exit code survives the tee
         run: |
-          changed=$(git status --porcelain --untracked-files=all -- dist)
-          if [ -n "$changed" ]; then echo "dist differs from the build of src (run npm run build and commit dist):"; echo "$changed"; exit 1; fi
+          mkdir -p "$GITHUB_WORKSPACE/report"
+          python3 "$GITHUB_WORKSPACE/scripts/ci_telas_build.py" dist 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-build.txt"
       - uses: actions/upload-artifact@v7
         if: always()
         # Read by the report job, which comments on the PR.
@@ -917,6 +918,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
         with: { enable-cache: true }   # no cache-python: uv uses the runner's Python here, nothing to cache (df-jm78)
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ninho/telas/.node-version   # the node the deploy builds with
+          cache: npm
+          cache-dependency-path: ninho/telas/package-lock.json
+      - name: Build the ninho screens
+        # dist/ is not versioned: the wheel takes it from the tree, as deploy.sh builds it (df-n8ac.56.2).
+        working-directory: ninho/telas
+        run: |
+          npm ci --ignore-scripts
+          npm run build
       - name: Install like prod, which has no C compiler
         # This runner has MSVC and prod does not, so a dependency with no wheel for prod's Python
         # builds here and fails only at the deploy (df-gwjh, df-mvls). Runs update-prod.ps1 as

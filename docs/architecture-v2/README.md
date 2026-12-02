@@ -112,7 +112,8 @@ a month, corrected a category and applied, and all three worked. What it took, f
   so the Windows firewall asks nothing. Serve has to be enabled once for the tailnet, by the account
   owner, on a link the command prints.
 - **What the wheel must carry.** Prod installs a wheel and has no checkout: the built screen
-  (`ninho/telas/dist`) had to become package data (df-8x0m.23.13.11).
+  (`ninho/telas/dist`) had to become package data (df-8x0m.23.13.11); it is no longer versioned, so each
+  wheel build (deploy, `windows-smoke`) builds it first (df-n8ac.56).
 - **What operations still has to answer.** The server was started by hand and does not survive a
   reboot; while it runs from `.venv-prod`, a deploy stops at "prod is busy"; one shared password
   stands in for login (df-8x0m.23.6). Answered since: `operations.md` (df-8x0m.23.66, df-8x0m.23.67)
