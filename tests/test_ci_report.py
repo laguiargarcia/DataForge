@@ -20,6 +20,16 @@ def test_a_job_does_not_take_the_files_of_a_job_named_after_it(tmp_path, monkeyp
     assert [p.stem for p in ci_report.outputs("tests-windows", jobs)] == ["tests-windows", "tests-windows-extra"]
 
 
+def test_the_orders_rows_split_the_engine_and_the_getfinance_files(tmp_path, monkeypatch):
+    for name, line in [("orders-1", "== 3 passed =="), ("orders-getfinance-1", "== 2 passed =="),
+                       ("orders-getfinance-2", "== 1 failed, 1 passed ==")]:
+        (tmp_path / f"{name}.txt").write_text(line + "\n", encoding="utf-8")
+    monkeypatch.setattr(ci_report, "REPORT_DIR", tmp_path)
+    body = ci_report.build({"orders": {"result": "success"}, "orders-getfinance": {"result": "failure"}}, "u", "abc")
+    assert "| `orders` | ✅ success | 3 passed |" in body
+    assert "| `orders-getfinance` | ❌ failure | **1**: 2 passed<br>**2**: 1 failed, 1 passed |" in body
+
+
 def test_the_report_row_of_tests_lists_only_its_own_parts(tmp_path, monkeypatch):
     (tmp_path / "tests-engine.txt").write_text("== 3 passed ==\n", encoding="utf-8")
     (tmp_path / "tests-windows.txt").write_text("== 1 failed, 2 passed ==\n", encoding="utf-8")

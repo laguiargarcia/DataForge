@@ -618,7 +618,7 @@ GATE_STEP = "Every part passed"
 NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true"}
 DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
-DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders",
+DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "coverage", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation"}
 # classify's whole commands: the event's values come in through env: only, each quoted.
 CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
@@ -707,8 +707,8 @@ TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "tr
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
 # The jobs a push of a tested tree skips besides those every push skips (tests-docs, report).
-TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "orders", "testloop-tools",
-                  "telas-ninho"}
+TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "orders", "orders-getfinance",
+                  "testloop-tools", "telas-ninho"}
 # Of those, the required checks: skipped counts as green, and the PR run they repeat passed them.
 TESTED_REQUIRED_SKIPPED = {"testloop-tools"}
 
@@ -1026,6 +1026,14 @@ def _not_cancelled_without_orders(jobs: dict):
     step["run"] = step["run"].replace(' && part "$ORDERS"', "")
 
 
+def _not_cancelled_without_orders_getfinance(jobs: dict):
+    """A loophole: tests runs on !cancelled() and its "Every part passed" no longer reads orders-getfinance."""
+    jobs["tests"]["if"] = "!cancelled()"
+    step = _step(jobs, "tests", "Every part passed")
+    del step["env"]["ORDERS_GETFINANCE"]
+    step["run"] = step["run"].replace(' && again "$ORDERS_GETFINANCE"', "")
+
+
 def _tee_after_a_command(jobs: dict):
     """A loophole: a step that runs a command, then pipes another into tee, in a shell without pipefail."""
     jobs["quality"]["steps"].append({"name": "Seeded", "run": "seed=$(python seed.py)\npytest -p \"$seed\" 2>&1 | tee out.txt\n"})
@@ -1059,6 +1067,7 @@ LOOPHOLES = [
     ("sonar-only-after-coverage", _job_if_checks,
      _set("sonar", None, {"if": "!cancelled() && needs.coverage.result == 'success'"})),
     ("tests-on-not-cancelled-orders-unread", _unread_needs_checks, _not_cancelled_without_orders),
+    ("tests-on-not-cancelled-orders-getfinance-unread", _unread_needs_checks, _not_cancelled_without_orders_getfinance),
     # A name the test gives no value for: the step or job may be skipped on the PRs it names.
     ("gate-not-for-a-bot", _work_checks, _set("mutation-ok", GATE, {"if": "env.GATE == 'true' && github.actor != 'renovate[bot]'"})),
     ("gate-not-for-a-branch", _work_checks, _set("mutation-ok", GATE, {"if": "env.GATE == 'true' && github.head_ref != 'renovate/lock'"})),
