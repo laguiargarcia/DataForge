@@ -19,9 +19,23 @@ jobs:
     # green for a required check, so each skipped job runs unless docs_only is 'true', and a classify
     # that failed (docs_only empty) runs everything; tests and tests-windows accept a skipped part
     # only when classify passed and said 'true'. Standard library only: no install.
+    # Also, on a pull request, whether the commit it tests (the PR's head merged into its base) has
+    # the head's own tree, and on a push to main whether this is a tree such a run passed
+    # (scripts/ci_tested_tree.py, df-n8ac.65). A PR run whose tree is its head's runs the job
+    # tested-head-tree, which states so on the head commit; a push is a tested tree when it is a merge
+    # whose tree is its second parent's, the PR's head, and that head's check runs hold, in one run,
+    # tested-head-tree, tests, tests-windows, testloop-tools and every tests-shard passed. Then the
+    # Linux chain, sonar and the affected mutation run again (the caches and Sonar's history of main)
+    # and the jobs that only repeat that run are skipped: the Windows ones, orders, testloop-tools,
+    # telas-ninho. Fails safe the same way: tested_tree empty or anything but 'true' runs everything,
+    # and the gates accept those skipped parts only when classify passed and said 'true'.
     runs-on: ubuntu-latest
+    timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
+    permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
     outputs:
       docs_only: "${{ steps.paths.outputs.docs_only }}"
+      head_tree: "${{ steps.tree.outputs.head_tree }}"
+      tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # the merge base with the PR's base branch
@@ -34,6 +48,27 @@ jobs:
           BASE_BRANCH: ${{ github.base_ref }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"} --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"
+      - id: tree
+        name: Does this run test its head's tree, or push a tree a PR run passed
+        # A PR asks git only; a push also reads the head's check runs; any other event prints false.
+        # A missing or failing gh, an answer it cannot read, any error: false, and every job runs.
+        env:
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_tested_tree.py --event "$EVENT" --repo "$REPO" >> "$GITHUB_OUTPUT"
+  tested-head-tree:
+    # The PR run's word, read by a later push to main (scripts/ci_tested_tree.py, df-n8ac.65): this run
+    # tests exactly the tree of the PR's head. Skipped otherwise. It gates nothing and no job needs it,
+    # so it can never be the reason a required check is skipped.
+    needs: [classify]
+    if: needs.classify.outputs.head_tree == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: This run tests the tree of the PR's head
+        run: echo "the merge this run tests has the tree of the PR's head"
   leak-scan:
     runs-on: ubuntu-latest
     steps:
@@ -195,7 +230,7 @@ jobs:
     # test stays local (it runs finance_demo on a scratch copy and needs a browser).
     # Not a required check itself: the required `tests` job needs it.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: ubuntu-latest
     permissions: { contents: read }
     defaults: { run: { working-directory: ninho/telas } }
@@ -372,6 +407,7 @@ jobs:
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
     # df-n8ac.29) and the coverage merge passed. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
+    # On a push of a tested tree (df-n8ac.65) telas-ninho and orders may be skipped, nothing else.
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, coverage, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -387,15 +423,20 @@ jobs:
           COVERAGE: "${{ needs.coverage.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
+          TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, coverage: $COVERAGE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
+          tested=false
+          if [ "$TESTED_TREE" = "true" ]; then tested=true; fi
           # A part passed, or was skipped on a docs-only PR.
           part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && part "$TELAS" && [ "$ARQUITETURA" = "success" ] && part "$ORDERS" && part "$COVERAGE" || exit 1
+          # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
+          again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
+          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && part "$COVERAGE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -403,7 +444,7 @@ jobs:
     # (the sonar job reads the ubuntu run) and no GUI tests.
     name: tests-windows-shard (${{ matrix.shard }}/3)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     strategy:
       fail-fast: false
       matrix: { shard: [1, 2, 3] }
@@ -441,7 +482,7 @@ jobs:
     # in production, which has had bugs Linux never shows (df-i4vo: no time-zone database). Same
     # tests as tests-getfinance, without coverage (the sonar job reads the ubuntu run).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -468,6 +509,7 @@ jobs:
     # Required check: every Windows shard, the GetFinance tests on Windows and the install-like-prod
     # smoke passed. Merges the shards' durations for the next run. On a docs-only PR (df-n8ac.53) the
     # three are skipped and tests-docs must have passed instead, as in `tests`.
+    # On a push of a tested tree (df-n8ac.65) the three may be skipped: no durations to merge then.
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -493,14 +535,17 @@ jobs:
           SMOKE: "${{ needs.windows-smoke.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
+          TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
-          # A part passed, or was skipped on a docs-only PR.
-          part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
+          tested=false
+          if [ "$TESTED_TREE" = "true" ]; then tested=true; fi
+          # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
+          part() { [ "$1" = "success" ] || { { [ "$docs" = true ] || [ "$tested" = true ]; } && [ "$1" = "skipped" ]; }; }
           part "$SHARDS" && part "$GETFINANCE" && part "$SMOKE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
@@ -511,7 +556,7 @@ jobs:
     # --hypothesis-profile=explore --hypothesis-seed=<seed> reproduces them.
     name: orders (${{ matrix.order }}/2)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     strategy:
       fail-fast: false
       matrix: { order: [1, 2] }
@@ -802,7 +847,7 @@ jobs:
   testloop-tools:
     # Tests of the test loop tools themselves (map, check, mutate, gate).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -823,7 +868,7 @@ jobs:
   windows-smoke:
     # Installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
