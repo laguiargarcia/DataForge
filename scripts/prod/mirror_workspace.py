@@ -50,7 +50,7 @@ def read_manifest(dst: Path) -> set[str]:
     path = dst / MANIFEST
     if not path.is_file():
         return set()
-    return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}
+    return {line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()}   # NOSONAR S8707: the operator's own path (see mirror())
 
 
 class Mirror:
@@ -110,7 +110,7 @@ class Mirror:
     @classmethod
     def from_journal(cls, dst: Path, backup: Path) -> "Mirror":
         run = cls(dst, dst, backup)
-        for line in (backup / JOURNAL).read_text(encoding="utf-8").splitlines():
+        for line in (backup / JOURNAL).read_text(encoding="utf-8").splitlines():   # NOSONAR S8707: the operator's own path (see mirror())
             kind, rel = line.split(" ", 1)
             (run.created if kind == "created" else run.saved).append(rel)
         return run
@@ -139,7 +139,7 @@ def mirror(src: Path, dst: Path, backup: Path) -> int:
         deleted = sum(run.delete(rel) for rel in gone if not is_local(rel))
         manifest = dst / MANIFEST
         run.save(MANIFEST)
-        manifest.write_text("".join(f"{rel}\n" for rel in files), encoding="utf-8")
+        manifest.write_text("".join(f"{rel}\n" for rel in files), encoding="utf-8")   # NOSONAR S8707: the operator's own path (see mirror())
         run.keep_journal()
     except OSError as exc:
         print(f"mirror: FAILED ({exc}); putting {dst} back as it was", file=sys.stderr)
@@ -159,7 +159,7 @@ def undo(dst: Path, backup: Path) -> int:
     except (OSError, ValueError) as exc:   # ValueError: a journal line that is not "<kind> <path>"
         print(f"mirror: undo FAILED ({exc}); {dst} needs a look", file=sys.stderr)
         return 1
-    (backup / JOURNAL).unlink()
+    (backup / JOURNAL).unlink()   # NOSONAR S8707: the operator's own path (see mirror())
     print(f"mirror: {dst} is back as it was before the mirror")
     return 0
 

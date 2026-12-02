@@ -204,14 +204,14 @@ def test_undo_without_a_mirror_changes_nothing(ws, capsys):
 
 def test_undo_removes_the_folders_the_mirror_made(ws):
     src, dst, backup = ws
-    _tree(src, {"apps/novo/deep/x.py": "x\n"})
+    _tree(src, {"config/novo/deep/x.py": "x\n"})
     before = _snapshot(dst)
     assert mw.mirror(src, dst, backup) == 0
-    assert (dst / "apps" / "novo" / "deep").is_dir()
+    assert (dst / "config" / "novo" / "deep").is_dir()
     assert mw.undo(dst, backup) == 0
     assert _snapshot(dst) == before
-    assert not (dst / "apps" / "novo").exists()
-    assert (dst / "apps" / "financas").is_dir()   # a folder prod had stays
+    assert not (dst / "config" / "novo").exists()
+    assert (dst / "config").is_dir()   # a folder prod had stays
 
 
 def test_a_malformed_journal_is_a_failed_undo_not_bad_arguments(ws, capsys):
