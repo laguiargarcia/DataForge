@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         head, tested = answer(args.event, args.repo, Path.cwd())
-    except Exception as why:  # noqa: BLE001 -- whatever goes wrong, the answer is false and every job runs
+    except Exception as why:  # noqa: BLE001 -- whatever goes wrong the answer is false and every job runs
         print(f"ci_tested_tree: {type(why).__name__}: {why}", file=sys.stderr)
         head, tested = False, False
     print(f"head_tree={'true' if head else 'false'}")
