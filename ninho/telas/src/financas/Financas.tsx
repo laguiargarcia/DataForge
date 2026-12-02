@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerMeses } from './api'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
@@ -23,8 +23,8 @@ const PARTES = [
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
-// A Conferência é trabalho de mesa: usa a largura de um PC (lista e detalhe lado a lado); as outras partes
-// seguem na coluna estreita do celular.
+// A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
+// partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
 const LARGURA_PADRAO = 'max-w-[480px]'
 
@@ -66,21 +66,26 @@ export function Financas() {
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
 
+  // Quatro botões não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista.
+  const partes = useRef<HTMLElement>(null)
+  useEffect(() => {
+    partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [parte])
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
-      <header className="min-[480px]:sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
-        <div className={`${largura} mx-auto`}>
+      <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
+        <div className="max-w-[480px] mx-auto">
           <div className="flex items-center justify-between gap-3">
             <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">
               {PARTES.find(p => p.id === parte)?.rotulo}
             </h1>
             <Logo />
           </div>
-          <nav className="grid grid-cols-2 min-[480px]:flex mt-1" aria-label="Partes de Finanças">
+          <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden mt-1" aria-label="Partes de Finanças">
             {PARTES.map(({ id, rotulo }) => (
               <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
-                className={`h-11 px-2 rounded-[999px] font-semibold text-center ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
+                className={`h-11 px-2 rounded-[999px] font-semibold shrink-0 ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
                 {rotulo}
               </button>
             ))}

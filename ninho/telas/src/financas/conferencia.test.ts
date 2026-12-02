@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { LinhaConferencia, LinhaSuspeito } from './api'
+import type { Explicacao, LinhaConferencia, LinhaSuspeito } from './api'
 import { montarConferencia, rotuloInstante } from './conferencia'
 
 // A API serializa os instantes (Datetime UTC) como ISO com '+00:00' e os dias como YYYY-MM-DD.
@@ -76,7 +76,7 @@ describe('montarConferencia: intervalos', () => {
     const explicado = por.get('explicado')!
     expect([explicado.rotuloEstado, explicado.fecha, explicado.explicacao, explicado.podeExplicar]).toEqual(
       ['Explicado', true, 'seguro debitado antes da primeira coleta', false])
-    expect([explicado.marcada, explicado.falta]).toEqual([false, 'aplicar'])   // a tabela diz explicado, a pessoa já desfez
+    expect([explicado.marcada, explicado.falta]).toEqual([false, 'desfeita'])   // a tabela diz explicado, a pessoa já desfez
     expect(explicado.ateIso).toBe(H('2026-05-28'))
     expect([por.get('nao_fecha')!.podeExplicar, por.get('em_aberto')!.podeExplicar, por.get('fecha')!.podeExplicar])
       .toEqual([true, true, false])
@@ -121,7 +121,7 @@ describe('montarConferencia: intervalos', () => {
 describe('montarConferencia: marcas da pessoa', () => {
   const ate = H('2026-06-01')
   const aberta = intervalo({ ate, estado: 'nao_fecha', diferenca: -5 })
-  const marca = (p: Partial<{ conta: string; ate: string; motivo: string }> = {}) =>
+  const marca = (p: Partial<Explicacao> = {}): Explicacao =>
     ({ conta: 'conta-a', ate, diferenca: -5, motivo: 'tarifa do mês', ...p })
 
   test('a marca da pessoa vira a explicação e fica para desfazer, a pedir o Aplicar enquanto a tabela diz que não fecha', () => {
@@ -132,6 +132,19 @@ describe('montarConferencia: marcas da pessoa', () => {
     const explicado = { ...aberta, estado: 'explicado', explicacao: 'tarifa do mês' }
     const [i] = montarConferencia([explicado], [], [marca()]).intervalos
     expect([i.explicacao, i.marcada, i.falta, i.podeExplicar]).toEqual(['tarifa do mês', true, null, false])
+  })
+  test('a marca cuja diferença já não é a do intervalo não é aceita pelo pipeline: mudou, não aplicar', () => {
+    const [mudou] = montarConferencia([aberta], [], [marca({ diferenca: -7 })]).intervalos
+    expect([mudou.marcada, mudou.falta]).toEqual([true, 'mudou'])
+    const [quaseIgual] = montarConferencia([aberta], [], [marca({ diferenca: -5.004 })]).intervalos
+    expect(quaseIgual.falta).toBe('aplicar')
+    const [semDiferenca] = montarConferencia([aberta], [], [marca({ diferenca: null })]).intervalos
+    expect(semDiferenca.falta).toBe('mudou')
+  })
+  test('marca desfeita com a tabela ainda explicada: a tabela dá o motivo e o Aplicar o tira', () => {
+    const explicado = { ...aberta, estado: 'explicado', explicacao: 'tarifa do mês' }
+    const [i] = montarConferencia([explicado], [], []).intervalos
+    expect([i.explicacao, i.marcada, i.falta, i.podeExplicar]).toEqual(['tarifa do mês', false, 'desfeita', false])
   })
   test('sem marca, o intervalo que não fecha pode ser explicado e nada falta', () => {
     const [i] = montarConferencia([aberta], [], []).intervalos

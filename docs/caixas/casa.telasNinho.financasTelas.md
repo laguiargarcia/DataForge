@@ -44,14 +44,23 @@ status: pronto
   first; opening one shows its difference, variation, sum of entries, suspects and the explanation of the
   difference, which can be marked (the reason) or undone for an interval that does not close
   (`::Explicacao`; `src/financas/api.ts::lerConferencia`, `::explicar`, `::desfazerExplicacao`). The person's
-  marks come from the server (`explicacoes`) and win over the table's `explicacao`; a mark shows "Vale depois
-  do Aplicar." until the table says `explicado` (`::Intervalo.falta`). A write calls `aoGravar` like the
-  Categorias, so "Há edições não aplicadas" shows without reloading. Each missing table has its own message
-  (`::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`); no interval at all says "Nenhum intervalo.". Layout: the part
-  uses `max-w-[1100px]` (the others `480px`, `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px);
-  on a phone one column, and an open interval takes the list's place with "Conferência" to go back. The
-  four part buttons are a 2 x 2 grid under 480 px (a row of four does not fit in 320 px at 44 px targets)
-  and the header stops being sticky there.
+  marks come from the server (`explicacoes`) and win over the table's `explicacao`; what the next Aplicar
+  does to a mark is `::Intervalo.falta`: `aplicar` ("Vale depois do Aplicar."), `desfeita` (undone while the
+  table still says explicado: it stops counting after the Aplicar) and `mudou` (the interval's difference is
+  no longer the mark's, beyond the pipeline's 0.005, so it is not accepted: undo and mark again). A write
+  calls `aoGravar` like the Categorias, so "Há edições não aplicadas" shows without reloading, and focus goes
+  to the explanation block. Each missing table has its own message (`::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
+  no interval at all says "Nenhum intervalo.". Reads are numbered: an older answer arriving late does not
+  win; a failed read offers "Tentar de novo".
+- Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
+  `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
+  beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
+  On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
+  "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
+  interval neither scrolls the page nor takes the focus out of the list.
+- Part switch: the four buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
+  fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
+  the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
   if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
   `::opcoesDeMes`). Moving to another month clears the search and filters.

@@ -861,40 +861,50 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
 })
 
 // A conferência do finance_demo não tem nenhum intervalo: estes testes dão à tela as tabelas que o pipeline
-// publicaria, com contas inventadas, e o servidor de mentira guarda a explicação como o de verdade.
-const ATE = '2026-09-08T15:30:00+00:00'
+// publicaria, com contas inventadas, e o servidor de mentira confere o que a tela manda no endereço.
+const ATE = '2026-09-08T15:30:00.123456+00:00'   // a forma da prod: com fração de segundo
 const intervaloE2e = (p: Record<string, unknown> = {}) => ({
-  account_uuid: 'conta-e2e', de: '2026-09-06T12:00:00+00:00', ate: ATE, coletado_em: '2026-09-08', saldo_de: 100,
+  account_uuid: 'conta-e2e', de: '2026-09-06T12:00:00.000000+00:00', ate: ATE, coletado_em: '2026-09-08', saldo_de: 100,
   saldo_ate: 80, variacao_saldo: -20, soma_lancamentos: -140, n_lancamentos: 2, diferenca: 120,
   diferenca_acumulada: 120, estado: 'nao_fecha', explicacao: null, ...p,
 })
 const suspeitoE2e = {
   transaction_id: 'tx-e2e', account_uuid: 'conta-e2e', date: '2026-09-07', amount: -90, description: 'Loja Fictícia',
   status: 'POSTED', motivo: 'sumiu_da_coleta', primeira_coleta: '2026-09-07', ultima_coleta: '2026-09-08',
-  n_coletas: 2, intervalo_de: '2026-09-06T12:00:00+00:00', intervalo_ate: ATE, intervalo_estado: 'nao_fecha',
+  n_coletas: 2, intervalo_de: '2026-09-06T12:00:00.000000+00:00', intervalo_ate: ATE, intervalo_estado: 'nao_fecha',
+}
+const edicoesE2e = (pendente: boolean) => ({ versao: 0, versao_aplicada: pendente ? 0 : null, pendente, correcoes: [], categorias: [], regras: [], tipos: [] })
+
+// A conta e o fim do intervalo que um pedido de explicação traz no endereço, já decodificados.
+const alvoDoPedido = (url: string) => {
+  const [conta, ate] = new URL(url).pathname.split('/explicacoes/')[1].split('/').map(decodeURIComponent)
+  return { conta, ate }
 }
 
 async function servidorDeConferencia(page: Page, tabelas: { intervalos: unknown[] | null; suspeitos: unknown[] | null }) {
   const marcas: Record<string, unknown>[] = []
+  const pedidos: { metodo: string; conta: string; ate: string }[] = []
   let pendente = false
   await page.route('**/api/financas/conferencia', r => r.fulfill({ json: { ...tabelas, explicacoes: marcas } }))
   await page.route('**/api/financas/explicacoes/**', async r => {
+    const { conta, ate } = alvoDoPedido(r.request().url())
+    pedidos.push({ metodo: r.request().method(), conta, ate })
+    // Só o intervalo que a tabela tem: qualquer outra conta ou outro texto de instante é recusado como o servidor faz.
+    if (conta !== 'conta-e2e' || ate !== ATE) return r.fulfill({ status: 422, json: { detail: 'intervalo não encontrado na conferência' } })
     if (r.request().method() === 'PUT') {
-      marcas.push({ conta: 'conta-e2e', ate: ATE, diferenca: 120, motivo: r.request().postDataJSON().motivo })
+      marcas.push({ conta, ate, diferenca: 120, motivo: r.request().postDataJSON().motivo })
       pendente = true
-      await r.fulfill({ json: marcas[0] })
-    } else {
-      marcas.length = 0
-      await r.fulfill({ status: 204 })
+      return r.fulfill({ json: marcas[0] })
     }
+    marcas.length = 0
+    return r.fulfill({ status: 204 })
   })
-  await page.route('**/api/financas/edicoes', r => r.fulfill({
-    json: { versao: marcas.length, versao_aplicada: pendente ? 0 : null, pendente, correcoes: [], categorias: [], regras: [], tipos: [] },
-  }))
+  await page.route('**/api/financas/edicoes', r => r.fulfill({ json: edicoesE2e(pendente) }))
+  return pedidos
 }
 
 test('na Conferência, abre um intervalo, marca e desfaz a explicação, e a pendência aparece sem recarregar', async ({ page }) => {
-  await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [suspeitoE2e] })
+  const pedidos = await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [suspeitoE2e] })
   await page.goto('?parte=conferencia')
   await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
   const resumo = page.getByRole('region', { name: 'Resumo da conferência' })
@@ -917,29 +927,97 @@ test('na Conferência, abre um intervalo, marca e desfaz a explicação, e a pen
   await expect(detalhe.getByText('tarifa do banco')).toBeVisible()
   await expect(detalhe.getByText('Vale depois do Aplicar.')).toBeVisible()
   await expect(pendencia(page)).toBeVisible()
+  expect(await page.evaluate(() => document.activeElement?.textContent?.includes("Divergência explicada"))).toBe(true)   // o foco vai para o bloco, não para o body
 
   await detalhe.getByRole('button', { name: 'Desfazer' }).click()
   await expect(detalhe.getByRole('button', { name: 'Marcar como explicado' })).toBeVisible()
   await expect(detalhe.getByText('tarifa do banco')).toHaveCount(0)
+  // O que a tela mandou: a conta e o instante da tabela, inteiros, nas duas gravações.
+  expect(pedidos).toEqual([
+    { metodo: 'PUT', conta: 'conta-e2e', ate: ATE },
+    { metodo: 'DELETE', conta: 'conta-e2e', ate: ATE },
+  ])
 
   await detalhe.getByRole('button', { name: 'Conferência', exact: true }).click()
   await expect(lista).toBeVisible()
+  await expect(lista.getByRole('button')).toBeFocused()   // o foco volta ao intervalo que estava aberto
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('na Conferência, num PC o resumo e a lista de intervalos ficam lado a lado', async ({ page }) => {
-  await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [suspeitoE2e] })
-  await page.setViewportSize({ width: 1280, height: 800 })
+test('na Conferência, a recusa do servidor fica no formulário com o motivo digitado', async ({ page }) => {
+  await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [] })
+  await page.route('**/api/financas/explicacoes/**', r => r.fulfill({ status: 422, json: { detail: 'esse intervalo já fecha' } }))
   await page.goto('?parte=conferencia')
+  await page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button').click()
+  const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
+  await detalhe.getByRole('button', { name: 'Marcar como explicado' }).click()
+  await detalhe.getByLabel('Motivo da divergência').fill('tarifa do banco')
+  await detalhe.getByRole('button', { name: 'Salvar' }).click()
+  await expect(detalhe.getByRole('alert')).toHaveText('esse intervalo já fecha')
+  await expect(detalhe.getByLabel('Motivo da divergência')).toHaveValue('tarifa do banco')
+  await expect(pendencia(page)).toHaveCount(0)
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
+})
+
+test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não troca a que já está na tela', async ({ page }) => {
+  let leituras = 0
+  const velha: { soltar: () => void } = { soltar: () => {} }
+  const corpo = (conta: string) => ({ intervalos: [intervaloE2e({ account_uuid: conta })], suspeitos: [], explicacoes: [] })
+  await page.route('**/api/financas/conferencia', async r => {
+    leituras += 1
+    if (leituras === 1) return r.fulfill({ status: 500, json: { detail: 'quebrou' } })
+    if (leituras === 2) {
+      // A releitura que o toque em "Tentar de novo" pediu fica no ar até depois do aplicar.
+      await new Promise<void>(ok => { velha.soltar = ok })
+      return r.fulfill({ json: corpo('conta-velha') })
+    }
+    return r.fulfill({ json: corpo('conta-nova') })
+  })
+  await page.route('**/api/financas/edicoes', r => r.fulfill({ json: edicoesE2e(true) }))
+  await page.route('**/api/financas/aplicar', r => r.fulfill({ status: 202, json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'running' } }))
+  await page.route(/\/api\/financas\/aplicar\/[^/]+$/, r => r.fulfill({ json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'success', finished_at: '2026-09-08T16:00:00+00:00' } }))
+  await page.goto('?parte=conferencia')
+  await expect(page.getByText('Não foi possível carregar a conferência: quebrou')).toBeVisible()
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect.poll(() => leituras).toBe(2)
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()   // o fim do aplicar relê: a terceira leitura
+  await expect(page.getByRole('region', { name: 'Resumo da conferência' })).toContainText('conta-nova')
+  const chegou = page.waitForResponse(r => new URL(r.url()).pathname === '/api/financas/conferencia' && r.ok() && leituras === 3)
+  velha.soltar()
+  await (await chegou).finished()
+  await page.evaluate(() => new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto))))   // a tela já tratou a resposta
+  await expect(page.getByRole('region', { name: 'Resumo da conferência' })).toContainText('conta-nova')
+  await expect(page.getByRole('region', { name: 'Resumo da conferência' })).not.toContainText('conta-velha')
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
+})
+
+test('na Conferência, num PC o resumo e a lista ficam lado a lado, o cabeçalho não anda e abrir um intervalo não tira a lista do lugar', async ({ page }) => {
+  await servidorDeConferencia(page, { intervalos: [intervaloE2e(), intervaloE2e({ account_uuid: 'conta-e2e-2', ate: '2026-09-07T15:30:00.123456+00:00', estado: 'fecha', diferenca: 0 })], suspeitos: [suspeitoE2e] })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
+  await page.goto('?parte=resumo')
+  const botaoAntes = await partes.getByRole('button', { name: 'Resumo' }).boundingBox()
+  await partes.getByRole('button', { name: 'Conferência' }).click()
+  await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
+  const botaoDepois = await partes.getByRole('button', { name: 'Resumo' }).boundingBox()
+  expect(botaoDepois!.x).toBe(botaoAntes!.x)   // só o conteúdo abaixo alarga, o cabeçalho fica onde está
+
   const resumo = await page.getByRole('region', { name: 'Resumo da conferência' }).boundingBox()
   const lista = page.getByRole('region', { name: 'Intervalos entre coletas' })
   const caixa = await lista.boundingBox()
   expect(caixa!.x).toBeGreaterThan(resumo!.x + resumo!.width - 1)
   expect(resumo!.width).toBeGreaterThan(480)
-  await lista.getByRole('button').click()
-  await expect(page.getByRole('region', { name: 'Intervalo', exact: true })).toBeVisible()
+  const intervalo = lista.getByRole('button').first()
+  await intervalo.click()
+  const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
+  await expect(detalhe).toBeVisible()
   await expect(lista).toBeVisible()   // lado a lado, a lista fica
-  await page.getByRole('region', { name: 'Intervalo', exact: true }).getByRole('button', { name: 'Conferência', exact: true }).click()
+  await expect(intervalo).toBeFocused()   // o foco não sai da lista
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  const cabecalho = (await page.getByRole('banner').boundingBox())!
+  expect(cabecalho.y + cabecalho.height).toBeLessThanOrEqual(192)   // o detalhe fixo (lg:top-48) fica abaixo do cabeçalho
+  expect((await detalhe.boundingBox())!.y).toBeGreaterThanOrEqual(cabecalho.y + cabecalho.height)
+  await detalhe.getByRole('button', { name: 'Conferência', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Resumo da conferência' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
@@ -955,19 +1033,26 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
 })
 
-test('as quatro partes cabem num iPhone de 320 px, cada alvo de toque com 44 px', async ({ page }) => {
+test('as quatro partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('?parte=conferencia')
-  const botoes = page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button')
+  const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
+  const botoes = linha.getByRole('button')
   await expect(botoes).toHaveText(['Transações', 'Resumo', 'Categorias', 'Conferência'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  expect(await linha.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)   // não cabem: a linha anda
+  expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
   for (const b of await botoes.all()) {
     const caixa = (await b.boundingBox())!
-    expect(caixa.x).toBeGreaterThanOrEqual(0)
-    expect(caixa.x + caixa.width).toBeLessThanOrEqual(320)
     expect(caixa.width).toBeGreaterThanOrEqual(44)
     expect(caixa.height).toBeGreaterThanOrEqual(44)
   }
+  const aberta = (await botoes.last().boundingBox())!   // a parte aberta já foi trazida à vista
+  expect(aberta.x).toBeGreaterThanOrEqual(0)
+  expect(aberta.x + aberta.width).toBeLessThanOrEqual(320)
+  await linha.getByRole('button', { name: 'Transações' }).click()
+  const primeira = (await botoes.first().boundingBox())!
+  expect(primeira.x).toBeGreaterThanOrEqual(0)
 })
 
 test('a página servida mostra o logo do ninho e tem os ícones da identidade', async ({ page, request }) => {

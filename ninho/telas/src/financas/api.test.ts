@@ -85,11 +85,11 @@ describe('api', () => {
     expect(f.mock.calls[0][0]).toBe('api/financas/conferencia')
   })
 
-  it('grava e apaga a explicação com a conta e o instante cada um num segmento', async () => {
-    const f = falso(resposta(200, { conta: 'c/1', ate: 'x', diferenca: 1, motivo: 'tarifa' }), resposta(204))
-    await explicar('c/1', '2026-09-08T15:30:00+00:00', 'tarifa')
-    await desfazerExplicacao('c/1', '2026-09-08T15:30:00+00:00')
-    const fim = 'c%2F1/2026-09-08T15%3A30%3A00%2B00%3A00'
+  it('grava e apaga a explicação com a conta e o instante, com fração de segundo, cada um num segmento', async () => {
+    const f = falso(resposta(200, { conta: 'conta 1+x', ate: 'x', diferenca: 1, motivo: 'tarifa' }), resposta(204))
+    await explicar('conta 1+x', '2026-09-08T15:30:00.123456+00:00', 'tarifa')
+    await desfazerExplicacao('conta 1+x', '2026-09-08T15:30:00.123456+00:00')
+    const fim = 'conta%201%2Bx/2026-09-08T15%3A30%3A00%2E123456%2B00%3A00'
     expect(f.mock.calls[0][0]).toBe(`api/financas/explicacoes/${fim}`)
     expect(f.mock.calls[1][0]).toBe(`api/financas/explicacoes/${fim}`)
     expect(f.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ motivo: 'tarifa' }) })

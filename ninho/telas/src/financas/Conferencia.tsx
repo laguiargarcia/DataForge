@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { desfazerExplicacao, explicar, lerConferencia } from './api'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferencia'
@@ -61,16 +61,24 @@ function Resumo({ c }: Readonly<{ c: Montada }>) {
   )
 }
 
+const AVISO_DA_MARCA = {
+  aplicar: 'Vale depois do Aplicar.',
+  desfeita: 'Marca desfeita: deixa de valer depois do Aplicar.',
+  mudou: 'A diferença do intervalo mudou desde a marca, e o Aplicar não a aceita: desfaça e marque de novo.',
+} as const
+
 function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Promise<void> }>) {
   const [motivo, setMotivo] = useState<string | null>(null)   // null: formulário fechado
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
+  // O botão tocado some ao gravar: o foco vai para o bloco, que diz como ficou.
+  const raiz = useRef<HTMLDivElement>(null)
   const executar = (pedido: Promise<unknown>) => {
     setGravando(true)
     setErro(null)
     pedido.then(aoMudar).then(
-      () => { setGravando(false); setMotivo(null) },
+      () => { setGravando(false); setMotivo(null); raiz.current?.focus({ preventScroll: true }) },
       e => { setGravando(false); setErro(mensagem(e)) },
     )
   }
@@ -82,7 +90,7 @@ function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Prom
     corpo = (
       <>
         <p className="m-0 break-words">{i.explicacao}</p>
-        {i.falta && <p className="m-0 text-[14px] text-secundario">Vale depois do Aplicar.</p>}
+        {i.falta && <p className="m-0 text-[14px] text-secundario">{AVISO_DA_MARCA[i.falta]}</p>}
         {i.marcada && <button type="button" className={`${botao} self-start text-acento`} disabled={gravando} onClick={() => executar(desfazer())}>Desfazer</button>}
       </>
     )
@@ -105,8 +113,8 @@ function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Prom
   }
   if (corpo === null && erro === null) return null
   return (
-    <div className="flex flex-col gap-2">
-      <h3 className="m-0 text-[16px] font-semibold">Divergência explicada</h3>
+    <div ref={raiz} tabIndex={-1} className="flex flex-col gap-2 outline-none">
+      <h2 className="m-0 text-[16px] font-semibold">Divergência explicada</h2>
       {corpo}
       {erro && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{erro}</p>}
     </div>
@@ -116,12 +124,14 @@ function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Prom
 function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => void; aoMudar: () => Promise<void> }>) {
   // O botão tocado na lista some: o detalhe começa do topo, com o foco no caminho de volta.
   const botaoVoltar = useRef<HTMLButtonElement>(null)
+  // Lado a lado (PC) a lista fica à vista e o detalhe acompanha: a página não anda nem o foco sai da lista.
   useEffect(() => {
+    if (window.matchMedia('(min-width: 1024px)').matches) return
     window.scrollTo(0, 0)
     botaoVoltar.current?.focus({ preventScroll: true })
   }, [i.id])
   return (
-    <section className={cartao} aria-label="Intervalo">
+    <section className={`${cartao} lg:sticky lg:top-48 lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto`} aria-label="Intervalo">
       <button type="button" ref={botaoVoltar} onClick={voltar}
         className={`${botao} self-start pl-3 bg-faixa text-acento gap-1.5`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -129,7 +139,7 @@ function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => 
       </button>
       <div className="flex flex-col gap-1">
         <span className="text-secundario break-words">{i.conta} · {i.de} → {i.ate}</span>
-        <span className={`text-[36px] leading-none font-semibold tracking-[-0.02em] tabular-nums ${i.fecha ? 'text-acento' : 'text-alerta'}`}>{i.diferenca}</span>
+        <span className={`text-[34px] leading-none font-semibold tracking-[-0.02em] tabular-nums ${i.fecha ? 'text-acento' : 'text-alerta'}`}>{i.diferenca}</span>
         <span><Selo i={i} /></span>
       </div>
       <div className="flex flex-col gap-2">
@@ -142,22 +152,22 @@ function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => 
       </div>
       <Explicacao key={i.id} i={i} aoMudar={aoMudar} />
       <div className="flex flex-col gap-1">
-        <h3 className="m-0 text-[16px] font-semibold">Suspeitos</h3>
+        <h2 className="m-0 text-[16px] font-semibold">Suspeitos</h2>
         <Suspeitos itens={i.suspeitos} vazio="Nenhum lançamento suspeito neste intervalo." />
       </div>
     </section>
   )
 }
 
-function Lista({ c, ativo, escolher, escondida }: Readonly<{ c: Montada; ativo: string | null; escolher: (id: string) => void; escondida: boolean }>) {
+function Lista({ c, ativo, escolher, escondida, secao }: Readonly<{ c: Montada; ativo: string | null; escolher: (id: string) => void; escondida: boolean; secao: RefObject<HTMLElement | null> }>) {
   return (
-    <section aria-label="Intervalos entre coletas" className={`rounded-[20px] bg-cartao py-3 flex flex-col min-w-0 ${escondida ? 'max-lg:hidden' : ''}`}>
+    <section ref={secao} aria-label="Intervalos entre coletas" className={`rounded-[20px] bg-cartao py-3 flex flex-col min-w-0 ${escondida ? 'max-lg:hidden' : ''}`}>
       <h2 className="m-0 mx-4 mb-2 text-[16px] font-semibold">Intervalos entre coletas</h2>
       {c.intervalos.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum intervalo.</p>}
       <ul className="m-0 p-0 list-none">
         {c.intervalos.map(i => (
           <li key={i.id} className="border-t border-linha">
-            <button type="button" aria-pressed={i.id === ativo} onClick={() => escolher(i.id)}
+            <button type="button" data-id={i.id} aria-pressed={i.id === ativo} onClick={() => escolher(i.id)}
               className={`w-full min-h-14 px-4 py-2.5 flex flex-col justify-center gap-1 ${i.id === ativo ? 'bg-ativa' : ''}`}>
               <span className="flex justify-between gap-4 items-baseline">
                 <span className="font-medium">{i.de} → {i.ate}</span>
@@ -198,6 +208,15 @@ export function Conferencia({ aplicados, aoGravar }: Readonly<{
     carregar(false)
     return () => { leitura.current++ }
   }, [carregar, aplicados])
+  // Ao voltar do intervalo (no celular a lista volta no lugar dele), o foco volta ao botão dele na lista.
+  const lista = useRef<HTMLElement>(null)
+  const voltarPara = useRef<string | null>(null)
+  useEffect(() => {
+    if (ativo !== null || voltarPara.current === null) return
+    const alvo = [...(lista.current?.querySelectorAll<HTMLElement>('button[data-id]') ?? [])].find(b => b.dataset.id === voltarPara.current)
+    voltarPara.current = null
+    alvo?.focus({ preventScroll: true })
+  }, [ativo])
   // Gravou: a faixa de pendência e a conferência relêem, sem voltar ao "Carregando".
   const aoMudar = useCallback(async () => {
     aoGravar()
@@ -215,13 +234,14 @@ export function Conferencia({ aplicados, aoGravar }: Readonly<{
   }
 
   const c = carga.valor
+  const voltar = () => { voltarPara.current = ativo; setAtivo(null) }
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
       {intervalo
-        ? <Detalhe i={intervalo} voltar={() => setAtivo(null)} aoMudar={aoMudar} />
+        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} />
         : <Resumo c={c} />}
-      <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} />
+      <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} secao={lista} />
     </div>
   )
 }

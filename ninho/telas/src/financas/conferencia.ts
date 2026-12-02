@@ -4,10 +4,7 @@
 // curated.lancamentos_suspeitos): aqui só se ordena, agrupa e formata. Os instantes chegam em texto ISO com
 // fuso (às vezes com fração de segundo) e os dias como AAAA-MM-DD; dias nunca vão para Date.
 import type { Explicacao, LinhaConferencia, LinhaSuspeito } from './api'
-
-const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-const reais = (v: number | null) => (v === null ? '—' : moeda.format(v))
-const reaisComSinal = (v: number | null) => (v !== null && v > 0 ? `+${reais(v)}` : reais(v))
+import { brlComSinal as reaisComSinal, brlOuTraco as reais } from './formato'
 
 export type Suspeito = { id: string; data: string; descricao: string; valor: string; conta: string; motivos: string[] }
 export type Intervalo = {
@@ -30,8 +27,10 @@ export type Intervalo = {
   explicacao: string | null
   /** A pessoa marcou a divergência: dá para desfazer. */
   marcada: boolean
-  /** A marca vale só depois do próximo Aplicar: marcada e o estado ainda não é explicado, ou desfeita e ainda é. */
-  falta: 'aplicar' | null
+  /** O que o próximo Aplicar vai fazer com a marca: `aplicar` (passa a valer), `desfeita` (a pessoa a
+   * desfez e a tabela ainda diz explicado: deixa de valer) ou `mudou` (a diferença já não é a da marca: o
+   * pipeline não a aceita). Null: nada a esperar. */
+  falta: 'aplicar' | 'desfeita' | 'mudou' | null
   /** Não fecha (nao_fecha ou em_aberto) e sem marca: dá para marcar como explicado. */
   podeExplicar: boolean
 }
@@ -57,6 +56,9 @@ const MOTIVOS = new Map([
   ['uma_coleta_so', 'Veio numa coleta só'],
 ])
 const ORDEM_MOTIVO = [...MOTIVOS.keys()]
+
+// A tolerância com que o pipeline aceita uma marca (scripts/report/conferencia_saldo.py::TOLERANCIA_EXPLICACAO).
+const TOLERANCIA_DA_MARCA = 0.005
 
 export const SEM_CONFERENCIA = 'A conferência pelo saldo ainda não foi calculada neste workspace.'
 export const SEM_SUSPEITOS = 'Os lançamentos suspeitos ainda não foram calculados neste workspace.'
@@ -147,6 +149,13 @@ function contasAtuais(linhas: LinhaConferencia[]): ContaAtual[] {
 // jeitos que podem diferir no texto: "+00:00" e "Z", com ou sem fração).
 const chaveDaMarca = (conta: string, ate: string) => chave(conta, String(paraMs(ate)))
 
+function faltaDaMarca(marca: Explicacao | null, l: LinhaConferencia, explicado: boolean): Intervalo['falta'] {
+  if (marca === null) return explicado ? 'desfeita' : null
+  if (explicado || estadoDe(l.estado).fecha) return null
+  const mudou = marca.diferenca === null || l.diferenca === null || Math.abs(marca.diferenca - l.diferenca) > TOLERANCIA_DA_MARCA
+  return mudou ? 'mudou' : 'aplicar'
+}
+
 export function montarConferencia(
   linhas: LinhaConferencia[] | null,
   suspeitos: LinhaSuspeito[] | null,
@@ -157,7 +166,7 @@ export function montarConferencia(
     ...(suspeitos === null ? [SEM_SUSPEITOS] : []),
   ]
   const conferencia = linhas ?? []
-  const marcas = new Map(explicacoes.map(e => [chaveDaMarca(e.conta, e.ate), e.motivo]))
+  const marcas = new Map(explicacoes.map(e => [chaveDaMarca(e.conta, e.ate), e]))
 
   const doIntervalo = new Map<string, Suspeito[]>(conferencia.map(l => [chave(l.account_uuid, l.ate), []]))
   const semIntervalo: Suspeito[] = []
@@ -173,8 +182,7 @@ export function montarConferencia(
     const lista = doIntervalo.get(id) ?? []
     const marca = marcas.get(chaveDaMarca(l.account_uuid, l.ate)) ?? null
     const explicado = l.estado === 'explicado'
-    // Marcada e ainda a divergência de antes, ou desfeita e ainda marcada na tabela: o Aplicar acerta.
-    const falta = (marca !== null && !estado.fecha) || (marca === null && explicado) ? 'aplicar' : null
+    const falta = faltaDaMarca(marca, l, explicado)
     return {
       id,
       conta: l.account_uuid,
@@ -190,7 +198,7 @@ export function montarConferencia(
       suspeitos: lista,
       quantos: lista.length ? plural(lista.length, 'suspeito', 'suspeitos') : '',
       ateIso: l.ate,
-      explicacao: marca ?? l.explicacao ?? null,
+      explicacao: marca?.motivo ?? l.explicacao ?? null,
       marcada: marca !== null,
       falta,
       podeExplicar: marca === null && (l.estado === 'nao_fecha' || l.estado === 'em_aberto'),
