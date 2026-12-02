@@ -756,6 +756,11 @@ jobs:
           foreach ($name in "start-ninho.ps1", "register-ninho-task.ps1") {
             if (-not (Test-Path -LiteralPath "$work/ninho-servidor/$name")) { throw "$name was not installed" }
           }
+          # The release keeps its own copy, which -Rollback puts back (df-8x0m.23.67).
+          $kept = (Get-Content -Raw "$work/venv/dataforge-releases/current.json" | ConvertFrom-Json).ninho_scripts
+          foreach ($name in "start-ninho.ps1", "register-ninho-task.ps1") {
+            if (-not (Test-Path -LiteralPath (Join-Path $kept $name))) { throw "the release kept no $name" }
+          }
           if (Test-Path -LiteralPath "$work/ninho-servidor.env") { throw "update-prod wrote the server's configuration" }
           if (Get-ScheduledTask -TaskPath '\ninho\' -ErrorAction SilentlyContinue) { throw "update-prod registered a task" }
   report:

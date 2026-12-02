@@ -2,15 +2,19 @@
 
 Runs the real scripts in Windows PowerShell. The server is a fake: a `uvicorn` module in a throwaway
 venv that writes down what it was started with and exits with the code a test names. The register
-script runs with -WhatIf only, so no test registers a task.
+script runs with -WhatIf only, so no test registers a task. The smoke test of ninho-task.ps1
+(df-8x0m.23.67) asks a fake HTTP server on a free port.
 """
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import ClassVar
 
 import pytest
 
@@ -249,3 +253,60 @@ def test_the_register_script_refuses_without_the_start_script_beside_it(instalad
     r = _powershell(instalado / "register-ninho-task.ps1", "-WhatIf")
     assert r.returncode != 0
     assert "start-ninho.ps1 is missing" in r.stdout + r.stderr
+
+
+class _FakeServer(BaseHTTPRequestHandler):
+    """/ answers 200, every other route 401, except those in the class's `answers`."""
+    answers: ClassVar[dict[str, int]] = {}
+
+    def do_GET(self):
+        code = self.answers.get(self.path, 200 if self.path == "/" else 401)
+        self.send_response(code)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *_args):
+        """Quiet: the test reads ninho-task's output, not the server's."""
+
+
+@pytest.fixture
+def servidor():
+    """A fake ninho server on a free port; yields a function that sets what a route answers."""
+    handler = type("Handler", (_FakeServer,), {"answers": {}})
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield {"url": f"http://127.0.0.1:{server.server_address[1]}", "answers": handler.answers}
+    server.shutdown()
+    server.server_close()
+
+
+def _smoke(servidor, *extra: str) -> subprocess.CompletedProcess:
+    return _powershell(PROD / "ninho-task.ps1", "-Smoke", "-BaseUrl", servidor["url"], *extra)
+
+
+def test_the_smoke_test_passes_when_the_root_is_open_and_the_rest_asks_for_a_login(servidor):
+    """df-8x0m.23.67: what deploy.sh checks after it starts the server."""
+    r = _smoke(servidor)
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = r.stdout.splitlines()
+    assert "/ 200" in lines
+    for route in ("/api/eu", "/api/pessoas", "/api/financas/meses", "/api/lista/itens", "/api/desejos"):
+        assert f"{route} 401" in lines
+    assert "SMOKE OK" in r.stdout
+
+
+@pytest.mark.parametrize(("route", "code"), [("/", 503), ("/api/eu", 200), ("/api/lista/itens", 500)])
+def test_the_smoke_test_fails_on_any_other_answer(servidor, route, code):
+    servidor["answers"][route] = code
+    r = _smoke(servidor, "-TimeoutSeconds", "2")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert f"{route} {code}" in r.stdout.splitlines()
+    assert "SMOKE FAILED" in r.stdout
+
+
+def test_the_smoke_test_fails_when_nothing_answers(servidor):
+    url = servidor["url"]
+    r = _powershell(PROD / "ninho-task.ps1", "-Smoke", "-BaseUrl", url.rsplit(":", 1)[0] + ":1", "-TimeoutSeconds", "2")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "/ 0" in r.stdout.splitlines()

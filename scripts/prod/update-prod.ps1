@@ -4,6 +4,7 @@ Update or roll back a NON-editable DataForge install in a Windows venv (df-qryy)
   update-prod.ps1 -VenvPath <venv> -Wheel <dataforge-*.whl>
   update-prod.ps1 -VenvPath <venv> -Ref <git ref> [-Repo <git repo>]
   update-prod.ps1 -VenvPath <venv> -Rollback
+  update-prod.ps1 -VenvPath <venv> -Check
 
   Add -Constraints <file> to pin the dependencies (scripts/prod/deploy.sh passes uv.lock's
   versions, exported with uv export) and -Requirements <file>[,<file>...] for packages the
@@ -16,9 +17,12 @@ Update or roll back a NON-editable DataForge install in a Windows venv (df-qryy)
   venv back by hand.
 
 What it does:
-  1. Refuses while DataForge is in use (exit 3, nothing changed): a process running from the
-     venv, the task \ninho\servidor running the ninho server from the venv, or a job_runs row
-     still 'running'/'pending' in <DataForgeHome>\dataforge.db.
+  1. Refuses while DataForge is in use, changing nothing: exit 5 for a job_runs row still
+     'running'/'pending' in <DataForgeHome>\dataforge.db (a job runs: wait for it to end), exit 3
+     for a process running from the venv or the task \ninho\servidor running the ninho server
+     from the venv. -Check makes only these checks, minus the task's, and exits 0 when none
+     refuses: scripts/prod/deploy.sh runs it before it stops the ninho server, so a job the server
+     runs is never killed (df-8x0m.23.67).
      Exit 4: a Python move failed and the old venv is back, nothing changed either.
   2. Records what is installed now (pip freeze, source of the dataforge distribution).
   3. Installs the wheel non-editable, then lets pip add whatever dependency is missing,
@@ -26,8 +30,11 @@ What it does:
   4. Keeps every installed wheel under <StateDir>\releases, with current.json and
      previous.json naming the active release and the one -Rollback returns to.
   5. Copies the ninho server's scripts of this release (start-ninho.ps1, register-ninho-task.ps1,
-     beside this one) to <DataForgeHome>\ninho-servidor (df-8x0m.23.66). It registers no task and
-     never writes <DataForgeHome>\ninho-servidor.env: the owner runs register-ninho-task.ps1 once.
+     beside this one) to <DataForgeHome>\ninho-servidor (df-8x0m.23.66), and keeps a copy in the
+     release's folder, so -Rollback puts back the scripts of the release it returns to (a release
+     recorded before df-8x0m.23.67 has no copy: its rollback leaves the scripts as they are). It
+     registers no task, never stops or starts it (deploy.sh does, through ninho-task.ps1) and never
+     writes <DataForgeHome>\ninho-servidor.env: the owner runs register-ninho-task.ps1 once.
 
 Limits, by design of the engine today:
   - The engine has no lock or PID file. The two checks above are the best signal there is, and
@@ -49,6 +56,7 @@ param(
     [Parameter(ParameterSetName = "Ref", Mandatory = $true)][string]$Ref,
     [Parameter(ParameterSetName = "Ref")][string]$Repo,
     [Parameter(ParameterSetName = "Rollback", Mandatory = $true)][switch]$Rollback,
+    [Parameter(ParameterSetName = "Check", Mandatory = $true)][switch]$Check,
     [string]$DataForgeHome = $env:DATAFORGE_HOME,
     [string]$StateDir,
     [string]$Constraints,
@@ -150,10 +158,10 @@ function Restore-Venv([string]$Backup) {
     Move-Item -LiteralPath $Backup -Destination $venv
 }
 
-function Assert-NotRunning {
-    # 1. Processes started from the venv: dataforge.exe, dataforge-gui.exe and python.exe in
-    #    Scripts are launchers that stay alive for the whole run, task scripts included
-    #    (the python task handler starts them with sys.executable).
+function Assert-NoVenvProcess {
+    # Processes started from the venv: dataforge.exe, dataforge-gui.exe and python.exe in
+    # Scripts are launchers that stay alive for the whole run, task scripts included
+    # (the python task handler starts them with sys.executable).
     $prefix = $venv.TrimEnd("\") + "\"
     $procs = @(Get-CimInstance Win32_Process | Where-Object {
             $_.ProcessId -ne $PID -and (
@@ -166,18 +174,23 @@ function Assert-NotRunning {
         throw "DataForge is running from $venv ($($procs.Count) process(es)). Wait for the job, or stop the API/GUI, then retry."
     }
     Write-Host "No process is running from $venv"
+}
 
+function Assert-NinhoTaskStopped {
     # The ninho server runs from the venv in the task's own session (S4U), whose processes a
-    # non-elevated caller sees without path or command line: the scan above misses it, so the
+    # non-elevated caller sees without path or command line: the process scan misses it, so the
     # task's state is the signal (df-8x0m.23.66).
+    $prefix = $venv.TrimEnd("\") + "\"
     $ninho = Get-ScheduledTask -TaskPath "\ninho\" -TaskName "servidor" -ErrorAction SilentlyContinue
     if ($ninho -and $ninho.State -eq "Running" -and
         $ninho.Actions[0].Arguments.IndexOf($prefix.TrimEnd("\") + '"', [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
-        throw "The ninho server runs from $venv (task \ninho\servidor). Stop it (Stop-ScheduledTask -TaskPath '\ninho\' -TaskName 'servidor'), retry, then start it again."
+        throw "The ninho server runs from $venv (task \ninho\servidor). Stop it (scripts/prod/ninho-task.ps1 -Stop), retry, then start it again (-Start)."
     }
     Write-Host "The task \ninho\servidor is not running from $venv"
+}
 
-    # 2. Run-level rows of the global database (JobRunORM, dataforge/db.py).
+function Assert-NoRunRows {
+    # Run-level rows of the global database (JobRunORM, dataforge/db.py).
     if (-not $DataForgeHome) {
         Write-Warning "DATAFORGE_HOME is not set and -DataForgeHome was not given: job_runs not checked."
         return
@@ -269,17 +282,23 @@ function Assert-Installed([bool]$ExpectEditable) {
     return $src
 }
 
-function Install-NinhoScripts {
+$ninhoScripts = @("start-ninho.ps1", "register-ninho-task.ps1")
+
+function Copy-NinhoScripts([string]$From, [string]$To) {
+    New-Item -ItemType Directory -Force -Path $To | Out-Null
+    foreach ($name in $ninhoScripts) {
+        Copy-Item -Force -LiteralPath (Join-Path $From $name) -Destination $To
+    }
+}
+
+function Install-NinhoScripts([string]$From) {
     # The task \ninho\servidor runs start-ninho.ps1 from this folder, so its path never changes.
     if (-not $DataForgeHome) {
         Write-Warning "DATAFORGE_HOME is not set and -DataForgeHome was not given: the ninho server's scripts were not installed."
         return
     }
     $target = Join-Path $DataForgeHome "ninho-servidor"
-    New-Item -ItemType Directory -Force -Path $target | Out-Null
-    foreach ($name in @("start-ninho.ps1", "register-ninho-task.ps1")) {
-        Copy-Item -Force -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $target
-    }
+    Copy-NinhoScripts $From $target
     Write-Host "The ninho server's scripts are in $target"
 }
 
@@ -289,14 +308,23 @@ $py = Join-Path $venv "Scripts\python.exe"
 if (-not (Test-Path -LiteralPath $py)) { throw "not a Windows venv: $py is missing" }
 if (-not $StateDir) { $StateDir = Join-Path $venv "dataforge-releases" }
 $releases = Join-Path $StateDir "releases"
-New-Item -ItemType Directory -Force -Path $releases | Out-Null
 $currentFile = Join-Path $StateDir "current.json"
 $previousFile = Join-Path $StateDir "previous.json"
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 
-# Exit 3: refused, nothing changed (a job or the API is running), so the caller retries later
-# instead of rolling back. Any other failure exits 1, possibly after changing the venv.
-try { Assert-NotRunning } catch { Write-Host "REFUSED: $_"; exit 3 }
+# Refused, nothing changed, so the caller retries later instead of rolling back: exit 5 while a
+# job runs, exit 3 while something else runs from the venv. Any other failure exits 1, possibly
+# after changing the venv.
+try { Assert-NoRunRows } catch { Write-Host "REFUSED: $_"; exit 5 }
+try {
+    Assert-NoVenvProcess
+    if (-not $Check) { Assert-NinhoTaskStopped }
+} catch { Write-Host "REFUSED: $_"; exit 3 }
+if ($Check) {
+    Write-Host "CHECK OK: nothing refuses an update of $venv"
+    exit 0
+}
+New-Item -ItemType Directory -Force -Path $releases | Out-Null
 
 if ($Rollback) {
     $target = Read-Json $previousFile
@@ -312,6 +340,11 @@ if ($Rollback) {
     }
     Restore-Freeze $target.freeze
     Assert-Installed ($target.kind -eq "editable") | Out-Null
+    if ($target.ninho_scripts -and (Test-Path -LiteralPath $target.ninho_scripts)) {
+        Install-NinhoScripts $target.ninho_scripts
+    } else {
+        Write-Host "The release $($target.id) kept no copy of the ninho server's scripts: those in place stay."
+    }
     # Swap, so a second -Rollback returns to the release just left.
     Write-Json $currentFile $target
     if ($current) { Write-Json $previousFile $current } else { Remove-Item -Force $previousFile }
@@ -370,6 +403,8 @@ try {
     if ($after.sha256 -ne $sha) { throw "installed wheel sha256 $($after.sha256) differs from $sha" }
     $freezeAfter = Join-Path $releaseDir "freeze.txt"
     Save-Freeze $freezeAfter
+    $keptScripts = Join-Path $releaseDir "ninho-servidor"
+    Copy-NinhoScripts $PSScriptRoot $keptScripts
 
     $id = if ($commit) { $commit.Substring(0, 12) } else { "sha256-" + $sha.Substring(0, 12) }
     $current = [ordered]@{
@@ -377,6 +412,7 @@ try {
         sha256 = $sha; ref = $Ref; freeze = $freezeAfter; installed_at = (Get-Date).ToString("s")
         constraints = $(if ($Constraints) { (Resolve-Path -LiteralPath $Constraints).Path } else { $null })
         requirements = @($Requirements | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+        ninho_scripts = $keptScripts
     }
 } catch {
     if (-not $backup) { throw }
@@ -387,6 +423,6 @@ try {
 }
 Write-Json $currentFile $current
 if ($previous) { Write-Json $previousFile $previous }
-Install-NinhoScripts
+Install-NinhoScripts $PSScriptRoot
 $from = if ($previous) { $previous.id } else { "none" }
 Write-Host "UPDATE OK: $id (was: $from). Roll back with -Rollback."

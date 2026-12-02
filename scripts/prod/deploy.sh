@@ -6,11 +6,18 @@
 #
 #   scripts/prod/deploy.sh
 #
-# Steps: the wheel of HEAD (git archive + uv build), uv.lock's runtime versions as pip constraints
-# (uv export), then scripts/prod/update-prod.ps1 of that same commit, which moves the venv to the
-# release's Python when it changed, installs, runs `pip check` and `dataforge --help`, and records
-# the release; last, scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit
-# over prod's, leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2).
+# Steps: refuse inside the closed windows (below); the wheel of HEAD (git archive + uv build),
+# uv.lock's runtime versions as pip constraints (uv export); `update-prod.ps1 -Check` of that same
+# commit refuses while a job runs; scripts/prod/ninho-task.ps1 -Stop stops the ninho server through
+# its task (df-8x0m.23.67); update-prod.ps1 moves the venv to the release's Python when it changed,
+# installs, runs `pip check` and `dataforge --help`, and records the release;
+# scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit over prod's,
+# leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2); last,
+# ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ 200, /api/eu and one
+# route of each module 401). Without the task (not registered yet, disabled, or another venv's) the
+# server is neither stopped, started nor checked. A deploy killed (HUP, TERM, INT) while the server
+# is stopped starts it again on its way out and says so; a SIGKILL cannot be caught. Its output is
+# also in $PROD_TMP/df-deploy.log, and a reader that died (a closed session) does not stop it.
 # After a deploy that went through, the C4 diagrams of that commit are built (modelo.py html, LikeC4
 # by npx) and copied to $PROD_HOME/arquitetura.html, the page to open on Windows (df-oa3j); a failed
 # build only warns, since prod is already deployed.
@@ -21,8 +28,16 @@
 # killed mid-run, or a step before update-prod failed) is reported by the next one (df-4j83).
 # update-prod exit 3 means prod was busy and nothing changed: run this again later.
 # Exit 4 means the move to a new Python failed and update-prod put the old venv back as it was.
+# Exit 5 means refused, nothing changed: inside a closed window (05:30 to 06:30 every day, the
+# finance_daily trigger at 06:00; Sunday 09:30 to 10:30, the backup trigger at 10:00; Brasilia
+# time) or while a job_runs row is 'running' or 'pending'. Run this again when it is over.
+# Exit 6 means the smoke test failed and prod went back to the previous release.
 # Any other failure, a failed mirror included (it first puts the workspace back), rolls back to the
-# previous release.
+# previous release. A rollback after the mirror went through (a failed smoke test) also puts the
+# workspace back (mirror_workspace.py --undo). After every rollback the server is started and
+# checked again, and the output says only what was checked.
+# In cases 3, 4 and 5 a server this deploy stopped is started again. A ninho-task -Stop that fails
+# (not "still up") exits with its own code: nothing changed, but retrying will not help.
 #
 # Paths come from ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), never from the
 # repository: PROD_HOME, the Windows prod folder as WSL sees it, and PROD_TMP, a work folder on C:
@@ -53,11 +68,29 @@ if ! flock -n 9; then
     exit 3
 fi
 mkdir -p "$PROD_TMP"
+# The output goes through two tee processes that outlive whoever reads it (df-8x0m.23.67): when the
+# session that ran `git pull` closes, its pipe or terminal dies and a write would kill this script
+# (SIGPIPE, or set -e on EIO), maybe with the ninho server stopped. tee ignores HUP, INT and TERM,
+# goes on after a failed write, and copies everything to $PROD_TMP/df-deploy.log (this deploy's
+# output, kept until the next one starts). It ends when this script and its children close it.
+log="$PROD_TMP/df-deploy.log"
+: > "$log"
+exec > >(trap '' HUP INT TERM; exec 9>&- tee -a --output-error=warn "$log") \
+    2> >(trap '' HUP INT TERM; exec 9>&- tee -a --output-error=warn "$log" >&2)
 if [[ -f $state ]] && read -r what prev when _ < "$state" && [[ $what == running ]]; then
     echo "deploy: the deploy of ${prev:0:12} started at $when did not reach its end (killed, or a step before update-prod failed); this one starts over" >&2
 fi
 echo "running $sha $(date -Iseconds)" > "$state"
 finished() { echo "finished $sha $1" > "$state"; }
+
+# DEPLOY_NOW (any `date -d` time) stands for the clock in the tests.
+read -r weekday hhmm < <(TZ=America/Sao_Paulo date -d "${DEPLOY_NOW:-now}" '+%u %H%M')
+hhmm=$((10#$hhmm))
+if (( (hhmm >= 530 && hhmm < 630) || (weekday == 7 && hhmm >= 930 && hhmm < 1030) )); then
+    finished 5
+    echo "deploy: refused, nothing changed: a closed window (05:30-06:30, Sunday 09:30-10:30, Brasilia time); run scripts/prod/deploy.sh again after it" >&2
+    exit 5
+fi
 
 rm -rf "$work"
 mkdir -p "$work/src"
@@ -72,15 +105,119 @@ update_prod() {
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(win "$work/src/scripts/prod/update-prod.ps1")" \
         -VenvPath "$(win "$PROD_HOME/.venv-prod")" -DataForgeHome "$(win "$PROD_HOME")" "$@"
 }
+ninho() {
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(win "$work/src/scripts/prod/ninho-task.ps1")" "$@"
+}
 args=(-Wheel "$(win "${wheels[0]}")" -Constraints "$(win "$work/constraints.txt")"
       -Python "$(tr -d '[:space:]' < "$work/src/.python-version")")
 
+# The ninho server: task=1 while its task exists, up=1 while this deploy has not stopped it,
+# stopping=1 during ninho-task -Stop (whose answer a signal may cut off).
+task=1 up=1 stopping=0
+say() { echo "$*" >&2 || true; }   # a write that cannot end the script (set -e)
+# A deploy killed while the server is stopped starts it before it goes, and only then writes: the
+# output may be dead (df-8x0m.23.67). The state file stays "running", so the next deploy reports it.
+on_signal() {
+    trap '' PIPE HUP INT TERM
+    local started=""
+    if [[ $task == 1 && $up == 0 ]]; then
+        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" >/dev/null 2>&1 && started=1 || started=0
+    fi
+    case $started in
+        1) if [[ $stopping == 1 ]]; then
+               say "deploy: killed by SIG$1 during ninho-task -Stop; asked the task to start (nothing happens if it was not this venv's); run scripts/prod/deploy.sh again"
+           else
+               say "deploy: killed by SIG$1 with the ninho server stopped; started it again (prod may be half deployed: run scripts/prod/deploy.sh again)"
+           fi ;;
+        0) say "deploy: killed by SIG$1 with the ninho server stopped; it did not start, prod needs a look" ;;
+        *) say "deploy: killed by SIG$1" ;;
+    esac
+    exit "$2"
+}
+trap 'on_signal HUP 129' HUP
+trap 'on_signal INT 130' INT
+trap 'on_signal TERM 143' TERM
+trap 'on_signal PIPE 141' PIPE
+stop_server() {
+    [[ $task == 1 && $up == 1 ]] || return 0
+    local stop=0
+    up=0 stopping=1   # from here a signal starts it again: Stop-ScheduledTask may already have run
+    ninho -Stop -VenvPath "$(win "$PROD_HOME/.venv-prod")" || stop=$?
+    stopping=0
+    case $stop in
+        0) ;;
+        2) task=0 ;;
+        *) return "$stop" ;;
+    esac
+}
+why=""   # what start_server found wrong: "did not start" or "does not answer"
+start_server() {   # starts it and runs the smoke test; fails when either fails
+    [[ $task == 1 ]] || return 0
+    if [[ $up == 0 ]]; then
+        local rc=0
+        ninho -Start -VenvPath "$(win "$PROD_HOME/.venv-prod")" || rc=$?
+        if [[ $rc != 0 ]]; then
+            why="did not start (ninho-task -Start exit $rc)"
+            return "$rc"
+        fi
+        up=1
+    fi
+    why="does not answer"
+    ninho -Smoke
+}
+mirrored=0   # 1 once the mirror went through: a rollback then puts the workspace back too
+roll_back() {   # says only what it checked
+    local back=1
+    stop_server || echo "deploy: the ninho server did not stop for the rollback" >&2
+    if [[ $mirrored == 1 ]]; then
+        python3 "$work/src/scripts/prod/mirror_workspace.py" --undo "$PROD_HOME/workspaces/GetFinance" \
+            "$work/workspace-backup" || { back=0; echo "deploy: the workspace did not go back; prod needs a look" >&2; }
+    fi
+    update_prod -Rollback || { back=0; echo "deploy: the rollback failed too; prod needs a look" >&2; }
+    if [[ $task == 0 ]]; then
+        [[ $back == 0 ]] || echo "deploy: the release before is back (no ninho task: the server was not checked)" >&2
+    elif start_server; then
+        if [[ $back == 1 ]]; then
+            echo "deploy: the release before is back and the ninho server answers" >&2
+        else
+            echo "deploy: the ninho server answers, but the rollback did not go through; prod needs a look" >&2
+        fi
+    else
+        echo "deploy: after the rollback the ninho server $why; prod needs a look" >&2
+    fi
+}
+
 echo "deploy: ${sha:0:12} -> $PROD_HOME"
 rc=0
-update_prod "${args[@]}" || rc=$?
+update_prod -Check || rc=$?
+case $rc in
+    0) stop_server || rc=$?
+       if [[ $rc != 0 ]]; then
+           # The task may be stopped or not: start it (a no-op on a running one) and check it.
+           start_server || echo "deploy: the ninho server $why; prod needs a look" >&2
+           if [[ $rc == 3 ]]; then
+               echo "deploy: the ninho server did not stop in time; nothing changed, run scripts/prod/deploy.sh again later" >&2
+           else
+               echo "deploy: ninho-task -Stop failed with exit $rc (a PowerShell error, such as access denied to the task); nothing changed, prod needs a look" >&2
+           fi
+           finished "$rc"
+           exit "$rc"
+       fi ;;
+    3|5) ;;   # refused before anything was stopped: said below
+    *) finished "$rc"
+       echo "deploy: update-prod -Check failed (exit $rc); nothing changed" >&2
+       exit "$rc" ;;
+esac
+if [[ $rc == 0 ]]; then
+    update_prod "${args[@]}" || rc=$?
+fi
 if [[ $rc == 0 ]]; then
     python3 "$work/src/scripts/prod/mirror_workspace.py" "$work/src/workspaces/GetFinance" \
         "$PROD_HOME/workspaces/GetFinance" "$work/workspace-backup" || rc=$?
+    [[ $rc != 0 ]] || mirrored=1
+fi
+if [[ $rc == 0 ]] && ! start_server; then
+    rc=6
 fi
 case $rc in
     0) finished 0
@@ -90,14 +227,21 @@ case $rc in
        else
            echo "deploy: the C4 diagrams did not build; $PROD_HOME/arquitetura.html is the previous one" >&2
        fi ;;
-    3) finished 3
-       echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2
-       exit 3 ;;
-    4) finished 4
-       echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2
-       exit 4 ;;
+    3|4|5)
+       [[ $up == 1 ]] || start_server || echo "deploy: the ninho server $why; prod needs a look" >&2
+       finished "$rc"
+       case $rc in
+           3) echo "deploy: prod is busy, nothing changed; run scripts/prod/deploy.sh again later" >&2 ;;
+           4) echo "deploy: ${sha:0:12} FAILED moving prod to the release's Python; prod is as it was" >&2 ;;
+           5) echo "deploy: refused, nothing changed: a job runs; run scripts/prod/deploy.sh again when it ends" >&2 ;;
+       esac
+       exit "$rc" ;;
+    6) echo "deploy: ${sha:0:12} FAILED the smoke test; rolling back to the previous release" >&2
+       roll_back
+       finished 6
+       exit 6 ;;
     *) echo "deploy: ${sha:0:12} FAILED (exit $rc); rolling back to the previous release" >&2
-       update_prod -Rollback || echo "deploy: the rollback failed too; prod needs a look" >&2
+       roll_back
        finished "$rc"
        exit "$rc" ;;
 esac
