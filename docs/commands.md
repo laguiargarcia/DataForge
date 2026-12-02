@@ -35,7 +35,8 @@ A uv venv has no `pip`. Dependencies live in `pyproject.toml` (runtime, and the 
 groups) and are pinned in `uv.lock`, the one list of versions dev, CI and prod install (df-n8ac.12).
 Change one with `uv add` / `uv lock --upgrade-package <name>`, then `uv sync`; `uv sync` also removes
 what the lock does not list. Renovate opens the upgrade PRs, weekly, with automerge (`.github/renovate.json5`, df-n8ac.27),
-except for the quality gate's tools.
+except for the quality gate's tools (moved by hand) and for a new Python (`.python-version`): that PR
+opens only after Lucas ticks it in the Dependency Dashboard issue, and a person merges it (df-n8ac.31).
 `DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves under
 `$DATAFORGE_HOME/workspaces/<name>`, so with the clone as home `dataforge run` runs the main
 checkout's scripts, not your change. The clone (`~/src/DataForge`) is right only for work outside a

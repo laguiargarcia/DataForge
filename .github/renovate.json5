@@ -1,6 +1,6 @@
 // Dependency upgrades (df-n8ac.27). uv.lock is the one list of versions dev, CI and prod install, so
 // nothing moves unless a PR moves it: once a week Renovate opens them, the full CI tests each one,
-// and a green one merges by itself; the next `git pull` in the main checkout deploys it to prod.
+// and a green one merges by itself; the automatic deploy then takes the green main to prod.
 // A red one stays open: that is the signal to look. The Dependency Dashboard issue lists what is
 // pending.
 {
@@ -35,8 +35,11 @@
     // One PR for every minor and patch; each major alone, so one that breaks holds back nothing else.
     { matchUpdateTypes: ["minor", "patch"], groupName: "dependencies" },
     { matchManagers: ["github-actions"], groupName: "github actions" },
-    // .python-version moves dev, CI and prod (deploy.sh makes a new venv): always its own PR.
-    { matchManagers: ["pyenv"], groupName: "python" },
+    // .python-version moves dev, CI and prod (deploy.sh makes a new venv): always its own PR, opened
+    // only after Lucas ticks it in the Dependency Dashboard and merged by a person (df-n8ac.31). A
+    // green CI is not enough for it: prod has no C compiler, the Windows runner has one, and a merge
+    // on main deploys by itself.
+    { matchManagers: ["pyenv"], groupName: "python", dependencyDashboardApproval: true, automerge: false },
     // The pre-commit hook and the CI action run the same gitleaks.
     { matchPackageNames: ["gitleaks/gitleaks"], groupName: "gitleaks" },
     // The quality gate's tools: the baseline counts their findings, so moving one is a deliberate
