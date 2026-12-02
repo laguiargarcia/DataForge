@@ -124,8 +124,9 @@ cp -a "$work/src/ninho" "$buildtmp/ninho"
 echo "deploy: building the ninho screens with node $(command -v node || echo missing) $(node --version 2>&1 || true), npm $(command -v "$npm" || echo missing) $("$npm" --version 2>&1 || true)"
 # --ignore-scripts: this runs by itself after every green merge and no install script is needed (the
 # only package of the lock with one is fsevents, macOS only).
-# A failed `npm ci` (a registry or the network down) is like a failed `uv build`: the state stays
-# `running` and the retry task tries again. A failed `npm run build` (a type error) is final: exit 9.
+# A failed install of the dependencies (a registry or the network down) is like a failed wheel build:
+# the state stays "running" and the retry task tries again. A failed build of the screens (a type
+# error) is final: exit 9.
 if ! (cd "$buildtmp/ninho/telas" && "$npm" ci --ignore-scripts); then
     echo "deploy: ${sha:0:12} the install of the ninho screens' dependencies (npm ci in ninho/telas) failed; nothing changed, it will be tried again" >&2
     exit 1
