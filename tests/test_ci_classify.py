@@ -1,0 +1,119 @@
+"""scripts/ci_classify.py: a pull request that touches only docs is docs-only, anything else is not (df-n8ac.53)."""
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ci_classify.py"
+needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="builds a throwaway git repo")
+# What the base branch holds before each PR.
+BASE = {"README.md": "x\n", "docs/a.md": "a\n", "dataforge/m.py": "x = 1\n", "scripts/tool.py": "y = 1\n"}
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "init.defaultBranch=main",
+                    *args], cwd=repo, check=True, capture_output=True)
+
+
+def _write(repo: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        path = repo / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+def _repo(tmp_path: Path, change) -> Path:
+    """A repo whose branch `pr`, checked out, is main plus `change(repo)`, committed."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _write(repo, BASE)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "base")
+    _git(repo, "checkout", "-qb", "pr")
+    change(repo)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "pr", "--allow-empty")
+    return repo
+
+
+def _run(repo: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *args], cwd=repo, capture_output=True, text=True, check=False)
+
+
+# A PR into the repository's default branch, the only kind that may be docs-only.
+INTO_MAIN = ("--base-branch", "main", "--default-branch", "main")
+
+
+def _classify(repo: Path, event: str = "pull_request", *branches: str) -> str:
+    proc = _run(repo, "--event", event, "--base-ref", "main", *(branches or INTO_MAIN))
+    assert proc.returncode == 0, proc.stderr
+    return proc.stdout
+
+
+def _adds(files: dict[str, str]):
+    return lambda repo: _write(repo, files)
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), [
+    pytest.param(_adds({"docs/a.md": "b\n", "docs/sub/new.md": "n\n"}), "true", id="only-docs"),
+    pytest.param(_adds({"arquitetura/modelo.json": "{}\n", "arquitetura/hoje.c4": "x\n"}), "true", id="only-arquitetura"),
+    pytest.param(_adds({"README.md": "y\n"}), "true", id="readme-at-the-root"),
+    pytest.param(_adds({"ninho/identidade/README.md": "y\n", "docs/a.md": "b\n"}), "true", id="md-in-a-product-folder"),
+    # scripts/ and tests/ hold code and what tests read: a .md there may be a test's input.
+    pytest.param(_adds({"scripts/tool/notes.md": "p\n"}), "false", id="md-under-scripts"),
+    pytest.param(_adds({"tests/fixture.md": "p\n"}), "false", id="md-under-tests"),
+    pytest.param(_adds({"workspaces/GetFinance/tests/notes.md": "p\n"}), "false", id="md-under-a-nested-tests"),
+    pytest.param(_adds({"docs/a.md": "b\n", "dataforge/m.py": "x = 2\n"}), "false", id="docs-and-a-py"),
+    pytest.param(_adds({"docs.py": "x\n"}), "false", id="a-file-named-like-the-folder"),
+    pytest.param(lambda repo: (repo / "docs" / "a.md").unlink(), "true", id="a-deleted-doc"),
+    pytest.param(lambda repo: (repo / "dataforge" / "m.py").unlink(), "false", id="a-deleted-py"),
+    pytest.param(lambda repo: _git(repo, "mv", "docs/a.md", "docs/b.md"), "true", id="a-doc-renamed-in-docs"),
+    pytest.param(lambda repo: _git(repo, "mv", "scripts/tool.py", "docs/tool.py"), "false", id="code-renamed-into-docs"),
+    pytest.param(lambda repo: _git(repo, "mv", "docs/a.md", "scripts/a.md"), "false", id="a-doc-renamed-into-scripts"),
+    pytest.param(lambda repo: None, "false", id="no-changed-file"),
+])
+def test_a_pull_request_is_docs_only_when_every_changed_path_is_a_doc(tmp_path, change, expected):
+    assert _classify(_repo(tmp_path, change)) == f"docs_only={expected}\n"
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event):
+    repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
+    assert _classify(repo, event) == "docs_only=false\n"
+    proc = _run(repo, "--event", event)
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\n")
+
+
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "main", "--default-branch", "trunk"), id="into-main-that-is-not-the-default"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+    pytest.param(("--default-branch", "main"), id="no-base-branch"),
+    pytest.param(("--base-branch", "main"), id="no-default-branch"),
+])
+def test_a_pull_request_into_another_branch_is_never_docs_only(tmp_path, branches):
+    """The required checks sit on the head commit and changing a PR's base starts no new run: a
+    docs-only PR stacked on a feature branch and retargeted to main would carry that branch's code in
+    on checks that never ran it."""
+    assert _classify(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "pull_request", *branches) == "docs_only=false\n"
+
+
+def test_a_pull_request_without_a_base_ref_is_refused(tmp_path):
+    proc = _run(tmp_path, "--event", "pull_request")
+    assert proc.returncode == 2
+    assert proc.stdout == ""
+
+
+@needs_git
+@pytest.mark.parametrize("ref", ["-p", "--output=x", "main..HEAD;x", "no-such-branch"])
+def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
+    """A failed classify leaves docs_only empty, so every job runs (ci.yml)."""
+    proc = _run(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "--event", "pull_request", f"--base-ref={ref}", *INTO_MAIN)
+    assert proc.returncode == 1
+    assert proc.stdout == ""
