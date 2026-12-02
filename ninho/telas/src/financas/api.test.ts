@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerMeses, lerResumo, lerTransacoes } from './api'
+import { andamento, andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerAvisos, lerMeses, lerResumo, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -18,6 +18,12 @@ describe('api', () => {
     const f = falso(resposta(200, { mes: '2026-06', transacoes: [{ id: 'a' }] }))
     expect(await lerTransacoes('2026-06')).toEqual([{ id: 'a' }])
     expect(f.mock.calls[0][0]).toBe('api/financas/transacoes?mes=2026-06')
+  })
+
+  it('pede os avisos pendentes do pipeline', async () => {
+    const f = falso(resposta(200, { avisos: [{ kind: 'data', key: 'raw.x: regra falsa' }] }))
+    expect(await lerAvisos()).toEqual([{ kind: 'data', key: 'raw.x: regra falsa' }])
+    expect(f.mock.calls[0][0]).toBe('api/financas/avisos')
   })
 
   it('pede os meses que existem', async () => {

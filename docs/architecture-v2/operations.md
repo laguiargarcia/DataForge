@@ -51,8 +51,12 @@ Built with each part:
   failing smoke test rolls back, and a deploy inside a closed window or with a job running does
   nothing and exits with its own code (df-8x0m.23.67).
 - The smoke test itself runs at the end of every deploy (df-8x0m.23.67).
-- A test that a failed run and a data warning each leave a notice the finance route returns
-  (df-8x0m.23.68).
+- A data warning leaves a notice the finance route returns and the screen shows: the pipeline writes it
+  (`workspaces/GetFinance/tests/test_validation.py::test_alert_warnings_writes_one_notice_per_finding`), the
+  route returns it (`tests/ninho/test_avisos.py::test_a_pending_notice_comes_with_its_check_count_and_date`,
+  `::test_after_a_good_run_there_is_no_notice`) and the screen shows it at the top (`ninho/telas/e2e/tela.spec.ts`,
+  "o aviso do pipeline fica no topo…"; df-hsey, df-8x0m.23.68). The failed run's notice is still to be
+  written by the pipeline (df-ahua.3.2); the route and the screen already show any kind the file carries.
 
 ## Left to the implementer
 

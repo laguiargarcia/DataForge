@@ -17,6 +17,12 @@ status: pronto
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
+- The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
+  (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
+  (`src/financas/avisos.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; another
+  kind shows its key). Nothing pending shows nothing. The screen clears nothing: the pipeline does, on the next
+  good run. It reads when the screen opens, when the page becomes visible again (an app left open sees the morning run's notice) and when an apply or a statement job ends; a read that fails says
+  "Não foi possível ler os avisos do pipeline" and the rest of the screen goes on.
 - Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to
   correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
@@ -110,9 +116,9 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,conferencia,efeito,extratos,filtro,formato,Linha}.test.ts`; browser tests
+`npm test` runs `src/financas/{api,aplicar,avisos,conferencia,efeito,extratos,filtro,formato,Linha}.test.ts`; browser tests
 `e2e/tela.spec.ts:41-175` (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and `:717-776` (correct, apply, see the new category) and `e2e/entrar.spec.ts:191-210`
-(after Sair nothing asks about the run); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as cinco partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). Commands: [commands.md, "The ninho screen"](../commands.md).
+(after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…" and "os avisos do pipeline que não leem…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as cinco partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 

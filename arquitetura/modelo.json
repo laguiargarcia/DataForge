@@ -5270,17 +5270,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde está o edicao.db",
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo",
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "ninho/banco.py"
+        "codigo": [
+          "ninho/banco.py",
+          "ninho/financas/avisos.py"
+        ]
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "technology": null,
-      "title": "Lê no connections.yaml onde está o edicao.db"
+      "title": "Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo"
     },
     {
       "description": null,

@@ -465,7 +465,7 @@ views {
       casaHoje.dataforgeHoje.compatHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje,
       casaHoje.dataforgeHoje.apiHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
     include casaHoje.ninhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje with {
-      title 'Lê no connections.yaml onde está o edicao.db e confere o workspace.yaml'
+      title 'Lê no connections.yaml onde estão o edicao.db e os avisos pendentes e confere o workspace.yaml'
     }
     // O report lê o edicao.db (classify) e, só no finance_demo, a semente o grava: a leitura do classify
     // sai da vista e a aresta ganha um título que diz as duas (df-14lf).

@@ -496,6 +496,7 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", 
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/transacoes?mes=2026-03'
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/resumo?mes=2026-03'  # totals and the outgoings by category, ready to show
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
+curl -b ninho.cookies http://127.0.0.1:8100/api/financas/avisos      # what the pipeline left pending (data warnings); empty after a good run
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"subcategoria": "<one of the categories>"}' \
   http://127.0.0.1:8100/api/financas/correcoes/<transaction id>      # saved in the workspace's edits file (data/edicao.db)
 curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/aplicar                # "apply": the server asks the engine (`dataforge run ... --detach --if-busy refuse`); answers the run id (of the apply already running, if any, with only `run_id`, `job`, `state`); 409 while another job runs
