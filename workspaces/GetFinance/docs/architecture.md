@@ -361,7 +361,9 @@ The notices file and each task's retry: [validation](../../../docs/caixas/casa.p
 The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
 a task without its own gets the engine default, 3 attempts 30 s apart. `alert_failure`, the last
 task, leaves the notice of a failed run in `data/avisos/pendentes.jsonl` (the tasks that failed and the
-run day) and clears it on a run where nothing failed (DataForge df-ahua.3.2).
+run day) and clears it on a run where nothing failed (DataForge df-ahua.3.2). On such a run it also
+records when the run ended, in `data/avisos/ultima_rodada_boa.json` (DataForge df-8x0m.23.69): the
+finance screen says how old the data is, the only sign of a run that never started.
 
 Data mutation (DataForge df-ahua.4) tests the checks themselves: `tests/data_mutator.py` corrupts a
 small valid dataset per boundary in named ways (null, duplicate key, flipped sign, broken encoding,

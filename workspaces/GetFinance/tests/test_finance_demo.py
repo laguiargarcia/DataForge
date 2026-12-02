@@ -220,3 +220,5 @@ def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):
     # notices file is there with no data notice pending.
     pending = home / "workspaces" / "GetFinance" / "data" / "avisos" / "pendentes.jsonl"
     assert pending.read_text(encoding="utf-8") == ""
+    # and the run, which ended well, recorded when (df-8x0m.23.69)
+    assert "finished_at" in (pending.parent / "ultima_rodada_boa.json").read_text(encoding="utf-8")

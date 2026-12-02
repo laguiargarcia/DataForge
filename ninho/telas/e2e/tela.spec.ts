@@ -1235,13 +1235,17 @@ test('depois de uma rodada boa, nenhum aviso do pipeline aparece nas telas de fi
   // A rota de verdade: o finance_demo não acha dado suspeito e deixa o arquivo de avisos sem nada pendente.
   const lidos = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/api/financas/avisos'))
   await page.goto(`?mes=${MES}`)
-  expect(await (await lidos).json()).toEqual({ avisos: [] })
+  const corpo = await (await lidos).json()
+  expect(corpo.avisos).toEqual([])
+  // O finance_demo que o servidor do teste rodou terminou bem agora há pouco: a tela diz de quando é o dado, sem alarmar.
+  expect(Date.now() - Date.parse(corpo.ultima_rodada_boa)).toBeLessThan(60 * 60 * 1000)
+  await expect(page.getByText(/^Última rodada boa há menos de um dia \(\d{2}\/\d{2}\)\.$/)).toBeVisible()
   await expect(linhas(page).first()).toBeVisible()
   await expect(avisosDoPipeline(page)).toHaveCount(0)
 })
 
 test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte, e cabe no iPhone', async ({ page }) => {
-  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { ultima_rodada_boa: new Date().toISOString(), avisos: [
     { kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' },
     { kind: 'run', key: 'failed', tasks: 'fetch, transform', date: '2026-06-16' },
   ] } }))
@@ -1268,7 +1272,7 @@ test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte
 
 test('o aviso do pipeline some quando a página volta a ficar visível depois de uma rodada boa', async ({ page }) => {
   let pendentes = [{ kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-06-15' }]
-  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: pendentes } }))
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: pendentes, ultima_rodada_boa: new Date().toISOString() } }))
   await page.goto(`?mes=${MES}`)
   await expect(avisosDoPipeline(page).getByRole('heading', { name: '1 aviso do pipeline' })).toBeVisible()
   pendentes = []   // a rodada boa seguinte limpou o arquivo
@@ -1282,4 +1286,30 @@ test('os avisos do pipeline que não leem dizem que não leram, e o resto da tel
   await expect(page.getByRole('alert').filter({ hasText: 'Não foi possível ler os avisos do pipeline' })).toBeVisible()
   await expect(linhas(page).first()).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
+})
+
+test('sem rodada boa há 2 dias, as telas de finanças avisam que os dados podem estar velhos, em qualquer parte', async ({ page }) => {
+  // A rodada que nem começou não deixa aviso: só a data da última rodada boa diz que o dado envelheceu.
+  const haTresDias = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 - 60 * 1000).toISOString()
+  let ultima: string | null = haTresDias
+  await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [], ultima_rodada_boa: ultima } }))
+  await page.goto(`?mes=${MES}`)
+  const velho = page.getByRole('alert').filter({ hasText: /^A última rodada boa foi há 3 dias \(\d{2}\/\d{2}\): os dados podem estar velhos\.$/ })
+  await expect(velho).toBeVisible()
+  await expect(avisosDoPipeline(page)).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  for (const parte of ['Resumo', 'Categorias', 'Conferência', 'Extratos']) {
+    await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: parte }).click()
+    await expect(velho).toBeVisible()
+  }
+  // A rodada boa seguinte: o alarme some e fica só de quando é o dado.
+  ultima = new Date().toISOString()
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(velho).toHaveCount(0)
+  await expect(page.getByText(/^Última rodada boa há menos de um dia/)).toBeVisible()
+  // Sem registro nenhum (o pipeline ainda não rodou depois de ganhar o registro): diz isso, sem alarmar.
+  ultima = null
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(page.getByText('Ainda sem registro de uma rodada boa do pipeline.')).toBeVisible()
+  await expect(velho).toHaveCount(0)
 })

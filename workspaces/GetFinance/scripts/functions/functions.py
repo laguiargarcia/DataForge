@@ -827,16 +827,33 @@ def _read_pending_notices(path):
     return notices
 
 
-def write_pending_notices(kind, notices):
-    # Replace the pending notices of `kind` with `notices`, keeping the other kinds' lines; an empty
-    # list clears the kind. Written beside the file and moved onto it, so a reader never sees half.
-    path = pending_notices_path()
-    kept = [n for n in _read_pending_notices(path) if n["kind"] != kind]
+def _replace_text(path, text):
+    # Write `text` beside `path` and move it onto it, so a reader never sees half a file.
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
-    temp.write_text("".join(json.dumps(n, ensure_ascii=False) + "\n" for n in kept + notices),
-                    encoding="utf-8", newline="")
+    temp.write_text(text, encoding="utf-8", newline="")
     os.replace(temp, path)
+
+
+def write_pending_notices(kind, notices):
+    # Replace the pending notices of `kind` with `notices`, keeping the other kinds' lines; an empty
+    # list clears the kind.
+    path = pending_notices_path()
+    kept = [n for n in _read_pending_notices(path) if n["kind"] != kind]
+    _replace_text(path, "".join(json.dumps(n, ensure_ascii=False) + "\n" for n in kept + notices))
+    return path
+
+
+# When the last run where nothing failed ended (DataForge df-8x0m.23.69): one JSON object beside the
+# pending notices. A run that never starts writes no notice, so the ninho finance screen reads this
+# to say how old the data is.
+LAST_GOOD_RUN_FILE = "ultima_rodada_boa.json"
+
+
+def write_last_good_run(at):
+    # `at`: the instant the run ended well, with its time zone.
+    path = _connection_root("avisos") / LAST_GOOD_RUN_FILE
+    _replace_text(path, json.dumps({"finished_at": at.isoformat(timespec="seconds")}) + "\n")
     return path
 
 

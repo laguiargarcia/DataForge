@@ -76,7 +76,12 @@ exists only where a job ran. UTF-8, one JSON object per line, no line when nothi
 - In `finance_demo`, `alert_failure` is the one script that runs when the synthetic fetch refuses a
   raw layer it did not write: it writes the notices file and nothing else
   (`tests/test_finance_demo.py::RUNS_ON_A_FAILED_RUN`).
-- A run that never starts leaves no notice: nothing ran to write it (df-8x0m.23.69).
+- A run that never starts leaves no notice: nothing ran to write it. So `alert_failure`, on a run
+  where nothing failed, also records when that run ended: `data/avisos/ultima_rodada_boa.json`,
+  one object `{"finished_at": "<ISO instant, UTC>"}`, replaced in one move
+  (`functions.py::write_last_good_run`; df-8x0m.23.69). A failed run leaves it as it was; a run
+  with only a data warning is a good one. The ninho finance screen reads it to say how old the
+  data is. In both jobs, so a `finance_demo` run records it too.
 - A notice that could not be written is not delivered: `alert_warnings` fails and so does the run
   (`tests/test_job_wiring.py::test_finance_daily_fails_when_the_notice_cannot_be_written`).
 - It runs whatever the check tasks before it ended with (`when: completed` / `skipped` edges of

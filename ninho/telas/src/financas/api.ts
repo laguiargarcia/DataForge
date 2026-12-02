@@ -142,7 +142,10 @@ export const desfazerExplicacao = (conta: string, ate: string) =>
  * `run` para a rodada que falhou (`tasks`: as tasks que falharam, separadas por vírgula); `key` é a mesma a cada
  * rodada que acha a mesma coisa; `count` são linhas, `date` o dia da rodada (AAAA-MM-DD). */
 export type Aviso = { kind: string; key: string; check?: string; rule?: string; tasks?: string; count?: number; date?: string }
-export const lerAvisos = () => pedir<{ avisos: Aviso[] }>('GET', 'avisos').then(c => c.avisos)
+/** Os avisos pendentes e quando a última rodada boa do pipeline terminou (instante ISO com fuso; null quando
+ * nenhuma foi registrada): a rodada que nem começa não deixa aviso, e é por essa data que a tela sabe a idade do dado. */
+export type AvisosDoPipeline = { avisos: Aviso[]; ultima_rodada_boa: string | null }
+export const lerAvisos = () => pedir<AvisosDoPipeline>('GET', 'avisos')
 
 /** Um PDF de extrato guardado: o período vem do PDF; `enviado_em` é um instante ISO com fuso; o tamanho, em bytes. */
 export type ExtratoGuardado = { arquivo: string; tamanho: number; enviado_em: string; periodo: { de: string; ate: string } }

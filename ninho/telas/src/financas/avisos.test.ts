@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { textoAviso, tituloAvisos } from './avisos'
+import { idadeDoDado, textoAviso, tituloAvisos } from './avisos'
 
 const DADO = { kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-01-15' }
 
@@ -36,5 +36,31 @@ describe('tituloAvisos', () => {
   it('conta no singular e no plural', () => {
     expect(tituloAvisos(1)).toBe('1 aviso do pipeline')
     expect(tituloAvisos(2)).toBe('2 avisos do pipeline')
+  })
+})
+
+describe('idadeDoDado', () => {
+  // Instantes sem fuso são do fuso de quem roda o teste, como o dia que a frase mostra.
+  const FIM = new Date(2026, 0, 15, 6, 3, 11)
+  const depois = (horas: number) => new Date(FIM.getTime() + horas * 60 * 60 * 1000)
+  const idade = (horas: number) => idadeDoDado(FIM.toISOString(), depois(horas))
+
+  it('no mesmo dia e no dia seguinte, diz de quando é sem alarmar', () => {
+    expect(idade(0)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
+    expect(idade(23.9)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
+    expect(idade(24)).toEqual({ texto: 'Última rodada boa há 1 dia (15/01).', velho: false })
+    expect(idade(47.9).velho).toBe(false)
+  })
+  it('com 2 dias inteiros sem rodada boa, avisa que o dado pode estar velho', () => {
+    expect(idade(48)).toEqual({ texto: 'A última rodada boa foi há 2 dias (15/01): os dados podem estar velhos.', velho: true })
+    expect(idade(24 * 9 + 5).texto).toBe('A última rodada boa foi há 9 dias (15/01): os dados podem estar velhos.')
+  })
+  it('um relógio atrasado em relação ao servidor não dá dias negativos', () => {
+    expect(idade(-3)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
+  })
+  it('sem rodada boa registrada, ou com um texto que não é um instante, diz que não há registro', () => {
+    const semRegistro = { texto: 'Ainda sem registro de uma rodada boa do pipeline.', velho: false }
+    expect(idadeDoDado(null, FIM)).toEqual(semRegistro)
+    expect(idadeDoDado('ontem', FIM)).toEqual(semRegistro)
   })
 })
