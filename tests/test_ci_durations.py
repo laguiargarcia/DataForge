@@ -13,8 +13,8 @@ def _shard(root: Path, name: str, data: dict) -> None:
     path.write_text(json.dumps(data), encoding="utf-8")
 
 
-def _run(cwd: Path) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(SCRIPT)], cwd=cwd, capture_output=True, text=True, check=False)
+def _run(cwd: Path, pattern: str = "durations-linux-*") -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), pattern], cwd=cwd, capture_output=True, text=True, check=False)
 
 
 def test_merges_disjoint_shards_into_one_sorted_file(tmp_path):
@@ -33,3 +33,16 @@ def test_without_shard_files_it_writes_nothing_and_fails(tmp_path):
     assert r.returncode == 1
     assert "nothing to merge" in r.stderr
     assert not (tmp_path / ".test_durations").exists()
+
+
+def test_each_system_is_merged_from_its_own_artifacts_only(tmp_path):
+    _shard(tmp_path, "durations-linux-1", {"tests/t.py::a": 1.0})
+    _shard(tmp_path, "durations-windows-1", {"tests/t.py::w": 9.0})
+    assert _run(tmp_path, "durations-windows-*").returncode == 0
+    assert json.loads((tmp_path / ".test_durations").read_text(encoding="utf-8")) == {"tests/t.py::w": 9.0}
+
+
+def test_without_exactly_one_pattern_it_says_how_to_call_it(tmp_path):
+    r = subprocess.run([sys.executable, str(SCRIPT)], cwd=tmp_path, capture_output=True, text=True, check=False)
+    assert r.returncode == 2
+    assert "usage" in r.stderr

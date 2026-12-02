@@ -1071,7 +1071,8 @@ SERVED_MODEL = {"elements": [{"id": i, "tags": t} for i, t in (
     ("casaHoje.ninhoHojeVelho", []), ("casaHoje.pipelineHoje", []), ("casaHoje.lagoHoje", ["servidoPelaProd"]),
     ("casaAlvo", []), ("casaAlvo.servidorAlvo", ["muda"]),
     ("casaAlvo.servidorAlvo.nucleoAlvo", ["muda", "servidoPelaProd"]))], "relations": []}
-SERVED_PROOF = "Servido pela prod: Invoke-WebRequest .../tables/transacoes 200."
+SERVED_PROOF = "Servido pela prod: ninho-com-login.sh /api/financas/transacoes 200."
+DELETED_PROOF = "Servido pela prod: curl.exe .../api/rota-apagada 404 depois do deploy."
 CODE_CHANGED = {"ninho/lista/rotas.py", "arquitetura/hoje.c4"}
 
 
@@ -1092,9 +1093,20 @@ def test_a_box_prod_serves_its_child_or_its_container_needs_the_prod_check(box):
     found = prod(served_task(box))
     assert len(found) == 1
     assert f"`c4:{box}`" in found[0]
-    assert "Invoke-WebRequest" in found[0]
+    assert "scripts/prod/ninho-com-login.sh" in found[0]
     assert "8100" in found[0]
     assert "Servido pela prod:" in found[0]
+    assert "tables/" not in found[0]  # df-8x0m.23.64: the generic tables route leaves DataForge
+
+
+def test_a_bead_that_deletes_a_served_part_is_told_to_show_the_404_and_closes_with_it():
+    # df-8x0m.23.64: nothing is left to answer 200, so the proof is the deleted route answering 404.
+    deletes = served_task("casaHoje.ninhoHoje.listaHoje")
+    found = prod(deletes)
+    assert "apaga" in found[0]
+    assert "404" in found[0]
+    assert check.PROD_STATUS in found[0]
+    assert prod(deletes, f"{NOTE} {DELETED_PROOF}") == []
 
 
 @pytest.mark.parametrize("boxes", [
@@ -1194,7 +1206,7 @@ def test_a_close_line_without_the_prod_check_is_refused_and_with_it_passes(monke
     bd = FakeBd(served_task("casaHoje.lagoHoje"), issue("df-u", "task", [*TASK_DONE, "c4:casaHoje.lagoHoje"]))
     found = check.check_steps(check.read_line(f'bd close df-t df-u --reason "{NOTE}"'), bd, Path("."))
     assert [f.split("]")[0] for f in found] == ["[bd close df-t", "[bd close df-u"]
-    assert "Invoke-WebRequest" in found[0]
+    assert "scripts/prod/ninho-com-login.sh" in found[0]
     assert len(reads) == 1  # one git show for the whole line, marks and prod check together
     proof = f'bd close df-t --reason "{NOTE} {SERVED_PROOF}"'
     assert check.check_steps(check.read_line(proof), bd, Path(".")) == []

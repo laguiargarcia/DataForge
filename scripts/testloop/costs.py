@@ -1,7 +1,7 @@
 """Measured mutation costs (df-n8ac.39): the costs file `mutate --costs` and `affected.py --matrix
 --costs` read, built from the mutate results in .testloop/.
 
-Usage (repo root): costs.py --out FILE
+Usage (repo root): costs.py > FILE   (the costs file goes to stdout)
 
 For each testloop.toml target it reads the results of its current `shards` (as gate does) and writes
 {module: {"elapsed": seconds of its shards summed, "functions": {function key: seconds}}}, the

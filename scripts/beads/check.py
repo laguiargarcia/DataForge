@@ -157,8 +157,8 @@ SERVED_MARK = re.compile(r"\bservido\s+pela\s+prod\s*:", re.IGNORECASE)
 NEGATED = re.compile(r"\bn[ãa]o\s*$", re.IGNORECASE)  # "Não servido pela prod:" is not the mark
 NO_PROD_TYPES = frozenset({"decision"})  # a decision serves nothing
 DESIGN_ONLY = "arquitetura/"  # a bead that changed only the drawing serves nothing either
-PROD_CHECK = ("powershell.exe -NoProfile -Command \"(Invoke-WebRequest -UseBasicParsing "
-              "'http://127.0.0.1:8000/api/workspaces/<ws>/tables/<tabela>').StatusCode\"")
+PROD_CHECK = "scripts/prod/ninho-com-login.sh <rota>..."  # a ninho data route, with Lucas's session
+PROD_STATUS = "curl.exe -s -o NUL -w '%{http_code}\\n' 'http://127.0.0.1:<porta><rota>'"  # no login, any status
 SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier in the line can fill
 # closes whose reason bd writes itself: the flag naming the other bead, and the reason read here, a
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
@@ -989,12 +989,15 @@ def prod_problems(model: dict | None, issue: dict, reason: str, extra_labels, ch
     return [f"{what}. {boxes} {'tocam' if len(hits) > 1 else 'toca'} o que uma tela ou a API leem e roda na prod do Windows (a caixa, uma "
             f"mãe ou uma filha dela tem a tag `{SERVED_TAG}` no arquitetura/modelo.json do origin/main): só "
             "está pronto depois que o servidor da prod serviu (CLAUDE.md, df-p0pu). Depois do run na prod, "
-            "confira o que a tela lê e espere 200. DataForge (porta 8000): "
-            f"`{PROD_CHECK}` para cada tabela lida (o servidor de pé: `dataforge serve` do `.venv-prod`). "
-            "ninho (porta 8100, atrás do login): peça cada rota com o login de Lucas, "
-            "`scripts/prod/ninho-com-login.sh <rota>...` (docs/commands.md), ou abra a tela no celular ou "
-            "no navegador do PC. Escreva no `--reason` `Servido pela prod:` com o que rodou e o status (ex.: "
-            "`Servido pela prod: Invoke-WebRequest .../tables/<tabela> 200`)."]
+            "peça ao servidor da prod cada rota que a tela lê e espere 200. ninho (porta 8100, atrás do "
+            f"login): `{PROD_CHECK}` com o login de Lucas (docs/commands.md), ou abra a tela no celular "
+            f"ou no navegador do PC. Rota sem login (a API de admin do DataForge, porta 8000, com "
+            f"`dataforge serve` do `.venv-prod` de pé): `{PROD_STATUS}`. Um bead que apaga o que era "
+            "servido confere o contrário: depois do deploy, a rota apagada responde 404 no servidor da "
+            "prod (o mesmo comando sem login) e as telas que ficam seguem em 200. Escreva no `--reason` "
+            "`Servido pela prod:` com o que rodou e o status (ex.: `Servido pela prod: ninho-com-login.sh "
+            "/api/lista/itens 200`, ou `Servido pela prod: curl.exe .../api/rota-apagada 404 depois do "
+            "deploy`)."]
 
 
 # --------------------------------------------------------------------------- bd and git

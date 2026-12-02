@@ -57,8 +57,11 @@ WORKSPACE_DEPTH = 4   # workspaces/<ws>/<scripts|tests>/<file>: a path with fewe
 # The test loop's config: compared table by table against the base (_config_changes).
 CONFIG = "testloop.toml"
 # A change here can move every target's score.
+# The install too (df-n8ac.49): the lock and the Python version decide what every target runs on.
 SHARED = (
     "pyproject.toml",
+    "uv.lock",
+    ".python-version",
     "tests/__init__.py",
     "tests/conftest.py",
 )
