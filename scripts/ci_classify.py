@@ -1,0 +1,79 @@
+"""Whether a CI run is a pull request that touches only docs (df-n8ac.53).
+
+Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
+library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`
+for $GITHUB_OUTPUT; the reasons go to stderr.
+
+A run is docs-only when it is a pull_request and every path it changes, against the merge base with
+--base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/ or tests/ folder
+in its path (tests read some of those, such as scripts/testloop/evals/prompt.md). A rename counts
+as the deletion of its old path and the addition of its new one, so moving code into docs/ is not
+docs-only. A push, a manual run and a pull request that changes no file are never docs-only: then
+every job runs. On a docs-only run CI skips the jobs that only test code (docs/testing.md).
+
+    python3 scripts/ci_classify.py --event pull_request --base-ref origin/main
+    python3 scripts/ci_classify.py --event push
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+DOC_FOLDERS = ("docs", "arquitetura")
+CODE_FOLDERS = ("scripts", "tests")
+# A git ref name, never an option: a leading "-" would make git read it as a flag.
+REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
+
+
+def is_doc(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    if len(parts) > 1 and parts[0] in DOC_FOLDERS:
+        return True
+    return path.endswith(".md") and not any(folder in CODE_FOLDERS for folder in parts[:-1])
+
+
+def docs_only(event: str, paths: list[str]) -> bool:
+    return event == "pull_request" and bool(paths) and all(is_doc(p) for p in paths)
+
+
+def changed_paths(repo: Path, base_ref: str) -> list[str]:
+    """Every path changed since the merge base with `base_ref`, both sides of a rename."""
+    if not REF.fullmatch(base_ref):
+        raise ValueError(f"not a git ref name: {base_ref!r}")
+    proc = subprocess.run(
+        ["git", "diff", "--name-only", "--no-renames", "-z", "--end-of-options", f"{base_ref}...HEAD"],
+        cwd=repo, capture_output=True, text=True, encoding="utf-8", check=False,
+    )
+    if proc.returncode != 0:
+        raise ValueError(f"git diff against {base_ref} failed: {proc.stderr.strip()}")
+    return [p for p in proc.stdout.split("\0") if p]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--event", required=True, help="github.event_name")
+    parser.add_argument("--base-ref", help="e.g. origin/main; required on a pull_request")
+    args = parser.parse_args(argv)
+    paths: list[str] = []
+    if args.event == "pull_request":
+        if not args.base_ref:
+            parser.error("a pull_request needs --base-ref")
+        try:
+            paths = changed_paths(Path.cwd(), args.base_ref)
+        except ValueError as error:
+            print(f"ci_classify: {error}", file=sys.stderr)
+            return 1
+    code = [p for p in paths if not is_doc(p)]
+    result = docs_only(args.event, paths)
+    print(f"ci_classify: {args.event}, {len(paths)} changed path(s), {len(code)} not docs"
+          + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
+    print(f"docs_only={'true' if result else 'false'}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
