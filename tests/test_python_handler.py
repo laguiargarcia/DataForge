@@ -188,6 +188,13 @@ def test_a_task_that_passed_on_a_retry_is_not_a_failed_one(tmp_path):
     assert _told(tmp_path, earlier) == repr("dead")
 
 
+def test_the_order_is_the_one_of_each_task_last_attempt(tmp_path):
+    """A task tried again after another one failed comes after it."""
+    earlier = [("nightly", "a", "failed", "r1"), ("nightly", "b", "failed", "r1"),
+               ("nightly", "a", "failed", "r1")]
+    assert _told(tmp_path, earlier) == repr("b,a")
+
+
 def test_an_error_task_is_the_verdict_and_not_a_failed_task(tmp_path):
     verdict = Task(name="job_failed", type="error", retry=_NO_RETRY)
     earlier = [("nightly", "a", "failed", "r1"), ("nightly", "job_failed", "failed", "r1")]
@@ -206,6 +213,8 @@ def test_a_task_of_a_type_nobody_registered_does_not_stop_the_script(tmp_path):
     """An inactive leftover of an unknown type, which the engine prunes, must not break the others."""
     leftover = Task(name="old", type="nao_registrado", active=False, retry=_NO_RETRY)
     assert _told(tmp_path, [("nightly", "a", "failed", "r1")], tasks=[leftover]) == repr("a")
+    # and it is not taken for a verdict task: a failed row of it is told like any other
+    assert _told(tmp_path, [("nightly", "old", "failed", "r1")], tasks=[leftover]) == repr("a,old")
 
 
 @pytest.mark.parametrize("run_id", ["r1", None])
