@@ -31,12 +31,38 @@ def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
     version of her edits and the version the pipeline last applied (``pendente`` when they differ)."""
     edicao = regras.edicao(workspace)
     with _aberto(workspace, financistas) as conn:
-        versao = edicao.ler_versao(conn, pessoa)
-        correcoes = edicao.ler_correcoes(conn, pessoa).to_dicts()
-        categorias = edicao.ler_dicionario(conn, pessoa).rename({"Tipo": "tipo"}).to_dicts()
+        conn.execute("BEGIN")   # one snapshot: a write between the reads would show a version the rows do not match
+        try:
+            versao = edicao.ler_versao(conn, pessoa)
+            correcoes = edicao.ler_correcoes(conn, pessoa).to_dicts()
+            categorias = edicao.ler_dicionario(conn, pessoa).rename({"Tipo": "tipo"}).to_dicts()
+            regras_da_pessoa = edicao.ler_mapeamento(conn, pessoa).to_dicts()
+        finally:
+            conn.rollback()
     aplicada = leitura.versao_aplicada(workspace)
     return {"versao": versao, "versao_aplicada": aplicada, "pendente": versao != (aplicada or 0),
-            "correcoes": correcoes, "categorias": categorias}
+            "correcoes": correcoes, "categorias": categorias, "regras": regras_da_pessoa,
+            "tipos": list(edicao.TIPOS)}
+
+
+def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao: str) -> dict[str, int] | None:
+    """What the person's rule ``padrao`` (already saved) does to the published transactions: how many
+    it matches, wins and is barred from; None while the pipeline has published no transactions. The
+    transactions are the house's, not filtered by person (df-8x0m.23.6.8.8); the dictionary, rules
+    and corrections are the person's, read in one snapshot."""
+    edicao = regras.edicao(workspace)
+    with _aberto(workspace, financistas) as conn:
+        conn.execute("BEGIN")
+        try:
+            dicionario = edicao.ler_dicionario(conn, pessoa)
+            mapeamento = edicao.ler_mapeamento(conn, pessoa)
+            correcoes = edicao.ler_correcoes(conn, pessoa)
+        finally:
+            conn.rollback()
+    fatos = leitura.fatos(workspace)
+    if fatos is None:
+        return None
+    return regras.classificacao(workspace).efeito_da_regra(fatos, dicionario, mapeamento, padrao, correcoes)
 
 
 @contextmanager

@@ -179,6 +179,15 @@ def _escrever(workspace: Path, funcao: str, pessoa: dict, financistas: list[str]
         raise _recusada(recusa) from recusa
 
 
+def _com_efeito(regra: Regra, pessoa: dict, financistas: list[str], workspace: Path) -> dict:
+    """The answer of a saved rule: the rule and what it does to the published transactions (null while there are none)."""
+    try:
+        efeito = edicoes.efeito_da_regra(workspace, pessoa["id"], financistas, regra.padrao)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return {"regra": regra, "efeito": efeito}
+
+
 @app.post("/api/financas/categorias", status_code=status.HTTP_201_CREATED)
 def criar_categoria(corpo: Categoria, pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
                     workspace: Annotated[Path, Depends(_workspace)]) -> Categoria:
@@ -201,16 +210,16 @@ def excluir_categoria(subcategoria: str, pessoa: Annotated[dict, Depends(exigir(
 
 @app.post("/api/financas/regras", status_code=status.HTTP_201_CREATED)
 def criar_regra(corpo: Regra, pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
-                workspace: Annotated[Path, Depends(_workspace)]) -> Regra:
+                workspace: Annotated[Path, Depends(_workspace)]) -> dict:
     _escrever(workspace, "salvar_regra", pessoa, financistas, None, corpo.padrao, corpo.subcategoria)
-    return corpo
+    return _com_efeito(corpo, pessoa, financistas, workspace)
 
 
 @app.put("/api/financas/regras/{padrao:path}")
 def alterar_regra(padrao: str, corpo: Regra, pessoa: Annotated[dict, Depends(exigir("financas"))],
-                  financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> Regra:
+                  financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> dict:
     _escrever(workspace, "salvar_regra", pessoa, financistas, padrao, corpo.padrao, corpo.subcategoria)
-    return corpo
+    return _com_efeito(corpo, pessoa, financistas, workspace)
 
 
 @app.delete("/api/financas/regras/{padrao:path}", status_code=status.HTTP_204_NO_CONTENT)

@@ -12,6 +12,7 @@ from pathlib import Path
 from types import ModuleType
 
 _carregados: dict[Path, ModuleType] = {}
+_classificacoes: dict[Path, ModuleType] = {}
 _carregando = threading.Lock()   # the server answers on several threads; the load swaps sys.modules
 
 
@@ -25,6 +26,14 @@ def edicao(workspace: Path) -> ModuleType:
                 for nome in ("classificacao", "edicao"):
                     sys.modules.pop(nome, None)
                 _carregados[pasta] = importlib.import_module("edicao")
+                _classificacoes[pasta] = sys.modules["classificacao"]
             finally:
                 sys.path.remove(str(pasta))
         return _carregados[pasta]
+
+
+def classificacao(workspace: Path) -> ModuleType:
+    """The workspace's ``classificacao`` module (the pure classification and the effect of a rule),
+    the very one its ``edicao`` imported."""
+    edicao(workspace)
+    return _classificacoes[(workspace / "scripts" / "report").resolve()]

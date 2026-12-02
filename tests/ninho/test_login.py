@@ -71,7 +71,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "ler", lambda *_: {"correcoes": []})
     monkeypatch.setattr(edicoes, "corrigir", lambda *_: None)
     monkeypatch.setattr(edicoes, "desfazer", lambda *_: None)
-    for escrita in ("salvar_categoria", "excluir_categoria", "salvar_regra", "excluir_regra"):
+    for escrita in ("salvar_categoria", "excluir_categoria", "salvar_regra", "excluir_regra", "efeito_da_regra"):
         monkeypatch.setattr(edicoes, escrita, lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})
     monkeypatch.setattr(aplicar, "andamento", lambda *_: {"run_id": RUN, "finished_at": None})

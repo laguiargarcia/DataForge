@@ -2,6 +2,7 @@
 server writes; a correction is saved at once and adds 1 to the version; the pipeline reads the same
 database, read-only, and its next "apply" (the reclassificar job) publishes the corrected category."""
 import os
+import shutil
 import sqlite3
 
 import polars as pl
@@ -223,7 +224,7 @@ def test_regras_criar_mudar_e_apagar_somam_1_na_versao(cliente, workspace):
     versao = _versao(cliente, AUTH)
     sub = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"][0]["subcategoria"]
     r = cliente.post("/api/financas/regras", json={"padrao": "PADARIA XYZ", "subcategoria": sub}, auth=AUTH)
-    assert (r.status_code, r.json()) == (201, {"padrao": "PADARIA XYZ", "subcategoria": sub})
+    assert (r.status_code, r.json()["regra"]) == (201, {"padrao": "PADARIA XYZ", "subcategoria": sub})
     assert ("PADARIA XYZ", sub) in _regras(workspace, cliente, AUTH)
     r = cliente.put("/api/financas/regras/PADARIA XYZ", json={"padrao": "PADARIA ABC", "subcategoria": sub}, auth=AUTH)
     assert r.status_code == 200
@@ -301,3 +302,43 @@ def test_a_escrita_de_uma_pessoa_nao_sobe_a_versao_da_outra_e_cada_uma_tem_o_seu
     assert cliente.post("/api/financas/regras", json={"padrao": "SUPER", "subcategoria": "Mercado"}, auth=BETO).status_code == 201
     assert (_versao(cliente, BETO)) == beto + 2
     assert ("SUPER", "Mercado") not in _regras(workspace, cliente, AUTH)
+
+
+def _fatos(workspace) -> pl.DataFrame:
+    return pl.read_delta(str(workspace / "data" / "curated" / "fact_transaction"))
+
+
+def test_a_leitura_traz_as_regras_e_os_tipos_da_pessoa_e_nao_as_da_outra(cliente, workspace):
+    ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
+    assert ana["regras"]
+    assert set(ana["regras"][0]) == {"padrao", "subcategoria"}
+    assert ana["tipos"] == list(regras.edicao(workspace).TIPOS)
+    assert all({"subcategoria", "categoria", "tipo"} <= set(c) for c in ana["categorias"])
+    _dar_financas_ao_beto()
+    sub = ana["categorias"][0]
+    cliente.post("/api/financas/categorias", json={**sub, "subcategoria": "Pets"}, auth=BETO)
+    cliente.post("/api/financas/regras", json={"padrao": "SO DO BETO", "subcategoria": "Pets"}, auth=BETO)
+    beto = cliente.get("/api/financas/edicoes", auth=BETO).json()
+    assert beto["regras"] == [{"padrao": "SO DO BETO", "subcategoria": "Pets"}]
+    assert "SO DO BETO" not in [r["padrao"] for r in cliente.get("/api/financas/edicoes", auth=AUTH).json()["regras"]]
+
+
+def test_uma_regra_nova_responde_o_efeito_sobre_as_transacoes_publicadas(cliente, workspace):
+    casa = _fatos(workspace).filter(~pl.col("netting_applied").fill_null(False)
+                                    & pl.col("description_normalized").str.to_uppercase().str.contains("LIVRARIA CULTURA", literal=True)).height
+    assert casa > 0
+    sub = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"][0]["subcategoria"]
+    r = cliente.post("/api/financas/regras", json={"padrao": "LIVRARIA CULTURA", "subcategoria": sub}, auth=AUTH)
+    assert r.status_code == 201
+    efeito = r.json()["efeito"]
+    assert efeito["casa"] == casa
+    assert 0 <= efeito["barradas"] <= efeito["vence"] <= casa
+    r = cliente.put("/api/financas/regras/LIVRARIA CULTURA", json={"padrao": "LIVRARIA CULT", "subcategoria": sub}, auth=AUTH)
+    assert (r.json()["regra"]["padrao"], r.json()["efeito"]["casa"]) == ("LIVRARIA CULT", casa)
+
+
+def test_sem_tabela_publicada_o_efeito_da_regra_e_nulo(cliente, workspace):
+    sub = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"][0]["subcategoria"]
+    shutil.rmtree(workspace / "data" / "curated" / "fact_transaction")
+    r = cliente.post("/api/financas/regras", json={"padrao": "LOJA NOVA", "subcategoria": sub}, auth=AUTH)
+    assert (r.status_code, r.json()["efeito"]) == (201, None)
