@@ -16,6 +16,12 @@ connections:
   validation:
     type: json_dir
     path: data/validation/
+  # The pending notices of the pipeline, one JSON line each in pendentes.jsonl (DataForge df-hsey):
+  # written by scripts/validation/alert_warnings.py, read by the ninho finance screen. Rewritten
+  # every run, so not backed up.
+  avisos:
+    type: jsonl_dir
+    path: data/avisos/
   # The bank statement PDFs (df-z4fh.5): the bank only exports PDF. The owner drops them here by hand or
   # uploads them through the ninho finance screen (the house server's POST /api/financas/extratos writes here). Read by the
   # task `extrato`; no pipeline script writes here. No rebuild: the backup job zips it with raw.

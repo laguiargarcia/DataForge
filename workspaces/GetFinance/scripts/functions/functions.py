@@ -774,6 +774,51 @@ def read_findings():
     return out
 
 
+# The pending notices (DataForge df-hsey): the file channel of the alerts, one JSON line per notice
+# in PENDING_NOTICES_FILE under the `avisos` connection. The ninho finance screen reads it.
+PENDING_NOTICES_FILE = "pendentes.jsonl"
+PENDING_DATA = "data"   # the kind of a notice left by a suspicious finding
+
+
+def pending_notices_path():
+    return _connection_root("avisos") / PENDING_NOTICES_FILE
+
+
+def data_notices(findings, day):
+    # One notice per (check, rule) of read_findings(): what broke, how many and the run day. Never
+    # the finding's sample keys nor any value of the data: the file is shown on a screen.
+    return [{"kind": PENDING_DATA, "key": f"{table}: {f['rule']}", "check": table, "rule": f["rule"],
+             "count": f["count"], "date": day.isoformat()} for table, f in findings]
+
+
+def _read_pending_notices(path):
+    # The notices in the file. A line that is not a notice (blank, cut by a power loss, edited by
+    # hand) is dropped: it would otherwise fail this task, and so the run, until someone deleted it.
+    notices = []
+    if path.exists():
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                notice = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(notice, dict) and "kind" in notice:
+                notices.append(notice)
+    return notices
+
+
+def write_pending_notices(kind, notices):
+    # Replace the pending notices of `kind` with `notices`, keeping the other kinds' lines; an empty
+    # list clears the kind. Written beside the file and moved onto it, so a reader never sees half.
+    path = pending_notices_path()
+    kept = [n for n in _read_pending_notices(path) if n["kind"] != kind]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text("".join(json.dumps(n, ensure_ascii=False) + "\n" for n in kept + notices),
+                    encoding="utf-8", newline="")
+    os.replace(temp, path)
+    return path
+
+
 def layer_totals(before, after, by, value=None):
     # One row per `by` group with its row count (and `value` total) on each side of a write, for
     # the reconciliation rules (df-ahua.22). A group found on one side only counts 0 on the other.

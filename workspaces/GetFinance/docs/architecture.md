@@ -314,8 +314,9 @@ rules, key)` in `functions.py`, and rule lists kept as data next to it (`RAW_*_R
   `conferencia_fatura`) still run when their own inputs succeeded. The error lists every broken rule with a
   count and a few ids (never amounts or names: logs may be shared).
 - `suspicious`: recorded in `data/validation/<check>.json` (connection `validation`) and the write
-  goes on. The `data_warnings` task at the end of `finance_daily` prints them and fails, which is
-  what the `alert_warnings` message task listens to.
+  goes on. The `data_warnings` task at the end of `finance_daily` prints them and fails; the
+  `alert_warnings` task after it writes them as pending notices in `data/avisos/pendentes.jsonl`
+  (connection `avisos`: one line per check and rule, with the count and the run day, no value).
 
 Where they run: the four `raw2cleansed` scripts check the combined raw before `latest_by_key` (the
 live check of Pluggy's payload, too), the transactions frame before the merge, and after the write
@@ -352,13 +353,14 @@ In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is w
 failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`,
 `conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
 `veredito_suspeitos`, `conferencia_fatura`; `jobs/finance_daily/job.yaml:204`, `:225`, `:240`,
-`:265-269`), so without it the run would end `success` (`:315-323`; `jobs/extrato/job.yaml:28-37`). In
+`:265-269`), so without it the run would end `success` (`:313-320`; `jobs/extrato/job.yaml:28-37`). In
 `reclassificar`, a linear chain, it only says why.
-What a suspicious finding does to the run while `alert_warnings` is inactive (DataForge df-vlfl, open),
-and why `data_warnings` runs once: [validation](../../../docs/caixas/casa.pipeline.validation.md).
+A suspicious finding does not fail the run: `alert_warnings` takes the failure of `data_warnings`
+over once the notice is written, and fails the run if it cannot write it (DataForge df-vlfl, df-hsey).
+The notices file and each task's retry: [validation](../../../docs/caixas/casa.pipeline.validation.md).
 The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
-a task without its own gets the engine default, 3 attempts 30 s apart. The message tasks
-`alert_failure` and `alert_warnings` ship inactive until a channel is chosen (DataForge df-ahua.3.2).
+a task without its own gets the engine default, 3 attempts 30 s apart. The message task
+`alert_failure` ships inactive until a channel is chosen (DataForge df-ahua.3.2).
 
 Data mutation (DataForge df-ahua.4) tests the checks themselves: `tests/data_mutator.py` corrupts a
 small valid dataset per boundary in named ways (null, duplicate key, flipped sign, broken encoding,
