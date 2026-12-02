@@ -12,8 +12,8 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). Decided by Lucas on 2026-12-01
 (df-8x0m.23.9); the last section names the beads that build it.
 
-Today (`docs/commands.md`, "Prod is busy"; `README.md`, the three prod notes): the ninho server is
-started by hand from `.venv-prod` and does not come back after a reboot; a deploy stops at "prod is
+Today (`docs/commands.md`, "Updating prod" and "Prod is busy"): the ninho server starts with the
+machine and comes back after a crash (built, df-8x0m.23.66); a deploy stops at "prod is
 busy" until a session stops the server, runs the deploy and starts it again; the weekly backup zip
 stays on the same disk; and when the daily job fails nobody is told (the two `message` tasks of
 `finance_daily` are inactive, df-ahua.3.2).
@@ -22,8 +22,8 @@ stays on the same disk; and when the daily job fails nobody is told (the two `me
 
 | Thing | Agreed |
 | --- | --- |
-| **The server stays on** | One task of the Windows Task Scheduler starts the ninho server when the machine starts (not "when the user logs on": df-18s6) and starts it again when it dies. The deploy installs the start script and the command that registers the task; Lucas runs that command once at a real Windows console when it needs his credentials. No new service manager: the scheduler already fires the jobs. |
-| **Its configuration** | One file in the prod folder that no deploy writes (beside `ninho-dados/`), with the three values the server reads: `NINHO_WORKSPACE`, `NINHO_BANCO`, `NINHO_DATAFORGE`. The task runs a start script that the deploy installs and that reads this file. No value of it is in the repository. |
+| **The server stays on** | One task of the Windows Task Scheduler, `\ninho\servidor`, runs the start script when the machine starts (not "when the user logs on": df-18s6), and the start script starts the server again when it dies. The loop is in the script because the scheduler does not restart a task whose action exits non-zero (tested, df-muzy). The deploy installs the start script and the script that registers the task; Lucas runs that one once in an elevated Windows console (administrator permission, no password). No new service manager: the scheduler already fires the jobs. |
+| **Its configuration** | One file in the prod folder that no deploy writes, `ninho-servidor.env` (beside `ninho-dados/`), with the values the server reads: `NINHO_WORKSPACE`, `NINHO_BANCO` and, only to point at another DataForge than the venv's own, `NINHO_DATAFORGE`. The start script reads it at each start. The register script, run by Lucas, writes it with that folder's values when it does not exist. No value of it is in the repository. |
 | **A deploy with the server up** | The deploy does it all by itself: refuses inside the closed windows (05:30 to 06:30, Sunday near 10:00) and while a job runs; stops the server through its task; installs; starts it; then runs the smoke test. A failed smoke test rolls back to the release before and starts that one. The server is down for about a minute. |
 | **The smoke test** | From Windows, with nobody's password: `/` answers 200, `/api/eu` and one route of each module answer 401. It is the check a session does by hand today. |
 | **Dev and prod** | The same code; only the configuration differs. Dev is a worktree with the synthetic data of `finance_demo` and a throwaway app database; prod is the Windows folder with the real ones. No third environment: a new screen is tried on prod (Lucas, 2026-11-24). |
@@ -42,6 +42,11 @@ stays on the same disk; and when the daily job fails nobody is told (the two `me
 
 Built with each part:
 
+- Tests of the start and register scripts with a fake server: the server gets the file's values, a
+  server that ends is started again, a missing or wrong file starts nothing, and the task starts
+  with the machine with nobody logged on and no time limit (`tests/test_prod_ninho_server.py`,
+  df-8x0m.23.66). CI job `windows-smoke` checks that an install leaves the two scripts and
+  registers no task.
 - A test of the deploy with a fake server: it is stopped before the install and started after, a
   failing smoke test rolls back, and a deploy inside a closed window or with a job running does
   nothing and exits with its own code (df-8x0m.23.67).
@@ -51,8 +56,9 @@ Built with each part:
 
 ## Left to the implementer
 
-The name of the task and of the files, how the start script reads the configuration, how the
-rollback keeps the release before, and the format of the notice file.
+How the rollback keeps the release before, and the format of the notice file. The name of the task
+and of the files and how the start script reads the configuration are built: `docs/commands.md`,
+"Updating prod".
 
 ## Decision
 
