@@ -49,9 +49,12 @@ describe('idadeDoDado', () => {
     expect(idade(0)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
     expect(idade(23.9)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
     expect(idade(24)).toEqual({ texto: 'Última rodada boa há 1 dia (15/01).', velho: false })
-    expect(idade(47.9).velho).toBe(false)
+    expect(idade(29.9)).toEqual({ texto: 'Última rodada boa há 1 dia (15/01).', velho: false })
   })
-  it('com 2 dias inteiros sem rodada boa, avisa que o dado pode estar velho', () => {
+  it('30 horas sem rodada boa (a rodada diária não aconteceu), avisa que o dado pode estar velho', () => {
+    const maisDeUmDia = { texto: 'A última rodada boa foi há mais de um dia (15/01): os dados podem estar velhos.', velho: true }
+    expect(idade(30)).toEqual(maisDeUmDia)
+    expect(idade(47.9)).toEqual(maisDeUmDia)
     expect(idade(48)).toEqual({ texto: 'A última rodada boa foi há 2 dias (15/01): os dados podem estar velhos.', velho: true })
     expect(idade(24 * 9 + 5).texto).toBe('A última rodada boa foi há 9 dias (15/01): os dados podem estar velhos.')
   })

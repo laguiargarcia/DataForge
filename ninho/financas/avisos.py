@@ -51,13 +51,14 @@ def pendentes(workspace: Path) -> list[dict]:
 
 def ultima_rodada_boa(workspace: Path) -> str | None:
     """The instant the last good run of the pipeline ended, as ISO text with its time zone; None when
-    no run has recorded one, or when the file does not hold such an instant. A run that never starts
-    leaves no notice, so this is how a screen tells that the data is old (df-8x0m.23.69)."""
+    no run has recorded one, when the file does not hold such an instant, or when it cannot be read
+    right now (on Windows, while the pipeline moves a new one onto it): the notices still go out. A run
+    that never starts leaves no notice, so this is how a screen tells that the data is old (df-8x0m.23.69)."""
     arquivo = caminho(workspace, ULTIMA_BOA)
     if not arquivo.is_file():
         return None
     try:
         instante = datetime.fromisoformat(json.loads(arquivo.read_text(encoding="utf-8", errors="replace"))["finished_at"])
-    except (ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError):
         return None
     return instante.isoformat() if instante.tzinfo else None

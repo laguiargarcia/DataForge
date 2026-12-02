@@ -17,8 +17,10 @@ connections:
     type: json_dir
     path: data/validation/
   # The pending notices of the pipeline, one JSON line each in pendentes.jsonl (DataForge df-hsey):
-  # written by scripts/validation/alert_warnings.py, read by the ninho finance screen. Rewritten
-  # every run, so not backed up.
+  # written by scripts/validation/alert_warnings.py and alert_failure.py, read by the ninho finance
+  # screen. Beside it, ultima_rodada_boa.json: when the last run where nothing failed ended
+  # (DataForge df-8x0m.23.69), written only by such a run. Not backed up: the next good run writes
+  # both again, and until then the screen says it has no record of a good run.
   avisos:
     type: jsonl_dir
     path: data/avisos/

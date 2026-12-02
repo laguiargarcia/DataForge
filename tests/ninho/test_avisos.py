@@ -2,6 +2,7 @@
 (docs/caixas/casa.pipeline.validation.md, "The pending notices file"), read and never written."""
 import json
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -106,6 +107,21 @@ def test_a_file_that_holds_no_instant_is_null(cliente, workspace, conteudo):
     _gravar_boa(workspace, conteudo)
     r = cliente.get(ROTA, auth=AUTH)
     assert (r.status_code, r.json()["ultima_rodada_boa"]) == (200, None)
+
+
+# On Windows the read fails while the pipeline moves a new file onto this one: the notices still go out.
+def test_a_good_run_file_that_cannot_be_read_now_is_null_and_the_notices_come(cliente, workspace, monkeypatch):
+    _gravar(workspace, json.dumps(DADO))
+    ler = Path.read_text
+
+    def preso(self, *args, **kwargs):
+        if self.name == avisos.ULTIMA_BOA:
+            raise PermissionError(13, "em uso por outro processo")
+        return ler(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", preso)
+    r = cliente.get(ROTA, auth=AUTH)
+    assert (r.status_code, r.json()) == (200, {"avisos": [DADO], "ultima_rodada_boa": None})
 
 
 def test_without_a_session_it_is_401_and_without_the_module_403(cliente):

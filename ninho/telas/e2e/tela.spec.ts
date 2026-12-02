@@ -1288,7 +1288,7 @@ test('os avisos do pipeline que não leem dizem que não leram, e o resto da tel
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
 })
 
-test('sem rodada boa há 2 dias, as telas de finanças avisam que os dados podem estar velhos, em qualquer parte', async ({ page }) => {
+test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dados podem estar velhos, em qualquer parte', async ({ page }) => {
   // A rodada que nem começou não deixa aviso: só a data da última rodada boa diz que o dado envelheceu.
   const haTresDias = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000 - 60 * 1000).toISOString()
   let ultima: string | null = haTresDias
