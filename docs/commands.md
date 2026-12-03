@@ -636,7 +636,8 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   were created; never the hash nor the modules. What a wish's `de_quem` points to.
 - Finance routes per person: `transacoes`, `meses`, `resumo`, `conferencia`, `investimentos` and `edicoes` answer
   the rows of the person logged in; the admin adds `?pessoa=<id>` for another person's, or `?pessoa=sem-dono` for the
-  rows nobody owns; anyone else asking is 403 (`docs/architecture-v2/published-tables.md`, "Routes of the house server").
+  rows nobody owns; anyone else asking is 403, and so is a write with `?pessoa=` of another person, the admin's too
+  (`docs/architecture-v2/published-tables.md`, "Routes of the house server").
 - `GET /api/financas/investimentos`: `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor,
   conta_no_investido}], "investido"}`, every published holding of the person with the alias she saved. `PUT
   /api/financas/investimentos/apelido` with `{"holding_uuid": ..., "apelido": ...}` saves it and `DELETE` with

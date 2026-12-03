@@ -75,6 +75,18 @@ def _de_quem(pessoa: Pessoa, conn: Conexao, pedida: Annotated[str | None, Query(
 DeQuem = Annotated[str | None, Depends(_de_quem)]
 
 
+def _propria(pessoa: Pessoa, pedida: Annotated[str | None, Query(alias="pessoa")] = None) -> dict:
+    """The person logged in, for a route that acts only on her own data (every write, and her list of
+    statements): ``?pessoa=`` of anyone else is 403, the admin's too, so a write never lands on a person
+    other than the one the screen shows."""
+    if pedida is not None and pedida != pessoa["id"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "esta rota é só de quem entrou: sem ?pessoa= de outra pessoa")
+    return pessoa
+
+
+Propria = Annotated[dict, Depends(_propria)]
+
+
 @rotas.get("/transacoes")
 def transacoes(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
     """The classified transactions of one month (``mes=AAAA-MM``), newest first."""
@@ -142,7 +154,7 @@ def ler_edicoes(dono: DeQuem, financistas: Financistas,
 
 
 @rotas.put(_CORRECOES)
-def corrigir(corpo: Correcao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> dict:
+def corrigir(corpo: Correcao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> dict:
     """Set the category of one transaction; the published tables change at the next "apply"."""
     try:
         edicoes.corrigir(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.subcategoria)
@@ -154,7 +166,7 @@ def corrigir(corpo: Correcao, pessoa: Pessoa, financistas: Financistas, workspac
 
 
 @rotas.delete(_CORRECOES, status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_correcao(corpo: Transacao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> None:
+def desfazer_correcao(corpo: Transacao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     try:
         edicoes.desfazer(workspace, pessoa["id"], financistas, corpo.transacao_id)
     except edicoes.Recusa as recusa:
@@ -190,41 +202,41 @@ def _com_efeito(regra: Regra, pessoa: dict, financistas: list[str], workspace: P
 
 
 @rotas.post("/categorias", status_code=status.HTTP_201_CREATED)
-def criar_categoria(corpo: Categoria, pessoa: Pessoa, financistas: Financistas,
+def criar_categoria(corpo: Categoria, pessoa: Propria, financistas: Financistas,
                     workspace: Workspace) -> Categoria:
     _escrever(workspace, "salvar_categoria", pessoa, financistas, None, corpo.subcategoria, corpo.categoria, corpo.tipo)
     return corpo
 
 
 @rotas.put("/categorias/{subcategoria:path}")
-def alterar_categoria(subcategoria: str, corpo: Categoria, pessoa: Pessoa,
+def alterar_categoria(subcategoria: str, corpo: Categoria, pessoa: Propria,
                       financistas: Financistas, workspace: Workspace) -> Categoria:
     _escrever(workspace, "salvar_categoria", pessoa, financistas, subcategoria, corpo.subcategoria, corpo.categoria, corpo.tipo)
     return corpo
 
 
 @rotas.delete("/categorias/{subcategoria:path}", status_code=status.HTTP_204_NO_CONTENT)
-def excluir_categoria(subcategoria: str, pessoa: Pessoa,
+def excluir_categoria(subcategoria: str, pessoa: Propria,
                       financistas: Financistas, workspace: Workspace) -> None:
     _escrever(workspace, "excluir_categoria", pessoa, financistas, subcategoria)
 
 
 @rotas.post("/regras", status_code=status.HTTP_201_CREATED)
-def criar_regra(corpo: Regra, pessoa: Pessoa, financistas: Financistas,
+def criar_regra(corpo: Regra, pessoa: Propria, financistas: Financistas,
                 workspace: Workspace) -> dict:
     _escrever(workspace, "salvar_regra", pessoa, financistas, None, corpo.padrao, corpo.subcategoria)
     return _com_efeito(corpo, pessoa, financistas, workspace)
 
 
 @rotas.put("/regras/{padrao:path}")
-def alterar_regra(padrao: str, corpo: Regra, pessoa: Pessoa,
+def alterar_regra(padrao: str, corpo: Regra, pessoa: Propria,
                   financistas: Financistas, workspace: Workspace) -> dict:
     _escrever(workspace, "salvar_regra", pessoa, financistas, padrao, corpo.padrao, corpo.subcategoria)
     return _com_efeito(corpo, pessoa, financistas, workspace)
 
 
 @rotas.delete("/regras/{padrao:path}", status_code=status.HTTP_204_NO_CONTENT)
-def excluir_regra(padrao: str, pessoa: Pessoa, financistas: Financistas,
+def excluir_regra(padrao: str, pessoa: Propria, financistas: Financistas,
                   workspace: Workspace) -> None:
     _escrever(workspace, "excluir_regra", pessoa, financistas, padrao)
 
@@ -262,7 +274,7 @@ def avisos_do_pipeline(workspace: Workspace) -> dict:
 
 
 @rotas.put(_EXPLICACOES)
-def explicar(corpo: Explicacao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> dict:
+def explicar(corpo: Explicacao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> dict:
     """Mark an interval that does not close (``conta``, ``ate``: its end) as a difference the person explains."""
     try:
         return edicoes.explicar(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate, corpo.motivo)
@@ -271,7 +283,7 @@ def explicar(corpo: Explicacao, pessoa: Pessoa, financistas: Financistas, worksp
 
 
 @rotas.delete(_EXPLICACOES, status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_explicacao(corpo: Intervalo, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> None:
+def desfazer_explicacao(corpo: Intervalo, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     try:
         edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate)
     except edicoes.Recusa as recusa:
@@ -334,7 +346,7 @@ def _extrato_pedido(workspace: Path) -> dict:
 
 @rotas.post("/extratos", status_code=status.HTTP_201_CREATED)
 async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noqa: PLR0913 -- the request and the name and the person and the connection and the folder and the workspace
-                         pessoa: Pessoa,
+                         pessoa: Propria,
                          conn: Conexao,
                          pasta: Annotated[Path, Depends(_pasta_extratos)],
                          workspace: Workspace) -> dict:
@@ -345,7 +357,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
     try:
         dados = await extratos.ler_corpo(request.stream(), request.headers.get("content-length", ""))
-        guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa["id"], nome, dados)
+        guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa, nome, dados)
     except extratos.Recusa as recusa:
         raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
     try:
@@ -358,7 +370,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
 
 
 @rotas.get("/extratos")
-def listar_extratos(pessoa: Pessoa,
+def listar_extratos(pessoa: Propria,
                     conn: Conexao,
                     pasta: Annotated[Path, Depends(_pasta_extratos)]) -> dict:
     """The PDFs the person logged in sent, the newest first; nobody sees the ones of another person."""
@@ -404,7 +416,7 @@ def listar_investimentos(dono: DeQuem, financistas: Financistas,
 
 
 @rotas.put(_APELIDO)
-def apelidar_investimento(corpo: Apelido, pessoa: Pessoa, financistas: Financistas,
+def apelidar_investimento(corpo: Apelido, pessoa: Propria, financistas: Financistas,
                           workspace: Workspace) -> Apelido:
     """Give a holding the alias of the person logged in; the published name changes at the next "apply".
     A holding that was not published is 404."""
@@ -418,7 +430,7 @@ def apelidar_investimento(corpo: Apelido, pessoa: Pessoa, financistas: Financist
 
 
 @rotas.delete(_APELIDO, status_code=status.HTTP_204_NO_CONTENT)
-def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Pessoa,
+def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Propria,
                                   financistas: Financistas, workspace: Workspace) -> None:
     """Remove the alias of the person logged in; 404 when the holding has none of hers."""
     try:

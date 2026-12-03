@@ -110,9 +110,22 @@ the lists are of each person's own last card month. With one owner every table i
   another person's transaction is 404 (`leitura.py::existe`), explaining an interval of another
   person's account 422 "intervalo não encontrado" (`::intervalo`), naming another person's holding
   404 (`::holdings_publicados`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
-  Not per person: `GET /api/financas/avisos` (the pipeline's notices about its run), `POST /aplicar`
-  and the statement upload (one job of the house reclassifies everyone's rows), the run states, and
-  `GET /api/admin/contas` (the admin's list of every account). With one owner of everything, as in prod
+  A write (and `GET /api/financas/extratos`, her list of uploads) carrying `?pessoa=` of anyone else is 403,
+  the admin's too (`rotas.py::_propria`): it never lands on the person logged in in silence.
+  The statement upload (`POST /api/financas/extratos`) is per person too: the PDF's account must be one of hers
+  in `dim_account` (`leitura.py::donos_das_contas`), or for the admin one nobody owns (an account `dim_account`
+  does not have yet is nobody's); another person's account is not counted at all, so the refusal is the one of an
+  account that matches nothing (422 "casam com 0 contas"), never the 409 of a period or a file already sent
+  (`ninho/financas/extratos.py::_conta`).
+  Not per person: `GET /api/financas/avisos` (the pipeline's notices about its run), `POST /aplicar`,
+  `POST /extratos/job` and the run states (one job of the house runs over everyone's rows), and
+  `GET /api/admin/contas` (the admin's list of every account).
+  The owner a route checks is the `pessoa` of the published row, so it follows a new mark only after the apply:
+  between the admin changing an account's owner and the apply, the old owner still reads and edits that account
+  (edits that then stay inert, since the pipeline applies each person's edits only to her rows). And the apply
+  does not run `fact_investment_position` (df-8x0m.23.6.8.22): `/investimentos` (from `dim_investment`) moves to
+  the new owner at the apply, while the summary's `investido` (`report_investimentos`) keeps the old one until the
+  next daily run, so the two "investido" differ in between. With one owner of everything, as in prod
   in 2026-12, each answer is the one from before the filter
   (`tests/ninho/test_por_pessoa.py::test_com_um_dono_so_cada_rota_responde_o_mesmo_que_a_leitura_sem_filtro`).
 - `GET /api/financas/conferencia` hands out `conferencia_saldo` and `lancamentos_suspeitos` whole (the

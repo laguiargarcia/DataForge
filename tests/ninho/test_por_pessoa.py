@@ -255,3 +255,61 @@ def test_os_avisos_do_pipeline_sao_da_casa_e_iguais_para_as_duas(cliente, lagos,
     monkeypatch.setenv("NINHO_WORKSPACE", str(lagos["todos"]))
     ana, beto = (cliente.get("/api/financas/avisos", auth=quem) for quem in (ANA, BETO))
     assert (ana.status_code, ana.content) == (200, beto.content)
+
+
+# Every route that acts on the person's own data, with a body that would be accepted.
+ESCRITAS = (
+    ("PUT", "/api/financas/correcoes", {"transacao_id": "t-falsa", "subcategoria": "x"}),
+    ("DELETE", "/api/financas/correcoes", {"transacao_id": "t-falsa"}),
+    ("POST", "/api/financas/categorias", {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}),
+    ("PUT", "/api/financas/categorias/Pets", {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}),
+    ("DELETE", "/api/financas/categorias/Pets", None),
+    ("POST", "/api/financas/regras", {"padrao": "LOJA FALSA", "subcategoria": "x"}),
+    ("PUT", "/api/financas/regras/LOJA FALSA", {"padrao": "LOJA FALSA", "subcategoria": "x"}),
+    ("DELETE", "/api/financas/regras/LOJA FALSA", None),
+    ("PUT", "/api/financas/explicacoes", {"conta": CONTA, "ate": ATE, "motivo": "x"}),
+    ("DELETE", "/api/financas/explicacoes", {"conta": CONTA, "ate": ATE}),
+    ("PUT", "/api/financas/investimentos/apelido", {"holding_uuid": "h-falso", "apelido": "x"}),
+    ("DELETE", "/api/financas/investimentos/apelido", {"holding_uuid": "h-falso"}),
+    ("POST", "/api/financas/extratos", None),
+    ("GET", "/api/financas/extratos", None),
+)
+
+
+@pytest.mark.parametrize("escrita", ESCRITAS, ids=[f"{m} {r}" for m, r, _ in ESCRITAS])
+@pytest.mark.usefixtures("todos")
+def test_escrita_com_pessoa_de_outra_e_403_tambem_para_o_admin_e_nao_grava(cliente, casa, escrita):
+    """A write is always of the person logged in: ``?pessoa=`` of anyone else is refused, never written
+    to her own edits in silence (df-8x0m.23.6.8.8)."""
+    metodo, rota, corpo = escrita
+    _admin(casa)
+    antes = [cliente.get("/api/financas/edicoes", auth=quem).content for quem in (ANA, BETO)]
+    for pedida in (BETO_ID, SEM_DONO):
+        r = cliente.request(metodo, rota, params={"pessoa": pedida}, json=corpo, auth=ANA)
+        assert (r.status_code, r.json()["detail"]) == (403, "esta rota é só de quem entrou: sem ?pessoa= de outra pessoa")
+    assert [cliente.get("/api/financas/edicoes", auth=quem).content for quem in (ANA, BETO)] == antes
+
+
+def test_escrita_com_o_proprio_id_e_a_mesma_sem_ele(cliente, todos):
+    corpo = {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}
+    r = cliente.post("/api/financas/categorias", params={"pessoa": ANA_ID}, json=corpo, auth=ANA)
+    assert r.status_code == 201, r.text
+    assert "Pets" in [c["subcategoria"] for c in cliente.get("/api/financas/edicoes", auth=ANA).json()["categorias"]]
+
+
+def test_desfazer_a_correcao_e_o_apelido_de_outra_pessoa_e_404_e_os_dela_ficam(cliente, todos):
+    transacao, sub = _uma_transacao(todos, ""), _uma_categoria(cliente, ANA)
+    holding = cliente.get("/api/financas/investimentos", auth=ANA).json()["holdings"][0]["holding_uuid"]
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": sub}, auth=ANA).status_code == 200
+    assert cliente.put("/api/financas/investimentos/apelido", json={"holding_uuid": holding, "apelido": "x"},
+                       auth=ANA).status_code == 200
+    dela = cliente.get("/api/financas/edicoes", auth=ANA).content
+    beto = cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"]
+
+    assert cliente.request("DELETE", "/api/financas/correcoes", json={"transacao_id": transacao}, auth=BETO).status_code == 404
+    assert cliente.request("DELETE", "/api/financas/investimentos/apelido", json={"holding_uuid": holding},
+                           auth=BETO).status_code == 404
+    assert cliente.get("/api/financas/edicoes", auth=ANA).content == dela
+    assert cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"] == beto
+    apelidos = {h["holding_uuid"]: h["apelido"] for h in cliente.get("/api/financas/investimentos", auth=ANA).json()["holdings"]}
+    assert apelidos[holding] == "x"

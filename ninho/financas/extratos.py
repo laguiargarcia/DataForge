@@ -4,8 +4,10 @@ The server writes the PDF into the folder ``extratos`` beside the app database, 
 ``extrato`` job reads it as input. The job fails on a PDF it cannot read, and the daily job with it,
 so the upload refuses before the file gets its name in the folder, with the
 workspace's own statement reader (``regras.extrato``, one copy of the rules): the layout must be
-known, exactly one BANK account of ``cleansed.accounts`` must match, and no earlier upload may hold
-the same period of that account. Who sent each file is a row of the table ``financas_extratos_enviados``
+known, exactly one BANK account of ``cleansed.accounts`` that the person may send for must match
+(hers, or one nobody owns for the admin; df-8x0m.23.6.8.8), and no earlier upload may hold the same
+period of that account. Another person's account is not even counted: its refusal is the one of an
+account that matches nothing, and the checks after it never run. Who sent each file is a row of the table ``financas_extratos_enviados``
 of the app database, so the folder stays as the pipeline reads it and a person lists only their own.
 
 A PDF reaches the folder only whole: written to a temporary of the same folder (a name the job does
@@ -24,6 +26,7 @@ from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
 
+import polars as pl
 from pypdf import PdfReader
 
 from ninho.financas import aplicar, leitura, regras
@@ -107,9 +110,14 @@ def _ler_extrato(modulo, dados: bytes) -> tuple:
         raise Recusa("invalido", layout) from erro
 
 
-def _conta(workspace: Path, modulo, lido) -> str:
+def _conta(workspace: Path, modulo, lido, pessoa: dict) -> str:
+    """The one account of the statement among the ones <pessoa> may send for: her own, and for the admin
+    also the ones nobody owns (an account ``dim_account`` does not have yet is nobody's)."""
     contas = leitura.contas(workspace)
-    ids = [] if contas is None else modulo.contas_do_extrato(lido, contas)
+    donos = leitura.donos_das_contas(workspace)
+    suas = [conta for conta in ([] if contas is None else contas["id"].to_list())
+            if donos.get(conta) == pessoa["id"] or (pessoa["admin"] and donos.get(conta) is None)]
+    ids = [] if contas is None else modulo.contas_do_extrato(lido, contas.filter(pl.col("id").is_in(suas)))
     if len(ids) != 1:
         raise Recusa("invalido", f"a agência e a conta do extrato casam com {len(ids)} contas BANK dos dados "
                                  "(precisa ser 1)")
@@ -188,15 +196,15 @@ def _gravar(conn: sqlite3.Connection, pasta: Path, nome: str, dados: bytes, linh
         temporario.unlink(missing_ok=True)
 
 
-def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: str, nome: str,  # noqa: PLR0913 -- the database and the folder and the workspace and who and the name and the bytes
+def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: dict, nome: str,  # noqa: PLR0913 -- the database and the folder and the workspace and who and the name and the bytes
             dados: bytes) -> dict:
-    """Keep the PDF <dados> as <nome> in <pasta>, sent by <pessoa>; what the screen shows of it. ``Recusa``
+    """Keep the PDF <dados> as <nome> in <pasta>, sent by <pessoa> (``id`` and ``admin``); what the screen shows of it. ``Recusa``
     otherwise, before the folder is made or any file written. Blocking: the route runs it off the event loop."""
     conferir_nome(nome)
     _conferir_pdf(dados)
     modulo = regras.extrato(workspace)
     lido, periodo = _ler_extrato(modulo, dados)
-    conta = _conta(workspace, modulo, lido)
+    conta = _conta(workspace, modulo, lido, pessoa)
     resumo = hashlib.sha256(dados).hexdigest()
     enviado = datetime.now(UTC).isoformat()
     with _TRAVA:
@@ -204,7 +212,7 @@ def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: str,
         _recusar_mesmo_periodo(conn, pasta, modulo, lido, conta)
         if pasta.is_dir():
             _limpar_parciais(pasta)
-        _gravar(conn, pasta, nome, dados, (nome, pessoa, resumo, len(dados), enviado,
+        _gravar(conn, pasta, nome, dados, (nome, pessoa["id"], resumo, len(dados), enviado,
                                            periodo[0].isoformat(), periodo[1].isoformat(), conta))
     return {"arquivo": nome, "tamanho": len(dados), "enviado_em": enviado,
             "periodo": {"de": periodo[0].isoformat(), "ate": periodo[1].isoformat()}}

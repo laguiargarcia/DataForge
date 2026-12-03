@@ -200,6 +200,15 @@ def contas_publicadas(workspace: Path) -> list[dict]:
         t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
 
 
+def donos_das_contas(workspace: Path) -> dict[str, str | None]:
+    """The owner of each account of the published ``dim_account`` (its ``pessoa``, None when nobody's);
+    empty while the pipeline has not published it."""
+    try:
+        return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pessoa")).iter_rows())
+    except TabelaAusente:
+        return {}
+
+
 def holdings_publicados(workspace: Path, dono: str | None) -> list[dict]:
     """The holdings of ``dono`` in the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
     ``instituicao``, ``subtipo``, ``vencimento``, ``valor``, ``conta_no_investido``): the ones in the

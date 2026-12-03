@@ -22,7 +22,9 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   (`ninho/financas/leitura.py::_de`). On the reading routes (`/transacoes`, `/meses`, `/resumo`, `/conferencia`,
   `/investimentos`, `/edicoes`) `?pessoa=<id>` is for the admin only, who then receives that person's answer, and
   `?pessoa=sem-dono` gives him the rows nobody owns; anyone else asking for another person's gets 403
-  (`ninho/financas/rotas.py::_de_quem`, `::SEM_DONO`). Writes are always the logged person's, on her own rows.
+  (`ninho/financas/rotas.py::_de_quem`, `::SEM_DONO`). Writes are always the logged person's, on her own rows;
+  a write with `?pessoa=` of anyone else is 403 (`rotas.py::_propria`). A statement PDF is accepted only for an
+  account of hers (the admin: also one nobody owns); another person's is refused like an account that matches nothing.
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
 - Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
@@ -40,7 +42,7 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   workspace, `execucao: null` and `aviso`; `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
   declared length first, then what arrives), 415 not `application/pdf`, 422 a name that is not a plain `.pdf` file
   name (no device name such as `con.x.pdf`, ASCII only), content that does not start `%PDF-` and end `%%EOF`,
-  that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one BANK
+  that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one of her (for the admin, also nobody's) BANK
   account of `cleansed.accounts`, 409 same bytes under any name, a name already taken or the same period of the same
   account already sent (the texts never say who sent it), 502 (the PDF stays, the text says so) when the engine
   does not answer. The upload reads the statement with the workspace's own reader, loaded as the other pipeline

@@ -101,9 +101,9 @@ def rodar_demo_uma_vez(pasta: Path) -> Path:
 def montar_demo(home: Path) -> None:
     """``finance_demo`` under <home>, run again once the demo is ana's, so her id is on every row of the
     lake (the routes answer each person her own rows, df-8x0m.23.6.8.8). The second run, not the apply
-    the skeleton uses (``scripts/dev/esqueleto.py::entregar_o_demo``), because the apply leaves
-    ``fact_transaction`` and the investment positions with the old owner (df-8x0m.23.6.8.17, .22); the
-    seed it runs again changes nothing in a database that has rows. The edits database is then put back
+    the skeleton uses (``scripts/dev/esqueleto.py::entregar_o_demo``), only for ``report_investimentos``:
+    the apply does not run ``fact_investment_position``, so the position, and the summary's ``investido``,
+    keep the old owner (df-8x0m.23.6.8.22); the seed it runs again changes nothing in a database that has rows. The edits database is then put back
     as the first seed left it, with the placeholder owner, so the tests of the adoption still find it;
     ana's first request adopts it again, the same edits the lake was classified with."""
     rodar_job(home, "finance_demo")
