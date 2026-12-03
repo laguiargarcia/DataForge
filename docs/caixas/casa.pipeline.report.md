@@ -31,6 +31,13 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 
 ## Rules and invariants
 
+- `report_investimentos_holdings` (df-jppv.4) has one row per holding of `dim_investment`: its name, institution,
+  subtype, maturity, latest snapshot and value, and `conta_no_investido`, whether it is in the `posicao` of the last
+  month that has snapshots. The values of the rows that count add up to that `posicao`: both take the month's rows
+  from `scripts/report/report_lib.py::_posicao_por_mes`, so the list of the Investimentos screen and the Investido
+  cannot disagree (`tests/test_report_v3_propriedades.py::test_the_holdings_that_count_add_up_to_the_investido_of_the_last_month`).
+  A holding that stopped arriving before that month, or was redeemed at maturity (df-dsy4), is listed with its last
+  value and does not count.
 - One classified row per live transaction (not netted), none lost or repeated: two `validate()`
   calls before the write (`classify.py`, df-ahua.22).
 - `edicao_aplicada` is written after the classification, so a failed classify keeps the old version
