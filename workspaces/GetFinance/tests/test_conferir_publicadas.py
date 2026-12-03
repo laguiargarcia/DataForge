@@ -82,6 +82,16 @@ def test_tabelas_limita_a_conferencia_as_que_o_job_escreve(lago, tmp_path, capsy
     assert _roda(tmp_path, "--tabelas", "dim_account,fact_transaction") == 1
 
 
+# reclassificar does not confer fact_transaction: unreadable, it must not fail the apply (df-8x0m.23.45.5).
+def test_uma_tabela_ilegivel_fora_de_tabelas_nao_derruba_a_conferencia(lago, tmp_path, capsys):
+    shutil.rmtree(lago / "fact_transaction")
+    (lago / "fact_transaction" / "_delta_log").mkdir(parents=True)
+    assert _roda(tmp_path, "--tabelas", "dim_account,report_saude") == 0
+    assert "fact_transaction" not in capsys.readouterr().out
+    assert _roda(tmp_path) == 1
+    assert "fact_transaction: a tabela publicada não se lê" in capsys.readouterr().out
+
+
 def test_uma_tabela_fora_da_lista_em_tabelas_e_recusada(lago, tmp_path):
     # A misspelt name would otherwise confer nothing and pass.
     fim = _roda(tmp_path, "--tabelas", "dim_account,dim_acount")

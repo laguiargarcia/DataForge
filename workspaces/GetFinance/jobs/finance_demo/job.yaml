@@ -214,15 +214,16 @@ tasks:
   # with its declared schema and fails naming each difference; job_failed turns that into a failed run
   # and alert_failure still leaves its notice. After lancamentos_suspeitos, the last writer of a published
   # table (extrato, veredito_suspeitos and conferencia_fatura write none); skipped when it did not
-  # succeed, a failure job_failed already catches. One attempt: a retry reads the same tables.
+  # succeed, a failure job_failed already catches. Three attempts, 10 s apart, like
+  # alert_warnings: a file of a _delta_log that Windows holds locked for an instant reads on the next one (df-8x0m.23.45.5).
   - name: conferir_publicadas
     script: validation/conferir_publicadas.py
     params:
       target: curated
     depends_on: [lancamentos_suspeitos]
     retry:
-      attempts: 1
-      delay_seconds: 0
+      attempts: 3
+      delay_seconds: 10
 
   # Extrato do banco (df-z4fh.5): os PDFs de ninho-dados/extratos/ (conexão extratos) viram curated.extrato,
   # curated.extrato_saldos (o saldo de cada dia e se ele fecha com os lançamentos) e curated.extrato_arquivos.

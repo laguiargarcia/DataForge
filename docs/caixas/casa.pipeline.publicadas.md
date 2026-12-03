@@ -22,10 +22,12 @@ second, df-8x0m.23.45.2.
 - `workspaces/GetFinance/scripts/report/publicadas.py::PUBLICADAS`: table name to `{column: type}`.
   It started as every curated table `ninho/financas/leitura.py` reads (published-tables.md, "What
   crosses"). `report_lib.py` takes the schema of `report_investimentos_holdings` from it.
-- `publicadas.py::conferir`: given a `curated` folder, one line per difference, naming the table and
+- `publicadas.py::conferir`: given a `curated` folder and, optionally, the tables to check (all of
+  them when left out; only those are opened), one line per difference, naming the table and
   the column: a published table missing, a column the lake has and the declaration does not, a
   declared column the lake lacks, a type changed, a table whose `_delta_log` has no commit (a write
-  cut in the middle: its own line, and the other tables are still compared). Column order does not
+  cut in the middle) or has a file that cannot be read (locked or refused by the system): its own
+  line, and the other tables are still compared. Column order does not
   count; a table outside the list is not looked at.
 - `workspaces/GetFinance/scripts/validation/conferir_publicadas.py`, the task `conferir_publicadas`:
   prints each line of `conferir` over the `curated` connection and exits 1 when there is any, so the

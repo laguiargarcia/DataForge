@@ -98,6 +98,13 @@ def test_etl_tag_pagamento_cartao(tag):
         "Pagamento cartão", "Pagamento cartão", "Pagamento cartão", "saida")
 
 
+def test_o_debito_que_pagou_o_cartao_de_outra_pessoa_e_classificado_como_linha_sem_tag():
+    # df-8x0m.23.6.8.19: it is an expense of the payer, routed like any untagged row.
+    assert (_route(_row("1", SAIDA, "PAGTO FATURA", etl_tag="paid_anothers_card"))
+            == _route(_row("1", SAIDA, "PAGTO FATURA", etl_tag=None)))
+    assert _route(_row("1", SAIDA, "PAGTO FATURA", etl_tag="paid_anothers_card"))[0] != "Pagamento cartão"
+
+
 def test_regra_mais_longa_vence():
     rules = _rules(("UBER", "Transporte"), ("UBER EATS", "Delivery"))
     assert _route(_row("1", SAIDA, "UBER EATS SP"), rules)[0] == "Delivery"

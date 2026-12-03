@@ -235,6 +235,35 @@ df = df.with_columns(
     .otherwise(pl.col("etl_tag"))
 )
 
+# One person pays another's card (df-8x0m.23.6.8.19, decided by Lucas 2026-12-03): the bank leg, which its
+# category tagged above, is money that left the payer for good, so it is an expense of hers and not the
+# payment of a card of her own. It is the leg with no card leg of its owner of equal |amount| within the
+# window but with one of another person; both accounts have an owner, so an account nobody marked yet
+# never turns a payment into an expense. The tag keeps the pair known to the leg-without-pair warning;
+# the classification treats it as any untagged row. The card leg stays a payment: that bill was paid.
+_paid_card_legs = with_owner(df.filter(pl.col("etl_tag") == TAG_CARD_PAYMENT_CARD), owners).select(
+    pl.col("amount").abs().round(2).alias("_pay_abs"),
+    pl.col("date").alias("_pay_date"),
+    pl.col(OWNER).alias("_card_owner"),
+)
+_bank_with_card = (
+    df.filter(pl.col("etl_tag") == "card_payment_bank")
+    .pipe(with_owner, owners)
+    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date", OWNER)
+    .join(_paid_card_legs, on="_pay_abs")
+    .filter((pl.col("date") - pl.col("_pay_date")).dt.total_days().abs() <= MIRROR_WINDOW_DAYS)
+)
+_own_card_ids = _bank_with_card.filter(pl.col(OWNER).eq_missing(pl.col("_card_owner")))["id"]
+_anothers_card_ids = _bank_with_card.filter(
+    pl.col(OWNER).is_not_null() & pl.col("_card_owner").is_not_null() & (pl.col(OWNER) != pl.col("_card_owner"))
+    & ~pl.col("id").is_in(_own_card_ids.implode())
+)["id"].unique()
+df = df.with_columns(
+    etl_tag=pl.when(pl.col("id").is_in(_anothers_card_ids.implode()))
+    .then(pl.lit(TAG_PAID_ANOTHERS_CARD))
+    .otherwise(pl.col("etl_tag"))
+)
+
 # df-0fc: reversal netting. Candidates: CREDIT-account rows with a cc_bill_id, not payment
 # legs. Within (cc_bill_id, |amount|), pair k = min(#DEBIT, #CREDIT) rows per side, earliest
 # first (date, id) — both members of a pair get netting_applied=True. Flag, never drop.

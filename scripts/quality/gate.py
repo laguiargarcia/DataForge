@@ -32,7 +32,7 @@ import sysconfig
 import tempfile
 import tokenize
 import tomllib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -301,18 +301,43 @@ def published_tables() -> set[str] | str:
         tree = ast.parse((ROOT / PUBLISHED_LIST).read_text(encoding="utf-8"))
     except (OSError, SyntaxError, UnicodeDecodeError) as error:
         return f"{PUBLISHED_LIST} cannot be read: {type(error).__name__}"
-    for node in tree.body:
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
-        if any(isinstance(t, ast.Name) and t.id == "PUBLICADAS" for t in targets):
-            keys = node.value.keys if isinstance(node.value, ast.Dict) else [None]
-            if all(isinstance(k, ast.Constant) and isinstance(k.value, str) for k in keys):
-                return {k.value for k in keys}
-            return f"PUBLICADAS in {PUBLISHED_LIST} is not a dict literal whose keys are all string literals"
-    return f"{PUBLISHED_LIST} has no PUBLICADAS at module level"
+    lists = [n for n in tree.body if any(isinstance(t, ast.Name) and t.id == "PUBLICADAS" for t in _targets(n))]
+    if not lists:
+        return f"{PUBLISHED_LIST} has no PUBLICADAS at module level"
+    keys = lists[0].value.keys if isinstance(lists[0].value, ast.Dict) else [None]
+    if not all(isinstance(k, ast.Constant) and isinstance(k.value, str) for k in keys):
+        return f"PUBLICADAS in {PUBLISHED_LIST} is not a dict literal whose keys are all string literals"
+    return {k.value for k in keys}
+
+
+def _targets(node: ast.stmt) -> list[ast.expr]:
+    """What an assignment statement (`A = B = ...` or `A: T = ...`) binds; nothing for any other statement."""
+    if isinstance(node, ast.Assign):
+        return node.targets
+    if isinstance(node, ast.AnnAssign):
+        return [node.target]
+    return []
+
+
+def _bound_name(node: ast.AST) -> str | None:
+    """The name a node binds: an assignment or deletion target, a parameter, a def or class, an import, an
+    `except ... as` or a match capture."""
+    match node:
+        case ast.Name(ctx=ast.Store() | ast.Del()):
+            return node.id
+        case ast.arg():
+            return node.arg
+        case ast.FunctionDef() | ast.AsyncFunctionDef() | ast.ClassDef() | ast.ExceptHandler() | ast.MatchAs() | ast.MatchStar():
+            return node.name
+        case ast.alias():
+            return (node.asname or node.name).partition(".")[0]
+    return None
 
 
 def _module_constants(tree: ast.Module) -> dict[str, object]:
-    """The module-level names bound once to a literal (a string, a tuple of them...)."""
+    """The module-level names bound to a literal (a string, a tuple of them...) and nowhere else in the module:
+    a parameter, a local, a rebinding or `+=` under the same name makes it no constant."""
+    bindings = Counter(name for n in ast.walk(tree) if (name := _bound_name(n)))
     constants = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
@@ -320,7 +345,7 @@ def _module_constants(tree: ast.Module) -> dict[str, object]:
                 constants[node.targets[0].id] = ast.literal_eval(node.value)
             except ValueError:
                 continue
-    return constants
+    return {name: value for name, value in constants.items() if bindings[name] == 1}
 
 
 def _constant_value(node: ast.expr | None, constants: dict[str, object]) -> object:
@@ -340,16 +365,28 @@ def _argument(call: ast.Call, position: int, keyword: str) -> ast.expr | None:
     return next((k.value for k in call.keywords if k.arg == keyword), None)
 
 
-def _imported_as(tree: ast.Module) -> dict[str, str]:
-    """Each local name an import binds under an alias (`from polars import read_parquet as rp`), and what it
-    imported."""
-    return {a.asname: a.name.rpartition(".")[2] for n in ast.walk(tree) if isinstance(n, ast.Import | ast.ImportFrom)
-            for a in n.names if a.asname}
+def _meanings(rel: str, tree: ast.Module) -> dict[str, str]:
+    """What a local name stands for when it is not itself: each name an import binds under an alias (`from polars
+    import read_parquet as rp`) stands for what it imported; outside leitura.py a module's own `def _ler` makes
+    the bare name `_ler` that function, not the lake reader."""
+    meanings = {a.asname: a.name.rpartition(".")[2] for n in ast.walk(tree) if isinstance(n, ast.Import | ast.ImportFrom)
+                for a in n.names if a.asname}
+    if rel != LAKE_READ_HOME[0] and any(isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == LAKE_READ_HOME[1]
+                                        for n in ast.walk(tree)):
+        meanings[LAKE_READ_HOME[1]] = "a function of this module"
+    return meanings
 
 
-def _name_of(node: ast.AST, aliases: dict[str, str]) -> str | None:
+def _ler_imports(rel: str, tree: ast.Module) -> list[Finding]:
+    """`from ...leitura import _ler`: a module holding _ler could hand it on to one the gate does not tie to it."""
+    return [Finding(rel, "DF006", n.lineno, "_ler imported outside leitura.py: call a function of leitura, which names "
+                    "its table there") for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+            and (n.module or "").rpartition(".")[2] == "leitura" and any(a.name == LAKE_READ_HOME[1] for a in n.names)]
+
+
+def _name_of(node: ast.AST, meanings: dict[str, str]) -> str | None:
     if isinstance(node, ast.Name):
-        return aliases.get(node.id, node.id)
+        return meanings.get(node.id, node.id)
     if isinstance(node, ast.Attribute):
         return node.attr
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -367,8 +404,11 @@ def _home_nodes(rel: str, tree: ast.Module) -> set[int]:
 
 def _read_call(rel: str, call: ast.Call, constants: dict[str, object], published: set[str] | None) -> list[Finding]:
     """DF006 for one call of _ler: a table that is not a module constant naming a published table (not looked
-    at when ``published`` is None: the list cannot be read), a layer other than curated."""
+    at when ``published`` is None: the list cannot be read), a layer other than curated, an unpacked argument."""
     found = []
+    if any(isinstance(a, ast.Starred) for a in call.args) or any(k.arg is None for k in call.keywords):
+        found.append(Finding(rel, "DF006", call.lineno, "_ler gets an unpacked argument (*args or **kwargs): spell "
+                             "the table and the layer, so the gate can check them"))
     tabela = _argument(call, 1, "tabela")
     value = _constant_value(tabela, constants)
     if not isinstance(value, str):
@@ -387,25 +427,26 @@ def _read_call(rel: str, call: ast.Call, constants: dict[str, object], published
 
 def lake_reads(rel: str, published: set[str] | str) -> list[Finding]:
     """DF006 in a file of ninho/: a lake reader named outside leitura._ler, _ler used other than called, and each
-    call of _ler that reads a table outside the published list or outside data/curated. A name imported under
-    an alias counts as what it imported. When the list cannot be read (``published`` is the reason), the file's
-    first call of _ler carries one finding that says why, in place of one per table."""
+    call of _ler that reads a table outside the published list or outside data/curated; _ler imported by name.
+    A name imported under an alias counts as what it imported. When the list cannot be read (``published`` is the
+    reason), a file that calls _ler gets one finding that says why, in place of one per table, on line 0: no
+    noqa reaches it."""
     try:
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
     except (SyntaxError, UnicodeDecodeError):
         return []  # ruff reports the syntax error
-    constants, home, aliases = _module_constants(tree), _home_nodes(rel, tree), _imported_as(tree)
+    constants, home, meanings = _module_constants(tree), _home_nodes(rel, tree), _meanings(rel, tree)
     called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
-    reads = sorted((n for n in ast.walk(tree) if isinstance(n, ast.Call) and _name_of(n.func, aliases) == LAKE_READ_HOME[1]),
+    reads = sorted((n for n in ast.walk(tree) if isinstance(n, ast.Call) and _name_of(n.func, meanings) == LAKE_READ_HOME[1]),
                    key=lambda n: (n.lineno, n.col_offset))
-    found = []
+    found = _ler_imports(rel, tree)
     if isinstance(published, str) and reads:
-        found.append(Finding(rel, "DF006", reads[0].lineno, f"the published list cannot be read, so no table of ninho "
-                             f"can be checked: {published}"))
+        found.append(Finding(rel, "DF006", 0, f"the published list cannot be read, so no table of ninho can be checked "
+                             f"(first call of _ler on line {reads[0].lineno}): {published}"))
     for call in reads:
         found += _read_call(rel, call, constants, None if isinstance(published, str) else published)
     for node in ast.walk(tree):
-        name = _name_of(node, aliases)
+        name = _name_of(node, meanings)
         if name in LAKE_READERS and id(node) not in home:
             found.append(Finding(rel, "DF006", node.lineno, f"{name} outside leitura._ler: ninho reads the lake "
                                  "only there, so the gate sees each table it reads"))

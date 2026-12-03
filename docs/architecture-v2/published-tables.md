@@ -149,7 +149,10 @@ the lists are of each person's own last card month. With one owner every table i
 - Each job that writes a published table (the daily job, its demo and "apply") ends with a task,
   `conferir_publicadas` (df-8x0m.23.45.2), that compares the tables the job rebuilds with their
   declared schema and fails the run when they differ, naming table and column. "Apply" leaves out
-  `fact_transaction`, which only the daily job writes. The statement job `extrato` writes no
+  `fact_transaction`, which only the daily job writes. The task opens only the tables it checks, and
+  a table whose log cannot be read (a write cut in the middle, or a file Windows holds locked for an
+  instant) is one line like any other difference; it is tried three times, 10 s apart, so a passing
+  lock does not fail an apply (df-8x0m.23.45.5). The statement job `extrato` writes no
   published table and has no such task.
 - A test of the server reads every published table of the synthetic run through its routes:
   `tests/ninho/test_publicadas.py::test_cada_tabela_publicada_e_lida_por_uma_rota` (fact_transaction
