@@ -112,9 +112,10 @@ pipeline stamps on `dim_account` and the tables per transaction or account (df-8
   bank through the item's accounts. A per-account mark reaches them only through "every account of
   the item has the same owner".
 - **Cross-account pairing.** `cleansed2curated/cleansed2curated.py` (`_bank_mirror_ids`,
-  `_pix_mirror_ids`, `_mirror_ids`) pairs a bank debit with a card payment of the same amount
-  across all accounts. With two people it must pair only within one person, or her card payment
-  can cancel against his debit.
+  `_pix_mirror_ids`, `_mirror_ids`) pairs a bank debit with a card payment of the same amount.
+  It pairs only within one person (df-8x0m.23.6.8.7), or her card payment would cancel against
+  his debit: when one pays the other's card, each sees only their own side, and an account
+  nobody owns pairs only with another nobody owns.
 
 ### How accounts arrive today
 
