@@ -60,6 +60,12 @@ where to look up the script that writes a table; what each curated table holds:
   day's transactions and positions (`jobs/finance_daily/job.yaml`). In `reclassificar` the task comes
   after `classify`, which records the version of the edits as applied, so a failure of the investments
   dim (a bad entry of `config/investments.yaml`) also fails an "apply" of a category edit.
+- `dim_investment` is checked before its write (`functions.py::DIM_INVESTMENT_RULES`): a null or
+  repeated `holding_uuid` stops the task; a holding of an item with no bank/credit account enters under
+  the institution `unknown` (`functions.py::UNKNOWN_INSTITUTION`), the run goes on, and the finding
+  `curated.dim_investment: institution is unknown` stays a pending notice of the ninho finance screen
+  while it lasts (df-jppv.7; [validation](casa.pipeline.validation.md)). Only the count reaches the
+  screen; the log quotes the Pluggy ids, never `holding_uuid`, which carries the holding's name.
 
 ## How to run and test
 

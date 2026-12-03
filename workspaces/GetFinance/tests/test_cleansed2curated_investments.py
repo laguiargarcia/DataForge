@@ -1,3 +1,4 @@
+import json
 import shutil
 import sys
 import tempfile
@@ -323,6 +324,51 @@ def test_unnamed_holding_of_an_item_without_accounts_enters_as_unknown(tmp_path)
 
     assert [(r["holding_uuid"], r["institution"]) for r in _read_dim(tmp_path)] == [
         ("unknown-cdb-2031-07-22", "unknown")]
+
+
+def _pending_data_notices(tmp_path: Path) -> list[dict]:
+    # What the ninho finance screen gets: alert_warnings turns this run's findings into the data
+    # lines of data/avisos/pendentes.jsonl, as at the end of finance_daily.
+    _delta_util.run_script("validation", "alert_warnings", [], tmp_path)
+    lines = (tmp_path / "avisos" / "pendentes.jsonl").read_text(encoding="utf-8").splitlines()
+    return [n for n in map(json.loads, lines) if n["kind"] == "data"]
+
+
+def test_a_holding_without_institution_is_a_pending_notice_while_it_lasts(tmp_path):
+    # The one notice of the investments redesign (df-jppv.7): the holding enters the position under
+    # "unknown" and the run goes on, and the owner is told, by count only, until its item gets a
+    # bank/credit account that names the institution.
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-orfao", "itemId": "item-sem-conta", "type": "FIXED_INCOME", "subtype": "CDB",
+         "name": "CDB ORFAO FICTICIO", "dueDate": "2031-07-22T03:00:00.000Z"},
+        {"id": "inv-1", "itemId": "item-ficticio", "type": "EQUITY", "name": "ACAO FICTICIA"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert sorted((r["pluggy_holding_id"], r["institution"]) for r in _read_dim(tmp_path)) == [
+        ("inv-1", "Banco Fictício"), ("inv-orfao", "unknown")]
+    notices = _pending_data_notices(tmp_path)
+    assert [(n["check"], n["rule"], n["count"]) for n in notices] == [
+        ("curated.dim_investment", "institution is unknown", 1)]
+    text = (tmp_path / "avisos" / "pendentes.jsonl").read_text(encoding="utf-8")
+    for value in ("inv-orfao", "ORFAO", "unknown-cdb"):   # no id, name nor derived identity on a screen
+        assert value not in text
+
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício",
+                                                           "item-sem-conta": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    assert {r["institution"] for r in _read_dim(tmp_path)} == {"Banco Fictício"}
+    assert _pending_data_notices(tmp_path) == []
+
+
+def test_without_a_holding_of_unknown_institution_no_notice_is_pending(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-1", "itemId": "item-ficticio", "type": "EQUITY", "name": "ACAO FICTICIA"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    assert _pending_data_notices(tmp_path) == []
 
 
 def _identities(tmp_path: Path) -> dict:
