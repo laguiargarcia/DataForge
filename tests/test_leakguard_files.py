@@ -312,8 +312,19 @@ def test_from_a_subdirectory_an_absolute_path_in_the_repository_is_still_asked(r
     repo("a.tmp", "ok\n")
     _git("add", "-f", "a.tmp", cwd=tmp_path)
     monkeypatch.chdir(tmp_path / "sub")
-    assert run(capsys, str(tmp_path / "a.tmp"))[2] == [
-        f"PRIVATE: {(tmp_path / 'a.tmp').as_posix()} is a {leakguard_files.PRIVATE_FILE}"]
+    assert run(capsys, str(tmp_path / "a.tmp"))[2] == [f"PRIVATE: a.tmp is a {leakguard_files.PRIVATE_FILE}"]
+
+
+def test_the_path_rules_read_a_path_from_the_repository_top_however_it_was_written(repo, capsys, tmp_path, monkeypatch):
+    """df-g2ot.3: an absolute path, or one relative to a subdirectory, is judged as the path from the
+    top: a workspace's data/ and a private surface stay private however the caller spells them."""
+    repo("workspaces/W/data/x.csv", "a,b\n")
+    repo("docs/phases/a.md", "ok\n")
+    expected = [f"PRIVATE: workspaces/W/data/x.csv is a {leakguard_files.PRIVATE_FILE}",
+                "PATH-BLOCK: docs/phases/a.md is under a private surface"]
+    assert run(capsys, str(tmp_path / "workspaces/W/data/x.csv"), str(tmp_path / "docs/phases/a.md"))[2] == expected
+    monkeypatch.chdir(tmp_path / "workspaces/W")
+    assert run(capsys, "data/x.csv", "../../docs/phases/a.md")[2] == expected
 
 
 def test_history_finds_a_real_value_in_a_non_ascii_file_name(repo, capsys, tmp_path, monkeypatch):

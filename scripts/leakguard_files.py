@@ -112,6 +112,16 @@ def _outside(path, top):
     return not (Path(os.path.realpath(full.parent)) / full.name).is_relative_to(Path(os.path.realpath(top)))
 
 
+def _from_top(path, top):
+    """`path` relative to the repository at `top`, in posix form, so the path rules see
+    workspaces/W/data/x.csv whether it came absolute or from a subdirectory; as given (posix) when it
+    is outside. Its directory is resolved as in _outside, not the file itself."""
+    if _outside(path, top):
+        return Path(path).as_posix()
+    full = Path(os.path.abspath(path))
+    return (Path(os.path.realpath(full.parent)) / full.name).relative_to(Path(os.path.realpath(top))).as_posix()
+
+
 def _gitignored(files):
     """The files .gitignore excludes: tracked or staged anyway, they were force-added. check-ignore
     exits 1 when none is excluded. A file outside the repository (the commit message file, which a
@@ -155,17 +165,22 @@ def _binary_in_workspace(rel, data):
 
 def check_files(files, sources):
     """Every finding in these files, in order; a private file is reported without being read."""
-    norms = [Path(f).as_posix() for f in files]
-    ignored = _gitignored(norms)
+    if not files:
+        return []
+    given = [Path(f).as_posix() for f in files]   # as the caller wrote them: what is read and asked to git
+    top = Path(_git("rev-parse", "--show-toplevel").strip())
+    rels = {path: _from_top(path, top) for path in given}
+    ignored = {rels.get(path, path) for path in _gitignored(given)}
     failures = []
-    for rel in norms:
+    for path in given:
+        rel = rels[path]
         shown, failures_in_path = _path_failures(rel, sources)
         failures += failures_in_path
         reason = _private_reason(rel, ignored, shown)
         if reason:
             failures.append(reason)
             continue
-        data = _read_bytes(Path(rel))
+        data = _read_bytes(Path(path))
         if data is None:
             continue
         if _binary_in_workspace(rel, data):
