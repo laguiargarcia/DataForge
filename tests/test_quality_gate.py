@@ -130,6 +130,18 @@ def test_app_backend_reads_delta_only_through_the_pool(tmp_path, monkeypatch):
         assert rules_for(tmp_path, monkeypatch, elsewhere, source) == []
 
 
+def test_df002_and_df003_take_no_suppression(tmp_path, monkeypatch):
+    """Review of df-8x0m.23.45.3 (M7): only DF006 is suppressible; a noqa naming DF002 or DF003 leaves the finding."""
+    source = (
+        "a = 'sqlite:///x.db'  # noqa: DF002 -- a fake reason\n"
+        "import polars as pl\n"
+        "df = pl.read_delta('t')  # noqa: DF003 -- a fake reason\n"
+        "b = 'sqlite:///y.db'  # noqa: DF006 -- a fake reason\n"
+    )
+    assert rules_for(tmp_path, monkeypatch, "workspaces/ws/apps/painel/backend/main.py", source) == [
+        ("DF002", 1), ("DF003", 3), ("DF002", 4)]
+
+
 REAL_ROOT = gate.ROOT
 LEITURA = gate.LAKE_READ_HOME[0]
 
@@ -191,12 +203,90 @@ def test_a_name_imported_under_an_alias_counts_as_what_it_imported(tmp_path, mon
         "apelido = ler\n"
     )
     found = sorted(rules_for(tmp_path, monkeypatch, "ninho/financas/rotas.py", source))
-    assert found == [("DF006", 6), ("DF006", 6), ("DF006", 8), ("DF006", 8), ("DF006", 8), ("DF006", 9)]
+    assert found == [("DF006", 3), ("DF006", 6), ("DF006", 6), ("DF006", 8), ("DF006", 8), ("DF006", 8), ("DF006", 9)]
+
+
+@pytest.mark.parametrize("importa", [
+    "from .leitura import _ler",
+    "from .leitura import _ler as ler",
+    "from ninho.financas.leitura import contas, _ler",
+])
+def test_importing_ler_outside_leitura_is_a_finding(tmp_path, monkeypatch, importa):
+    """Review of df-8x0m.23.45.3 (N2): a module that imports _ler could hand it on (`__all__`, a re-export) to one
+    the gate does not tie to it; outside leitura.py the import itself is DF006."""
+    _published(tmp_path, ["publicada"])
+    source = f"{importa}\n__all__ = ['ler']\n"
+    assert rules_for(tmp_path, monkeypatch, "ninho/financas/a.py", source) == [("DF006", 1)]
+    assert rules_for(tmp_path, monkeypatch, "ninho/financas/b.py", "from . import leitura\n") == []
+
+
+def test_a_name_bound_more_than_once_is_not_a_constant(tmp_path, monkeypatch):
+    """Review of df-8x0m.23.45.3 (M1): a parameter, a local, a module rebinding or `+=` under the constant's name
+    hides what _ler gets; such a name is no constant, so each of those calls is DF006."""
+    _published(tmp_path, ["publicada"])
+    for source, line in [
+        ("PUB = 'publicada'\ndef f(w, PUB):\n    return _ler(w, PUB, None)\n", 3),
+        ("PUB = 'publicada'\ndef f(w):\n    PUB = 'interna'\n    return _ler(w, PUB, None)\n", 4),
+        ("PUB = 'publicada'\nif True:\n    PUB = 'interna'\ndef f(w):\n    return _ler(w, PUB, None)\n", 5),
+        ("PUB = 'publicada'\nPUB += '_interna'\ndef f(w):\n    return _ler(w, PUB, None)\n", 4),
+        ("PUB = 'publicada'\ndef f(w):\n    global PUB\n    PUB = 'interna'\n    return _ler(w, PUB, None)\n", 5),
+        ("PUB = 'publicada'\ndef f(w):\n    return [_ler(w, PUB, None) for PUB in ('interna',)]\n", 3),
+    ]:
+        assert rules_for(tmp_path, monkeypatch, "ninho/m.py", source) == [("DF006", line)], source
+
+
+def test_unpacked_arguments_to_ler_are_a_finding(tmp_path, monkeypatch):
+    """Review of df-8x0m.23.45.3 (M2): `**{...}` or `*rest` would carry a layer (or a table) the gate cannot see."""
+    _published(tmp_path, ["publicada"])
+    source = (
+        "PUB = 'publicada'\n"
+        "def f(w, rest):\n"
+        "    return _ler(w, PUB, None, **{'camada': 'raw'}), _ler(w, PUB, None, *rest)\n"
+        "def ok(w):\n"
+        "    return _ler(w, PUB, None)\n"
+    )
+    # One finding per unpacking, and `*rest` in the place of camada is a layer that is not curated too.
+    assert rules_for(tmp_path, monkeypatch, "ninho/m.py", source) == [("DF006", 3)] * 3
+
+
+def test_a_module_s_own_ler_is_not_the_lake_reader(tmp_path, monkeypatch):
+    """Review of df-8x0m.23.45.3 (M4): a module of ninho other than leitura.py that defines its own _ler (reading
+    JSON, say) calls that one; the rule leaves it alone, and a lake reader inside it is still a finding."""
+    _published(tmp_path, ["publicada"])
+    source = (
+        "import json\n"
+        "def _ler(caminho):\n"
+        "    return json.loads(caminho.read_text())\n"
+        "def f(caminho):\n"
+        "    return _ler(caminho), list(map(_ler, [caminho]))\n"
+    )
+    assert rules_for(tmp_path, monkeypatch, "ninho/config.py", source) == []
+    lendo = "import polars as pl\ndef _ler(caminho):\n    return pl.read_parquet(caminho)\n"
+    assert rules_for(tmp_path, monkeypatch, "ninho/config.py", lendo) == [("DF006", 3)]
+
+
+def test_an_unreadable_list_is_a_finding_no_noqa_silences(tmp_path, monkeypatch):
+    """Review of df-8x0m.23.45.3 (N1): with the list broken, the finding that says so sits on line 0, where no
+    noqa reaches; a noqa on the file's first call of _ler (the reviewer's case) leaves it standing."""
+    _published(tmp_path, [])
+    (tmp_path / gate.PUBLISHED_LIST).write_text("PUBLICADAS = {\n", encoding="utf-8")
+    source = (
+        "INTERNA = 'interna'\n"
+        "PUB = 'publicada'\n"
+        "def f(w):\n"
+        "    return _ler(w, INTERNA, None)  # noqa: DF006 -- a fake reason\n"
+        "def g(w):\n"
+        "    return _ler(w, PUB, None)\n"
+    )
+    found = rules_for(tmp_path, monkeypatch, "ninho/financas/leitura.py", source)
+    assert found == [("DF006", 0)]
+    assert "line 4" in gate.project_rules(["ninho/financas/leitura.py"])[0].message
 
 
 @pytest.mark.parametrize("lista", [
     None,
     "PUBLICADAS = {\n",
+    "PUBLICADAS: dict\n",
     "OUTRA = {'publicada': {}}\n",
     "PUBLICADAS = dict(publicada={})\n",
     "A = {'outra': {}}\nPUBLICADAS = A | {'publicada': {}}\n",
@@ -214,7 +304,7 @@ def test_a_published_list_that_cannot_be_read_is_one_finding_that_says_so(tmp_pa
     (tmp_path / "ninho").mkdir(exist_ok=True)
     (tmp_path / "ninho" / "m.py").write_text(source, encoding="utf-8")
     found = gate.project_rules(["ninho/m.py"])
-    assert [(f.code, f.line) for f in found] == [("DF006", 4)]
+    assert [(f.code, f.line) for f in found] == [("DF006", 0)]
     assert "published list cannot be read" in found[0].message
 
 
