@@ -16,10 +16,10 @@ args = parser.parse_args()
 # one OPEN row per account aggregates posted-but-unbilled charges (cc_bill_id NULL). The payment
 # of a bill is a line of the NEXT cycle (measured on the raw history, df-ghcuc): from the day it is
 # paid until that next bill closes the bank shows it PENDING with no billId, then POSTED with the
-# next bill's id. It settles the bill before, so the pending payment leg is left out by its tag
-# (df-ves7: the open bill came out lower by the whole payment of the bill before). A POSTED
-# payment with no bill was never seen; it would still reduce the open sum, as refunds, which are
-# negative, do. Deterministic rebuild each run —
+# next bill's id; in 119 raw partitions it never came POSTED with no bill. It settles the bill
+# before, so a payment leg with no bill is left out by its tag, whatever its status (df-ves7: the
+# open bill came out lower by the whole payment of the bill before). Refunds are negative and
+# reduce the open sum naturally. Deterministic rebuild each run —
 # when a bill closes and data refreshes, the open row is replaced by the real bill row.
 stmts = read_delta_table(args.target, "fact_card_statement")
 fact = read_delta_table(args.target, "fact_transaction")
@@ -65,8 +65,7 @@ if unmatched.height:
     print(f"fact_fatura_mes: {unmatched.height} charge(s) reference unknown bills "
           "(transient fetch lag) — skipped")
 
-pending_payment = (pl.col("etl_tag") == TAG_CARD_PAYMENT_CARD) & (pl.col("status") == "PENDING")
-unbilled = cc.filter(pl.col("cc_bill_id").is_null() & ~pending_payment.fill_null(False))
+unbilled = cc.filter(pl.col("cc_bill_id").is_null() & pl.col("etl_tag").ne_missing(TAG_CARD_PAYMENT_CARD))
 
 for grp in unbilled.partition_by("account_uuid", maintain_order=True):
     account_uuid = grp.get_column("account_uuid")[0]

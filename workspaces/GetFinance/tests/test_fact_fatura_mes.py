@@ -1,6 +1,6 @@
 import json
 import sys
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 
@@ -151,25 +151,34 @@ def test_so_pagamento_sem_bill_nao_abre_fatura(tmp_path):
     assert _run(tmp_path).filter(pl.col("is_open")).height == 0
 
 
-def test_pagamento_lancado_sem_bill_ainda_reduz_a_aberta(tmp_path):
-    # Só o pagamento PENDING fica fora: um já lançado e sem fatura seria adiantamento do ciclo aberto.
+def test_pagamento_lancado_sem_bill_tambem_fica_fora(tmp_path):
+    # O pagamento é linha do ciclo seguinte e quita a fatura anterior, qualquer que seja o status (df-ghcuc).
     _seed(tmp_path, stmts=[],
           txns=[_compra("t1", "u1", 100.0), _compra("p1", "u1", -40.0, tag="card_payment_card"),
                 _compra("t2", "u1", 5.0, status="PENDING")])
-    assert _run(tmp_path).filter(pl.col("is_open")).row(0, named=True)["valor_fatura"] == 65.0
+    assert _run(tmp_path).filter(pl.col("is_open")).row(0, named=True)["valor_fatura"] == 105.0
+
+
+def _achados_da_fatura_paga(tmp_path, pagamento):
+    """Os achados de uma fatura paga há 10 dias, com o lançamento `pagamento` no ciclo aberto."""
+    pago_em = datetime.now(timezone.utc).date() - timedelta(days=10)
+    _seed(tmp_path,
+          stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": pago_em,
+                  "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0, "paid_date": pago_em}],
+          txns=[_compra("t1", "u1", 100.0), {**pagamento, "date": pago_em}])
+    _run(tmp_path)
+    achados = json.loads((tmp_path / "validation" / "curated.fact_fatura_mes.json").read_text(encoding="utf-8"))
+    return [(a["rule"], a["keys"]) for a in achados["findings"]]
 
 
 def test_fatura_paga_sem_pagamento_marcado_vira_achado(tmp_path):
     # df-ghcuc: o pagamento sem a marca abate a fatura aberta; o achado suspeito avisa.
-    _seed(tmp_path,
-          stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
-                  "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0,
-                  "paid_date": date(2026, 5, 20)}],
-          txns=[_compra("t1", "u1", 100.0), _compra("p1", "u1", -445.0, status="PENDING")])
-    _run(tmp_path)
-    achados = json.loads((tmp_path / "validation" / "curated.fact_fatura_mes.json").read_text(encoding="utf-8"))
-    assert [(a["rule"], a["keys"]) for a in achados["findings"]] == [
-        ("a paid bill has no card payment leg of its paid amount", ["202605"])]
+    assert _achados_da_fatura_paga(tmp_path, _compra("p1", "u1", -445.0, status="PENDING")) == [
+        ("the card payment legs of a paid bill do not add up to its paid amount", ["202605"])]
+
+
+def test_fatura_paga_com_pagamento_marcado_nao_tem_achado(tmp_path):
+    assert _achados_da_fatura_paga(tmp_path, _pagamento_pendente("p1", "u1", -445.0)) == []
 
 
 def test_itens_da_proxima_fatura_somam_a_proxima_fatura(tmp_path):
