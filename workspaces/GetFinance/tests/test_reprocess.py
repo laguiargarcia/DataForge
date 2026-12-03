@@ -339,3 +339,15 @@ def test_reprocess_keeps_the_table_an_interrupted_run_set_aside(tmp_path):
                _failing_runner(tmp_path, "raw2cleansed", []))
     assert _ids(tmp_path) == {"KEEP"}
     assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
+
+
+def test_reprocess_gives_back_the_old_table_when_the_transform_writes_none(tmp_path, capsys):
+    # No raw transactions partition: the real raw2cleansed exits 0 without writing. The old
+    # table was the only copy, so it must come back (df-8psof).
+    _seed_cleansed_row(tmp_path, "KEEP")
+    ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
+                    _make_inproc_runner(tmp_path))
+    assert _ids(tmp_path) == {"KEEP"}
+    assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
+    assert "the previous cleansed.transactions is back in place" in capsys.readouterr().out
+    assert "_system_exit" not in ns

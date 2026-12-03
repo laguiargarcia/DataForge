@@ -47,8 +47,10 @@ is a write to the Windows path, so ask first (`docs/commands.md`, "Running a pro
 - A second fetch in the same UTC day merges into that day's raw partition by `id` (df-fs58): an
   id both fetches brought keeps only the later row. Partitions overwritten before that fix are not
   recovered by reprocess.
-- A transform may decline to write (no raw partition); the script reports it instead of failing
-  (the `else` branch of its loop). For transactions this means the table stays dropped.
+- A transform may decline to write (no raw partition: raw2cleansed exits 0 without a table). The
+  old table then goes back in place and the script says so; it is not a failure, so the exit code
+  stays 0 (the `elif set_aside.exists()` branch of its loop, df-8psof). Nothing was rebuilt: read
+  the output, not the exit code, to know whether an entity was reprocessed.
 - While a transform runs, the old table waits beside it as `<table>.reprocess-old`
   (`reprocess.py::SET_ASIDE_SUFFIX`). One still there after a killed run is taken as the table to
   give back: the next run keeps it and discards what sits in the table's place.
