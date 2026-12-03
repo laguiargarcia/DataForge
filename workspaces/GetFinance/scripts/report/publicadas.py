@@ -4,6 +4,7 @@ Reading contract: docs/architecture-v2/published-tables.md. A table of ``data/cu
 ``PUBLICADAS`` is internal and may change freely; a published one changes here, in the pipeline
 and in the server's route in the same change. ``conferir`` says where the lake differs from this
 declaration, one line per difference. Columns are compared by name: their order does not count.
+``pessoa`` is the owner of the row's account (published-tables.md, "The owner of each row").
 """
 from pathlib import Path
 
@@ -19,7 +20,7 @@ _FATO = {
     "counterparty_document": pl.String, "payment_method": pl.String, "cc_bill_id": pl.String,
     "cc_installment_number": pl.Int64, "cc_total_installments": pl.Int64, "cc_purchase_date": pl.Date,
     "status": pl.String, "txn_type": pl.String, "operation_type": pl.String, "cash_flag": pl.Boolean,
-    "etl_tag": pl.String, "netting_applied": pl.Boolean, "income_source_key": pl.String,
+    "etl_tag": pl.String, "netting_applied": pl.Boolean, "income_source_key": pl.String, "pessoa": pl.String,
 }
 
 PUBLICADAS = {
@@ -31,6 +32,7 @@ PUBLICADAS = {
     "dim_account": {
         "account_uuid": pl.String, "pluggy_account_id": pl.String, "name": pl.String,
         "institution": pl.String, "type": pl.String, "currency": pl.String,
+        "pessoa": pl.String,
     },
     "edicao_aplicada": {"versao": pl.Int64, "aplicada_em": UTC},
     "report_saude": {
@@ -62,13 +64,13 @@ PUBLICADAS = {
         "disponivel_gastar": pl.Float64, "patrimonio": pl.Float64,
     },
     "conferencia_saldo": {
-        "account_uuid": pl.String, "de": UTC, "ate": UTC, "coletado_em": pl.Date, "saldo_de": pl.Float64,
+        "account_uuid": pl.String, "pessoa": pl.String, "de": UTC, "ate": UTC, "coletado_em": pl.Date, "saldo_de": pl.Float64,
         "saldo_ate": pl.Float64, "variacao_saldo": pl.Float64, "soma_lancamentos": pl.Float64,
         "n_lancamentos": pl.Int64, "diferenca": pl.Float64, "diferenca_acumulada": pl.Float64,
         "estado": pl.String, "explicacao": pl.String,
     },
     "lancamentos_suspeitos": {
-        "transaction_id": pl.String, "account_uuid": pl.String, "date": pl.Date, "amount": pl.Float64,
+        "transaction_id": pl.String, "account_uuid": pl.String, "pessoa": pl.String, "date": pl.Date, "amount": pl.Float64,
         "description": pl.String, "status": pl.String, "motivo": pl.String, "primeira_coleta": pl.Date,
         "ultima_coleta": pl.Date, "n_coletas": pl.Int64, "intervalo_de": UTC, "intervalo_ate": UTC,
         "intervalo_estado": pl.String,

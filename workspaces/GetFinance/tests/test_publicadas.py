@@ -39,6 +39,16 @@ def _vazia(tabela):
     return pl.DataFrame(schema=PUBLICADAS[tabela])
 
 
+def test_a_lista_publicada_e_a_que_o_servidor_le():
+    # A table leaving the list stops being checked, and the server keeps reading it: that is a
+    # change of the contract (published-tables.md), made here on purpose.
+    assert set(PUBLICADAS) == {
+        "conferencia_saldo", "dim_account", "edicao_aplicada", "fact_transaction", "fact_transaction_classified",
+        "lancamentos_suspeitos", "report_cartao", "report_investimentos", "report_investimentos_holdings",
+        "report_liquidity", "report_saude", "report_saude_categoria",
+    }
+
+
 def test_o_lago_escrito_como_declarado_nao_tem_diferenca(lago_conforme):
     assert conferir(lago_conforme) == []
 

@@ -37,7 +37,9 @@ an owner are written like the others: nothing is dropped. The decision is in
 | `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
 
-The internal `fact_transaction` carries it too, from `dim_account`. The helpers are
+`fact_transaction`, published too (the server reads it whole, `ninho/financas/leitura.py::fatos`), carries it
+from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the five of them
+that are published (all but the three `extrato*`), in the position the pipeline writes it. The helpers are
 `workspaces/GetFinance/scripts/functions/functions.py::with_owner` and `::account_owners`. An "apply"
 (`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
 above but the three `extrato*`, which take it on the next daily run or `extrato` job. The server does not
@@ -101,7 +103,7 @@ gate rule (df-8x0m.23.45.3).
 
 ## Left to the implementer
 
-The format of the schema declaration, whether the server reads the Delta files directly or a copy
+Whether the server reads the Delta files directly or a copy
 made for it, the routes and their shapes, caching.
 
 ## Decision
