@@ -361,6 +361,61 @@ def _resgates_no_vencimento(fact: pl.DataFrame, positions: pl.DataFrame, holding
     return resgatados
 
 
+def _posicao_por_mes(fact: pl.DataFrame, positions: pl.DataFrame, holdings: pl.DataFrame | None,
+                     corrections: pl.DataFrame | None) -> pl.DataFrame:
+    """The position rows that count in each month: the latest snapshot of each holding in the month
+    (anomes_key added), plus `fora`: the holding was redeemed at maturity by then, so it is worth 0."""
+    pos = positions.with_columns(_anomes_expr("snapshot_date"))
+    latest = pos.group_by(["anomes_key", "holding_uuid"]).agg(
+        pl.col("snapshot_date").max().alias("latest_date")
+    )
+    pos_latest = pos.join(latest, on=["anomes_key", "holding_uuid"], how="inner").filter(
+        pl.col("snapshot_date") == pl.col("latest_date")
+    )
+    # The month's latest snapshot decides: a holding redeemed during the month is worth 0 in that
+    # month (zeroed, not dropped, so a month whose holdings were all redeemed shows 0, not "no data").
+    resgatados = _resgates_no_vencimento(fact, positions, holdings, corrections)
+    resgate = pl.DataFrame({"holding_uuid": list(resgatados), "resgatado_em": list(resgatados.values())},
+                           schema={"holding_uuid": pl.String, "resgatado_em": pl.Date})
+    fora = pl.col("resgatado_em").is_not_null() & (pl.col("snapshot_date") >= pl.col("resgatado_em"))
+    return (pos_latest.join(resgate, on="holding_uuid", how="left")
+            .with_columns(fora.alias("fora")).drop("resgatado_em"))
+
+
+_HOLDINGS_SCHEMA = {
+    "holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
+    "due_date": pl.Date, "snapshot_date": pl.Date, "current_value": pl.Float64, "conta_no_investido": pl.Boolean,
+}
+
+
+def investimentos_por_holding(fact: pl.DataFrame, positions: pl.DataFrame, holdings: pl.DataFrame,
+                              corrections: pl.DataFrame | None = None) -> pl.DataFrame:
+    """One row per holding of dim_investment (df-jppv.4): its latest snapshot and whether it is in
+    the Investido of the last month that has snapshots (`conta_no_investido`). The current_value
+    of the rows that count adds up to that month's `posicao` of investimentos_per_month: both take
+    the month's rows from _posicao_por_mes. A holding that stopped arriving before that month, or
+    was redeemed at maturity, does not count and keeps the value of its last snapshot."""
+    dim = holdings.select("holding_uuid", "name", "institution", "subtype",
+                          pl.col("due_date") if "due_date" in holdings.columns
+                          else pl.lit(None, dtype=pl.Date).alias("due_date"))
+    if positions.is_empty():
+        ultimo = pl.DataFrame(schema={"holding_uuid": pl.String, "snapshot_date": pl.Date,
+                                      "current_value": pl.Float64})
+        no_mes = pl.DataFrame(schema={"holding_uuid": pl.String, "conta_no_investido": pl.Boolean})
+    else:
+        ultimo = (positions.sort("snapshot_date").group_by("holding_uuid", maintain_order=True)
+                  .agg(pl.col("snapshot_date").last(), pl.col("current_value").last()))
+        por_mes = _posicao_por_mes(fact, positions, holdings, corrections)
+        no_mes = (por_mes.filter(pl.col("anomes_key") == por_mes["anomes_key"].max())
+                  .select("holding_uuid", (~pl.col("fora")).alias("conta_no_investido")))
+    return (
+        dim.join(ultimo, on="holding_uuid", how="left").join(no_mes, on="holding_uuid", how="left")
+        .with_columns(pl.col("conta_no_investido").fill_null(False))
+        .select(list(_HOLDINGS_SCHEMA)).cast(_HOLDINGS_SCHEMA)
+        .sort("holding_uuid")
+    )
+
+
 def investimentos_per_month(fact: pl.DataFrame, positions: pl.DataFrame,
                             corrections: pl.DataFrame | None = None,
                             holdings: pl.DataFrame | None = None) -> pl.DataFrame:
@@ -395,22 +450,8 @@ def investimentos_per_month(fact: pl.DataFrame, positions: pl.DataFrame,
 
     pos_agg = None
     if not positions.is_empty():
-        pos = positions.with_columns(_anomes_expr("snapshot_date"))
-        latest = pos.group_by(["anomes_key", "holding_uuid"]).agg(
-            pl.col("snapshot_date").max().alias("latest_date")
-        )
-        pos_latest = pos.join(latest, on=["anomes_key", "holding_uuid"], how="inner").filter(
-            pl.col("snapshot_date") == pl.col("latest_date")
-        )
-        # The month's latest snapshot decides: a holding redeemed during the month is worth 0 in that
-        # month (zeroed, not dropped, so a month whose holdings were all redeemed shows 0, not "no data").
-        resgatados = _resgates_no_vencimento(fact, positions, holdings, corrections)
-        if resgatados:
-            resgate = pl.DataFrame({"holding_uuid": list(resgatados), "resgatado_em": list(resgatados.values())},
-                                   schema={"holding_uuid": pl.String, "resgatado_em": pl.Date})
-            fora = pl.col("resgatado_em").is_not_null() & (pl.col("snapshot_date") >= pl.col("resgatado_em"))
-            pos_latest = pos_latest.join(resgate, on="holding_uuid", how="left").with_columns(
-                [pl.when(fora).then(0.0).otherwise(pl.col(c)).alias(c) for c in ("current_value", "return")])
+        pos_latest = _posicao_por_mes(fact, positions, holdings, corrections).with_columns(
+            [pl.when(pl.col("fora")).then(0.0).otherwise(pl.col(c)).alias(c) for c in ("current_value", "return")])
         # principal = posição − rentabilidade (df-9uv), NOT Σ invested_amount: on some banks,
         # invested_amount is gross-ever-deposited (partial withdrawals never subtract), so the
         # raw sum overstates the capital actually still invested. Derived this way the panel

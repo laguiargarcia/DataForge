@@ -360,3 +360,37 @@ def test_without_due_dates_the_position_is_unchanged():
                                    holdings=_holdings([("tesouro", None), ("cdb", None)])).equals(sem)
     antigo = pl.DataFrame({"holding_uuid": ["tesouro"]})            # dim_investment from before df-dsy4
     assert investimentos_per_month(fact, _tesouro_congelado(), holdings=antigo).equals(sem)
+
+
+# df-jppv.4: the position of today, holding by holding, for the Investimentos screen.
+from report_lib import investimentos_por_holding
+
+_DIM_SCHEMA = {"holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
+               "due_date": pl.Date}
+
+def _dim(rows):
+    return pl.DataFrame([(h, f"Nome {h}", "Banco Fictício", "CDB", due) for h, due in rows],
+                        schema=_DIM_SCHEMA, orient="row")
+
+
+def test_each_holding_has_its_latest_value_and_says_whether_it_counts():
+    # o tesouro venceu e o resgate caiu na conta; o cdb conta; o parado deixou de chegar em agosto;
+    # o novo ainda não tem posição.
+    fact = _inv_fact([(date(2026, 8, 17), "BANK", 19100.0, "investment", True, "OUTROS")])
+    pos = pl.concat([_tesouro_congelado(), _positions([("parado", date(2026, 8, 20), 500.0, 510.0, 10.0)])])
+    out = investimentos_por_holding(fact, pos, _dim([*_HOLD, ("parado", None), ("novo", None)]))
+    assert out.select("holding_uuid", "snapshot_date", "current_value", "conta_no_investido").rows() == [
+        ("cdb", date(2026, 10, 30), 1000.0, True),
+        ("novo", None, None, False),
+        ("parado", date(2026, 8, 20), 510.0, False),
+        ("tesouro", date(2026, 10, 30), 18040.5, False),
+    ]
+    assert out.select("name", "institution", "subtype", "due_date").row(3) == (
+        "Nome tesouro", "Banco Fictício", "CDB", date(2026, 8, 15))
+
+
+def test_holdings_without_any_position_all_stay_out():
+    out = investimentos_por_holding(_inv_fact([]), _positions([]), _dim([("cdb", None)]))
+    assert out.select("holding_uuid", "snapshot_date", "current_value", "conta_no_investido").rows() == [
+        ("cdb", None, None, False)]
+    assert out.schema == investimentos_por_holding(_inv_fact([]), _tesouro_congelado(), _dim(_HOLD)).schema
