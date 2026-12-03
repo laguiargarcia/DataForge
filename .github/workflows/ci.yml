@@ -48,6 +48,11 @@ jobs:
     # gui (df-n8ac.60.2): the same rule for tests-gui, with ci_classify.py's GUI_PATHS (dataforge/, the
     # tests/test_gui_* files and the helpers they load, tests/conftest.py, the environment, .github/);
     # the gate tests accepts that skip. The push to main always runs tests-gui.
+    # smoke (df-n8ac.60.3): one output for telas-ninho and windows-smoke, because the smoke packs the
+    # artifact telas-ninho builds; ci_classify.py's SMOKE_PATHS (dataforge/, ninho/, the build check, the three
+    # scripts of scripts/prod/ that update-prod.ps1 runs or copies, the environment, .github/). Both jobs
+    # run unless classify passed and said exactly 'false', so telas-ninho never skips where the smoke runs;
+    # the gates accept the skips only then. A push of a tested tree skips the smoke whatever this says.
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
@@ -56,6 +61,7 @@ jobs:
       testloop: "${{ steps.paths.outputs.testloop }}"
       getfinance: "${{ steps.paths.outputs.getfinance }}"
       gui: "${{ steps.paths.outputs.gui }}"
+      smoke: "${{ steps.paths.outputs.smoke }}"
       head_tree: "${{ steps.tree.outputs.head_tree }}"
       tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
@@ -295,9 +301,10 @@ jobs:
   telas-ninho:
     # The ninho screen (df-8x0m.23.13.5): unit tests and the build, whose page must ask for files the
     # build holds (dist/ is not versioned: df-n8ac.56.2). The Playwright test stays local (it runs finance_demo on a scratch copy and needs a browser).
-    # Not a required check itself: the required `tests` job needs it.
+    # Not a required check itself: the required `tests` job needs it. Skipped with windows-smoke when
+    # classify says smoke=false (df-n8ac.60.3): the smoke needs this build.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.smoke != 'false')"
     runs-on: ubuntu-latest
     permissions: { contents: read }
     defaults: { run: { working-directory: ninho/telas } }
@@ -443,11 +450,12 @@ jobs:
     # (df-n8ac.73). A failure to merge the coverage parts is not
     # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
-    # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped, nothing else. On any push
+    # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped. On any push
     # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them. tests-getfinance
     # and orders-getfinance may also be skipped when classify passed and said getfinance=false
     # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on. tests-gui may be skipped
-    # when classify passed and said gui=false (df-n8ac.60.2).
+    # when classify passed and said gui=false (df-n8ac.60.2), and telas-ninho when it said smoke=false
+    # (df-n8ac.60.3).
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -468,8 +476,9 @@ jobs:
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
           GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
           GUI_PATHS: "${{ needs.classify.outputs.gui }}"
+          SMOKE_PATHS: "${{ needs.classify.outputs.smoke }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -485,7 +494,9 @@ jobs:
           untouched() { [ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
           # The GUI part was skipped because classify (passed, checked above) said gui=false (df-n8ac.60.2).
           gui_untouched() { [ "$GUI_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
-          part "$SHARDS" && { part "$GUI" || gui_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && pushed "$ORDERS" || exit 1
+          # telas-ninho was skipped because classify (passed, checked above) said smoke=false (df-n8ac.60.3).
+          smoke_untouched() { [ "$SMOKE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          part "$SHARDS" && { part "$GUI" || gui_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && { again "$TELAS" || smoke_untouched "$TELAS"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && pushed "$ORDERS" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -560,7 +571,8 @@ jobs:
     # smoke passed. Only the gate step (the durations are merged by `durations`, df-n8ac.73). On a docs-only PR
     # (df-n8ac.53) the shards are skipped and tests-docs must have passed instead, as in `tests`.
     # On a push of a tested tree (df-n8ac.65) the shards may be skipped. The GetFinance tests may also be
-    # skipped when classify passed and said getfinance=false (df-n8ac.60.1).
+    # skipped when classify passed and said getfinance=false (df-n8ac.60.1), and the smoke when it said
+    # smoke=false (df-n8ac.60.3).
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -575,8 +587,9 @@ jobs:
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
           GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
+          SMOKE_PATHS: "${{ needs.classify.outputs.smoke }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, smoke: $SMOKE_PATHS), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -586,7 +599,9 @@ jobs:
           part() { [ "$1" = "success" ] || { { [ "$docs" = true ] || [ "$tested" = true ]; } && [ "$1" = "skipped" ]; }; }
           # A GetFinance part was skipped because classify (passed, checked above) said getfinance=false (df-n8ac.60.1).
           untouched() { [ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
-          part "$SHARDS" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && part "$SMOKE" || exit 1
+          # The smoke was skipped because classify (passed, checked above) said smoke=false (df-n8ac.60.3).
+          smoke_untouched() { [ "$SMOKE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          part "$SHARDS" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && { part "$SMOKE" || smoke_untouched "$SMOKE"; } || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
     # More shuffles of the engine suite on every PR and manual run, in parallel (df-n8ac.14): an
@@ -967,10 +982,10 @@ jobs:
     # Installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
     # The screens come from telas-ninho's Linux build (the artifact telas-dist), as prod's come from
     # WSL. Without a successful telas-ninho the smoke is skipped, which tests-windows reads as
-    # red on a code PR (skipped passes only on a docs-only PR or a tested tree, where telas-ninho
-    # is skipped too).
+    # red on a code PR (skipped passes only on a docs-only PR, a tested tree or classify's smoke=false,
+    # where telas-ninho is skipped too: both read the same output, df-n8ac.60.3).
     needs: [classify, telas-ninho]
-    if: "!cancelled() && needs.telas-ninho.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && needs.telas-ninho.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.smoke != 'false')"
     runs-on: windows-latest
     timeout-minutes: 20
     steps:

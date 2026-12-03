@@ -684,8 +684,8 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "smoke": "false", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations"}
@@ -773,7 +773,7 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true"}
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
@@ -982,6 +982,83 @@ def _gui_gate_refusals(jobs: dict) -> list[str]:
     return problems
 
 
+# The two jobs skipped together when classify says smoke=false (df-n8ac.60.3), and how each one's `if:` starts.
+SMOKE_JOBS = {"telas-ninho", "windows-smoke"}
+SMOKE_START = {"telas-ninho": "!cancelled() &&", "windows-smoke": "!cancelled() && needs.telas-ninho.result == 'success' &&"}
+SMOKE_CLAUSE = "(needs.classify.result != 'success' || needs.classify.outputs.smoke != 'false')"
+
+
+def _smoke_checks(jobs: dict) -> list[str]:
+    """df-n8ac.60.3: telas-ninho and windows-smoke are skipped together, only when classify passed and
+    said smoke=false, on any event (a PR that touches nothing the smoke installs; a push and a manual run
+    say true, and every job that runs on them runs as before); then nothing else is skipped and both
+    gates pass. An empty, 'true' or any other value, a failed, cancelled or skipped classify runs both,
+    also with its outputs kept, and the smoke never runs with telas-ninho skipped. Both jobs carry the
+    same clause. Each gate refuses its skipped part unless classify passed and said false, and a part
+    skipped for a failure, any other part skipped, failed or cancelled still fails it."""
+    problems = [f"{name} does not carry the smoke clause" for name in sorted(SMOKE_JOBS) if SMOKE_CLAUSE not in jobs[name]["if"]]
+    for event in ("pull_request", "push", "workflow_dispatch"):
+        plain = {n for n, r in _simulate(jobs, event, "success", NOT_DOCS_OUTPUTS).items() if r == "skipped"}
+        for classify, value, skips in [
+            ("success", "false", True), ("success", "true", False), ("success", "", False),
+            ("success", '["target"]', False),
+            ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
+        ]:
+            for stale in (False, True):
+                results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"smoke": value}, stale)
+                got = {n for n in SMOKE_JOBS if results[n] == "skipped"}
+                # A push skips the two only on a tested tree, which NOT_DOCS_OUTPUTS is not.
+                if got != (SMOKE_JOBS if skips else set()):
+                    problems.append(f"{sorted(got)} skipped on {event} with classify {classify} and smoke {value!r} (outputs kept: {stale})")
+                if results["windows-smoke"] == "success" and results["telas-ninho"] != "success":
+                    problems.append(f"the smoke runs with telas-ninho {results['telas-ninho']} on {event} with classify {classify} and smoke {value!r}")
+            results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"smoke": value})
+            if classify == "success" and {n for n, r in results.items() if r == "skipped"} - SMOKE_JOBS != plain - SMOKE_JOBS:
+                problems.append(f"smoke={value!r} changes what else runs on {event}")
+            if classify == "success" and skips:
+                problems += [f"{gate} fails on {event} when smoke is false" for gate in GATES
+                             if not _gate_passes(jobs, gate, results, NOT_DOCS_OUTPUTS | {"smoke": value}, event)]
+    return problems + _smoke_with_the_others(jobs) + _smoke_gate_refusals(jobs)
+
+
+def _smoke_with_the_others(jobs: dict) -> list[str]:
+    """A PR that changes only workspaces/ files other than GetFinance's (or only tests/ files outside the
+    lists) says smoke=false, gui=false and getfinance=false: exactly tests-gui, the three GetFinance jobs
+    and the two smoke jobs are skipped and both gates pass. With only smoke=false, exactly those two."""
+    problems = []
+    for others, expected in (("false", {"tests-gui"} | GETFINANCE_JOBS | SMOKE_JOBS), ("true", SMOKE_JOBS)):
+        outputs = NOT_DOCS_OUTPUTS | {"smoke": "false", "gui": others, "getfinance": others}
+        results = _simulate(jobs, "pull_request", "success", outputs)
+        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER}
+        if got != expected:
+            problems.append(f"a PR with smoke false and the others {others} skips {sorted(got)}, not {sorted(expected)}")
+        problems += [f"{gate} fails on a PR with smoke false and the others {others}" for gate in GATES
+                     if not _gate_passes(jobs, gate, results, outputs, "pull_request")]
+    return problems
+
+
+def _smoke_gate_refusals(jobs: dict) -> list[str]:
+    """Each gate on a smoke=false PR refuses its skipped part under any other value of the output, and
+    any part failed, cancelled or (but the smoke jobs) skipped; and on a smoke=true PR whose telas-ninho
+    failed, the skipped smoke does not pass."""
+    problems = []
+    false = NOT_DOCS_OUTPUTS | {"smoke": "false"}
+    skipped = _simulate(jobs, "pull_request", "success", false)
+    for gate, part in (("tests", "telas-ninho"), ("tests-windows", "windows-smoke")):
+        for value in ("true", "", "False", '["target"]'):
+            if _gate_passes(jobs, gate, skipped, NOT_DOCS_OUTPUTS | {"smoke": value}, "pull_request"):
+                problems.append(f"{gate} accepts a skipped {part} when classify said smoke {value!r}")
+        for need in _needs(jobs[gate]):
+            results = ("failure", "cancelled") if need == part else ("failure", "cancelled", "skipped")
+            if skipped[need] == "success" or need == part:
+                problems += [f"{gate} passes a smoke=false PR when {need} is {result}" for result in results
+                             if _gate_passes(jobs, gate, skipped | {need: result}, false, "pull_request")]
+        broken = _simulate(jobs, "pull_request", "success", NOT_DOCS_OUTPUTS) | {"telas-ninho": "failure", "windows-smoke": "skipped"}
+        if _gate_passes(jobs, gate, broken, NOT_DOCS_OUTPUTS, "pull_request"):
+            problems.append(f"{gate} passes when telas-ninho failed and the smoke was skipped for it")
+    return problems
+
+
 def _classify_checks(jobs: dict) -> list[str]:
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
     the PR's base branch, told the base and the default branch (only a PR into the default branch
@@ -1000,6 +1077,7 @@ def _classify_checks(jobs: dict) -> list[str]:
                                               "testloop": "${{ steps.paths.outputs.testloop }}",
                                               "getfinance": "${{ steps.paths.outputs.getfinance }}",
                                               "gui": "${{ steps.paths.outputs.gui }}",
+                                              "smoke": "${{ steps.paths.outputs.smoke }}",
                                               "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
         "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
@@ -1145,6 +1223,7 @@ CHECKS = [
     pytest.param(_testloop_checks, marks=needs_bash, id="testloop"),
     pytest.param(_getfinance_checks, marks=needs_bash, id="getfinance"),
     pytest.param(_gui_checks, marks=needs_bash, id="gui"),
+    pytest.param(_smoke_checks, marks=needs_bash, id="smoke"),
     pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
@@ -1423,6 +1502,27 @@ LOOPHOLES = [
      _replace("tests", GATE_STEP, '[ "$GUI_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]')),
     ("tests-accepts-skipped-gui-when-not-true", _gui_checks,
      _replace("tests", GATE_STEP, '[ "$GUI_PATHS" = "false" ]', '[ "$GUI_PATHS" != "true" ]')),
+    # df-n8ac.60.3: each of the two jobs skips when classify did not say smoke=false, never skips on a
+    # smoke=false PR, or loses another condition; they take different rules; a gate accepts a skip it should not.
+    *[(f"{job}-{name}", _smoke_checks, _set(job, None, {"if": cond.replace("!cancelled() &&", SMOKE_START[job])})) for job in sorted(SMOKE_JOBS) for name, cond in [
+        ("skipped-when-classify-did-not-succeed",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.result == 'success' && needs.classify.outputs.smoke != 'false'"),
+        ("without-the-smoke-condition", "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"),
+        ("smoke-written-as-equals-true",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.smoke == 'true')"),
+        ("skipped-by-stale-outputs-of-a-failed-classify",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.smoke != 'false'"),
+    ]],
+    ("telas-ninho-skippable-where-the-smoke-is-not", _smoke_checks, _set("telas-ninho", None, {
+        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.smoke != 'false'"})),
+    ("smoke-skippable-where-telas-ninho-is-not", _smoke_checks, _set("windows-smoke", None, {
+        "if": "!cancelled() && needs.telas-ninho.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.smoke != 'false'"})),
+    *[(f"{gate}-accepts-skipped-smoke-part-without-classify-saying-false", _smoke_checks,
+       _replace(gate, GATE_STEP, '[ "$SMOKE_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]'))
+      for gate in GATES],
+    *[(f"{gate}-accepts-skipped-smoke-part-when-not-true", _smoke_checks,
+       _replace(gate, GATE_STEP, '[ "$SMOKE_PATHS" = "false" ]', '[ "$SMOKE_PATHS" != "true" ]'))
+      for gate in GATES],
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
     # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.
@@ -1501,7 +1601,7 @@ LOOPHOLES = [
 
 @pytest.mark.parametrize(
     ("check", "inject"),
-    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks, _gui_checks) else [])
+    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks, _gui_checks, _smoke_checks) else [])
      for name, check, inject in LOOPHOLES],
 )
 def test_the_checks_catch_each_loophole(check, inject):

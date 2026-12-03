@@ -2,8 +2,8 @@
 
 Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
 library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`,
-`testloop=true` or `testloop=false`, `getfinance=true` or `getfinance=false` and `gui=true` or
-`gui=false` for $GITHUB_OUTPUT; the reasons go to stderr.
+`testloop=true` or `testloop=false`, `getfinance=true` or `getfinance=false`, `gui=true` or
+`gui=false` and `smoke=true` or `smoke=false` for $GITHUB_OUTPUT; the reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
 --default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/, tests/ or dataforge/ folder
@@ -37,6 +37,14 @@ API and the test plugin, the GUI tests and their helpers, the lock file, the Pyt
 workflow). Then the job tests-gui is skipped. The push to main always runs it, on Linux, which is the net
 (docs/testing.md). Anything else is true, as for testloop.
 
+`smoke` (df-n8ac.60.3) is read the same way: false only on a pull_request into the default branch whose
+changed paths touch nothing the install-like-prod smoke is made of: SMOKE_PATHS (the engine and ninho/, which the
+wheel packs, the screens' Node project in ninho/telas, the build check, the three scripts of
+scripts/prod/ that update-prod.ps1 runs or copies, the lock file, the Python version and the workflow). Then
+both telas-ninho and windows-smoke are skipped, one output for the two because the smoke packs the
+screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyway, so for the smoke this
+list is the only protection (docs/testing.md). Anything else is true, as for testloop.
+
     python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push
 """
@@ -54,6 +62,8 @@ CODE_FOLDERS = ("scripts", "tests", "dataforge")
 SYMLINK = "120000"   # git's file mode of a symbolic link
 # The environment every job installs: the lock file, the project file and the Python version.
 ENVIRONMENT = ("uv.lock", "pyproject.toml", ".python-version")
+ENGINE = "dataforge/"
+GITHUB = ".github/"
 # What the mutation tool and its environment are made of: a path equal to one of these, or under
 # one that ends in "/", or starting with one that ends in "*" (df-n8ac.52.1).
 TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
@@ -63,16 +73,25 @@ TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
 # environment and the workflow with its actions.
-GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "tests/crash_sweep.py", "tests/__init__.py",
-                    *ENVIRONMENT, ".github/")
+GETFINANCE_PATHS = ("workspaces/GetFinance/", ENGINE, "tests/crash_sweep.py", "tests/__init__.py",
+                    *ENVIRONMENT, GITHUB)
 # What the GUI tests depend on (df-n8ac.60.2), matched like TESTLOOP_PATHS: the engine (dataforge/: the
 # GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*
 # files, the helpers they import (tests/gui_contract.py, tests/live_api.py), the child process one of them
 # starts by path (tests/gc_guard_scenario.py), the conftest and package they run under (tests/conftest.py,
 # tests/__init__.py), the environment and the workflow with its actions (the qt-libs one among them).
-GUI_PATHS = ("dataforge/", "tests/test_gui_*", "tests/gui_contract.py", "tests/live_api.py",
+GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_api.py",
              "tests/gc_guard_scenario.py", "tests/conftest.py", "tests/__init__.py",
-             *ENVIRONMENT, ".github/")
+             *ENVIRONMENT, GITHUB)
+# What the telas-ninho job and the install-like-prod smoke are made of (df-n8ac.60.3), matched like
+# TESTLOOP_PATHS; one list for both, because the smoke packs the artifact telas-ninho builds and so runs
+# only when it ran: the engine and ninho/ (the wheel packs both: [tool.setuptools.packages.find]; ninho/telas
+# is the Node project the job tests and builds, and reads ninho/identidade/ for the logo), the check of the
+# build (scripts/ci_telas_build.py), update-prod.ps1 and the two scripts it copies into the release
+# (start-ninho.ps1, register-ninho-task.ps1), the environment and the workflow. The smoke reads
+# nothing under workspaces/ and no test.
+SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/update-prod.ps1",
+               "scripts/prod/start-ninho.ps1", "scripts/prod/register-ninho-task.ps1", *ENVIRONMENT, GITHUB)
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
@@ -148,7 +167,7 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
-    for name, listed in (("testloop", TESTLOOP_PATHS), ("getfinance", GETFINANCE_PATHS), ("gui", GUI_PATHS)):
+    for name, listed in (("testloop", TESTLOOP_PATHS), ("getfinance", GETFINANCE_PATHS), ("gui", GUI_PATHS), ("smoke", SMOKE_PATHS)):
         answer = touches(listed, args.event, paths, args.base_branch, args.default_branch)
         print(f"{name}={'true' if answer else 'false'}")
     return 0
