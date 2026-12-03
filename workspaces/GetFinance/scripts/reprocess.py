@@ -4,9 +4,10 @@ Drops the target Delta table and re-runs the existing upstream->target transform
 durable upstream history, so a newly-added column or edited derivation rule applies across the
 full history, not just rows ingested after the change.
 
-The dropped table is only set aside until its transform ends: a transform that fails gets the old
-table back, the remaining entities still run, and the script exits non-zero naming the entities
-that failed (df-zwwcn).
+The dropped table is only set aside until its transform ends. A transform that ends without
+writing a table (no raw partition) gets the old table back and is not a failure (df-8psof). A
+transform that fails gets the old table back too, the remaining entities still run, and the script
+exits non-zero naming the entities that failed (df-zwwcn).
 
 Lossless as far as raw is: raw is the parquet system-of-record, this job never writes it, and the
 raw2cleansed* transforms glob every partition (incl. aged-out ids Pluggy no longer returns). One
@@ -100,13 +101,17 @@ for entity in entities:
         else:
             print(f"{entity}: FAILED ({error}); there was no previous {args.target}.{table}")
         continue
-    shutil.rmtree(set_aside, ignore_errors=True)
     if delta_table_exists(args.target, table):
+        shutil.rmtree(set_aside, ignore_errors=True)
         n_after = read_delta_table(args.target, table).height
         print(f"{entity}: {n_after} rows written to {args.target}.{table}")
+    elif set_aside.exists():
+        # A transform can legitimately decline to write (raw2cleansed exits 0 when no raw
+        # partition exists). The old table may then be the only copy left: give it back (df-8psof).
+        shutil.rmtree(target_dir, ignore_errors=True)
+        set_aside.rename(target_dir)
+        print(f"{entity}: transform wrote no table; the previous {args.target}.{table} is back in place")
     else:
-        # A transform can legitimately decline to write (e.g. raw2cleansed exits early when no
-        # raw partition exists, to avoid wiping accumulated history). Report rather than crash.
         print(f"{entity}: {args.target}.{table} not written (transform produced no table)")
 
 if failed:
