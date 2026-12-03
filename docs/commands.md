@@ -304,17 +304,13 @@ when it changes a task. The runner updates itself, and its task is started again
 when it has ended. Two runs of `auto-deploy.sh` at once (the workflow and the task) do not collide:
 the second finds `$PROD_TMP/df-auto-deploy.lock` held and does nothing.
 
-By hand, the engine only (the copy of update-prod in use lives in
-`.venv-prod\dataforge-releases\tooling\`):
-
-```bash
-git fetch origin && rm -rf /tmp/df-rel && mkdir /tmp/df-rel && git archive origin/main | tar -x -C /tmp/df-rel
-uv build --wheel --out-dir <c-tmp>/df-wheels /tmp/df-rel   # ~1 s; a folder on C: outside the DataForge folder
-powershell.exe -NoProfile -ExecutionPolicy Bypass \
-  -File '<WIN>\.venv-prod\dataforge-releases\tooling\update-prod.ps1' \
-  -VenvPath '<WIN>\.venv-prod' -Wheel '<C-TMP>\df-wheels\dataforge-0.1.0-py3-none-any.whl' \
-  -Constraints '<WIN>\.venv-prod\dataforge-releases\tooling\constraints-win.txt' -DataForgeHome '<WIN>'
-```
+By hand, the deploy is `scripts/prod/deploy.sh` in the main checkout, never `update-prod.ps1` on its
+own (df-cj2f): deploy.sh builds the ninho screens and the wheel of one commit, exports that same
+commit's `uv.lock` as the pip constraints (`uv export`), passes its `.python-version` as `-Python`,
+and mirrors its workspace. Run by hand with any other constraints, update-prod installs what they
+say: an old constraints file left in the releases folder downgraded ten packages of prod on
+2026-11-18. A new dependency of a workspace reaches prod the same way: merge it, and the deploy of
+that commit installs it.
 
 **Prod is busy (exit 3).** update-prod refuses while any process runs from `.venv-prod` (a job
 running is exit 5, above: wait for it). Usually
