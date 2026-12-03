@@ -833,7 +833,7 @@
       "title": "Histórico e agendas"
     },
     {
-      "description": "raw (só cresce), cleansed e publicado. Só o pipeline escreve. Muda: as tabelas publicadas viram uma lista com esquema declarado, conferida ao fim de cada job que as escreve",
+      "description": "raw (só cresce), cleansed e publicado. Só o pipeline escreve. As tabelas publicadas são uma lista com esquema declarado, conferida ao fim de cada job que as escreve",
       "id": "casaAlvo.lagoAlvo",
       "kind": "banco",
       "links": [
@@ -842,11 +842,8 @@
           "url": "../docs/architecture-v2/published-tables.md"
         }
       ],
-      "metadata": {
-        "bead": "df-8x0m.23.45"
-      },
+      "metadata": {},
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Parquet (raw), Delta Lake (cleansed, curated)",
@@ -978,7 +975,7 @@
       "title": "landing"
     },
     {
-      "description": "A lista das tabelas que o pipeline publica para o servidor, com o esquema declarado no módulo finanças, e a task que, ao fim de cada job que escreve uma delas, compara as tabelas com o esquema e falha a rodada quando diferem",
+      "description": "A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem",
       "id": "casaAlvo.pipelineAlvo.publicadasAlvo",
       "kind": "componente",
       "links": [
@@ -988,14 +985,12 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.45",
         "codigo": [
           "workspaces/GetFinance/scripts/report/publicadas.py",
           "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
         ]
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python",
@@ -1120,7 +1115,6 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.45",
           "df-8x0m.23.14",
           "df-7cyk",
           "df-8x0m.23.6.8"
@@ -3214,10 +3208,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.45",
-          "df-8x0m.23.10"
-        ]
+        "bead": "df-8x0m.23.10"
       },
       "source": "casaAlvo.pipelineAlvo",
       "tags": [
@@ -3560,13 +3551,9 @@
       "id": "casaAlvo.servidorAlvo -> casaAlvo.lagoAlvo: Só leitura, pelas tabelas publicadas",
       "kind": "leitura",
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.45"
-      },
+      "metadata": {},
       "source": "casaAlvo.servidorAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Só leitura, pelas tabelas publicadas"
@@ -3701,13 +3688,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.45",
         "codigo": "ninho/financas/leitura.py"
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Só leitura, pelas tabelas publicadas"
@@ -5034,7 +5018,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.lagoHoje: Lê tabelas",
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.lagoHoje: Só leitura, pelas tabelas publicadas",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -5044,7 +5028,7 @@
       "tags": [],
       "target": "casaHoje.lagoHoje",
       "technology": null,
-      "title": "Lê tabelas"
+      "title": "Só leitura, pelas tabelas publicadas"
     },
     {
       "description": null,
