@@ -13,9 +13,11 @@ cannot be rebuilt.
 
 ## What it does, and what not
 
-- Zips `data/raw`, a copy of `data/edicao.db`, the `extratos` connection's folder, `ninho-dados/extratos` (the PDFs, df-z4fh.5) and, when the
+- Zips `data/raw`, a copy of `data/edicao.db`, the `extratos` connection's folder, `ninho-dados/extratos` (the PDFs, df-z4fh.5), the
+  Delta folder `data/cleansed/holding_identities` (the identity of each holding, which raw does not
+  rebuild: [cleansed2curated](casa.pipeline.cleansed2curated.md); df-jppv.9) and, when the
   file exists, ninho's `ninho.db` (df-8x0m.23.20.11).
-- Leaves out cleansed (rebuilt from raw) and curated (the header comment of
+- Leaves out the rest of cleansed (rebuilt from raw) and curated (the header comment of
   `scripts/backup/backup_dados.py`). The one curated table that accumulates and no job rebuilds is
   in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (df-0xtw; zip it
   or rebuild it from raw is df-nuyz).
@@ -26,9 +28,12 @@ cannot be rebuilt.
 
 - SQLite files are copied with the SQLite backup API from a read-only connection, not a file copy, so
   a copy is consistent while the app writes (`scripts/backup/backup_dados.py::bancos`).
-- Fails, creating nothing, if raw or `edicao.db` is missing; a missing statements folder or
-  `ninho.db` is no error: the output says `sem ninho.db`, and a missing statements folder shows as
-  0 extratos.
+- Fails, creating nothing, if raw or `edicao.db` is missing; a missing statements folder,
+  `holding_identities` (a lake from before df-jppv.1) or `ninho.db` is no error: the output says
+  `sem holding_identities` or `sem ninho.db`, and a missing statements folder shows as 0 extratos.
+- `holding_identities` goes into the zip as a copy of its files, not through a Delta read: the
+  table only grows by MERGE in `finance_daily`, which does not run at the weekly backup's hour
+  (`scripts/backup/backup_dados.py::arquivos_identidades`).
 - Skips the temp file of a partition write that died (`RAW_PARTITION_TEMP`, `scripts/backup/backup_dados.py::arquivos_raw`;
   df-ahua.10.5).
 - Writes `<name>.zip.parcial`, checks it with `testzip`, then renames: a zip with the final name is
@@ -45,8 +50,8 @@ cannot be rebuilt.
 
 ## Known traps
 
-- Every manual run in prod pushes the oldest weekly zip out (keeps 8) (CLAUDE.md, "GetFinance";
-  df-9m6m). Not near the Sunday 10:00 trigger.
+- Every manual run in prod pushes the oldest weekly zip out (keeps 8) (`docs/commands.md`, "Running a prod job by
+  hand"; df-9m6m). Not near the Sunday 10:00 trigger.
 
 ## Who it talks to
 
@@ -54,5 +59,5 @@ cannot be rebuilt.
 | --- | --- | --- |
 | DataForge launches the task | `arquitetura/componentes-pipeline.c4::tasksHoje->backupDadosHoje` | `docs/architecture-v2/engine-interface.md` |
 | loads [functions](casa.pipeline.functions.md) by exec (connections) | `arquitetura/componentes-pipeline.c4::backupDadosHoje->functionsHoje` | none |
-| reads lake raw, `edicao.db`, `ninho.db`, statements | the four `-[leitura]->` arrows of `arquitetura/componentes-pipeline.c4::backupDadosHoje` | none (read-only copies) |
+| reads lake raw and `cleansed/holding_identities`, `edicao.db`, `ninho.db`, statements | the four `-[leitura]->` arrows of `arquitetura/componentes-pipeline.c4::backupDadosHoje` | none (read-only copies) |
 | writes the [zips](casa.backup.md) and deletes the oldest | `arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje` | none |

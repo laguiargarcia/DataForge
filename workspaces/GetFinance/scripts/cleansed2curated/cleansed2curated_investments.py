@@ -1,10 +1,14 @@
 import argparse
 import os
+import sys
 import yaml
 import polars as pl
+from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
+from edicao import VariasPessoas, abrir_leitura, ler_apelidos, leitura_consistente
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -18,14 +22,22 @@ args = parser.parse_args()
 # (df-6j6), not from a config.
 # A relative path starts at the workspace root, not at the caller's directory: the demo job passes
 # config/investments.synthetic.yaml, and `dataforge run` may be started from anywhere.
+asked_config = args.investments_config or os.environ.get("INVESTMENTS_CONFIG")
 investments_config_path = _workspace_root() / Path(
-    args.investments_config
-    or os.environ.get("INVESTMENTS_CONFIG")
-    or str(Path(__file__).parent.parent.parent / "config" / "investments.yaml")
+    asked_config or str(Path(__file__).parent.parent.parent / "config" / "investments.yaml")
 )
-
-inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
+# The file nobody asked for by name may be missing (a workspace with no holding named by hand, and
+# `reclassificar` on the synthetic data): then it names nothing. Every identity is already in
+# cleansed.holding_identities and the aliases come from the edits database (df-jppv.3).
+if asked_config or investments_config_path.is_file():
+    inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
+else:
+    print(f"dim_investment: no {investments_config_path.name} in config/, no holding is named by hand")
+    inv_cfg = {}
 holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {holding_uuid, alias}
+HOLDING_IDENTITIES_SCHEMA = {
+    "pluggy_holding_id": pl.Utf8, "holding_uuid": pl.Utf8, "natural_key": pl.Utf8, "last_seen": pl.Utf8,
+}
 
 # itemId -> institution, derived (no accounts.yaml): cleansed.account_ids carries every account id
 # raw ever had with its itemId and its current id; curated.dim_account carries the current id + the
@@ -99,26 +111,72 @@ if len(shared_df) > 0:
         f"same fetch — {shared}. Give each holding its own holding_uuid and re-run."
     )
 # A holding nobody named, of an item with no bank/credit account, still enters: under the
-# institution "unknown" (as an account of an unlisted bank enters as unknown-<code>), so one such
-# holding neither leaves the position nor stops the daily job.
+# institution UNKNOWN_INSTITUTION (as an account of an unlisted bank enters as unknown-<code>), so one
+# such holding neither leaves the position nor stops the daily job. The dim's check warns the owner
+# while it stays so (DIM_INVESTMENT_RULES, below).
 located = located.with_columns(
-    pl.when(no_institution).then(pl.lit("unknown")).otherwise("institution").alias("institution")
+    pl.when(no_institution).then(pl.lit(UNKNOWN_INSTITUTION)).otherwise("institution").alias("institution")
 )
 
-# The identities of the last run: a holding nobody named keeps the one it got.
-previous = {}
-if delta_table_exists(args.target, "dim_investment"):
-    last_dim = read_delta_table(args.target, "dim_investment")
-    previous = dict(zip(last_dim["pluggy_holding_id"].to_list(), last_dim["holding_uuid"].to_list(), strict=True))
+# The identities every earlier run gave (cleansed.holding_identities, written below; df-jppv.1):
+# an id keeps the one it got, and the new id of a reconnected holding takes the one its natural key
+# had, with or without an entry in investments.yaml. A lake from before that table starts it from
+# the dim_investment of the last run.
+previous, known = {}, {}
+if delta_table_exists(args.source, "holding_identities"):
+    stored = read_delta_table(args.source, "holding_identities")
+elif delta_table_exists(args.target, "dim_investment"):
+    stored = read_delta_table(args.target, "dim_investment").select(
+        "pluggy_holding_id", "holding_uuid",
+        pl.lit(None, dtype=pl.Utf8).alias("natural_key"), pl.lit(None, dtype=pl.Utf8).alias("last_seen"))
+else:
+    stored = pl.DataFrame(schema=HOLDING_IDENTITIES_SCHEMA)
+# last_seen: the fetch day the id had on the run before. It settles which of two ids that come
+# back together keeps the identity both had: the one that arrived last.
+last_seen = dict(zip(stored["pluggy_holding_id"].to_list(), stored["last_seen"].to_list(), strict=True))
+holdings = [
+    {"id": h["id"], "day": (h["ingested_at"] or "")[:10],
+     "last_seen": last_seen.get(h["id"]) or "",
+     "key": holding_natural_key(h["institution"], h["subtype"] or h["type"], h["dueDate"], h["name"])}
+    for h in located.iter_rows(named=True)
+]
+# The natural key of an id cleansed still has is the one of today; the stored one stands for an
+# id cleansed lost.
+key_now = {h["id"]: h["key"] for h in holdings}
+for row in stored.iter_rows(named=True):
+    previous[row["pluggy_holding_id"]] = row["holding_uuid"]
+    key = key_now.get(row["pluggy_holding_id"], row["natural_key"])
+    if key:
+        known.setdefault(key, set()).add(row["holding_uuid"])
 holding_uuids = assign_holding_uuids(
-    [
-        {"id": h["id"], "day": (h["ingested_at"] or "")[:10],
-         "key": holding_natural_key(h["institution"], h["subtype"] or h["type"], h["dueDate"], h["name"])}
-        for h in located.iter_rows(named=True)
-    ],
+    holdings,
     named=dict(zip(holding_map["pluggy_holding_id"].to_list(), holding_map["holding_uuid"].to_list(), strict=True)),
     previous=previous,
+    known=known,
 )
+# Only grows: one row per Pluggy id ever identified, never dropped with the curated layer. An id
+# cleansed does not have keeps its row (on the first run, the ones that come from the dim too).
+upsert_delta_table(
+    args.source, "holding_identities",
+    pl.DataFrame(
+        [{"pluggy_holding_id": h["id"], "holding_uuid": holding_uuids[h["id"]], "natural_key": h["key"],
+          "last_seen": h["day"]} for h in holdings]
+        + [row for row in stored.iter_rows(named=True) if row["pluggy_holding_id"] not in key_now],
+        schema=HOLDING_IDENTITIES_SCHEMA,
+    ),
+    keys=["pluggy_holding_id"],
+)
+# The alias the owner gave the holding in the app (the edits database, read-only; df-jppv.3) comes
+# before the one investments.yaml gives it. Until the pipeline works per person: the aliases of
+# the one person who has edits, as classify reads them. With edits of two people nobody's alias is
+# used and the task goes on: classify is the task that refuses and stops the run, at the end of
+# the daily chain, and stopping here would skip the day's transactions and positions before it.
+try:
+    with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
+        apelidos = ler_apelidos(conn, pessoa)
+except VariasPessoas as recusa:
+    print(f"dim_investment: no alias of the edits database is used ({recusa})")
+    apelidos = {}
 # The alias follows the identity, not the Pluggy id: the new id of a reconnected holding shows it too.
 identified = (
     located.drop("alias")
@@ -127,14 +185,17 @@ identified = (
     )
     .join(holding_map.select("holding_uuid", "alias").unique(subset=["holding_uuid"], keep="first"),
           on="holding_uuid", how="left")
+    .with_columns(
+        pl.coalesce(pl.col("holding_uuid").replace_strict(apelidos, return_dtype=pl.Utf8, default=None), "alias")
+        .alias("alias")
+    )
 )
 
 # dim_investment (spec §5, grain holding_uuid). When two Pluggy ids carry one holding_uuid (the old
 # and the new id of a reconnected holding: cleansed keeps both), the row of the latest fetch stays,
 # so pluggy_holding_id is the current link and the report's joins on holding_uuid never double.
-# The table is rebuilt each run, but it is not stateless: the identity of a holding nobody named
-# is read back from it above.
-# name = COALESCE(alias, raw Pluggy name): several CDBs of one bank share one raw name, so the alias
+# The table is rebuilt each run; the identities come from cleansed.holding_identities above.
+# name = COALESCE(the owner's alias, the yaml's alias, raw Pluggy name): several CDBs of one bank share one raw name, so the alias
 # is what tells them apart. subtype is carried through (A19): within type=FIXED_INCOME it tells a
 # CDB from a TREASURY. Descriptive only: measures and currency stay in the fact (A18).
 dim = (
@@ -152,6 +213,10 @@ dim = (
         pl.col("dueDate").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("due_date"),
     )
 )
+# Keys and the unknown institution: a holding of an item with no bank/credit account is a suspicious
+# finding, so it reaches the pending notices of the ninho finance screen (df-jppv.7). Pluggy ids are
+# quoted, never holding_uuid: a derived one carries the holding's name.
+validate(dim, "curated.dim_investment", DIM_INVESTMENT_RULES, "pluggy_holding_id")
 write_delta_overwrite(args.target, "dim_investment", dim)
 
 # The holdings of dim_investment that investments.yaml does not name, with the identity each one

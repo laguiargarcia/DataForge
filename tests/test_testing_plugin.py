@@ -9,6 +9,7 @@ CI=true, as on a runner, and compares the examples it saw.
 import os
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -201,3 +202,12 @@ def test_without_the_plugin_a_connection_waits_for_the_disk(tmp_path):
          "-k", "does_not_wait"],
         cwd=tmp_path, capture_output=True, text=True, check=False)
     assert "2 failed" in proc.stdout, proc.stdout + proc.stderr
+
+
+def test_the_run_is_rooted_at_its_own_checkout(pytestconfig):
+    """df-n8ac.8: a worktree lives inside the main checkout, and without a pytest table of its own in
+    pyproject.toml it ran with the configuration file of the folder above."""
+    here = Path(__file__).resolve().parents[1]
+    assert pytestconfig.rootpath == here
+    assert pytestconfig.inipath == here / "pyproject.toml"
+

@@ -384,58 +384,68 @@ def holding_natural_key(institution, kind, due_date, name):
     return "-".join(part for part in (slugify(institution), slugify(kind), tail) if part)
 
 
-def _free_holding_uuids(key, named_here, named_anywhere):
-    # The identities a holding of natural key `key` may take, in order: the ones investments.yaml
-    # gives to this key's holdings, then the key itself, then key-2, key-3... never one the yaml
-    # gave to a holding of another key.
-    yield from sorted(named_here)
+def _free_holding_uuids(key, given_here, given_anywhere):
+    # The identities a holding of natural key `key` may take, in order: the ones already given to
+    # this key's holdings (`given_here`, in its order), then the key itself, then key-2, key-3...
+    # never one given to a holding of another key.
+    yield from given_here
     n = 1
     while True:
         candidate = key if n == 1 else f"{key}-{n}"
-        if candidate not in named_anywhere:
+        if candidate not in given_anywhere:
             yield candidate
         n += 1
 
 
-def assign_holding_uuids(holdings, named, previous):
+def assign_holding_uuids(holdings, named, previous, known):
     # holding_uuid of every cleansed holding (df-bl6n). `holdings`: dicts with id, day (the fetch
-    # day of the id's latest row) and key (holding_natural_key); `named`: id -> holding_uuid of
-    # investments.yaml; `previous`: id -> holding_uuid of the dim_investment of the last run.
+    # day of the id's latest row), last_seen (the fetch day the id had on the run before, "" on
+    # its first) and key (holding_natural_key); `named`: id -> holding_uuid of
+    # investments.yaml; `previous`: id -> holding_uuid of the runs before (cleansed.holding_identities,
+    # df-jppv.1); `known`: natural key -> the identities those runs gave to its holdings.
     # No two holdings of one fetch day share an identity (dim_investment keeps one row of each):
     # - an id the yaml names has that identity;
-    # - an id the last run identified keeps its identity, so a holding does not change holding_uuid
+    # - an id an earlier run identified keeps its identity, so a holding does not change holding_uuid
     #   from one day to the next (unless the yaml now names another holding of its day with it);
     # - any other id takes, in id order, the first identity of its natural key that no holding of
-    #   its day has. So the new id of a reconnected holding (the old id stopped on an earlier day)
+    #   its day has: the ones the yaml gives to the key, then the ones earlier runs gave to it, then
+    #   a new one. So the new id of a reconnected holding (the old id stopped on an earlier day)
     #   continues it, named in the yaml or not, and two holdings of one fetch stay two.
     # Two holdings with one natural key cannot be told apart once both ids change: they are then
     # matched in id order.
-    named_anywhere = set(named.values())
+    given_anywhere = set(named.values()).union(*known.values())
     named_by_key, by_day = {}, {}
     for h in holdings:
         by_day.setdefault(h["day"] or "", []).append(h)
         if h["id"] in named:
             named_by_key.setdefault(h["key"], set()).add(named[h["id"]])
+    given_by_key = {
+        key: sorted(named_by_key.get(key, ())) + sorted(set(known.get(key, ())) - named_by_key.get(key, set()))
+        for key in {*named_by_key, *known}
+    }
     out = {}
     for same_day in by_day.values():
         fetch = sorted(same_day, key=lambda h: (h["key"], h["id"]))
-        out.update(_holding_uuids_of_one_fetch(fetch, named, previous, named_by_key, named_anywhere))
+        out.update(_holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anywhere))
     return out
 
 
-def _holding_uuids_of_one_fetch(fetch, named, previous, named_by_key, named_anywhere):
+def _holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anywhere):
     # assign_holding_uuids for the holdings of one fetch day, in its three steps: the yaml's
-    # identities, then the ones kept from the last run, then a free one for each id left.
+    # identities, then the ones kept from earlier runs, then a free one for each id left.
     out = {h["id"]: named[h["id"]] for h in fetch if h["id"] in named}
     taken = set(out.values())
-    for h in fetch:
+    # Two ids of one fetch that earlier runs gave one identity (the second took it while the first
+    # was not arriving): the one that arrived last before this fetch had it last and keeps it, as
+    # the dim, which kept the latest id of each identity, used to decide.
+    for h in sorted(fetch, key=lambda h: h["last_seen"], reverse=True):
         kept = previous.get(h["id"])
         if h["id"] not in out and kept and kept not in taken:
             out[h["id"]] = kept
             taken.add(kept)
     for h in fetch:
         if h["id"] not in out:
-            free = _free_holding_uuids(h["key"], named_by_key.get(h["key"], ()), named_anywhere)
+            free = _free_holding_uuids(h["key"], given_by_key.get(h["key"], ()), given_anywhere)
             out[h["id"]] = next(u for u in free if u not in taken)
             taken.add(out[h["id"]])
     return out
@@ -715,6 +725,54 @@ def bill_payment_leg_without_pair_rule(fact, today=None):
     settled = pl.col("date") < pl.lit(today or run_day()) - timedelta(days=MIRROR_WINDOW_DAYS)
     return (name, SUSPICIOUS,
             pl.col("id").is_in(legs["id"].implode()) & ~pl.col("id").is_in(paired.implode()) & settled)
+
+
+PAYMENT_SPREAD_DAYS = 20    # the payments of one bill (/bills gives the day of the last one) fall within these days
+RECENT_PAYMENT_DAYS = 45    # a payment has no bill for 2 to 3 weeks (until the next bill closes): only then can it lower the open row
+_CENT = 0.01
+
+
+def paid_bill_without_payment_leg_rule(stmts, fact, today=None):
+    # For the rows of fact_fatura_mes (a closed row carries its statement_id), built from
+    # fact_card_statement (`stmts`): a bill the bank says was paid (paid_amount > 0) whose
+    # card-side payment legs in `fact` (etl_tag card_payment_card) do not add up to paid_amount
+    # (df-ghcuc). The payment then sits on the card without its tag: while it has no bill it lowers
+    # the open bill of fact_fatura_mes, and the list of items shows it as a negative item, so the
+    # two agree and nothing else notices.
+    # - A leg counts for one bill only: the paid bill of its card with the nearest paid_date, and
+    #   only from PAYMENT_SPREAD_DAYS before that day to MIRROR_WINDOW_DAYS after it. So a bill paid
+    #   late and the next one paid early do not add each other's legs.
+    # - Only a bill paid in the last RECENT_PAYMENT_DAYS before the run day (`today`, run_day() by
+    #   default) is checked: after that its payment has a bill and no longer touches the open row,
+    #   so an odd old payment (parts weeks apart) does not warn for good. A bill paid in the last
+    #   MIRROR_WINDOW_DAYS may still get its leg, and one paid before the card's first transaction
+    #   has its payment outside the history: neither warns.
+    # Not seen by this rule: a payment of a bill /bills does not call paid, and an untagged payment
+    # hidden by another tagged leg of the same amount in the same days.
+    day = pl.lit(today or run_day())
+    paid = stmts.filter((pl.col("paid_amount") > 0) & pl.col("paid_date").is_not_null()).select(
+        "statement_id", "account_uuid", "paid_amount", "paid_date")
+    legs = (
+        fact.filter(pl.col("etl_tag") == TAG_CARD_PAYMENT_CARD)
+        .select("account_uuid", pl.col("date").alias("_leg_date"), pl.col("amount").abs().alias("_leg"))
+        .with_row_index("_leg_id")
+        .join(paid, on="account_uuid")
+        .with_columns((pl.col("_leg_date") - pl.col("paid_date")).dt.total_days().alias("_days"))
+        .sort(pl.col("_days").abs(), "paid_date")
+        .unique(subset="_leg_id", keep="first", maintain_order=True)
+        .filter((pl.col("_days") >= -PAYMENT_SPREAD_DAYS) & (pl.col("_days") <= MIRROR_WINDOW_DAYS))
+        .group_by("statement_id").agg(pl.col("_leg").sum().alias("_legs"))
+    )
+    first_seen = fact.group_by("account_uuid").agg(pl.col("date").min().alias("_first"))
+    uncovered = (
+        paid.filter((pl.col("paid_date") < day - timedelta(days=MIRROR_WINDOW_DAYS))
+                    & (pl.col("paid_date") >= day - timedelta(days=RECENT_PAYMENT_DAYS)))
+        .join(first_seen, on="account_uuid").filter(pl.col("paid_date") >= pl.col("_first"))
+        .join(legs, on="statement_id", how="left")
+        .filter((pl.col("_legs").fill_null(0.0) - pl.col("paid_amount")).abs().round(2) > _CENT)["statement_id"]
+    )
+    return ("the card payment legs of a paid bill do not add up to its paid amount", SUSPICIOUS,
+            pl.col("statement_id").is_in(uncovered.implode()))
 
 
 def read_raw(files):
@@ -1285,6 +1343,23 @@ ACERTO_POR_MOTIVO_RULES = [
 ]
 
 # Append-only: a corrupt row here has no source to rebuild it from (A11).
+# The institution of a holding whose Pluggy item has no bank or credit account to derive it from
+# (cleansed2curated_investments.py): it still enters the position, and the dim's check warns (df-jppv.7).
+UNKNOWN_INSTITUTION = "unknown"
+DIM_INVESTMENT_COLUMNS = [
+    "holding_uuid", "pluggy_holding_id", "name", "type", "subtype", "issuer", "institution", "due_date",
+]
+DIM_INVESTMENT_RULES = [
+    expected_columns_rule(DIM_INVESTMENT_COLUMNS),
+    null_rule("holding_uuid"),
+    # The position and the report join on it: a duplicate doubles each position row of that holding.
+    ("holding_uuid is not unique", IMPOSSIBLE, duplicated("holding_uuid")),
+    null_rule("pluggy_holding_id"),
+    # The one notice the owner asked for in the investments redesign (df-jppv): the holding is in
+    # the position, but nothing says which bank holds it.
+    ("institution is unknown", SUSPICIOUS, pl.col("institution") == UNKNOWN_INSTITUTION),
+]
+
 FACT_INVESTMENT_POSITION_COLUMNS = [
     "holding_uuid", "snapshot_date", "invested_amount", "current_value", "return", "currency",
 ]

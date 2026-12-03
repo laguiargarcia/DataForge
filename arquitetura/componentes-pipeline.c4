@@ -279,7 +279,8 @@ model {
     metadata {
       codigo [
         'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py'
+        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py',
+        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py'
       ]
     }
   }
@@ -351,9 +352,9 @@ model {
       codigo ['workspaces/GetFinance/scripts/cleansed2curated']
     }
   }
-  casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.edicaoHoje 'Lê as explicações (conferência de saldo)' {
+  casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.edicaoHoje 'Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py']
+      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.extratosHoje 'Lê os PDFs (task extrato)' {
@@ -381,7 +382,7 @@ model {
       codigo ['workspaces/GetFinance/scripts/reprocess.py']
     }
   }
-  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw' {
+  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw e cleansed.holding_identities' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
     }

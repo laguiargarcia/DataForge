@@ -201,15 +201,16 @@ next deploy says `did not reach its end` and starts over (df-4j83). Prod itself 
 before, as `.venv-prod\dataforge-releases\current.json` shows.
 
 **The automatic deploy** (df-8x0m.23.58, df-8glmv). Nobody runs `git pull` for a deploy, and only a
-commit of main whose CI is green reaches prod: the `ci` run of the push must end in success.
-A red main, a CI still running or a GitHub that does not answer deploy nothing; prod waits for the
-next green commit. The deploy is Linux (the clone inside WSL) on a Windows machine where nothing
+commit of main that a green `ci` run of a push contains reaches prod. The pushes queue (one run,
+one waiting; df-n8ac.77), so a merge in the middle of a burst has its run cancelled and reaches prod
+with the first green run at or after it. A red main, runs still running, queued or cancelled and a
+GitHub that does not answer deploy nothing; prod waits for the next green run. The deploy is Linux (the clone inside WSL) on a Windows machine where nothing
 keeps WSL on, so what starts it lives in Windows and goes through `wsl.exe`, which turns WSL on
 when it is off. Two things run `scripts/prod/auto-deploy.sh` in the main checkout:
 
 - **The workflow `deploy`** (`.github/workflows/deploy.yml`), as soon as the `ci` run of a push to
   main ends green, on the self-hosted runner of this machine (label `dataforge-prod`). It gives the
-  script the green commit, so a merge is on prod about a minute after its CI. The run shows on
+  script the green commit, so a merge is on prod about a minute after the green run that contains it (its own, or a later one when its run was cancelled). The run shows on
   GitHub (`gh run list --workflow deploy`): red when the deploy failed, a warning when it was
   refused.
 - **The Windows task `\dataforge\deploy-retry`**, at the logon and every 5 minutes. It asks GitHub
@@ -252,7 +253,7 @@ the first of these:
   the file when a deploy goes through, so later merges and later tries do not restart it. Time with WSL off
   counts only after a first try: a refusal late at night is "9 h" to the first session of the morning;
 - the main checkout is behind origin/main by a commit older than an hour: no commit ahead has a
-  green CI (main is red, or GitHub does not answer), or the merge fails (the checkout is off main or
+  green CI (main is red, the runs ahead wait or were cancelled, or GitHub does not answer), or the merge fails (the checkout is off main or
   cannot fast-forward).
 
 It prints nothing while prod follows main. The session that sees the notice runs `bd search deploy`
@@ -269,7 +270,9 @@ scripts/prod/auto-deploy.sh                                # run it now, in the 
 ```
 
 A session that needs its merged PR on prod waits for the CI of main (`gh run list --branch main
---event push --limit 3`) and the `deploy` run after it; it never runs `git pull` in the main
+--event push --limit 6`, and look for the first green run at or after the merge commit: the list may show one running, one pending and one cancelled run that are not the session's merge; the pushes to main queue, one run and one waiting, so it may first wait for the
+run before its merge, and a merge in the middle of a burst has its run cancelled and is deployed by the
+next green one: df-n8ac.77) and the `deploy` run after it; it never runs `git pull` in the main
 checkout, which would deploy a commit whose CI has not passed.
 
 To stop it (a risky change is about to merge, prod must stay as it is): both ways in, or the other
@@ -304,29 +307,25 @@ when it changes a task. The runner updates itself, and its task is started again
 when it has ended. Two runs of `auto-deploy.sh` at once (the workflow and the task) do not collide:
 the second finds `$PROD_TMP/df-auto-deploy.lock` held and does nothing.
 
-By hand, the engine only (the copy of update-prod in use lives in
-`.venv-prod\dataforge-releases\tooling\`):
-
-```bash
-git fetch origin && rm -rf /tmp/df-rel && mkdir /tmp/df-rel && git archive origin/main | tar -x -C /tmp/df-rel
-uv build --wheel --out-dir <c-tmp>/df-wheels /tmp/df-rel   # ~1 s; a folder on C: outside the DataForge folder
-powershell.exe -NoProfile -ExecutionPolicy Bypass \
-  -File '<WIN>\.venv-prod\dataforge-releases\tooling\update-prod.ps1' \
-  -VenvPath '<WIN>\.venv-prod' -Wheel '<C-TMP>\df-wheels\dataforge-0.1.0-py3-none-any.whl' \
-  -Constraints '<WIN>\.venv-prod\dataforge-releases\tooling\constraints-win.txt' -DataForgeHome '<WIN>'
-```
+By hand, the deploy is `scripts/prod/deploy.sh` in the main checkout, never `update-prod.ps1` on its
+own (df-cj2f): deploy.sh builds the ninho screens and the wheel of one commit, exports that same
+commit's `uv.lock` as the pip constraints (`uv export`), passes its `.python-version` as `-Python`,
+and mirrors its workspace. Run by hand with any other constraints, update-prod installs what they
+say: an old constraints file left in the releases folder downgraded ten packages of prod on
+2026-11-18. A new dependency of a workspace reaches prod the same way: merge it, and the deploy of
+that commit installs it.
 
 **Prod is busy (exit 3).** update-prod refuses while any process runs from `.venv-prod` (a job
 running is exit 5, above: wait for it). Usually
 it is "DataForge em segundo plano" (`pythonw.exe -m dataforge background`, the API server and the
-tray icon), which stays up after the admin window closes until its grace period runs out. For a
-deploy Lucas asked for, the session closes it itself (Lucas, 2026-11-21; df-u6st), never while a job
-runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pending`; (2)
+tray icon), which stays up after the admin window closes until its grace period runs out. When the
+deploy of a change the session needs on prod keeps stopping here, the session closes it itself,
+without asking Lucas (Lucas, 2026-11-21; df-u6st), never while a job runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pending`; (2)
 `powershell.exe -NoProfile -Command "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' stop"`
 (no `--force`: it answers `há job rodando` and stops nothing while a job runs); (3) an admin
 window still open (`dataforge gui`)
 is closed with `Stop-Process -Id <pid>`; (4) the listing below shows nothing, and
-`scripts/prod/deploy.sh` runs again. Outside a deploy a session does not stop it.
+`scripts/prod/auto-deploy.sh` runs again in the main checkout. Outside a deploy a session does not stop it.
 **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
 (`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses (it
 reads the state of the task `\ninho\servidor`: the task's processes run in another Windows session,
@@ -351,6 +350,32 @@ A crash of the server shows in the Windows Application log (event 1000, `pythonw
 
 (`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) The script installs a wheel and builds none:
 the wheel is deploy.sh's, with the ninho screens built into it (df-n8ac.56.6).
+
+## Running a prod job by hand (df-9m6m)
+
+Any session may run any prod job to test something, without asking (Lucas, 2026-11-18). Today:
+GetFinance `finance_daily`, `reclassificar`, `backup`. A job's writes (raw partition, cleansed,
+curated, `job_runs`, backup zips) are the pipeline's own, not an experiment's. Run it with prod's own
+DataForge, from WSL (the trigger runs `scheduled-run <ws> <trigger>`; one job is `run`):
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command \
+  "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' run <workspace> <job>"
+```
+
+- Not between 05:30 and 06:30 (the daily trigger), not on Sunday near 10:00 (the backup trigger),
+  and not while a deploy runs.
+- A second `finance_daily` fetch in a UTC day merges into that day's raw partition by id (df-fs58):
+  nothing is lost, but an id keeps only the later row.
+- `backup` keeps the 8 newest zips, so each manual run pushes the oldest weekly one out.
+- Any other write to the Windows path still asks Lucas first.
+
+**Checking what prod serves** (df-p0pu; the rule is in `CLAUDE.md`, the hook in
+`docs/bead-check.md`). A ninho data route needs a session: `scripts/prod/ninho-com-login.sh
+<route>...` ("The ninho server holds prod too" above). A route with no login (the DataForge admin API, port 8000, with
+`dataforge serve` of `.venv-prod` up): `curl.exe -s -o NUL -w '%{http_code}\n'
+'http://127.0.0.1:<port><route>'`. A bead that deletes a served part shows the opposite: after the
+deploy the deleted route answers 404 and the screens that stay still answer 200.
 
 ## Registering triggers with the OS scheduler
 

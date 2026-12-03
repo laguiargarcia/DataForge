@@ -9,12 +9,23 @@ tasks:
       source: curated
       target: curated
 
+  # O apelido que o dono deu a um investimento no app (df-jppv.3): o Aplicar o leva ao dim_investment.
+  # Lê o cleansed que já existe. Vem depois do classify, que grava a versão das edições como aplicada:
+  # quem lê as edições lê depois dessa versão, senão um apelido salvo no meio ficaria de fora de uma
+  # rodada que a tela dá como aplicada.
+  - name: dim_investments
+    script: cleansed2curated/cleansed2curated_investments.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [classify]
+
   - name: report
     script: report/report_curated.py
     params:
       source: curated
       target: curated
-    depends_on: [classify]
+    depends_on: [dim_investments]
 
   # A conferência pelo saldo e os suspeitos (df-y26v): o Aplicar também leva à tela Conferência um intervalo
   # marcado como explicado no edicao.db. Leem raw e cleansed só para ler; não chamam o Pluggy.

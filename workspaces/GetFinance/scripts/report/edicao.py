@@ -19,6 +19,10 @@ O dono de cada conta (df-8x0m.23.6.8.3) é a tabela `contas_donos` (account_uuid
 do ninho marca. Marcar, trocar ou tirar um dono é uma edição: soma 1 na versão de quem ganha e de quem
 perde a conta. Conta sem linha não tem dono. O account_uuid traz dígitos reais: nunca vai para mensagem
 de erro nem para log.
+
+O apelido de um investimento (df-jppv.2) é a tabela `apelidos_investimento` (pessoa, holding_uuid ->
+apelido): o nome que a pessoa dá a um holding, no lugar do que o banco manda. É uma edição dela como as
+outras: sobe a versão dela, faz dela dona de edições e passa na adoção; só não existia antes das pessoas.
 """
 import sqlite3
 from collections.abc import Iterator
@@ -40,6 +44,8 @@ T_CORRECOES = "correcoes"
 T_EXPLICACOES = "explicacoes"
 T_VERSAO = "versao"
 T_DONOS = "contas_donos"
+T_APELIDOS = "apelidos_investimento"
+APELIDO_MAXIMO = 80
 
 # Colunas no banco -> colunas no DataFrame (o v3 chama a coluna de "Tipo").
 COLS_DICIONARIO = {"subcategoria": "subcategoria", "categoria": "categoria", "tipo": "Tipo"}
@@ -97,8 +103,17 @@ _TABELAS = (
     account_uuid TEXT PRIMARY KEY NOT NULL,
     pessoa       TEXT NOT NULL
 )""",
+    # O apelido que a pessoa deu a um holding (df-jppv.2). Nasceu já com pessoas: não entra na migração.
+    f"""CREATE TABLE IF NOT EXISTS {T_APELIDOS} (
+    pessoa       TEXT NOT NULL,
+    holding_uuid TEXT NOT NULL,
+    apelido      TEXT NOT NULL,
+    PRIMARY KEY (pessoa, holding_uuid)
+)""",
 )
 _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
+# As tabelas com as edições de uma pessoa: ter linha numa delas faz dela dona de edições, e a adoção as passa.
+_EDITAVEIS = (*_NOMES[:-1], T_APELIDOS)
 # As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
 _ANTIGAS = {
     T_CATEGORIAS: ("subcategoria", "categoria", "tipo"),
@@ -172,7 +187,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
     try:
         with conn:
             conn.execute(_ESCRITA)
-            for tabela in _NOMES[:-1]:
+            for tabela in _EDITAVEIS:
                 conn.execute(f"UPDATE {tabela} SET pessoa = ? WHERE pessoa = ?", (herdeiro, DONO_PROVISORIO))  # noqa: S608 -- tabela é constante do módulo
             conn.execute(
                 f"INSERT INTO {T_VERSAO} (pessoa, numero, editado_em) "  # noqa: S608 -- tabela é constante do módulo
@@ -188,7 +203,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
 
 def _tem_dono(conn: sqlite3.Connection, dono: str) -> bool:
     return any(conn.execute(f"SELECT 1 FROM {t} WHERE pessoa = ? LIMIT 1", (dono,)).fetchone()  # noqa: S608 -- tabela é constante do módulo
-               for t in _NOMES)
+               for t in (*_EDITAVEIS, T_VERSAO))
 
 
 def abrir(caminho: Path, financistas: list[str] | None = None) -> sqlite3.Connection:
@@ -242,7 +257,7 @@ def dono_unico(conn: sqlite3.Connection) -> str | None:
     """A única pessoa que tem linhas nas tabelas editáveis (a versão sozinha não faz dono: quem apagou tudo
     deixa só a linha dela); None se ninguém tem, ou se o banco ainda é o de antes das
     pessoas (lê-se como antes, tudo de uma pessoa só). Com duas ou mais levanta `VariasPessoas`."""
-    donos = sorted({dono for tabela in _NOMES[:-1] if _tem_pessoa(conn, tabela)
+    donos = sorted({dono for tabela in _EDITAVEIS if _tem_pessoa(conn, tabela)
                     for (dono,) in conn.execute(f"SELECT DISTINCT pessoa FROM {tabela}")})  # noqa: S608 -- tabela é constante do módulo
     if len(donos) > 1:
         raise VariasPessoas(donos)
@@ -488,6 +503,48 @@ def excluir_explicacao(conn: sqlite3.Connection, pessoa: str | None, conta: str,
     with _gravacao(conn, pessoa) as pessoa:
         if conn.execute(f"DELETE FROM {T_EXPLICACOES} WHERE pessoa = ? AND conta = ? AND ate = ?", (pessoa, conta, ate)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "esse intervalo não está marcado como explicado")
+
+
+# --- apelido de um investimento ------------------------------------------------------------------------
+
+
+def ler_apelidos(conn: sqlite3.Connection, pessoa: str | None) -> dict[str, str]:
+    """holding_uuid -> apelido, dos holdings a que a pessoa deu um. Vazio também num banco que ainda não
+    tem a tabela (o ETL só lê e não a cria: ela nasce na primeira abertura de escrita do servidor)."""
+    if not _tem_pessoa(conn, T_APELIDOS):
+        return {}
+    return dict(conn.execute(f"SELECT holding_uuid, apelido FROM {T_APELIDOS} WHERE pessoa = ? ORDER BY holding_uuid",  # noqa: S608 -- tabela é constante do módulo
+                             (pessoa,)))
+
+
+def salvar_apelido(conn: sqlite3.Connection, pessoa: str | None, holding_uuid: str, apelido: str) -> bool:
+    """Dá (ou troca) o apelido da pessoa para o holding. Devolve se algo mudou: o apelido que ele já tem
+    não grava nem sobe versão. Se o holding existe é o backend que confere: este módulo não lê o curated."""
+    holding_uuid = _texto(holding_uuid, "o investimento")
+    apelido = _texto(apelido, "o apelido")
+    if len(apelido) > APELIDO_MAXIMO:
+        raise Recusa("invalido", f"o apelido passa de {APELIDO_MAXIMO} caracteres")
+    with conn:
+        conn.execute(_ESCRITA)
+        pessoa = dono_ou_provisorio(conn) if pessoa is None else pessoa
+        linha = conn.execute(f"SELECT apelido FROM {T_APELIDOS} WHERE pessoa = ? AND holding_uuid = ?",  # noqa: S608 -- tabela é constante do módulo
+                             (pessoa, holding_uuid)).fetchone()
+        if linha and linha[0] == apelido:
+            return False
+        conn.execute(
+            f"INSERT INTO {T_APELIDOS} (pessoa, holding_uuid, apelido) VALUES (?, ?, ?) "  # noqa: S608 -- tabela é constante do módulo
+            "ON CONFLICT(pessoa, holding_uuid) DO UPDATE SET apelido = excluded.apelido",
+            (pessoa, holding_uuid, apelido),
+        )
+        _subir_versao(conn, pessoa)
+    return True
+
+
+def apagar_apelido(conn: sqlite3.Connection, pessoa: str | None, holding_uuid: str) -> None:
+    """Tira o apelido: o holding volta ao nome que o banco manda."""
+    with _gravacao(conn, pessoa) as pessoa:
+        if conn.execute(f"DELETE FROM {T_APELIDOS} WHERE pessoa = ? AND holding_uuid = ?", (pessoa, holding_uuid)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
+            raise Recusa("ausente", "esse investimento não tem apelido")
 
 
 # --- dono de cada conta (admin do ninho) ---------------------------------------------------------------

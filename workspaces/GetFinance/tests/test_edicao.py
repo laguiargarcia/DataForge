@@ -18,12 +18,14 @@ from edicao import (
     VariasPessoas,
     abrir,
     abrir_leitura,
+    apagar_apelido,
     carga_inicial,
     dono_ou_provisorio,
     dono_unico,
     excluir_categoria,
     excluir_correcao,
     excluir_regra,
+    ler_apelidos,
     ler_correcoes,
     ler_dicionario,
     ler_donos,
@@ -34,6 +36,7 @@ from edicao import (
     leitura_consistente,
     marcar_dono,
     marcar_sem_dono,
+    salvar_apelido,
     salvar_categoria,
     salvar_correcao,
     salvar_explicacao,
@@ -576,3 +579,98 @@ def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_donos_na_migracao(tmp_path
     with closing(abrir(caminho, [ANA])) as conn:
         assert marcar_dono(conn, CONTA_A, ANA) is True
         assert (ler_donos(conn), dono_unico(conn)) == ({CONTA_A: ANA}, ANA)
+
+
+# --- o apelido de um investimento (df-jppv.2) ---------------------------------------------------------
+
+HOLDING_A, HOLDING_B = "banco-x-cdb-2030-01-15", "banco-x-cdb-2031-07-22"
+
+
+def test_dar_trocar_e_tirar_um_apelido_sobe_so_a_versao_de_quem_editou(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        assert ler_apelidos(conn, ANA) == {}
+        assert salvar_apelido(conn, ANA, HOLDING_A, "  Reserva  ") is True
+        assert (ler_apelidos(conn, ANA), ler_versao(conn, ANA), ler_versao(conn, BETO)) == ({HOLDING_A: "Reserva"}, 1, 0)
+
+        assert salvar_apelido(conn, ANA, HOLDING_A, "Reserva") is False   # o apelido que já tem: nada é gravado
+        assert ler_versao(conn, ANA) == 1
+
+        assert salvar_apelido(conn, ANA, HOLDING_A, "Viagem") is True
+        assert (ler_apelidos(conn, ANA), ler_versao(conn, ANA)) == ({HOLDING_A: "Viagem"}, 2)
+
+        apagar_apelido(conn, ANA, HOLDING_A)
+        assert (ler_apelidos(conn, ANA), ler_versao(conn, ANA), ler_versao(conn, BETO)) == ({}, 3, 0)
+
+
+def test_cada_pessoa_tem_o_seu_apelido_para_o_mesmo_investimento(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_apelido(conn, ANA, HOLDING_A, "Reserva")
+        salvar_apelido(conn, BETO, HOLDING_A, "CDB do Beto")
+        salvar_apelido(conn, BETO, HOLDING_B, "Outro")
+        assert ler_apelidos(conn, ANA) == {HOLDING_A: "Reserva"}
+        assert ler_apelidos(conn, BETO) == {HOLDING_A: "CDB do Beto", HOLDING_B: "Outro"}
+        with pytest.raises(Recusa) as recusa:
+            apagar_apelido(conn, ANA, HOLDING_B)   # o apelido é do Beto: para a Ana não existe
+        assert recusa.value.motivo == "ausente"
+        assert (ler_apelidos(conn, BETO)[HOLDING_B], ler_versao(conn, ANA)) == ("Outro", 1)
+
+
+@pytest.mark.parametrize(("holding", "apelido"), [
+    (HOLDING_A, ""), (HOLDING_A, "   "), (HOLDING_A, None), (HOLDING_A, "x" * 81), ("  ", "Reserva"),
+])
+def test_apelido_vazio_longo_ou_sem_investimento_e_recusado_sem_gravar(tmp_path, holding, apelido):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        with pytest.raises(Recusa) as recusa:
+            salvar_apelido(conn, ANA, holding, apelido)
+        assert recusa.value.motivo == "invalido"
+        assert (ler_apelidos(conn, ANA), ler_versao(conn, ANA)) == ({}, 0)
+
+
+def test_apelido_de_80_caracteres_cabe(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        assert salvar_apelido(conn, ANA, HOLDING_A, "x" * 80) is True
+
+
+def test_o_etl_le_os_apelidos_e_um_banco_sem_a_tabela_le_vazio(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        salvar_apelido(conn, ANA, HOLDING_A, "Reserva")
+    with closing(abrir_leitura(caminho)) as conn:
+        assert ler_apelidos(conn, ANA) == {HOLDING_A: "Reserva"}
+        with pytest.raises(sqlite3.OperationalError):
+            salvar_apelido(conn, ANA, HOLDING_B, "Outro")
+    sem_tabela = tmp_path / "antes.db"
+    sqlite3.connect(sem_tabela).close()
+    with closing(abrir_leitura(sem_tabela)) as conn:
+        assert (ler_apelidos(conn, ANA), dono_unico(conn)) == ({}, None)
+
+
+def test_so_apelidos_ja_fazem_da_pessoa_a_dona_das_edicoes_e_duas_pessoas_recusam(tmp_path):
+    """O pipeline lê os apelidos de `dono_unico`: quem só deu apelidos precisa ser achada."""
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_apelido(conn, ANA, HOLDING_A, "Reserva")
+        assert dono_unico(conn) == ANA
+        salvar_apelido(conn, BETO, HOLDING_A, "CDB do Beto")
+        with pytest.raises(VariasPessoas):
+            dono_unico(conn)
+
+
+def test_o_apelido_de_quem_nao_conhece_pessoas_fica_do_provisorio_e_o_ninho_o_adota(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        salvar_apelido(conn, None, HOLDING_A, "Reserva")   # a semente do finance_demo
+        assert ler_apelidos(conn, DONO_PROVISORIO) == {HOLDING_A: "Reserva"}
+    with closing(abrir(caminho, [ANA])) as conn:
+        assert (ler_apelidos(conn, ANA), ler_apelidos(conn, DONO_PROVISORIO), dono_unico(conn)) == (
+            {HOLDING_A: "Reserva"}, {}, ANA)
+        assert ler_versao(conn, ANA) == 1
+
+
+def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_apelidos_na_migracao(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(sqlite3.connect(caminho)) as conn, conn:
+        conn.execute("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
+        conn.execute("INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial')")
+    with closing(abrir(caminho, [ANA])) as conn:
+        assert salvar_apelido(conn, ANA, HOLDING_A, "Reserva") is True
+        assert (ler_apelidos(conn, ANA), dono_unico(conn)) == ({HOLDING_A: "Reserva"}, ANA)

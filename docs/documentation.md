@@ -217,10 +217,8 @@ code has no end, so:
 
 ## What Stays in CLAUDE.md
 
-Only what every session needs whatever the task; everything else lives here and is reached through
-the INDEX. Today `CLAUDE.md` holds:
-- the working-mode block published by claudemain (beads, git, clean workbench, exploring), which is
-  never edited here (the `mudar-modo` skill);
-- where to work (the clone, worktrees, prod on Windows) and the hard rules of GetFinance and ninho;
-- where the docs live (`docs/INDEX.md`, decisions as beads, the history folders);
-- the build, test and run commands in short, the conventions, the bead labels, git and CI/Sonar.
+Only what every session needs whatever the task: the rules that must be known before acting, where
+to work, the basic commands, and a pointer to each doc. A procedure (how a deploy runs, what an exit
+code means, which labels the bead hook asks for) lives here and is reached through the INDEX. Each
+subject has one section there, with the rule in force; the whole file is the project's own and is
+edited with a `modo` bead (`docs/rules-contract.md`).

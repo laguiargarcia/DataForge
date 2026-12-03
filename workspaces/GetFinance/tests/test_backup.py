@@ -1,6 +1,6 @@
 # tests/test_backup.py — scripts/backup/backup_dados.py (df-sgyf): zips what cannot be
-# rebuilt (raw + edicao.db + the bank statement PDFs, df-z4fh.5) into a dated file outside the repo
-# and keeps the newest N.
+# rebuilt (raw + edicao.db + the bank statement PDFs, df-z4fh.5 + cleansed.holding_identities,
+# df-jppv.9) into a dated file outside the repo and keeps the newest N.
 # Runs the real script in this process (so coverage counts it, df-qwta) against a throwaway workspace
 # under tmp_path: _workspace_root is that workspace, so connections.yaml and --destino resolve there
 # (a __file__ pointing there would do the same, but coverage then drops the script). Never touches
@@ -13,7 +13,13 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
+from tests import _delta_util
 from tests._delta_util import SCRIPTS, compile_script, exec_functions
+from tests.test_cleansed2curated_investments import (
+    _seed_cleansed_investments,
+    _seed_institution_via_accounts,
+    _write_investments_config,
+)
 
 _SCRIPT = SCRIPTS / "backup" / "backup_dados.py"
 _CODE = compile_script(_SCRIPT)
@@ -25,6 +31,7 @@ def _workspace(tmp_path: Path, with_edicao: bool = True) -> Path:
     (ws / "connections" / "connections.yaml").write_text(
         "connections:\n"
         "  raw: {type: parquet_dir, path: data/raw/}\n"
+        "  cleansed: {type: delta_dir, path: data/cleansed/}\n"
         "  edicao: {type: sqlite_file, path: data/edicao.db}\n"
         "  extratos: {type: pdf_dir, path: data/extratos/}\n",
         encoding="utf-8",
@@ -209,3 +216,54 @@ def test_a_zip_that_fails_its_check_is_removed_and_nothing_is_kept(tmp_path, mon
     monkeypatch.setattr(zipfile.ZipFile, "testzip", lambda self: "edicao.db")
     assert _run(ws, "../backups", 3) != 0
     assert list((tmp_path / "backups").iterdir()) == []   # neither the final zip nor the .parcial
+
+
+def _dim_investments(ws: Path, investments_config: Path) -> dict:
+    """Runs the task dim_investments on the throwaway workspace's lake: pluggy_holding_id -> holding_uuid."""
+    lake = ws / "data"
+    _delta_util.run_script("cleansed2curated", "cleansed2curated_investments",
+                           ["--source", "cleansed", "--target", "curated", "--investments-config", str(investments_config)],
+                           lake)
+    dim = _delta_util.read(lake, "curated", "dim_investment")
+    return dict(zip(dim["pluggy_holding_id"].to_list(), dim["holding_uuid"].to_list(), strict=True))
+
+
+def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holding_uuid(tmp_path, capsys):
+    """df-jppv.9: cleansed.holding_identities has no rebuild (df-jppv.1). With the yaml gone, a lake restored
+    from the zip gives every holding the holding_uuid it had; without the table the named one would change."""
+    ws = _workspace(tmp_path)
+    lake = ws / "data"
+    cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+           "dueDate": "2031-07-22T03:00:00.000Z"}
+    _seed_cleansed_investments(lake, [{**cdb, "id": "inv-a"}, {**cdb, "id": "inv-b", "dueDate": None, "name": "Fundo"}])
+    _seed_institution_via_accounts(lake, institutions={"item-ficticio": "Banco Fictício"})
+    named = _write_investments_config(tmp_path, holdings={"inv-a": {"holding_uuid": "apelidado-a", "alias": "CDB A"}})
+    before = _dim_investments(ws, named)
+    assert before["inv-a"] == "apelidado-a"
+
+    assert _run(ws, "../backups", 3) == 0
+    assert "+ holding_identities +" in capsys.readouterr().out
+    shutil.rmtree(lake / "cleansed" / "holding_identities")
+    shutil.rmtree(lake / "curated" / "dim_investment")
+    no_yaml = _write_investments_config(tmp_path, holdings={})
+    assert _dim_investments(ws, no_yaml)["inv-a"] != "apelidado-a"   # what a lost table costs
+
+    shutil.rmtree(lake / "cleansed" / "holding_identities")
+    shutil.rmtree(lake / "curated" / "dim_investment")
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        tabela = [n for n in z.namelist() if n.startswith("cleansed/")]
+        assert any(n.startswith("cleansed/holding_identities/_delta_log/") for n in tabela)
+        assert not [n for n in tabela if not n.startswith("cleansed/holding_identities/")]   # the rest of cleansed stays out
+        z.extractall(lake, members=tabela)
+    assert _dim_investments(ws, no_yaml) == before
+
+
+def test_a_lake_without_the_holding_identities_is_backed_up_as_before(tmp_path, capsys):
+    """A lake from before df-jppv.1 has no cleansed.holding_identities: the zip goes without it and says so."""
+    ws = _workspace(tmp_path)
+    assert _run(ws, "../backups", 3) == 0
+    assert "+ sem holding_identities +" in capsys.readouterr().out
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        assert sorted(z.namelist()) == ["edicao.db", "raw/transactions/ingestion_date=2026-11-01/data.parquet"]

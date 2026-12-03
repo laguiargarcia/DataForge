@@ -48,7 +48,7 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
 ## Known traps
 
 - The daily trigger runs `finance_daily` around 06:00; do not run jobs or deploy between 05:30 and
-  06:30, nor near the Sunday backup (CLAUDE.md, "Any session may run any prod job").
+  06:30, nor near the Sunday backup (`docs/commands.md`, "Running a prod job by hand").
 - A job run from WSL is outside the Windows job queue (df-1mdh.10): it can collide with the
   scheduled run on the same tables.
 

@@ -1,0 +1,31 @@
+# The system libraries PySide6 loads (df-n8ac.58). The runner image lacks some of them, and
+# `apt-get update` on every job cost from 6 s to more than 4 minutes, by the mirror's mood. The .deb
+# files are kept in a cache keyed by the runner image, so a job installs them with dpkg and no network.
+name: qt-libs
+description: Install the system libraries the Qt tests need, from a cache of their .deb files
+runs:
+  using: composite
+  steps:
+    - id: image
+      shell: bash
+      run: echo "key=qt-debs-${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+    - id: debs
+      uses: actions/cache@v6
+      with: { path: ~/qt-debs, key: "${{ steps.image.outputs.key }}" }
+    - shell: bash
+      env: { HIT: "${{ steps.debs.outputs.cache-hit }}" }
+      run: |
+        set -euo pipefail
+        missing=()
+        for package in libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3; do
+          dpkg -s "$package" >/dev/null 2>&1 || missing+=("$package")
+        done
+        mkdir -p "$HOME/qt-debs/partial"
+        if [ "${#missing[@]}" = 0 ]; then echo "qt-libs: the image has them all"; exit 0; fi
+        if [ "$HIT" != "true" ]; then
+          sudo apt-get update
+          sudo apt-get install -y --download-only -o Dir::Cache::archives="$HOME/qt-debs" "${missing[@]}"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/qt-debs"
+        fi
+        # A cache that does not install (an image that changed under the same version) falls back to apt.
+        sudo dpkg -i "$HOME"/qt-debs/*.deb || { sudo apt-get update && sudo apt-get install -y "${missing[@]}"; }

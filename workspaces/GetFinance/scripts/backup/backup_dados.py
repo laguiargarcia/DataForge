@@ -1,7 +1,9 @@
 # backup_dados.py — task `backup` (DataForge df-sgyf): copia o que não tem reposição para um zip
 # datado fora do repo. Só data/raw (o Pluggy devolve pouco histórico), data/edicao.db (categorias e
 # regras editadas) e a pasta da conexão extratos (os PDFs do banco, df-z4fh.5; ninho-dados/extratos) não se refazem; cleansed se reconstrói do
-# raw e curated é recriado a cada run. A pasta de extratos pode não existir ainda: o zip vai sem ela.
+# raw, menos cleansed.holding_identities (a identidade de cada holding, df-jppv.1), que vai no zip
+# (df-jppv.9); curated é recriado a cada run. A pasta de extratos e a tabela de identidades (lago de
+# antes da df-jppv.1) podem não existir ainda: o zip vai sem elas.
 # --ninho (df-8x0m.23.20.11) é o banco do app da casa (pessoas, lista, desejos), que também não se
 # refaz e mora fora do workspace; onde ele não existe (dev) o zip vai sem ele e a saída diz.
 # Flat, top-to-bottom. --destino é relativo à raiz do workspace (vale igual no WSL e no Windows).
@@ -25,6 +27,7 @@ if args.manter < 1:
 raw = _connection_root("raw")
 edicao = _connection_root("edicao")
 extratos = _connection_root("extratos")
+identidades = _connection_root("cleansed") / "holding_identities"
 if not raw.is_dir():
     raise SystemExit(f"raw não encontrado: {raw}")
 if not edicao.is_file():
@@ -51,6 +54,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # Sem o temporário de uma escrita de partição que morreu no meio (df-ahua.10.5): não é dado.
     arquivos_raw = sorted(f for f in raw.rglob("*") if f.is_file() and f.name != RAW_PARTITION_TEMP)
     arquivos_extratos = sorted(f for f in extratos.rglob("*") if f.is_file()) if extratos.is_dir() else []
+    # A pasta Delta inteira (parquets e _delta_log): a tabela é pequena e só cresce por MERGE.
+    arquivos_identidades = sorted(f for f in identidades.rglob("*") if f.is_file()) if identidades.is_dir() else []
     with zipfile.ZipFile(parcial, "w", zipfile.ZIP_DEFLATED) as z:
         for f in arquivos_raw:
             z.write(f, (Path("raw") / f.relative_to(raw)).as_posix())
@@ -58,6 +63,8 @@ with tempfile.TemporaryDirectory() as tmp:
             z.write(Path(tmp) / nome_no_zip, nome_no_zip)
         for f in arquivos_extratos:
             z.write(f, (Path("extratos") / f.relative_to(extratos)).as_posix())
+        for f in arquivos_identidades:
+            z.write(f, (Path("cleansed") / "holding_identities" / f.relative_to(identidades)).as_posix())
 
 with zipfile.ZipFile(parcial) as z:
     corrompido = z.testzip()
@@ -72,5 +79,6 @@ for velho in antigos:
 
 tamanho_mb = (destino / nome).stat().st_size / 1_000_000
 print(f"backup: {destino / nome} ({len(arquivos_raw)} arquivos de raw + edicao.db + "
-      f"{len(arquivos_extratos)} extrato(s) + {'ninho.db' if tem_ninho else 'sem ninho.db'}, {tamanho_mb:.1f} MB)"
+      f"{len(arquivos_extratos)} extrato(s) + {'holding_identities' if arquivos_identidades else 'sem holding_identities'} + "
+      f"{'ninho.db' if tem_ninho else 'sem ninho.db'}, {tamanho_mb:.1f} MB)"
       f" | {len(antigos)} antigo(s) apagado(s), ficam {args.manter}")
