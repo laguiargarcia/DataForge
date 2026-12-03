@@ -73,7 +73,7 @@ Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
 quarantined since df-6j6: every account flows to `dim_account`.
 
 `holding_identities` is the one cleansed table the raw cannot rebuild: one row per Pluggy holding
-id ever identified (`pluggy_holding_id`, `holding_uuid`, `natural_key`, `since`: the fetch day the id had when it got the identity), merged by id
+id ever identified (`pluggy_holding_id`, `holding_uuid`, `natural_key`, `last_seen`: the fetch day the id had on the last run), merged by id
 and never dropped (`cleansed2curated_investments.py::stored`, DataForge df-jppv.1). It is where a
 holding's identity lives; the backup does not copy it yet (DataForge df-jppv.9).
 

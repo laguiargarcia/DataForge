@@ -387,6 +387,38 @@ def test_a_lake_from_before_the_stored_identities_starts_them_from_the_dim(tmp_p
     assert _identities(tmp_path) == {"inv-a": "apelidado-a"}
 
 
+def test_an_id_the_dim_had_and_cleansed_lost_is_stored_on_the_first_run(tmp_path):
+    # The first run writes what it starts from, so an id that is not in cleansed that day is not forgotten.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "apelidado-a", "alias": "CDB A"}}))
+    shutil.rmtree(tmp_path / "cleansed" / "holding_identities")
+    _seed_empty_cleansed(tmp_path)
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert _identities(tmp_path) == {"inv-a": "apelidado-a"}
+
+
+def test_of_two_ids_that_shared_an_identity_the_one_that_arrived_last_keeps_it(tmp_path):
+    # inv-b took the identity while inv-a was away; inv-a came back alone and had it last; then both arrive.
+    def fetch(*rows):
+        _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": i, "ingested_at": f"2026-01-{d:02d}T00:00:00Z"}
+                                              for i, d in rows])
+        _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    fetch(("inv-a", 1))
+    fetch(("inv-a", 1), ("inv-b", 3))
+    fetch(("inv-a", 5), ("inv-b", 3))
+    fetch(("inv-a", 6), ("inv-b", 6))
+
+    assert _identities(tmp_path) == {"inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
+
+
 _FN = _delta_util.exec_functions({})
 _FETCH = st.lists(st.tuples(st.integers(0, 5), st.sampled_from(["k1", "k2"])), max_size=5, unique_by=lambda h: h[0])
 
@@ -401,14 +433,14 @@ def test_identities_over_many_fetches(days, named):
     # natural key had (cleansed.holding_identities). Whatever arrives and whatever the yaml names
     # (the derived identities included): the holdings of one fetch never share a holding_uuid (the dim would drop one, df-bl6n), and an
     # id keeps its holding_uuid (a change counts it twice in the month) unless the yaml gives that
-    # identity to another holding of its fetch, or an id that got it later, while this one was not
-    # arriving, is in its fetch.
+    # identity to another holding of its fetch, or another id that had it and arrived later than this
+    # one before this fetch is in its fetch.
     named = {f"inv-{n}": uuid for n, uuid in named.items()}
     cleansed, previous, known, seen = {}, {}, {}, {}
     for day, fetch in enumerate(days):
         for n, key in fetch:
-            since = cleansed.get(f"inv-{n}", {}).get("since", "")
-            cleansed[f"inv-{n}"] = {"id": f"inv-{n}", "day": f"2026-01-{day + 1:02d}", "since": since,
+            last_seen = cleansed.get(f"inv-{n}", {}).get("last_seen", "")
+            cleansed[f"inv-{n}"] = {"id": f"inv-{n}", "day": f"2026-01-{day + 1:02d}", "last_seen": last_seen,
                                     "key": seen.setdefault(n, key)}
         uuids = _FN["assign_holding_uuids"](list(cleansed.values()), named, previous, known)
 
@@ -420,18 +452,16 @@ def test_identities_over_many_fetches(days, named):
             day_of = cleansed[holding_id]["day"]
             named_that_day = {named[i] for i, h in cleansed.items() if i in named and h["day"] == day_of}
             took_it = any(previous.get(i) == uuid and h["day"] == day_of
-                          and h["since"] > cleansed[holding_id]["since"] for i, h in cleansed.items())
+                          and h["last_seen"] > cleansed[holding_id]["last_seen"] for i, h in cleansed.items())
             if holding_id not in named and uuid not in named_that_day and not took_it:
                 assert uuids[holding_id] == uuid, "a holding changed identity"
 
         known = {}
         for holding_id, uuid in uuids.items():
             known.setdefault(cleansed[holding_id]["key"], set()).add(uuid)
-            if previous.get(holding_id) != uuid:
-                cleansed[holding_id]["since"] = cleansed[holding_id]["day"]
+        for h in cleansed.values():
+            h["last_seen"] = h["day"]
         previous = dict(uuids)
-        got = [(uuid, cleansed[holding_id]["since"]) for holding_id, uuid in uuids.items()]
-        assert len(set(got)) == len(got), "two ids got one identity on the same fetch day"
 
 
 _KINDS = st.sampled_from([("FIXED_INCOME", "CDB"), ("FIXED_INCOME", "TREASURY"), ("EQUITY", None),

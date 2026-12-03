@@ -68,6 +68,7 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 | `../../ninho-dados/extratos/` (the bank statement PDFs, beside the house app's database; outside the workspace) | **No.** The bank's app exports them | Same backup |
 | `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
+| `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Not in the backup yet (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
 | `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` run; `avisos/ultima_rodada_boa.json` only on a run where nothing failed |
 | `data/bridge/`, `report/` | Yes / ignored | Workbook era, not maintained |
@@ -92,7 +93,8 @@ database (`../../ninho-dados/ninho.db`, the param `ninho`; where it does not exi
 `projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
 `data/raw/`, `edicao.db` over `data/edicao.db` and `extratos/` over `../../ninho-dados/extratos/`, then rebuild cleansed
-with `reprocess.py`. To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
+with `reprocess.py` (it does not bring back `holding_identities`: without it the holdings the old
+`config/investments.yaml` named get a new identity, DataForge df-jppv.9). To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
 at the path `NINHO_BANCO` names (removing a `ninho.db-wal` and a `ninho.db-shm` left beside it) and start
 the server again; sessions older than the copy are still valid, newer ones log in again.
 

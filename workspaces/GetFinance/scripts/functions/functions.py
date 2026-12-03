@@ -399,8 +399,8 @@ def _free_holding_uuids(key, given_here, given_anywhere):
 
 def assign_holding_uuids(holdings, named, previous, known):
     # holding_uuid of every cleansed holding (df-bl6n). `holdings`: dicts with id, day (the fetch
-    # day of the id's latest row), since (the fetch day the id had when it got the identity in
-    # `previous`, "" without one) and key (holding_natural_key); `named`: id -> holding_uuid of
+    # day of the id's latest row), last_seen (the fetch day the id had on the run before, "" on
+    # its first) and key (holding_natural_key); `named`: id -> holding_uuid of
     # investments.yaml; `previous`: id -> holding_uuid of the runs before (cleansed.holding_identities,
     # df-jppv.1); `known`: natural key -> the identities those runs gave to its holdings.
     # No two holdings of one fetch day share an identity (dim_investment keeps one row of each):
@@ -436,8 +436,9 @@ def _holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anyw
     out = {h["id"]: named[h["id"]] for h in fetch if h["id"] in named}
     taken = set(out.values())
     # Two ids of one fetch that earlier runs gave one identity (the second took it while the first
-    # was not arriving): the one that got it later had it last and keeps it.
-    for h in sorted(fetch, key=lambda h: h["since"], reverse=True):
+    # was not arriving): the one that arrived last before this fetch had it last and keeps it, as
+    # the dim, which kept the latest id of each identity, used to decide.
+    for h in sorted(fetch, key=lambda h: h["last_seen"], reverse=True):
         kept = previous.get(h["id"])
         if h["id"] not in out and kept and kept not in taken:
             out[h["id"]] = kept

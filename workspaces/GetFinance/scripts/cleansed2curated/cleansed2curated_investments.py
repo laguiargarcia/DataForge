@@ -27,7 +27,7 @@ investments_config_path = _workspace_root() / Path(
 inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
 holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {holding_uuid, alias}
 HOLDING_IDENTITIES_SCHEMA = {
-    "pluggy_holding_id": pl.Utf8, "holding_uuid": pl.Utf8, "natural_key": pl.Utf8, "since": pl.Utf8,
+    "pluggy_holding_id": pl.Utf8, "holding_uuid": pl.Utf8, "natural_key": pl.Utf8, "last_seen": pl.Utf8,
 }
 
 # itemId -> institution, derived (no accounts.yaml): cleansed.account_ids carries every account id
@@ -118,15 +118,15 @@ if delta_table_exists(args.source, "holding_identities"):
 elif delta_table_exists(args.target, "dim_investment"):
     stored = read_delta_table(args.target, "dim_investment").select(
         "pluggy_holding_id", "holding_uuid",
-        pl.lit(None, dtype=pl.Utf8).alias("natural_key"), pl.lit(None, dtype=pl.Utf8).alias("since"))
+        pl.lit(None, dtype=pl.Utf8).alias("natural_key"), pl.lit(None, dtype=pl.Utf8).alias("last_seen"))
 else:
     stored = pl.DataFrame(schema=HOLDING_IDENTITIES_SCHEMA)
-# since: the fetch day the id had when it got its identity. Two ids never share an identity and a
-# since, so it settles which of two ids that come back together keeps the identity both had.
-since = dict(zip(stored["pluggy_holding_id"].to_list(), stored["since"].to_list(), strict=True))
+# last_seen: the fetch day the id had on the run before. It settles which of two ids that come
+# back together keeps the identity both had: the one that arrived last.
+last_seen = dict(zip(stored["pluggy_holding_id"].to_list(), stored["last_seen"].to_list(), strict=True))
 holdings = [
     {"id": h["id"], "day": (h["ingested_at"] or "")[:10],
-     "since": since.get(h["id"]) or "",
+     "last_seen": last_seen.get(h["id"]) or "",
      "key": holding_natural_key(h["institution"], h["subtype"] or h["type"], h["dueDate"], h["name"])}
     for h in located.iter_rows(named=True)
 ]
@@ -144,13 +144,14 @@ holding_uuids = assign_holding_uuids(
     previous=previous,
     known=known,
 )
-# Only grows: one row per Pluggy id ever identified, never dropped with the curated layer.
+# Only grows: one row per Pluggy id ever identified, never dropped with the curated layer. An id
+# cleansed does not have keeps its row (on the first run, the ones that come from the dim too).
 upsert_delta_table(
     args.source, "holding_identities",
     pl.DataFrame(
         [{"pluggy_holding_id": h["id"], "holding_uuid": holding_uuids[h["id"]], "natural_key": h["key"],
-          "since": h["since"] if previous.get(h["id"]) == holding_uuids[h["id"]] and h["since"] else h["day"]}
-         for h in holdings],
+          "last_seen": h["day"]} for h in holdings]
+        + [row for row in stored.iter_rows(named=True) if row["pluggy_holding_id"] not in key_now],
         schema=HOLDING_IDENTITIES_SCHEMA,
     ),
     keys=["pluggy_holding_id"],
