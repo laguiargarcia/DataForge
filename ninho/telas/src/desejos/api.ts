@@ -3,6 +3,10 @@
 // guardada no aparelho.
 
 import { pedir as pedirAoServidor, segmento } from '../pedido'
+import type { Pessoa } from '../pessoas'
+
+// O painel do admin ainda lê as pessoas por aqui (src/admin/api.ts); as outras telas, de src/pessoas.ts.
+export { lerPessoas, type Pessoa } from '../pessoas'
 
 /** Uma anotação: `link` diz se o texto inteiro é um endereço http ou https (o servidor decide). */
 export type Anotacao = { id: string; texto: string; link: boolean }
@@ -25,7 +29,6 @@ export type Desejo = {
   presente: Presente | null
 }
 
-export type Pessoa = { id: string; nome: string }
 export type Edicao = { titulo?: string; de_quem?: string | null; realizado?: boolean }
 
 /** Os limites de ninho/desejos/desejos.py: título, anotação e anotações por desejo. */
@@ -38,7 +41,6 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
 
 /** Todos os desejos: os não realizados primeiro (mais novos em cima), depois os realizados. */
 export const lerDesejos = () => pedir<{ desejos: Desejo[] }>('GET', '').then(c => c.desejos)
-export const lerPessoas = () => pedirAoServidor<{ pessoas: Pessoa[] }>('GET', 'api/pessoas').then(c => c.pessoas)
 export const adicionar = (titulo: string, de_quem: string | null) => pedir<Desejo>('POST', '', { titulo, de_quem })
 export const editar = (id: string, mudancas: Edicao) => pedir<Desejo>('PATCH', `/${segmento(id)}`, mudancas)
 export const apagar = (id: string) => pedir<void>('DELETE', `/${segmento(id)}`)

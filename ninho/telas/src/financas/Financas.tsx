@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { lerPessoas, type Pessoa } from '../desejos/api'
+import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import { lerPessoas, type Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
 import { lerMeses } from './api'
 import { Avisos } from './Avisos'
@@ -88,8 +88,22 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
   useEffect(() => {
-    if (!esperando) lerMeses(deQuem).then(setMeses, () => setMeses(null))
+    if (esperando) return
+    let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
+    lerMeses(deQuem).then(lidos => { if (atual) setMeses(lidos) }, () => { if (atual) setMeses(null) })
+    return () => { atual = false }
   }, [deQuem, esperando])
+  // A altura do cartão "De quem", que fica acima do conteúdo: o detalhe fixo da Conferência a desconta (--de-quem),
+  // para caber acima da barra com a página no topo.
+  const cartaoDeQuem = useRef<HTMLElement>(null)
+  const [alturaDeQuem, setAlturaDeQuem] = useState(0)
+  useEffect(() => {
+    const cartao = cartaoDeQuem.current
+    if (!cartao) return
+    const medir = new ResizeObserver(() => setAlturaDeQuem(cartao.offsetHeight))
+    medir.observe(cartao)
+    return () => medir.disconnect()
+  }, [eu.admin])
 
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
@@ -102,7 +116,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   const soLeitura = deQuem !== null
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
+    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${alturaDeQuem}px` } as CSSProperties}>
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
           <div className="flex items-center justify-between gap-3">
@@ -140,7 +154,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
 
       {/* Fora do cabeçalho fixo: no celular ele já tem três linhas, e o detalhe fixo da Conferência conta com a altura dele. */}
       {eu.admin && (
-        <section aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
+        <section ref={cartaoDeQuem} aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
           <div className={`rounded-[20px] px-4 py-3 flex flex-col gap-2 ${soLeitura ? 'bg-ativa' : 'bg-cartao'}`}>
             <label className="flex items-center justify-between gap-3">
               <span className="font-medium text-secundario shrink-0">De quem</span>
@@ -153,7 +167,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
           </div>
         </section>
       )}
-      {esperando ? <p className="m-0 px-4 py-6 text-secundario">Carregando…</p> : (
+      {esperando ? <p className={`${LARGURA_PADRAO} mx-auto m-0 px-4 py-6 text-secundario`}>Carregando…</p> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} />
           <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />

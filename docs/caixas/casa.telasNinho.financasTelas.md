@@ -19,18 +19,21 @@ status: pronto
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
 - "De quem" (df-8x0m.23.6.8.10): only the admin (`admin` of `/api/eu`) sees it, a card at the top of the content,
   outside the sticky header (`Financas.tsx::Financas`; rules in `src/financas/deQuem.ts`). It offers himself
-  ("<name> (você)", the default), every person of `GET /api/pessoas` and "Sem dono"; the choice holds for every
+  ("<name> (você)", the default), every person of `GET /api/pessoas` (`src/pessoas.ts::lerPessoas`) and "Sem dono"; the choice holds for every
   part and stays in the address as `?pessoa=<id>` or `?pessoa=sem-dono` (himself: no parameter). The list offers
   everyone of the house, not only who has the finance module: no route says who has it, and an account can be
   marked to anyone in the control panel. The six reads send it (`src/financas/api.ts::comPessoa`: `transacoes`,
   `meses`, `resumo`, `edicoes`, `investimentos`, `conferencia`); no write ever does. A `?pessoa=` of someone who
   is not admin is dropped from the address and never sent (`src/financas/deQuem.ts::deQuemInicial`); one the house does not have falls
   back to himself once `/api/pessoas` answers, and nothing is read before (`src/financas/deQuem.ts::deQuemValido`). Each change mounts the
-  content again, so nothing of one person stays on the other's screen.
+  content again, so nothing of one person stays on the other's screen; the month list of a choice already left is
+  discarded when it arrives late (`Financas.tsx::Financas`).
 - Read-only while the admin looks at another person or at "Sem dono" (the server refuses every write carrying
   `?pessoa=` of someone else, his too). The card says so in words (`src/financas/deQuem.ts::avisoSoLeitura`), and no
-  write control is offered: the transactions do not open (`Linha.tsx::Linha`, `soLeitura`), "Aplicar" and its
-  "Tentar de novo" do not show (her pending edits still say "Há edições não aplicadas"), the holdings do not open,
+  write control is offered: the transactions do not open (`Linha.tsx::Linha`, `soLeitura`), "Aplicar" does not show
+  (her pending edits still say "Há edições não aplicadas"), the admin's own apply is neither followed nor shown (no
+  "Aplicando…", no failure, no "Tentar de novo": it is his, and it is followed again when he goes back to his own
+  data; `src/financas/Transacoes.tsx::Transacoes`), the holdings do not open,
   the Categorias show the two lists without forms or "Adicionar", the Conferência shows an explanation but not
   "Marcar como explicado" or "Desfazer", and the Extratos part shows a sentence instead of the upload and the list
   (`GET /extratos` is only one's own; `src/financas/deQuem.ts::extratosSoLeitura`). "Sem dono" has no edits (`/edicoes` answers 422):
@@ -99,6 +102,8 @@ status: pronto
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
   beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
+  The open interval's height leaves out the admin's "De quem" card (`--de-quem`, its measured height, set by
+  `Financas.tsx::Financas`), so with the page at the top it still ends above the bar of modules.
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
   interval neither scrolls the page nor takes the focus out of the list.
@@ -160,7 +165,9 @@ status: pronto
 "depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as cinco partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
-no request other than a GET), and someone who is not admin (`/api/eu` served without the mark) with `?pessoa=`
+no request other than a GET; each part shows data only her reads have, and the admin's failed apply kept in
+`localStorage` is not asked about until he goes back to himself), a late month list of a person already left, and
+someone who is not admin (`/api/eu` served without the mark) with `?pessoa=`
 typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

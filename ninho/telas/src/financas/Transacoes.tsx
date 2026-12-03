@@ -9,7 +9,8 @@ import { Linha } from './Linha'
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
 // transações do mês que a casca do módulo (Financas.tsx) escolheu, busca e filtros no aparelho,
 // corrigir a categoria de uma, o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
-// outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, e o Aplicar não é oferecido. As
+// outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
+// dele não é seguido nem mostrado. As
 // linhas sem dono não têm edições: nem as lê.
 
 type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
@@ -85,11 +86,13 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   }, [carregarTransacoes, carregarEdicoes, aoAplicar])
   const iniciarAplicar = () => acompanhar(aplicador.iniciar())
   // A página aberta (ou recarregada) com um aplicar guardado volta a segui-lo em vez de oferecer outro.
-  // Quando a tela sai (a pessoa saiu, a sessão acabou), ninguém fica acompanhando por trás.
+  // Quando a tela sai (a pessoa saiu, a sessão acabou), ninguém fica acompanhando por trás. O aplicar é de quem
+  // entrou: na tela de outra pessoa ele não aparece, e volta a ser seguido quando o admin volta aos dados dele.
   useEffect(() => {
+    if (soLeitura) return
     acompanhar(aplicador.retomar())
     return () => aplicador.parar()
-  }, [aplicador, acompanhar])
+  }, [aplicador, acompanhar, soLeitura])
 
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
   const lista = transacoes.fase === 'ok' ? transacoes.valor : []
@@ -108,7 +111,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
         {!aplicando && falhaAplicar && (
           <div role="alert" className="rounded-[20px] bg-alerta-fundo px-4 py-3 flex items-center gap-3">
             <p className="m-0 flex-1 text-alerta break-words min-w-0">{falhaAplicar}</p>
-            {!soLeitura && <button type="button" className={classeBotao} onClick={iniciarAplicar}>Tentar de novo</button>}
+            <button type="button" className={classeBotao} onClick={iniciarAplicar}>Tentar de novo</button>
           </div>
         )}
         {!aplicando && !falhaAplicar && valorEdicoes?.pendente && (

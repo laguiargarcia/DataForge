@@ -113,20 +113,34 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await entrar(page.context(), login)
   vigiar(page)
   const beto = await idDe(page, soLista.nome)
-  // O beto não tem dados no esqueleto: as leituras dele devolvem as da ana, pendências incluídas, para haver
-  // linhas, categorias, holdings e uma divergência a mostrar sem nenhum botão de gravar.
+  // O beto não tem dados no esqueleto: as leituras dele (só as que levam ?pessoa=<beto>) devolvem dados falsos,
+  // pendências incluídas, que as da ana não têm: o que aparece na tela prova que cada parte pediu as dele.
   const daAna = async (caminho: string) => (await page.request.get(`api/financas/${caminho}`)).json()
-  const transacoes = await daAna(`transacoes?mes=${MES}`)
+  const [primeira, ...outras] = (await daAna(`transacoes?mes=${MES}`)).transacoes
+  const transacoes = { mes: MES, transacoes: [{ ...primeira, description_normalized: 'COMPRA FALSA DO BETO' }, ...outras] }
   const edicoes = { ...await daAna('edicoes'), pendente: true, regras: [{ padrao: 'PADRAO FALSO', subcategoria: 'Mercado' }] }
-  const investimentos = await daAna('investimentos')
-  const conferencia = {
-    intervalos: [{
-      account_uuid: 'conta-falsa', de: '2026-06-01T12:00:00+00:00', ate: '2026-06-08T12:00:00+00:00', coletado_em: null,
-      saldo_de: 100, saldo_ate: 90, variacao_saldo: -10, soma_lancamentos: -5, n_lancamentos: 1, diferenca: -5,
-      diferenca_acumulada: -5, estado: 'nao_fecha', explicacao: null,
-    }],
-    suspeitos: [], explicacoes: [],
+  const investimentos = {
+    holdings: [{ holding_uuid: 'holding-falso', nome: 'Tesouro Falso do Beto', apelido: null, instituicao: 'Banco Falso',
+      subtipo: null, vencimento: null, valor: 10, conta_no_investido: true }],
+    investido: 10,
   }
+  const intervalo = (conta: string, ate: string) => ({
+    account_uuid: conta, de: '2026-06-01T12:00:00+00:00', ate, coletado_em: null,
+    saldo_de: 100, saldo_ate: 90, variacao_saldo: -10, soma_lancamentos: -5, n_lancamentos: 1, diferenca: -5,
+    diferenca_acumulada: -5, estado: 'nao_fecha', explicacao: null,
+  })
+  const conferencia = {
+    intervalos: [intervalo('conta-falsa', '2026-06-08T12:00:00+00:00'), intervalo('conta-marcada', '2026-06-09T12:00:00+00:00')],
+    suspeitos: [],
+    explicacoes: [{ conta: 'conta-marcada', ate: '2026-06-09T12:00:00+00:00', diferenca: -5, motivo: 'Tarifa falsa' }],
+  }
+  // Um aplicar do admin, guardado no aparelho, que falhou: na tela do beto ele não é seguido nem mostrado.
+  await page.addInitScript(() => localStorage.setItem('ninho.aplicar.run_id', 'run-falso-do-admin'))
+  let andamentos = 0
+  await page.route('**/api/financas/aplicar/**', r => {
+    andamentos += 1
+    return r.fulfill({ json: { run_id: 'run-falso-do-admin', state: 'failed', finished_at: '2026-06-30T12:00:00+00:00', failed_task: 'classify' } })
+  })
   const servidas: Record<string, unknown> = { transacoes, edicoes, investimentos, conferencia }
   await page.route(`**/api/financas/*pessoa=${beto}*`, r => {
     const caminho = new URL(r.request().url()).pathname.split('/').pop()!
@@ -136,16 +150,18 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await page.goto(`?mes=${MES}&pessoa=${beto}`)
   await expect(page.getByText(SO_LEITURA)).toContainText('corrigir, regras, apelidos, explicações, extratos e o Aplicar são de beto')
 
-  // Transações: as linhas não abrem, e a pendência dela não oferece o Aplicar.
-  await expect(linhas(page).first()).toBeVisible()
+  // Transações: as linhas dela não abrem, a pendência dela não oferece o Aplicar, e o aplicar do admin não aparece.
+  await expect(linhas(page).first()).toContainText('COMPRA FALSA DO BETO')
   await expect(page.getByRole('region', { name: 'Transações do mês' }).getByRole('button')).toHaveCount(0)
   await expect(page.getByText('Há edições não aplicadas')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Aplicar' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0)
+  await expect(page.getByText(/^Aplicando/)).toHaveCount(0)
 
   // Investimentos: os holdings só se leem.
   await parte(page, 'Investimentos').click()
   const holdings = page.getByRole('region', { name: 'Investimentos', exact: true })
-  await expect(holdings.getByRole('listitem').first()).toBeVisible()
+  await expect(holdings.getByRole('listitem').first()).toContainText('Tesouro Falso do Beto')
   await expect(holdings.getByRole('button')).toHaveCount(0)
   await expect(page.getByText('Toque num deles para dar um apelido')).toHaveCount(0)
 
@@ -155,11 +171,16 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await expect(page.getByRole('region', { name: 'Regras' }).getByRole('button')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Dicionário de categorias' }).getByRole('button')).toHaveCount(0)
 
-  // Conferência: o intervalo que não fecha abre, mas sem "Marcar como explicado".
+  // Conferência: os intervalos dela abrem, sem "Marcar como explicado" no que não fecha nem "Desfazer" no marcado.
   await parte(page, 'Conferência').click()
-  await page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button').first().click()
-  await expect(page.getByRole('region', { name: 'Intervalo' })).toBeVisible()
+  const intervalos = page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button')
+  await intervalos.filter({ hasText: 'conta-falsa' }).click()
+  await expect(page.getByRole('region', { name: 'Intervalo' })).toContainText('conta-falsa')
   await expect(page.getByRole('button', { name: 'Marcar como explicado' })).toHaveCount(0)
+  await page.getByRole('region', { name: 'Intervalo' }).getByRole('button', { name: 'Conferência', exact: true }).click()   // no celular, de volta à lista
+  await intervalos.filter({ hasText: 'conta-marcada' }).click()
+  await expect(page.getByRole('region', { name: 'Intervalo' })).toContainText('Tarifa falsa')
+  await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0)
 
   // Extratos: nem a lista (é de quem enviou) nem o envio.
   await parte(page, 'Extratos').click()
@@ -168,6 +189,34 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
 
   expect(feitos.filter(f => !f.startsWith('GET '))).toEqual([])
   expect(feitos.filter(f => f.startsWith('GET /api/financas/extratos'))).toEqual([])
+  expect(andamentos).toBe(0)
+
+  // De volta aos dados do admin, o aplicar dele volta a ser seguido: a falha aparece, com "Tentar de novo".
+  await deQuem(page).selectOption({ label: `${login.nome} (você)` })
+  await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible()
+  expect(andamentos).toBeGreaterThan(0)
+})
+
+test('a resposta atrasada dos meses de quem o admin deixou de escolher não troca os meses dele', async ({ page }) => {
+  await entrar(page.context(), login)
+  vigiar(page)
+  const beto = await idDe(page, soLista.nome)
+  let chegou: () => void
+  const respondida = new Promise<void>(pronto => { chegou = pronto })
+  await page.route(`**/api/financas/meses?pessoa=${beto}`, async r => {
+    await new Promise(pronto => setTimeout(pronto, 1500))
+    await r.fulfill({ json: { meses: ['2020-01'] } })
+    chegou()
+  })
+  await page.goto(`?mes=${MES}`)
+  await expect(linhas(page).first()).toBeVisible()
+  await deQuem(page).selectOption({ label: soLista.nome })
+  await deQuem(page).selectOption({ label: `${login.nome} (você)` })
+  await respondida
+  await page.evaluate(() => new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto))))   // a tela já tratou a resposta
+  await expect(page.locator('select[aria-label="Mês"] option[value="2020-01"]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(page.getByRole('combobox', { name: 'Mês' })).toHaveValue('2026-05')
 })
 
 test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço não lhe dá nada de outra pessoa', async ({ page }) => {

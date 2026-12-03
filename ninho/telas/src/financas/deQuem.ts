@@ -1,4 +1,4 @@
-import type { Pessoa } from '../desejos/api'
+import type { Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
 
 // De quem são os dados que a tela de finanças mostra (df-8x0m.23.6.8.10). null é quem entrou: a tela

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   acaoDoPresente, adicionar, anotar, apagar, daParte, desanotar, desmarcarPresente, DOS_DOIS, editar, guardarParte,
-  lerDesejos, lerParteGuardada, lerPessoas, marcarPresente, parteDe, parteInicial, partes, type Desejo,
+  lerDesejos, lerParteGuardada, marcarPresente, parteDe, parteInicial, partes, type Desejo,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -28,12 +28,6 @@ describe('api dos desejos', () => {
     const f = falso(resposta(200, { desejos: [desejo('bicicleta')] }))
     expect(await lerDesejos()).toEqual([desejo('bicicleta')])
     expect(f.mock.calls[0]).toEqual(['api/desejos', { method: 'GET' }])
-  })
-
-  it('lê as pessoas da casa', async () => {
-    const f = falso(resposta(200, { pessoas: PESSOAS }))
-    expect(await lerPessoas()).toEqual(PESSOAS)
-    expect(f.mock.calls[0]).toEqual(['api/pessoas', { method: 'GET' }])
   })
 
   it('adiciona com título e parte em JSON, sem anotações', async () => {
