@@ -13,12 +13,13 @@ args = parser.parse_args()
 
 # fact_fatura_mes: ONE row per (credit account, due month) — the workbook's Fatura table
 # (2026-06-09 fatura-panel spec). Closed bills come from fact_card_statement (authoritative);
-# one OPEN row per account aggregates posted-but-unbilled charges (cc_bill_id NULL). A posted
-# bill payment carries the billId of the bill it settles; while the bank still shows it as
-# PENDING it carries none, so the pending payment leg is left out by its tag (df-ves7: the open
-# bill came out lower by the whole payment of the bill before). A POSTED payment with no bill
-# (not seen in the data: it would be an early payment of the open cycle) still reduces the open
-# sum, as refunds, which are negative, do. Deterministic rebuild each run —
+# one OPEN row per account aggregates posted-but-unbilled charges (cc_bill_id NULL). The payment
+# of a bill is a line of the NEXT cycle (measured on the raw history, df-ghcuc): from the day it is
+# paid until that next bill closes the bank shows it PENDING with no billId, then POSTED with the
+# next bill's id; in 119 raw partitions it never came POSTED with no bill. It settles the bill
+# before, so a payment leg with no bill is left out by its tag, whatever its status (df-ves7: the
+# open bill came out lower by the whole payment of the bill before). Refunds are negative and
+# reduce the open sum naturally. Deterministic rebuild each run —
 # when a bill closes and data refreshes, the open row is replaced by the real bill row.
 stmts = read_delta_table(args.target, "fact_card_statement")
 fact = read_delta_table(args.target, "fact_transaction")
@@ -64,8 +65,7 @@ if unmatched.height:
     print(f"fact_fatura_mes: {unmatched.height} charge(s) reference unknown bills "
           "(transient fetch lag) — skipped")
 
-pending_payment = (pl.col("etl_tag") == TAG_CARD_PAYMENT_CARD) & (pl.col("status") == "PENDING")
-unbilled = cc.filter(pl.col("cc_bill_id").is_null() & ~pending_payment.fill_null(False))
+unbilled = cc.filter(pl.col("cc_bill_id").is_null() & pl.col("etl_tag").ne_missing(TAG_CARD_PAYMENT_CARD))
 
 for grp in unbilled.partition_by("account_uuid", maintain_order=True):
     account_uuid = grp.get_column("account_uuid")[0]
@@ -99,7 +99,10 @@ df = pl.DataFrame(
     orient="row",
 )
 
-validate(df, "curated.fact_fatura_mes", FACT_FATURA_MES_RULES + [no_dim_account_rule(dim_account)],
+# With the rows' own rules: a paid bill whose payment is not tagged on the card, a payment that
+# would lower the open row (df-ghcuc).
+validate(df, "curated.fact_fatura_mes",
+         FACT_FATURA_MES_RULES + [no_dim_account_rule(dim_account), paid_bill_without_payment_leg_rule(stmts, fact)],
          "anomes_key")
 # Reconciliation (df-ahua.4.11): every statement with a due month is one closed row.
 validate(layer_totals(stmts.filter(pl.col("anomes_key").is_not_null()).select("statement_id"),

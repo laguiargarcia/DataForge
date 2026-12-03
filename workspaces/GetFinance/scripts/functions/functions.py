@@ -727,6 +727,54 @@ def bill_payment_leg_without_pair_rule(fact, today=None):
             pl.col("id").is_in(legs["id"].implode()) & ~pl.col("id").is_in(paired.implode()) & settled)
 
 
+PAYMENT_SPREAD_DAYS = 20    # the payments of one bill (/bills gives the day of the last one) fall within these days
+RECENT_PAYMENT_DAYS = 45    # a payment has no bill for 2 to 3 weeks (until the next bill closes): only then can it lower the open row
+_CENT = 0.01
+
+
+def paid_bill_without_payment_leg_rule(stmts, fact, today=None):
+    # For the rows of fact_fatura_mes (a closed row carries its statement_id), built from
+    # fact_card_statement (`stmts`): a bill the bank says was paid (paid_amount > 0) whose
+    # card-side payment legs in `fact` (etl_tag card_payment_card) do not add up to paid_amount
+    # (df-ghcuc). The payment then sits on the card without its tag: while it has no bill it lowers
+    # the open bill of fact_fatura_mes, and the list of items shows it as a negative item, so the
+    # two agree and nothing else notices.
+    # - A leg counts for one bill only: the paid bill of its card with the nearest paid_date, and
+    #   only from PAYMENT_SPREAD_DAYS before that day to MIRROR_WINDOW_DAYS after it. So a bill paid
+    #   late and the next one paid early do not add each other's legs.
+    # - Only a bill paid in the last RECENT_PAYMENT_DAYS before the run day (`today`, run_day() by
+    #   default) is checked: after that its payment has a bill and no longer touches the open row,
+    #   so an odd old payment (parts weeks apart) does not warn for good. A bill paid in the last
+    #   MIRROR_WINDOW_DAYS may still get its leg, and one paid before the card's first transaction
+    #   has its payment outside the history: neither warns.
+    # Not seen by this rule: a payment of a bill /bills does not call paid, and an untagged payment
+    # hidden by another tagged leg of the same amount in the same days.
+    day = pl.lit(today or run_day())
+    paid = stmts.filter((pl.col("paid_amount") > 0) & pl.col("paid_date").is_not_null()).select(
+        "statement_id", "account_uuid", "paid_amount", "paid_date")
+    legs = (
+        fact.filter(pl.col("etl_tag") == TAG_CARD_PAYMENT_CARD)
+        .select("account_uuid", pl.col("date").alias("_leg_date"), pl.col("amount").abs().alias("_leg"))
+        .with_row_index("_leg_id")
+        .join(paid, on="account_uuid")
+        .with_columns((pl.col("_leg_date") - pl.col("paid_date")).dt.total_days().alias("_days"))
+        .sort(pl.col("_days").abs(), "paid_date")
+        .unique(subset="_leg_id", keep="first", maintain_order=True)
+        .filter((pl.col("_days") >= -PAYMENT_SPREAD_DAYS) & (pl.col("_days") <= MIRROR_WINDOW_DAYS))
+        .group_by("statement_id").agg(pl.col("_leg").sum().alias("_legs"))
+    )
+    first_seen = fact.group_by("account_uuid").agg(pl.col("date").min().alias("_first"))
+    uncovered = (
+        paid.filter((pl.col("paid_date") < day - timedelta(days=MIRROR_WINDOW_DAYS))
+                    & (pl.col("paid_date") >= day - timedelta(days=RECENT_PAYMENT_DAYS)))
+        .join(first_seen, on="account_uuid").filter(pl.col("paid_date") >= pl.col("_first"))
+        .join(legs, on="statement_id", how="left")
+        .filter((pl.col("_legs").fill_null(0.0) - pl.col("paid_amount")).abs().round(2) > _CENT)["statement_id"]
+    )
+    return ("the card payment legs of a paid bill do not add up to its paid amount", SUSPICIOUS,
+            pl.col("statement_id").is_in(uncovered.implode()))
+
+
 def read_raw(files):
     # Combine raw partitions (all text; diagonal_relaxed unions the column sets, which differ per
     # fetch, and fills what is missing with null), each with the day of its path as `ingestion_date`

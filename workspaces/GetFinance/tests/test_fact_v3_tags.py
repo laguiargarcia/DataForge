@@ -240,3 +240,84 @@ def test_paid_yield_cofrinho_redemption_and_card_lines_keep_their_tags(tmp_path)
     ])
     _run_c2c(tmp_path)
     assert _tags(tmp_path) == {"rend": "investment", "cofre": "investment", "card": None, "word": None}
+
+
+# ---- the card payment legs of a paid bill add up to its paid amount (df-ghcuc) ----
+_PAID = date(2026, 6, 17)
+_TODAY = date(2026, 6, 30)
+_PAYMENT = "card_payment_card"
+
+
+def _bill(id_, paid_amount, paid_date, card="u1"):
+    return {"statement_id": id_, "account_uuid": card, "paid_amount": paid_amount, "paid_date": paid_date}
+
+
+def _accused(legs, bills=None, today=_TODAY):
+    """The bills the rule accuses. `legs`: (card, tag, day, amount) rows of the fact, after one
+    purchase of each card on 2026-01-05 (the start of its history). Default: one bill of 80.00 of
+    card u1 paid on _PAID, and an unpaid one."""
+    bills = [_bill("b6", 80.0, _PAID), _bill("b0", None, None)] if bills is None else bills
+    stmts = pl.DataFrame(bills, schema={"statement_id": pl.Utf8, "account_uuid": pl.Utf8,
+                                        "paid_amount": pl.Float64, "paid_date": pl.Date})
+    history = [(card, None, date(2026, 1, 5), 10.0) for card in ("u1", "u2")]
+    fact = pl.DataFrame([{"account_uuid": u, "etl_tag": tag, "date": day, "amount": amount}
+                         for u, tag, day, amount in history + legs],
+                        schema={"account_uuid": pl.Utf8, "etl_tag": pl.Utf8, "date": pl.Date, "amount": pl.Float64})
+    return sorted(stmts.filter(F["paid_bill_without_payment_leg_rule"](stmts, fact, today=today)[2])["statement_id"])
+
+
+def test_a_paid_bill_with_its_tagged_leg_is_quiet():
+    assert _accused([("u1", _PAYMENT, _PAID, -80.0)]) == []
+
+
+def test_a_paid_bill_whose_payment_lost_its_tag_warns():
+    assert _accused([("u1", None, _PAID, -80.0)]) == ["b6"]
+    assert _accused([]) == ["b6"]
+
+
+def test_the_leg_is_of_the_same_card():
+    assert _accused([("u2", _PAYMENT, _PAID, -80.0)]) == ["b6"]
+
+
+@pytest.mark.parametrize("amount, warns", [(-80.0, False), (-80.01, False), (-79.99, False),
+                                           (-80.02, True), (-79.98, True)])
+def test_the_legs_add_up_to_the_paid_amount_to_the_cent(amount, warns):
+    assert _accused([("u1", _PAYMENT, _PAID, amount)]) == (["b6"] if warns else [])
+
+
+def test_a_bill_paid_in_parts_adds_its_legs():
+    partes = [("u1", _PAYMENT, date(2026, 6, 10), -30.0), ("u1", _PAYMENT, _PAID, -50.0)]
+    assert _accused(partes) == []
+    assert _accused(partes[:1]) == ["b6"]
+
+
+@pytest.mark.parametrize("day, warns", [(date(2026, 5, 28), False), (date(2026, 5, 27), True),
+                                        (date(2026, 6, 20), False), (date(2026, 6, 21), True)])
+def test_the_leg_is_within_the_days_around_the_payment(day, warns):
+    assert _accused([("u1", _PAYMENT, day, -80.0)]) == (["b6"] if warns else [])
+
+
+def test_a_leg_counts_for_the_bill_paid_nearest_to_it():
+    # One bill paid late and the next paid early, 15 days apart: each has its own leg.
+    bills = [_bill("b5", 500.0, date(2026, 6, 5)), _bill("b6", 300.0, date(2026, 6, 20))]
+    legs = [("u1", _PAYMENT, date(2026, 6, 5), -500.0), ("u1", _PAYMENT, date(2026, 6, 20), -300.0)]
+    assert _accused(legs, bills) == []
+    # The leg of the bill before does not stand in for a missing one of the same amount.
+    same = [_bill("b5", 300.0, date(2026, 6, 5)), _bill("b6", 300.0, date(2026, 6, 20))]
+    assert _accused([("u1", _PAYMENT, date(2026, 6, 5), -300.0)], same) == ["b6"]
+
+
+@pytest.mark.parametrize("today, warns", [(date(2026, 6, 20), False), (date(2026, 6, 21), True),
+                                          (date(2026, 8, 1), True), (date(2026, 8, 2), False)])
+def test_only_a_bill_paid_lately_and_not_just_now_warns(today, warns):
+    assert _accused([], today=today) == (["b6"] if warns else [])
+
+
+def test_a_bill_paid_before_the_cards_first_transaction_is_quiet():
+    assert _accused([], [_bill("b1", 80.0, date(2026, 1, 4))], today=date(2026, 1, 20)) == []
+    assert _accused([], [_bill("b1", 80.0, date(2026, 1, 5))], today=date(2026, 1, 20)) == ["b1"]
+
+
+def test_an_unpaid_or_zero_paid_bill_is_quiet():
+    assert _accused([], [_bill("b6", 0.0, _PAID)]) == []
+    assert _accused([], [_bill("b6", None, None)]) == []
