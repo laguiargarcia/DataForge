@@ -319,14 +319,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass \
 **Prod is busy (exit 3).** update-prod refuses while any process runs from `.venv-prod` (a job
 running is exit 5, above: wait for it). Usually
 it is "DataForge em segundo plano" (`pythonw.exe -m dataforge background`, the API server and the
-tray icon), which stays up after the admin window closes until its grace period runs out. For a
-deploy Lucas asked for, the session closes it itself (Lucas, 2026-11-21; df-u6st), never while a job
-runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pending`; (2)
+tray icon), which stays up after the admin window closes until its grace period runs out. When the
+deploy of a change the session needs on prod keeps stopping here, the session closes it itself,
+without asking Lucas (Lucas, 2026-11-21; df-u6st), never while a job runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pending`; (2)
 `powershell.exe -NoProfile -Command "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' stop"`
 (no `--force`: it answers `há job rodando` and stops nothing while a job runs); (3) an admin
 window still open (`dataforge gui`)
 is closed with `Stop-Process -Id <pid>`; (4) the listing below shows nothing, and
-`scripts/prod/deploy.sh` runs again. Outside a deploy a session does not stop it.
+`scripts/prod/auto-deploy.sh` runs again in the main checkout. Outside a deploy a session does not stop it.
 **The ninho server holds prod too** (df-8x0m.23.20.4, df-5dy3). While it runs from `.venv-prod`
 (`python.exe -m uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100`), update-prod refuses (it
 reads the state of the task `\ninho\servidor`: the task's processes run in another Windows session,
