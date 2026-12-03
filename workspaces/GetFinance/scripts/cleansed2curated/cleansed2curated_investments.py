@@ -102,9 +102,9 @@ upsert_delta_table(
 )
 # The alias the owner gave the holding in the app (the edits database, read-only; df-jppv.3).
 # Until the pipeline works per person: the aliases of the one person who has edits, as classify
-# reads them. With edits of two people nobody's alias is
-# used and the task goes on: classify is the task that refuses and stops the run, at the end of
-# the daily chain, and stopping here would skip the day's transactions and positions before it.
+# reads them. With edits of two people nobody's alias is used and the task goes on: classify is
+# the task that refuses and stops the run, at the end of the daily chain, and stopping here would
+# skip the day's transactions and positions before it.
 try:
     with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
         apelidos = ler_apelidos(conn, pessoa)
@@ -121,8 +121,9 @@ identified = located.with_columns(
 # so pluggy_holding_id is the current link and the report's joins on holding_uuid never double.
 # The table is rebuilt each run; the identities come from cleansed.holding_identities above.
 # name = COALESCE(the owner's alias, raw Pluggy name): several CDBs of one bank share one raw
-# name, so the alias is what tells them apart. subtype is carried through (A19): within type=FIXED_INCOME it tells a
-# CDB from a TREASURY. Descriptive only: measures and currency stay in the fact (A18).
+# name, so the alias is what tells them apart. subtype is carried through (A19): within
+# type=FIXED_INCOME it tells a CDB from a TREASURY. Descriptive only: measures and currency stay
+# in the fact (A18).
 dim = (
     identified.sort("ingested_at", "id")
     .unique(subset=["holding_uuid"], keep="last", maintain_order=True)

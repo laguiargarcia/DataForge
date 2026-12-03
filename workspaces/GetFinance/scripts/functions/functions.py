@@ -378,7 +378,7 @@ def to_current_account(df, col, account_ids):
 def holding_natural_key(institution, kind, due_date, name):
     # What stays the same in a holding when Pluggy's id changes on a reconnect (df-bl6n):
     # institution, kind (subtype, or type when Pluggy sends none) and the maturity day; a holding
-    # with no maturity uses its name. It is also the holding_uuid of a holding nobody named:
+    # with no maturity uses its name. It is also the holding_uuid a new holding gets:
     # 'Banco Fictício', 'CDB', '2031-07-22T03:00:00.000Z' -> 'banco-ficticio-cdb-2031-07-22'.
     tail = (due_date or "")[:10] or slugify(name)
     return "-".join(part for part in (slugify(institution), slugify(kind), tail) if part)

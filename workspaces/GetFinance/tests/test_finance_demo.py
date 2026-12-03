@@ -175,8 +175,8 @@ def test_every_synthetic_account_has_account_digits(tmp_path):
     assert all(n and any(c.isdigit() for c in n) for n in accounts["number"].to_list())
 
 
-# No alias is seeded: dim_investment shows each synthetic holding under its own name, and with no
-# dueDate the name is what keeps their natural keys, and so their holding_uuids, apart.
+# No alias is seeded: dim_investment shows each synthetic holding under its own name, so the names
+# must tell them apart on the screen.
 def test_every_synthetic_holding_has_a_name_of_its_own(tmp_path):
     _generate(tmp_path)
     inv = pl.read_parquet(next((tmp_path / "raw" / "investments").glob("*/data.parquet")))

@@ -207,8 +207,7 @@ card["balance"] = card_owed
 card["creditData"]["availableCreditLimit"] = round(card["creditData"]["creditLimit"] - card_owed, 2)
 
 # --- investments: 3 FIXED_INCOME holdings ---
-# Each name is distinct and readable: dim_investment shows it as is (no alias is seeded) and, with
-# no dueDate, it is also what tells the holdings' natural keys (their holding_uuid) apart.
+# Each name is distinct and readable: dim_investment shows it as is (no alias is seeded).
 # amountOriginal = invested principal; balance = current value (fact_investment_position derives
 # return = balance - amountOriginal). issuer/institution are descriptive carry-throughs.
 INVESTMENT_IDS = ["inv-cdb-0001", "inv-cdb-0002", "inv-tesouro-0001"]

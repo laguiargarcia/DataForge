@@ -22,8 +22,7 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
   the anchor day (`::ingestion_date`).
 - It does not change the transforms: a field they need is added here (its header).
 - The holdings get derived identities and reach `dim_investment` under their own names, which are
-  distinct and readable because no alias is seeded (`generate_synthetic_data.py::INVESTMENT_NAMES`);
-  with no `dueDate`, the name is also what keeps their natural keys apart.
+  distinct and readable because no alias is seeded (`generate_synthetic_data.py::INVESTMENT_NAMES`).
 
 ## Rules and invariants
 

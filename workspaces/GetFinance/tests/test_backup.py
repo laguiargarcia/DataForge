@@ -230,7 +230,8 @@ def _dim_investments(ws: Path) -> dict:
 
 def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holding_uuid(tmp_path, capsys):
     """df-jppv.9: cleansed.holding_identities has no rebuild (df-jppv.1). A lake restored from the zip gives
-    every holding the holding_uuid it had; without the table one given by hand would change."""
+    every holding the holding_uuid it had; without the table an identity that is not the natural key
+    (a twin's, or one kept across a reconnect) would change."""
     ws = _workspace(tmp_path)
     lake = ws / "data"
     cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
