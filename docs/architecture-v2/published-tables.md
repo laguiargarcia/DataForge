@@ -53,8 +53,12 @@ rows whose owner changes, so a day without a change leaves the files of past day
 before the column gains it there, its old rows rewritten once with every other value kept; a holding `dim_investment` no longer has keeps the owner its rows had, null on a
 table from before the column. An "apply"
 (`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
-above but the three `extrato*`, which take it on the next daily run or `extrato` job, and
-`fact_investment_position`, which `reclassificar` does not run: it takes it on the next daily run. The server does not
+above. The tables it does not rebuild, `fact_transaction` and the three `extrato*`, take the owner of today from
+`dim_account` in its task `dono_das_contas` (`cleansed2curated/dono_das_contas.py`, df-8x0m.23.6.8.17), which
+writes only the rows whose owner changes: an apply that changes no owner writes nothing there. Two things still
+wait for the next daily run: `fact_investment_position`, which `reclassificar` does not run, and the pairing of
+the two legs of a card payment in `fact_transaction` (its `etl_tag`), which the daily job makes within one owner
+(`cleansed2curated.py`, df-8x0m.23.6.8.7). The server does not
 filter on it yet (df-8x0m.23.6.8.8).
 
 ### The month's sums per person

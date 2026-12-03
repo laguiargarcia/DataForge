@@ -19,6 +19,14 @@ tasks:
       target: curated
     depends_on: [classify]
 
+  # O dono novo nas tabelas que o Aplicar não refaz (df-8x0m.23.6.8.17): fact_transaction e as três do extrato
+  # tomam o dono de hoje do dim_account acima, só nas linhas em que ele muda. Sem mudança de dono, não grava nada.
+  - name: dono_das_contas
+    script: cleansed2curated/dono_das_contas.py
+    params:
+      target: curated
+    depends_on: [dim_accounts]
+
   # O apelido que o dono deu a um investimento no app (df-jppv.3): o Aplicar o leva ao dim_investment.
   # Lê o cleansed que já existe. Vem depois do classify, que grava a versão das edições como aplicada:
   # quem lê as edições lê depois dessa versão, senão um apelido salvo no meio ficaria de fora de uma
@@ -28,7 +36,7 @@ tasks:
     params:
       source: cleansed
       target: curated
-    depends_on: [dim_accounts]
+    depends_on: [dono_das_contas]
 
   - name: report
     script: report/report_curated.py
@@ -54,8 +62,8 @@ tasks:
     depends_on: [conferencia_saldo]
 
   # Tabelas publicadas (df-8x0m.23.45.2): compares the published tables this job rebuilds with their
-  # declared schema (scripts/report/publicadas.py) and fails naming each difference. Not fact_transaction,
-  # which only finance_daily writes: a difference there is fixed by that job's next run, not this one.
+  # declared schema (scripts/report/publicadas.py) and fails naming each difference. Not fact_transaction:
+  # this job only sets its owner column (dono_das_contas), a difference there is fixed by finance_daily's next run.
   # Skipped when a task before it did not succeed. One attempt: a retry reads the same tables.
   - name: conferir_publicadas
     script: validation/conferir_publicadas.py
