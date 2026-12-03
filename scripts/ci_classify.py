@@ -25,8 +25,10 @@ prints nothing, and the job's condition runs it too).
 `getfinance` (df-n8ac.60.1) is read the same way: false only on a pull_request into the default branch
 whose changed paths touch nothing the GetFinance suite depends on: GETFINANCE_PATHS (the workspace, the engine
 its pipeline runs and its test plugin, the crash sweep helper tests/crash_sweep.py and tests/__init__.py, the lock file, the Python version and the workflow). Then the jobs
-tests-getfinance, tests-getfinance-windows and orders-getfinance are skipped; the push to main, which
-runs them all, is the net. Anything else is true, as for testloop.
+tests-getfinance, tests-getfinance-windows and orders-getfinance are skipped. The push to main runs
+tests-getfinance again, on Linux; it never runs orders-getfinance, and on a tested tree it skips
+tests-getfinance-windows, so for GetFinance on Windows this list is the only protection
+(docs/testing.md). Anything else is true, as for testloop.
 
     python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push

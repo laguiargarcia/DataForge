@@ -44,7 +44,7 @@ jobs:
     # import from the repo root, the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
     # orders-getfinance are skipped, and the gates tests and tests-windows accept exactly those skips.
     # The same fail-safe as testloop: a failed or cancelled classify, an empty or any other value runs
-    # them; a push and a manual run say 'true' (the push to main is the net).
+    # them; a push and a manual run say 'true' (the push to main runs tests-getfinance again, on Linux only).
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
