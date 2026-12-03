@@ -283,6 +283,28 @@ def test_mesmo_periodo_e_conta_com_outro_conteudo_e_nome_e_409(cliente, workspac
     assert [p.name for p in pasta.iterdir()] == ["a.pdf"]
 
 
+def test_mesmo_periodo_e_conta_depois_de_uma_reconexao_que_trocou_a_id_e_409(cliente, workspace, pasta, banco):
+    """A reconnection of the Pluggy gives the account a new id; the row of the first upload keeps the old
+    one, and the statement's agency and account still say it is the same account (df-f1uar)."""
+    _trocar_job(workspace)
+    assert _enviar(cliente, "a.pdf").status_code == 201
+    pl.DataFrame({"id": ["p-bank-novo", BANCO_B], "type": ["BANK", "BANK"], "number": ["0001234567-8", "99999-9"],
+                  "transfer_number": ["901/0001/0001234567-8", "901/0001/99999-9"]}).write_delta(
+        str(workspace / "data" / "cleansed" / "accounts"), mode="overwrite",
+        delta_write_options={"schema_mode": "overwrite"})
+    r = _enviar(cliente, "outro.pdf", _pdf(emitido="06/06/2026 08:00:00"))
+    assert r.status_code == 409, r.text
+    assert "período" in r.json()["detail"]
+    assert _banco_diz(banco, "SELECT conta_id FROM financas_extratos_enviados") == [(BANCO_A,)]
+    assert [p.name for p in pasta.iterdir()] == ["a.pdf"]
+
+
+def test_mesmo_periodo_de_outra_conta_deixa_enviar(cliente, workspace, pasta):
+    _trocar_job(workspace)
+    assert _enviar(cliente, "a.pdf").status_code == 201
+    assert _enviar(cliente, "b.pdf", _pdf(conta="99999-9")).status_code == 201
+
+
 def test_mesmo_periodo_com_o_pdf_antigo_apagado_deixa_enviar(cliente, workspace, pasta):
     _trocar_job(workspace)
     assert _enviar(cliente, "a.pdf").status_code == 201

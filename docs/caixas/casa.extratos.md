@@ -39,8 +39,10 @@ every later run of `extrato` and `finance_daily`.
 
 - An upload must read as a statement of the known layout and match exactly one BANK account, or
   422 (`ninho/financas/extratos.py::_ler_extrato`, `::_conta`). A duplicate (the same bytes under any
-  name, or the same period of the same account) is a 409 (`::_recusar_igual`, `::_recusar_mesmo_periodo`);
-  the file is written as a temp file and then linked to a free name (`::_gravar`).
+  name, or the same period of the same account) is a 409 (`::_recusar_igual`, `::_recusar_mesmo_periodo`).
+  The same account is the same Pluggy id in the row, or the same agency and account in the kept PDF: a
+  reconnection of the Pluggy gives the account a new id and the row keeps the old one (`::_mesma_conta`,
+  df-f1uar). The file is written as a temp file and then linked to a free name (`::_gravar`).
 - A PDF of the same period placed by hand under another name does not block the upload; the task
   then reads both, and a day whose balances differ becomes `divergente`
   (`jobs/finance_daily/job.yaml:194-195`).
