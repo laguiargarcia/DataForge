@@ -789,7 +789,7 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py']
+      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {
