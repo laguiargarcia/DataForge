@@ -10,8 +10,10 @@ status: pronto
 # Finanças
 
 The finance module of ninho: reads the tables the GetFinance pipeline publishes, writes the
-corrections of one transaction's category, and asks the engine to apply them. Its routes still live
-in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](casa.ninho.servidor.md)); this box is the work behind them.
+corrections of one transaction's category, and asks the engine to apply them. Its routes are the
+router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for the admin), which the
+[núcleo](casa.ninho.servidor.md) mounts behind the login and the module check; it reads `NINHO_WORKSPACE` and answers
+503 when that folder has no `workspace.yaml` (`rotas.py::_workspace`).
 
 ## What it does, and what not
 
@@ -88,7 +90,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 
 - Every write goes through the workspace's `edicao` rules (what a write does there:
   [regras](casa.pipeline.regras.md)); a refusal keeps its reason (`invalido`, `conflito`,
-  `ausente`) and the route maps it to 422, 409, 404 (`ninho/servidor/app.py::_STATUS`, `::_recusada`).
+  `ausente`) and the route maps it to 422, 409, 404 (`ninho/financas/rotas.py::_STATUS`, `::_recusada`).
 - The edits file is the `edicao` entry of the workspace's `connections.yaml`, the same entry the
   pipeline reads, so the two can never name different files (`ninho/banco.py::caminho`).
 - Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
@@ -98,10 +100,10 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   run's id (`run_id`, `job`, `state: running`), so a lost answer or a second tab follows the same
   run; when another job holds it (the daily one), or the engine cannot say which run, it answers
   409 with a text the screen shows (`ninho/financas/aplicar.py::pedir_job`, `::Ocupado`,
-  `ninho/servidor/app.py::pedir_aplicar`).
+  `ninho/financas/rotas.py::pedir_aplicar`).
 - An engine that does not answer as the contract says is 502; the reason goes to the server log,
-  not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/servidor/app.py::_sem_motor`).
-- A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/servidor/app.py::transacoes`, `::resumo`).
+  not the screen, since it may carry paths (`ninho/financas/aplicar.py::SemMotor`, `ninho/financas/rotas.py::_sem_motor`).
+- A missing published table is 503, not an empty month (`ninho/financas/leitura.py::TabelaAusente`, `ninho/financas/rotas.py::transacoes`, `::resumo`).
 
 ## How to run and test
 
@@ -163,5 +165,5 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: the only writer of the edits (the PC app
 was deleted, df-8x0m.23.61); reads published tables through domain
 routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed from
-its own package, not the workspace's (df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
+its own package, not the workspace's, and `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
 person sees (df-8x0m.23.6).

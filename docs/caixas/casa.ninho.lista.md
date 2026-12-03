@@ -17,7 +17,7 @@ One shopping list shared by everyone in the house (df-8x0m.23.20). It follows th
   `docs/commands.md`, "The shopping list"), with the rules in `ninho/lista/itens.py`, `::listar` to `::limpar_comprados`.
 - `rotas.py` only translates to HTTP; the rules have no FastAPI (`itens.py:1-2`).
 - Does not check who calls: the [núcleo](casa.ninho.servidor.md) mounts it behind the login and
-  the module `lista` (`ninho/servidor/app.py:177`). No item is anyone's: everyone sees all.
+  the module `lista` (`ninho/servidor/app.py:73`). No item is anyone's: everyone sees all.
 - Uses no lake and asks the engine for nothing.
 
 ## Rules and invariants

@@ -8,9 +8,10 @@
 //   importa o logo-ninho.svg dela, é do comum.
 // - Seta HTTP: sai do componente que escreve a rota (eu.ts da casca, api.ts de cada módulo) e cita
 //   também o pedido.ts do comum, onde está o fetch de pedir; o entrar de eu.ts faz o seu fetch. Vai
-//   para o componente do servidor cujo código atende a rota: /api/lista e /api/desejos são routers de
-//   ninho/lista/rotas.py e ninho/desejos/rotas.py, que o núcleo só inclui atrás do login; /api/eu,
-//   /api/entrar, /api/sair, /api/pessoas e /api/financas são rotas de ninho/servidor/app.py.
+//   para o componente do servidor cujo código atende a rota: /api/lista, /api/desejos e /api/financas
+//   são routers de ninho/lista/rotas.py, ninho/desejos/rotas.py e ninho/financas/rotas.py, que o núcleo
+//   só inclui atrás do login; /api/eu, /api/entrar, /api/sair e /api/pessoas são rotas de
+//   ninho/servidor/app.py.
 // - A primeira ida a '/' é do navegador, pela seta da pessoa para a casca; os arquivos do build (ícones,
 //   script, estilo) a página, que é da casca, pede ao servidor: vão na seta da casca para o núcleo. A
 //   leitura do dist pelo servidor fica no contêiner: o build é de todas as telas juntas.
@@ -130,7 +131,7 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)' {
+  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']

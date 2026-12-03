@@ -49,12 +49,11 @@ views {
 
     donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Abre a página no mês'
     casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje 'Mostra a tela de finanças, onde corrige a categoria'
-    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'PUT /api/financas/correcoes/<transação>'
-    casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Atende a correção'
+    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'PUT /api/financas/correcoes/<transação>'
+    casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão'
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Acha o edicao.db no connections.yaml'
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje 'Grava a correção (falta aplicar)'
-    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'POST /api/financas/aplicar'
-    casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Atende o aplicar'
+    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'POST /api/financas/aplicar'
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge run --detach reclassificar'
     casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.motorHoje 'Grava o pedido e pede o run destacado'
     casaHoje.dataforgeHoje.motorHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Carrega o job reclassificar'
@@ -63,10 +62,9 @@ views {
     casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.reportHoje 'Lança as tasks classify e report'
     casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje 'Lê categorias, regras e correções'
     casaHoje.pipelineHoje.reportHoje -> casaHoje.lagoHoje 'Regrava o curated com a categoria nova'
-    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'GET /api/financas/aplicar/<run>, também depois de recarregar'
-    casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Atende o acompanhamento'
+    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'GET /api/financas/aplicar/<run>, também depois de recarregar'
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje 'dataforge run-state --wait'
-    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Relê as transações do mês (/api/financas/transacoes)'
+    casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Relê as transações do mês (/api/financas/transacoes)'
     casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.lagoHoje 'Lê a categoria nova'
   }
 }

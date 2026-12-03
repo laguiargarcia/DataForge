@@ -151,8 +151,8 @@ status: pronto
 | Arrow | Contract |
 | --- | --- |
 | [Casca](casa.telasNinho.casca.md) → Finanças: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->financasTelasHoje`) | none; TS import |
-| Finanças → [ninho server](casa.ninho.servidor.md) (`/api/financas`), which hands it to [Finanças no ninho](casa.ninho.financasNinho.md) (`arquitetura/componentes-ninho.c4::servidorHoje->financasNinhoHoje`) | [server-modules](../architecture-v2/server-modules.md); corrections: [edits](../architecture-v2/edits.md); the run: [engine-interface](../architecture-v2/engine-interface.md) |
+| Finanças → [Finanças no ninho](casa.ninho.financasNinho.md) (`/api/financas`), the router the [ninho server](casa.ninho.servidor.md) mounts (`arquitetura/componentes-telas.c4::financasTelasHoje->financasNinhoHoje`) | [server-modules](../architecture-v2/server-modules.md); corrections: [edits](../architecture-v2/edits.md); the run: [engine-interface](../architecture-v2/engine-interface.md) |
 | Finanças → Comum às telas (TS import) | none |
 
-Target (`financasTelasAlvo`): the arrow goes straight to the finance module
+Target (`financasTelasAlvo`): the same arrow to the finance module
 (`arquitetura/componentes-alvo.c4::financasTelasAlvo->financasNinhoAlvo`); it covers what the deleted PC Finanças app had (df-8x0m.23.19); whether edits work offline is df-8x0m.23.8.

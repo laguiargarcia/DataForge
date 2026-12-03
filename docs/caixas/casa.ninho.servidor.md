@@ -16,12 +16,11 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 
 - Opens and ends sessions (`POST /api/entrar`, `POST /api/sair`; `ninho/servidor/app.py::abrir_sessao`, `::encerrar_sessao`)
   and answers who is in, with their modules and whether they have the admin mark (`/api/eu`), and the people of the house (`/api/pessoas`; `::eu`, `::pessoas_da_casa`).
-- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, `ninho/servidor/app.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)).
+- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, mounted behind it at `ninho/servidor/app.py:72`; the routes are `ninho/financas/rotas.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)).
 - Gives every module's route the person of the session, the module check and a connection to the
   app database (`ninho/servidor/dependencias.py::entrar`, `::exigir`, `::conexao`).
-- Mounts the list and wishlist routers behind their module (`app.py:177-178`) and, for now, holds
-  the `/api/financas` routes itself (`app.py::transacoes`, `::meses`, `::resumo` to `::andamento_aplicar`); the work behind them is
-  [Finanças](casa.ninho.financasNinho.md).
+- Mounts the finance, list and wishlist routers behind their module (`app.py:71-74`); the finance
+  routes and the work behind them are [Finanças](casa.ninho.financasNinho.md).
 - Serves the built screen `ninho/telas/dist` (not versioned; built by the deploy and CI) at `/` to anyone (`ninho/servidor/app.py::tela`).
 - Does not create people or change passwords: only `python -m ninho pessoas` does
   (`ninho/__main__.py:1-7`, documented in `docs/architecture-v2/people-and-visibility.md`).
@@ -35,7 +34,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`;
   `ninho/servidor/banco.py::caminho`, `ninho/servidor/dependencias.py::conexao`); the server never
   creates the folder ([ninho.db](casa.bancoNinho.md)). `NINHO_WORKSPACE` must hold a
-  `workspace.yaml`, or the finance routes answer 503 (`ninho/servidor/app.py::_workspace`).
+  `workspace.yaml`, or the finance routes answer 503 (`ninho/financas/rotas.py::_workspace`).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a login (`ninho/servidor/app.py::app`).
 
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
@@ -68,18 +67,15 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
-| Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas`, `/api/financas` | `docs/architecture-v2/people-and-visibility.md` |
-| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md): mounts or serves their routes | `docs/architecture-v2/server-modules.md` |
+| Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas` | `docs/architecture-v2/people-and-visibility.md` |
+| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
 | Lista → here: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
 | Desejos → here: person of the session, people of the house, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
+| Finanças → here: person of the session, connection (`dependencias`), the people with finances (`pessoas`), the app database's folder (`banco`) | `docs/architecture-v2/server-modules.md` |
 | CLI de pessoas → here: the rules of `pessoas` and the opening of `banco` | `docs/architecture-v2/people-and-visibility.md` |
 | Here → [ninho.db](casa.bancoNinho.md): `pessoas`, `sessoes` | `docs/architecture-v2/people-and-visibility.md` |
-| Here → workspace files: checks `workspace.yaml` | none written; `ninho/servidor/app.py::_workspace` |
 | Here → screen build `ninho/telas/dist` | none; `ninho/servidor/app.py::tela` |
 
 ## Target
 
-Same box as `casaAlvo.servidorAlvo.nucleoAlvo`. Planned: the `/api/financas` routes move to a router
-of the finance module, as the list and the wishes already have (today they sit in `app.py`:
-`docs/architecture-v2/server-modules.md:12-16`; the target: `arquitetura/componentes-alvo.c4::nucleoAlvo`; df-j82u), the agenda router comes in (df-8x0m.23.21), and
-`NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14).
+Same box as `casaAlvo.servidorAlvo.nucleoAlvo`. Planned: the agenda router comes in (df-8x0m.23.21).

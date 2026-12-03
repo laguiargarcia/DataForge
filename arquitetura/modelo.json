@@ -1104,7 +1104,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o registro de pastas do DataForge (df-7cyk), pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o registro de pastas do DataForge (df-7cyk), pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1152,7 +1152,7 @@
       "title": "Lista de compras"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/financas, /api/eu e /api/pessoas, os routers da lista e dos desejos e o build das telas (ninho/telas/dist) em /; lê o NINHO_WORKSPACE, conferido pelo workspace.yaml da pasta, e passa a pasta às rotas de finanças; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO. Muda: as rotas /api/financas saem deste arquivo para um router do módulo finanças, como os outros módulos (server-modules.md; df-8x0m.23.19), e o router da agenda entra (df-8x0m.23.21); o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance (hoje confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace), muda quando o workspace vai para ninho/financas (df-8x0m.23.14)",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO. Muda: o router da agenda entra (df-8x0m.23.21)",
       "id": "casaAlvo.servidorAlvo.nucleoAlvo",
       "kind": "componente",
       "links": [
@@ -1618,7 +1618,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica",
       "id": "casaHoje.ninhoHoje.financasNinhoHoje",
       "kind": "componente",
       "links": [
@@ -1676,7 +1676,7 @@
       "title": "CLI de pessoas"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/financas, /api/eu e /api/pessoas, os routers da lista e dos desejos e o build das telas (ninho/telas/dist) em /; lê o NINHO_WORKSPACE, conferido pelo workspace.yaml da pasta, e passa a pasta às rotas de finanças; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaHoje.ninhoHoje.servidorHoje",
       "kind": "componente",
       "links": [
@@ -2536,23 +2536,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças (/api/financas): transações, resumo, categorias e regras, conferência e extratos; muda: chama o router do módulo, hoje as rotas moram no servidor",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.70",
         "codigo": [
           "ninho/telas/src/financas/api.ts",
           "ninho/telas/src/pedido.ts"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "technology": null,
-      "title": "Lê e edita as finanças (/api/financas): transações, resumo, categorias e regras, conferência e extratos; muda: chama o router do módulo, hoje as rotas moram no servidor"
+      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)"
     },
     {
       "description": null,
@@ -3684,6 +3681,20 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/rotas.py"
+      },
+      "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
+      "tags": [],
+      "target": "casaAlvo.servidorAlvo.nucleoAlvo",
+      "technology": null,
+      "title": "Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os itens da lista",
       "kind": null,
       "links": [],
@@ -3778,13 +3789,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.70",
         "codigo": "ninho/servidor/app.py"
       },
       "source": "casaAlvo.servidorAlvo.nucleoAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "technology": null,
       "title": "Inclui o router /api/financas (só para quem tem o módulo financas)"
@@ -4871,7 +4879,7 @@
         "codigo": [
           "ninho/financas/regras.py",
           "ninho/banco.py",
-          "ninho/servidor/app.py"
+          "ninho/financas/rotas.py"
         ]
       },
       "source": "casaHoje.ninhoHoje",
@@ -4970,20 +4978,35 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo",
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/rotas.py"
+      },
+      "source": "casaHoje.ninhoHoje.financasNinhoHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace",
       "kind": "leitura",
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/banco.py",
-          "ninho/financas/avisos.py"
+          "ninho/financas/avisos.py",
+          "ninho/financas/rotas.py"
         ]
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "technology": null,
-      "title": "Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo"
+      "title": "Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace"
     },
     {
       "description": null,
@@ -5111,7 +5134,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Atende /api/financas com a leitura, as edições, a conferência, os extratos e o aplicar (só para quem tem o módulo financas)",
+      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Inclui o router /api/financas (só para quem tem o módulo financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5121,7 +5144,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.financasNinhoHoje",
       "technology": null,
-      "title": "Atende /api/financas com a leitura, as edições, a conferência, os extratos e o aplicar (só para quem tem o módulo financas)"
+      "title": "Inclui o router /api/financas (só para quem tem o módulo financas)"
     },
     {
       "description": null,
@@ -5136,20 +5159,6 @@
       "target": "casaHoje.ninhoHoje.listaHoje",
       "technology": null,
       "title": "Inclui o router /api/lista (só para quem tem o módulo lista)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/servidor/app.py"
-      },
-      "source": "casaHoje.ninhoHoje.servidorHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
-      "technology": null,
-      "title": "Confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace"
     },
     {
       "description": null,
@@ -5960,7 +5969,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5972,7 +5981,7 @@
       },
       "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "tags": [],
-      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "target": "casaHoje.ninhoHoje.financasNinhoHoje",
       "technology": null,
       "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)"
     },
@@ -6378,13 +6387,13 @@
         },
         {
           "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
-          "target": "casaHoje.ninhoHoje.servidorHoje",
+          "target": "casaHoje.ninhoHoje.financasNinhoHoje",
           "title": "PUT /api/financas/correcoes/<transação>"
         },
         {
-          "source": "casaHoje.ninhoHoje.servidorHoje",
-          "target": "casaHoje.ninhoHoje.financasNinhoHoje",
-          "title": "Atende a correção"
+          "source": "casaHoje.ninhoHoje.financasNinhoHoje",
+          "target": "casaHoje.ninhoHoje.servidorHoje",
+          "title": "Pede a pessoa da sessão"
         },
         {
           "source": "casaHoje.ninhoHoje.financasNinhoHoje",
@@ -6398,13 +6407,8 @@
         },
         {
           "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
-          "target": "casaHoje.ninhoHoje.servidorHoje",
-          "title": "POST /api/financas/aplicar"
-        },
-        {
-          "source": "casaHoje.ninhoHoje.servidorHoje",
           "target": "casaHoje.ninhoHoje.financasNinhoHoje",
-          "title": "Atende o aplicar"
+          "title": "POST /api/financas/aplicar"
         },
         {
           "source": "casaHoje.ninhoHoje.financasNinhoHoje",
@@ -6448,13 +6452,8 @@
         },
         {
           "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
-          "target": "casaHoje.ninhoHoje.servidorHoje",
-          "title": "GET /api/financas/aplicar/<run>, também depois de recarregar"
-        },
-        {
-          "source": "casaHoje.ninhoHoje.servidorHoje",
           "target": "casaHoje.ninhoHoje.financasNinhoHoje",
-          "title": "Atende o acompanhamento"
+          "title": "GET /api/financas/aplicar/<run>, também depois de recarregar"
         },
         {
           "source": "casaHoje.ninhoHoje.financasNinhoHoje",
@@ -6463,7 +6462,7 @@
         },
         {
           "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
-          "target": "casaHoje.ninhoHoje.servidorHoje",
+          "target": "casaHoje.ninhoHoje.financasNinhoHoje",
           "title": "Relê as transações do mês (/api/financas/transacoes)"
         },
         {
