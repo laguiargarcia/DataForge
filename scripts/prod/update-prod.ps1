@@ -27,7 +27,10 @@ What it does:
   3. Installs the wheel non-editable, then lets pip add whatever dependency is missing,
      together with the -Requirements files, in one resolve under the same -Constraints.
   4. Keeps every installed wheel under <StateDir>\releases, with current.json and
-     previous.json naming the active release and the one -Rollback returns to.
+     previous.json naming the active release and the one -Rollback returns to. While an install
+     is under way attempt.json names the release it replaces: an install that fails leaves
+     that file, and -Rollback then returns to that release, not to the
+     one in previous.json, which is one release older (df-p8fn3).
   5. Copies the ninho server's scripts of this release (start-ninho.ps1, register-ninho-task.ps1,
      beside this one) to <DataForgeHome>\ninho-servidor (df-8x0m.23.66), and keeps a copy in the
      release's folder, so -Rollback puts back the scripts of the release it returns to (a release
@@ -285,6 +288,7 @@ if (-not $StateDir) { $StateDir = Join-Path $venv "dataforge-releases" }
 $releases = Join-Path $StateDir "releases"
 $currentFile = Join-Path $StateDir "current.json"
 $previousFile = Join-Path $StateDir "previous.json"
+$attemptFile = Join-Path $StateDir "attempt.json"
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 
 # Refused, nothing changed, so the caller retries later instead of rolling back: exit 5 while a
@@ -302,7 +306,10 @@ if ($Check) {
 New-Item -ItemType Directory -Force -Path $releases | Out-Null
 
 if ($Rollback) {
-    $target = Read-Json $previousFile
+    # An install that failed left attempt.json: the venv holds a release that was never recorded,
+    # and the one to return to is the one that install was replacing.
+    $attempt = Read-Json $attemptFile
+    $target = if ($attempt) { $attempt } else { Read-Json $previousFile }
     if (-not $target) { throw "nothing to roll back to: $previousFile does not exist" }
     $current = Read-Json $currentFile
     Write-Host "Rolling back to $($target.id) ($($target.kind), installed $($target.installed_at))"
@@ -320,9 +327,16 @@ if ($Rollback) {
     } else {
         Write-Host "The release $($target.id) kept no copy of the ninho server's scripts: those in place stay."
     }
-    # Swap, so a second -Rollback returns to the release just left.
     Write-Json $currentFile $target
-    if ($current) { Write-Json $previousFile $current } else { Remove-Item -Force $previousFile }
+    if ($attempt) {
+        # The release that failed was never recorded: previous.json stays as it is.
+        Remove-Item -Force $attemptFile
+    } elseif ($current) {
+        # Swap, so a second -Rollback returns to the release just left.
+        Write-Json $previousFile $current
+    } else {
+        Remove-Item -Force $previousFile
+    }
     Write-Host "ROLLBACK OK: $($target.id)"
     exit 0
 }
@@ -343,6 +357,12 @@ try {
         New-Item -ItemType Directory -Force -Path $releases | Out-Null
     }
 
+    # What -Rollback returns to: the release recorded as current, or, on the first run, the
+    # install found in the venv (an editable one is restored with pip install -e). attempt.json
+    # names it until this release is recorded, so a failure from here on rolls back to it.
+    $previous = Read-Json $currentFile
+    if ($previous) { Write-Json $attemptFile $previous } else { Remove-Item -Force $attemptFile -ErrorAction SilentlyContinue }
+
     $releaseDir = Join-Path $releases $stamp
     New-Item -ItemType Directory -Path $releaseDir | Out-Null
     $before = Get-InstalledSource
@@ -355,15 +375,13 @@ try {
     $wheelPath = Join-Path $releaseDir (Split-Path $src -Leaf)
     $sha = (Get-FileHash -LiteralPath $wheelPath -Algorithm SHA256).Hash.ToLower()
 
-    # What -Rollback returns to: the release recorded as current, or, on the first run, the
-    # install found in the venv (an editable one is restored with pip install -e).
-    $previous = Read-Json $currentFile
     if (-not $previous -and $before.kind -eq "editable") {
         $source = ([System.Uri]$before.url).LocalPath
         $previous = [ordered]@{
             id = "editable"; kind = "editable"; source = $source; wheel = $null; commit = $null
             sha256 = $null; ref = $null; freeze = $freezeBefore; installed_at = $null
         }
+        Write-Json $attemptFile $previous
     }
 
     Install-Wheel $wheelPath
@@ -385,12 +403,14 @@ try {
 } catch {
     if (-not $backup) { throw }
     Write-Host "FAILED: $_"
+    Remove-Item -Force $attemptFile -ErrorAction SilentlyContinue
     Restore-Venv $backup
     Write-Host "The venv is back on Python $have, as it was; nothing changed."
     exit 4
 }
-Write-Json $currentFile $current
 if ($previous) { Write-Json $previousFile $previous }
+Write-Json $currentFile $current
+Remove-Item -Force $attemptFile -ErrorAction SilentlyContinue
 Install-NinhoScripts $PSScriptRoot
 $from = if ($previous) { $previous.id } else { "none" }
 Write-Host "UPDATE OK: $id (was: $from). Roll back with -Rollback."

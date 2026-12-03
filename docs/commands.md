@@ -180,6 +180,10 @@ Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
 `current.json`), and `-Rollback` puts that copy back in `<win>\ninho-servidor\`. A release recorded
 before df-8x0m.23.67 has no copy: rolling back to it leaves the scripts as they are.
 
+While an install runs, `attempt.json` beside `current.json` names the release it replaces. An
+install that fails leaves that file, and `-Rollback` then returns to that release and removes the
+file; `previous.json`, one release older, stays as it is (df-p8fn3).
+
 **Exit codes of `scripts/prod/deploy.sh`:** 0 deployed; 3 prod is busy (another deploy holds the
 lock, or a process runs from `.venv-prod`), nothing changed, run it again
 later; 4 the move to the release's Python failed and the old venv is back; 5 refused inside a
