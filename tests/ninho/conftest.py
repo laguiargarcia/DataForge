@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ ANA = ("ana", "senha-falsa-da-ana")
 BETO = ("beto", "senha-falsa-do-beto")
 AUTH = ANA
 MODULOS = {"ana": ["financas", "lista", "desejos"], "beto": ["lista", "desejos"]}
+ESPERA_DO_DEMO = 600   # seconds a worker waits for the one that runs finance_demo: rodar_job's own limit
 
 
 class Cliente(TestClient):
@@ -59,16 +61,47 @@ def rodar_job(home: Path, job: str) -> None:
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-2000:]
 
 
+def rodar_demo_uma_vez(pasta: Path) -> Path:
+    """The scratch DATAFORGE_HOME with the GetFinance workspace after the synthetic run, built once
+    under <pasta> however many processes ask for it (df-n8ac.75).
+
+    Under pytest-xdist every worker has a session of its own, and each one ran ``finance_demo``: on
+    the Windows runner that was 16 to 26 s per worker, all at the same time. The first process to
+    make the lock folder builds; the others wait for the marker file it writes at the end, and fail
+    with it when its run fails.
+    """
+    home, trava = pasta / "demo-home", pasta / "demo-home.trava"
+    pronto, falhou = pasta / "demo-home.pronto", pasta / "demo-home.falhou"
+    try:
+        trava.mkdir(parents=True)
+    except FileExistsError:
+        limite = time.monotonic() + ESPERA_DO_DEMO
+        while not pronto.exists():
+            assert not falhou.exists(), f"o finance_demo falhou no processo que o rodou: {falhou.read_text(encoding='utf-8')}"
+            assert time.monotonic() < limite, f"{trava}: quem roda o finance_demo não terminou em {ESPERA_DO_DEMO} s"
+            time.sleep(0.2)
+        return home
+    try:
+        shutil.copytree(WORKSPACE, home / "workspaces" / "GetFinance",
+                        ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
+        rodar_job(home, "finance_demo")
+    except BaseException as erro:
+        falhou.write_text(repr(erro)[:2000], encoding="utf-8")
+        raise
+    pronto.touch()
+    return home
+
+
 @pytest.fixture(scope="session")
-def workspace_demo(tmp_path_factory):
+def workspace_demo(tmp_path_factory, worker_id):
     """A copy of the GetFinance workspace after the synthetic run, under a scratch DATAFORGE_HOME.
-    Shared by the whole session: a test that writes takes its own copy of it."""
+    Shared by the whole session: a test that writes takes its own copy of it. Each xdist worker has
+    its own copy of the one run of the test run (the workers' temp folders share a parent)."""
+    base = tmp_path_factory.getbasetemp()
+    feito = rodar_demo_uma_vez(base if worker_id == "master" else base.parent)
     home = tmp_path_factory.mktemp("home")
-    copia = home / "workspaces" / "GetFinance"
-    shutil.copytree(WORKSPACE, copia,
-                    ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
-    rodar_job(home, "finance_demo")
-    return copia
+    shutil.copytree(feito, home, dirs_exist_ok=True)
+    return home / "workspaces" / "GetFinance"
 
 
 @pytest.fixture
