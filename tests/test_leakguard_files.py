@@ -146,18 +146,34 @@ def test_an_archive_outside_a_workspace_is_read_not_blocked(repo, capsys, tmp_pa
 
 
 def test_a_binary_file_inside_a_workspace_is_private(repo, capsys, tmp_path):
-    """m4: a dump or backup under any name cannot be read for real values, so it is refused; a web
-    font or an image (a built app's assets) is public and passes."""
+    """m4: a dump or backup under any name cannot be read for real values, so it is refused; so is a
+    web font, which no workspace needs. A text file passes."""
     (tmp_path / "workspaces/W/apps/dist").mkdir(parents=True)
     (tmp_path / "workspaces/W/dados.bak").write_bytes(b"SQLite format 3\x00rows")
     (tmp_path / "workspaces/W/apps/dist/font.woff2").write_bytes(b"wOF2\x00glyphs")
-    (tmp_path / "workspaces/W/apps/dist/logo.PNG").write_bytes(b"\x89PNG\x00pixels")
     (tmp_path / "workspaces/W/notes.txt").write_text("plain\n", encoding="utf-8")
-    code, _, failures = run(capsys, "workspaces/W/dados.bak", "workspaces/W/apps/dist/font.woff2",
-                            "workspaces/W/apps/dist/logo.PNG", "workspaces/W/notes.txt")
+    code, _, failures = run(capsys, "workspaces/W/dados.bak", "workspaces/W/apps/dist/font.woff2", "workspaces/W/notes.txt")
     assert code == 1
-    assert failures == ["PRIVATE: workspaces/W/dados.bak is a binary file inside a workspace (a dump or a "
-                        "backup cannot be read for real values)"]
+    assert failures == [f"PRIVATE: workspaces/W/{rel} is a {leakguard_files.BINARY_IN_WORKSPACE}"
+                        for rel in ("dados.bak", "apps/dist/font.woff2")]
+
+
+@pytest.mark.parametrize("rel", ["apps/dist/logo.PNG", "docs/tela.jpg", "print.webp", "extrato.pdf", "grafico.svg",
+                                 "foto.HEIC"])
+def test_an_image_or_a_pdf_inside_a_workspace_is_private_by_its_name(repo, capsys, tmp_path, rel):
+    """df-7f78 (decided 2026-12-03): a screenshot of a statement or of the app shows real values its
+    text check cannot read; no image is public in a workspace, not even a built app's. By its name,
+    so an image with no NUL byte and every one in the history are refused too."""
+    (tmp_path / "workspaces/W" / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "workspaces/W" / rel).write_bytes(b"pixels with no nul byte")
+    assert run(capsys, f"workspaces/W/{rel}")[2] == [f"PRIVATE: workspaces/W/{rel} is a {leakguard_files.PRIVATE_FILE}"]
+
+
+def test_an_image_outside_a_workspace_is_read_not_blocked(repo, capsys, tmp_path):
+    """The image rule is a workspace's: ninho's icons are public, and their bytes are still read."""
+    (tmp_path / "ninho/identidade").mkdir(parents=True)
+    (tmp_path / "ninho/identidade/icone.png").write_bytes(b"\x89PNG\x00pixels")
+    assert run(capsys, "ninho/identidade/icone.png")[0] == 0
 
 
 def test_a_file_path_is_judged_in_posix_form(repo, capsys):
@@ -389,6 +405,21 @@ def test_a_binary_file_named_after_a_document_is_reported_with_its_path_masked(r
 
 def test_a_path_with_no_finding_is_shown_as_it_is():
     assert leakguard_files._path_failures("workspaces/W/data/x.csv", []) == ("workspaces/W/data/x.csv", [])
+
+
+def test_history_refuses_an_image_once_in_a_workspace_except_the_accepted_ones(repo, capsys, tmp_path):
+    """df-7f78: an image a workspace once held is a finding of the history, unless it was looked at
+    and accepted (the synthetic screenshots of the deleted Finanças app)."""
+    accepted = next(iter(leakguard_files.ACCEPTED_HISTORY_PATHS))
+    repo(accepted, "pixels")
+    repo("workspaces/W/print.png", "pixels")
+    _git("add", "-A", cwd=tmp_path)
+    _git("commit", "-qm", "images", cwd=tmp_path)
+    _git("rm", "-q", "-r", "workspaces", cwd=tmp_path)
+    _git("commit", "-qm", "no images", cwd=tmp_path)
+    failures = run(capsys, "--history")[2]
+    assert "history: workspaces/W/print.png: private file was committed" in failures
+    assert not [f for f in failures if accepted in f]
 
 
 def test_history_reads_a_non_ascii_path_and_masks_a_path_with_a_finding(repo, capsys, tmp_path):
