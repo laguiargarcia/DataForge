@@ -330,7 +330,8 @@ rules, key)` in `functions.py`, and rule lists kept as data next to it (`RAW_*_R
   `conferencia_fatura`) still run when their own inputs succeeded. The error lists every broken rule with a
   count and a few ids (never amounts or names: logs may be shared).
 - `suspicious`: recorded in `data/validation/<check>.json` (connection `validation`) and the write
-  goes on. The `data_warnings` task at the end of `finance_daily` prints them and fails; the
+  goes on. The `clear_findings` task empties that folder at the start of the run (df-k98z), so it
+  holds only the findings of the checks that ran this time. The `data_warnings` task at the end of `finance_daily` prints them and fails; the
   `alert_warnings` task after it writes them as pending notices in `data/avisos/pendentes.jsonl`
   (connection `avisos`: one line per check and rule, with the count and the run day, no value).
 

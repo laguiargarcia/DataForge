@@ -91,7 +91,7 @@ model {
     }
     validationHoje = componente 'validation' {
       link ../docs/caixas/casa.pipeline.validation.md 'doc'
-      description 'Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou, e então registra em data/avisos/ultima_rodada_boa.json quando essa rodada boa terminou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
+      description 'Task clear_findings: no começo da rodada, esvazia a pasta dos achados, para que só fiquem os das validações que rodaram. Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou, e então registra em data/avisos/ultima_rodada_boa.json quando essa rodada boa terminou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
       technology 'Python'
       metadata {
         codigo ['workspaces/GetFinance/scripts/validation']
@@ -144,7 +144,7 @@ model {
     }
     achadosHoje = banco 'Achados das validações' {
       link ../docs/caixas/casa.pipeline.achados.md 'doc'
-      description 'Um JSON por validação com os achados suspeitos (só ids e datas), regravado a cada rodada'
+      description 'Um JSON por validação com os achados suspeitos (só ids e datas), regravado a cada rodada; a task clear_findings esvazia a pasta no começo da rodada'
       technology 'Pasta de JSON (data/validation)'
     }
   }
@@ -247,9 +247,9 @@ model {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
     }
   }
-  casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: leitura dos achados e gravação dos avisos pendentes' {
+  casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: limpeza e leitura dos achados e gravação dos avisos pendentes' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/validation/data_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_failure.py']
+      codigo ['workspaces/GetFinance/scripts/validation/clear_findings.py', 'workspaces/GetFinance/scripts/validation/data_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_failure.py']
     }
   }
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: Delta e o subprocesso da transformação' {
@@ -422,9 +422,9 @@ model {
       codigo ['workspaces/GetFinance/scripts/report/classify.py']
     }
   }
-  casaHoje.pipelineHoje.validationHoje -[leitura]-> casaHoje.pipelineHoje.achadosHoje 'Lê os achados (read_findings)' {
+  casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.achadosHoje 'Esvazia a pasta no começo da rodada (clear_findings) e lê os achados (read_findings)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/validation/data_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_warnings.py']
+      codigo ['workspaces/GetFinance/scripts/validation/clear_findings.py', 'workspaces/GetFinance/scripts/validation/data_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_warnings.py']
     }
   }
 

@@ -24,6 +24,7 @@ Two non-obvious constraints are encoded:
 
 from pathlib import Path
 
+import pytest
 import yaml
 
 from dataforge.dag import topological_levels
@@ -61,6 +62,7 @@ def test_job_loads_and_has_all_branches():
     expected = {
         "fetch",
         "calendar",
+        "clear_findings",
         "transform",
         "transform_accounts",
         "transform_investments",
@@ -259,3 +261,28 @@ def test_conferencia_fatura_runs_after_the_statements_and_the_last_curated_write
         "fact_card_statement": ["succeeded"], "veredito_suspeitos": ["succeeded", "failed", "skipped"]}
     edges = {e.task: e.when for e in _by_name(job)["data_warnings"].depends_on}
     assert edges["conferencia_fatura"] == edges["extrato"]
+
+
+def _upstream(name, tasks):
+    """Every task `name` waits for, directly or through others."""
+    seen, todo = set(), [name]
+    while todo:
+        for edge in tasks[todo.pop()].depends_on:
+            if edge.task not in seen:
+                seen.add(edge.task)
+                todo.append(edge.task)
+    return seen
+
+
+@pytest.mark.parametrize("job_name", ["finance_daily", "finance_demo"])
+def test_every_check_runs_after_the_findings_are_cleared(job_name):
+    """data_warnings reads every file in data/validation/, so a file left by a check that did not run
+    this time would be reported as today's (df-k98z). clear_findings empties the folder first: every
+    task whose script calls validate(), and data_warnings, must wait for it."""
+    tasks = {t.name: t for t in load_job(WORKSPACE_DIR, job_name).tasks}
+    readers = {"data_warnings", "alert_warnings"}
+    checks = {name for name, t in tasks.items() if t.script and "validate(" in
+              (WORKSPACE_DIR / "scripts" / t.script).read_text(encoding="utf-8")}
+    assert "transform_accounts" in checks
+    for name in sorted((checks | readers) - {"clear_findings"}):
+        assert "clear_findings" in _upstream(name, tasks), f"{job_name}: {name} must wait for clear_findings"

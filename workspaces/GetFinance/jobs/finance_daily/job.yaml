@@ -34,13 +34,20 @@ tasks:
     script: cleansed2curated/dim_calendar.py
     depends_on: []
 
+  # Empties data/validation/ (df-k98z), so data_warnings reports only the findings of the checks
+  # that ran this time: a check whose task failed or was skipped leaves no old file behind. Every
+  # task that calls validate() comes after transform_accounts, which waits for this one.
+  - name: clear_findings
+    script: validation/clear_findings.py
+    depends_on: [fetch]
+
   # ── Accounts branch ────────────────────────────────────────────────────────
   - name: transform_accounts
     script: raw2cleansed/raw2cleansed_accounts.py
     params:
       source: raw
       target: cleansed
-    depends_on: [fetch]
+    depends_on: [fetch, clear_findings]
 
   - name: dim_accounts
     script: cleansed2curated/cleansed2curated_accounts.py
