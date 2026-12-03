@@ -53,7 +53,7 @@ def _check_workspace_yaml(workspace_path: Path) -> list[str]:
         return _field_errors("workspace.yaml", e)
     except FileNotFoundError:
         return ["workspace.yaml não encontrado"]
-    rprint(f"[green]✓[/green] workspace.yaml — {ws.name} (engine={ws.engine.value})")
+    rprint(f"[green]✓[/green] workspace.yaml — {ws.name}")
     return []
 
 
@@ -136,7 +136,7 @@ def init(
     (ws_dir / "logs").mkdir()
 
     (ws_dir / "workspace.yaml").write_text(
-        f'name: {name}\nversion: "1.0"\nengine: duckdb\ndatabase: sqlite\n',
+        f'name: {name}\nversion: "1.0"\n',
         encoding="utf-8",
     )
     (ws_dir / "connections" / "connections.yaml").write_text(

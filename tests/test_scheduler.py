@@ -61,7 +61,7 @@ def test_cron_dom_specific_unsupported():
 def _make_workspace(root: Path, ws: str = "test_ws", job: str = "test_job") -> Path:
     ws_dir = root / "workspaces" / ws
     (ws_dir / "jobs" / job).mkdir(parents=True)
-    (ws_dir / "workspace.yaml").write_text(f"name: {ws}\nversion: '1.0'\nengine: duckdb\n")
+    (ws_dir / "workspace.yaml").write_text(f"name: {ws}\nversion: '1.0'\n")
     (ws_dir / "jobs" / job / "job.yaml").write_text(
         f"name: {job}\ntasks:\n  - name: t1\n    script: t1.py\n    depends_on: []\n"
     )
