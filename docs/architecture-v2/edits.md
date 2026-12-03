@@ -160,7 +160,8 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
   name; it runs in `finance_daily` and in `reclassificar` (after `classify`, which records the version as
   applied: every reader of the edits reads after it), so an "apply" publishes an alias. With edits of
   two people it uses nobody's alias and goes on; `classify` is the task that refuses.
-  The routes are df-jppv.5.
+  The server's routes: `GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`
+  ([finanças](../caixas/casa.ninho.financasNinho.md); `tests/ninho/test_investimentos.py`).
 - Tests: `workspaces/GetFinance/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the order of
   the three names, the reconnected holding, two people), `tests/ninho/test_edicoes.py::test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar`.
 

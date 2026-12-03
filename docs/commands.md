@@ -623,6 +623,11 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `GET /api/eu`: `{"id", "nome", "modulos"}` of who is logged in, never the hash.
 - `GET /api/pessoas`: `{"pessoas": [{"id", "nome"}]}`, everyone who may log in, in the order they
   were created; never the hash nor the modules. What a wish's `de_quem` points to.
+- `GET /api/financas/investimentos`: `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor,
+  conta_no_investido}], "investido"}`, every published holding with the alias the person saved. `PUT
+  /api/financas/investimentos/apelido` with `{"holding_uuid": ..., "apelido": ...}` saves it and `DELETE` with
+  `{"holding_uuid": ...}` removes it (204); 404, 422 and 503 as in [finanças](caixas/casa.ninho.financasNinho.md). An
+  alias shows as the holding's name after the next apply.
 - `GET /api/admin/contas` and `PUT /api/admin/contas` (`{"account_uuid": ..., "pessoa_id": <id> | null}`): whose each
   published account is, for a person with the admin mark only, 403 to anyone else
   (`docs/architecture-v2/edits.md`, "The owner of each account").
