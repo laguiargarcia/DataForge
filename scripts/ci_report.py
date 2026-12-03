@@ -38,6 +38,8 @@ VALIDATE = re.compile(r"[✓✗] (?:Valid|Invalid) \(")
 # The line that states an outcome: the quality gate, the test loop gate, pytest's summary, or VALIDATE.
 STATUS = re.compile(rf"quality gate:|testloop: |\b\d+ (passed|failed|errors?)\b|{VALIDATE.pattern}")
 TAIL_LINES = 60
+# vitest and vite color their output even in CI: the report is plain text (df-mwkd).
+ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 def outputs(job: str, jobs: tuple[str, ...] = ()) -> list[Path]:
@@ -66,7 +68,7 @@ def build(results: dict, run_url: str, sha: str) -> str:
     for job, info in results.items():
         result = info.get("result", "unknown")
         files = outputs(job, tuple(results))
-        texts = {part_name(job, f): f.read_text(encoding="utf-8", errors="replace") for f in files}
+        texts = {part_name(job, f): ANSI.sub("", f.read_text(encoding="utf-8", errors="replace")) for f in files}
         line = "<br>".join(f"**{name}**: {summary(t)}" if len(texts) > 1 else summary(t) for name, t in texts.items())
         rows.append(f"| `{job}` | {ICONS.get(result, '❔')} {result} | {line} |")
         for name, text in texts.items():

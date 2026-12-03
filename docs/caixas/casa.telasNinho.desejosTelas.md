@@ -32,9 +32,10 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts:294-398` (create, link,
-move, fulfil, delete), `:402-492` (the gift, seen by two people) and `:503-601` (refused title, long
-text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
+`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nos Desejos, cria um desejo dos dois…"
+(create, link, move, fulfil, delete), "o presente-surpresa…" (the gift, seen by two people), "nos Desejos,
+o Enter antes de os desejos chegarem…" (an Enter before the load) and "nos Desejos, um título recusado…"
+(refused title, long text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 

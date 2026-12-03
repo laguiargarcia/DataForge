@@ -38,7 +38,8 @@ status: pronto
 ## How to run and test
 
 `npm test` in `ninho/telas` runs `src/pedido.test.ts`; `useDados` is covered through the browser
-tests `e2e/tela.spec.ts:603-715` (offline, failed re-read, stale read); the `Logo` by `e2e/tela.spec.ts:778-789`. Commands:
+tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (offline, failed re-read) and
+"na Lista, uma releitura que falha mantém os itens…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade". Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
