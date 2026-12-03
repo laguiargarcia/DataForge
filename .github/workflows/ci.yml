@@ -38,12 +38,20 @@ jobs:
     # testloop-tools is skipped. The skip needs classify's success explicitly (a failed or cancelled
     # classify may still expose outputs of steps that ended before it failed): anything else runs it,
     # on a PR or a manual run; a push never does (df-n8ac.77).
+    # getfinance (df-n8ac.60.1): 'false' only on a PR into the default branch whose changed paths touch
+    # nothing the GetFinance suite depends on (ci_classify.py, GETFINANCE_PATHS: the workspace, dataforge/,
+    # tests/crash_sweep.py, which a workspace test loads by path, and tests/__init__.py, which its children
+    # import from the repo root, the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
+    # orders-getfinance are skipped, and the gates tests and tests-windows accept exactly those skips.
+    # The same fail-safe as testloop: a failed or cancelled classify, an empty or any other value runs
+    # them; a push and a manual run say 'true' (the push to main runs tests-getfinance again, on Linux only).
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
     outputs:
       docs_only: "${{ steps.paths.outputs.docs_only }}"
       testloop: "${{ steps.paths.outputs.testloop }}"
+      getfinance: "${{ steps.paths.outputs.getfinance }}"
       head_tree: "${{ steps.tree.outputs.head_tree }}"
       tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
@@ -247,8 +255,11 @@ jobs:
     # so coverage.xml has the repo-relative paths Sonar reads; pytest takes workspaces/GetFinance/pytest.ini
     # (its own `tests` package cannot share a process with the engine's). The `integration` tests read
     # the real data, which only the owner's machine has (GETFINANCE_DATA): they stay out.
+    # Skipped on a PR that touches nothing of what it depends on (df-n8ac.60.1, see classify): only when
+    # classify passed and said getfinance=false, so a failed classify runs it. Its coverage part is then
+    # missing and sonar scans with the other parts.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.getfinance != 'false')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -426,7 +437,9 @@ jobs:
     # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
     # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped, nothing else. On any push
-    # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them.
+    # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them. tests-getfinance
+    # and orders-getfinance may also be skipped when classify passed and said getfinance=false
+    # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on.
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -445,8 +458,9 @@ jobs:
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           EVENT: "${{ github.event_name }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
+          GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -458,7 +472,9 @@ jobs:
           again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
           # A part passed, or was skipped on a docs-only PR, on a push of a tested tree or on any push (df-n8ac.77).
           pushed() { again "$1" || { [ "$EVENT" = push ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && pushed "$ORDERS" && pushed "$ORDERS_GETFINANCE" || exit 1
+          # A GetFinance part was skipped because classify (passed, checked above) said getfinance=false (df-n8ac.60.1).
+          untouched() { [ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          part "$SHARDS" && part "$GUI" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && pushed "$ORDERS" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -502,9 +518,10 @@ jobs:
   tests-getfinance-windows:
     # The GetFinance pipeline tests on native Windows (df-yivq): its daily job runs on Windows Python
     # in production, which has had bugs Linux never shows (df-i4vo: no time-zone database). Same
-    # tests as tests-getfinance, without coverage (the sonar job reads the ubuntu run).
+    # tests as tests-getfinance, without coverage (the sonar job reads the ubuntu run). Skipped as it is
+    # when classify says getfinance=false (df-n8ac.60.1).
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.getfinance != 'false')"
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -531,7 +548,8 @@ jobs:
     # Required check: every Windows shard, the GetFinance tests on Windows and the install-like-prod
     # smoke passed. Only the gate step (the durations are merged by `durations`, df-n8ac.73). On a docs-only PR
     # (df-n8ac.53) the shards are skipped and tests-docs must have passed instead, as in `tests`.
-    # On a push of a tested tree (df-n8ac.65) the shards may be skipped.
+    # On a push of a tested tree (df-n8ac.65) the shards may be skipped. The GetFinance tests may also be
+    # skipped when classify passed and said getfinance=false (df-n8ac.60.1).
     needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -545,8 +563,9 @@ jobs:
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
+          GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -554,7 +573,9 @@ jobs:
           if [ "$TESTED_TREE" = "true" ]; then tested=true; fi
           # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
           part() { [ "$1" = "success" ] || { { [ "$docs" = true ] || [ "$tested" = true ]; } && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GETFINANCE" && part "$SMOKE" || exit 1
+          # A GetFinance part was skipped because classify (passed, checked above) said getfinance=false (df-n8ac.60.1).
+          untouched() { [ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          part "$SHARDS" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && part "$SMOKE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
     # More shuffles of the engine suite on every PR and manual run, in parallel (df-n8ac.14): an
@@ -594,12 +615,13 @@ jobs:
   orders-getfinance:
     # The GetFinance suite in the same two random orders as `orders` (df-xkhx.1), in a job of its own so
     # it runs beside the engine's two (df-n8ac.52.3). tests-getfinance runs it in one order, seed run id.
-    # Not on a push to main, as `orders` (df-n8ac.77).
+    # Not on a push to main, as `orders` (df-n8ac.77), and skipped as tests-getfinance is when classify
+    # says getfinance=false (df-n8ac.60.1).
     # Its own pytest process, as there (its `tests` package cannot share one with the engine's). The
     # seeds are the ones `orders (k/2)` uses, run id + k. The second order runs even when the first
     # failed, so one red order does not hide the other; the step fails when either did.
     needs: [classify]
-    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.getfinance != 'false')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -628,7 +650,8 @@ jobs:
     # Needs only the jobs that write coverage, not the tests gate, so orders does not delay it
     # (df-n8ac.37). It merges their coverage parts itself (df-n8ac.52.4: a job of its own cost a hop and
     # a runner). It runs after them whether they passed or not, and with no part at all it scans
-    # without coverage; their own failure fails `tests`.
+    # without coverage; their own failure fails `tests`. A skipped part leaves no coverage artifact
+    # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1): the scan goes on with the others.
     # A complement to the quality job, not a replacement. Required on main (repo ruleset,
     # df-ahua.1.6): a failed gate fails this check and blocks the merge. Left out of the report
     # job, since the SonarQube Cloud bot comments its own result on the PR.
