@@ -62,8 +62,11 @@ where to look up the script that writes a table; what each curated table holds:
 - **The bill-payment mirrors pair the legs of one person only** (`cleansed2curated.py`, the comment over
   `_bank_mirror_ids`, `_pix_mirror_ids`, `_mirror_ids`; df-8x0m.23.6.8.7): a bank debit and a card inflow
   of the same amount pair only when both accounts have the same owner in `dim_account`, or both have none.
-  When one person pays the other's card, the mirror tags neither leg (a leg its category tags keeps that
-  tag): each sees only their own side.
+  When one person pays the other's card, the mirror tags neither leg: each sees only their own side.
+  A bank leg its category tags, with no card leg of its owner within the window but one of another
+  person (both accounts owned), becomes `paid_anothers_card` (`functions.py::TAG_PAID_ANOTHERS_CARD`,
+  df-8x0m.23.6.8.19): an expense of the payer, which `bill_payment_leg_without_pair_rule` counts as the
+  bank side of that card leg. With an account nobody owns on either side it stays a payment.
 - `dim_investments` reads from it, read-only too, the alias the owner gave each holding
   (`cleansed2curated_investments.py::apelidos`, df-jppv.3): `dim_investment.name` is that alias, else the
   bank's name. With edits of two people it uses nobody's

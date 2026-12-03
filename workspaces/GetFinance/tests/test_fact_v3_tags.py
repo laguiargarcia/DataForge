@@ -425,8 +425,11 @@ def _tags_of(txns, owner_of):
 def test_pairing_never_crosses_people(rows):
     # Each person's tags are the ones that person's rows get alone: no row of another person, owned
     # or not, changes them.
+    # The one tag that looks at another person's row says so: the debit that paid her card
+    # (df-8x0m.23.6.8.19), which alone is the payment leg its category made it.
     txns = _mirror_txns(rows)
-    together = _tags_of(txns, _BY_PERSON)
+    together = {i: "card_payment_bank" if tag == "paid_anothers_card" else tag
+                for i, tag in _tags_of(txns, _BY_PERSON).items()}
     for owner in set(_BY_PERSON.values()):
         own = [t for t in txns if _BY_PERSON[t["accountId"]] == owner]
         if own:
@@ -440,3 +443,58 @@ def test_one_owner_for_every_account_pairs_as_no_owner_did(rows):
     txns = _mirror_txns(rows)
     assert (_tags_of(txns, dict.fromkeys(_BY_PERSON, "pessoa-ana"))
             == _tags_of(txns, dict.fromkeys(_BY_PERSON)))
+
+
+# df-8x0m.23.6.8.19 (decided by Lucas, 2026-12-03): the bank debit that pays another person's card is an
+# expense of the payer. Both legs here are tagged by their category, so no mirror is involved.
+def _category_legs(bank, card, extra=()):
+    return [
+        {"id": "bank-leg", "date": "2026-10-10", "accountId": bank, "account_type": "BANK", "txn_type": "DEBIT",
+         "categoryId": "05100000", "operation_type": "OUTROS", "amount": -512.34},
+        {"id": "card-leg", "date": "2026-10-11", "accountId": card, "account_type": "CREDIT",
+         "txn_type": "CREDIT", "categoryId": "05100000", "amount": -512.34},
+        *extra,
+    ]
+
+
+@pytest.mark.parametrize("bank, card, bank_tag", [
+    ("acc-bank-ana", "acc-card-ana", "card_payment_bank"),     # her own card
+    ("acc-bank-ana", "acc-card-bia", "paid_anothers_card"),    # ana pays bia's card: ana's expense
+    ("acc-bank-ana", "acc-card-sem", "card_payment_bank"),     # a card nobody was given yet: still a payment
+    ("acc-bank-sem", "acc-card-bia", "card_payment_bank"),
+    ("acc-bank-sem", "acc-card-sem", "card_payment_bank"),
+])
+def test_the_debit_that_pays_another_persons_card_is_the_payers_expense(tmp_path, bank, card, bank_tag):
+    _seed_owned(tmp_path, _category_legs(bank, card))
+    _run_c2c(tmp_path)
+    t = _tags(tmp_path)
+    assert t["bank-leg"] == bank_tag
+    assert t["card-leg"] == "card_payment_card"     # the bill was paid, whoever paid it
+    # The pair between two people is whole: no leg-without-pair warning.
+    assert [f for f in _fact_findings(tmp_path)
+            if f["rule"] == "a bill payment leg has no leg on the other side"] == []
+
+
+def test_a_debit_with_a_card_leg_of_its_owner_stays_a_payment_whatever_others_have(tmp_path):
+    _seed_owned(tmp_path, _category_legs("acc-bank-ana", "acc-card-bia", extra=[
+        {"id": "own-card-leg", "date": "2026-10-09", "accountId": "acc-card-ana", "account_type": "CREDIT",
+         "txn_type": "CREDIT", "categoryId": "05100000", "amount": -512.34}]))
+    _run_c2c(tmp_path)
+    assert _tags(tmp_path)["bank-leg"] == "card_payment_bank"
+
+
+@pytest.mark.parametrize("days_apart, bank_tag", [(3, "paid_anothers_card"), (4, "card_payment_bank")])
+def test_anothers_card_leg_counts_only_within_the_mirror_window(tmp_path, days_apart, bank_tag):
+    legs = _category_legs("acc-bank-ana", "acc-card-bia")
+    legs[1]["date"] = f"2026-10-{10 + days_apart:02d}"
+    _seed_owned(tmp_path, legs)
+    _run_c2c(tmp_path)
+    assert _tags(tmp_path)["bank-leg"] == bank_tag
+
+
+def test_the_debit_that_paid_anothers_card_is_the_bank_side_of_the_pair_for_the_warning():
+    day = date(2026, 6, 10)
+    assert _alone([_leg("b", "paid_anothers_card", day, -90.0), _leg("c", "card_payment_card", day, -90.0)]) == []
+    assert _alone([_leg("b", "paid_anothers_card", day, -90.0)]) == ["b"]
+    assert _alone([_leg("b", "paid_anothers_card", day, -90.0), _leg("b2", "card_payment_bank", day, -90.0)]) == [
+        "b", "b2"]
