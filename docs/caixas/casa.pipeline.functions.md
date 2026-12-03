@@ -42,6 +42,10 @@ test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspa
 
 - The `exec` puts every name in the script's globals: a script name that clashes with one here
   silently replaces it.
+- `upsert_delta_table` lets an accumulating table only grow: a column new in the source is added
+  (older rows null); a column the source lacks, or one whose type changed, stops the upsert with an
+  error, since the MERGE would keep stale values or truncate a float into an integer with no error.
+  Removing or retyping a column takes a rebuild (df-ahua.3.5).
 - On Windows `os.replace` fails while another process holds `data.parquet` open; the task then fails
   (the comment in `write_parquet_partition`).
 
