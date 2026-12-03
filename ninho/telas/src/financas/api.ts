@@ -48,8 +48,11 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
 /** De quem uma leitura pede as linhas: null é quem entrou (sem ?pessoa=); o admin pede o id de outra pessoa
  * ou `sem-dono` (src/financas/deQuem.ts). Só as seis leituras abaixo levam a pessoa: toda escrita vai sem. */
 export type DeQuem = string | null
-export const comPessoa = (caminho: string, pessoa: DeQuem) =>
-  pessoa === null ? caminho : `${caminho}${caminho.includes('?') ? '&' : '?'}pessoa=${encodeURIComponent(pessoa)}`
+export function comPessoa(caminho: string, pessoa: DeQuem): string {
+  if (pessoa === null) return caminho
+  const juntar = caminho.includes('?') ? '&' : '?'
+  return `${caminho}${juntar}pessoa=${encodeURIComponent(pessoa)}`
+}
 
 export const lerTransacoes = (mes: string, pessoa: DeQuem) =>
   pedir<{ mes: string; transacoes: Transacao[] }>('GET', comPessoa(`transacoes?mes=${mes}`, pessoa)).then(c => c.transacoes)

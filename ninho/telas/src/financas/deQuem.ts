@@ -26,9 +26,9 @@ export type Opcao = { valor: string; rotulo: string }
 /** As opções do seletor: quem entrou (valor vazio), as outras pessoas da casa e as contas sem dono. Sem a
  * lista (não veio), a escolha de agora fica como "Outra pessoa", para o seletor não mentir. */
 export function opcoesDeQuem(eu: Eu, pessoas: readonly Pessoa[] | null, escolha: string | null): Opcao[] {
-  const outras = pessoas
-    ? pessoas.filter(p => p.id !== eu.id).map(p => ({ valor: p.id, rotulo: p.nome }))
-    : (escolha !== null && escolha !== SEM_DONO ? [{ valor: escolha, rotulo: 'Outra pessoa' }] : [])
+  let outras: Opcao[] = []
+  if (pessoas) outras = pessoas.filter(p => p.id !== eu.id).map(p => ({ valor: p.id, rotulo: p.nome }))
+  else if (escolha !== null && escolha !== SEM_DONO) outras = [{ valor: escolha, rotulo: 'Outra pessoa' }]
   return [{ valor: '', rotulo: `${eu.nome} (você)` }, ...outras, { valor: SEM_DONO, rotulo: 'Sem dono' }]
 }
 
