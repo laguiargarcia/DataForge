@@ -593,6 +593,8 @@ def kept_bill_ids(bills, referenced_bill_ids):
 IMPOSSIBLE = "impossible"   # validate raises: the job stops before the write, yesterday's data stays
 SUSPICIOUS = "suspicious"   # recorded for the data_warnings task, which alerts; the write goes on
 TAG_CARD_PAYMENT_CARD = "card_payment_card"   # etl_tag of the card-side leg of a bill payment
+# etl_tag of a bank debit that paid the card of another person: an expense of the payer (df-8x0m.23.6.8.19)
+TAG_PAID_ANOTHERS_CARD = "paid_anothers_card"
 SAMPLE_KEYS = 5             # offending keys quoted per rule
 MONEY_TOLERANCE = 0.005     # two money totals within half a centavo are equal
 
@@ -734,8 +736,12 @@ def bill_payment_leg_without_pair_rule(fact, today=None):
     if not ({"id", "etl_tag"} <= set(schema) and schema.get("date") == pl.Date
             and schema.get("amount", pl.Null).is_numeric()):
         return (name, SUSPICIOUS, pl.lit(False))
-    legs = fact.filter(pl.col("etl_tag").is_in(["card_payment_bank", TAG_CARD_PAYMENT_CARD])).select(
-        "id", "etl_tag", "date", pl.col("amount").abs().round(2).alias("_abs"))
+    # The bank debit that paid another person's card (TAG_PAID_ANOTHERS_CARD) is the bank side of that
+    # card leg: the pair of a payment between two people is whole, and quiet (df-8x0m.23.6.8.19).
+    legs = fact.filter(
+        pl.col("etl_tag").is_in(["card_payment_bank", TAG_CARD_PAYMENT_CARD, TAG_PAID_ANOTHERS_CARD])).select(
+        "id", pl.col("etl_tag").replace(TAG_PAID_ANOTHERS_CARD, "card_payment_bank"), "date",
+        pl.col("amount").abs().round(2).alias("_abs"))
     paired = (
         legs.join(legs.select(pl.col("etl_tag").alias("_other_tag"), pl.col("date").alias("_other_date"),
                               "_abs"), on="_abs")

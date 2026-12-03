@@ -121,7 +121,11 @@ children of df-8x0m.23.6.8.
   `_pix_mirror_ids`, `_mirror_ids`) pairs a bank debit with a card payment of the same amount.
   It pairs only within one person (df-8x0m.23.6.8.7), or her card payment would cancel against
   his debit: when one pays the other's card, each sees only their own side, and an account
-  nobody owns pairs only with another nobody owns.
+  nobody owns pairs only with another nobody owns. The debit of the one who paid is an expense of
+  hers (decided by Lucas, 2026-12-03; df-8x0m.23.6.8.19): a bank leg its category tags as a card
+  payment, with no card leg of its owner but one of another person, gets the tag
+  `paid_anothers_card` and is classified like any untagged row. The other person's card leg stays
+  a payment, and the leg-without-pair warning takes the two as a pair.
 
 ### How accounts arrive today
 
