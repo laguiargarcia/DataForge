@@ -310,7 +310,9 @@ tasks, what they read and write and the jobs they run in are in
 `curated.edicao_aplicada`, `curated.report_*`) and edits the
 categories, rules and per-transaction corrections in `data/edicao.db` and asks the engine for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
-as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
+as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The
+alias a person gives a holding is in `data/edicao.db` too, and `reclassificar` carries it to
+`curated.dim_investment.name` (the task `dim_investments`, after `classify`; DataForge df-jppv.3). The Excel workbooks under `report/` are ignored
 (history only).
 
 ## Data checks (DataForge df-ahua.3 and df-ahua.22)
