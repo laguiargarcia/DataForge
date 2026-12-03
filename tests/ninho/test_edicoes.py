@@ -55,6 +55,25 @@ def test_uma_correcao_e_gravada_soma_1_na_versao_e_o_aplicar_a_publica(cliente, 
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False
 
 
+def test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar(cliente, workspace):
+    """df-jppv.3: the alias is an edit like a correction: saved in the app database, published by the
+    apply job, and the pending notice goes away with it."""
+    dim = workspace / "data" / "curated" / "dim_investment"
+    holding = pl.read_delta(str(dim)).sort("holding_uuid")["holding_uuid"][0]
+    eu = _id(cliente, AUTH)
+    with banco.aberto(workspace, [eu]) as conn:
+        regras.edicao(workspace).salvar_apelido(conn, eu, holding, "Reserva da casa")
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True
+    antes = pl.read_delta(str(dim))
+    assert "Reserva da casa" not in antes["name"].to_list()
+
+    rodar_job(workspace.parents[1], "reclassificar")
+    depois = pl.read_delta(str(dim))
+    assert depois.filter(pl.col("holding_uuid") == holding)["name"].to_list() == ["Reserva da casa"]
+    assert depois["holding_uuid"].sort().to_list() == antes["holding_uuid"].sort().to_list()
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False
+
+
 def test_desfazer_tira_a_correcao_e_soma_1_na_versao(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)
     cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH)
@@ -101,7 +120,8 @@ def test_a_abertura_do_pipeline_sem_arquivo_le_vazio_e_nao_cria_nada(workspace, 
     assert not ausente.parent.exists()
 
 
-@pytest.mark.parametrize("script", ["report/classify.py", "cleansed2curated/cleansed2curated_conferencia_saldo.py"])
+@pytest.mark.parametrize("script", ["report/classify.py", "cleansed2curated/cleansed2curated_conferencia_saldo.py",
+                                    "cleansed2curated/cleansed2curated_investments.py"])
 def test_os_scripts_do_pipeline_abrem_o_banco_de_edicoes_so_para_leitura(script):
     """Until a gate rule says it (docs/architecture-v2/edits.md): no pipeline script that reads the
     edits goes back to the open that creates and can write."""

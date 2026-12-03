@@ -43,7 +43,6 @@ ATTRIBUTION_SOURCES = (".owner",)
 MIN_VALUE_LENGTH = 6   # shorter real values ("CDB", "Pix") are words that code and docs use
 MIN_WORD_LENGTH = 12   # a single plain word ("NETFLIX") is only a value to block when this long
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ][\d:.+Z-]*)?")   # a date or timestamp identifies no one
-NUMBER_LIKE = re.compile(r"[\d\s./-]+")   # digits and separators only: an account, a document, an id
 # Between the digits of a real number: any run (or none) of whitespace (a line break too), '.', '_',
 # '/', '-', en and em dash, or a single comma ("12345,6"). Wide on purpose: this list is the owner's
 # real values, so a false alarm is cheaper than a leak. A comma followed by a space is NOT a
@@ -53,6 +52,9 @@ NUMBER_LIKE = re.compile(r"[\d\s./-]+")   # digits and separators only: an accou
 SEPARATOR_CHARS = r"\s.\-_/\u2013\u2014"
 GAP = leakguard_patterns._RUN_OR_COMMA.format(SEPARATOR_CHARS)
 DIGIT_SEPARATOR = GAP + "?"
+# A stored value made of digits and these same gaps only (an account, a document, an id) is a number,
+# found by its digits whatever separates them; a value stored "12345_6" or "12345,6" is one (df-s2ke).
+NUMBER_LIKE = re.compile(rf"[{SEPARATOR_CHARS}]*\d+(?:{GAP}\d+)*[{SEPARATOR_CHARS}]*")
 # Raw columns whose string leaves identify the owner, an account or a counterparty. Amounts,
 # descriptions and card digits have columns and a way of matching of their own, below.
 RAW_COLUMNS = {

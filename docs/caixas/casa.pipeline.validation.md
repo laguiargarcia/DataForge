@@ -58,6 +58,10 @@ exists only where a job ran. UTF-8, one JSON object per line, no line when nothi
 - `key`: the check and the rule, the same on every run that finds the same thing; `count`: the
   offending rows (or missing columns); `date`: the run day, UTC (`functions.py::run_day`).
 - Never a value of the data, and not the sample ids the findings files hold: a screen shows it.
+- The screen puts every data line in one sentence, "Dado suspeito em <check>: <rule> (<count>)"
+  (`ninho/telas/src/financas/avisosLogica.ts::textoAviso`). The investments redesign asked for one
+  notice of its own (df-jppv.7): `curated.dim_investment: institution is unknown`, a holding in the
+  position whose bank nothing names.
 - The pipeline is the only writer and the one that clears it. The reader is the ninho finance
   screen (df-8x0m.23.68) and the session hook of df-mdug. The file is replaced in one move
   (`os.replace`), so a reader never sees half of it. The read and the write are not locked, so the

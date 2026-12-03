@@ -1,14 +1,21 @@
+import json
 import shutil
+import sys
 import tempfile
+from contextlib import closing
 from datetime import date
 
 import polars as pl
+import pytest
 import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pathlib import Path
 
 from tests import _delta_util
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
+import edicao
 
 
 def _seed_cleansed_investments(tmp_path: Path, rows: list[dict]) -> None:
@@ -319,6 +326,51 @@ def test_unnamed_holding_of_an_item_without_accounts_enters_as_unknown(tmp_path)
         ("unknown-cdb-2031-07-22", "unknown")]
 
 
+def _pending_data_notices(tmp_path: Path) -> list[dict]:
+    # What the ninho finance screen gets: alert_warnings turns this run's findings into the data
+    # lines of data/avisos/pendentes.jsonl, as at the end of finance_daily.
+    _delta_util.run_script("validation", "alert_warnings", [], tmp_path)
+    lines = (tmp_path / "avisos" / "pendentes.jsonl").read_text(encoding="utf-8").splitlines()
+    return [n for n in map(json.loads, lines) if n["kind"] == "data"]
+
+
+def test_a_holding_without_institution_is_a_pending_notice_while_it_lasts(tmp_path):
+    # The one notice of the investments redesign (df-jppv.7): the holding enters the position under
+    # "unknown" and the run goes on, and the owner is told, by count only, until its item gets a
+    # bank/credit account that names the institution.
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-orfao", "itemId": "item-sem-conta", "type": "FIXED_INCOME", "subtype": "CDB",
+         "name": "CDB ORFAO FICTICIO", "dueDate": "2031-07-22T03:00:00.000Z"},
+        {"id": "inv-1", "itemId": "item-ficticio", "type": "EQUITY", "name": "ACAO FICTICIA"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert sorted((r["pluggy_holding_id"], r["institution"]) for r in _read_dim(tmp_path)) == [
+        ("inv-1", "Banco Fictício"), ("inv-orfao", "unknown")]
+    notices = _pending_data_notices(tmp_path)
+    assert [(n["check"], n["rule"], n["count"]) for n in notices] == [
+        ("curated.dim_investment", "institution is unknown", 1)]
+    text = (tmp_path / "avisos" / "pendentes.jsonl").read_text(encoding="utf-8")
+    for value in ("inv-orfao", "ORFAO", "unknown-cdb"):   # no id, name nor derived identity on a screen
+        assert value not in text
+
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício",
+                                                           "item-sem-conta": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    assert {r["institution"] for r in _read_dim(tmp_path)} == {"Banco Fictício"}
+    assert _pending_data_notices(tmp_path) == []
+
+
+def test_without_a_holding_of_unknown_institution_no_notice_is_pending(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-1", "itemId": "item-ficticio", "type": "EQUITY", "name": "ACAO FICTICIA"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    assert _pending_data_notices(tmp_path) == []
+
+
 def _identities(tmp_path: Path) -> dict:
     stored = _delta_util.read(tmp_path, "cleansed", "holding_identities")
     return dict(zip(stored["pluggy_holding_id"].to_list(), stored["holding_uuid"].to_list(), strict=True))
@@ -579,6 +631,73 @@ def test_dim_name_uses_alias_for_display(tmp_path):
     _run(tmp_path, inv_cfg)
     assert _read_dim(tmp_path)[0]["name"] == "CDB Banco Fictício mar/2031", \
         "dim name must use the friendly alias, not the non-unique raw Pluggy name"
+
+
+def _give_alias(tmp_path: Path, pessoa: str, holding_uuid: str, apelido: str) -> None:
+    with closing(edicao.abrir(tmp_path / "edicao")) as conn:
+        edicao.salvar_apelido(conn, pessoa, holding_uuid, apelido)
+
+
+def test_the_alias_of_the_edits_database_names_the_holding_before_the_yaml_and_the_bank(tmp_path):
+    # df-jppv.3: the owner's alias, then the yaml's, then Pluggy's name; it follows the holding_uuid.
+    _seed_cleansed_investments(tmp_path, [
+        {**_CDB_FICTICIO, "id": "inv-a"},
+        {**_CDB_FICTICIO, "id": "inv-b", "dueDate": "2032-01-10T03:00:00.000Z"},
+        {**_CDB_FICTICIO, "id": "inv-c", "dueDate": "2033-01-10T03:00:00.000Z"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    cfg = _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "apelidado-a", "alias": "Do arquivo A"},
+        "inv-b": {"holding_uuid": "apelidado-b", "alias": "Do arquivo B"}})
+    _give_alias(tmp_path, "p-ana", "apelidado-a", "Reserva")
+
+    _run(tmp_path, cfg)
+
+    assert {r["holding_uuid"]: r["name"] for r in _read_dim(tmp_path)} == {
+        "apelidado-a": "Reserva", "apelidado-b": "Do arquivo B", "banco-ficticio-cdb-2033-01-10": "CDB"}
+    assert not (tmp_path / "edicao-wal").exists()   # read-only: the script leaves nothing beside the database
+
+
+def test_the_alias_follows_a_reconnected_holding(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {**_CDB_FICTICIO, "id": "inv-old", "ingested_at": "2026-01-01T00:00:00Z"},
+        {**_CDB_FICTICIO, "id": "inv-new", "ingested_at": "2026-02-01T00:00:00Z"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _give_alias(tmp_path, "p-ana", "banco-ficticio-cdb-2031-07-22", "Reserva")
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert [(r["pluggy_holding_id"], r["name"]) for r in _read_dim(tmp_path)] == [("inv-new", "Reserva")]
+
+
+def test_with_aliases_of_two_people_none_is_used_and_the_holdings_still_enter(tmp_path, capsys):
+    # Until the pipeline works per person it cannot say whose alias names the holding. classify is the
+    # task that stops the run; this one comes early in finance_daily and must not skip the day's data.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _give_alias(tmp_path, "p-ana", "banco-ficticio-cdb-2031-07-22", "Reserva")
+    _give_alias(tmp_path, "p-beto", "banco-ficticio-cdb-2031-07-22", "CDB do Beto")
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "banco-ficticio-cdb-2031-07-22", "alias": "Do arquivo"}}))
+
+    assert [(r["holding_uuid"], r["name"]) for r in _read_dim(tmp_path)] == [
+        ("banco-ficticio-cdb-2031-07-22", "Do arquivo")]
+    assert "no alias of the edits database is used" in capsys.readouterr().out
+
+
+def test_without_the_default_yaml_the_task_names_nothing_and_an_asked_one_must_exist(tmp_path, capsys):
+    # `reclassificar` passes no file: on the synthetic data config/investments.yaml does not exist.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _delta_util.run_script("cleansed2curated", "cleansed2curated_investments",
+                           ["--source", "cleansed", "--target", "curated"], tmp_path,
+                           overrides={"_workspace_root": lambda: tmp_path})
+
+    assert [r["holding_uuid"] for r in _read_dim(tmp_path)] == ["banco-ficticio-cdb-2031-07-22"]
+    assert "no holding is named by hand" in capsys.readouterr().out
+    with pytest.raises(FileNotFoundError):
+        _run(tmp_path, tmp_path / "nao-existe.yaml")
 
 
 def test_dim_investment_written_to_curated(tmp_path):

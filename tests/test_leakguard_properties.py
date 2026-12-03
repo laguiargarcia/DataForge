@@ -149,3 +149,26 @@ def test_an_amount_inside_a_longer_number_is_not_the_value(amount, style, extra)
     written = _as_money(cents, style)
     assert leakguard_values.real_value_hits(f"{extra}{written}", values) == []
     assert leakguard_values.real_value_hits(f"{written}{extra}", values) == []
+
+
+
+@st.composite
+def _stored_and_written(draw):
+    """The same made-up digits twice: as the data stores them and as a text writes them."""
+    digits = draw(_DIGITS)
+    stored, written = (_write(digits, draw(st.lists(_GAP, min_size=len(digits) - 1, max_size=len(digits) - 1)))
+                       for _ in range(2))
+    return stored.strip(), written
+
+
+@settings(max_examples=200)
+@example(("12345" + "_" + "6", "123456"))
+@example(("12345" + "," + "6", "12345" + "-" + "6"))
+@example(("12345" + "–" + "6", "12345" + "_" + "6"))
+@given(_stored_and_written())
+def test_stored_number_found_whatever_separates_it_in_the_data_and_in_the_text(case):
+    """A real value stored with a separator ('12345_6', '12345,6', '12345–6') is a number, not a
+    word: it is found written with no separator or another one (df-s2ke)."""
+    stored, written = case
+    hits = leakguard_values.real_value_hits(f"id {written} end", {stored: "raw.accounts.number"})
+    assert [(line, value) for line, value, _ in hits] == [(1, stored)]

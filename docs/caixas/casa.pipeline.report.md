@@ -47,7 +47,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 
 ## How to run and test
 
-- After an edit in the ninho Finanças screen, "Aplicar" runs `reclassificar` (classify, report, the balance check and
+- After an edit in the ninho Finanças screen, "Aplicar" runs `reclassificar` (classify, `dim_investments` for the aliases of the holdings, report, the balance check and
   the suspects, `jobs/reclassificar/job.yaml`), with no Pluggy call.
 - Tests: `tests/test_classify_script.py`, `tests/test_report_curated_script.py`,
   `tests/test_report_v3.py`, `tests/test_report_v3_propriedades.py`, `tests/test_report_paridade.py`,

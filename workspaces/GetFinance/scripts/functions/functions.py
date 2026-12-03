@@ -1343,6 +1343,23 @@ ACERTO_POR_MOTIVO_RULES = [
 ]
 
 # Append-only: a corrupt row here has no source to rebuild it from (A11).
+# The institution of a holding whose Pluggy item has no bank or credit account to derive it from
+# (cleansed2curated_investments.py): it still enters the position, and the dim's check warns (df-jppv.7).
+UNKNOWN_INSTITUTION = "unknown"
+DIM_INVESTMENT_COLUMNS = [
+    "holding_uuid", "pluggy_holding_id", "name", "type", "subtype", "issuer", "institution", "due_date",
+]
+DIM_INVESTMENT_RULES = [
+    expected_columns_rule(DIM_INVESTMENT_COLUMNS),
+    null_rule("holding_uuid"),
+    # The position and the report join on it: a duplicate doubles each position row of that holding.
+    ("holding_uuid is not unique", IMPOSSIBLE, duplicated("holding_uuid")),
+    null_rule("pluggy_holding_id"),
+    # The one notice the owner asked for in the investments redesign (df-jppv): the holding is in
+    # the position, but nothing says which bank holds it.
+    ("institution is unknown", SUSPICIOUS, pl.col("institution") == UNKNOWN_INSTITUTION),
+]
+
 FACT_INVESTMENT_POSITION_COLUMNS = [
     "holding_uuid", "snapshot_date", "invested_amount", "current_value", "return", "currency",
 ]

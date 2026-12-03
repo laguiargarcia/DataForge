@@ -310,7 +310,9 @@ tasks, what they read and write and the jobs they run in are in
 `curated.edicao_aplicada`, `curated.report_*`) and edits the
 categories, rules and per-transaction corrections in `data/edicao.db` and asks the engine for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
-as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The Excel workbooks under `report/` are ignored
+as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The
+alias a person gives a holding is in `data/edicao.db` too, and `reclassificar` carries it to
+`curated.dim_investment.name` (the task `dim_investments`, after `classify`; DataForge df-jppv.3). The Excel workbooks under `report/` are ignored
 (history only).
 
 ## Data checks (DataForge df-ahua.3 and df-ahua.22)
@@ -358,6 +360,9 @@ with `fact_card_statement`, `fact_balance_snapshot` with `raw.accounts`, `fact_i
 with the mapped holdings. Each of them checks its columns, that amounts and dates are typed
 (impossible), and the values readers use: a null amount, a negative `current_value` or a due date
 more than a year away is suspicious; a `snapshot_date` after the run day is impossible.
+`dim_investment` checks its columns and that `holding_uuid` is set and unique (impossible); a holding
+of an item with no bank/credit account, which enters under the institution `unknown`, is suspicious,
+so the owner sees it among the pending notices (DataForge df-jppv.7).
 
 Job wiring: when a run is `failed` is the engine's rule (`dataforge/engine.py::run_status`, df-h864;
 `docs/subsystems/engine.md`, "Outcome rule").

@@ -40,7 +40,7 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
   `::apagar_apelido`, `::ler_apelidos`; df-jppv.2): the name a person gives a holding (`holding_uuid`), 1 to 80
   characters. It is an edit of hers like a correction: it adds 1 to her version only, makes her an owner of edits
   for `::dono_unico` and is carried by the adoption (`::_EDITAVEIS`). Saving the alias a holding already has writes
-  nothing. Nothing reads it yet: `dim_investment` takes it in df-jppv.3.
+  nothing. The task `dim_investments` reads it into `dim_investment.name` ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
 - The ETL only reads, through `scripts/report/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
   [edits.md](../architecture-v2/edits.md)). With no file yet it reads an empty database, which has no
   categories, so `classify` then fails (`::ler_tabelas`; [report](casa.pipeline.report.md)).
