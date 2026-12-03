@@ -50,10 +50,9 @@ def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
 
 
 def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao: str) -> dict[str, int] | None:
-    """What the person's rule ``padrao`` (already saved) does to the published transactions: how many
+    """What the person's rule ``padrao`` (already saved) does to her published transactions: how many
     it matches, wins and is barred from; None while the pipeline has published no transactions. The
-    transactions are the house's, not filtered by person (df-8x0m.23.6.8.8); the dictionary, rules
-    and corrections are the person's, read in one snapshot."""
+    dictionary, rules and corrections are hers too, read in one snapshot."""
     edicao = regras.edicao(workspace)
     with aberto(workspace, financistas) as conn:
         conn.execute("BEGIN")
@@ -63,7 +62,7 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
             correcoes = edicao.ler_correcoes(conn, pessoa)
         finally:
             conn.rollback()
-    fatos = leitura.fatos(workspace)
+    fatos = leitura.fatos(workspace, pessoa)
     if fatos is None:
         return None
     return regras.classificacao(workspace).efeito_da_regra(fatos, dicionario, mapeamento, padrao, correcoes)
@@ -88,8 +87,9 @@ def gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *a
 
 
 def corrigir(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str, subcategoria: str) -> None:
-    """Set the category of one transaction, which must be one the pipeline published."""
-    if not leitura.existe(workspace, transacao_id):
+    """Set the category of one transaction, which must be one of hers the pipeline published: another
+    person's is refused as if it did not exist."""
+    if not leitura.existe(workspace, transacao_id, pessoa):
         raise Recusa("ausente", "essa transação não existe")
     gravar(workspace, financistas, "salvar_correcao", pessoa, transacao_id, subcategoria)
 
@@ -137,10 +137,11 @@ def _instante(workspace: Path, ate: str) -> datetime:
 
 def explicar(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str, motivo: str) -> dict:  # noqa: PLR0913 -- the person and the three fields of the record
     """Mark the interval as a difference the person explains, with the difference it has now in the
-    published table; only an interval that does not close can be explained. Returns the record."""
+    published table; only an interval of her accounts that does not close can be explained (another
+    person's is "not found", as one that does not exist). Returns the record."""
     conferencia = regras.conferencia(workspace)
     instante = _instante(workspace, ate)
-    linha = leitura.intervalo(workspace, conta, instante)
+    linha = leitura.intervalo(workspace, conta, instante, pessoa)
     if linha is None:
         raise Recusa("invalido", "intervalo não encontrado na conferência")
     if linha["estado"] not in (conferencia.NAO_FECHA, conferencia.EM_ABERTO, conferencia.EXPLICADO):

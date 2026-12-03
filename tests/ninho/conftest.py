@@ -1,5 +1,5 @@
-"""Shared by the ninho tests: the GetFinance workspace after the synthetic run, and an app database
-with two invented people: ana, with every module, and beto, with the list and the wishlist."""
+"""Shared by the ninho tests: the GetFinance workspace after the synthetic run, delivered to ana, and an
+app database with two invented people: ana, with every module, and beto, with the list and the wishlist."""
 import os
 import shutil
 import subprocess
@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from ninho import banco as banco_de_edicoes
+from ninho.financas import edicoes
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
 from ninho.servidor.app import app
@@ -19,6 +21,8 @@ ANA = ("ana", "senha-falsa-da-ana")
 BETO = ("beto", "senha-falsa-do-beto")
 AUTH = ANA
 MODULOS = {"ana": ["financas", "lista", "desejos"], "beto": ["lista", "desejos"]}
+# Fixed ids, so the synthetic run built once for the whole test run carries ana as the owner of its rows.
+IDS = {"ana": "p-ana-falsa", "beto": "p-beto-falso"}
 ESPERA_DO_DEMO = 900   # seconds a worker waits for the one that runs finance_demo: more than rodar_job's own 600, so a job that times out is what the waiters report
 
 
@@ -84,7 +88,7 @@ def rodar_demo_uma_vez(pasta: Path) -> Path:
     try:
         shutil.copytree(WORKSPACE, home / "workspaces" / "GetFinance",
                         ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
-        rodar_job(home, "finance_demo")
+        montar_demo(home)
     except BaseException as erro:
         rascunho = pasta / "demo-home.falhou.tmp"
         rascunho.write_text(repr(erro)[:2000], encoding="utf-8")
@@ -92,6 +96,24 @@ def rodar_demo_uma_vez(pasta: Path) -> Path:
         raise
     pronto.touch()
     return home
+
+
+def montar_demo(home: Path) -> None:
+    """``finance_demo`` under <home>, run again once the demo is ana's, so her id is on every row of the
+    lake (the routes answer each person her own rows, df-8x0m.23.6.8.8). The second run, not the apply
+    the skeleton uses (``scripts/dev/esqueleto.py::entregar_o_demo``), because the apply leaves
+    ``fact_transaction`` and the investment positions with the old owner (df-8x0m.23.6.8.17, .22); the
+    seed it runs again changes nothing in a database that has rows. The edits database is then put back
+    as the first seed left it, with the placeholder owner, so the tests of the adoption still find it;
+    ana's first request adopts it again, the same edits the lake was classified with."""
+    rodar_job(home, "finance_demo")
+    workspace = home / "workspaces" / "GetFinance"
+    arquivo = banco_de_edicoes.caminho(workspace)
+    semente = arquivo.read_bytes()
+    with edicoes.aberto(workspace, [IDS["ana"]]):   # opening with the list is what adopts
+        pass
+    rodar_job(home, "finance_demo")
+    arquivo.write_bytes(semente)
 
 
 def pasta_da_execucao(base: Path) -> Path:
@@ -132,7 +154,9 @@ def banco(tmp_path, monkeypatch):
     arquivo = tmp_path / "ninho.db"
     with banco_do_app.aberto(arquivo) as conn:
         for nome, senha in (ANA, BETO):
-            pessoas.criar(conn, nome, senha, MODULOS[nome])
+            criada = pessoas.criar(conn, nome, senha, MODULOS[nome])
+            with conn:
+                conn.execute("UPDATE pessoas SET id = ? WHERE id = ?", (IDS[nome], criada["id"]))
     monkeypatch.setenv("NINHO_BANCO", str(arquivo))
     return arquivo
 

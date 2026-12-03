@@ -58,8 +58,8 @@ above. The tables it does not rebuild, `fact_transaction` and the three `extrato
 writes only the rows whose owner changes: an apply that changes no owner writes nothing there. Two things still
 wait for the next daily run: `fact_investment_position`, which `reclassificar` does not run, and the pairing of
 the two legs of a card payment in `fact_transaction` (its `etl_tag`), which the daily job makes within one owner
-(`cleansed2curated.py`, df-8x0m.23.6.8.7). The server does not
-filter on it yet (df-8x0m.23.6.8.8).
+(`cleansed2curated.py`, df-8x0m.23.6.8.7). The server answers
+each person her rows (below, "Routes of the house server"; df-8x0m.23.6.8.8).
 
 ### The month's sums per person
 
@@ -97,10 +97,28 @@ the lists are of each person's own last card month. With one owner every table i
 
 ## Routes of the house server
 
+- **Per person** (df-8x0m.23.6.8.8). Every read of rows filters on `pessoa` inside the Delta scan
+  (`ninho/financas/leitura.py::_de`): a person receives only the rows whose `pessoa` is her id, in
+  `GET /api/financas/transacoes`, `/meses`, `/resumo` (each `report_*` has one row of hers per month, so
+  the summary's figures are hers alone), `/conferencia` and `/investimentos`; `/edicoes` reads her
+  row of `edicao_aplicada`. `?pessoa=<id>` on these six is for the admin only (`ninho/financas/rotas.py::_de_quem`):
+  he receives that person's answer, byte for byte the one she receives (404 for an id nobody has);
+  `?pessoa=sem-dono` gives him the rows with `pessoa` null, of the accounts and holdings nobody owns
+  (`/edicoes` answers 422 there: those rows have no edits). Anyone else asking for another person's is 403;
+  asking for one's own id is the same as not asking. Without the parameter the admin too receives his
+  own rows only. The writes are always of the person logged in and only on her rows: correcting
+  another person's transaction is 404 (`leitura.py::existe`), explaining an interval of another
+  person's account 422 "intervalo não encontrado" (`::intervalo`), naming another person's holding
+  404 (`::holdings_publicados`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
+  Not per person: `GET /api/financas/avisos` (the pipeline's notices about its run), `POST /aplicar`
+  and the statement upload (one job of the house reclassifies everyone's rows), the run states, and
+  `GET /api/admin/contas` (the admin's list of every account). With one owner of everything, as in prod
+  in 2026-12, each answer is the one from before the filter
+  (`tests/ninho/test_por_pessoa.py::test_com_um_dono_so_cada_rota_responde_o_mesmo_que_a_leitura_sem_filtro`).
 - `GET /api/financas/conferencia` hands out `conferencia_saldo` and `lancamentos_suspeitos` whole (the
   columns the screen reads, listed in `leitura.py` as `COLUNAS_CONFERENCIA` and `COLUNAS_SUSPEITOS`; a date or an
   instant as ISO text; an instant keeps its UTC offset, never converted to another zone), each null when the pipeline has not published
-  it. Not filtered by person yet (df-8x0m.23.6.8.8). The explanations come from the app database, not the lake.
+  it, only the rows of the person asked (above). The explanations come from the app database, not the lake.
   The interval an explanation covers is read from `conferencia_saldo` on the write (`ninho/financas/leitura.py::intervalo`).
 
 ## Owners
@@ -135,6 +153,11 @@ the lists are of each person's own last card month. With one owner every table i
   `tests/ninho/test_esqueleto.py`.
 - the summary of a month: `test_resumo_do_mes_confere_com_a_conta_feita_a_mao` (fake rows, hand arithmetic), `test_resumo_de_mes_sem_dados_responde_vazio`, `test_resumo_sem_uma_tabela_publicada_responde_503_nomeando_a_tabela` (each of the six tables), `test_resumo_com_coluna_faltando_falha_a_leitura` (the error names the table), `test_resumo_empate_de_valor_segue_a_ordem_de_leitura_dos_nomes`.
 - the server only reads: `test_a_leitura_nao_escreve_no_lago`.
+- per person, in `tests/ninho/test_por_pessoa.py`: on lakes where beto and nobody have copies of ana's rows with
+  other ids and amounts, each person's answer on every reading route is byte-equal with and without the others' rows,
+  `?pessoa=` of another is 403 to a person who is not the admin, the admin receives the asked person's answer and,
+  with `sem-dono`, only nobody's rows; correcting, explaining or naming another person's row is refused; with one
+  owner each answer equals the read without the filter.
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
   (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
 
@@ -153,5 +176,5 @@ Lucas, 2026-11-23: the server only reads. Lucas, 2026-12-01: the product's data 
 through DataForge's generic tables route, which is deleted (`engine-scope.md`, df-8x0m.23.63). Lucas, 2026-12-01: inside finances each person sees only
 their own, with no "shared" (`people-and-visibility.md`). Lucas, 2026-12-01 (df-8x0m.23.6.8): the
 owner's mark is per account, in the edits database, and the pipeline stamps it as the column `pessoa`
-(above). Until the routes filter on it (df-8x0m.23.6.8.8), every person who has the finance module sees
-everything.
+(above), and the routes answer each person her own rows, the admin any person's and nobody's on asking
+(df-8x0m.23.6.8.8).

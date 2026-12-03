@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 from ninho.financas import leitura
-from tests.ninho.conftest import AUTH, BETO
+from tests.ninho.conftest import AUTH, BETO, IDS
 from tests.ninho.test_edicoes import _dar_financas_ao_beto, _versao
 
 CONTA = "conta-falsa-1"
@@ -27,7 +27,7 @@ def _publicar(workspace, tabela: str, linhas: list[dict], schema: dict) -> None:
 
 def _conferencia(workspace, ate: str = ATE) -> None:
     tz = pl.Datetime("us", "UTC")
-    base = {"account_uuid": CONTA, "pessoa": None, "de": _instante("2026-03-01T12:00:00+00:00"), "coletado_em": date(2026, 3, 10),
+    base = {"account_uuid": CONTA, "pessoa": IDS["ana"], "de": _instante("2026-03-01T12:00:00+00:00"), "coletado_em": date(2026, 3, 10),
             "saldo_de": 100.0, "saldo_ate": 150.0, "variacao_saldo": 50.0, "soma_lancamentos": 40.0,
             "n_lancamentos": 3, "diferenca_acumulada": 10.0, "explicacao": None}
     linhas = [{**base, "ate": _instante(ate), "diferenca": 10.0, "estado": "nao_fecha"},
@@ -38,7 +38,7 @@ def _conferencia(workspace, ate: str = ATE) -> None:
                "estado": pl.String, "explicacao": pl.String}
     _publicar(workspace, "conferencia_saldo", linhas, esquema)
     _publicar(workspace, "lancamentos_suspeitos", [{
-        "transaction_id": "t-falsa", "account_uuid": CONTA, "pessoa": None, "date": date(2026, 3, 5), "amount": -12.5,
+        "transaction_id": "t-falsa", "account_uuid": CONTA, "pessoa": IDS["ana"], "date": date(2026, 3, 5), "amount": -12.5,
         "description": "LOJA FALSA", "status": "POSTED", "motivo": "uma_coleta_so", "primeira_coleta": date(2026, 3, 5),
         "ultima_coleta": date(2026, 3, 5), "n_coletas": 1, "intervalo_de": _instante("2026-03-01T12:00:00+00:00"),
         "intervalo_ate": _instante(ATE), "intervalo_estado": "nao_fecha"}],
@@ -73,7 +73,7 @@ def test_sem_as_tabelas_publicadas_cada_uma_vem_nula_e_a_rota_responde_200(clien
     r = cliente.get("/api/financas/conferencia", auth=AUTH)
 
     assert (r.status_code, r.json()) == (200, {"intervalos": None, "suspeitos": None, "explicacoes": []})
-    assert leitura.conferencia_saldo(workspace) is None
+    assert leitura.conferencia_saldo(workspace, IDS["ana"]) is None
 
 
 def test_explicar_grava_a_diferenca_de_agora_sobe_a_versao_e_aparece_na_leitura(cliente, com_conferencia):
@@ -140,9 +140,10 @@ def test_uma_pessoa_nao_ve_nem_apaga_a_explicacao_da_outra_e_a_escrita_nao_sobe_
     assert _versao(cliente, BETO) == versao_beto
     assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["da ana"]
 
-    assert cliente.put(ROTA, json={**INTERVALO, "motivo": "do beto"}, auth=BETO).status_code == 200
+    r = cliente.put(ROTA, json={**INTERVALO, "motivo": "do beto"}, auth=BETO)   # her account's interval is not his (df-8x0m.23.6.8.8)
+    assert (r.status_code, r.json()["detail"]) == (422, "intervalo não encontrado na conferência")
     assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["da ana"]
-    assert (_versao(cliente, AUTH), _versao(cliente, BETO)) == (versao_ana, versao_beto + 1)
+    assert (_versao(cliente, AUTH), _versao(cliente, BETO)) == (versao_ana, versao_beto)
 
 
 def test_a_conferencia_pede_login(cliente):

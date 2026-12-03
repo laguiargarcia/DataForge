@@ -17,14 +17,20 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
 
 ## What it does, and what not
 
+- Answers each person her own rows (df-8x0m.23.6.8.8; [published-tables.md](../architecture-v2/published-tables.md),
+  "Routes of the house server"): every read of the lake filters on the column `pessoa` inside the Delta scan
+  (`ninho/financas/leitura.py::_de`). On the reading routes (`/transacoes`, `/meses`, `/resumo`, `/conferencia`,
+  `/investimentos`, `/edicoes`) `?pessoa=<id>` is for the admin only, who then receives that person's answer, and
+  `?pessoa=sem-dono` gives him the rows nobody owns; anyone else asking for another person's gets 403
+  (`ninho/financas/rotas.py::_de_quem`, `::SEM_DONO`). Writes are always the logged person's, on her own rows.
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
 - Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
 - Reads the logged person's corrections, categories and edits version, and compares it with the version of
   hers the pipeline last applied (her row of `edicao_aplicada`, df-8x0m.23.6.8.5) to say whether an edit is pending
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
-- Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published is refused
-  (`edicoes.py::corrigir`, `::desfazer`).
+- Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published,
+  or is another person's, is refused with 404 (`edicoes.py::corrigir`, `::desfazer`, `leitura.py::existe`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
@@ -49,15 +55,15 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   (`edicoes.py::salvar_categoria`, `::excluir_categoria`, `::salvar_regra`, `::excluir_regra`; routes
   `POST`, `PUT` and `DELETE` on `/api/financas/categorias` and `/api/financas/regras`), with the
   workspace's own refusals; saving a rule answers its effect on the published `fact_transaction` (null
-  without it; `edicoes.py::efeito_da_regra`).
+  without it; only her rows of it; `edicoes.py::efeito_da_regra`).
 - Answers the balance check (`GET /api/financas/conferencia`): the published `conferencia_saldo` (intervals by account) and
   `lancamentos_suspeitos` (suspect entries) whole, dates and instants as ISO text, and the logged person's
   explanations of differences. A table the pipeline has not published comes as null, so the screen says which one is
-  missing. The two tables are the house's, not yet filtered by person (df-8x0m.23.6.8.8). Writes and undoes the
+  missing. Only the rows of the person's accounts. Writes and undoes the
   person's explanation of a difference (`PUT` and `DELETE` on `/api/financas/explicacoes`, with `conta` and `ate`, the end of the interval, in the body: never in the path, which the access log keeps, df-zso0z;
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
-  reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
+  reason; an interval of another person's account is "not found" (422) too; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
 - Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...], "ultima_rodada_boa": ...}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The
@@ -68,7 +74,7 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   `ultima_rodada_boa.json` beside that file (`avisos.py::ultima_rodada_boa`; df-8x0m.23.69): ISO text with
   its time zone, or null when there is no file or it does not hold such an instant. The server does not
   judge the age: the screen does.
-- Lists every holding the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
+- Lists the person's holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
   `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_publicados`; df-jppv.5).
   The list answers `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor,
@@ -76,7 +82,7 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   name, `apelido` the one she saved (applied or not) or null; `investido` is the sum of the ones that count, the same
   number as the summary's. The alias goes in the body (`{"holding_uuid", "apelido"}`; the `DELETE` takes
   `{"holding_uuid"}`), never in the path. It is an edit of hers: her version goes up and an "apply" publishes it as
-  the holding's name. Refusals: 404 a holding that is not published or, on `DELETE`, one with no alias of hers; 422
+  the holding's name. Refusals: 404 a holding that is not published or is another person's or, on `DELETE`, one with no alias of hers; 422
   an empty alias or one over 80 characters, and a fixed 422 that does not say the body back when a field is missing;
   503 while the table is not published.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
@@ -84,7 +90,7 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`). A mark is an edit of the person who
   gets the account and of the one who loses it: their versions go up and an apply publishes it. The one-time
   `python -m ninho financas contas-sem-dono <nome>` gives her every account nobody owns (`donos.py::marcar_sem_dono`).
-  No published table carries the owner yet (df-8x0m.23.6.8.4), so the mark changes nothing a finance screen shows.
+  After the apply the account's rows are in the new owner's answers, not the old one's (df-8x0m.23.6.8.8).
 
 ## Rules and invariants
 
@@ -111,10 +117,12 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
 Run and route shapes: `docs/commands.md`, "ninho house server".
 
 ```bash
-pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py tests/ninho/test_investimentos.py
+pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py tests/ninho/test_investimentos.py tests/ninho/test_por_pessoa.py
 ```
 
-`test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data).
+`test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data), twice: the second run
+after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::montar_demo`, fixed ids in `IDS`).
+`test_por_pessoa.py` adds copies of her rows for beto and for nobody.
 
 ## Known traps
 

@@ -203,9 +203,11 @@ is carried over, and the package's name.
   and `/api/financas/regras` (201), `PUT` and `DELETE` on `/api/financas/categorias/<subcategoria>` and
   `/api/financas/regras/<padrao>`. Every write is of the person logged in (never a value of the
   request), with the refusals of the workspace's rules (422, 409, 404 for what is not hers) and adds
-  1 to her version only. `POST` and `PUT` on `/regras` answer `{"regra", "efeito"}`, the effect
+  1 to her version only. A correction of a transaction, an explanation of an interval or an alias of a holding
+  that is not of her accounts is refused as one that does not exist (404, 422 "intervalo não encontrado",
+  404; df-8x0m.23.6.8.8): the admin too writes only on his own rows. `POST` and `PUT` on `/regras` answer `{"regra", "efeito"}`, the effect
   (`casa`, `vence`, `barradas`) computed by the pipeline's `efeito_da_regra` over the published
-  `fact_transaction` (the whole table, not filtered by person yet, df-8x0m.23.6.8.8) and the
+  `fact_transaction` (her rows only, df-8x0m.23.6.8.8) and the
   person's dictionary, rules and corrections; `efeito` is null while that table is not published.
   `PUT` and `DELETE /api/financas/explicacoes` (the account and the end of the interval in the body) mark and unmark a difference as
   explained (the person's own; the refusals are the server's, with the pipeline's states and instant reading

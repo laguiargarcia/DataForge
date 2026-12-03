@@ -67,24 +67,32 @@ class TabelaAusente(LookupError):
     """The published table does not exist yet: the pipeline has not run in this workspace."""
 
 
-def transacoes_do_mes(workspace: Path, mes: date) -> list[dict]:
-    """The transactions of the month of ``mes`` (its ``anomes_key``), newest first."""
+def _de(dono: str | None) -> pl.Expr:
+    """The rows of ``dono`` (the column ``pessoa`` of a published table, df-8x0m.23.6.8.4): a person's
+    id, or None for the rows of an account nobody owns. Every read of rows below takes it, so the
+    filter goes into the Delta scan."""
+    return pl.col("pessoa").is_null() if dono is None else pl.col("pessoa") == dono
+
+
+def transacoes_do_mes(workspace: Path, mes: date, dono: str | None) -> list[dict]:
+    """The transactions of ``dono`` in the month of ``mes`` (its ``anomes_key``), newest first."""
     anomes = mes.year * 100 + mes.month
 
     linhas = _ler(workspace, TABELA, lambda tabela: (
-        tabela.filter(pl.col("anomes_key") == anomes).select(COLUNAS).sort(["date", "id"], descending=True)))
+        tabela.filter((pl.col("anomes_key") == anomes) & _de(dono)).select(COLUNAS).sort(["date", "id"], descending=True)))
     return linhas.to_dicts()
 
 
-def meses(workspace: Path) -> list[str]:
-    """The months (``AAAA-MM``) that have transactions, newest first."""
+def meses(workspace: Path, dono: str | None) -> list[str]:
+    """The months (``AAAA-MM``) in which ``dono`` has transactions, newest first."""
     anomes = _ler(workspace, TABELA, lambda tabela: (
-        tabela.select("anomes_key").unique().sort("anomes_key", descending=True)))["anomes_key"].to_list()
+        tabela.filter(_de(dono)).select("anomes_key").unique().sort("anomes_key", descending=True)))["anomes_key"].to_list()
     return [f"{a // 100}-{a % 100:02d}" for a in anomes]
 
 
-def resumo(workspace: Path, mes: date) -> dict:
-    """The summary of the month of ``mes``: totals, the single figures and the outgoings by category.
+def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
+    """The summary of ``dono`` in the month of ``mes``: totals, the single figures and the outgoings by
+    category, from her rows of each table (each ``report_*`` has one row of hers per month and figure).
 
     ``parcela`` is the category's fraction of
     what went out (None when nothing went out), ``largura`` its fraction of the biggest category.
@@ -95,7 +103,7 @@ def resumo(workspace: Path, mes: date) -> dict:
     anomes = mes.year * 100 + mes.month
 
     def do_mes(*colunas):
-        return lambda t: t.filter(pl.col("anomes_key") == anomes).select(colunas)
+        return lambda t: t.filter((pl.col("anomes_key") == anomes) & _de(dono)).select(colunas)
 
     def figura(linhas, coluna):
         return linhas[coluna][0] if linhas.height else None
@@ -107,7 +115,7 @@ def resumo(workspace: Path, mes: date) -> dict:
     fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
     na_conta = figura(_ler(workspace, NA_CONTA[0], do_mes(NA_CONTA[1])), NA_CONTA[1])
     investido = figura(_ler(workspace, INVESTIDO[0], do_mes(INVESTIDO[1])), INVESTIDO[1])
-    caixa = _ler(workspace, TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag")).select(
+    caixa = _ler(workspace, TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag") & _de(dono)).select(
         "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
     ).sort(["date", "id"], descending=[True, False])).to_dicts()
 
@@ -145,9 +153,9 @@ def _ler(workspace: Path, tabela: str, consulta, camada: str = "curated") -> pl.
         raise pl.exceptions.ColumnNotFoundError(f"{caminho.name}: {erro}") from erro
 
 
-def existe(workspace: Path, transacao_id: str) -> bool:
-    """Whether the pipeline published a transaction with this id."""
-    return _ler(workspace, TABELA, lambda t: t.filter(pl.col("id") == transacao_id).select("id")).height > 0
+def existe(workspace: Path, transacao_id: str, dono: str) -> bool:
+    """Whether the pipeline published a transaction of ``dono`` with this id."""
+    return _ler(workspace, TABELA, lambda t: t.filter((pl.col("id") == transacao_id) & _de(dono)).select("id")).height > 0
 
 
 def versao_aplicada(workspace: Path, pessoa: str) -> int | None:
@@ -167,12 +175,11 @@ def versao_aplicada(workspace: Path, pessoa: str) -> int | None:
     return linhas["versao"][0] if linhas.height else 0
 
 
-def fatos(workspace: Path) -> pl.DataFrame | None:
-    """The published ``fact_transaction`` (every column, as the classification reads it); None when
-    the pipeline has not published it yet. Not filtered by person: the table is the house's
-    (df-8x0m.23.6.8.8)."""
+def fatos(workspace: Path, dono: str) -> pl.DataFrame | None:
+    """The rows of ``dono`` in the published ``fact_transaction`` (every column, as the classification
+    reads it); None when the pipeline has not published it yet."""
     try:
-        return _ler(workspace, FATOS, lambda t: t)
+        return _ler(workspace, FATOS, lambda t: t.filter(_de(dono)))
     except TabelaAusente:
         return None
 
@@ -193,29 +200,29 @@ def contas_publicadas(workspace: Path) -> list[dict]:
         t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
 
 
-def holdings_publicados(workspace: Path) -> list[dict]:
-    """Every holding of the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
+def holdings_publicados(workspace: Path, dono: str | None) -> list[dict]:
+    """The holdings of ``dono`` in the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
     ``instituicao``, ``subtipo``, ``vencimento``, ``valor``, ``conta_no_investido``): the ones in the
-    Investido first, larger value first. Not filtered by person: the table is the house's."""
+    Investido first, larger value first."""
     return _ler(workspace, HOLDINGS, lambda t: (
-        t.select(list(COLUNAS_HOLDINGS)).rename(COLUNAS_HOLDINGS)
+        t.filter(_de(dono)).select(list(COLUNAS_HOLDINGS)).rename(COLUNAS_HOLDINGS)
         .sort(["conta_no_investido", "valor", "holding_uuid"], descending=[True, True, False], nulls_last=True))).to_dicts()
 
 
-def conferencia_saldo(workspace: Path) -> list[dict] | None:
-    """The balance check, one row per account and interval, as the pipeline publishes it; None when
-    the pipeline has not published it yet. Not filtered by person: the table is the house's
-    (df-8x0m.23.6.8.8). Dates and instants come as ISO text."""
+def conferencia_saldo(workspace: Path, dono: str | None) -> list[dict] | None:
+    """The balance check of ``dono``'s accounts, one row per account and interval, as the pipeline
+    publishes it; None when the pipeline has not published it yet. Dates and instants come as ISO text."""
     try:
-        return _em_iso(_ler(workspace, CONFERENCIA, lambda t: t.select(COLUNAS_CONFERENCIA)))
+        return _em_iso(_ler(workspace, CONFERENCIA, lambda t: t.filter(_de(dono)).select(COLUNAS_CONFERENCIA)))
     except TabelaAusente:
         return None
 
 
-def lancamentos_suspeitos(workspace: Path) -> list[dict] | None:
-    """The suspect entries, one row per entry and reason; None when not published yet. Same as above."""
+def lancamentos_suspeitos(workspace: Path, dono: str | None) -> list[dict] | None:
+    """The suspect entries of ``dono``'s accounts, one row per entry and reason; None when not published
+    yet. Same as above."""
     try:
-        return _em_iso(_ler(workspace, SUSPEITOS, lambda t: t.select(COLUNAS_SUSPEITOS)))
+        return _em_iso(_ler(workspace, SUSPEITOS, lambda t: t.filter(_de(dono)).select(COLUNAS_SUSPEITOS)))
     except TabelaAusente:
         return None
 
@@ -231,12 +238,12 @@ def _iso(valor):
     return valor.isoformat() if isinstance(valor, date | datetime) else valor
 
 
-def intervalo(workspace: Path, conta: str, ate: datetime) -> dict | None:
-    """The interval of the account ending at ``ate`` (an instant, UTC), or None when the table or
-    the interval does not exist."""
+def intervalo(workspace: Path, conta: str, ate: datetime, dono: str) -> dict | None:
+    """The interval of ``dono``'s account ending at ``ate`` (an instant, UTC), or None when the table or
+    such an interval does not exist."""
     try:
         linhas = _ler(workspace, CONFERENCIA, lambda t: t.filter(
-            (pl.col("account_uuid") == conta) & (pl.col("ate") == ate)).select("estado", "diferenca"))
+            (pl.col("account_uuid") == conta) & (pl.col("ate") == ate) & _de(dono)).select("estado", "diferenca"))
     except TabelaAusente:
         return None
     return linhas.row(0, named=True) if linhas.height else None

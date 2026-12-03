@@ -219,8 +219,8 @@ def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(clien
     dela = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
     assert [c["categoria"] for c in dela if c["subcategoria"] == "Mercado"] == ["Alimentação"]
     assert [c["categoria"] for c in depois["categorias"]] == ["Compras"]
-    # a correção dela, na transação dela, não vale para ele: ele não tem a subcategoria dela
-    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=BETO).status_code == 422
+    # a transação dela não é dele: corrigi-la é 404, como uma que não existe (df-8x0m.23.6.8.8)
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": "Mercado"}, auth=BETO).status_code == 404
 
 
 def test_o_aplicar_publica_a_versao_de_cada_pessoa_e_a_pendencia_de_uma_nao_aparece_para_a_outra(cliente, workspace):

@@ -53,34 +53,55 @@ def _workspace() -> Path:
 
 Workspace = Annotated[Path, Depends(_workspace)]
 
+SEM_DONO = "sem-dono"   # ``?pessoa=`` of the rows of the accounts nobody owns; never a person's id (32 hex digits)
+
+
+def _de_quem(pessoa: Pessoa, conn: Conexao, pedida: Annotated[str | None, Query(alias="pessoa")] = None) -> str | None:
+    """Whose rows a read answers: the person logged in's, or, for the admin only, the person of
+    ``?pessoa=<id>`` (404 when nobody has that id) or, with ``?pessoa=sem-dono``, the rows of the accounts
+    nobody owns (None). Anyone else asking for another person's is 403 (people-and-visibility.md,
+    "Finances per person")."""
+    if pedida is None or pedida == pessoa["id"]:
+        return pessoa["id"]
+    if not pessoa["admin"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "só quem administra o ninho vê as finanças de outra pessoa")
+    if pedida == SEM_DONO:
+        return None
+    if pessoas.por_id(conn, pedida) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
+    return pedida
+
+
+DeQuem = Annotated[str | None, Depends(_de_quem)]
+
 
 @rotas.get("/transacoes")
-def transacoes(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dict:
+def transacoes(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
     """The classified transactions of one month (``mes=AAAA-MM``), newest first."""
     ano, numero = map(int, mes.split("-"))
     try:
-        linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1))
+        linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1), dono)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
     return {"mes": mes, "transacoes": linhas}
 
 
 @rotas.get("/meses")
-def meses(workspace: Workspace) -> dict:
+def meses(dono: DeQuem, workspace: Workspace) -> dict:
     """The months (``AAAA-MM``) that have transactions, newest first."""
     try:
-        return {"meses": leitura.meses(workspace)}
+        return {"meses": leitura.meses(workspace, dono)}
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
 
 
 @rotas.get("/resumo")
-def resumo(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dict:
+def resumo(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
     """The summary of one month (``mes=AAAA-MM``): totals, the single figures and the outgoings by
     category, ready to show. A month with no data answers 200 with empty figures."""
     ano, numero = map(int, mes.split("-"))
     try:
-        corpo = leitura.resumo(workspace, date(ano, numero, 1))
+        corpo = leitura.resumo(workspace, date(ano, numero, 1), dono)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                             f"tabela publicada ausente: {Path(str(erro)).name}") from erro
@@ -108,11 +129,14 @@ Financistas = Annotated[list[str], Depends(_financistas)]
 
 
 @rotas.get("/edicoes")
-def ler_edicoes(pessoa: Pessoa, financistas: Financistas,
+def ler_edicoes(dono: DeQuem, financistas: Financistas,
                 workspace: Workspace) -> dict:
-    """The person's corrections, the categories to choose from and whether there are edits not applied yet."""
+    """The person's corrections, the categories to choose from and whether there are edits not applied yet.
+    The rows nobody owns have no edits: 422."""
+    if dono is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "as linhas sem dono não têm edições")
     try:
-        return edicoes.ler(workspace, pessoa["id"], financistas)
+        return edicoes.ler(workspace, dono, financistas)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 
@@ -215,17 +239,17 @@ class Explicacao(Intervalo):
 
 
 @rotas.get("/conferencia")
-def conferencia(pessoa: Pessoa, financistas: Financistas,
+def conferencia(dono: DeQuem, financistas: Financistas,
                 workspace: Workspace) -> dict:
-    """The balance check: the intervals by account (``intervalos``), the suspect entries (``suspeitos``)
-    and the explanations the person marked (``explicacoes``). A table the pipeline has not published
-    is null, so the screen says which one is missing. The two tables are the house's, not filtered by person."""
+    """The balance check of the person's accounts: the intervals by account (``intervalos``), the suspect
+    entries (``suspeitos``) and the explanations she marked (``explicacoes``; none for the rows nobody
+    owns). A table the pipeline has not published is null, so the screen says which one is missing."""
     try:
-        explicacoes = edicoes.explicacoes(workspace, pessoa["id"], financistas)
+        explicacoes = [] if dono is None else edicoes.explicacoes(workspace, dono, financistas)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
-    return {"intervalos": leitura.conferencia_saldo(workspace), "suspeitos": leitura.lancamentos_suspeitos(workspace),
-            "explicacoes": explicacoes}
+    return {"intervalos": leitura.conferencia_saldo(workspace, dono),
+            "suspeitos": leitura.lancamentos_suspeitos(workspace, dono), "explicacoes": explicacoes}
 
 
 @rotas.get("/avisos")
@@ -366,13 +390,13 @@ _HOLDINGS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela
 
 
 @rotas.get("/investimentos")
-def listar_investimentos(pessoa: Pessoa, financistas: Financistas,
+def listar_investimentos(dono: DeQuem, financistas: Financistas,
                          workspace: Workspace) -> dict:
-    """Every holding the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
+    """Every holding of the person the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
     ``vencimento``, ``valor``, ``conta_no_investido``) with ``apelido``, the alias the person saved
     (applied or not) or null, and ``investido``, the sum of the ones that count."""
     try:
-        return investimentos.listar(workspace, pessoa["id"], financistas)
+        return investimentos.listar(workspace, dono, financistas)
     except leitura.TabelaAusente as erro:
         raise _HOLDINGS_AUSENTES from erro
     except edicoes.Recusa as recusa:
