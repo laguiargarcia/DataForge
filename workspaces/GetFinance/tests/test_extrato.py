@@ -21,6 +21,7 @@ import pypdf
 import pytest
 import yaml
 
+from dataforge.tasks.python_handler import OUTPUT_ENCODING
 from tests import _delta_util
 
 sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
@@ -476,10 +477,8 @@ def rodar(capsys, monkeypatch):
 
 def _rodar_processo(ws):
     # Só este roda a task como processo, porque o que ele confere não existe no processo do teste: o
-    # ambiente que o engine dá à task na prod (dataforge/tasks/python_handler.py), sem PYTHONIOENCODING, em que
-    # o script imprime na codificação do locale (cp1252 no Windows) e text=True a lê de volta na mesma. O CI
-    # põe PYTHONIOENCODING=utf-8 para o seu relatório; herdado, o script imprimiria UTF-8 que text=True leria
-    # errado.
+    # ambiente que o engine dá à task na prod (dataforge/tasks/python_handler.py), com PYTHONIOENCODING=utf-8,
+    # em que o script imprime em UTF-8 e o engine lê de volta em UTF-8, qualquer que seja o locale.
     for arquivo in ("cleansed2curated/cleansed2curated_extrato.py", "functions/functions.py", "report/extrato.py"):
         (ws / "scripts" / arquivo).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(_delta_util.SCRIPTS / arquivo, ws / "scripts" / arquivo)
@@ -492,11 +491,11 @@ def _rodar_processo(ws):
     assert pasta.is_relative_to(ws.parent.parent.resolve())
     pasta.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(ws / "data" / "extratos", pasta)
-    base = {k: v for k, v in os.environ.items() if k != "PYTHONIOENCODING"}
     return subprocess.run(
         [sys.executable, str(ws / "scripts" / "cleansed2curated" / "cleansed2curated_extrato.py"),
          "--source", "extratos", "--target", "curated"],
-        capture_output=True, text=True, cwd=ws, check=False, env=base)
+        capture_output=True, encoding=OUTPUT_ENCODING, cwd=ws, check=False,
+        env={**os.environ, "PYTHONIOENCODING": OUTPUT_ENCODING})
 
 
 def _cifrado(paginas):
@@ -516,7 +515,7 @@ def test_o_pdf_feito_aqui_tem_o_texto_que_o_banco_poe():
     assert [linha.strip() for linha in paginas[1].splitlines()] == B[0].splitlines()
 
 
-def test_task_no_processo_do_engine_imprime_na_codificacao_do_locale(tmp_path):
+def test_task_no_processo_do_engine_imprime_em_utf8(tmp_path):
     ws = _workspace(tmp_path / "workspaces", {"a.pdf": A})
     result = _rodar_processo(ws)
     assert result.returncode == 0, result.stderr

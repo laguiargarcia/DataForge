@@ -12,6 +12,9 @@ from . import get_handler
 
 # What the script is told about its run: the names of the run's tasks that failed before it started.
 FAILED_TASKS_ENV = "DATAFORGE_FAILED_TASKS"
+# The script prints in UTF-8 and the engine reads it so: in the locale's code page (cp1252 on Windows),
+# a print of a character outside it, such as '→' or a bank's description, would kill the task.
+OUTPUT_ENCODING = "utf-8"
 
 
 def _load_env_file(path: Path) -> dict[str, str]:
@@ -81,6 +84,7 @@ class PythonHandler:
         if job.env_file:
             env.update(_load_env_file(workspace_dir / job.env_file))
         env[FAILED_TASKS_ENV] = failed_tasks   # after the env file: the engine's word, not the workspace's
+        env["PYTHONIOENCODING"] = OUTPUT_ENCODING   # so is the encoding the engine reads the output in
 
         args = [sys.executable, str(script_path)]
         for k, v in task.params.items():
@@ -88,7 +92,7 @@ class PythonHandler:
 
         proc = subprocess.Popen(
             args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, env=env,
+            text=True, encoding=OUTPUT_ENCODING, errors="replace", env=env,
         )
         stdout_output, _ = proc.communicate()
         fim = utcnow()

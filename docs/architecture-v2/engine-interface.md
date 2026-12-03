@@ -66,7 +66,10 @@ the order they last ran; empty when none failed and when the script runs outside
 (`dataforge/tasks/python_handler.py::_failed_tasks`). Left out: the script's own task (an earlier
 attempt of it), the `error` tasks (they are the run's verdict, not a cause), a `job` task and the
 tasks of the sub-job it runs (a script inside a sub-job sees only that sub-job's tasks). It is how a script at the end of a job says
-what failed without reading the engine's database.
+what failed without reading the engine's database. And the engine sets `PYTHONIOENCODING=utf-8`,
+also over the caller's and the `env_file`'s, and reads the script's output in UTF-8 (a byte that is
+not UTF-8 reads as `�`): in the locale's code page, cp1252 on Windows, a print of a character outside
+it would kill the task (df-bo6p; `tests/test_python_handler.py`).
 
 ## Owners
 
