@@ -184,8 +184,8 @@ than trusting the per-account fields.
 - No account is filtered out: every account flows to `dim_account` (the comment over
   `cleansed2curated_accounts.py::dim`).
 - A holding's identity survives a reconnect too (df-bl6n): the new `pluggy_holding_id` continues
-  the holding with the same institution, kind and maturity day, whether `investments.yaml` names
-  it or not (`functions.py::assign_holding_uuids`). So a reconnect only has to capture the new
+  the holding with the same institution, kind and maturity day
+  (`functions.py::assign_holding_uuids`). So a reconnect only has to capture the new
   `item_id` (see §5). Two holdings with the same institution, kind and maturity day cannot be told
   apart once both ids change: they are matched in id order.
 
@@ -349,20 +349,14 @@ changelog) reaches GetFinance through that layer, not through a connector of our
    ids have to be made again (end of §4, df-z9tvs).
 2. `config/institutions.yaml` → add the bank's COMPE line under `banks:` only if it is missing;
    without it the account still flows, named `unknown-<code>`.
-3. `config/investments.yaml` (prod only; shape in `config/investments.example.yaml`) → optional:
-   a new holding enters the position without an entry, under a derived `holding_uuid`
-   (institution, kind, maturity day) and Pluggy's raw name (df-bl6n). An entry under `holdings:`,
-   `"<pluggy_holding_id>": {holding_uuid, alias}`, gives it an alias; use the `holding_uuid` it
-   already has (`cleansed.investments_unmapped` shows it): under another one, the position counts
-   the holding twice in the month of the change. Two holdings of one fetch under one `holding_uuid`
-   fail `dim_investments`.
-   After a reconnect the new id continues the holding by itself (§4), alias included. Every
-   identity given is kept in `cleansed.holding_identities` (df-jppv.1): taking an entry out of the
-   file does not change the holding's `holding_uuid`, only its name.
+3. Holdings need no edit: a new holding enters the position under a derived `holding_uuid`
+   (institution, kind, maturity day) and Pluggy's raw name (df-bl6n); the owner gives it an alias in
+   the ninho app (the edits database, df-jppv.2/.3). After a reconnect the new id continues the
+   holding by itself (§4), alias included. Every identity given is kept in
+   `cleansed.holding_identities` (df-jppv.1).
 
-Neither accounts (§4) nor holdings are quarantined. `cleansed.investments_unmapped` lists the
-holdings of `dim_investment` that `investments.yaml` does not name, each with the `holding_uuid`
-it got (`cleansed2curated_investments.py::unmapped`).
+Neither accounts (§4) nor holdings are quarantined. Prod's `cleansed.investments_unmapped` is a stale
+table from before df-jppv.8: nothing writes or reads it now.
 
 ---
 

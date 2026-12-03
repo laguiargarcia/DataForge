@@ -91,7 +91,7 @@ def test_private_files_are_blocked_without_reading_them(repo, capsys, rel):
 
 
 @pytest.mark.parametrize("rel", ["workspaces/GetFinance/.env.example", "workspaces/W/scripts/report/edicao.py",
-                                 "workspaces/W/docs/data.md", "workspaces/W/config/investments.synthetic.yaml",
+                                 "workspaces/W/docs/data.md", "workspaces/W/config/institutions.yaml",
                                  "workspaces/W/tests/data_mutator.py", "workspaces/W/scripts/data/x.py",
                                  "data/x.csv", "report/quality.txt", "config/investments.yaml",
                                  "tools/backup.zip.md", "release.zip.txt"])

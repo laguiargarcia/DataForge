@@ -84,13 +84,11 @@ tasks:
       target: cleansed
     depends_on: [transform_bills]
 
-  # The synthetic holdings (config/investments.yaml is the owner's own map, never versioned).
   - name: dim_investments
     script: cleansed2curated/cleansed2curated_investments.py
     params:
       source: cleansed
       target: curated
-      investments-config: config/investments.synthetic.yaml
     depends_on: [transform_investments]
 
   - name: fact_investments

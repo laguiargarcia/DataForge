@@ -22,12 +22,9 @@ where to look up the script that writes a table; what each curated table holds:
   They only measure or mark; none changes a transaction (header of each check script, e.g.
   `scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py`).
 - Classification and the app's report tables are not here ([report](casa.pipeline.report.md)).
-- Accounts and investments read `config/institutions.yaml` and `config/investments.yaml`
-  (`cleansed2curated_accounts.py::config_path`, `cleansed2curated_investments.py::investments_config_path`); the demo passes
-  `config/investments.synthetic.yaml` (`jobs/finance_demo/job.yaml`). `config/investments.yaml`
-  exists only in prod; where it is missing and no task names another file, it names nothing and the task prints so
-  (`cleansed2curated_investments.py::asked_config`), which is how `reclassificar` runs on the synthetic
-  data: there the holdings go back to the bank's names until the next `finance_demo`.
+- Accounts read `config/institutions.yaml` (`cleansed2curated_accounts.py::config_path`). Investments
+  read no config file: the identity of a holding is the pipeline's (`cleansed.holding_identities`) and
+  its name the owner's alias from the edits database, else the bank's (df-jppv.8).
 
 ## Rules and invariants
 
@@ -40,10 +37,9 @@ where to look up the script that writes a table; what each curated table holds:
   loses that history. `dim_investment` is overwritten like the rest; the identity of every holding
   is kept in `cleansed.holding_identities`, merged by Pluggy id and never dropped
   (`cleansed2curated_investments.py::stored`, df-jppv.1): an id keeps the `holding_uuid` it got and a
-  reconnected holding takes the one its natural key had, with or without an entry in
-  `config/investments.yaml`. A lake from before that table starts it from the last run's
-  `dim_investment`. Losing the table loses the identities the file once gave; the weekly backup zips it
-  (df-jppv.9).
+  reconnected holding takes the one its natural key had. A lake from before that table starts it
+  from the last run's `dim_investment`. Losing the table loses the identities given by hand in the
+  past (prod has some); the weekly backup zips it (df-jppv.9).
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every task downstream of it in the data chain is skipped, so their curated tables keep yesterday's;
   `calendar` and the check tasks whose edges accept `skipped` (`extrato`, `conferencia_fatura`) still
@@ -55,11 +51,11 @@ where to look up the script that writes a table; what each curated table holds:
   [edits.md](../architecture-v2/edits.md).
 - `dim_investments` reads from it, read-only too, the alias the owner gave each holding
   (`cleansed2curated_investments.py::apelidos`, df-jppv.3): `dim_investment.name` is that alias, else the
-  one of `config/investments.yaml`, else the bank's name. With edits of two people it uses nobody's
+  bank's name. With edits of two people it uses nobody's
   alias, says so and goes on: `classify` refuses and stops the run, and stopping here would skip the
   day's transactions and positions (`jobs/finance_daily/job.yaml`). In `reclassificar` the task comes
   after `classify`, which records the version of the edits as applied, so a failure of the investments
-  dim (a bad entry of `config/investments.yaml`) also fails an "apply" of a category edit.
+  dim also fails an "apply" of a category edit.
 - `dim_investment` is checked before its write (`functions.py::DIM_INVESTMENT_RULES`): a null or
   repeated `holding_uuid` stops the task; a holding of an item with no bank/credit account enters under
   the institution `unknown` (`functions.py::UNKNOWN_INSTITUTION`), the run goes on, and the finding
@@ -82,10 +78,9 @@ where to look up the script that writes a table; what each curated table holds:
   df-plnmm), but not when a fetch brings the old and the new item together, nor for an account with
   no bank code: then `dim_accounts` fails every day on "account_uuid is not unique" and every task
   after it is skipped. The whole rule: [Pluggy doc](../getfinance-pluggy-integration.md), end of §4.
-- `dim_investments` writes `investments_unmapped` and `holding_identities` into **cleansed**, not curated
-  (`cleansed2curated_investments.py::unmapped`, `::stored`). It is a list, not a quarantine: a holding that
-  `config/investments.yaml` does not name is in `dim_investment` and in the position, under a
-  derived `holding_uuid` (df-bl6n).
+- `dim_investments` writes `holding_identities` into **cleansed**, not curated
+  (`cleansed2curated_investments.py::stored`). Prod's `cleansed.investments_unmapped` is a stale table
+  from before df-jppv.8: nothing writes or reads it now.
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were
   (header of `cleansed2curated_extrato.py`); a bad PDF is left out and the task fails after writing
   the good ones, with one attempt (the comment over the `extrato` task in `jobs/finance_daily/job.yaml`).

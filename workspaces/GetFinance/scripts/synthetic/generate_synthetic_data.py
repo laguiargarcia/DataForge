@@ -6,8 +6,7 @@
 # Every value emitted here is FABRICATED. Field names mirror the real Pluggy
 # /accounts /transactions /bills /investments payload shapes — they are the contract the
 # downstream raw2cleansed*/cleansed2curated* transforms read (do NOT change the transforms;
-# add fields here instead). Holding ids below are mapped in config/investments.synthetic.yaml so
-# they flow to dim_investment.
+# add fields here instead).
 #
 # The same checkout runs the real finance_daily in prod, where data/raw holds data that cannot be
 # rebuilt. So this script writes only into an empty raw layer or one it wrote itself (the
@@ -207,7 +206,8 @@ card_owed = round(charges[0] + charges[None], 2)
 card["balance"] = card_owed
 card["creditData"]["availableCreditLimit"] = round(card["creditData"]["creditLimit"] - card_owed, 2)
 
-# --- investments: 3 FIXED_INCOME holdings (ids MUST match config/investments.synthetic.yaml) ---
+# --- investments: 3 FIXED_INCOME holdings ---
+# Each name is distinct and readable: dim_investment shows it as is (no alias is seeded).
 # amountOriginal = invested principal; balance = current value (fact_investment_position derives
 # return = balance - amountOriginal). issuer/institution are descriptive carry-throughs.
 INVESTMENT_IDS = ["inv-cdb-0001", "inv-cdb-0002", "inv-tesouro-0001"]
