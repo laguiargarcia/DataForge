@@ -8,7 +8,7 @@ from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from edicao import abrir_leitura, ler_apelidos, leitura_consistente
+from edicao import VariasPessoas, abrir_leitura, ler_apelidos, leitura_consistente
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -32,6 +32,7 @@ investments_config_path = _workspace_root() / Path(
 if asked_config or investments_config_path.is_file():
     inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
 else:
+    print(f"dim_investment: no {investments_config_path.name} in config/, no holding is named by hand")
     inv_cfg = {}
 holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {holding_uuid, alias}
 HOLDING_IDENTITIES_SCHEMA = {
@@ -166,9 +167,15 @@ upsert_delta_table(
 )
 # The alias the owner gave the holding in the app (the edits database, read-only; df-jppv.3) comes
 # before the one investments.yaml gives it. Until the pipeline works per person: the aliases of
-# the one person who has edits, as classify reads them.
-with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
-    apelidos = ler_apelidos(conn, pessoa)
+# the one person who has edits, as classify reads them. With edits of two people nobody's alias is
+# used and the task goes on: classify is the task that refuses and stops the run, at the end of
+# the daily chain, and stopping here would skip the day's transactions and positions before it.
+try:
+    with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
+        apelidos = ler_apelidos(conn, pessoa)
+except VariasPessoas as recusa:
+    print(f"dim_investment: no alias of the edits database is used ({recusa})")
+    apelidos = {}
 # The alias follows the identity, not the Pluggy id: the new id of a reconnected holding shows it too.
 identified = (
     located.drop("alias")

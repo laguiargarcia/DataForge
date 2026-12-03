@@ -624,20 +624,23 @@ def test_the_alias_follows_a_reconnected_holding(tmp_path):
     assert [(r["pluggy_holding_id"], r["name"]) for r in _read_dim(tmp_path)] == [("inv-new", "Reserva")]
 
 
-def test_aliases_of_two_people_stop_the_task_before_it_writes(tmp_path):
-    # Until the pipeline works per person it cannot say whose alias names the holding.
+def test_with_aliases_of_two_people_none_is_used_and_the_holdings_still_enter(tmp_path, capsys):
+    # Until the pipeline works per person it cannot say whose alias names the holding. classify is the
+    # task that stops the run; this one comes early in finance_daily and must not skip the day's data.
     _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
     _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
     _give_alias(tmp_path, "p-ana", "banco-ficticio-cdb-2031-07-22", "Reserva")
     _give_alias(tmp_path, "p-beto", "banco-ficticio-cdb-2031-07-22", "CDB do Beto")
 
-    with pytest.raises(edicao.VariasPessoas):
-        _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "banco-ficticio-cdb-2031-07-22", "alias": "Do arquivo"}}))
 
-    assert not (tmp_path / "curated" / "dim_investment").exists()
+    assert [(r["holding_uuid"], r["name"]) for r in _read_dim(tmp_path)] == [
+        ("banco-ficticio-cdb-2031-07-22", "Do arquivo")]
+    assert "no alias of the edits database is used" in capsys.readouterr().out
 
 
-def test_without_the_default_yaml_the_task_names_nothing_and_an_asked_one_must_exist(tmp_path):
+def test_without_the_default_yaml_the_task_names_nothing_and_an_asked_one_must_exist(tmp_path, capsys):
     # `reclassificar` passes no file: on the synthetic data config/investments.yaml does not exist.
     _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
     _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
@@ -646,6 +649,7 @@ def test_without_the_default_yaml_the_task_names_nothing_and_an_asked_one_must_e
                            overrides={"_workspace_root": lambda: tmp_path})
 
     assert [r["holding_uuid"] for r in _read_dim(tmp_path)] == ["banco-ficticio-cdb-2031-07-22"]
+    assert "no holding is named by hand" in capsys.readouterr().out
     with pytest.raises(FileNotFoundError):
         _run(tmp_path, tmp_path / "nao-existe.yaml")
 

@@ -3280,7 +3280,10 @@
       "links": [],
       "metadata": {
         "bead": "df-8x0m.23.14",
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py"
+        "codigo": [
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
+        ]
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
       "tags": [
@@ -5305,7 +5308,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py"
+        "codigo": [
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],

@@ -64,12 +64,13 @@ def test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar(cliente, workspa
     with banco.aberto(workspace, [eu]) as conn:
         regras.edicao(workspace).salvar_apelido(conn, eu, holding, "Reserva da casa")
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True
-    assert "Reserva da casa" not in pl.read_delta(str(dim))["name"].to_list()
+    antes = pl.read_delta(str(dim))
+    assert "Reserva da casa" not in antes["name"].to_list()
 
     rodar_job(workspace.parents[1], "reclassificar")
     depois = pl.read_delta(str(dim))
     assert depois.filter(pl.col("holding_uuid") == holding)["name"].to_list() == ["Reserva da casa"]
-    assert depois.height == pl.read_delta(str(dim), version=0).height
+    assert depois["holding_uuid"].sort().to_list() == antes["holding_uuid"].sort().to_list()
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is False
 
 
