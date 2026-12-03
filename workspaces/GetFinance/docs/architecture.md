@@ -161,7 +161,8 @@ writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated
 - `fact_card_statement` — one row per card statement from `cleansed.bills`, re-issued twins dropped
   (`kept_bill_ids`, df-hog). Full overwrite.
 - `fact_fatura_mes` — one row per (card account, due month): the closed bills from
-  `fact_card_statement` and one open row of the charges not billed yet (`fact_fatura_mes.py:14-19`). Full overwrite.
+  `fact_card_statement` and one open row of the charges not billed yet, without the pending bill
+  payments, which the bank shows with no bill (`fact_fatura_mes.py:14-22`). Full overwrite.
 - `conferencia_saldo` — the balance check (df-z4fh.1), full overwrite. See below.
 - `lancamentos_suspeitos` — the suspect transactions (df-z4fh.2), full overwrite. See below.
 - `extrato`, `extrato_saldos`, `extrato_arquivos` — the bank statement PDFs (df-z4fh.5), full overwrite.
