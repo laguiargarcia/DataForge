@@ -29,7 +29,11 @@ BLOCK_PREFIXES = (
 # Inside a workspace (workspaces/<name>/...): where its real data and its real config live.
 WORKSPACE_PRIVATE_DIRS = ("data/", "report/", "docs/archive/")
 WORKSPACE_PRIVATE_FILES = {"docs/workbook.md"}
-PRIVATE_SUFFIXES = {".db", ".sqlite", ".duckdb", ".parquet", ".xlsx", ".xlsm", ".xls"}
+# Anywhere: a database, a data dump or a bank's statement export (df-wj7j), and a database's side
+# files, which hold its pages (edicao.db-wal, -journal, -shm).
+PRIVATE_SUFFIXES = {".db", ".db3", ".sqlite", ".sqlite3", ".duckdb", ".parquet", ".xlsx", ".xlsm", ".xls", ".pkl",
+                    ".pickle", ".feather", ".arrow", ".ofx", ".qfx"}
+DATABASE_SIDE_FILE = re.compile(r"\.(?:db3?|sqlite3?|duckdb)-(?:wal|journal|shm)$")
 # Inside a workspace, an archive is a copy of its data (backup_dados.py zips data/raw and edicao.db),
 # whatever the name; it is judged by its path, since its content cannot be read.
 WORKSPACE_ARCHIVE_SUFFIXES = (".zip", ".7z", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".tar", ".rar")
@@ -76,8 +80,8 @@ def _private_reason(rel, ignored, shown=None):
     name = lower.rsplit("/", 1)[-1]
     if (inside.startswith(WORKSPACE_PRIVATE_DIRS) or inside in WORKSPACE_PRIVATE_FILES
             or (inside and name.endswith(WORKSPACE_ARCHIVE_SUFFIXES + WORKSPACE_IMAGE_SUFFIXES))
-            or (name.startswith(".env") and name != ".env.example")
-            or Path(name).suffix in PRIVATE_SUFFIXES or rel in ignored):
+            or (name.startswith(".env") and name != ".env.example") or name.endswith(".env")
+            or Path(name).suffix in PRIVATE_SUFFIXES or DATABASE_SIDE_FILE.search(name) or rel in ignored):
         return f"PRIVATE: {shown} is a {PRIVATE_FILE}"
     return None
 

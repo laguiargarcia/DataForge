@@ -199,6 +199,24 @@ def test_the_name_of_a_path_is_its_last_part_only():
     assert leakguard_files._private_reason("a/b.env/c.txt", set()) is None
 
 
+@pytest.mark.parametrize(("name", "private"), [
+    # secrets: any .env file, by its start or its end; the example stays public
+    (".env", True), (".env.local", True), ("prod.env", True), ("secrets.env", True), (".env.example", False),
+    ("env.py", False), ("environment.md", False),
+    # databases and their side files, which hold the database's pages
+    ("edicao.sqlite3", True), ("x.db3", True), ("edicao.db-wal", True), ("edicao.db-journal", True),
+    ("edicao.db-shm", True), ("dados.sqlite-wal", True), ("lago.duckdb-wal", True), ("deploy-wal.md", False),
+    ("x.db.md", False),
+    # data dumps and a bank's statement export
+    ("frame.pkl", True), ("frame.pickle", True), ("t.feather", True), ("t.arrow", True), ("extrato.ofx", True),
+    ("extrato.QFX", True), ("arrow.py", False), ("feather.md", False),
+])
+def test_what_is_private_anywhere_by_its_name(name, private):
+    """df-wj7j: outside a workspace too, a secret, a database (with its side files), a data dump or a
+    statement export is never versioned; a name that only contains such a word is."""
+    assert (leakguard_files._private_reason(f"tools/{name}", set()) is not None) is private
+
+
 # ---- _decode
 
 

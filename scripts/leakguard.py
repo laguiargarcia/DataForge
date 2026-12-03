@@ -11,8 +11,9 @@ audits every version of every file, every commit message and every path ever com
    and read like any file, df-azm6). Inside a workspace (workspaces/<name>/): data/, report/, docs/archive/,
    docs/workbook.md, the config files that hold real values, an archive (.zip, .7z, .gz...), an
    image or a PDF (.png, .jpg, .svg, .pdf...: a screenshot or a statement, df-7f78), by name, and any
-   other binary file, by content. Anywhere: a .env other than .env.example, a data
-   artifact (.db, .parquet, .xlsx...), and any file that .gitignore excludes (tracked anyway, it was
+   other binary file, by content. Anywhere: a .env file (.env*, *.env) other than
+   .env.example, a database and its side files (.db, .sqlite3, -wal, -journal, -shm), a data artifact
+   (.parquet, .xlsx, .pkl, .feather...), a statement export (.ofx, .qfx; df-wj7j), and any file that .gitignore excludes (tracked anyway, it was
    force-added).
 2. Patterns: a CPF or CNPJ whose check digits are valid (an invalid one is a made-up test value),
    with or without punctuation, spaces or tabs, also next to a letter (not in uv.lock's hashes); a
