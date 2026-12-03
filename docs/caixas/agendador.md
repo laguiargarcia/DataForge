@@ -17,8 +17,9 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
 
 - Runs `dataforge scheduled-run -- <workspace> <trigger>` at each trigger's time, one task per
   enabled trigger (`dataforge/cli.py::_register_windows_trigger`, the action line from
-  `::_windows_action_line`). `scheduled-run` does nothing for a disabled trigger, else runs its jobs
-  ([the CLI's doc](casa.dataforge.cli.md), "Runs"); then it POSTs `/api/triggers/notify`,
+  `::_windows_action_line`). For a disabled trigger `scheduled-run` only prints
+  `scheduled-run: trigger <name> disabled, skipping` and exits 0; else it runs its jobs
+  ([the CLI's doc](casa.dataforge.cli.md), "Runs"), then POSTs `/api/triggers/notify`,
   fire-and-forget, and the server only logs it (`dataforge/cli.py::scheduled_run`,
   `dataforge/api/__init__.py::notify`).
 - It does **not** retry: Task Scheduler does not restart a task whose action exits non-zero

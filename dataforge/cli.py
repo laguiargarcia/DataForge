@@ -919,6 +919,10 @@ def scheduled_run(
 
     trigger = load_trigger(workspace_path, trigger_name)
     if not trigger.enabled:
+        # Exit 0 reads as a run that worked: say why nothing ran (df-3qd). The name is free
+        # text, so it is escaped (rich would drop a "[...]" in it) and never wrapped.
+        Console().print(f"[dim]scheduled-run: trigger {rich_escape(trigger_name)} disabled, skipping[/dim]",
+                        soft_wrap=True)
         return
 
     global_db_url = db_url(data_dir() / _DB_FILE)

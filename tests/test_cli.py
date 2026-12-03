@@ -175,6 +175,23 @@ def test_scheduled_run_exits_1_when_a_job_entry_raises(tmp_path, monkeypatch):
     notify.assert_called_once()   # the daemon is still told the trigger ran
 
 
+@pytest.mark.parametrize("name", ["daily", "[to-prod]", "n" * 120])
+def test_scheduled_run_says_why_a_disabled_trigger_ran_nothing(tmp_path, monkeypatch, name):
+    """A disabled trigger used to exit 0 with no output, which the OS scheduler shows exactly
+    like a run that worked (df-3qd). The name is free text: rich must not eat its brackets
+    nor break a long one across lines."""
+    ws = _workspace_with_job(tmp_path, monkeypatch, _HANDLED)
+    (ws / "triggers" / f"{name}.yaml").write_text(
+        f"name: '{name}'\ncron: '0 9 * * *'\nenabled: false\njobs:\n"
+        "  - {workspace: ws, job: j, params: {}}\n")
+    with patch("httpx.post") as notify:
+        result = runner.invoke(app, ["scheduled-run", "ws", name])
+    assert result.exit_code == 0, result.output
+    assert f"scheduled-run: trigger {name} disabled, skipping" in result.output
+    assert _recorded_statuses(tmp_path) == []   # the job was not run
+    notify.assert_not_called()
+
+
 def _ok_job_workspace(home):
     ws = home / "workspaces" / "ws"
     (ws / "jobs" / "j").mkdir(parents=True)
