@@ -68,7 +68,7 @@ def test_a_checkout_behind_origin_is_said_after_an_hour():
     assert _notice(OK, behind=3600) is None
     text = _notice(OK, behind=3600 + 60)
     assert "behind origin/main for 61 min" in text
-    assert "the CI of main is not green" in text
+    assert "no run of main's CI that holds its commits is green (red, cancelled or still queued" in text
     assert "or the merge of the automatic deploy fails" in text
 
 
