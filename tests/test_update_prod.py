@@ -16,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -230,3 +231,65 @@ def test_only_the_ninho_task_running_from_the_venv_refuses_the_update(prod, ninh
     r = _ninho("-Stop", prod["venv"])   # another venv's server is not this deploy's to stop
     assert r.returncode == 2, r.stdout + r.stderr
     assert _ps(f"(Get-ScheduledTask {NINHO_TASK}).State").stdout.strip() == "Running"
+
+
+def _wheel(folder: Path, release: str, help_exit: int = 0) -> Path:
+    """A dataforge wheel with no dependency, so pip installs it offline. `dataforge --help` exits
+    with <help_exit>: update-prod runs it after the install, when the venv has already changed."""
+    info = "dataforge-0.1.0.dist-info"
+    files = {
+        "dataforge/__init__.py": f"RELEASE = {release!r}\n\n\ndef main():\n    raise SystemExit({help_exit})\n",
+        f"{info}/METADATA": "Metadata-Version: 2.1\nName: dataforge\nVersion: 0.1.0\n",
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        f"{info}/entry_points.txt": "[console_scripts]\ndataforge = dataforge:main\n",
+    }
+    files[f"{info}/RECORD"] = "".join(f"{name},,\n" for name in [*files, f"{info}/RECORD"])
+    folder.mkdir()
+    wheel = folder / "dataforge-0.1.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        for name, text in files.items():
+            archive.writestr(name, text)
+    return wheel
+
+
+def test_a_rollback_after_an_install_that_failed_returns_to_the_release_it_replaced(tmp_path):
+    """The failed release was never recorded, so previous.json is one release too old (df-p8fn3)."""
+    venv = tmp_path / ".venv-prod"
+    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
+    state = venv / "dataforge-releases"
+
+    def run(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
+             "-VenvPath", str(venv), "-DataForgeHome", str(tmp_path), *args],
+            capture_output=True, text=True, errors="replace", check=False)
+
+    def installed() -> str:
+        # -P: without it the repo's own dataforge, in the working directory, is the one imported.
+        return subprocess.run(
+            [str(venv / "Scripts" / "python.exe"), "-P", "-c", "import dataforge; print(dataforge.RELEASE)"],
+            capture_output=True, text=True, check=True).stdout.strip()
+
+    def recorded(name: str) -> str:
+        return json.loads((state / name).read_text(encoding="utf-8"))["id"]
+
+    for release in ("older", "before"):
+        r = run("-Wheel", str(_wheel(tmp_path / release, release)))
+        assert r.returncode == 0, r.stdout + r.stderr
+    ids = {"before": recorded("current.json"), "older": recorded("previous.json")}
+
+    r = run("-Wheel", str(_wheel(tmp_path / "broken", "broken", help_exit=1)))
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert installed() == "broken"   # the install failed after it changed the venv
+    assert recorded("current.json") == ids["before"]
+
+    r = run("-Rollback")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert installed() == "before"
+    assert (recorded("current.json"), recorded("previous.json")) == (ids["before"], ids["older"])
+    assert not (state / "attempt.json").exists()
+
+    r = run("-Rollback")   # with no failed install in the way, the release before it
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert installed() == "older"
+    assert (recorded("current.json"), recorded("previous.json")) == (ids["older"], ids["before"])
