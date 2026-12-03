@@ -225,7 +225,7 @@ def _seed_partition(tmp_path, day, frame):
     frame.write_parquet(part / "data.parquet")
 
 
-def _seed(tmp_path):
+def _seed(tmp_path, dono=None):
     # s1 sumiu da coleta mais nova; a1 é resgate automático e segue vivo; ok não tem motivo.
     for dia, itens in ((D1, [FIXO, ("s1", "2026-06-02T10:00:00.000Z"), ("a1", "2026-06-03T10:00:00.000Z")]),
                        (D2, [FIXO, ("s1", "2026-06-02T10:00:00.000Z"), ("a1", "2026-06-03T10:00:00.000Z")]),
@@ -234,7 +234,8 @@ def _seed(tmp_path):
     _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(
         *_base(_txn("s1", "2026-06-02", -41.0), _txn("a1", "2026-06-03", 618.45, "Resgate RES APLIC AUT FICT"))))
     _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
-        {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"]}))
+        {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"], "pessoa": [dono]},
+        schema_overrides={"pessoa": pl.String}))
     _delta_util.seed(tmp_path, "curated", "conferencia_saldo", CONF.rename({"account_id": "account_uuid"})
                      .with_columns(account_uuid=pl.lit("banco-conta-0001"), diferenca=pl.lit(0.0)))
 
@@ -253,6 +254,15 @@ def test_task_grava_por_account_uuid_sem_achado(tmp_path):
         ("a1", "banco-conta-0001", APLICACAO, FECHA), ("s1", "banco-conta-0001", SUMIU, NAO_FECHA)]
     findings = json.loads((tmp_path / "validation" / "curated.lancamentos_suspeitos.json").read_text())
     assert findings["findings"] == []
+
+
+@pytest.mark.parametrize("dono", ["pessoa-ana", None])
+def test_task_carimba_o_dono_da_conta_e_conta_sem_dono_fica_nula_sem_perder_linha(tmp_path, dono):
+    # df-8x0m.23.6.8.4: o dono vem do dim_account; as mesmas duas marcas com ou sem ele.
+    _seed(tmp_path, dono)
+    _run(tmp_path)
+    out = _delta_util.read(tmp_path, "curated", "lancamentos_suspeitos")
+    assert out.select("transaction_id", "pessoa").sort("transaction_id").rows() == [("a1", dono), ("s1", dono)]
 
 
 def test_task_imprime_contagem_por_motivo_sem_ids_nem_valores(tmp_path, capsys):

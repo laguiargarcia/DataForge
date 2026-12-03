@@ -436,14 +436,16 @@ def _pdf(paginas):
     return bytes(saida)
 
 
-def _workspace(tmp_path, extratos=None, transfer_number="901/0001/0001234567-8"):
+def _workspace(tmp_path, extratos=None, transfer_number="901/0001/0001234567-8", dono=None):
+    """`dono`: the owner dim_account gives the BANK account (pessoa; df-8x0m.23.6.8.4)."""
     ws = tmp_path / "ws"
     data = ws / "data"
     _delta_util.seed(data, "cleansed", "accounts", pl.DataFrame(
         {"id": [BANK, "p-card-1"], "type": ["BANK", "CREDIT"], "number": ["0001234567-8", "1234"],
          "transfer_number": [transfer_number, None]}))
     _delta_util.seed(data, "curated", "dim_account", pl.DataFrame(
-        {"pluggy_account_id": [BANK, "p-card-1"], "account_uuid": ["banco-checking-3456", "banco-credit-1234"]}))
+        {"pluggy_account_id": [BANK, "p-card-1"], "account_uuid": ["banco-checking-3456", "banco-credit-1234"],
+         "pessoa": [dono, None]}, schema_overrides={"pessoa": pl.String}))
     if extratos is not None:
         (data / "extratos").mkdir()
         for nome, paginas in extratos.items():
@@ -528,7 +530,7 @@ def test_task_grava_extrato_saldos_e_arquivos_por_account_uuid(tmp_path, rodar):
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
     extrato, dias, arquivos = (_tabela(ws, t) for t in ("extrato", "extrato_saldos", "extrato_arquivos"))
-    assert extrato.columns == ["arquivo", "account_uuid", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
+    assert extrato.columns == ["arquivo", "account_uuid", "pessoa", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
     assert set(extrato["account_uuid"]) == set(dias["account_uuid"]) == {"banco-checking-3456"}
     assert (extrato.height, dias.height) == (6, 5)
     assert arquivos.select("arquivo", "account_uuid", "n_lancamentos", "n_saldos", "linhas_ignoradas").rows() == [
@@ -536,6 +538,15 @@ def test_task_grava_extrato_saldos_e_arquivos_por_account_uuid(tmp_path, rodar):
     assert "extrato: 2 arquivo(s) lido(s), 6 lançamentos, 5 saldos do dia, 0 dia(s) que não fecham" in result.stdout
     for tabela in ("curated.extrato", "curated.extrato_saldos", "curated.extrato_arquivos"):
         assert json.loads((ws / "data" / "validation" / f"{tabela}.json").read_text())["findings"] == []
+
+
+@pytest.mark.parametrize("dono", ["pessoa-ana", None])
+def test_task_carimba_o_dono_da_conta_e_conta_sem_dono_fica_nula_sem_perder_linha(tmp_path, rodar, dono):
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.PDF": B}, dono=dono)
+    assert rodar(ws).returncode == 0
+    tabelas = [_tabela(ws, t) for t in ("extrato", "extrato_saldos", "extrato_arquivos")]
+    assert [t.height for t in tabelas] == [6, 5, 2]
+    assert all(t["pessoa"].to_list() == [dono] * t.height for t in tabelas)
 
 
 def test_task_imprime_e_grava_as_linhas_ignoradas_sem_achado(tmp_path, rodar):

@@ -774,11 +774,11 @@ model {
       codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py']
     }
   }
-  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)' {
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)' {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
+      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.lagoAlvo 'Lê raw, cleansed e curated, grava o curated (Delta)' {
@@ -790,7 +790,7 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
+      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {

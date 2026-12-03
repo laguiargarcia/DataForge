@@ -61,3 +61,21 @@ def test_upsert_refuses_a_missing_or_retyped_column_and_keeps_the_table(tmp_path
     with pytest.raises(ValueError, match=re.escape(reason)):
         ns["upsert_delta_table"]("cleansed", "t", source, ["k"])
     assert ns["read_delta_table"]("cleansed", "t").sort("k").to_dicts() == [{"k": 1, "v": 10}, {"k": 2, "v": 20}]
+
+
+# --- the owner of each account (df-8x0m.23.6.8.4) ---------------------------------------------------
+
+def test_with_owner_keeps_every_row_in_order_and_an_account_without_owner_gets_null(tmp_path):
+    ns = _load_functions(tmp_path)
+    df = pl.DataFrame({"id": ["3", "1", "2", "4"], "account_uuid": ["b", "a", None, "a"],
+                       "pessoa": ["velha", "velha", "velha", "velha"]})
+    out = ns["with_owner"](df, {"a": "pessoa-ana"})
+    assert out.rows() == [("3", "b", None), ("1", "a", "pessoa-ana"), ("2", None, None), ("4", "a", "pessoa-ana")]
+    assert ns["with_owner"](df.clear(), {"a": "pessoa-ana"}).schema["pessoa"] == pl.String
+
+
+def test_account_owners_reads_dim_account_and_one_from_before_the_column_has_none(tmp_path):
+    ns = _load_functions(tmp_path)
+    dim = pl.DataFrame({"account_uuid": ["a", "b"], "pessoa": ["pessoa-ana", None]})
+    assert ns["account_owners"](dim) == {"a": "pessoa-ana"}
+    assert ns["account_owners"](dim.drop("pessoa")) == {}

@@ -26,6 +26,8 @@ FACT_COLS = [
 ]
 # v3 columns promoted to prod 2026-11-09 (df-668)
 FACT_COLS += ["status", "txn_type", "operation_type", "cash_flag", "etl_tag", "netting_applied", "income_source_key"]
+# the owner of the transaction's account, from dim_account (df-8x0m.23.6.8.4)
+FACT_COLS += ["pessoa"]
 
 
 def _seed_cleansed(tmp_path: Path, transactions: list[dict] | None = None) -> None:
@@ -139,6 +141,7 @@ def test_fact_transaction_writes_spec5_columns_and_types(tmp_path):
     assert schema["account_uuid"] == pl.Utf8
     assert schema["etl_merchant_key"] == pl.Utf8
     assert schema["description_normalized"] == pl.Utf8
+    assert schema["pessoa"] == pl.Utf8
 
 
 def test_account_uuid_resolved_from_dim_account(tmp_path):

@@ -1128,12 +1128,35 @@ DIM_ACCOUNT_RULES = [
     mojibake_rule("institution"),
 ]
 
+# The owner of each account (df-8x0m.23.6.8.4; docs/architecture-v2/people-and-visibility.md, "Finances per
+# person"): the id of a ninho person, or null for an account nobody marked yet. dim_account takes it from the
+# edits database (contas_donos), and so does classify; every other table per transaction or per account
+# takes it from dim_account. A row without an owner is written like any other: nothing is dropped.
+OWNER = "pessoa"
+
+
+def account_owners(dim_account):
+    """account_uuid -> pessoa of each account dim_account gives an owner. A dim_account written before the
+    column existed gives none: a job that reads it without rebuilding it (extrato) still runs until the
+    next daily run does."""
+    if OWNER not in dim_account.columns:
+        return {}
+    return dict(dim_account.filter(pl.col(OWNER).is_not_null()).select("account_uuid", OWNER).iter_rows())
+
+
+def with_owner(df, owners):
+    """`df` with the column `pessoa`: the owner `owners` gives its account_uuid, null for any other.
+    Every row stays, in its order; a `pessoa` the frame already had is replaced."""
+    return df.with_columns(
+        pl.col("account_uuid").replace_strict(owners, default=None, return_dtype=pl.Utf8).alias(OWNER))
+
+
 FACT_TRANSACTION_COLUMNS = [
     "id", "date", "account_uuid", "account_type", "etl_merchant_key", "description_normalized",
     "amount", "amount_signed", "category", "categoryId", "counterparty_document",
     "payment_method", "cc_bill_id", "cc_installment_number", "cc_total_installments",
     "cc_purchase_date", "status", "txn_type", "operation_type", "cash_flag", "etl_tag",
-    "netting_applied", "income_source_key",
+    "netting_applied", "income_source_key", OWNER,
 ]
 FACT_TRANSACTION_RULES = [
     expected_columns_rule(FACT_TRANSACTION_COLUMNS),
@@ -1210,7 +1233,7 @@ FACT_BALANCE_SNAPSHOT_RULES = [
 # The balance check (df-z4fh.1): one row per BANK account and interval between two snapshots, keyed by
 # its end `ate`; `coletado_em` is the day its `ate` snapshot first arrived.
 CONFERENCIA_SALDO_COLUMNS = [
-    "account_uuid", "de", "ate", "coletado_em", "saldo_de", "saldo_ate", "variacao_saldo",
+    "account_uuid", OWNER, "de", "ate", "coletado_em", "saldo_de", "saldo_ate", "variacao_saldo",
     "soma_lancamentos", "n_lancamentos", "diferenca", "diferenca_acumulada", "estado", "explicacao",
 ]
 CONFERENCIA_SALDO_RULES = [
@@ -1270,7 +1293,7 @@ def new_balance_break_rule(today=None):
 # The suspect transactions (df-z4fh.2): one row per (transaction, reason), with the balance-check interval
 # it falls in. They only mark: no rule here is suspicious, so a suspect never warns (data_warnings).
 LANCAMENTOS_SUSPEITOS_COLUMNS = [
-    "transaction_id", "account_uuid", "date", "amount", "description", "status", "motivo",
+    "transaction_id", "account_uuid", OWNER, "date", "amount", "description", "status", "motivo",
     "primeira_coleta", "ultima_coleta", "n_coletas", "intervalo_de", "intervalo_ate", "intervalo_estado",
 ]
 LANCAMENTOS_SUSPEITOS_RULES = [
@@ -1284,7 +1307,7 @@ LANCAMENTOS_SUSPEITOS_RULES = [
 # its check. They only read and record: a day that does not close is printed and kept in `fecha`, and a day
 # two files disagree on is printed and kept in `divergente`, never a suspicious finding (an old statement would
 # repeat it every day).
-EXTRATO_COLUMNS = ["arquivo", "account_uuid", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
+EXTRATO_COLUMNS = ["arquivo", "account_uuid", OWNER, "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
 EXTRATO_RULES = [
     expected_columns_rule(EXTRATO_COLUMNS),
     null_rule("account_uuid"),
@@ -1293,7 +1316,7 @@ EXTRATO_RULES = [
     ("more than one row per account, day and position", IMPOSSIBLE, duplicated("account_uuid", "dia", "ordem")),
 ]
 EXTRATO_SALDOS_COLUMNS = [
-    "account_uuid", "dia", "arquivo", "saldo_do_dia", "saldo_anterior", "soma_lancamentos", "n_lancamentos",
+    "account_uuid", OWNER, "dia", "arquivo", "saldo_do_dia", "saldo_anterior", "soma_lancamentos", "n_lancamentos",
     "diferenca", "fecha", "divergente",
 ]
 EXTRATO_SALDOS_RULES = [
@@ -1305,7 +1328,7 @@ EXTRATO_SALDOS_RULES = [
 ]
 # One row per PDF read, with what it gave and how many lines of its list were neither an entry nor a balance.
 # Ignored lines are printed and kept here, never a finding: the file stays in the folder, so it would repeat.
-EXTRATO_ARQUIVOS_COLUMNS = ["arquivo", "account_uuid", "emitido_em", "n_lancamentos", "n_saldos",
+EXTRATO_ARQUIVOS_COLUMNS = ["arquivo", "account_uuid", OWNER, "emitido_em", "n_lancamentos", "n_saldos",
                             "linhas_ignoradas"]
 EXTRATO_ARQUIVOS_RULES = [
     expected_columns_rule(EXTRATO_ARQUIVOS_COLUMNS),

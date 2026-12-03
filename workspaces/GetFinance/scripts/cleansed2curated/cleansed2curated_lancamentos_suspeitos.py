@@ -26,15 +26,15 @@ raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "accountId", "da
                               for f in raw_files])
 transactions = read_delta_table("cleansed", "transactions")
 # The intervals are keyed by account_uuid; dim_account takes them to the Pluggy account the transactions carry.
-contas = read_delta_table(args.target, "dim_account").select(
-    pl.col("pluggy_account_id").alias("account_id"), "account_uuid")
+# The owner of each suspect is its account's, from dim_account (df-8x0m.23.6.8.4).
+dim_account = read_delta_table(args.target, "dim_account")
+contas = dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "account_uuid")
 conferencia = read_delta_table(args.target, "conferencia_saldo").join(contas, on="account_uuid", how="inner")
 
-suspeitos = (
-    lancamentos_suspeitos(transactions, raw_transactions, conferencia)
-    .join(contas, on="account_id", how="left")
-    .select(LANCAMENTOS_SUSPEITOS_COLUMNS)
-)
+suspeitos = with_owner(
+    lancamentos_suspeitos(transactions, raw_transactions, conferencia).join(contas, on="account_id", how="left"),
+    account_owners(dim_account),
+).select(LANCAMENTOS_SUSPEITOS_COLUMNS)
 
 validate(suspeitos, "curated.lancamentos_suspeitos", LANCAMENTOS_SUSPEITOS_RULES, ["date", "motivo"])
 write_delta_overwrite(args.target, "lancamentos_suspeitos", suspeitos)

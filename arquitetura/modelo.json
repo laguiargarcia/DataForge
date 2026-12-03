@@ -3272,12 +3272,13 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.bancoAppAlvo: Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)",
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.bancoAppAlvo: Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)",
       "kind": "leitura",
       "links": [],
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
@@ -3288,7 +3289,7 @@
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)"
+      "title": "Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)"
     },
     {
       "description": null,
@@ -3327,6 +3328,7 @@
         "bead": "df-8x0m.23.14",
         "codigo": [
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py",
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
@@ -5314,11 +5316,12 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje: Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)",
+      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje: Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)",
       "kind": "leitura",
       "links": [],
       "metadata": {
         "codigo": [
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
@@ -5327,7 +5330,7 @@
       "tags": [],
       "target": "casaHoje.edicaoHoje",
       "technology": null,
-      "title": "Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)"
+      "title": "Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)"
     },
     {
       "description": null,
@@ -5427,6 +5430,7 @@
       "metadata": {
         "codigo": [
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py",
+          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
           "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]

@@ -2,7 +2,7 @@
 # da conexão `extratos` (ninho-dados/extratos, fora do workspace) viram curated.extrato (um lançamento por linha), curated.extrato_saldos
 # (um saldo do dia por linha, com a conferência: saldo anterior + lançamentos - saldo do dia) e
 # curated.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou). Flat, top-to-bottom.
-# Lê os PDFs, cleansed.accounts e curated.dim_account; só grava essas três tabelas (inteiras): não mexe em
+# Lê os PDFs, cleansed.accounts e curated.dim_account (que dá o dono de cada conta); só grava essas três tabelas (inteiras): não mexe em
 # lançamento do Pluggy nem no relatório, e não emite achado suspicious. A leitura está em report/extrato.py.
 # - Pasta vazia ou ausente: grava as tabelas vazias.
 # - PDF na pasta e a biblioteca pypdf não instalada: avisa, não mexe nas tabelas (as que já existem ficam como
@@ -75,15 +75,16 @@ por_arquivo = pl.DataFrame(lidos, orient="row", schema={
     "arquivo": pl.String, "account_id": pl.String, "emitido_em": pl.Datetime("us"), "n_lancamentos": pl.Int64,
     "n_saldos": pl.Int64, "linhas_ignoradas": pl.Int64})
 
-# As tabelas são por account_uuid, como as outras do curated; dim_account leva do id do Pluggy até ele.
-contas_uuid = (
-    read_delta_table(args.target, "dim_account").select(pl.col("pluggy_account_id").alias("account_id"),
-                                                        "account_uuid")
-    if lidos else pl.DataFrame(schema={"account_id": pl.String, "account_uuid": pl.String})
-)
-extrato = extrato.join(contas_uuid, on="account_id", how="left").select(EXTRATO_COLUMNS)
-dias = dias.join(contas_uuid, on="account_id", how="left").select(EXTRATO_SALDOS_COLUMNS)
-por_arquivo = por_arquivo.join(contas_uuid, on="account_id", how="left").select(EXTRATO_ARQUIVOS_COLUMNS)
+# As tabelas são por account_uuid, como as outras do curated; dim_account leva do id do Pluggy até ele, e dá o
+# dono da conta (pessoa, nula para conta sem dono; df-8x0m.23.6.8.4).
+dim_account = (read_delta_table(args.target, "dim_account") if lidos
+               else pl.DataFrame(schema={"pluggy_account_id": pl.String, "account_uuid": pl.String}))
+contas_uuid = dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "account_uuid")
+donos = account_owners(dim_account)
+extrato = with_owner(extrato.join(contas_uuid, on="account_id", how="left"), donos).select(EXTRATO_COLUMNS)
+dias = with_owner(dias.join(contas_uuid, on="account_id", how="left"), donos).select(EXTRATO_SALDOS_COLUMNS)
+por_arquivo = with_owner(por_arquivo.join(contas_uuid, on="account_id", how="left"),
+                         donos).select(EXTRATO_ARQUIVOS_COLUMNS)
 
 validate(extrato, "curated.extrato", EXTRATO_RULES, ["dia", "ordem"])
 validate(dias, "curated.extrato_saldos", EXTRATO_SALDOS_RULES, ["dia"])

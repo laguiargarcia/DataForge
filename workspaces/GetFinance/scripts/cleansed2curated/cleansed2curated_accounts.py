@@ -1,11 +1,15 @@
 import argparse
 import ast
 import os
+import sys
 import yaml
 import polars as pl
+from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
+from edicao import abrir_leitura, ler_donos
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -101,10 +105,15 @@ for a in accounts:
         "currency": a["currency"],
     })
 
-# dim_account: same column set as before (account_uuid, pluggy_account_id, name=alias,
-# institution, type, currency). NO filter — every account flows (D3). Safe to drop/rebuild
-# from the accumulating cleansed layer each run.
-dim = pl.DataFrame(
+# Whose each account is: the admin's mark in the edits database (contas_donos, read-only;
+# df-8x0m.23.6.8.4). No database or no table yet: nobody owns any account.
+with closing(abrir_leitura(_connection_root("edicao"))) as conn:
+    owners = ler_donos(conn)
+
+# dim_account: account_uuid, pluggy_account_id, name=alias, institution, type, currency, and the
+# owner (pessoa, null for an account nobody marked). NO filter — every account flows (D3), an
+# account without an owner too. Safe to drop/rebuild from the accumulating cleansed layer each run.
+dim = with_owner(pl.DataFrame(
     rows,
     schema={
         "account_uuid": pl.Utf8,
@@ -114,7 +123,7 @@ dim = pl.DataFrame(
         "type": pl.Utf8,
         "currency": pl.Utf8,
     },
-)
+), owners)
 
 validate(dim, "curated.dim_account", DIM_ACCOUNT_RULES, "pluggy_account_id")
 # Every fact joins its accounts on dim_account: an account missing here takes its rows out of every

@@ -66,9 +66,11 @@ def test_demo_seeds_the_editable_tables_after_fetch_and_before_classify():
     demo = _tasks("finance_demo")
     seed = demo["seed_edicao"]
     assert [e.task for e in seed.depends_on] == ["fetch"]
-    for param in ("dicionario", "mapeamento"):
+    for param in ("dicionario", "mapeamento", "donos"):
         assert (WORKSPACE / seed.params[param]).is_file()
     assert "seed_edicao" in {e.task for e in demo["classify"].depends_on}
+    # the owners it marks are the ones dim_account stamps (df-8x0m.23.6.8.4)
+    assert "seed_edicao" in {e.task for e in demo["dim_accounts"].depends_on}
 
 
 def _runs_only_after_fetch_succeeded(name, tasks):
@@ -185,21 +187,71 @@ def test_every_synthetic_holding_has_a_name_of_its_own(tmp_path):
     assert len(set(names)) == len(names)
 
 
-def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):
-    # The public face of the workspace: `dataforge run GetFinance finance_demo` on a fresh clone. Run on a
-    # copy under a scratch DATAFORGE_HOME, so nothing is written into this checkout.
+def _copy_of_the_workspace(tmp_path):
+    """A copy of the workspace under a scratch DATAFORGE_HOME, so nothing is written into this checkout."""
     home = tmp_path / "home"
     shutil.copytree(WORKSPACE, home / "workspaces" / "GetFinance",
                     ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
+    return home
+
+
+def _run_the_demo(tmp_path, home):
     env = {k: v for k, v in os.environ.items() if k not in ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")}
     env["DATAFORGE_HOME"] = str(home)
     result = subprocess.run([sys.executable, "-m", "dataforge", "run", "GetFinance", "finance_demo"],
                             cwd=tmp_path, env=env, capture_output=True, text=True, encoding="utf-8",
                             timeout=600, check=False)
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-2000:]
+
+
+# Every published table per transaction or per account carries the owner of its account (df-8x0m.23.6.8.4).
+TABLES_WITH_AN_OWNER = ("dim_account", "fact_transaction", "fact_transaction_classified", "conferencia_saldo",
+                        "lancamentos_suspeitos", "extrato", "extrato_saldos", "extrato_arquivos")
+
+
+def _owners_by_table(workspace):
+    """table -> the (account_uuid, pessoa) of each of its rows."""
+    curated = workspace / "data" / "curated"
+    return {t: pl.read_delta(str(curated / t)).select("account_uuid", "pessoa").rows() for t in TABLES_WITH_AN_OWNER}
+
+
+def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):
+    # The public face of the workspace: `dataforge run GetFinance finance_demo` on a fresh clone.
+    home = _copy_of_the_workspace(tmp_path)
+    _run_the_demo(tmp_path, home)
     # The file channel ran for real (df-hsey): the synthetic data has no suspicious finding, so the
     # notices file is there with no data notice pending.
     pending = home / "workspaces" / "GetFinance" / "data" / "avisos" / "pendentes.jsonl"
     assert pending.read_text(encoding="utf-8") == ""
     # and the run, which ended well, recorded when (df-8x0m.23.69)
     assert "finished_at" in (pending.parent / "ultima_rodada_boa.json").read_text(encoding="utf-8")
+    # every synthetic account is the test person's (config/edicao/donos.csv), so is every row
+    owners = _owners_by_table(home / "workspaces" / "GetFinance")
+    assert all(pessoa == "pessoa-teste" for rows in owners.values() for _, pessoa in rows)
+    # the synthetic data has rows only in these (one balance snapshot: no interval to check, no PDF)
+    assert all(owners[t] for t in ("dim_account", "fact_transaction", "fact_transaction_classified"))
+
+
+def test_an_account_nobody_owns_keeps_every_row_with_no_owner(tmp_path):
+    """The demo with the card left unmarked: its rows come out with pessoa null, the checking account's
+    with its owner, and no table loses a row of the card (df-8x0m.23.6.8.4)."""
+    home = _copy_of_the_workspace(tmp_path)
+    workspace = home / "workspaces" / "GetFinance"
+    (workspace / "config" / "edicao" / "donos.csv").write_text(
+        "account_uuid,pessoa\nbanco-do-brasil-checking-3452,pessoa-ana\n", encoding="utf-8")
+    _run_the_demo(tmp_path, home)
+
+    owners = _owners_by_table(workspace)
+    for table, rows in owners.items():
+        assert all(pessoa == ("pessoa-ana" if conta == "banco-do-brasil-checking-3452" else None)
+                   for conta, pessoa in rows), table
+    curated = workspace / "data" / "curated"
+    card = pl.col("account_uuid") == "banco-do-brasil-credit-0000"
+    assert dict(owners["dim_account"]) == {"banco-do-brasil-checking-3452": "pessoa-ana",
+                                           "banco-do-brasil-credit-0000": None}
+    # every cleansed transaction of the card is in the fact, and every live one in the classified list
+    cleansed = pl.read_delta(str(workspace / "data" / "cleansed" / "transactions"))
+    fact = pl.read_delta(str(curated / "fact_transaction"))
+    assert fact.filter(card).height == cleansed.filter(pl.col("account_type") == "CREDIT").height > 0
+    classified = pl.read_delta(str(curated / "fact_transaction_classified"))
+    assert classified.filter(card).height == fact.filter(card & ~pl.col("netting_applied")).height > 0

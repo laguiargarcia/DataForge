@@ -39,12 +39,13 @@ try:
 finally:
     conn.close()
 
-conferencia = aplicar_explicacoes(
+# The owner of each interval is its account's, from dim_account (df-8x0m.23.6.8.4).
+conferencia = with_owner(aplicar_explicacoes(
     conferencia_saldo(accounts, transactions, raw_transactions)
     .join(dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "account_uuid"),
           on="account_id", how="left"),
     explicacoes,
-).select(CONFERENCIA_SALDO_COLUMNS)
+), account_owners(dim_account)).select(CONFERENCIA_SALDO_COLUMNS)
 
 validate(conferencia, "curated.conferencia_saldo", CONFERENCIA_SALDO_RULES + [new_balance_break_rule()],
          "ate")

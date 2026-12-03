@@ -54,12 +54,14 @@ tasks:
       target: cleansed
     depends_on: [fetch, clear_findings]
 
+  # In the demo it also waits for seed_edicao, which marks the synthetic accounts' owner
+  # (config/edicao/donos.csv) that dim_account stamps (df-8x0m.23.6.8.4).
   - name: dim_accounts
     script: cleansed2curated/cleansed2curated_accounts.py
     params:
       source: cleansed
       target: curated
-    depends_on: [transform_accounts]
+    depends_on: [transform_accounts, seed_edicao]
 
   - name: fact_balance
     script: cleansed2curated/fact_balance_snapshot.py
@@ -161,13 +163,15 @@ tasks:
   # e o mapeamento do banco de edição (data/edicao.db); report grava os números e listas do Resumo.
   # As duas também formam o job `reclassificar` (sem Pluggy), que reaplica as regras após uma edição.
   # seed_edicao fills the editable tables (data/edicao.db) from the synthetic config/edicao/*.csv,
-  # only when they are empty, so a fresh clone classifies and later edits are kept. After fetch, so
-  # it does not run where fetch refused.
+  # only when they are empty, so a fresh clone classifies and later edits are kept; donos.csv gives
+  # every synthetic account to a test person (df-8x0m.23.6.8.4). After fetch, so it does not run where
+  # fetch refused.
   - name: seed_edicao
     script: report/carga_inicial_edicao.py
     params:
       dicionario: config/edicao/dicionario.csv
       mapeamento: config/edicao/mapeamento.csv
+      donos: config/edicao/donos.csv
     depends_on: [fetch]
 
   - name: classify

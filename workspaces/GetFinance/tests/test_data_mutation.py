@@ -173,7 +173,8 @@ def cleansed_transactions_checks(F, frames):
 DIM_ACCOUNT = pl.DataFrame({
     "account_uuid": ["banco-ficticio-checking-0001", "banco-ficticio-credit-0002"],
     "pluggy_account_id": ["acc0", "acc1"], "name": ["Banco Fictício Conta Corrente", "Banco Fictício Cartão"],
-    "institution": ["Banco Fictício", "Banco Fictício"], "type": ["BANK", "CREDIT"], "currency": ["BRL", "BRL"]})
+    "institution": ["Banco Fictício", "Banco Fictício"], "type": ["BANK", "CREDIT"], "currency": ["BRL", "BRL"],
+    "pessoa": ["pessoa-ana", None]})   # the owner (df-8x0m.23.6.8.4); the card has none
 
 FACT_ROWS = {  # id -> (accountId, txn_type, amount)
     "t0": ("acc0", "DEBIT", -12.5), "t1": ("acc0", "CREDIT", 2500.0),
@@ -205,10 +206,10 @@ def fact_transaction_inputs():
 
 
 def fact_transaction_derive(frames, columns):
-    # cleansed2curated.py: the inner join gives each transaction its account's account_uuid (and drops
-    # a transaction whose account has no dim_account row); amount comes from cleansed and
-    # amount_signed is -amount on a CREDIT card.
-    dim = frames["dim_account"].select("pluggy_account_id", "account_uuid")
+    # cleansed2curated.py: the inner join gives each transaction its account's account_uuid and owner
+    # (pessoa; and drops a transaction whose account has no dim_account row); amount comes from cleansed
+    # and amount_signed is -amount on a CREDIT card.
+    dim = frames["dim_account"].select("pluggy_account_id", "account_uuid", "pessoa")
     fact = (frames["fact_all"].join(frames["transactions"], on="id")
             .join(dim, left_on="accountId", right_on="pluggy_account_id", how="inner")
             .with_columns(amount_signed=pl.when(pl.col("account_type") == "CREDIT").then(-pl.col("amount"))
@@ -448,7 +449,7 @@ FACT_COLUMNS = [
     "amount", "amount_signed", "category", "categoryId", "counterparty_document",
     "payment_method", "cc_bill_id", "cc_installment_number", "cc_total_installments",
     "cc_purchase_date", "status", "txn_type", "operation_type", "cash_flag", "etl_tag",
-    "netting_applied", "income_source_key"]
+    "netting_applied", "income_source_key", "pessoa"]
 
 BOUNDARIES = [
     Boundary("raw.transactions", lambda: {"raw": _raw(RAW_TRANSACTION_ROWS)},

@@ -66,7 +66,9 @@ only a label. This contract replaces it with people.
 
 Decided by Lucas on 2026-12-01 (df-8x0m.23.6.8; the options that lost and why are in that bead and
 in this file's history). Built so far: the edits per person (df-8x0m.23.6.8.2) and the mark itself with the
-admin's routes (df-8x0m.23.6.8.3; `edits.md`, "The owner of each account"); the rest is the other children of df-8x0m.23.6.8.
+admin's routes (df-8x0m.23.6.8.3; `edits.md`, "The owner of each account"), and the column `pessoa` the
+pipeline stamps on `dim_account` and the tables per transaction or account (df-8x0m.23.6.8.4;
+`published-tables.md`, "The owner of each row"); the rest is the other children of df-8x0m.23.6.8.
 
 - **The mark is per account, in the edits database, read by the pipeline.** A table
   `contas_donos` (`account_uuid -> pessoa_id`) in `data/edicao.db`, written only by the server like
