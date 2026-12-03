@@ -139,7 +139,7 @@ model {
       codigo ['ninho/banco.py', 'ninho/financas/avisos.py', 'ninho/financas/rotas.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.lagoHoje 'Lê tabelas' {
+  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.lagoHoje 'Só leitura, pelas tabelas publicadas' {
     metadata {
       codigo ['ninho/financas/leitura.py']
     }
