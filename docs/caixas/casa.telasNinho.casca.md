@@ -47,7 +47,8 @@ status: pronto
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` (unit),
 `e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar), the bar tests of
-`e2e/tela.spec.ts:177-232` and the logo and icons test `e2e/tela.spec.ts:778-789`.
+`e2e/tela.spec.ts` ("a barra embaixo abre a Lista…" and "quem só tem a lista vê a barra…") and the logo
+and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
 
 ## Known traps
 

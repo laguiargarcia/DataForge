@@ -39,6 +39,16 @@ def test_the_report_row_of_tests_lists_only_its_own_parts(tmp_path, monkeypatch)
     assert "| `tests-windows` | ❌ failure | 1 failed, 2 passed |" in body
 
 
+def test_the_report_has_no_raw_ansi_escape(tmp_path, monkeypatch):
+    """vitest colors its summary even in CI: the row and the output show the text alone (df-mwkd)."""
+    (tmp_path / "telas-ninho.txt").write_text(
+        "\x1b[2m      Tests \x1b[22m \x1b[1m\x1b[32m180 passed\x1b[39m\x1b[22m\x1b[90m (180)\x1b[39m\n", encoding="utf-8")
+    monkeypatch.setattr(ci_report, "REPORT_DIR", tmp_path)
+    body = ci_report.build({"telas-ninho": {"result": "success"}}, "u", "abc")
+    assert "| `telas-ninho` | ✅ success | Tests  180 passed (180) |" in body
+    assert "\x1b" not in body
+
+
 VALIDATE_OUTPUT = {
     "✓ Valid (3 files)": (
         "02:15:09.648 INF likec4·lang workspace: found 3 source files\n"

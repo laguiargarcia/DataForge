@@ -24,7 +24,7 @@ def test_validate_with_workspace_flag(tmp_path, monkeypatch):
     ws_dir = tmp_path / "workspaces" / "myws"
     ws_dir.mkdir(parents=True)
     (ws_dir / "workspace.yaml").write_text(
-        "name: myws\nversion: '1.0'\nengine: duckdb\ndatabase: sqlite\n"
+        "name: myws\nversion: '1.0'\n"
     )
     (ws_dir / "jobs").mkdir()
 
@@ -63,7 +63,7 @@ def test_cli_run_reports_skipped_and_succeeds_when_no_leaf_failure(
     (ws / "scripts").mkdir()
     (ws / "logs").mkdir()
     (ws / "workspace.yaml").write_text(
-        "name: ws\nversion: '1.0'\nengine: duckdb\ndatabase: sqlite\n"
+        "name: ws\nversion: '1.0'\n"
     )
     (ws / "scripts" / "ok.py").write_text("print('ok')\n")
     (ws / "scripts" / "fail.py").write_text("import sys; sys.exit(1)\n")
@@ -180,7 +180,7 @@ def _ok_job_workspace(home):
     (ws / "jobs" / "j").mkdir(parents=True)
     (ws / "scripts").mkdir()
     (ws / "logs").mkdir()
-    (ws / "workspace.yaml").write_text("name: ws\nversion: '1.0'\nengine: duckdb\ndatabase: sqlite\n")
+    (ws / "workspace.yaml").write_text("name: ws\nversion: '1.0'\n")
     (ws / "scripts" / "ok.py").write_text("print('ok')\n")
     (ws / "jobs" / "j" / "job.yaml").write_text(
         "name: j\ntasks:\n  - name: t1\n    script: ok.py\n    retry: {attempts: 1, delay_seconds: 0}\n"

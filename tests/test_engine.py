@@ -152,7 +152,7 @@ def test_job_reference_recursion(tmp_path, db_url):
     ws = tmp_path / "ws"
     ws.mkdir()
     (ws / "workspace.yaml").write_text(
-        "name: test\nversion: '1.0'\nengine: duckdb\ndatabase: sqlite\n"
+        "name: test\nversion: '1.0'\n"
     )
     (ws / "jobs").mkdir()
     (ws / "scripts").mkdir()

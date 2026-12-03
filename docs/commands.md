@@ -618,7 +618,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   phone). Each module answers only to a person who has it, 403 to anyone else: `/api/financas/*`
   needs `financas`, `/api/lista/*` needs `lista`, `/api/desejos*` needs `desejos`; `/api/eu` and
   `/api/pessoas` need only a session. The files of the screen (`/`, its scripts and icons) are open
-  to anyone: they hold no data. The password is checked only at `/api/entrar` (scrypt, ~200 ms); an
+  to anyone: they hold no data (`ninho/servidor/app.py::tela`). The password is checked only at `/api/entrar` (scrypt, ~200 ms); an
   empty name or password is 401 with no scrypt, an unknown name costs one, like a wrong password.
   Modules changed by the command count from the next request. A hash below today's cost is written
   again at login with the same password, only while the stored hash is still the one checked (never

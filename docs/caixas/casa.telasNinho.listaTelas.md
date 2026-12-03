@@ -31,8 +31,9 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts:234-292` (add, reload,
-mark, clear), `:603-646` (offline and failed re-read) and `:650-715` (a failed re-read keeps the items; a stale read). Commands:
+`npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "na Lista, adiciona um item…" (add, reload,
+mark, clear), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
+releitura que falha mantém os itens…" (a failed re-read keeps the items; a stale read). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps

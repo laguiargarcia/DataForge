@@ -1,18 +1,7 @@
 from pydantic import BaseModel, model_validator, field_validator
 from typing import Any, List, Literal, Optional
-from enum import Enum
 
 _CONDITIONS = {"succeeded", "failed", "completed", "skipped"}
-
-
-class EngineType(str, Enum):
-    duckdb = "duckdb"
-    pyspark = "pyspark"
-
-
-class DatabaseType(str, Enum):
-    sqlite = "sqlite"
-    postgresql = "postgresql"
 
 
 class RetryConfig(BaseModel):
@@ -119,8 +108,6 @@ class Job(BaseModel):
 class Workspace(BaseModel):
     name: str
     version: str = "1.0"
-    engine: EngineType = EngineType.duckdb
-    database: DatabaseType = DatabaseType.sqlite
 
 
 class TriggerJobEntry(BaseModel):

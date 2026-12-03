@@ -7,10 +7,11 @@ from typer.testing import CliRunner
 
 from dataforge import cli
 from dataforge.cli import app
+from dataforge.parser import load_workspace
 
 runner = CliRunner()
 
-WORKSPACE = "name: ws\nversion: '1.0'\nengine: duckdb\ndatabase: sqlite\n"
+WORKSPACE = "name: ws\nversion: '1.0'\n"
 CONNECTIONS = "connections:\n  local: {type: duckdb, path: data/x.db}\n"
 
 
@@ -39,7 +40,7 @@ def validate(*args):
 def test_a_valid_workspace_lists_what_it_loaded_and_passes(ws):
     code, out = validate()
     assert code == 0
-    for line in ["workspace.yaml — ws (engine=duckdb)", "jobs/ — 2 job(s) carregados",
+    for line in ["workspace.yaml — ws", "jobs/ — 2 job(s) carregados",
                  "load — 2 task(s)", "main — 1 task(s)", "connections.yaml — 1 conexão(ões)",
                  "Workspace válido."]:
         assert line in out
@@ -112,3 +113,11 @@ def test_every_error_is_listed_not_just_the_first(ws, tmp_path):
     code, out = validate()
     assert code == 1
     assert out.count("✗") == 3
+
+
+def test_a_workspace_yaml_with_the_old_engine_and_database_fields_still_loads(tmp_path):
+    """engine and database went in df-kmnai; a workspace.yaml written before still loads."""
+    (tmp_path / "workspace.yaml").write_text(WORKSPACE + "engine: duckdb\ndatabase: sqlite\n", encoding="utf-8")
+    ws = load_workspace(tmp_path)
+    assert (ws.name, ws.version) == ("ws", "1.0")
+    assert not hasattr(ws, "engine")
