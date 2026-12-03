@@ -857,17 +857,16 @@ def run(
     if detach:
         _request_run(workspace, job, if_busy)
         return
-    from dataforge.parser import load_job
     from dataforge.engine import run_job, run_status
     from dataforge.db import init_db, JobRunORM, ScheduleORM, utcnow
     from sqlalchemy.orm import Session
     import uuid
 
-    try:
-        workspace_path = resolve_workspace(workspace)
-    except ValueError as e:
+    try:   # before the history: a job that cannot run leaves no pending row behind (df-8x0m.23.16)
+        workspace_path, loaded_job = run_request.load_request(workspace, job)
+    except run_request.InvalidRequest as e:
         rprint(f"[red]{e}[/red]")
-        raise typer.Exit(1)
+        raise typer.Exit(run_request.EXIT_INVALID_REQUEST) from None
 
     global_db_url = db_url(data_dir() / _DB_FILE)
     ws_db_url = db_url(workspace_path / _DB_FILE)
@@ -886,7 +885,6 @@ def run(
             sched.last_run_at = utcnow()
         session.commit()
 
-    loaded_job = load_job(workspace_path, job)
     try:
         results = run_job(
             loaded_job, workspace_path, ws_db_url, run_id, on_wait=_say_waiting,

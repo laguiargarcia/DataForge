@@ -321,6 +321,22 @@ def test_valor_desconhecido_de_if_busy_e_pedido_invalido(tmp_path, monkeypatch):
     assert _rows() == []
 
 
+@pytest.mark.parametrize(("ws", "job", "says"), [
+    ("ws", "nao_existe", "Job 'nao_existe' not found in workspace 'ws'."),
+    ("nao_existe", "j", "nao_existe"),
+])
+def test_run_de_um_job_ou_workspace_que_nao_existe_e_pedido_invalido_e_nao_fica_no_historico(
+        tmp_path, monkeypatch, ws, job, says):
+    """df-8x0m.23.16: refused like `--detach` (exit 2, a message, no traceback), before a pending row
+    in job_runs that nothing would ever end."""
+    _workspace(tmp_path, monkeypatch)
+    result = runner.invoke(app, ["run", ws, job])
+    assert result.exit_code == 2
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    assert says in " ".join(result.output.split())
+    assert _rows() == []
+
+
 def test_run_sem_a_opcao_nao_muda(tmp_path, monkeypatch):
     """`dataforge run <ws> <job>` (what the OS scheduler calls) still waits and prints text."""
     _workspace(tmp_path, monkeypatch)
