@@ -22,9 +22,7 @@ fora_da_lista = sorted(set(tabelas) - set(PUBLICADAS))
 if fora_da_lista:
     raise SystemExit(f"conferir_publicadas: fora da lista de publicadas: {', '.join(fora_da_lista)}")
 
-# Each line of conferir starts with its table: "tabela: ..." or "tabela.coluna: ...".
-diferencas = [linha for linha in conferir(_connection_root(args.target))
-              if linha.split(":")[0].split(".")[0] in tabelas]
+diferencas = conferir(_connection_root(args.target), tabelas)
 for linha in diferencas:
     print(linha)
 
