@@ -12,6 +12,11 @@ NINHO_ESQUELETO_SENHA_LISTA, the shopping list only (the screen's browser test u
 of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS and NINHO_ESQUELETO_SENHA_DESEJOS, the
 wishlist only (a second person who marks the surprise gift on the first one's wish).
 
+finance_demo seeds the dictionary and gives the synthetic accounts to the placeholder owner
+(config/edicao/donos.csv); once the people exist the skeleton hands both to the one person with the
+finance module (the adoption the server would do on its first read) and runs the apply job, so the
+published tables carry her and nothing shows pending (df-8x0m.23.6.8.14).
+
 Used by hand, by the end-to-end test (tests/ninho/test_esqueleto.py) and by the screen's browser test
 (ninho/telas/playwright.config.ts).
 
@@ -33,6 +38,7 @@ from pathlib import Path
 
 import uvicorn
 
+from ninho.financas import aplicar, edicoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.app import app
 
@@ -44,14 +50,31 @@ _FORA = ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")
 _OUTRAS = (("_LISTA", ("lista",)), ("_DESEJOS", ("desejos",)))
 
 
+def _rodar(home: Path, job: str) -> None:
+    """`dataforge run GetFinance <job>` with <home> as DATAFORGE_HOME; its output goes to stderr."""
+    subprocess.run([sys.executable, "-m", "dataforge", "run", "GetFinance", job], cwd=home,
+                   env={**os.environ, "DATAFORGE_HOME": str(home)}, stdout=sys.stderr, check=True)
+
+
 def preparar(home: Path) -> Path:
     """The GetFinance workspace copied under <home>/workspaces, after finance_demo ran there."""
     copia = home / "workspaces" / "GetFinance"
     shutil.copytree(WORKSPACE, copia,
                     ignore=shutil.ignore_patterns("data", "tests", ".pytest_cache", "__pycache__"))
-    subprocess.run([sys.executable, "-m", "dataforge", "run", "GetFinance", "finance_demo"], cwd=home,
-                   env={**os.environ, "DATAFORGE_HOME": str(home)}, stdout=sys.stderr, check=True)
+    _rodar(home, "finance_demo")
     return copia
+
+
+def entregar_o_demo(workspace: Path, arquivo: Path) -> None:
+    """The demo's edits and accounts, seeded for the placeholder owner, become the one person with the
+    finance module in the app database at <arquivo>, and the apply job stamps her on the published
+    tables. The seed has version 0, so the adoption alone leaves her version equal to the applied one:
+    nothing would show pending while the tables still said the placeholder."""
+    with banco.aberto(arquivo) as conn:
+        financistas = [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
+    with edicoes.aberto(workspace, financistas):   # opening with the list is what adopts
+        pass
+    _rodar(workspace.parents[1], aplicar.JOB)
 
 
 def criar_pessoa(arquivo: Path, nome: str, senha: str, modulos: tuple[str, ...] = pessoas.MODULOS, *,
@@ -111,12 +134,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.home:
         args.home.mkdir(parents=True, exist_ok=True)
     with nullcontext(args.home) if args.home else tempfile.TemporaryDirectory(prefix="ninho-esqueleto-", ignore_cleanup_errors=True) as home:
-        os.environ["NINHO_WORKSPACE"] = str(preparar(Path(home)))
+        workspace = preparar(Path(home))
+        os.environ["NINHO_WORKSPACE"] = str(workspace)
         banco_do_app = Path(home) / "ninho.db"
         os.environ["NINHO_BANCO"] = str(banco_do_app)
         criar_pessoa(banco_do_app, *login, admin=True)
         for outra, modulos in outras:
             criar_pessoa(banco_do_app, *outra, modulos=modulos)
+        entregar_o_demo(workspace, banco_do_app)
         uvicorn.run(app, host=args.endereco, port=args.porta)
     return 0
 

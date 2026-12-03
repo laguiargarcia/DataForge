@@ -19,9 +19,11 @@ import httpx
 import polars as pl
 import pytest
 
-from ninho.financas import leitura
+from ninho import banco as banco_de_edicoes
+from ninho.financas import leitura, regras
 from ninho.servidor import app as servidor
-from ninho.servidor import sessoes
+from ninho.servidor import banco as banco_do_app
+from ninho.servidor import pessoas, sessoes
 from tests.ninho.conftest import ANA, BETO
 
 ESQUELETO = Path(__file__).resolve().parents[2] / "scripts" / "dev" / "esqueleto.py"
@@ -89,6 +91,7 @@ def test_o_login_do_esqueleto_nao_chega_ao_finance_demo_nem_ao_servidor(tmp_path
 
     monkeypatch.setattr(modulo, "preparar", preparar)
     monkeypatch.setattr(modulo, "criar_pessoa", lambda *login, **_: criada.append(login[1:]))
+    monkeypatch.setattr(modulo, "entregar_o_demo", lambda *_: vistos.append(dict(os.environ)))
     monkeypatch.setattr(modulo.uvicorn, "run", lambda *_, **__: vistos.append(dict(os.environ)))
     monkeypatch.setattr(signal, "signal", lambda *_: None)
     monkeypatch.setenv("NINHO_ESQUELETO_NOME", ANA[0])
@@ -97,7 +100,7 @@ def test_o_login_do_esqueleto_nao_chega_ao_finance_demo_nem_ao_servidor(tmp_path
         monkeypatch.setenv(nome, "")   # main sets them; monkeypatch puts them back afterwards
     assert modulo.main(["--home", str(tmp_path)]) == 0
     assert criada == [ANA]
-    assert len(vistos) == 2
+    assert len(vistos) == 3
     assert all(ANA[1] not in ambiente.values() and "NINHO_ESQUELETO_SENHA" not in ambiente for ambiente in vistos)
 
 
@@ -115,6 +118,9 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         http.cookies.clear()
         eu = http.get("/api/eu").json()
         assert (eu["nome"], eu["modulos"]) == (ANA[0], ["financas", "lista", "desejos"])
+        # The demo's accounts are hers, someone the house knows (df-8x0m.23.6.8.14).
+        assert eu["id"] in {p["id"] for p in http.get("/api/pessoas").json()["pessoas"]}
+        assert {c["pessoa_id"] for c in http.get("/api/admin/contas").json()["contas"]} == {eu["id"]}
         pagina = http.get("/")
         # dist/ is not versioned (df-n8ac.56.2): a worktree that built the screens gets the page, one
         # that did not (the CI shards) gets the server's 404. The page itself is checked by
@@ -134,6 +140,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
 
         # Correct: one category, saved in the app database; the published table waits for "apply".
         edicoes = http.get("/api/financas/edicoes").json()
+        assert edicoes["pendente"] is False   # the skeleton applied after giving her the demo
         nova = sorted(c["subcategoria"] for c in edicoes["categorias"] if c["subcategoria"] != alvo["subcategoria"])[0]
         assert http.put("/api/financas/correcoes", json={"transacao_id": alvo["id"], "subcategoria": nova}).status_code == 200
         assert http.get("/api/financas/edicoes").json()["pendente"] is True
@@ -197,6 +204,7 @@ def _main_sem_subir(tmp_path, monkeypatch, nome: str):
     monkeypatch.setattr(modulo, "criar_pessoa",
                         lambda _arquivo, nome, senha, modulos=modulo.pessoas.MODULOS, *, admin=False:
                         criadas.append((nome, senha, modulos, admin)))
+    monkeypatch.setattr(modulo, "entregar_o_demo", lambda workspace, arquivo: criadas.append(("entregue", workspace, arquivo)))
     monkeypatch.setattr(modulo.uvicorn, "run", lambda *_, **__: None)
     monkeypatch.setattr(signal, "signal", lambda *_: None)
     monkeypatch.setenv("NINHO_ESQUELETO_NOME", ANA[0])
@@ -215,7 +223,8 @@ def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_cada(tmp_path, monkeypatch
         monkeypatch.setenv(variavel, valor)
     assert modulo.main(["--home", str(tmp_path)]) == 0
     assert criadas == [(*ANA, modulo.pessoas.MODULOS, True), (*BETO, ("lista",), False),
-                       ("caio", "senha-falsa-do-caio", ("desejos",), False)]
+                       ("caio", "senha-falsa-do-caio", ("desejos",), False),
+                       ("entregue", tmp_path, tmp_path / "ninho.db")]   # the demo, once every person exists
     assert not any(v.startswith("NINHO_ESQUELETO_") for v in os.environ)
 
 
@@ -227,3 +236,33 @@ def test_o_nome_e_a_senha_de_outra_pessoa_vao_juntos(tmp_path, monkeypatch, caps
         modulo.main(["--home", str(tmp_path)])
     assert f"NINHO_ESQUELETO_NOME{sufixo} e NINHO_ESQUELETO_SENHA{sufixo} vão juntas" in capsys.readouterr().err
     assert criadas == []
+
+
+def test_o_esqueleto_da_o_demo_a_quem_tem_financas_e_aplica(cliente, workspace, banco):
+    """df-8x0m.23.6.8.14: after the skeleton, the demo's accounts and dictionary are one person's, a
+    person the house lists, and the published tables carry her with nothing pending."""
+    especificacao = importlib.util.spec_from_file_location("esqueleto_que_entrega", ESQUELETO)
+    modulo = importlib.util.module_from_spec(especificacao)
+    especificacao.loader.exec_module(modulo)
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", True)
+        ana = next(p["id"] for p in pessoas.listar(conn) if p["nome"] == "ana")
+
+    modulo.entregar_o_demo(workspace, banco)
+
+    edicao = regras.edicao(workspace)   # before any route, which would adopt by itself
+    conn = edicao.abrir_leitura(banco_de_edicoes.caminho(workspace))
+    try:
+        assert (edicao.dono_unico(conn), set(edicao.ler_donos(conn).values())) == (ana, {ana})
+        assert edicao.ler_dicionario(conn, ana).height > 0
+    finally:
+        conn.close()
+    classificadas = pl.read_delta(str(workspace / "data" / "curated" / "fact_transaction_classified"))
+    assert classificadas.height > 0
+    assert classificadas["pessoa"].unique().to_list() == [ana]
+
+    assert ana in {p["id"] for p in cliente.get("/api/pessoas", auth=ANA).json()["pessoas"]}
+    contas = cliente.get("/api/admin/contas", auth=ANA).json()["contas"]
+    assert contas
+    assert {c["pessoa_id"] for c in contas} == {ana}
+    assert cliente.get("/api/financas/edicoes", auth=ANA).json()["pendente"] is False

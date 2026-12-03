@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 
 from ninho import banco
+from ninho.__main__ import main
 from ninho.financas import leitura, regras
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
@@ -171,6 +172,22 @@ def test_as_edicoes_semeadas_sem_dono_passam_para_a_unica_pessoa_com_financas(cl
     assert _donos(workspace) == [regras.edicao(workspace).DONO_PROVISORIO]
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
     assert _donos(workspace) == [_id(cliente, AUTH)]
+
+
+def test_no_demo_o_comando_contas_sem_dono_nao_marca_nenhuma_porque_a_abertura_ja_as_deu(cliente, workspace, capsys):
+    """df-8x0m.23.6.8.14: the demo gives its accounts to the placeholder owner, and the command's own
+    opening of the edits adopts them, with the dictionary, for the one person with the finance module,
+    whoever the command names; no account is then left without an owner, and it says 0."""
+    edicao = regras.edicao(workspace)
+    assert main(["financas", "contas-sem-dono", BETO[0]]) == 0   # NINHO_BANCO and NINHO_WORKSPACE: the fixture's
+    assert capsys.readouterr().out == f"contas que ganharam dono: 0 (de {BETO[0]})\n"
+    ana = _id(cliente, AUTH)
+    conn = edicao.abrir_leitura(banco.caminho(workspace))
+    try:
+        assert edicao.ler_donos(conn)
+        assert (set(edicao.ler_donos(conn).values()), edicao.dono_unico(conn)) == ({ana}, ana)
+    finally:
+        conn.close()
 
 
 def test_com_duas_pessoas_com_financas_o_banco_sem_dono_nao_abre_e_diz_por_que(cliente, workspace):
