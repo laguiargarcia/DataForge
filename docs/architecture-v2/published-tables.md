@@ -4,6 +4,7 @@ read_when: Adding, renaming or changing a table or column a screen reads; changi
 related_issues: [df-8x0m.23.4, df-8x0m.23.6, df-8x0m.23]
 code:
   - ninho/financas/leitura.py
+  - workspaces/GetFinance/scripts/report/publicadas.py
 status: pronto
 ---
 
@@ -12,12 +13,11 @@ status: pronto
 A starting plan, not a frozen spec (see `README.md`). Until df-8x0m.23.61 the PC Finanças screens asked DataForge's
 generic route for whole tables of the curated layer (`/api/workspaces/<ws>/tables/<table>`):
 `fact_transaction_classified`, `report_saude`, `report_saude_categoria`, `report_cartao`,
-`report_investimentos`, `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`. No schema is declared anywhere: a renamed column is found when a screen breaks.
+`report_investimentos`, `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`.
 
 `report_investimentos_holdings` (df-jppv.4, 2026-12-02) is published for the Investimentos screen of ninho and read by
 `GET /api/financas/investimentos` (df-jppv.5): one row per holding, columns `holding_uuid`, `name`, `institution`, `subtype`,
-`due_date`, `snapshot_date`, `current_value`, `conta_no_investido`
-(`workspaces/GetFinance/scripts/report/report_lib.py::_HOLDINGS_SCHEMA`).
+`due_date`, `snapshot_date`, `current_value`, `conta_no_investido`.
 
 Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
 UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, except
@@ -49,7 +49,12 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
   starts as every table the screens and the backend read today (the two lists above). Any other table of the lake is internal and may
   change freely.
 - **A declared schema.** Each published table has its columns and types written in one place, in
-  the finance module.
+  the finance module: `workspaces/GetFinance/scripts/report/publicadas.py::PUBLICADAS` (df-8x0m.23.45.1),
+  which names the list too. `publicadas.conferir(curated)` gives one line per difference (a table
+  missing, a column more or less, a type changed); column order does not count. The list:
+  `fact_transaction`, `fact_transaction_classified`, `dim_account`, `edicao_aplicada`, `report_saude`,
+  `report_saude_categoria`, `report_cartao`, `report_investimentos`, `report_investimentos_holdings`,
+  `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`.
 - **Domain routes.** The server reads the published tables, read-only, and answers the screens
   through routes that say what they mean ("transactions of this month"), not by handing over a
   whole table by name.
@@ -90,9 +95,9 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
   (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
 
-Left for later: the declared schema and the task that checks it at the end of each job that writes
-a published table (neither exists: there is no published list yet, only the one table the route
-reads); a route, and its test, for every other table of the list; the gate rule.
+Left for later: the task that checks the declared schema at the end of each job that writes a
+published table (df-8x0m.23.45.2); a route, and its test, for every other table of the list; the
+gate rule (df-8x0m.23.45.3).
 
 ## Left to the implementer
 

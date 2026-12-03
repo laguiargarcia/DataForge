@@ -987,10 +987,11 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.45"
+        "bead": "df-8x0m.23.45",
+        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python",
@@ -1875,6 +1876,23 @@
       "tags": [],
       "technology": "Pasta de arquivos .py",
       "title": "Pasta dos scripts (scripts/)"
+    },
+    {
+      "description": "A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), e a função que diz onde o lago difere dele; nenhuma task a chama ainda",
+      "id": "casaHoje.pipelineHoje.publicadasHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.publicadas.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
+      },
+      "tags": [],
+      "technology": "Python, polars, deltalake",
+      "title": "Tabelas publicadas"
     },
     {
       "description": "Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/",
@@ -5677,6 +5695,20 @@
       "target": "casaHoje.pipelineHoje.functionsHoje",
       "technology": null,
       "title": "Carrega por exec: Delta, validação, conexões"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.publicadasHoje: Importa o esquema declarado de report_investimentos_holdings",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "workspaces/GetFinance/scripts/report/report_lib.py"
+      },
+      "source": "casaHoje.pipelineHoje.reportHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.publicadasHoje",
+      "technology": null,
+      "title": "Importa o esquema declarado de report_investimentos_holdings"
     },
     {
       "description": null,

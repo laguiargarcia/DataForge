@@ -8,6 +8,7 @@ from datetime import timedelta
 import polars as pl
 
 from classificacao import SUB_INVESTIMENTOS
+from publicadas import PUBLICADAS
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
@@ -382,10 +383,7 @@ def _posicao_por_mes(fact: pl.DataFrame, positions: pl.DataFrame, holdings: pl.D
             .with_columns(fora.alias("fora")).drop("resgatado_em"))
 
 
-_HOLDINGS_SCHEMA = {
-    "holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
-    "due_date": pl.Date, "snapshot_date": pl.Date, "current_value": pl.Float64, "conta_no_investido": pl.Boolean,
-}
+_HOLDINGS_SCHEMA = PUBLICADAS["report_investimentos_holdings"]
 
 
 def investimentos_por_holding(fact: pl.DataFrame, positions: pl.DataFrame, holdings: pl.DataFrame,
