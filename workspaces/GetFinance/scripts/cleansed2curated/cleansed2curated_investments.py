@@ -26,6 +26,9 @@ investments_config_path = _workspace_root() / Path(
 
 inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
 holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {holding_uuid, alias}
+HOLDING_IDENTITIES_SCHEMA = {
+    "pluggy_holding_id": pl.Utf8, "holding_uuid": pl.Utf8, "natural_key": pl.Utf8, "last_seen": pl.Utf8,
+}
 
 # itemId -> institution, derived (no accounts.yaml): cleansed.account_ids carries every account id
 # raw ever had with its itemId and its current id; curated.dim_account carries the current id + the
@@ -105,19 +108,53 @@ located = located.with_columns(
     pl.when(no_institution).then(pl.lit("unknown")).otherwise("institution").alias("institution")
 )
 
-# The identities of the last run: a holding nobody named keeps the one it got.
-previous = {}
-if delta_table_exists(args.target, "dim_investment"):
-    last_dim = read_delta_table(args.target, "dim_investment")
-    previous = dict(zip(last_dim["pluggy_holding_id"].to_list(), last_dim["holding_uuid"].to_list(), strict=True))
+# The identities every earlier run gave (cleansed.holding_identities, written below; df-jppv.1):
+# an id keeps the one it got, and the new id of a reconnected holding takes the one its natural key
+# had, with or without an entry in investments.yaml. A lake from before that table starts it from
+# the dim_investment of the last run.
+previous, known = {}, {}
+if delta_table_exists(args.source, "holding_identities"):
+    stored = read_delta_table(args.source, "holding_identities")
+elif delta_table_exists(args.target, "dim_investment"):
+    stored = read_delta_table(args.target, "dim_investment").select(
+        "pluggy_holding_id", "holding_uuid",
+        pl.lit(None, dtype=pl.Utf8).alias("natural_key"), pl.lit(None, dtype=pl.Utf8).alias("last_seen"))
+else:
+    stored = pl.DataFrame(schema=HOLDING_IDENTITIES_SCHEMA)
+# last_seen: the fetch day the id had on the run before. It settles which of two ids that come
+# back together keeps the identity both had: the one that arrived last.
+last_seen = dict(zip(stored["pluggy_holding_id"].to_list(), stored["last_seen"].to_list(), strict=True))
+holdings = [
+    {"id": h["id"], "day": (h["ingested_at"] or "")[:10],
+     "last_seen": last_seen.get(h["id"]) or "",
+     "key": holding_natural_key(h["institution"], h["subtype"] or h["type"], h["dueDate"], h["name"])}
+    for h in located.iter_rows(named=True)
+]
+# The natural key of an id cleansed still has is the one of today; the stored one stands for an
+# id cleansed lost.
+key_now = {h["id"]: h["key"] for h in holdings}
+for row in stored.iter_rows(named=True):
+    previous[row["pluggy_holding_id"]] = row["holding_uuid"]
+    key = key_now.get(row["pluggy_holding_id"], row["natural_key"])
+    if key:
+        known.setdefault(key, set()).add(row["holding_uuid"])
 holding_uuids = assign_holding_uuids(
-    [
-        {"id": h["id"], "day": (h["ingested_at"] or "")[:10],
-         "key": holding_natural_key(h["institution"], h["subtype"] or h["type"], h["dueDate"], h["name"])}
-        for h in located.iter_rows(named=True)
-    ],
+    holdings,
     named=dict(zip(holding_map["pluggy_holding_id"].to_list(), holding_map["holding_uuid"].to_list(), strict=True)),
     previous=previous,
+    known=known,
+)
+# Only grows: one row per Pluggy id ever identified, never dropped with the curated layer. An id
+# cleansed does not have keeps its row (on the first run, the ones that come from the dim too).
+upsert_delta_table(
+    args.source, "holding_identities",
+    pl.DataFrame(
+        [{"pluggy_holding_id": h["id"], "holding_uuid": holding_uuids[h["id"]], "natural_key": h["key"],
+          "last_seen": h["day"]} for h in holdings]
+        + [row for row in stored.iter_rows(named=True) if row["pluggy_holding_id"] not in key_now],
+        schema=HOLDING_IDENTITIES_SCHEMA,
+    ),
+    keys=["pluggy_holding_id"],
 )
 # The alias follows the identity, not the Pluggy id: the new id of a reconnected holding shows it too.
 identified = (
@@ -132,8 +169,7 @@ identified = (
 # dim_investment (spec §5, grain holding_uuid). When two Pluggy ids carry one holding_uuid (the old
 # and the new id of a reconnected holding: cleansed keeps both), the row of the latest fetch stays,
 # so pluggy_holding_id is the current link and the report's joins on holding_uuid never double.
-# The table is rebuilt each run, but it is not stateless: the identity of a holding nobody named
-# is read back from it above.
+# The table is rebuilt each run; the identities come from cleansed.holding_identities above.
 # name = COALESCE(alias, raw Pluggy name): several CDBs of one bank share one raw name, so the alias
 # is what tells them apart. subtype is carried through (A19): within type=FIXED_INCOME it tells a
 # CDB from a TREASURY. Descriptive only: measures and currency stay in the fact (A18).

@@ -35,9 +35,13 @@ where to look up the script that writes a table; what each curated table holds:
   and is never dropped (the code comment says a past position has no source, but the raw
   daily `investments` partitions hold it, `landing/landing2raw.py::all_investments`). No code rebuilds
   it from them (df-0xtw): `reprocess.py` does not, the backup leaves it out (df-nuyz), and losing it
-  loses that history. `dim_investment` is overwritten like the rest, but the identity of a holding
-  that `config/investments.yaml` does not name is read back from the last run's table
-  (`cleansed2curated_investments.py::previous`, df-bl6n): without it the identity is derived again.
+  loses that history. `dim_investment` is overwritten like the rest; the identity of every holding
+  is kept in `cleansed.holding_identities`, merged by Pluggy id and never dropped
+  (`cleansed2curated_investments.py::stored`, df-jppv.1): an id keeps the `holding_uuid` it got and a
+  reconnected holding takes the one its natural key had, with or without an entry in
+  `config/investments.yaml`. A lake from before that table starts it from the last run's
+  `dim_investment`. Losing the table loses the identities the file once gave (the backup does not
+  copy it, df-jppv.9).
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every task downstream of it in the data chain is skipped, so their curated tables keep yesterday's;
   `calendar` and the check tasks whose edges accept `skipped` (`extrato`, `conferencia_fatura`) still
@@ -63,8 +67,8 @@ where to look up the script that writes a table; what each curated table holds:
   df-plnmm), but not when a fetch brings the old and the new item together, nor for an account with
   no bank code: then `dim_accounts` fails every day on "account_uuid is not unique" and every task
   after it is skipped. The whole rule: [Pluggy doc](../getfinance-pluggy-integration.md), end of §4.
-- `dim_investments` writes `investments_unmapped` into **cleansed**, not curated
-  (`cleansed2curated_investments.py::unmapped`). It is a list, not a quarantine: a holding that
+- `dim_investments` writes `investments_unmapped` and `holding_identities` into **cleansed**, not curated
+  (`cleansed2curated_investments.py::unmapped`, `::stored`). It is a list, not a quarantine: a holding that
   `config/investments.yaml` does not name is in `dim_investment` and in the position, under a
   derived `holding_uuid` (df-bl6n).
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were

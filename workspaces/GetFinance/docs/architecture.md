@@ -18,7 +18,8 @@ data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON
    │      (transform: dedupe by id, type-cast, rename accountName→account)
    ▼
 data/cleansed/<table>/   (Delta tables: transactions, accounts, account_ids, bills, investments;
-                          investments_unmapped is written by the curated task dim_investments)
+                          investments_unmapped and holding_identities are written by the curated
+                          task dim_investments)
    │  cleansed2curated/*.py     (build star schema: conformed dims + facts)
    ▼
 data/curated/<table>/    (Delta tables: dim_account, dim_investment, dim_calendar,
@@ -68,8 +69,13 @@ overwrites a leftover.
 
 ### cleansed — Delta tables
 Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
-(`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `investments_unmapped`. No account is
+(`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `investments_unmapped`, `holding_identities`. No account is
 quarantined since df-6j6: every account flows to `dim_account`.
+
+`holding_identities` is the one cleansed table the raw cannot rebuild: one row per Pluggy holding
+id ever identified (`pluggy_holding_id`, `holding_uuid`, `natural_key`, `last_seen`: the fetch day the id had on the last run), merged by id
+and never dropped (`cleansed2curated_investments.py::stored`, DataForge df-jppv.1). It is where a
+holding's identity lives; the backup does not copy it yet (DataForge df-jppv.9).
 
 An account Pluggy re-created under a new id (a delete-and-recreate of its item) is one account
 (DataForge df-plnmm): `functions.py::current_account_ids` maps the old id to the current one when both
@@ -127,13 +133,15 @@ description VARCHAR, account VARCHAR, ingested_at
 ### curated — Delta tables (star schema)
 Delta tables at `data/curated/<table>/`, written by the scripts under `scripts/cleansed2curated/`
 (most write one table; `extrato` and `veredito_suspeitos` write three, and `dim_investments`
-writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated_investments.py::dim`, `::unmapped`):
+writes `dim_investment` and cleansed's `investments_unmapped` and `holding_identities`,
+`cleansed2curated_investments.py::dim`, `::unmapped`, `::stored`):
 
 - `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
 - `dim_investment` — one row per stable investment identity (`holding_uuid`), for every cleansed holding:
   the identity `config/investments.yaml` gives it or, without an entry there, a derived one
   (`functions.py::assign_holding_uuids`: institution, kind, maturity day; DataForge df-bl6n), which the
-  holding keeps from one run to the next and across a reconnect. Cleansed's
+  holding keeps from one run to the next and across a reconnect: every identity given is stored in
+  cleansed's `holding_identities`, so it stays when the file loses the entry or the dim is lost. Cleansed's
   `investments_unmapped` lists the holdings that got a derived one. Full overwrite.
 - `dim_calendar` — date dimension (see below). Full overwrite.
 - `dim_counterparty` — one row per counterparty document of `cleansed.transactions` (`dim_counterparty.py:8-9`). Full overwrite.

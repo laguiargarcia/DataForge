@@ -1,3 +1,4 @@
+import shutil
 import tempfile
 from datetime import date
 
@@ -318,6 +319,106 @@ def test_unnamed_holding_of_an_item_without_accounts_enters_as_unknown(tmp_path)
         ("unknown-cdb-2031-07-22", "unknown")]
 
 
+def _identities(tmp_path: Path) -> dict:
+    stored = _delta_util.read(tmp_path, "cleansed", "holding_identities")
+    return dict(zip(stored["pluggy_holding_id"].to_list(), stored["holding_uuid"].to_list(), strict=True))
+
+
+_CDB_FICTICIO = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
+                 "dueDate": "2031-07-22T03:00:00.000Z"}
+
+
+def test_identities_stay_when_the_yaml_loses_its_entries(tmp_path):
+    # df-jppv.1: the identity the yaml gave is stored by the pipeline, so emptying the file changes none.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"},
+                                          {**_CDB_FICTICIO, "id": "inv-b", "dueDate": None, "name": "Fundo"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "apelidado-a", "alias": "CDB A"}}))
+    before = _identities(tmp_path)
+    assert before == {"inv-a": "apelidado-a", "inv-b": "banco-ficticio-cdb-fundo"}
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert _identities(tmp_path) == before
+    assert {r["holding_uuid"] for r in _read_dim(tmp_path)} == set(before.values())
+
+
+def test_identities_stay_when_the_dim_is_lost(tmp_path):
+    # The dim is rebuilt every run and may be dropped with the curated layer: the identities are not in it.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}, {**_CDB_FICTICIO, "id": "inv-b"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-b": {"holding_uuid": "apelidado-b", "alias": "CDB B"}}))
+    before = _identities(tmp_path)
+    shutil.rmtree(tmp_path / "curated" / "dim_investment")
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert _identities(tmp_path) == before == {"inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "apelidado-b"}
+
+
+def test_reconnected_holding_takes_the_stored_identity_of_its_natural_key(tmp_path):
+    # The yaml named the holding once; with no entry left, its new id still continues it.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-old", "ingested_at": "2026-01-01T00:00:00Z"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-old": {"holding_uuid": "apelidado", "alias": "CDB"}}))
+    _seed_cleansed_investments(tmp_path, [
+        {**_CDB_FICTICIO, "id": "inv-old", "ingested_at": "2026-01-01T00:00:00Z"},
+        {**_CDB_FICTICIO, "id": "inv-new", "ingested_at": "2026-02-01T00:00:00Z"}])
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert _identities(tmp_path) == {"inv-old": "apelidado", "inv-new": "apelidado"}
+    assert [(r["holding_uuid"], r["pluggy_holding_id"]) for r in _read_dim(tmp_path)] == [("apelidado", "inv-new")]
+
+
+def test_a_lake_from_before_the_stored_identities_starts_them_from_the_dim(tmp_path):
+    # The first run after df-jppv.1 in prod: no cleansed.holding_identities yet, the dim of the last run is there.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "apelidado-a", "alias": "CDB A"}}))
+    shutil.rmtree(tmp_path / "cleansed" / "holding_identities")
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert _identities(tmp_path) == {"inv-a": "apelidado-a"}
+
+
+def test_an_id_the_dim_had_and_cleansed_lost_is_stored_on_the_first_run(tmp_path):
+    # The first run writes what it starts from, so an id that is not in cleansed that day is not forgotten.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "apelidado-a", "alias": "CDB A"}}))
+    shutil.rmtree(tmp_path / "cleansed" / "holding_identities")
+    _seed_empty_cleansed(tmp_path)
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert _identities(tmp_path) == {"inv-a": "apelidado-a"}
+
+
+def test_of_two_ids_that_shared_an_identity_the_one_that_arrived_last_keeps_it(tmp_path):
+    # inv-b took the identity while inv-a was away; inv-a came back alone and had it last; then both arrive.
+    def fetch(*rows):
+        _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": i, "ingested_at": f"2026-01-{d:02d}T00:00:00Z"}
+                                              for i, d in rows])
+        _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    fetch(("inv-a", 1))
+    fetch(("inv-a", 1), ("inv-b", 3))
+    fetch(("inv-a", 5), ("inv-b", 3))
+    fetch(("inv-a", 6), ("inv-b", 6))
+
+    assert _identities(tmp_path) == {"inv-a": "banco-ficticio-cdb-2031-07-22", "inv-b": "banco-ficticio-cdb-2031-07-22-2"}
+
+
 _FN = _delta_util.exec_functions({})
 _FETCH = st.lists(st.tuples(st.integers(0, 5), st.sampled_from(["k1", "k2"])), max_size=5, unique_by=lambda h: h[0])
 
@@ -328,17 +429,20 @@ _FETCH = st.lists(st.tuples(st.integers(0, 5), st.sampled_from(["k1", "k2"])), m
                              max_size=3).filter(lambda m: len(set(m.values())) == len(m)))
 def test_identities_over_many_fetches(days, named):
     # The daily job, day after day, as dim_investments does it: cleansed holds the latest row of
-    # every id ever fetched, the dim keeps the latest id of each holding_uuid, and the next run reads
-    # that dim back. Whatever arrives and whatever the yaml names (the derived identities included):
-    # the holdings of one fetch never share a holding_uuid (the dim would drop one, df-bl6n), and an
+    # every id ever fetched and the next run reads back the identity each id got and the ones each
+    # natural key had (cleansed.holding_identities). Whatever arrives and whatever the yaml names
+    # (the derived identities included): the holdings of one fetch never share a holding_uuid (the dim would drop one, df-bl6n), and an
     # id keeps its holding_uuid (a change counts it twice in the month) unless the yaml gives that
-    # identity to another holding of its fetch.
+    # identity to another holding of its fetch, or another id that had it and arrived later than this
+    # one before this fetch is in its fetch.
     named = {f"inv-{n}": uuid for n, uuid in named.items()}
-    cleansed, previous, seen = {}, {}, {}
+    cleansed, previous, known, seen = {}, {}, {}, {}
     for day, fetch in enumerate(days):
         for n, key in fetch:
-            cleansed[f"inv-{n}"] = {"id": f"inv-{n}", "day": f"2026-01-{day + 1:02d}", "key": seen.setdefault(n, key)}
-        uuids = _FN["assign_holding_uuids"](list(cleansed.values()), named, previous)
+            last_seen = cleansed.get(f"inv-{n}", {}).get("last_seen", "")
+            cleansed[f"inv-{n}"] = {"id": f"inv-{n}", "day": f"2026-01-{day + 1:02d}", "last_seen": last_seen,
+                                    "key": seen.setdefault(n, key)}
+        uuids = _FN["assign_holding_uuids"](list(cleansed.values()), named, previous, known)
 
         assert set(uuids) == set(cleansed), "every cleansed holding has an identity"
         assert all(uuids.values()), "an identity is never empty"
@@ -347,13 +451,17 @@ def test_identities_over_many_fetches(days, named):
         for holding_id, uuid in previous.items():
             day_of = cleansed[holding_id]["day"]
             named_that_day = {named[i] for i, h in cleansed.items() if i in named and h["day"] == day_of}
-            if holding_id not in named and uuid not in named_that_day:
+            took_it = any(previous.get(i) == uuid and h["day"] == day_of
+                          and h["last_seen"] > cleansed[holding_id]["last_seen"] for i, h in cleansed.items())
+            if holding_id not in named and uuid not in named_that_day and not took_it:
                 assert uuids[holding_id] == uuid, "a holding changed identity"
 
-        latest = {}
-        for h in sorted(cleansed.values(), key=lambda h: (h["day"], h["id"])):
-            latest[uuids[h["id"]]] = h["id"]
-        previous = {holding_id: uuid for uuid, holding_id in latest.items()}
+        known = {}
+        for holding_id, uuid in uuids.items():
+            known.setdefault(cleansed[holding_id]["key"], set()).add(uuid)
+        for h in cleansed.values():
+            h["last_seen"] = h["day"]
+        previous = dict(uuids)
 
 
 _KINDS = st.sampled_from([("FIXED_INCOME", "CDB"), ("FIXED_INCOME", "TREASURY"), ("EQUITY", None),
