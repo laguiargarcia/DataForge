@@ -81,6 +81,26 @@ export type Resumo = {
 }
 export const lerResumo = (mes: string) => pedir<Resumo>('GET', `resumo?mes=${mes}`)
 
+/** Um holding de report_investimentos_holdings (ninho/financas/leitura.py::COLUNAS_HOLDINGS): `nome` é o nome
+ * publicado e `apelido` o que a pessoa gravou (aplicado ou não), ou null; o vencimento vem AAAA-MM-DD. */
+export type Holding = {
+  holding_uuid: string
+  nome: string | null
+  apelido: string | null
+  instituicao: string | null
+  subtipo: string | null
+  vencimento: string | null
+  valor: number | null
+  conta_no_investido: boolean
+}
+/** Os holdings publicados, os que contam no Investido primeiro, e a soma dos que contam. */
+export type Investimentos = { holdings: Holding[]; investido: number }
+export const lerInvestimentos = () => pedir<Investimentos>('GET', 'investimentos')
+// O holding vai no corpo, nunca no endereço: o registro de acessos do servidor guarda o endereço.
+export const apelidar = (holding_uuid: string, apelido: string) =>
+  pedir<{ holding_uuid: string; apelido: string }>('PUT', 'investimentos/apelido', { holding_uuid, apelido })
+export const tirarApelido = (holding_uuid: string) => pedir<void>('DELETE', 'investimentos/apelido', { holding_uuid })
+
 export const salvarCategoria = (antiga: string | null, c: Categoria) =>
   antiga === null ? pedir<Categoria>('POST', 'categorias', c) : pedir<Categoria>('PUT', `categorias/${segmento(antiga)}`, c)
 export const apagarCategoria = (subcategoria: string) => pedir<void>('DELETE', `categorias/${segmento(subcategoria)}`)

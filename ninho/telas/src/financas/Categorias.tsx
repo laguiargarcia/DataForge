@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type Edicoes, type Regra } from './api'
+import { useState } from 'react'
+import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type Regra } from './api'
 import { mensagem } from './aplicar'
 import { textoEfeito } from './efeito'
+import { useLeitura } from './leitura'
 
 // A parte Categorias do módulo finanças (df-8x0m.23.19.5): as regras
 // (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
@@ -9,7 +10,6 @@ import { textoEfeito } from './efeito'
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
 // aparece por `aoGravar`. Lista vazia é o estado normal da pessoa nova.
 
-type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: Edicoes }
 type Campo<T> = { campo: keyof T & string; rotulo: string; opcoes?: string[] }
 type Aviso = { resumo: string; aviso: string | null }
 
@@ -137,21 +137,7 @@ export function Categorias({ aplicados, aoGravar }: Readonly<{
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
   aoGravar: () => void
 }>) {
-  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
-  // Cada leitura tem o seu número: só a última vale, e sair da tela invalida a que estiver no ar.
-  const leitura = useRef(0)
-  const carregar = useCallback((silencioso: boolean) => {
-    const minha = ++leitura.current
-    if (!silencioso) setCarga({ fase: 'carregando' })
-    return lerEdicoes().then(
-      valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
-      e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
-    )
-  }, [])
-  useEffect(() => {
-    carregar(false)
-    return () => { leitura.current++ }
-  }, [carregar, aplicados])
+  const { carga, carregar } = useLeitura(lerEdicoes, aplicados)
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
   if (carga.fase === 'erro') {
