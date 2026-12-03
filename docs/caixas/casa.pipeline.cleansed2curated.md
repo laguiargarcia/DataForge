@@ -81,7 +81,7 @@ where to look up the script that writes a table; what each curated table holds:
 
 ## How to run and test
 
-- In the jobs; `dim_accounts` and `dim_investments` (after `classify`, for the owners and the aliases), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
+- In the jobs; `dim_accounts` and `dim_investments` (after `classify`, for the owners and the aliases), `dono_das_contas` (the owner of today onto `fact_transaction` and the three `extrato*`, which an apply does not rebuild; `dono_das_contas.py`), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
   (`jobs/reclassificar/job.yaml`), `extrato` in its own job `extrato`, followed there by
   `veredito_suspeitos` (`jobs/extrato/job.yaml`).
 - Tests: one file per script (`tests/test_cleansed2curated*.py`, `tests/test_dim_*.py`,

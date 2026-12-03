@@ -309,6 +309,7 @@ def test_no_task_sends_a_message_out_of_the_house():
 
 
 @pytest.mark.parametrize("case", [(None, "success"), ("classify", "failed"), ("dim_accounts", "failed"),
+                                  ("dono_das_contas", "failed"),
                                   ("dim_investments", "failed"),
                                   ("report", "failed"),
                                   ("conferencia_saldo", "failed"), ("lancamentos_suspeitos", "failed"),
