@@ -49,6 +49,8 @@ COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution":
 
 # The holdings the Investimentos screen lists: the published column and the name the route gives it.
 HOLDINGS = "report_investimentos_holdings"
+COLUNAS_HOLDINGS = {"holding_uuid": "holding_uuid", "name": "nome", "institution": "instituicao", "subtype": "subtipo",
+                    "due_date": "vencimento", "current_value": "valor", "conta_no_investido": "conta_no_investido"}
 
 # What the classification reads whole, and the version of the edits the pipeline last applied.
 FATOS = "fact_transaction"
@@ -57,8 +59,6 @@ APLICADA = "edicao_aplicada"
 # The accounts a statement is matched against: an internal table of the cleansed layer, outside the
 # published list (df-br03u).
 CONTAS_DO_EXTRATO = "accounts"
-COLUNAS_HOLDINGS = {"holding_uuid": "holding_uuid", "name": "nome", "institution": "instituicao", "subtype": "subtipo",
-                    "due_date": "vencimento", "current_value": "valor", "conta_no_investido": "conta_no_investido"}
 
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 

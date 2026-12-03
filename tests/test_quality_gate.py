@@ -176,6 +176,55 @@ def test_ninho_reads_only_published_tables_through_leitura(tmp_path, monkeypatch
     assert rules_for(tmp_path, monkeypatch, "workspaces/ws/scripts/x.py", source) == [("DF001", 23)]
 
 
+def test_a_name_imported_under_an_alias_counts_as_what_it_imported(tmp_path, monkeypatch):
+    """Review of df-8x0m.23.45.3: an alias neither hides _ler nor a lake reader."""
+    _published(tmp_path, ["publicada"])
+    source = (
+        "import polars as p\n"
+        "from deltalake import DeltaTable as DT\n"
+        "from ninho.financas.leitura import _ler as ler\n"
+        "from polars import read_parquet as rp\n"
+        "def f(w):\n"
+        "    return ler(w, 'interna', None, 'cleansed')\n"
+        "def g(path):\n"
+        "    return rp(path), DT(path), p.read_parquet(path)\n"
+        "apelido = ler\n"
+    )
+    found = sorted(rules_for(tmp_path, monkeypatch, "ninho/financas/rotas.py", source))
+    assert found == [("DF006", 6), ("DF006", 6), ("DF006", 8), ("DF006", 8), ("DF006", 8), ("DF006", 9)]
+
+
+@pytest.mark.parametrize("lista", [
+    None,
+    "PUBLICADAS = {\n",
+    "OUTRA = {'publicada': {}}\n",
+    "PUBLICADAS = dict(publicada={})\n",
+    "A = {'outra': {}}\nPUBLICADAS = A | {'publicada': {}}\n",
+    "A = {'outra': {}}\nPUBLICADAS = {**A, 'publicada': {}}\n",
+    "NOME = 'publicada'\nPUBLICADAS = {NOME: {}}\n",
+])
+def test_a_published_list_that_cannot_be_read_is_one_finding_that_says_so(tmp_path, monkeypatch, lista):
+    """Missing, not parsing, or not a dict literal with string keys: the rule fails closed with one finding per
+    file that says the list cannot be read, never a partial list nor 'add it to PUBLICADAS' per table."""
+    if lista is not None:
+        (tmp_path / gate.PUBLISHED_LIST).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / gate.PUBLISHED_LIST).write_text(lista, encoding="utf-8")
+    source = "PUB = 'publicada'\nOUTRA = 'outra'\ndef f(w):\n    return _ler(w, PUB, None), _ler(w, OUTRA, None)\n"
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    (tmp_path / "ninho").mkdir(exist_ok=True)
+    (tmp_path / "ninho" / "m.py").write_text(source, encoding="utf-8")
+    found = gate.project_rules(["ninho/m.py"])
+    assert [(f.code, f.line) for f in found] == [("DF006", 4)]
+    assert "published list cannot be read" in found[0].message
+
+
+def test_an_annotated_published_list_is_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    (tmp_path / gate.PUBLISHED_LIST).parent.mkdir(parents=True)
+    (tmp_path / gate.PUBLISHED_LIST).write_text("PUBLICADAS: dict = {'publicada': {}, 'outra': {}}\n", encoding="utf-8")
+    assert gate.published_tables() == {"publicada", "outra"}
+
+
 def test_a_table_dropped_from_the_list_while_leitura_reads_it_fails(tmp_path, monkeypatch):
     """The real leitura.py against the real list passes; drop one table it reads from the list and DF006 names it."""
     real = sorted(gate.published_tables())

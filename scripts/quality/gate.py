@@ -294,17 +294,21 @@ def _suppressed(tokens: list[tokenize.TokenInfo]) -> dict[int, set[str]]:
     return lines
 
 
-def published_tables() -> set[str]:
-    """The keys of PUBLICADAS in the pipeline's file, read with ast; empty when the file or the dict is missing."""
+def published_tables() -> set[str] | str:
+    """The keys of PUBLICADAS in the pipeline's file, read with ast; or why the list cannot be read (the file
+    missing or not parsing, PUBLICADAS missing, not a dict literal, or a key that is not a string literal)."""
     try:
         tree = ast.parse((ROOT / PUBLISHED_LIST).read_text(encoding="utf-8"))
-    except (OSError, SyntaxError, UnicodeDecodeError):
-        return set()
+    except (OSError, SyntaxError, UnicodeDecodeError) as error:
+        return f"{PUBLISHED_LIST} cannot be read: {type(error).__name__}"
     for node in tree.body:
-        if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
-                and any(isinstance(t, ast.Name) and t.id == "PUBLICADAS" for t in node.targets)):
-            return {k.value for k in node.value.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
-    return set()
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        if any(isinstance(t, ast.Name) and t.id == "PUBLICADAS" for t in targets):
+            keys = node.value.keys if isinstance(node.value, ast.Dict) else [None]
+            if all(isinstance(k, ast.Constant) and isinstance(k.value, str) for k in keys):
+                return {k.value for k in keys}
+            return f"PUBLICADAS in {PUBLISHED_LIST} is not a dict literal whose keys are all string literals"
+    return f"{PUBLISHED_LIST} has no PUBLICADAS at module level"
 
 
 def _module_constants(tree: ast.Module) -> dict[str, object]:
@@ -336,9 +340,16 @@ def _argument(call: ast.Call, position: int, keyword: str) -> ast.expr | None:
     return next((k.value for k in call.keywords if k.arg == keyword), None)
 
 
-def _name_of(node: ast.AST) -> str | None:
+def _imported_as(tree: ast.Module) -> dict[str, str]:
+    """Each local name an import binds under an alias (`from polars import read_parquet as rp`), and what it
+    imported."""
+    return {a.asname: a.name.rpartition(".")[2] for n in ast.walk(tree) if isinstance(n, ast.Import | ast.ImportFrom)
+            for a in n.names if a.asname}
+
+
+def _name_of(node: ast.AST, aliases: dict[str, str]) -> str | None:
     if isinstance(node, ast.Name):
-        return node.id
+        return aliases.get(node.id, node.id)
     if isinstance(node, ast.Attribute):
         return node.attr
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
@@ -354,16 +365,16 @@ def _home_nodes(rel: str, tree: ast.Module) -> set[int]:
             for n in ast.walk(d)}
 
 
-def _read_call(rel: str, call: ast.Call, constants: dict[str, object], published: set[str]) -> list[Finding]:
-    """DF006 for one call of _ler: a table that is not a module constant naming a published table, a layer
-    other than curated."""
+def _read_call(rel: str, call: ast.Call, constants: dict[str, object], published: set[str] | None) -> list[Finding]:
+    """DF006 for one call of _ler: a table that is not a module constant naming a published table (not looked
+    at when ``published`` is None: the list cannot be read), a layer other than curated."""
     found = []
     tabela = _argument(call, 1, "tabela")
     value = _constant_value(tabela, constants)
     if not isinstance(value, str):
         found.append(Finding(rel, "DF006", call.lineno, "_ler gets its table from something other than a constant "
                              "of this module: name the table in a constant, so the gate can check it"))
-    elif value not in published:
+    elif published is not None and value not in published:
         found.append(Finding(rel, "DF006", call.lineno, f"ninho reads '{value}', not a published table: add it to "
                              f"PUBLICADAS ({PUBLISHED_LIST}) or read a published one"))
     camada = _argument(call, 3, "camada")
@@ -374,25 +385,32 @@ def _read_call(rel: str, call: ast.Call, constants: dict[str, object], published
     return found
 
 
-def lake_reads(rel: str, published: set[str]) -> list[Finding]:
+def lake_reads(rel: str, published: set[str] | str) -> list[Finding]:
     """DF006 in a file of ninho/: a lake reader named outside leitura._ler, _ler used other than called, and each
-    call of _ler that reads a table outside the published list or outside data/curated."""
+    call of _ler that reads a table outside the published list or outside data/curated. A name imported under
+    an alias counts as what it imported. When the list cannot be read (``published`` is the reason), the file's
+    first call of _ler carries one finding that says why, in place of one per table."""
     try:
         tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
     except (SyntaxError, UnicodeDecodeError):
         return []  # ruff reports the syntax error
-    constants, home = _module_constants(tree), _home_nodes(rel, tree)
+    constants, home, aliases = _module_constants(tree), _home_nodes(rel, tree), _imported_as(tree)
     called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+    reads = sorted((n for n in ast.walk(tree) if isinstance(n, ast.Call) and _name_of(n.func, aliases) == LAKE_READ_HOME[1]),
+                   key=lambda n: (n.lineno, n.col_offset))
     found = []
+    if isinstance(published, str) and reads:
+        found.append(Finding(rel, "DF006", reads[0].lineno, f"the published list cannot be read, so no table of ninho "
+                             f"can be checked: {published}"))
+    for call in reads:
+        found += _read_call(rel, call, constants, None if isinstance(published, str) else published)
     for node in ast.walk(tree):
-        name = _name_of(node)
+        name = _name_of(node, aliases)
         if name in LAKE_READERS and id(node) not in home:
             found.append(Finding(rel, "DF006", node.lineno, f"{name} outside leitura._ler: ninho reads the lake "
                                  "only there, so the gate sees each table it reads"))
         elif name == LAKE_READ_HOME[1] and not isinstance(node, ast.Constant) and id(node) not in called:
             found.append(Finding(rel, "DF006", node.lineno, "_ler used other than called: call it with a table constant"))
-        if isinstance(node, ast.Call) and _name_of(node.func) == LAKE_READ_HOME[1]:
-            found += _read_call(rel, node, constants, published)
     return found
 
 
