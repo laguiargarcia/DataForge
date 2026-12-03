@@ -29,10 +29,10 @@ model {
     comumTelasHoje = componente 'Comum às telas' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.comumTelas.md 'doc'
-      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, e o Logo, que importa o logo-ninho.svg de ninho/identidade'
+      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam'
       technology 'React, TypeScript'
       metadata {
-        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/Logo.tsx']
+        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts']
       }
     }
     listaTelasHoje = componente 'Tela da lista de compras' {
@@ -100,9 +100,14 @@ model {
       codigo ['ninho/telas/src/desejos/Desejos.tsx']
     }
   }
+  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou: só o admin escolhe de quem são os dados' {
+    metadata {
+      codigo ['ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts']
+    }
+  }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor e trata a recusa do servidor, mostra o Logo' {
     metadata {
-      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx']
+      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts']
     }
   }
 

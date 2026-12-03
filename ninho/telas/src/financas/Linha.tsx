@@ -6,6 +6,8 @@ type Props = Readonly<{
   transacao: Transacao
   correcao: Correcao | undefined
   categorias: Categoria[]
+  /** Os dados de outra pessoa: a linha só mostra, não abre para corrigir. */
+  soLeitura: boolean
   aberta: boolean
   alternar: () => void
   gravado: () => void
@@ -26,7 +28,7 @@ function porCategoria(categorias: Categoria[]): [string, Categoria[]][] {
 
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function Linha({ transacao: t, correcao, categorias, aberta, alternar, gravado }: Props) {
+export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado }: Props) {
   const atual = correcao?.subcategoria ?? t.subcategoria ?? ''
   const [escolhida, setEscolhida] = useState(atual)
   const [gravando, setGravando] = useState(false)
@@ -39,21 +41,29 @@ export function Linha({ transacao: t, correcao, categorias, aberta, alternar, gr
     pedido.then(() => { setGravando(false); gravado() }, e => { setGravando(false); setErro(mensagem(e)) })
   }
 
+  const classeResumo = 'w-full flex items-start gap-3 px-4 py-3 min-h-14'
+  const resumo = (
+    <>
+      <span className="flex-1 min-w-0">
+        <span className="block font-medium truncate">{t.description_normalized}</span>
+        <span className="block text-[14px] text-secundario">
+          {diaMes(t.date)} · {tipoConta(t.account_type)} · <span data-campo="categoria">{t.subcategoria ?? 'Sem categoria'}</span>
+          {t.corrigida && <span className="text-acento"> · corrigida</span>}
+        </span>
+        {mudanca && <span className="block text-[14px] text-acento">→ {mudanca} (falta aplicar)</span>}
+      </span>
+      <span className={`shrink-0 font-medium tabular-nums ${t.amount_signed > 0 ? 'text-entrada' : ''}`}>
+        {brl(t.amount_signed)}
+      </span>
+    </>
+  )
+
+  if (soLeitura) return <li className={`border-b border-linha last:border-b-0 text-left ${classeResumo}`}>{resumo}</li>
   return (
     <li className="border-b border-linha last:border-b-0">
       <button type="button" aria-expanded={aberta} onClick={() => { setEscolhida(atual); setErro(null); alternar() }}
-        className="w-full flex items-start gap-3 px-4 py-3 min-h-14">
-        <span className="flex-1 min-w-0">
-          <span className="block font-medium truncate">{t.description_normalized}</span>
-          <span className="block text-[14px] text-secundario">
-            {diaMes(t.date)} · {tipoConta(t.account_type)} · <span data-campo="categoria">{t.subcategoria ?? 'Sem categoria'}</span>
-            {t.corrigida && <span className="text-acento"> · corrigida</span>}
-          </span>
-          {mudanca && <span className="block text-[14px] text-acento">→ {mudanca} (falta aplicar)</span>}
-        </span>
-        <span className={`shrink-0 font-medium tabular-nums ${t.amount_signed > 0 ? 'text-entrada' : ''}`}>
-          {brl(t.amount_signed)}
-        </span>
+        className={classeResumo}>
+        {resumo}
       </button>
       {aberta && (
         <div className="px-4 pb-4 flex flex-col gap-3">

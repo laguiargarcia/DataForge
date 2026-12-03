@@ -5,6 +5,7 @@ code:
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
   - ninho/telas/src/pedido.ts
+  - ninho/telas/src/pessoas.ts
 status: pronto
 ---
 
@@ -23,6 +24,9 @@ status: pronto
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) and the
   admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
+- **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
+  [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
+  (the admin's "De quem"). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
 - No local store, no queue: needs the network (`src/dados.ts:3-6`).
@@ -38,7 +42,7 @@ status: pronto
 
 ## How to run and test
 
-`npm test` in `ninho/telas` runs `src/pedido.test.ts`; `useDados` is covered through the browser
+`npm test` in `ninho/telas` runs `src/pedido.test.ts` and `src/pessoas.test.ts`; `useDados` is covered through the browser
 tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (offline, failed re-read) and
 "na Lista, uma releitura que falha mantém os itens…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade". Commands:
 [commands.md, "The ninho screen"](../commands.md).

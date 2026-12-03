@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
-import { desfazerExplicacao, explicar, lerConferencia } from './api'
+import { desfazerExplicacao, explicar, lerConferencia, type DeQuem } from './api'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
 
@@ -9,6 +9,7 @@ import { montarConferencia, type Conferencia as Montada, type Intervalo, type Su
 // o desenho parte da tela grande: o resumo (ou o intervalo aberto) ao lado da lista de intervalos. No
 // celular uma coluna só: a lista e o resumo; ao abrir um intervalo ele toma o lugar da lista.
 // Gravar ou apagar uma explicação muda a versão das edições (`aoGravar`): a faixa de pendência aparece.
+// Com os dados de outra pessoa a explicação só se lê: nada se marca nem se desfaz.
 
 type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: Montada }
 
@@ -67,7 +68,7 @@ const AVISO_DA_MARCA = {
   mudou: 'A diferença do intervalo mudou desde a marca, e o Aplicar não a aceita: desfaça e marque de novo.',
 } as const
 
-function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Promise<void> }>) {
+function Explicacao({ i, aoMudar, soLeitura }: Readonly<{ i: Intervalo; aoMudar: () => Promise<void>; soLeitura: boolean }>) {
   const [motivo, setMotivo] = useState<string | null>(null)   // null: formulário fechado
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -85,18 +86,19 @@ function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Prom
   const salvar = () => explicar(i.conta, i.ateIso, motivo ?? '')
   const desfazer = () => desfazerExplicacao(i.conta, i.ateIso)
 
+  const podeExplicar = i.podeExplicar && !soLeitura
   let corpo = null
   if (i.explicacao !== null) {
     corpo = (
       <>
         <p className="m-0 break-words">{i.explicacao}</p>
         {i.falta && <p className="m-0 text-[14px] text-secundario">{AVISO_DA_MARCA[i.falta]}</p>}
-        {i.marcada && <button type="button" className={`${botao} self-start text-acento`} disabled={gravando} onClick={() => executar(desfazer())}>Desfazer</button>}
+        {i.marcada && !soLeitura && <button type="button" className={`${botao} self-start text-acento`} disabled={gravando} onClick={() => executar(desfazer())}>Desfazer</button>}
       </>
     )
-  } else if (i.podeExplicar && motivo === null) {
+  } else if (podeExplicar && motivo === null) {
     corpo = <button type="button" className={`${botao} self-start bg-marca text-texto`} onClick={() => { setErro(null); setMotivo('') }}>Marcar como explicado</button>
-  } else if (i.podeExplicar) {
+  } else if (podeExplicar) {
     corpo = (
       <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); if (motivo?.trim() && !gravando) executar(salvar()) }}>
         <label className="flex flex-col gap-1 text-[14px] text-secundario">
@@ -121,7 +123,7 @@ function Explicacao({ i, aoMudar }: Readonly<{ i: Intervalo; aoMudar: () => Prom
   )
 }
 
-function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => void; aoMudar: () => Promise<void> }>) {
+function Detalhe({ i, voltar, aoMudar, soLeitura }: Readonly<{ i: Intervalo; voltar: () => void; aoMudar: () => Promise<void>; soLeitura: boolean }>) {
   // O botão tocado na lista some: o detalhe começa do topo, com o foco no caminho de volta.
   const botaoVoltar = useRef<HTMLButtonElement>(null)
   // Lado a lado (PC) a lista fica à vista e o detalhe acompanha: a página não anda nem o foco sai da lista.
@@ -131,7 +133,7 @@ function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => 
     botaoVoltar.current?.focus({ preventScroll: true })
   }, [i.id])
   return (
-    <section className={`${cartao} lg:sticky lg:top-48 lg:max-h-[calc(100dvh-12rem-72px-env(safe-area-inset-bottom))] lg:overflow-y-auto`} aria-label="Intervalo">
+    <section className={`${cartao} lg:sticky lg:top-48 lg:max-h-[calc(100dvh-12rem-var(--de-quem,0px)-72px-env(safe-area-inset-bottom))] lg:overflow-y-auto`} aria-label="Intervalo">
       <button type="button" ref={botaoVoltar} onClick={voltar}
         className={`${botao} self-start pl-3 bg-faixa text-acento gap-1.5`}>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
@@ -150,7 +152,7 @@ function Detalhe({ i, voltar, aoMudar }: Readonly<{ i: Intervalo; voltar: () => 
           </div>
         ))}
       </div>
-      <Explicacao key={i.id} i={i} aoMudar={aoMudar} />
+      <Explicacao key={i.id} i={i} aoMudar={aoMudar} soLeitura={soLeitura} />
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[16px] font-semibold">Suspeitos</h2>
         <Suspeitos itens={i.suspeitos} vazio="Nenhum lançamento suspeito neste intervalo." />
@@ -186,7 +188,9 @@ function Lista({ c, ativo, escolher, escondida, secao }: Readonly<{ c: Montada; 
   )
 }
 
-export function Conferencia({ aplicados, aoGravar }: Readonly<{
+export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
+  /** De quem é a conferência (null: de quem entrou, a única que marca uma explicação). */
+  pessoa: DeQuem
   /** Quantos aplicar terminaram: a conferência publicada pode ter mudado, relê. */
   aplicados: number
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
@@ -199,11 +203,11 @@ export function Conferencia({ aplicados, aoGravar }: Readonly<{
   const carregar = useCallback((silencioso: boolean) => {
     const minha = ++leitura.current
     if (!silencioso) setCarga({ fase: 'carregando' })
-    return lerConferencia().then(
+    return lerConferencia(pessoa).then(
       d => { if (leitura.current === minha) setCarga({ fase: 'ok', valor: montarConferencia(d.intervalos, d.suspeitos, d.explicacoes) }) },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [])
+  }, [pessoa])
   useEffect(() => {
     carregar(false)
     return () => { leitura.current++ }
@@ -239,7 +243,7 @@ export function Conferencia({ aplicados, aoGravar }: Readonly<{
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
       {intervalo
-        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} />
+        ? <Detalhe i={intervalo} voltar={voltar} aoMudar={aoMudar} soLeitura={pessoa !== null} />
         : <Resumo c={c} />}
       <Lista c={c} ativo={intervalo?.id ?? null} escolher={id => setAtivo(id === ativo ? null : id)} escondida={intervalo !== null} secao={lista} />
     </div>

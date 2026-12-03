@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { apelidar, lerInvestimentos, tirarApelido, type Holding } from './api'
+import { useCallback, useState } from 'react'
+import { apelidar, lerInvestimentos, tirarApelido, type DeQuem, type Holding } from './api'
 import { mensagem } from './aplicar'
 import { brl, brlOuTraco } from './formato'
 import { APELIDO_MAXIMO, apelidoValido, detalhe, esperaAplicar, titulo } from './investimentosLogica'
@@ -9,7 +9,7 @@ import { useLeitura } from './leitura'
 // valor, os que contam no Investido primeiro. Tocar num holding abre o apelido, o nome que a pessoa
 // dá a ele: gravar e tirar valem na hora no servidor, o nome publicado só muda no próximo Aplicar
 // (a faixa "Há edições não aplicadas", em Transacoes.tsx, aparece por `aoGravar`), e até lá a linha
-// mostra o apelido com "vale depois do Aplicar".
+// mostra o apelido com "vale depois do Aplicar". Com os dados de outra pessoa só lê: nenhum holding abre.
 
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40'
 const botaoLeve = 'h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40'
@@ -53,13 +53,33 @@ function Apelido({ holding: h, gravar, fechar }: Readonly<{
   )
 }
 
-export function Investimentos({ aplicados, aoGravar }: Readonly<{
+const classeLinha = 'w-full min-h-14 px-4 py-2.5 flex justify-between items-center gap-4 text-left'
+
+/** O que a linha de um holding mostra: o nome, o detalhe e o valor. */
+function Conteudo({ h }: Readonly<{ h: Holding }>) {
+  return (
+    <>
+      <span className="flex flex-col min-w-0">
+        <span className="font-medium break-words">{titulo(h)}</span>
+        <span className="text-[14px] text-secundario break-words">{detalhe(h)}</span>
+        {esperaAplicar(h) && <span className="text-[14px] text-acento">vale depois do Aplicar</span>}
+      </span>
+      <span className={`font-semibold whitespace-nowrap tabular-nums ${h.conta_no_investido ? '' : 'text-secundario'}`}>{brlOuTraco(h.valor)}</span>
+    </>
+  )
+}
+
+export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
+  /** De quem são os investimentos (null: de quem entrou, a única que dá apelido). */
+  pessoa: DeQuem
   /** Quantos aplicar terminaram: os nomes e os valores publicados podem ter mudado, relê. */
   aplicados: number
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
   aoGravar: () => void
 }>) {
-  const { carga, carregar } = useLeitura(lerInvestimentos, aplicados)
+  const ler = useCallback(() => lerInvestimentos(pessoa), [pessoa])
+  const { carga, carregar } = useLeitura(ler, aplicados)
+  const soLeitura = pessoa !== null
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
@@ -88,21 +108,17 @@ export function Investimentos({ aplicados, aoGravar }: Readonly<{
       </section>
       <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label="Investimentos">
         <h2 className="m-0 mx-4 mb-1 text-[16px] font-semibold">Cada investimento</h2>
-        <p className="m-0 mx-4 mb-2 text-[14px] text-secundario">Toque num deles para dar um apelido; o nome muda depois do Aplicar.</p>
+        {!soLeitura && <p className="m-0 mx-4 mb-2 text-[14px] text-secundario">Toque num deles para dar um apelido; o nome muda depois do Aplicar.</p>}
         {holdings.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum investimento ainda.</p>}
         <ul className="m-0 p-0 list-none">
           {holdings.map(h => (
             <li key={h.holding_uuid} className="border-t border-linha">
-              <button type="button" aria-expanded={aberto === h.holding_uuid}
-                onClick={() => setAberto(aberto === h.holding_uuid ? null : h.holding_uuid)}
-                className="w-full min-h-14 px-4 py-2.5 flex justify-between items-center gap-4 text-left">
-                <span className="flex flex-col min-w-0">
-                  <span className="font-medium break-words">{titulo(h)}</span>
-                  <span className="text-[14px] text-secundario break-words">{detalhe(h)}</span>
-                  {esperaAplicar(h) && <span className="text-[14px] text-acento">vale depois do Aplicar</span>}
-                </span>
-                <span className={`font-semibold whitespace-nowrap tabular-nums ${h.conta_no_investido ? '' : 'text-secundario'}`}>{brlOuTraco(h.valor)}</span>
-              </button>
+              {soLeitura ? <div className={classeLinha}><Conteudo h={h} /></div> : (
+                <button type="button" aria-expanded={aberto === h.holding_uuid}
+                  onClick={() => setAberto(aberto === h.holding_uuid ? null : h.holding_uuid)} className={classeLinha}>
+                  <Conteudo h={h} />
+                </button>
+              )}
               {aberto === h.holding_uuid && (
                 <Apelido holding={h} gravar={apelido => gravar(h.holding_uuid, apelido)} fechar={() => setAberto(null)} />
               )}

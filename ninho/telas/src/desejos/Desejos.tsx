@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   acaoDoPresente, adicionar, anotar, apagar, daParte, desanotar, desmarcarPresente, DOS_DOIS, editar, guardarParte,
-  lerDesejos, lerParteGuardada, lerPessoas, LIMITE_ANOTACAO, marcarPresente, LIMITE_ANOTACOES, LIMITE_TITULO, parteDe, parteInicial, partes,
-  type Anotacao, type Desejo, type Parte, type Pessoa,
+  lerDesejos, lerParteGuardada, LIMITE_ANOTACAO, marcarPresente, LIMITE_ANOTACOES, LIMITE_TITULO, parteDe, parteInicial, partes,
+  type Anotacao, type Desejo, type Parte,
 } from './api'
 import type { Eu } from '../eu'
+import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
 

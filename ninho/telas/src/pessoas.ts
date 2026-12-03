@@ -1,0 +1,9 @@
+// As pessoas da casa (GET /api/pessoas, ninho/servidor/app.py), para qualquer tela de quem entrou: de quem é um
+// desejo, de quem é uma conta no painel, de quem são os dados das Finanças que o admin vê.
+
+import { pedir } from './pedido'
+
+export type Pessoa = { id: string; nome: string }
+
+/** Todas as pessoas que podem entrar, `{id, nome}`, na ordem em que foram criadas. */
+export const lerPessoas = () => pedir<{ pessoas: Pessoa[] }>('GET', 'api/pessoas').then(c => c.pessoas)

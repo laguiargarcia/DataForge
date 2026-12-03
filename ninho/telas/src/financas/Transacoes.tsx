@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, lerEdicoes, lerTransacoes, pedirAplicar, type Edicoes, type Execucao, type Transacao } from './api'
+import { andamento, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
+import { SEM_DONO } from './deQuem'
 import { categoriasDe, contasDe, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
 import { rotuloMes, tipoConta } from './formato'
 import { Linha } from './Linha'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
 // transações do mês que a casca do módulo (Financas.tsx) escolheu, busca e filtros no aparelho,
-// corrigir a categoria de uma, o aviso de edições não aplicadas e o aplicar com o andamento.
+// corrigir a categoria de uma, o aviso de edições não aplicadas e o aplicar com o andamento. Com os dados de
+// outra pessoa (o admin escolheu em "De quem") só lê: nenhuma linha abre, o Aplicar não é oferecido e o aplicar
+// dele não é seguido nem mostrado. As
+// linhas sem dono não têm edições: nem as lê.
 
 type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 
@@ -15,6 +19,8 @@ const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold
 
 type Props = Readonly<{
   mes: string
+  /** De quem são as transações (null: de quem entrou, a única que grava). */
+  pessoa: DeQuem
   /** Falso com outra parte aberta: a lista some, os avisos do aplicar ficam (valem para o módulo todo). */
   visivel: boolean
   /** Um aplicar terminou e as tabelas publicadas podem ter mudado: quem as mostra relê. */
@@ -23,10 +29,12 @@ type Props = Readonly<{
   gravacoes: number
 }>
 
-export function Transacoes({ mes, visivel, aoAplicar, gravacoes }: Props) {
+export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props) {
+  const soLeitura = pessoa !== null
   const mesAtual = useRef(mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
-  const [edicoes, setEdicoes] = useState<Carga<Edicoes>>({ fase: 'carregando' })
+  // null: as linhas sem dono, que não têm edições.
+  const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   const [aberta, setAberta] = useState<string | null>(null)
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
@@ -40,12 +48,13 @@ export function Transacoes({ mes, visivel, aoAplicar, gravacoes }: Props) {
   }))
 
   const carregarTransacoes = useCallback((m: string) =>
-    lerTransacoes(m).then(
+    lerTransacoes(m, pessoa).then(
       valor => { if (mesAtual.current === m) setTransacoes({ fase: 'ok', valor }) },
       e => { if (mesAtual.current === m) setTransacoes({ fase: 'erro', mensagem: mensagem(e) }) },
-    ), [])
+    ), [pessoa])
   const carregarEdicoes = useCallback(() =>
-    lerEdicoes().then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [])
+    (pessoa === SEM_DONO ? Promise.resolve(null) : lerEdicoes(pessoa))
+      .then(valor => setEdicoes({ fase: 'ok', valor }), e => setEdicoes({ fase: 'erro', mensagem: mensagem(e) })), [pessoa])
 
   useEffect(() => {
     mesAtual.current = mes
@@ -77,11 +86,13 @@ export function Transacoes({ mes, visivel, aoAplicar, gravacoes }: Props) {
   }, [carregarTransacoes, carregarEdicoes, aoAplicar])
   const iniciarAplicar = () => acompanhar(aplicador.iniciar())
   // A página aberta (ou recarregada) com um aplicar guardado volta a segui-lo em vez de oferecer outro.
-  // Quando a tela sai (a pessoa saiu, a sessão acabou), ninguém fica acompanhando por trás.
+  // Quando a tela sai (a pessoa saiu, a sessão acabou), ninguém fica acompanhando por trás. O aplicar é de quem
+  // entrou: na tela de outra pessoa ele não aparece, e volta a ser seguido quando o admin volta aos dados dele.
   useEffect(() => {
+    if (soLeitura) return
     acompanhar(aplicador.retomar())
     return () => aplicador.parar()
-  }, [aplicador, acompanhar])
+  }, [aplicador, acompanhar, soLeitura])
 
   const valorEdicoes = edicoes.fase === 'ok' ? edicoes.valor : null
   const lista = transacoes.fase === 'ok' ? transacoes.valor : []
@@ -106,7 +117,7 @@ export function Transacoes({ mes, visivel, aoAplicar, gravacoes }: Props) {
         {!aplicando && !falhaAplicar && valorEdicoes?.pendente && (
           <div className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-3">
             <p className="m-0 flex-1">Há edições não aplicadas</p>
-            <button type="button" className={classeBotao} onClick={iniciarAplicar}>Aplicar</button>
+            {!soLeitura && <button type="button" className={classeBotao} onClick={iniciarAplicar}>Aplicar</button>}
           </div>
         )}
         <div className={visivel ? 'contents' : 'hidden'}>
@@ -157,7 +168,7 @@ export function Transacoes({ mes, visivel, aoAplicar, gravacoes }: Props) {
           {transacoes.fase === 'ok' && visiveis.length > 0 && (
             <ul className="m-0 p-0 list-none">
               {visiveis.map(t => (
-                <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []}
+                <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={soLeitura}
                   aberta={aberta === t.id} alternar={() => setAberta(aberta === t.id ? null : t.id)}
                   gravado={() => { setAberta(null); carregarEdicoes() }} />
               ))}
