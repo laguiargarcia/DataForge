@@ -203,6 +203,8 @@ export function Desejos({ aberta, eu }: Props) {
   const [escolhida, setEscolhida] = useState(lerParteGuardada)
   const [aberto, setAberto] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
+  // Enter antes de os desejos chegarem: o desejo sai quando chegarem (a parte depende das pessoas).
+  const [esperando, setEsperando] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
   // As mudanças otimistas dos cartões mexem só nos desejos.
   const alterar = useCallback<Alterar>((acao, antes) =>
@@ -219,10 +221,7 @@ export function Desejos({ aberta, eu }: Props) {
     setAberto(null)
   }
 
-  const enviar = (evento: FormEvent) => {
-    evento.preventDefault()
-    const novo = texto.trim()
-    if (!novo || !dados) return
+  const mandar = (novo: string) => {
     campo.current?.focus()
     setTexto('')
     alterar(() => adicionar(novo, parte === DOS_DOIS ? null : parte).catch((e: unknown) => {
@@ -230,6 +229,23 @@ export function Desejos({ aberta, eu }: Props) {
       throw e
     }))
   }
+
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    const novo = texto.trim()
+    if (!novo) return
+    if (dados) mandar(novo)
+    else setEsperando(true)
+  }
+
+  // Quando a leitura termina: com os desejos, manda o que esperava; sem eles, o texto fica no campo,
+  // ao lado do aviso de falha (df-js3pv).
+  useEffect(() => {
+    if (!esperando || carga.fase === 'carregando') return
+    setEsperando(false)
+    const novo = texto.trim()
+    if (dados && novo) mandar(novo)
+  })
 
   // O cartão aberto vale para o desejo onde ele estava: realizado pela outra pessoa, ele vai para o
   // arquivo fechado, não aberto lá dentro.
@@ -263,7 +279,7 @@ export function Desejos({ aberta, eu }: Props) {
             <input ref={campo} type="text" aria-label="Novo desejo" placeholder="Novo desejo" value={texto} maxLength={LIMITE_TITULO}
               enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
               className={`${classeCampo} bg-cartao`} />
-            <button type="submit" className={classeBotao} disabled={!dados || !texto.trim()}>Adicionar</button>
+            <button type="submit" className={classeBotao} disabled={esperando || !texto.trim()}>Adicionar</button>
           </form>
         </div>
       </header>

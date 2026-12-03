@@ -500,6 +500,25 @@ const menorLado = async (alvo: Locator) => {
 }
 const cabeNaLargura = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
+test('nos Desejos, o Enter antes de os desejos chegarem cria o desejo quando chegam (df-js3pv)', async ({ page }) => {
+  let soltar = () => {}
+  const solto = new Promise<void>(r => { soltar = r })
+  await page.route('**/api/desejos', async r => {
+    if (r.request().method() === 'GET') await solto
+    await r.fallback()
+  })
+  await page.goto('?tela=desejos')
+  const novo = page.getByRole('textbox', { name: 'Novo desejo' })
+  await novo.fill('rede de dormir')
+  await novo.press('Enter')
+  await expect(page.getByRole('region', { name: 'Desejos da parte' }).getByText('Carregando…')).toBeVisible()
+  await expect(novo).toHaveValue('rede de dormir')
+  soltar()
+  await expect(page.getByRole('list', { name: 'Desejos', exact: true }).getByRole('button', { name: 'rede de dormir', exact: true }))
+    .toBeVisible()
+  await expect(novo).toHaveValue('')
+})
+
 test('nos Desejos, um título recusado fica no campo, um título e um endereço longos cabem, e os Realizados recolhem ao trocar de parte', async ({ page }) => {
   const LONGO = `${'desejo-'.repeat(28)}fim!`   // 200 caracteres sem espaço
   const ENDERECO = `https://exemplo.invalid/${'a'.repeat(300)}`
@@ -624,7 +643,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
 
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Desejos', exact: true }).click()
   const novo = page.getByRole('textbox', { name: 'Novo desejo' })
-  await expect(page.getByRole('group', { name: 'De quem' })).toBeVisible()   // os desejos já vieram: antes disso o Enter não envia
+  await expect(page.getByRole('group', { name: 'De quem' })).toBeVisible()   // os desejos já vieram
   await novo.fill('rede de descanso')
   await novo.press('Enter')
   const rede = page.getByRole('list', { name: 'Desejos', exact: true }).getByRole('button', { name: 'rede de descanso', exact: true })
