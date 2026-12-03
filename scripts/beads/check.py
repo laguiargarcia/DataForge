@@ -16,7 +16,9 @@ read. Read-only verbs and a bd that is only a path or a word in prose pass. Know
 and `bd import` write to the database directly and are not read, nor is bd called by a computed
 command (`$(which bd) close ...`, `$BD close ...`), a computed verb (`bd $v df-x`), a shell function
 or alias that forwards to bd, or bd glued to a short option (`env -S'bd close ...'`,
-`git grep -O'bd close'`). No hit from the first `$(`, backtick, `<(`, `>(` or `<<<` outside single
+`git grep -O'bd close'`), nor a script given on a heredoc to a program that is not a shell
+(`python3 - <<'EOF'` calling bd through subprocess), read like a script file: the heredoc's body is
+data unless it can run (df-c1y6, `heredoc_data`). No hit from the first `$(`, backtick, `<(`, `>(` or `<<<` outside single
 quotes to the end of the line gets credit: bash runs it. The count is per simple command (df-g1ko):
 in each, its own hits (its text with quotes,
 backslashes and redirections dropped) must not pass its credit, and a direct call's credit never
@@ -492,10 +494,117 @@ def mentions_bd(command: str) -> bool:
     return bool(BD_WORD.search(command) or mentions(command))
 
 
+HEREDOC_WORD_END = " \t\n;&|()<>"
+# Programs that run the text they are given (on stdin or as an argument): a heredoc on a line that
+# names one may be run, so its body stays checked.
+SHELL_PROGRAMS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "mksh", "fish", "csh", "tcsh", "busybox",
+                            "eval", "source", ".", "xargs", "parallel", "ssh", "script"})
+
+
+def _heredoc_word(command: str, i: int) -> tuple[str, bool, int]:
+    """(the delimiter, whether it was quoted, where the word ends) of the heredoc word at `i`."""
+    j, single, double = i, False, False
+    while j < len(command) and (single or double or command[j] not in HEREDOC_WORD_END):
+        c = command[j]
+        if single:
+            single = c != "'"
+        elif c == "\\":
+            j += 1
+        elif c == "'" and not double:
+            single = True
+        elif c == '"':
+            double = not double
+        j += 1
+    word = command[i:j]
+    return re.sub(r"[\"'\\]", "", word), any(ch in word for ch in "\"'\\"), j
+
+
+def _heredoc_operator(command: str, i: int) -> tuple[tuple[str, bool, bool] | None, int]:
+    """(delimiter, `<<-`, quoted) of the heredoc operator at `i` (None without a word), and where it ends."""
+    j = i + 2
+    dash = command.startswith("-", j)
+    j += dash
+    while j < len(command) and command[j] in " \t":
+        j += 1
+    delimiter, quoted, end = _heredoc_word(command, j)
+    return ((delimiter, dash, quoted) if delimiter else None), end
+
+
+def _read_bodies(command: str, i: int, pending: list[tuple[str, bool, bool]]) -> tuple[list[tuple[int, int, bool]], int]:
+    """The bodies of the `pending` heredocs, one after another from `i`, and where the last one ends."""
+    spans = []
+    for delimiter, dash, quoted in pending:
+        start = i
+        while i < len(command):
+            stop = command.find("\n", i)
+            stop = len(command) if stop < 0 else stop
+            text = command[i:stop]
+            i = stop + 1
+            if (text.lstrip("\t") if dash else text) == delimiter:
+                break
+        spans.append((start, min(i, len(command)), quoted))
+    return spans, i
+
+
+def _heredoc_bodies(command: str) -> list[tuple[int, int, bool]]:
+    """(start, end, quoted delimiter) of each heredoc body of the line, its closing line included. A
+    body starts after the newline of the line that opened it, as in bash; one with no closing line
+    runs to the end."""
+    spans, pending, single, double, i = [], [], False, False, 0
+    while i < len(command):
+        c = command[i]
+        if single:
+            single = c != "'"
+        elif c == "\\":
+            i += 1
+        elif c == "'" and not double:
+            single = True
+        elif c == '"':
+            double = not double
+        elif not double and command.startswith("<<", i) and not command.startswith("<<<", i):
+            opened, i = _heredoc_operator(command, i)
+            pending += [opened] if opened else []
+            continue
+        elif c == "\n" and not double and pending:
+            read, i = _read_bodies(command, i + 1, pending)
+            spans += read
+            pending = []
+            continue
+        i += 1
+    return spans
+
+
+def heredoc_data(command: str) -> str:
+    """The line without the heredoc bodies that are data (df-c1y6): a file written by `cat > f <<EOF`
+    or a Python script on `python3 - <<'EOF'` may cite `bd create` without running it. A body stays
+    when it can run: its delimiter is unquoted and it has `$(` or a backtick (bash expands them), or
+    the rest of the line names a program that runs text (SHELL_PROGRAMS: `bash <<EOF`, `cat <<EOF |
+    sh`) or runs text itself (`$(`, a backtick, `<(`, `>(`, `<<<`). Known limit: a script run this way
+    (Python calling bd) is read like a script file, that is, not at all."""
+    spans = [(a, b) for a, b, quoted in _heredoc_bodies(command)
+             if quoted or not ("$(" in command[a:b] or "`" in command[a:b])]
+    if not spans:
+        return command
+    rest, at = [], 0
+    for start, end in spans:
+        rest.append(command[at:start])
+        at = end
+    rest.append(command[at:])
+    stripped = "".join(rest)
+    try:
+        words = line_tokens(stripped)
+    except ValueError:
+        return command
+    if first_outside_single(stripped, RUNS_TEXT) >= 0 or any(w.rsplit("/", 1)[-1] in SHELL_PROGRAMS for w in words):
+        return command
+    return stripped
+
+
 def read_line(command: str) -> list[Step]:
     """The claims and closes a shell line will run, each with what the line set before it."""
     if not mentions_bd(command):
         return []
+    command = heredoc_data(command)
     line = LineState()
     try:
         commands = split_commands(command)

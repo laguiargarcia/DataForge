@@ -228,9 +228,46 @@ def test_a_checked_verb_in_a_comment_is_refused():
     assert any(WRAPPER in m for m in refusals("bd show df-x # depois bd close df-x"))
 
 
-@pytest.mark.parametrize("close", ["timeout 3 bd close df-y --reason x", "bd close df-y --reason x"])
-def test_a_quote_in_a_heredoc_body_hides_no_close(close):
-    assert any(WRAPPER in m for m in refusals(f"cat <<EOF\n'\nEOF\necho ' #' ; {close}"))
+def test_a_quote_in_a_heredoc_body_hides_no_close():
+    """The body's quote does not pair with one after it: the close after the heredoc is read as a
+    direct call, and one behind a wrapper is still refused."""
+    head = "cat <<EOF\n'\nEOF\necho ' #' ; "
+    assert any(WRAPPER in m for m in refusals(head + "timeout 3 bd close df-y --reason x"))
+    assert kinds(check.read_line(head + "bd close df-y --reason x")) == [("close", "df-y")]
+
+
+CITED = "bd " + "create"   # a checked verb cited in a heredoc's text
+
+
+@pytest.mark.parametrize("command", [
+    f"python3 - <<'EOF'\nfrom pathlib import Path\nPath('f.md').write_text('use {CITED} T -l c4:x')\nEOF",
+    f"cat > f.md <<EOF\nuse {CITED} T\nEOF",
+    f'cat > f.md << "EOF"\n$({CITED} T)\nEOF',
+    f"cat > f.md <<\\EOF\n`{CITED} T`\nEOF",
+    f"cat <<-EOF > f.md\n\t{CITED} T\n\tEOF\necho ok",
+    f"cat <<A > a.md && cat <<B > b.md\n{CITED} A\nA\n{CITED} B\nB",
+    f"cat <<EOF > f.md\n{CITED} T",   # no closing line: bash gives cat the rest, with a warning
+])
+def test_a_heredoc_body_that_is_data_may_cite_a_checked_verb(command):
+    """df-c1y6: the text of a heredoc a program reads as data (a file being written, a Python script)
+    is not a bd call."""
+    assert check.read_line(command) == []
+
+
+@pytest.mark.parametrize("command", [
+    f"bash <<'EOF'\n{CITED} T\nEOF",
+    f"/bin/sh <<EOF\n{CITED} T\nEOF",
+    f"cat <<'EOF' | sh\n{CITED} T\nEOF",
+    f"cat <<'EOF' | xargs -I{{}} {{}}\n{CITED} T\nEOF",
+    f"cat <<'EOF' > >(bash)\n{CITED} T\nEOF",
+    f"cat <<EOF\n$({CITED} T)\nEOF",
+    f"cat <<EOF\n`{CITED} T`\nEOF",
+])
+def test_a_heredoc_body_that_may_run_stays_checked(command):
+    """A body fed to a shell, or one whose substitutions bash runs, is read as before: its create is
+    a direct call checked by the create rule, or refused when the hook cannot read it as one."""
+    steps = check.read_line(command)
+    assert {"create", "refuse"} & {s.kind for s in steps}, steps
 
 
 def test_a_bd_split_by_quotes_is_checked_as_a_direct_call():
@@ -617,13 +654,18 @@ def test_a_short_reason_run_together_is_the_close_reason(command):
     assert [(s.kind, s.bead, s.reason) for s in check.read_line(command)] == [("close", "df-a", "x")]
 
 
-@pytest.mark.parametrize("command", [
-    'X="$(bd q Nova -l vol:1)"',
-    "cat <<EOF\nit's\nEOF\nbd create Nova -l vol:1",
-])
-def test_a_create_the_parser_cannot_tie_to_a_direct_call_is_refused(command):
-    """A quoted `$(bd q ...)` and a line shlex cannot read stay closed (df-8x0m.23.51 b, c)."""
-    assert refusals(command) != []
+def test_a_create_the_parser_cannot_tie_to_a_direct_call_is_refused():
+    """A quoted `$(bd q ...)` stays closed (df-8x0m.23.51 b)."""
+    assert refusals('X="$(bd q Nova -l vol:1)"') != []
+
+
+@pytest.mark.parametrize("head", ["cat <<EOF\nit's\nEOF\n", f"python3 - <<'EOF'\nprint('{CITED} X')\nEOF\n"])
+def test_a_create_after_a_heredoc_is_read_and_refused_without_a_box(head):
+    """A real create after a heredoc is a direct call, checked like any other: with no c4: it is
+    refused (df-8x0m.23.51 c, df-c1y6)."""
+    steps = check.read_line(head + "bd create Nova -l vol:1")
+    assert [(s.kind, set(s.labels)) for s in steps] == [("create", {"vol:1"})]
+    assert check.c4_problems(steps[0], BOXES) != []
 
 
 # --------------------------------------------------------------------------- the note

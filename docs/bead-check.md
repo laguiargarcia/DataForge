@@ -202,11 +202,21 @@ verb in a comment (`bd show x # bd close`): a heredoc body can make a comment ou
 runs. Read-only verbs (`show`, `list`, `ready`, `search`, `memories`, `dep tree`) and a bd that is
 only a path or a word in prose pass, wrapped or not.
 
+**Heredoc bodies are data (df-c1y6):** the text between `<<EOF` (or `<<-EOF`, `<<'EOF'`) and its
+closing line is what a program reads, not a command: a file written with `cat > f.md <<EOF` or a
+script on `python3 - <<'EOF'` may cite `bd create` and pass, and a bd call after the heredoc is read
+as a direct call. A body stays part of the line, and is checked as before, when it can run: its
+delimiter is unquoted and it has `$(` or a backtick (bash expands them), or the rest of the line
+names a program that runs text (`bash`, `sh` and the other shells, `eval`, `source`, `xargs`, `ssh`:
+`bash <<EOF`, `cat <<EOF | sh`) or runs text itself (`$(`, a backtick, `<(`, `>(`, `<<<`).
+
 **Known limits:** `bd sql` and `bd import` write to the database directly and are not read by the
 hook, nor is bd called by a computed command (`$(which bd) close ...`, `$BD close ...`), a computed
 verb (`bd $v df-x`), a command or verb built by brace, glob or `$IFS` expansion (`{bd,} close ...`,
 `b? close ...`, `bd${IFS}close ...`), a shell function or alias that forwards to bd, or bd glued to
-a short option (`env -S'bd close ...'`, `git grep -O'bd close'`).
+a short option (`env -S'bd close ...'`, `git grep -O'bd close'`), nor a script given on a heredoc to
+a program that is not a shell (`python3 - <<'EOF'` calling bd through `subprocess`): it is read like
+a script file, that is, not at all.
 
 **Every verb that claims or closes (df-945n):** a claim is `bd update <id> --claim` or `bd update
 <id> --status in_progress` (both get the claim checks and the claim context). A close is `bd close`,
