@@ -32,14 +32,24 @@ def test_spread_is_the_median_the_value_at_nine_tenths_and_the_longest():
 def test_a_run_overlaps_the_runs_in_progress_at_some_point_of_it_and_not_the_ones_that_touch_its_ends():
     alone, first, second, after = run(1, "push", 0, 5), run(2, "pull_request", 10, 20), run(3, "push", 15, 25), run(4, "push", 20, 30)
     runs = [alone, first, second, after]
-    assert [ci_times.overlapping(r, runs) for r in runs] == [0, 1, 2, 1]
+    assert [ci_times.overlapping(r, runs, {}) for r in runs] == [0, 1, 2, 1]
+
+
+def test_a_push_that_only_waited_takes_no_runner_and_one_whose_jobs_were_read_counts_from_its_first_job():
+    """df-n8ac.77: pushes to main wait for the push before them, and a newer push cancels the waiting one."""
+    pr, cancelled, waited = run(1, "pull_request", 10, 20), run(2, "push", 12, 14, "cancelled"), run(3, "push", 12, 40)
+    runs = [pr, cancelled, waited, run(4, "pull_request", 13, 15, "cancelled")]
+    assert ci_times.overlapping(pr, runs, {}) == 2   # the waiting push from its creation, and the cancelled PR run
+    assert ci_times.overlapping(pr, runs, {3: [job("classify", 0, 9, minute=25)]}) == 1   # its first job began after the PR ended
+    assert ci_times.overlapping(pr, runs, {3: [job("classify", 0, 9, minute=19)]}) == 2
+    assert ci_times.overlapping(pr, runs, {3: [job("sonar", 0, 0, "skipped")]}) == 2   # no job with a start: its creation
 
 
 def test_pull_requests_are_grouped_by_their_overlaps_and_three_or_more_is_one_group():
     runs = [run(1, "pull_request", 0, 4), run(2, "pull_request", 10, 16)]
     runs += [run(n, "push", 11, 12) for n in (3, 4, 5, 6)]
     runs += [run(7, "pull_request", 40, 50, "failure")]
-    assert ci_times.by_overlap(runs) == {0: [4.0], 3: [6.0]}
+    assert ci_times.by_overlap(runs, {}) == {0: [4.0], 3: [6.0]}
 
 
 def test_the_first_job_wait_counts_only_jobs_that_ran_and_passed():
@@ -80,8 +90,11 @@ def test_the_report_says_each_measure_and_reads_only_the_runs_whose_jobs_it_got(
         "  classify: median 8 s, longest 10 (2)",
         "docs-only pull requests: 1 of 1 read",
         "pushes of a tested tree: 1 of 1 read",
+        "pushes cancelled while they waited: 0 of 1",
     ]
-    assert ci_times.report([], {}) == ["no runs", "docs-only pull requests: 0 of 0 read", "pushes of a tested tree: 0 of 0 read"]
+    assert ci_times.report(runs + [run(4, "push", 21, 22, "cancelled")], jobs)[-1] == "pushes cancelled while they waited: 1 of 2"
+    assert ci_times.report([], {}) == ["no runs", "docs-only pull requests: 0 of 0 read", "pushes of a tested tree: 0 of 0 read",
+                                       "pushes cancelled while they waited: 0 of 0"]
 
 
 def test_main_reads_the_last_runs_and_the_jobs_of_the_newest_passed_ones(capsys):

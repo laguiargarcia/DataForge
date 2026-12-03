@@ -13,7 +13,7 @@ _FACT = {"id": pl.String, "date": pl.Date, "account_uuid": pl.String, "account_t
          "description_normalized": pl.String, "amount": pl.Float64, "cc_bill_id": pl.String,
          "cc_installment_number": pl.Int64, "cc_total_installments": pl.Int64,
          "cc_purchase_date": pl.Date, "netting_applied": pl.Boolean, "etl_tag": pl.String}
-_FATURA = {"anomes_key": pl.Int64, "statement_id": pl.String, "valor_pendente": pl.Float64}
+_FATURA = {"anomes_key": pl.Int64, "statement_id": pl.String, "valor_pendente": pl.Float64, "account_uuid": pl.String}
 _COLS_PARCELAS = ["anomes_key", "compra", "cartao", "categoria", "valor_parcela", "pagas", "restam",
                   "valor_restante", "comprado_em"]
 _COLS_ITENS = ["anomes_key", "data", "descricao", "categoria", "parcela", "valor"]
@@ -36,7 +36,10 @@ def _classificada(fact):
 
 
 def _fatura(rows, conta="c1"):
-    return pl.DataFrame(rows, schema=_FATURA, orient="row").with_columns(pl.lit(conta).alias("account_uuid"))
+    # Built from plain rows, no expression: FAT below runs at import, and an expression there starts
+    # polars' thread pool in the collecting process, so every mutant forked from it waits until its
+    # timeout (df-lp55f, df-kmx0).
+    return pl.DataFrame([(*r, conta) for r in rows], schema=_FATURA, orient="row")
 
 
 FAT = _fatura([(202604, "b4", 0.0), (202605, "b5", 0.0), (202606, "b6", 100.0), (202607, "b7", 100.0)])

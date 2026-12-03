@@ -437,9 +437,10 @@ def investimentos_per_month(fact: pl.DataFrame, positions: pl.DataFrame,
         if not flows.is_empty():
             flows_agg = flows.group_by("anomes_key").agg(
                 (-pl.col("amount_signed").clip(upper_bound=0.0).sum()).alias("aplicado"),
+                # Every credit that is not a yield: the bank sends redemptions as OUTROS too (df-re9f).
                 pl.col("amount_signed").filter(
                     (pl.col("amount_signed") > 0)
-                    & (pl.col("operation_type") == "RESGATE_APLIC_FINANCEIRA")
+                    & pl.col("operation_type").ne_missing("RENDIMENTO_APLIC_FINANCEIRA")
                 ).sum().fill_null(0.0).alias("resgatado"),
                 pl.col("amount_signed").filter(
                     (pl.col("amount_signed") > 0)
