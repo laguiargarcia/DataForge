@@ -1534,8 +1534,8 @@ def update_delta_columns(layer, table, df, keys):
     # with only an update clause): one row of `df` may update many rows; rows that match none keep their
     # values and no row is added. Only rows whose value really changes are written: when none does, the
     # table gets no new version and no file. A table without one of the columns gets it on this call
-    # (merge_schema), every matched row written once, null where no row matched; until a call matches a
-    # row the column stays absent and the next call takes this path again. No table yet, or nothing to
+    # (merge_schema), every matched row written once, null where no row matched; with no row matched the
+    # call still adds the column (a version that changes only the schema). No table yet, or nothing to
     # set: a no-op.
     if df.is_empty() or not delta_table_exists(layer, table):
         return

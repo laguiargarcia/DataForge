@@ -107,10 +107,9 @@ upsert_delta_table(
     keys=["pluggy_holding_id"],
 )
 # The alias the owner gave the holding in the app (the edits database, read-only; df-jppv.3).
-# Until the pipeline works per person: the aliases of the one person who has edits, as classify
-# reads them. With edits of two people nobody's alias is used and the task goes on: classify is
-# the task that refuses and stops the run, at the end of the daily chain, and stopping here would
-# skip the day's transactions and positions before it.
+# Until the aliases are per person (df-xq33r): the aliases of the one person who has edits. With edits
+# of two people nobody's alias is used: the task says so and goes on, and the run ends well (classify
+# works per person since df-8x0m.23.6.8.5), with each holding under its bank's name.
 try:
     with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
         apelidos = ler_apelidos(conn, pessoa)

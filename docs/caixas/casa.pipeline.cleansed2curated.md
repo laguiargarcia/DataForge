@@ -67,7 +67,7 @@ where to look up the script that writes a table; what each curated table holds:
 - `dim_investments` reads from it, read-only too, the alias the owner gave each holding
   (`cleansed2curated_investments.py::apelidos`, df-jppv.3): `dim_investment.name` is that alias, else the
   bank's name. With edits of two people it uses nobody's
-  alias, says so and goes on, until the aliases are read per person (df-8x0m.23.6.8.13): stopping here would skip the
+  alias, says so and goes on, until the aliases are read per person (df-xq33r): stopping here would skip the
   day's transactions and positions (`jobs/finance_daily/job.yaml`). The balance check uses only the
   explanations of each account's owner (`cleansed2curated_conferencia_saldo.py`, `functions.py::per_owner`; df-8x0m.23.6.8.5). In `reclassificar` the task comes
   after `classify`, which records the version of the edits as applied, so a failure of the investments
