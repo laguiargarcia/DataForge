@@ -140,6 +140,24 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   stays in the table and no route shows or clears it.
 - Tests: `tests/ninho/test_donos.py`.
 
+## The alias of an investment (df-jppv.2, 2026-12-02)
+
+Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a file of the workspace.
+
+- The table `apelidos_investimento` (`pessoa`, `holding_uuid` the key, `apelido`) holds the name a
+  person gave a holding; a holding without a row keeps the name the bank sends. It is created by the
+  write open with the other tables. It was born with people, so it is not part of the migration of an
+  old schema, but it is an edit like the others: a row makes the person an owner of edits
+  (`dono_unico`), and the adoption moves the placeholder's rows to her.
+- Giving, changing or removing an alias (`edicao.py::salvar_apelido`, `::apagar_apelido`) adds 1 to the
+  version of that person only. Saving the alias the holding already has writes nothing. Refusals:
+  an empty alias or one over 80 characters is `invalido`; removing what does not exist is `ausente`.
+  Whether the holding exists is for the route to check: this module does not read the lake.
+- The pipeline reads it with `edicao.py::ler_apelidos` (`holding_uuid -> apelido` of one person), which
+  answers empty on a database that does not have the table yet. Nothing in the pipeline uses it yet:
+  `dim_investment` takes the alias in df-jppv.3, the routes are df-jppv.5.
+- Tests: `workspaces/GetFinance/tests/test_edicao.py`.
+
 ## Left to the implementer
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether
