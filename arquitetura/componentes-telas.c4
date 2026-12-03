@@ -101,7 +101,7 @@ model {
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor e trata a recusa do servidor, mostra o Logo' {
     metadata {
-      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratos.ts', 'ninho/telas/src/financas/Financas.tsx']
+      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx']
     }
   }
 

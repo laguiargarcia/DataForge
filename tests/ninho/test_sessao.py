@@ -11,6 +11,7 @@ from http.cookies import SimpleCookie
 import pytest
 
 from ninho.__main__ import main
+from ninho.servidor import app as app_do_servidor
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
 from tests.ninho.conftest import ANA, BETO, MODULOS, Cliente
@@ -309,10 +310,16 @@ def test_a_renovacao_manda_o_cookie_mesmo_quando_a_rota_responde_erro(servidor, 
     assert (biscoito["valor"], biscoito["max-age"]) == (token, str(NOVENTA_DIAS))
 
 
-def test_um_pedido_sem_sessao_nunca_recebe_cookie(servidor, relogio):
+def test_um_pedido_sem_sessao_nunca_recebe_cookie(servidor, relogio, tmp_path, monkeypatch):
+    # The build is not versioned (df-n8ac.56.2): the page asked here is a small one of the test's.
+    (tmp_path / "dist").mkdir()
+    (tmp_path / "dist" / "index.html").write_text("<!doctype html><p>tela</p>", encoding="utf-8")
+    monkeypatch.setattr(app_do_servidor, "TELAS", tmp_path / "dist")
     _entrar(servidor, *ANA)
     relogio(days=2)
-    for r in (servidor.get("/api/eu"), servidor.get("/"), _eu(servidor, "nao-e-um-token")):
+    pagina = servidor.get("/")
+    assert pagina.status_code == 200
+    for r in (servidor.get("/api/eu"), pagina, _eu(servidor, "nao-e-um-token")):
         assert "set-cookie" not in r.headers
 
 

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
 import { type Aceite, type Execucao } from './api'
-import { enviarExtrato, jobDe, rotuloGuardado, rotuloPeriodo, rotuloTamanho, textoEnvio, textoJob } from './extratos'
+import { enviarExtrato, jobDe, rotuloGuardado, rotuloPeriodo, rotuloTamanho, textoEnvio, textoJob } from './extratosLogica'
 
 const PDF = new Blob(['%PDF-falso'], { type: 'application/pdf' })
 const periodo = { de: '2026-05-31', ate: '2026-06-05' }

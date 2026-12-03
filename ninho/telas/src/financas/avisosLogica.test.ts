@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { idadeDoDado, textoAviso, tituloAvisos } from './avisos'
+import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 
 const DADO = { kind: 'data', key: 'raw.x: regra falsa', check: 'raw.x', rule: 'regra falsa', count: 3, date: '2026-01-15' }
 

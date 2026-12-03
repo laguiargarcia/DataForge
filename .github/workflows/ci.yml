@@ -300,8 +300,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/report"
           python3 "$GITHUB_WORKSPACE/scripts/ci_telas_build.py" 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho-build.txt"
       - uses: actions/upload-artifact@v7
-        # The build windows-smoke packs: the screens do not build on Windows (src/financas has file
-        # names that differ only in case), and prod builds on Linux too (deploy.sh, in WSL).
+        # The build windows-smoke packs: prod's screens are built on Linux too (deploy.sh, in WSL).
         with: { name: telas-dist, path: ninho/telas/dist, if-no-files-found: error, retention-days: 1 }
       - uses: actions/upload-artifact@v7
         if: always()
@@ -914,8 +913,8 @@ jobs:
         with: { name: report-testloop-tools, path: report/, if-no-files-found: ignore }
   windows-smoke:
     # Installs a release the way update-prod.ps1 does on prod, with no C compiler (df-mvls).
-    # The screens come from telas-ninho's Linux build (the artifact telas-dist): they do not build on
-    # Windows. Without a successful telas-ninho the smoke is skipped, which tests-windows reads as
+    # The screens come from telas-ninho's Linux build (the artifact telas-dist), as prod's come from
+    # WSL. Without a successful telas-ninho the smoke is skipped, which tests-windows reads as
     # red on a code PR (skipped passes only on a docs-only PR or a tested tree, where telas-ninho
     # is skipped too).
     needs: [classify, telas-ninho]

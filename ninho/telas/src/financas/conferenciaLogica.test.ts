@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { Explicacao, LinhaConferencia, LinhaSuspeito } from './api'
-import { montarConferencia, rotuloInstante } from './conferencia'
+import { montarConferencia, rotuloInstante } from './conferenciaLogica'
 
 // A API serializa os instantes (Datetime UTC) como ISO com '+00:00' e os dias como YYYY-MM-DD.
 const H = (dia: string, hora = '12:00:00') => `${dia}T${hora}+00:00`

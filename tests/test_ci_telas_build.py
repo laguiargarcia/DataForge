@@ -70,3 +70,18 @@ def test_installed_checks_the_telas_folder_of_the_imported_ninho(tmp_path, monke
     assert check.main(["--installed"]) == 0
     monkeypatch.setattr(app, "TELAS", tmp_path / "none")
     assert check.main(["--installed"]) == 1
+
+
+def test_no_two_source_files_of_the_screens_differ_only_in_case():
+    """`import './Avisos'` beside an `avisos.ts` resolves to the wrong file on a disk that ignores
+    case (Windows, macOS), and tsc refuses the build there (df-n8ac.56.8)."""
+    src = Path(__file__).resolve().parent.parent / "ninho" / "telas" / "src"
+    clashes = []
+    for folder in [src, *(p for p in src.rglob("*") if p.is_dir())]:
+        stems: dict[str, set[str]] = {}
+        for file in folder.iterdir():
+            if file.is_file():
+                stem = file.name.split(".")[0]
+                stems.setdefault(stem.lower(), set()).add(stem)
+        clashes += [f"{folder.relative_to(src)}: {sorted(names)}" for names in stems.values() if len(names) > 1]
+    assert clashes == []
