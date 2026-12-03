@@ -355,8 +355,7 @@ changelog) reaches GetFinance through that layer, not through a connector of our
    holding by itself (§4), alias included. Every identity given is kept in
    `cleansed.holding_identities` (df-jppv.1).
 
-Neither accounts (§4) nor holdings are quarantined. Prod's `cleansed.investments_unmapped` is a stale
-table from before df-jppv.8: nothing writes or reads it now.
+Neither accounts (§4) nor holdings are quarantined.
 
 ---
 

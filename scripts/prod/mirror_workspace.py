@@ -30,9 +30,7 @@ from pathlib import Path, PurePosixPath
 MANIFEST = ".mirrored-files"
 JOURNAL = ".mirror-journal"
 LOCAL_DIRS = ("data", "report", "triggers", "deploy/.ledger", ".venv", ".git")
-# config/investments.yaml is GetFinance's retired holdings map (df-jppv.8): no release has it and
-# the pipeline no longer reads it, but prod's own copy, with real values, may still exist there.
-LOCAL_FILES = (".env", "dataforge.db", "config/investments.yaml", MANIFEST)
+LOCAL_FILES = (".env", "dataforge.db", MANIFEST)
 CACHE_DIRS = ("__pycache__", ".pytest_cache", "node_modules")
 
 

@@ -72,13 +72,12 @@ def test_this_repos_gitignore_keeps_out_what_the_guard_blocks(tmp_path):
 
 @pytest.mark.parametrize("rel", ["workspaces/GetFinance/data/raw/x.csv", "workspaces/GetFinance/report/r.txt",
                                  "workspaces/W/docs/archive/old.md", "workspaces/W/docs/workbook.md",
-                                 "workspaces/W/config/investments.yaml",
                                  "workspaces/W/.env", "workspaces/W/config/.env.local", ".env",
                                  "a.parquet", "tests/fixtures/e.db", "w.xlsx", "deep/dir/book.XLSM",
                                  "x.sqlite", "y.duckdb", "z.xls",
                                  # m4: the case of a private path does not matter (Windows, the prod disk)
                                  "workspaces/W/Data/raw/x.csv", "workspaces/W/REPORT/r.txt",
-                                 "workspaces/W/config/Investments.yaml", "workspaces/W/Docs/Workbook.md",
+                                 "workspaces/W/Docs/Workbook.md",
                                  "workspaces/W/.ENV", "A.PARQUET",
                                  # m4: an archive inside a workspace (backup_dados.py writes zips of data/)
                                  "workspaces/W/backup.zip", "workspaces/W/bk/dados.7z", "workspaces/W/x.tar.gz",
@@ -93,7 +92,7 @@ def test_private_files_are_blocked_without_reading_them(repo, capsys, rel):
 @pytest.mark.parametrize("rel", ["workspaces/GetFinance/.env.example", "workspaces/W/scripts/report/edicao.py",
                                  "workspaces/W/docs/data.md", "workspaces/W/config/institutions.yaml",
                                  "workspaces/W/tests/data_mutator.py", "workspaces/W/scripts/data/x.py",
-                                 "data/x.csv", "report/quality.txt", "config/investments.yaml",
+                                 "data/x.csv", "report/quality.txt",
                                  "tools/backup.zip.md", "release.zip.txt"])
 def test_ordinary_files_are_read_not_blocked(repo, capsys, rel):
     """Workspace rules hold inside workspaces/<name>/ only; elsewhere the content is checked."""

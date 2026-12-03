@@ -159,7 +159,6 @@ def test_every_holding_enters_with_a_derived_identity(tmp_path):
     assert {i: (r["holding_uuid"], r["name"]) for i, r in dim.items()} == {
         "inv-acao": ("banco-ficticio-equity-acao", "Acao"),
         "inv-cdb": ("banco-ficticio-cdb-2031-07-22", "CDB - BANCO EXEMPLO S.A.")}
-    assert not (tmp_path / "cleansed" / "investments_unmapped").exists()
 
 
 def test_derived_identity_without_maturity_or_subtype_uses_name_and_type(tmp_path):

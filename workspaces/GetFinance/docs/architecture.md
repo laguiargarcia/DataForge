@@ -69,8 +69,7 @@ overwrites a leftover.
 ### cleansed — Delta tables
 Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
 (`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `holding_identities`. No account is
-quarantined since df-6j6: every account flows to `dim_account`. Prod still has a stale
-`investments_unmapped` from before df-jppv.8: nothing writes or reads it now.
+quarantined since df-6j6: every account flows to `dim_account`.
 
 `holding_identities` is the one cleansed table the raw cannot rebuild: one row per Pluggy holding
 id ever identified (`pluggy_holding_id`, `holding_uuid`, `natural_key`, `last_seen`: the fetch day the id had on the last run), merged by id

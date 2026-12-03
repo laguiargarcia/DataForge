@@ -79,8 +79,7 @@ where to look up the script that writes a table; what each curated table holds:
   no bank code: then `dim_accounts` fails every day on "account_uuid is not unique" and every task
   after it is skipped. The whole rule: [Pluggy doc](../getfinance-pluggy-integration.md), end of §4.
 - `dim_investments` writes `holding_identities` into **cleansed**, not curated
-  (`cleansed2curated_investments.py::stored`). Prod's `cleansed.investments_unmapped` is a stale table
-  from before df-jppv.8: nothing writes or reads it now.
+  (`cleansed2curated_investments.py::stored`).
 - `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were
   (header of `cleansed2curated_extrato.py`); a bad PDF is left out and the task fails after writing
   the good ones, with one attempt (the comment over the `extrato` task in `jobs/finance_daily/job.yaml`).

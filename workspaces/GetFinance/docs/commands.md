@@ -26,8 +26,7 @@ ITEM_IDS=<comma-separated pluggy item IDs>
 
 Investment holdings need no config: every holding Pluggy lists enters the position under an
 identity the pipeline derives and keeps (`cleansed.holding_identities`), and its display name is
-the alias the owner gave it in the ninho app (the edits database), else Pluggy's name. The old
-per-holding `config/investments.yaml` is no longer read.
+the alias the owner gave it in the ninho app (the edits database), else Pluggy's name.
 
 `config/merchant_normalization.yaml` holds the rules that turn a transaction description into its
 merchant key: the first rule whose `match` hits the description has its `strip` patterns removed.
