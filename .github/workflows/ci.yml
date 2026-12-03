@@ -647,6 +647,11 @@ jobs:
         # whether or not the scan runs, so a broken merge never reads as green on a fork or a stale run.
         # (It failed the job `coverage` and, through it, `tests` before df-n8ac.52.4.) With no part at
         # all, the scan goes on without coverage, as it did.
+        # On a push to main it runs inside the group, before the tip is read (df-n8ac.74): measured on
+        # 22 pushes, installing and merging hold the group for 8 to 15 s, against 95 to 132 s of a scan,
+        # so reading the tip first would not shorten the queue. A run cancelled while it waits for the
+        # group never merges (none in those 22): that push shows `sonar` cancelled, and the newer run,
+        # which took its place, merges the same parts' successors.
         run: |
           if ls coverage-parts/.coverage.* >/dev/null 2>&1; then
             uv run --frozen --no-sync python -m coverage combine coverage-parts
