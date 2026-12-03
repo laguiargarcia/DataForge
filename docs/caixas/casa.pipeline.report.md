@@ -16,7 +16,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 | Task | Script | Reads | Writes `curated.` |
 | --- | --- | --- | --- |
 | `classify` | `classify.py` | `fact_transaction`, `edicao.db` | `fact_transaction_classified`, `edicao_aplicada` |
-| `report` | `report_curated.py` | six curated tables (the reads at the top of `report_curated.py`) | the `report_*` tables (`report_curated.py::saidas`) |
+| `report` | `report_curated.py` | seven curated tables (the reads at the top of `report_curated.py`) | the `report_*` tables (`report_curated.py::saidas`) |
 | `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` (`donos.csv`: the owner of each synthetic account) | `edicao.db` |
 
 ## What it does, and what not
@@ -32,7 +32,10 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
   `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
   covers the owners it stamped, which an "apply" does not get from `fact_transaction`.
 - `report` derives the app's numbers and lists with `report_lib.py`, `cartao_listas.py` and
-  `saude.py`, every table rewritten whole (header of `report_curated.py`).
+  `saude.py`, every table rewritten whole (header of `report_curated.py`), per person: each function runs
+  once per owner on that owner's rows and the result carries `pessoa` (`report_lib.py::por_pessoa`,
+  df-8x0m.23.6.8.6); the rows of accounts nobody owns are a block of their own, `pessoa` null. What each
+  input's owner is: [published-tables.md](../architecture-v2/published-tables.md), "The month's sums per person".
 - It does not write the edits: `classify` opens `edicao.db` read-only ([regras](casa.pipeline.regras.md)).
   Only the seed writes, and only to empty tables (header of `carga_inicial_edicao.py`).
 

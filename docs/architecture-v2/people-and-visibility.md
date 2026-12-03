@@ -69,7 +69,9 @@ in this file's history). Built so far: the edits per person (df-8x0m.23.6.8.2) a
 admin's routes (df-8x0m.23.6.8.3; `edits.md`, "The owner of each account"), and the column `pessoa` the
 pipeline stamps on `dim_account` and the tables per transaction or account (df-8x0m.23.6.8.4;
 `published-tables.md`, "The owner of each row"), and `classify` per person with `edicao_aplicada` one row
-per person (df-8x0m.23.6.8.5; `edits.md`, "Edits per person"); the rest is the other children of df-8x0m.23.6.8.
+per person (df-8x0m.23.6.8.5; `edits.md`, "Edits per person"), and the month's `report_*` summed per
+(month, person) (df-8x0m.23.6.8.6; `published-tables.md`, "The month's sums per person"); the rest is the other
+children of df-8x0m.23.6.8.
 
 - **The mark is per account, in the edits database, read by the pipeline.** A table
   `contas_donos` (`account_uuid -> pessoa_id`) in `data/edicao.db`, written only by the server like
@@ -107,7 +109,8 @@ per person (df-8x0m.23.6.8.5; `edits.md`, "Edits per person"); the rest is the o
   `report_liquidity`, `report_investimentos` are sums per month, and `report_parcelas`,
   `report_fatura_itens` lists of the last month, over everyone's rows (`report/report_curated.py`, `report/saude.py::saude_por_mes`,
   `report/report_lib.py`). A route cannot take one person out of a sum: either the pipeline sums
-  per person, or the server recomputes them from the transactions.
+  per person, or the server recomputes them from the transactions. The pipeline sums per person
+  (df-8x0m.23.6.8.6): `pessoa` is in the key of each of them.
 - **Investments have no account.** Positions come per bank connection ("item"):
   `landing/landing2raw.py` stamps `itemId` on each, and `cleansed2curated_investments.py` names the
   bank through the item's accounts. A per-account mark reaches them only through "every account of

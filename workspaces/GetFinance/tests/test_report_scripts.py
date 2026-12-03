@@ -30,7 +30,7 @@ from saude import saude_por_mes
 
 # As tabelas do curated que as tasks classify e report leem e não gravam (test_job_wiring confere com os scripts).
 ENTRADAS = ["fact_transaction", "fact_fatura_mes", "fact_balance_snapshot", "fact_investment_position",
-            "dim_investment"]
+            "dim_investment", "dim_account"]
 _SAIDAS = ["report_saude", "report_saude_categoria", "report_parcelas", "report_fatura_itens",
            "report_liquidity", "report_cartao", "report_investimentos"]
 _ARGV = ["--source", "curated", "--target", "curated"]
@@ -56,6 +56,10 @@ def _preparar(tmp_path, so_banco=False, carregar=True):
         tabelas["fact_fatura_mes"] = tabelas["fact_fatura_mes"].clear()
         snap = tabelas["fact_balance_snapshot"]
         tabelas["fact_balance_snapshot"] = snap.filter(pl.col("account_type") == "BANK")
+    # every account and holding is p-ana's, as prod has one owner (classify reads the owner from the edits, report
+    # from dim_account and the investment tables)
+    for t in ("dim_account", "dim_investment", "fact_investment_position"):
+        tabelas[t] = tabelas[t].with_columns(pl.lit("p-ana").alias("pessoa"))
     for t, df in tabelas.items():
         seed(tmp_path, "curated", t, df)
     if carregar:
@@ -74,7 +78,7 @@ def test_scripts_gravam_tabelas(tmp_path):
     assert classificada.height == classificar(tabelas["fact_transaction"], *_dic_rules()).height
     for t in _SAIDAS:
         assert (tmp_path / "curated" / t / "_delta_log").exists(), t
-    assert read(tmp_path, "curated", "report_saude").equals(saude_por_mes(classificada))
+    assert read(tmp_path, "curated", "report_saude").drop("pessoa").equals(saude_por_mes(classificada))
     assert not classificada["corrigida"].any()
     assert read(tmp_path, "curated", "edicao_aplicada").select("pessoa", "versao").rows() == [("p-ana", 0)]
 
@@ -110,7 +114,7 @@ def test_classify_aplica_correcao_e_grava_versao(tmp_path):
     esperado = investimentos_per_month(tabelas["fact_transaction"], tabelas["fact_investment_position"],
                                        pl.DataFrame({"id": [alvo], "subcategoria": ["Investimentos"]}),
                                        tabelas["dim_investment"])
-    assert read(tmp_path, "curated", "report_investimentos").equals(esperado)
+    assert read(tmp_path, "curated", "report_investimentos").drop("pessoa").equals(esperado)
     assert not esperado.equals(investimentos_per_month(tabelas["fact_transaction"], tabelas["fact_investment_position"],
                                                        holdings=tabelas["dim_investment"]))
     aplicada = read(tmp_path, "curated", "edicao_aplicada")

@@ -4,7 +4,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "rep
 
 import polars as pl
 from datetime import date
-from report_lib import cartao_per_month
+from report_lib import cartao_per_month, por_pessoa
 
 
 def _snap(rows):
@@ -404,3 +404,31 @@ def test_holdings_without_any_position_all_stay_out():
     assert out.select("holding_uuid", "snapshot_date", "current_value", "conta_no_investido").rows() == [
         ("cdb", None, None, False)]
     assert out.schema == investimentos_por_holding(_inv_fact([]), _tesouro_congelado(), _dim(_HOLD)).schema
+
+
+def _somar(df):
+    return df.group_by("mes").agg(pl.col("valor").sum()).sort("mes")
+
+
+def test_por_pessoa_um_bloco_por_dono_e_o_de_ninguem_por_ultimo():
+    """df-8x0m.23.6.8.6: a função roda uma vez por dono, sem ver a coluna pessoa; ninguém (nulo) vem por último."""
+    linhas = pl.DataFrame({"mes": [1, 1, 2, 1], "valor": [10.0, 5.0, 7.0, 1.0],
+                           "pessoa": ["p-bia", None, "p-ana", "p-ana"]})
+    assert por_pessoa(_somar, linhas).rows() == [
+        (1, 1.0, "p-ana"), (2, 7.0, "p-ana"), (1, 10.0, "p-bia"), (1, 5.0, None)]
+
+
+def test_por_pessoa_sem_linha_nenhuma_roda_uma_vez_como_de_ninguem():
+    vazia = pl.DataFrame(schema={"mes": pl.Int64, "valor": pl.Float64, "pessoa": pl.String})
+    resultado = por_pessoa(_somar, vazia)
+    assert resultado.is_empty()
+    assert resultado.schema == {"mes": pl.Int64, "valor": pl.Float64, "pessoa": pl.String}
+
+
+def test_por_pessoa_da_a_cada_dono_as_linhas_dele_de_cada_tabela():
+    """Um dono que só aparece numa das tabelas recebe as outras vazias."""
+    a = pl.DataFrame({"valor": [1.0, 2.0], "pessoa": ["p-ana", "p-bia"]})
+    b = pl.DataFrame({"valor": [30.0], "pessoa": ["p-ana"]})
+    def total(x, y):
+        return pl.DataFrame({"valor": [x["valor"].sum() + y["valor"].sum()]})
+    assert por_pessoa(total, a, b).rows() == [(31.0, "p-ana"), (2.0, "p-bia")]

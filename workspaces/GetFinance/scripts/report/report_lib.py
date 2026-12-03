@@ -12,6 +12,25 @@ from publicadas import PUBLICADAS
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
+# The owner of a row (published-tables.md, "The owner of each row"); functions.py::OWNER in the scripts.
+PESSOA = "pessoa"
+
+
+def por_pessoa(calcular, *tabelas: pl.DataFrame) -> pl.DataFrame:
+    """`calcular(*tabelas)` once per owner, on that owner's rows of each table (df-8x0m.23.6.8.6): its
+    result with the column `pessoa` added last, one block per owner, by owner, the rows nobody owns
+    (pessoa null) last, as a block of their own. Each table must have `pessoa`; `calcular` gets them
+    without it, so what it computes for one owner is what it computed before for everyone. With no
+    rows at all it runs once, on the empty tables, as nobody's."""
+    donos = pl.concat([t.select(PESSOA) for t in tabelas])[PESSOA]
+    ordem = donos.drop_nulls().unique().sort().to_list() + ([None] if donos.null_count() or donos.is_empty() else [])
+    blocos = [
+        calcular(*(t.filter(pl.col(PESSOA).eq_missing(dono)).drop(PESSOA) for t in tabelas))
+        .with_columns(pl.lit(dono, dtype=pl.String).alias(PESSOA))
+        for dono in ordem
+    ]
+    return pl.concat(blocos)
+
 _OUTPUT_SCHEMA = {
     "anomes_key": pl.Int32,
     "mes_ano": pl.String,

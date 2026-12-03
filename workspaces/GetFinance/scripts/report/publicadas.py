@@ -5,7 +5,8 @@ Reading contract: docs/architecture-v2/published-tables.md. A table of ``data/cu
 and in the server's route in the same change. ``conferir`` says where the lake differs from this
 declaration, one line per difference. Columns are compared by name: their order does not count.
 ``pessoa`` is the owner of the row's account, or for ``report_investimentos_holdings`` the one owner of the
-accounts of the holding's bank connection (published-tables.md, "The owner of each row").
+accounts of the holding's bank connection; in the other ``report_*`` it is the person whose rows the month's
+row sums, null for the rows of accounts nobody owns (published-tables.md, "The owner of each row").
 """
 from pathlib import Path
 
@@ -40,19 +41,21 @@ PUBLICADAS = {
     "report_saude": {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "entradas": pl.Float64, "saidas_essencial": pl.Float64,
         "saidas_nao_essencial": pl.Float64, "saidas_pagamento_cartao": pl.Float64, "saidas_total": pl.Float64,
-        "sobra": pl.Float64,
+        "sobra": pl.Float64, "pessoa": pl.String,
     },
     "report_saude_categoria": {
         "anomes_key": pl.Int32, "grupo": pl.String, "categoria": pl.String, "valor": pl.Float64,
+        "pessoa": pl.String,
     },
     "report_cartao": {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "limite": pl.Float64, "saldo_total": pl.Float64,
         "disponivel_limite": pl.Float64, "proxima_fatura": pl.Float64, "comprometido_parcelas": pl.Float64,
+        "pessoa": pl.String,
     },
     "report_investimentos": {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "aplicado": pl.Float64, "resgatado": pl.Float64,
         "rendimento_conta": pl.Float64, "liquido": pl.Float64, "posicao": pl.Float64, "principal": pl.Float64,
-        "rentabilidade": pl.Float64,
+        "rentabilidade": pl.Float64, "pessoa": pl.String,
     },
     "report_investimentos_holdings": {
         "holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
@@ -63,7 +66,7 @@ PUBLICADAS = {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "cash_disponivel": pl.Float64,
         "card_outstanding": pl.Float64, "saldo_disponivel": pl.Float64, "saidas_conta": pl.Float64,
         "caixa_saldo": pl.Float64, "proxima_fatura": pl.Float64, "investimentos_posicao": pl.Float64,
-        "disponivel_gastar": pl.Float64, "patrimonio": pl.Float64,
+        "disponivel_gastar": pl.Float64, "patrimonio": pl.Float64, "pessoa": pl.String,
     },
     "conferencia_saldo": {
         "account_uuid": pl.String, "pessoa": pl.String, "de": UTC, "ate": UTC, "coletado_em": pl.Date, "saldo_de": pl.Float64,
