@@ -79,7 +79,9 @@ def aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connecti
         raise Recusa(recusa.motivo, str(recusa)) from recusa
 
 
-def _gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str | float | None) -> None:
+def gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str | float | None) -> None:
+    """One write of the person through the rules module (``funcao`` is its function), with its refusal
+    turned into this module's."""
     with aberto(workspace, financistas) as conn:
         getattr(regras.edicao(workspace), funcao)(conn, pessoa, *args)
 
@@ -88,31 +90,31 @@ def corrigir(workspace: Path, pessoa: str, financistas: list[str], transacao_id:
     """Set the category of one transaction, which must be one the pipeline published."""
     if not leitura.existe(workspace, transacao_id):
         raise Recusa("ausente", "essa transação não existe")
-    _gravar(workspace, financistas, "salvar_correcao", pessoa, transacao_id, subcategoria)
+    gravar(workspace, financistas, "salvar_correcao", pessoa, transacao_id, subcategoria)
 
 
 def desfazer(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str) -> None:
-    _gravar(workspace, financistas, "excluir_correcao", pessoa, transacao_id)
+    gravar(workspace, financistas, "excluir_correcao", pessoa, transacao_id)
 
 
 def salvar_categoria(workspace: Path, pessoa: str, financistas: list[str], antiga: str | None,  # noqa: PLR0913 -- the person and the three fields of the record
                      subcategoria: str, categoria: str, tipo: str) -> None:
     """Create (``antiga`` None) or change one category of the person's dictionary."""
-    _gravar(workspace, financistas, "salvar_categoria", pessoa, antiga, subcategoria, categoria, tipo)
+    gravar(workspace, financistas, "salvar_categoria", pessoa, antiga, subcategoria, categoria, tipo)
 
 
 def excluir_categoria(workspace: Path, pessoa: str, financistas: list[str], subcategoria: str) -> None:
-    _gravar(workspace, financistas, "excluir_categoria", pessoa, subcategoria)
+    gravar(workspace, financistas, "excluir_categoria", pessoa, subcategoria)
 
 
 def salvar_regra(workspace: Path, pessoa: str, financistas: list[str], antigo: str | None, padrao: str,  # noqa: PLR0913 -- the person and the fields of the record
                  subcategoria: str) -> None:
     """Create (``antigo`` None) or change one classification rule of the person."""
-    _gravar(workspace, financistas, "salvar_regra", pessoa, antigo, padrao, subcategoria)
+    gravar(workspace, financistas, "salvar_regra", pessoa, antigo, padrao, subcategoria)
 
 
 def excluir_regra(workspace: Path, pessoa: str, financistas: list[str], padrao: str) -> None:
-    _gravar(workspace, financistas, "excluir_regra", pessoa, padrao)
+    gravar(workspace, financistas, "excluir_regra", pessoa, padrao)
 
 
 def explicacoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[dict]:
@@ -142,9 +144,9 @@ def explicar(workspace: Path, pessoa: str, financistas: list[str], conta: str, a
         raise Recusa("invalido", "intervalo não encontrado na conferência")
     if linha["estado"] not in (conferencia.NAO_FECHA, conferencia.EM_ABERTO, conferencia.EXPLICADO):
         raise Recusa("invalido", "esse intervalo já fecha: não há divergência a explicar")
-    _gravar(workspace, financistas, "salvar_explicacao", pessoa, conta, instante.isoformat(), linha["diferenca"], motivo)
+    gravar(workspace, financistas, "salvar_explicacao", pessoa, conta, instante.isoformat(), linha["diferenca"], motivo)
     return {"conta": conta, "ate": instante.isoformat(), "diferenca": linha["diferenca"], "motivo": motivo.strip()}
 
 
 def desfazer_explicacao(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str) -> None:
-    _gravar(workspace, financistas, "excluir_explicacao", pessoa, conta, _instante(workspace, ate).isoformat())
+    gravar(workspace, financistas, "excluir_explicacao", pessoa, conta, _instante(workspace, ate).isoformat())

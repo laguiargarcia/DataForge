@@ -20,7 +20,7 @@ _FIXTURES = Path(__file__).parent / "fixtures"
 _CARGA = ["--dicionario", str(_FIXTURES / "dicionario_v3.csv"), "--mapeamento", str(_FIXTURES / "mapeamento_v3.csv")]
 _ARGV = ["--source", "curated", "--target", "curated"]
 _SAIDAS = ["report_saude", "report_saude_categoria", "report_parcelas", "report_fatura_itens",
-           "report_liquidity", "report_cartao", "report_investimentos"]
+           "report_liquidity", "report_cartao", "report_investimentos", "report_investimentos_holdings"]
 
 _FACT = {"id": pl.String, "date": pl.Date, "account_uuid": pl.String, "account_type": pl.String,
          "txn_type": pl.String, "description_normalized": pl.String, "category": pl.String,
@@ -36,7 +36,8 @@ _FATURA = {"account_uuid": pl.String, "anomes_key": pl.Int64, "statement_id": pl
            "is_open": pl.Boolean}
 _POS = {"holding_uuid": pl.String, "snapshot_date": pl.Date, "invested_amount": pl.Float64,
         "current_value": pl.Float64, "return": pl.Float64}
-_HOLD = {"holding_uuid": pl.String, "due_date": pl.Date}
+_HOLD = {"holding_uuid": pl.String, "pluggy_holding_id": pl.String, "name": pl.String, "type": pl.String,
+         "subtype": pl.String, "issuer": pl.String, "institution": pl.String, "due_date": pl.Date}
 
 
 def _lanc(id_, conta, tipo, desc, valor, **campos):
@@ -70,7 +71,9 @@ def _curated(tmp_path):
                                         schema=_FATURA, orient="row"),
         "fact_investment_position": pl.DataFrame([("cdb", date(2026, 6, 30), 200.0, 202.0, 2.0)],
                                                  schema=_POS, orient="row"),
-        "dim_investment": pl.DataFrame([("cdb", None)], schema=_HOLD, orient="row"),
+        "dim_investment": pl.DataFrame(
+            [("cdb", "inv-1", "CDB Fictício", "FIXED_INCOME", "CDB", None, "Banco Fictício", None)],
+            schema=_HOLD, orient="row"),
     }
     for tabela, df in tabelas.items():
         seed(tmp_path, "curated", tabela, df)
@@ -91,6 +94,9 @@ def test_o_report_grava_as_tabelas_do_resumo_sobre_um_curated_inventado(tmp_path
     assert read(tmp_path, "curated", "report_fatura_itens")["valor"].to_list() == [90.0]
     junho = read(tmp_path, "curated", "report_investimentos").filter(pl.col("anomes_key") == 202606)
     assert junho["posicao"].to_list() == [202.0]
+    assert read(tmp_path, "curated", "report_investimentos_holdings").to_dicts() == [
+        {"holding_uuid": "cdb", "name": "CDB Fictício", "institution": "Banco Fictício", "subtype": "CDB",
+         "due_date": None, "snapshot_date": date(2026, 6, 30), "current_value": 202.0, "conta_no_investido": True}]
     saida = capsys.readouterr().out
     assert all(f"{t}: " in saida for t in _SAIDAS)
     assert saida.strip().endswith("último mês: 202606")

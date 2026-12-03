@@ -35,7 +35,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, avisos, donos, edicoes, extratos, leitura
+from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco, dependencias, pessoas, sessoes
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir, exigir_admin
@@ -51,6 +51,7 @@ _log = logging.getLogger("ninho")
 _FINANCAS = [Depends(exigir("financas"))]
 ENTRAR = "/api/entrar"
 CONTAS_E_DONOS = "/api/admin/contas"
+APELIDO = "/api/financas/investimentos/apelido"
 
 
 @app.middleware("http")
@@ -72,6 +73,8 @@ async def corpo_invalido(request: Request, erro: RequestValidationError) -> Resp
         return JSONResponse({"detail": "nome e senha fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     if request.url.path == CONTAS_E_DONOS:
         return JSONResponse({"detail": "conta e dono fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if request.url.path == APELIDO:
+        return JSONResponse({"detail": "investimento e apelido fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     return await request_validation_exception_handler(request, erro)
 
 
@@ -378,6 +381,55 @@ def andamento_extrato(run_id: uuid.UUID, workspace: Annotated[Path, Depends(_wor
                       esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
     """The state of an ``extrato`` run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
     return andamento_aplicar(run_id, workspace, esperar)
+
+
+class Investimento(BaseModel):
+    holding_uuid: str   # in the body, never in the path: the access log keeps every path
+
+
+class Apelido(Investimento):
+    apelido: str
+
+
+_HOLDINGS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.HOLDINGS}")
+
+
+@app.get("/api/financas/investimentos")
+def listar_investimentos(pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                         workspace: Annotated[Path, Depends(_workspace)]) -> dict:
+    """Every holding the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
+    ``vencimento``, ``valor``, ``conta_no_investido``) with ``apelido``, the alias the person saved
+    (applied or not) or null, and ``investido``, the sum of the ones that count."""
+    try:
+        return investimentos.listar(workspace, pessoa["id"], financistas)
+    except leitura.TabelaAusente as erro:
+        raise _HOLDINGS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@app.put(APELIDO)
+def apelidar_investimento(corpo: Apelido, pessoa: Annotated[dict, Depends(exigir("financas"))], financistas: Financistas,
+                          workspace: Annotated[Path, Depends(_workspace)]) -> Apelido:
+    """Give a holding the alias of the person logged in; the published name changes at the next "apply".
+    A holding that was not published is 404."""
+    try:
+        investimentos.apelidar(workspace, pessoa["id"], financistas, corpo.holding_uuid, corpo.apelido)
+    except leitura.TabelaAusente as erro:
+        raise _HOLDINGS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return Apelido(holding_uuid=corpo.holding_uuid, apelido=corpo.apelido.strip())
+
+
+@app.delete(APELIDO, status_code=status.HTTP_204_NO_CONTENT)
+def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Annotated[dict, Depends(exigir("financas"))],
+                                  financistas: Financistas, workspace: Annotated[Path, Depends(_workspace)]) -> None:
+    """Remove the alias of the person logged in; 404 when the holding has none of hers."""
+    try:
+        investimentos.tirar_apelido(workspace, pessoa["id"], financistas, corpo.holding_uuid)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
 
 
 class Dono(BaseModel):

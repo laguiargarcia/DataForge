@@ -66,6 +66,17 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
   `ultima_rodada_boa.json` beside that file (`avisos.py::ultima_rodada_boa`; df-8x0m.23.69): ISO text with
   its time zone, or null when there is no file or it does not hold such an instant. The server does not
   judge the age: the screen does.
+- Lists every holding the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
+  gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
+  `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_publicados`; df-jppv.5).
+  The list answers `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor,
+  conta_no_investido}], "investido"}`: the ones in the Investido first, larger value first; `nome` is the published
+  name, `apelido` the one she saved (applied or not) or null; `investido` is the sum of the ones that count, the same
+  number as the summary's. The alias goes in the body (`{"holding_uuid", "apelido"}`; the `DELETE` takes
+  `{"holding_uuid"}`), never in the path. It is an edit of hers: her version goes up and an "apply" publishes it as
+  the holding's name. Refusals: 404 a holding that is not published or, on `DELETE`, one with no alias of hers; 422
+  an empty alias or one over 80 characters, and a fixed 422 that does not say the body back when a field is missing;
+  503 while the table is not published.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
   only (`GET /api/admin/contas`, `PUT /api/admin/contas` with `{"account_uuid": ..., "pessoa_id": <id> | null}`, the account in the body so it never reaches the access log;
   `ninho/financas/donos.py::listar`, `::marcar`, `leitura.py::contas_publicadas`). A mark is an edit of the person who
@@ -97,7 +108,7 @@ in `ninho/servidor/app.py`, `::transacoes` to `::andamento_aplicar` ([núcleo](c
 Run and route shapes: `docs/commands.md`, "ninho house server".
 
 ```bash
-pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py
+pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py tests/ninho/test_investimentos.py
 ```
 
 `test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data).
@@ -141,7 +152,7 @@ pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_
 | --- | --- |
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
 | Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
-| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
+| Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
 | Here → `edicao.db`: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
 | Here → workspace rules (`scripts/report/edicao`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho`, `ninho/financas/avisos.py::caminho` |

@@ -14,6 +14,11 @@ generic route for whole tables of the curated layer (`/api/workspaces/<ws>/table
 `fact_transaction_classified`, `report_saude`, `report_saude_categoria`, `report_cartao`,
 `report_investimentos`, `report_liquidity`, `conferencia_saldo`, `lancamentos_suspeitos`. No schema is declared anywhere: a renamed column is found when a screen breaks.
 
+`report_investimentos_holdings` (df-jppv.4, 2026-12-02) is published for the Investimentos screen of ninho and read by
+`GET /api/financas/investimentos` (df-jppv.5): one row per holding, columns `holding_uuid`, `name`, `institution`, `subtype`,
+`due_date`, `snapshot_date`, `current_value`, `conta_no_investido`
+(`workspaces/GetFinance/scripts/report/report_lib.py::_HOLDINGS_SCHEMA`).
+
 Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
 UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, except
 `fact_investment_position`, which accumulates one snapshot per day; no code rebuilds it, though
