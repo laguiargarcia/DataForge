@@ -19,7 +19,7 @@ ANA = ("ana", "senha-falsa-da-ana")
 BETO = ("beto", "senha-falsa-do-beto")
 AUTH = ANA
 MODULOS = {"ana": ["financas", "lista", "desejos"], "beto": ["lista", "desejos"]}
-ESPERA_DO_DEMO = 600   # seconds a worker waits for the one that runs finance_demo: rodar_job's own limit
+ESPERA_DO_DEMO = 900   # seconds a worker waits for the one that runs finance_demo: more than rodar_job's own 600, so a job that times out is what the waiters report
 
 
 class Cliente(TestClient):
@@ -86,19 +86,26 @@ def rodar_demo_uma_vez(pasta: Path) -> Path:
                         ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
         rodar_job(home, "finance_demo")
     except BaseException as erro:
-        falhou.write_text(repr(erro)[:2000], encoding="utf-8")
+        rascunho = pasta / "demo-home.falhou.tmp"
+        rascunho.write_text(repr(erro)[:2000], encoding="utf-8")
+        rascunho.replace(falhou)   # whole or absent: a waiter never reads an empty reason
         raise
     pronto.touch()
     return home
 
 
+def pasta_da_execucao(base: Path) -> Path:
+    """The folder every process of one test run shares, given this process's base temp folder:
+    pytest-xdist gives each worker a folder of its own inside the controller's."""
+    return base.parent if os.environ.get("PYTEST_XDIST_WORKER") else base
+
+
 @pytest.fixture(scope="session")
-def workspace_demo(tmp_path_factory, worker_id):
+def workspace_demo(tmp_path_factory):
     """A copy of the GetFinance workspace after the synthetic run, under a scratch DATAFORGE_HOME.
     Shared by the whole session: a test that writes takes its own copy of it. Each xdist worker has
     its own copy of the one run of the test run (the workers' temp folders share a parent)."""
-    base = tmp_path_factory.getbasetemp()
-    feito = rodar_demo_uma_vez(base if worker_id == "master" else base.parent)
+    feito = rodar_demo_uma_vez(pasta_da_execucao(tmp_path_factory.getbasetemp()))
     home = tmp_path_factory.mktemp("home")
     shutil.copytree(feito, home, dirs_exist_ok=True)
     return home / "workspaces" / "GetFinance"
