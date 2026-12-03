@@ -152,7 +152,10 @@ writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated
   a merchant under that category (df-t6h2). Its mirror is any inflow on a card of the same |amount|
   within the window, even one Pluggy mislabeled, which then gets its tag too (df-zpme). A leg with no leg of the other side (`bill_payment_leg_without_pair_rule`
   in `functions.py`, suspicious, df-7lp0) warns once it is older than `MIRROR_WINDOW_DAYS`: it is what a
-  new category of one side, as in 07/2026 (df-sf61), looks like.
+  new category of one side, as in 07/2026 (df-sf61), looks like. A bill `/bills` says was paid whose card
+  legs around `paid_date` do not add up to `paid_amount` (`paid_bill_without_payment_leg_rule`, suspicious,
+  checked by `fact_fatura_mes.py`, df-ghcuc) is a payment that sits on the card without its tag: while it
+  has no bill it lowers the open bill, and no other check sees it.
 - `fact_balance_snapshot` — full overwrite each run, rebuilt from every `raw.accounts` partition
   (the comment over `fact_balance_snapshot.py::df`; the write at `fact_balance_snapshot.py:122`).
 - `fact_investment_position` — the one curated table that accumulates, by `(holding_uuid, snapshot_date)`;
@@ -162,7 +165,7 @@ writes `dim_investment` and cleansed's `investments_unmapped`, `cleansed2curated
   (`kept_bill_ids`, df-hog). Full overwrite.
 - `fact_fatura_mes` — one row per (card account, due month): the closed bills from
   `fact_card_statement` and one open row of the charges not billed yet, without the pending bill
-  payments, which the bank shows with no bill (`fact_fatura_mes.py:14-22`). Full overwrite.
+  payments: a payment is a line of the next cycle, PENDING with no bill until that bill closes (`fact_fatura_mes.py:14-22`). Full overwrite.
 - `conferencia_saldo` — the balance check (df-z4fh.1), full overwrite. See below.
 - `lancamentos_suspeitos` — the suspect transactions (df-z4fh.2), full overwrite. See below.
 - `extrato`, `extrato_saldos`, `extrato_arquivos` — the bank statement PDFs (df-z4fh.5), full overwrite.

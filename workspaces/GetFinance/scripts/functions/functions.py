@@ -717,6 +717,35 @@ def bill_payment_leg_without_pair_rule(fact, today=None):
             pl.col("id").is_in(legs["id"].implode()) & ~pl.col("id").is_in(paired.implode()) & settled)
 
 
+PAYMENT_SPREAD_DAYS = 20   # the payments of one bill (/bills gives the day of the last one) fall within these days
+_CENT = 0.01
+
+
+def paid_bill_without_payment_leg_rule(stmts, fact, today=None):
+    # For the rows of fact_fatura_mes (a closed row carries its statement_id), built from
+    # fact_card_statement (`stmts`): a bill the bank says was paid (paid_amount > 0) whose
+    # card-side payment legs in `fact` (etl_tag card_payment_card, same account, from
+    # PAYMENT_SPREAD_DAYS before paid_date to MIRROR_WINDOW_DAYS after it) do not add up to
+    # paid_amount (df-ghcuc). The payment then sits on the card without its tag: while it has no bill
+    # it lowers the open bill of fact_fatura_mes, and the list of items shows it as a negative item,
+    # so the two agree and nothing else notices. A bill paid in the last MIRROR_WINDOW_DAYS before the
+    # run day (`today`, run_day() by default) may still get its leg, so it does not warn yet.
+    legs = fact.filter(pl.col("etl_tag") == TAG_CARD_PAYMENT_CARD).select(
+        "account_uuid", pl.col("date").alias("_leg_date"), pl.col("amount").abs().alias("_leg"))
+    settled = pl.col("paid_date") < pl.lit(today or run_day()) - timedelta(days=MIRROR_WINDOW_DAYS)
+    in_window = ((pl.col("_leg_date") >= pl.col("paid_date").dt.offset_by(f"-{PAYMENT_SPREAD_DAYS}d"))
+                 & (pl.col("_leg_date") <= pl.col("paid_date").dt.offset_by(f"{MIRROR_WINDOW_DAYS}d")))
+    uncovered = (
+        stmts.filter((pl.col("paid_amount") > 0) & settled)
+        .join(legs, on="account_uuid", how="left")
+        .group_by("statement_id")
+        .agg(pl.col("paid_amount").first(), pl.col("_leg").filter(in_window).sum().alias("_legs"))
+        .filter((pl.col("_legs") - pl.col("paid_amount")).abs() > _CENT)["statement_id"]
+    )
+    return ("a paid bill has no card payment leg of its paid amount", SUSPICIOUS,
+            pl.col("statement_id").is_in(uncovered.implode()))
+
+
 def read_raw(files):
     # Combine raw partitions (all text; diagonal_relaxed unions the column sets, which differ per
     # fetch, and fills what is missing with null), each with the day of its path as `ingestion_date`

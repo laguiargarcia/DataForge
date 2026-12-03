@@ -1,3 +1,4 @@
+import json
 import sys
 from datetime import date
 
@@ -156,6 +157,19 @@ def test_pagamento_lancado_sem_bill_ainda_reduz_a_aberta(tmp_path):
           txns=[_compra("t1", "u1", 100.0), _compra("p1", "u1", -40.0, tag="card_payment_card"),
                 _compra("t2", "u1", 5.0, status="PENDING")])
     assert _run(tmp_path).filter(pl.col("is_open")).row(0, named=True)["valor_fatura"] == 65.0
+
+
+def test_fatura_paga_sem_pagamento_marcado_vira_achado(tmp_path):
+    # df-ghcuc: o pagamento sem a marca abate a fatura aberta; o achado suspeito avisa.
+    _seed(tmp_path,
+          stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
+                  "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0,
+                  "paid_date": date(2026, 5, 20)}],
+          txns=[_compra("t1", "u1", 100.0), _compra("p1", "u1", -445.0, status="PENDING")])
+    _run(tmp_path)
+    achados = json.loads((tmp_path / "validation" / "curated.fact_fatura_mes.json").read_text(encoding="utf-8"))
+    assert [(a["rule"], a["keys"]) for a in achados["findings"]] == [
+        ("a paid bill has no card payment leg of its paid amount", ["202605"])]
 
 
 def test_itens_da_proxima_fatura_somam_a_proxima_fatura(tmp_path):

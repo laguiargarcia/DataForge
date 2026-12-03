@@ -192,6 +192,9 @@ for m, due in enumerate(DUES):
         bill["payments"] = [{"amount": total, "valueType": "FULL_PAYMENT",
                              "paymentDate": pay_day.isoformat() + "T00:00:00.000Z"}]
         # Both legs of the payment: out of the account, and the credit on the card (its billId).
+        # The real bank shows that credit PENDING with no billId until the next bill closes, then
+        # with the next bill's id (df-ghcuc). In this snapshot the bill after every paid one has
+        # already closed, so no payment is pending; tests/test_fact_fatura_mes.py covers that case.
         add(bank, pay_day, -total, "DEBIT", "PAGAMENTO FATURA CARTAO",
             category="Credit card payment", categoryId=CC_PAYMENT_CATEGORY_ID)
         add(card, pay_day, -total, "CREDIT", "PAGAMENTO RECEBIDO",

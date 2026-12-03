@@ -240,3 +240,55 @@ def test_paid_yield_cofrinho_redemption_and_card_lines_keep_their_tags(tmp_path)
     ])
     _run_c2c(tmp_path)
     assert _tags(tmp_path) == {"rend": "investment", "cofre": "investment", "card": None, "word": None}
+
+
+# ---- a paid bill has a card payment leg of its paid amount (df-ghcuc) ----
+_PAID = date(2026, 6, 17)
+
+
+def _unpaid_legs(legs, paid_amount=80.0, paid_date=_PAID, today=date(2026, 6, 30)):
+    """The due months the rule accuses, for one paid bill of card u1 and the given (tag, day, amount) legs."""
+    stmts = pl.DataFrame({"statement_id": ["b6", "b5"], "account_uuid": ["u1", "u1"], "anomes_key": [202606, 202605],
+                          "paid_amount": [paid_amount, None], "paid_date": [paid_date, None]},
+                         schema_overrides={"paid_amount": pl.Float64, "paid_date": pl.Date})
+    fact = pl.DataFrame([{"account_uuid": u, "etl_tag": tag, "date": day, "amount": amount}
+                         for u, tag, day, amount in legs],
+                        schema={"account_uuid": pl.Utf8, "etl_tag": pl.Utf8, "date": pl.Date, "amount": pl.Float64})
+    return stmts.filter(F["paid_bill_without_payment_leg_rule"](stmts, fact, today=today)[2])["anomes_key"].to_list()
+
+
+def test_a_paid_bill_with_its_tagged_leg_is_quiet():
+    assert _unpaid_legs([("u1", "card_payment_card", _PAID, -80.0)]) == []
+
+
+def test_a_paid_bill_whose_payment_lost_its_tag_warns():
+    assert _unpaid_legs([("u1", None, _PAID, -80.0)]) == [202606]
+    assert _unpaid_legs([]) == [202606]
+
+
+def test_the_leg_is_of_the_same_card_and_of_the_paid_amount():
+    assert _unpaid_legs([("u2", "card_payment_card", _PAID, -80.0)]) == [202606]
+    assert _unpaid_legs([("u1", "card_payment_card", _PAID, -79.0)]) == [202606]
+    assert _unpaid_legs([("u1", "card_payment_card", _PAID, -80.004)]) == []
+
+
+def test_a_bill_paid_in_parts_adds_its_legs():
+    partes = [("u1", "card_payment_card", date(2026, 6, 10), -30.0), ("u1", "card_payment_card", _PAID, -50.0)]
+    assert _unpaid_legs(partes) == []
+    assert _unpaid_legs(partes[:1]) == [202606]
+
+
+@pytest.mark.parametrize("day, warns", [(date(2026, 5, 28), False), (date(2026, 5, 27), True),
+                                        (date(2026, 6, 20), False), (date(2026, 6, 21), True)])
+def test_the_leg_is_within_the_days_around_the_payment(day, warns):
+    assert _unpaid_legs([("u1", "card_payment_card", day, -80.0)]) == ([202606] if warns else [])
+
+
+@pytest.mark.parametrize("today, warns", [(date(2026, 6, 20), False), (date(2026, 6, 21), True)])
+def test_a_bill_just_paid_may_still_get_its_leg(today, warns):
+    assert _unpaid_legs([], today=today) == ([202606] if warns else [])
+
+
+def test_an_unpaid_or_zero_paid_bill_is_quiet():
+    assert _unpaid_legs([], paid_amount=0.0) == []
+    assert _unpaid_legs([], paid_amount=None, paid_date=None) == []
