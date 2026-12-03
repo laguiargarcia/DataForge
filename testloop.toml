@@ -268,9 +268,8 @@ process_isolation = "forkserver"
 # _comprometido_parcelas (63), _resgates_no_vencimento (25), investimentos_per_month (23) and
 # liquidity_per_month (20).
 min_score = 0.8626
-# 137 s on the laptop, but 251 s and 326 s in one CI job on main push runs: two jobs (df-7szn). A change
-# that empties the cache took 540 s and over 900 s in two jobs (df-re9f, PR #467): four.
-shards = 4
+# 137 s on the laptop, but 251 s and 326 s in one CI job on main push runs: two jobs (df-7szn).
+shards = 2
 
 [targets."scripts/arquitetura/modelo.py"]
 # The bead hook and the CI checks read arquitetura/modelo.json through it (df-r3kf). Its tests read the
