@@ -20,7 +20,8 @@ status: pronto
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
     params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
     It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far
-    (`python_handler.py::_failed_tasks`; [engine-interface.md](../architecture-v2/engine-interface.md), "What a task gets").
+    (`python_handler.py::_failed_tasks`; [engine-interface.md](../architecture-v2/engine-interface.md), "What a task gets"),
+    and has it print in UTF-8, which it reads back in UTF-8 (`python_handler.py::OUTPUT_ENCODING`).
   - `job`: runs another job of the workspace and answers 0 only on success
     (`dataforge/tasks/job_handler.py::JobHandler.run`).
   - `error`: writes a `failed` task row, returns 1 and always forces the run to fail

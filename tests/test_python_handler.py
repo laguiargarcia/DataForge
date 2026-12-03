@@ -1,10 +1,10 @@
 """Rules of dataforge/tasks/python_handler.py, the `python` task: it runs scripts/<task.script> with
 the interpreter running DataForge, each param as '--<name> <value>', and the process environment plus
 the job's env file (whose variables win); its row reads `running` while the script runs and then
-`success` or `failed` by the exit code, with the script's stdout and stderr as its output; the
-handler returns the script's exit code.
+`success` or `failed` by the exit code, with the script's stdout and stderr as its output, which the
+script prints and the engine reads in UTF-8; the handler returns the script's exit code.
 
-Three tests start a short Python child each; the scripts only touch the test's tmp_path."""
+Four tests start a short Python child each; the scripts only touch the test's tmp_path."""
 import json
 import logging
 import subprocess
@@ -114,6 +114,19 @@ def test_a_row_gone_while_the_script_ran_is_logged_and_the_code_returned(tmp_pat
     [record] = [r for r in caplog.records if r.name == "dataforge.tasks.python_handler"]
     assert record.levelno == logging.ERROR
     assert "row 1 not found" in record.getMessage()   # the first row of a fresh store has id 1
+
+
+def test_a_script_prints_any_character_whatever_the_code_page_of_the_machine(tmp_path, monkeypatch):
+    """The script prints in UTF-8 and its row keeps the text as printed, also where the environment
+    says cp1252 (Windows's locale, where a '→' would kill the task) and where the env file says
+    otherwise: the encoding is the engine's word. Bytes that are not UTF-8 never fail the run."""
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+    _plant_script(tmp_path, "p.py", "import sys\nprint('→ ação 🙂', flush=True)\nsys.stdout.buffer.write(b'fim \\xff')\n")
+    (tmp_path / "job.env").write_text("PYTHONIOENCODING=ascii\n", encoding="utf-8")
+    rc, url = _run(tmp_path, "p.py", {}, env_file="job.env")
+    (row,) = _rows(url)
+    assert (rc, row.status) == (0, "success"), row.output
+    assert row.output.splitlines() == ["→ ação 🙂", "fim \ufffd"]
 
 
 def test_a_python_task_without_a_script_is_refused_before_anything_runs(tmp_path):
