@@ -93,9 +93,8 @@ starts the ninho server" below). The mirror:
 - it writes every file of the commit and deletes the files it wrote before that the commit dropped
   (`.mirrored-files` in the prod workspace lists them; without that file nothing is deleted);
 - prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`, `report/`,
-  `triggers/`, `deploy/.ledger/`, `.venv/`, caches, and the retired `config/investments.yaml` that
-  may still be on prod (`scripts/prod/mirror_workspace.py::LOCAL_DIRS`, `::LOCAL_FILES`,
-  `::CACHE_DIRS`);
+  `triggers/`, `deploy/.ledger/`, `.venv/` and caches
+  (`scripts/prod/mirror_workspace.py::LOCAL_DIRS`, `::LOCAL_FILES`, `::CACHE_DIRS`);
 - if the prod workspace has a `.git` (an old checkout of the private repo) it mirrors nothing and
   says so; prod switched to the mirror in df-bsb2.2.6.3 (closed);
 - a failed mirror puts the workspace back and the deploy rolls the engine back too.

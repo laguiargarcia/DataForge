@@ -17,7 +17,6 @@ LOCALS = {
     "report/out.txt": "r",
     "triggers/daily.yaml": "name: daily\n",
     "deploy/.ledger/1.json": "{}",
-    "config/investments.yaml": "real holdings\n",
     ".venv/pyvenv.cfg": "home = x\n",
     "scripts/__pycache__/functions.cpython-314.pyc": "pyc",
     "tools/node_modules/x/index.js": "x",
@@ -220,14 +219,14 @@ def test_undo_without_a_mirror_changes_nothing(ws, capsys):
 
 def test_undo_removes_the_folders_the_mirror_made(ws):
     src, dst, backup = ws
-    _tree(src, {"config/novo/deep/x.py": "x\n"})
+    _tree(src, {"scripts/novo/deep/x.py": "x\n"})
     before = _snapshot(dst)
     assert mw.mirror(src, dst, backup) == 0
-    assert (dst / "config" / "novo" / "deep").is_dir()
+    assert (dst / "scripts" / "novo" / "deep").is_dir()
     assert mw.undo(dst, backup) == 0
     assert _snapshot(dst) == before
-    assert not (dst / "config" / "novo").exists()
-    assert (dst / "config").is_dir()   # a folder prod had stays
+    assert not (dst / "scripts" / "novo").exists()
+    assert (dst / "scripts").is_dir()   # a folder prod had stays
 
 
 def test_a_malformed_journal_is_a_failed_undo_not_bad_arguments(ws, capsys):
@@ -256,7 +255,7 @@ def test_an_undo_that_fails_says_so(ws, monkeypatch, capsys):
 
 # Two levels, file names never folder names: any two paths can live in one tree.
 _PATHS = st.builds("{}/{}".format, st.sampled_from(["scripts", "data", "triggers", "config", "apps/__pycache__"]),
-                   st.sampled_from(["a.py", "b.py", "investments.yaml", "c.txt"]))
+                   st.sampled_from(["a.py", "b.py", "c.yaml", "c.txt"]))
 
 
 @settings(max_examples=80, deadline=None)

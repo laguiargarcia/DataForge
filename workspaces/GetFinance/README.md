@@ -56,9 +56,8 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
   `scripts/prod/deploy.sh`, run after each merge to main, installs the engine and then mirrors this
   workspace of the same commit over prod's (`scripts/prod/mirror_workspace.py`). The mirror writes the
   repo's files and deletes the ones it wrote before and the repo dropped (`.mirrored-files` lists
-  them); prod's own files are never touched: `data/`, `.env`, `dataforge.db`, `report/`, `triggers/`,
-  `deploy/.ledger/` and the retired `config/investments.yaml`, which the pipeline no longer reads but
-  may still be on prod.
+  them); prod's own files are never touched: `data/`, `.env`, `dataforge.db`, `report/`, `triggers/`
+  and `deploy/.ledger/`.
 
 ## What is precious and what is not
 
@@ -164,7 +163,7 @@ it no longer does). `report_cartao` and `report_liquidity` come from balances an
 DataForge's `scripts/leakguard.py` guards this workspace too (it took in the guard this workspace
 had, df-bsb2.2.2). It runs in pre-commit, on the staged files and on the commit message, and in CI
 (job `leak-scan`, with gitleaks). It blocks private files (here, in any case: `data/`, `report/`,
-`docs/archive/`, `docs/workbook.md`, the retired `config/investments.yaml`, an archive such as a `.zip` of a
+`docs/archive/`, `docs/workbook.md`, an archive such as a `.zip` of a
 backup, and any binary file other than the app's fonts and images; anywhere: a `.env` other than
 `.env.example`, a `.db`/`.parquet`/`.xlsx`), CPF/CNPJ with valid check digits, account short codes and personal
 e-mails. On the owner's machine it also blocks every **real value** read from the real `data/`

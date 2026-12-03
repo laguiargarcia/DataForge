@@ -27,9 +27,8 @@ BLOCK_PREFIXES = (
     "docs/workbook-handoff.md",
 )
 # Inside a workspace (workspaces/<name>/...): where its real data and its real config live.
-# config/investments.yaml is a retired file (df-jppv.8) that may still exist on prod with real values.
 WORKSPACE_PRIVATE_DIRS = ("data/", "report/", "docs/archive/")
-WORKSPACE_PRIVATE_FILES = {"docs/workbook.md", "config/investments.yaml"}
+WORKSPACE_PRIVATE_FILES = {"docs/workbook.md"}
 PRIVATE_SUFFIXES = {".db", ".sqlite", ".duckdb", ".parquet", ".xlsx", ".xlsm", ".xls"}
 # Inside a workspace, an archive is a copy of its data (backup_dados.py zips data/raw and edicao.db),
 # whatever the name; it is judged by its path, since its content cannot be read.
