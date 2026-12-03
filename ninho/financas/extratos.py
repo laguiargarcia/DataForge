@@ -126,13 +126,32 @@ def _recusar_igual(pasta: Path, resumo: str, tamanho: int) -> None:
             raise Recusa("conflito", "este arquivo já está guardado")
 
 
-def _recusar_mesmo_periodo(conn: sqlite3.Connection, pasta: Path, periodo: tuple, conta: str) -> None:
-    """409 when an earlier upload still in the folder holds the same period of the same account."""
+def _agencia_e_conta(lido) -> tuple[str, ...]:
+    """The statement's own agency and account, digits only and without leading zeros."""
+    return tuple(re.sub(r"\D", "", parte).lstrip("0") for parte in (lido.agencia, lido.conta))
+
+
+def _mesma_conta(modulo, arquivo: Path, lido) -> bool:
+    """Whether the PDF kept in <arquivo> is a statement of the account of <lido>."""
+    try:
+        guardado, _ = _ler_extrato(modulo, arquivo.read_bytes())
+    except Recusa:   # a kept file that no longer reads in today's layout has no account to compare
+        return False
+    return _agencia_e_conta(guardado) == _agencia_e_conta(lido)
+
+
+def _recusar_mesmo_periodo(conn: sqlite3.Connection, pasta: Path, modulo, lido, conta: str) -> None:
+    """409 when an earlier upload still in the folder holds the same period of the same account: the same
+    Pluggy id, or the same agency and account in its PDF, since a reconnection gives the account a new id
+    and the row keeps the old one (df-f1uar)."""
     conn.execute(_TABELA)
-    nomes = conn.execute("SELECT arquivo FROM financas_extratos_enviados WHERE periodo_de = ? AND periodo_ate = ? "
-                         "AND conta_id = ?", (periodo[0].isoformat(), periodo[1].isoformat(), conta)).fetchall()
-    if any((pasta / nome).is_file() for (nome,) in nomes):
-        raise Recusa("conflito", "já há um extrato desta conta guardado para esse período")
+    periodo = modulo.periodo(lido)
+    linhas = conn.execute("SELECT arquivo, conta_id FROM financas_extratos_enviados WHERE periodo_de = ? "
+                          "AND periodo_ate = ?", (periodo[0].isoformat(), periodo[1].isoformat())).fetchall()
+    for nome, conta_id in linhas:
+        arquivo = pasta / nome
+        if arquivo.is_file() and (conta_id == conta or _mesma_conta(modulo, arquivo, lido)):
+            raise Recusa("conflito", "já há um extrato desta conta guardado para esse período")
 
 
 def _limpar_parciais(pasta: Path) -> None:
@@ -182,7 +201,7 @@ def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: str,
     enviado = datetime.now(UTC).isoformat()
     with _TRAVA:
         _recusar_igual(pasta, resumo, len(dados))
-        _recusar_mesmo_periodo(conn, pasta, periodo, conta)
+        _recusar_mesmo_periodo(conn, pasta, modulo, lido, conta)
         if pasta.is_dir():
             _limpar_parciais(pasta)
         _gravar(conn, pasta, nome, dados, (nome, pessoa, resumo, len(dados), enviado,
