@@ -24,7 +24,7 @@ RULE_LISTS = [
     "RAW_TRANSACTIONS_RULES", "RAW_ACCOUNTS_RULES", "RAW_BILLS_RULES", "RAW_INVESTMENTS_RULES",
     "CLEANSED_TRANSACTIONS_RULES", "FETCH_REMOVALS_RULES", "CARD_COPIES_RULES", "ROWS_KEPT_RULES", "IDS_KEPT_RULES",
     "ROWS_REMOVED_RULES", "ROWS_CARRIED_RULES",
-    "TOTALS_CONSERVED_RULES", "DIM_ACCOUNT_RULES", "FACT_TRANSACTION_RULES",
+    "TOTALS_CONSERVED_RULES", "DIM_ACCOUNT_RULES", "DIM_INVESTMENT_RULES", "FACT_TRANSACTION_RULES",
     "FACT_CARD_STATEMENT_RULES", "FACT_FATURA_MES_RULES", "FACT_BALANCE_SNAPSHOT_RULES",
     "FACT_INVESTMENT_POSITION_RULES", "FACT_TRANSACTION_CLASSIFIED_RULES", "CONFERENCIA_SALDO_RULES",
     "CONFERENCIA_FATURA_RULES",
@@ -273,6 +273,10 @@ SNAP = {c: [None, None] for c in [
     "statement_close_date", "statement_due_date", "currency"]}
 SNAP.update(id=["x", "y"], account_uuid=["u1", "u1"], snapshot_date=["2026-01-01", "2026-01-02"],
             account_type=["BANK", "BANK"], balance=[10.0, 12.0])
+DIM_INV = dict(id=["x", "y"], holding_uuid=["h1", "h2"], pluggy_holding_id=["inv-1", "inv-2"],
+               name=["CDB", "Fundo"], type=["FIXED_INCOME", "MUTUAL_FUND"], subtype=["CDB", None],
+               issuer=[None, None], institution=["Banco Fictício", "Banco Fictício"],
+               due_date=["2031-07-22", None])
 POS = dict(id=["x", "y"], holding_uuid=["h1", "h1"], snapshot_date=["2026-01-01", "2026-01-02"],
            invested_amount=[100.0, 100.0], current_value=[101.0, 102.0], currency=["BRL", "BRL"])
 POS["return"] = [1.0, 2.0]
@@ -506,6 +510,14 @@ RULE_CASES = [
     ("RAW_INVESTMENTS_RULES", "name has broken encoding", _utf8, RAW_INV,
      _set(RAW_INV, name=["CDB fict\u00c3\u00adcio"])),
     ("RAW_INVESTMENTS_RULES", "currencyCode is not BRL", _utf8, RAW_INV, _set(RAW_INV, currencyCode=["EUR"])),
+    ("DIM_INVESTMENT_RULES", "expected columns are present", _frame, DIM_INV, _set(DIM_INV, due_date=...)),
+    ("DIM_INVESTMENT_RULES", "holding_uuid is null", _frame, DIM_INV, _set(DIM_INV, holding_uuid=["h1", None])),
+    ("DIM_INVESTMENT_RULES", "holding_uuid is not unique", _frame, DIM_INV,
+     _set(DIM_INV, holding_uuid=["h1", "h1"])),
+    ("DIM_INVESTMENT_RULES", "pluggy_holding_id is null", _frame, DIM_INV,
+     _set(DIM_INV, pluggy_holding_id=["inv-1", None])),
+    ("DIM_INVESTMENT_RULES", "institution is unknown", _frame, DIM_INV,
+     _set(DIM_INV, institution=["Banco Fictício", "unknown"])),
     ("DIM_ACCOUNT_RULES", "institution is a placeholder", _frame, DIM_ACC,
      _set(DIM_ACC, institution=["Banco Fictício", "unknown-999"])),
     ("DIM_ACCOUNT_RULES", "institution has broken encoding", _frame, DIM_ACC,
@@ -646,7 +658,8 @@ def test_every_rule_has_a_case(F):
     ("RAW_BILLS_RULES", _utf8, RAW_BILL), ("RAW_INVESTMENTS_RULES", _utf8, RAW_INV),
     ("CLEANSED_TRANSACTIONS_RULES", _frame, CLEANSED_TXN),
     ("TOTALS_CONSERVED_RULES", _frame, TOTALS), ("IDS_KEPT_RULES", _frame, TOTALS),
-    ("DIM_ACCOUNT_RULES", _frame, DIM_ACC), ("FACT_TRANSACTION_RULES", _frame, FACT_TXN),
+    ("DIM_ACCOUNT_RULES", _frame, DIM_ACC), ("DIM_INVESTMENT_RULES", _frame, DIM_INV),
+    ("FACT_TRANSACTION_RULES", _frame, FACT_TXN),
     ("FACT_CARD_STATEMENT_RULES", _frame, CARD), ("FACT_FATURA_MES_RULES", _frame, FATURA),
     ("FACT_BALANCE_SNAPSHOT_RULES", _frame, SNAP),
     ("FACT_INVESTMENT_POSITION_RULES", _frame, POS),
@@ -783,6 +796,7 @@ VALIDATED_SCRIPTS = {
     "raw2cleansed/raw2cleansed_bills.py": ["RAW_BILLS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_investments.py": ["RAW_INVESTMENTS_RULES", "IDS_KEPT_RULES"],
     "cleansed2curated/cleansed2curated_accounts.py": ["DIM_ACCOUNT_RULES", "ROWS_CARRIED_RULES"],
+    "cleansed2curated/cleansed2curated_investments.py": ["DIM_INVESTMENT_RULES"],
     "cleansed2curated/cleansed2curated.py": ["FACT_TRANSACTION_RULES", "TOTALS_CONSERVED_RULES"],
     "cleansed2curated/fact_card_statement.py": ["FACT_CARD_STATEMENT_RULES", "ROWS_CARRIED_RULES"],
     "cleansed2curated/fact_fatura_mes.py": ["FACT_FATURA_MES_RULES", "ROWS_CARRIED_RULES"],

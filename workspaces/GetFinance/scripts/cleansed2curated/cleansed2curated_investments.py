@@ -111,10 +111,11 @@ if len(shared_df) > 0:
         f"same fetch — {shared}. Give each holding its own holding_uuid and re-run."
     )
 # A holding nobody named, of an item with no bank/credit account, still enters: under the
-# institution "unknown" (as an account of an unlisted bank enters as unknown-<code>), so one such
-# holding neither leaves the position nor stops the daily job.
+# institution UNKNOWN_INSTITUTION (as an account of an unlisted bank enters as unknown-<code>), so one
+# such holding neither leaves the position nor stops the daily job. The dim's check warns the owner
+# while it stays so (DIM_INVESTMENT_RULES, below).
 located = located.with_columns(
-    pl.when(no_institution).then(pl.lit("unknown")).otherwise("institution").alias("institution")
+    pl.when(no_institution).then(pl.lit(UNKNOWN_INSTITUTION)).otherwise("institution").alias("institution")
 )
 
 # The identities every earlier run gave (cleansed.holding_identities, written below; df-jppv.1):
@@ -212,6 +213,10 @@ dim = (
         pl.col("dueDate").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("due_date"),
     )
 )
+# Keys and the unknown institution: a holding of an item with no bank/credit account is a suspicious
+# finding, so it reaches the pending notices of the ninho finance screen (df-jppv.7). Pluggy ids are
+# quoted, never holding_uuid: a derived one carries the holding's name.
+validate(dim, "curated.dim_investment", DIM_INVESTMENT_RULES, "pluggy_holding_id")
 write_delta_overwrite(args.target, "dim_investment", dim)
 
 # The holdings of dim_investment that investments.yaml does not name, with the identity each one
