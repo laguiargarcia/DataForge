@@ -46,7 +46,6 @@ def test_demo_needs_no_credentials():
     tasks = {t.name: t for t in job.tasks}
     assert tasks["fetch"].script == SYNTHETIC_FETCH
     assert all(t.script != "landing/landing2raw.py" for t in job.tasks)
-    assert job.schedule is None   # never armed: a trigger runs finance_daily only
 
 
 def test_demo_runs_the_same_pipeline_as_finance_daily():

@@ -974,19 +974,40 @@ def schedule_sync():
     from dataforge.parser import load_jobs
     from dataforge.compat import list_workspaces
 
+    workspaces = list_workspaces()
+    triggered = _jobs_run_by_triggers(workspaces)
     registered = 0
-    for ws_dir in list_workspaces():
+    for ws_dir in workspaces:
         for job in load_jobs(ws_dir):
-            if job.schedule and _sync_job_schedule(ws_dir.name, job):
+            if job.schedule and _sync_job_schedule(ws_dir.name, job,
+                                                   triggered.get((ws_dir.name, job.name), [])):
                 registered += 1
 
     rprint(f"\n{registered} task(s) registered in Windows Task Scheduler.")
 
 
-def _sync_job_schedule(workspace: str, job) -> bool:
-    """schedule-sync for one scheduled job: register its Windows task unless its cron cannot be
-    expressed or its schedule is disabled. Prints the outcome; True when registered."""
+def _jobs_run_by_triggers(workspaces: list) -> dict[tuple[str, str], list[str]]:
+    """(workspace, job) -> the triggers that list it, as 'workspace/trigger', enabled or not: a
+    disabled one runs the job again the day it is enabled."""
+    triggered: dict[tuple[str, str], list[str]] = {}
+    for ws_dir in workspaces:
+        for trigger in load_triggers(ws_dir):
+            for entry in trigger.jobs:
+                triggered.setdefault((entry.workspace, entry.job), []).append(
+                    f"{ws_dir.name}/{trigger.name}")
+    return triggered
+
+
+def _sync_job_schedule(workspace: str, job, triggers: list[str]) -> bool:
+    """schedule-sync for one scheduled job: register its Windows task unless a trigger already
+    runs the job (two tasks would run it twice, df-620e), its cron cannot be expressed or its
+    schedule is disabled. Prints the outcome; True when registered."""
     label = f"{workspace}/{job.name}"
+    if triggers:
+        rprint(f"[yellow]skip[/yellow] {rich_escape(label)}: trigger "
+               f"{rich_escape(', '.join(triggers))} already runs it; remove the job's schedule: "
+               "or take the job out of the trigger")
+        return False
     try:
         _cron_to_ps_trigger(job.schedule)
     except ValueError as e:

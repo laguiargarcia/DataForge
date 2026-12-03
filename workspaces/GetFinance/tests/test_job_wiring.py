@@ -16,7 +16,7 @@ from dataforge.db import JobRunORM
 from dataforge.engine import run_job, run_task_with_retry
 from dataforge.dag import topological_levels
 from dataforge.models import Job, RetryConfig, Task
-from dataforge.parser import load_job
+from dataforge.parser import load_job, load_jobs
 from tests import _delta_util
 from tests.test_report_scripts import ENTRADAS
 
@@ -330,7 +330,6 @@ def test_extrato_job_fails_when_a_task_fails(tmp_path, db_url, global_engine, ou
 def test_extrato_job_runs_on_demand_and_never_calls_the_bank():
     job = load_job(WORKSPACE, "extrato")
     assert [t.name for t in job.tasks] == ["extrato", "veredito_suspeitos", "job_failed"]
-    assert job.schedule is None
     finance_daily = {t.name: t for t in load_job(WORKSPACE, "finance_daily").tasks}
     for t in job.tasks[:2]:
         assert (t.script, t.params) == (finance_daily[t.name].script, finance_daily[t.name].params)
@@ -345,3 +344,11 @@ def test_report_scripts_tests_seed_every_table_the_report_tasks_read():
     read = {t for s in scripts for t in re.findall(r'read_delta_table\(args\.source, "(\w+)"\)', s)}
     written = {t for s in scripts for t in re.findall(r'write_delta_overwrite\(args\.target, "(\w+)"', s)}
     assert read - written == set(ENTRADAS)
+
+
+def test_no_job_carries_a_schedule_because_the_triggers_run_them():
+    """df-620e: prod's triggers (its own files, not in git) run the jobs. A `schedule:` here is a
+    second task waiting for a `schedule-sync`: two fetches the same day."""
+    jobs = load_jobs(WORKSPACE)
+    assert jobs
+    assert {j.name: j.schedule for j in jobs if j.schedule is not None} == {}

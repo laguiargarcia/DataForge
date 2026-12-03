@@ -14,7 +14,7 @@ work is private functions of `dataforge/cli.py`; who calls them: [the CLI's doc]
 
 - Register and remove each trigger as a task in the OS scheduler, in a module of its own that the
   CLI (`register-triggers`) and the API (the route that saves a trigger) both call (df-2kia); the
-  job-schedule path of `schedule-sync` (`_register_windows_task`) moves with it, or goes (df-620e).
+  job-schedule path of `schedule-sync` (`_register_windows_task`) moves with it, or goes (df-ahua.16.7).
 - It does not run jobs: the scheduler calls `dataforge scheduled-run`, which stays in the CLI.
 
 ## Rules it inherits from today's code
@@ -37,8 +37,8 @@ Not built. The tests that move with the code are `tests/test_scheduler.py`,
 
 ## Known traps
 
-- Two paths register tasks, and a `schedule-sync` in prod would add a second daily run beside the
-  trigger's: [agendador](agendador.md), "Rules and invariants" (df-620e).
+- Two paths register tasks; `schedule-sync` skips a job that a trigger lists, so they never run the
+  same job: [agendador](agendador.md), "Rules and invariants".
 - A task registered only "when the user is logged on" missed a run (df-18s6, closed); the logon is
   now S4U: [architecture.md](../architecture.md), "OS scheduler registration".
 - df-q8j9 (open): the task's default 72 h limit and `IgnoreNew` let one stuck run block days of runs.

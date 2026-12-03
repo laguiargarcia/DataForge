@@ -10,8 +10,8 @@ status: pronto
 # CLI
 
 The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs the same app
-(`dataforge/__main__.py`). The everyday commands are in [commands.md](../commands.md); `schedule-sync`, not to be run in prod
-(df-620e), is in [agendador](agendador.md).
+(`dataforge/__main__.py`). The everyday commands are in [commands.md](../commands.md); `schedule-sync`
+is in [agendador](agendador.md).
 
 ## What it does, and what not
 
@@ -25,7 +25,7 @@ The `dataforge` command (Typer, `dataforge/cli.py`); `python -m dataforge` runs 
 - **Processes.** `serve` (uvicorn, `dataforge/cli.py::serve`), `background` (server and tray, `::background`), `gui`
   (`::gui`) and `stop` (`::stop`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
-  launchd or crontab); `schedule-sync` registers each job's `schedule:` in Windows Task Scheduler
+  launchd or crontab); `schedule-sync` registers each job's `schedule:`, unless a trigger lists the job, in Windows Task Scheduler
   only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`, `::_windows_action_line`; its
   logon: [architecture.md](../architecture.md), "OS scheduler registration"); on plain Linux it fails with a traceback (df-ilh5). The registration functions are private here and the triggers
   API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
