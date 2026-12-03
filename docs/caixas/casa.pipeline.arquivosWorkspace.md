@@ -34,10 +34,14 @@ jobs ([agendador](agendador.md)).
 - `task.script` is relative to `scripts/` (`docs/scripts-conventions.md`).
 - The job's comments are the record of why a param has its value (e.g. `fetch` retry,
   `jobs/finance_daily/job.yaml`, df-muzy).
+- A job that writes a published table ends with the task `conferir_publicadas`, after the last
+  writer of one; its `tabelas` names the published tables the job rebuilds, or is left out when that
+  is all of them ([publicadas](casa.pipeline.publicadas.md), df-8x0m.23.45.2).
 
 ## How to run and test
 
-`tests/test_job_wiring.py` and `tests/test_finance_daily_dag.py` of the workspace check the jobs;
+`tests/test_job_wiring.py` (with the check of the published tables in each job) and
+`tests/test_finance_daily_dag.py` of the workspace check the jobs;
 the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backup_job_names_the_house_app_database_of_prod`.
 
 ## Known traps

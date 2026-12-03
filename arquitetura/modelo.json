@@ -989,7 +989,10 @@
       ],
       "metadata": {
         "bead": "df-8x0m.23.45",
-        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
+        "codigo": [
+          "workspaces/GetFinance/scripts/report/publicadas.py",
+          "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
+        ]
       },
       "tags": [
         "muda",
@@ -1879,7 +1882,7 @@
       "title": "Pasta dos scripts (scripts/)"
     },
     {
-      "description": "A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), e a função que diz onde o lago difere dele; nenhuma task a chama ainda",
+      "description": "A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem",
       "id": "casaHoje.pipelineHoje.publicadasHoje",
       "kind": "componente",
       "links": [
@@ -1889,7 +1892,10 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
+        "codigo": [
+          "workspaces/GetFinance/scripts/report/publicadas.py",
+          "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
+        ]
       },
       "tags": [],
       "technology": "Python, polars, deltalake",
@@ -3128,12 +3134,15 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.45"
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
+          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
+          "workspaces/GetFinance/jobs/reclassificar/job.yaml"
+        ]
       },
       "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo.publicadasAlvo",
       "technology": null,
       "title": "Lança a conferência ao fim de cada job que escreve uma tabela publicada"
@@ -3438,12 +3447,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.45"
+        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
       },
       "source": "casaAlvo.pipelineAlvo.publicadasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Compara as tabelas publicadas com o esquema declarado"
@@ -4780,6 +4787,26 @@
     },
     {
       "description": null,
+      "id": "casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.publicadasHoje: Lança a conferência ao fim de cada job que escreve uma tabela publicada",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "processo",
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
+          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
+          "workspaces/GetFinance/jobs/reclassificar/job.yaml"
+        ]
+      },
+      "source": "casaHoje.dataforgeHoje.tasksHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.publicadasHoje",
+      "technology": null,
+      "title": "Lança a conferência ao fim de cada job que escreve uma tabela publicada"
+    },
+    {
+      "description": null,
       "id": "casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.raw2cleansedHoje: Lança as tasks transform*",
       "kind": null,
       "links": [],
@@ -5557,6 +5584,34 @@
       "target": "pluggyHoje",
       "technology": null,
       "title": "Busca contas, transações, faturas e investimentos (task fetch do finance_daily)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.publicadasHoje -> casaHoje.lagoHoje: Compara as tabelas publicadas com o esquema declarado",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
+      },
+      "source": "casaHoje.pipelineHoje.publicadasHoje",
+      "tags": [],
+      "target": "casaHoje.lagoHoje",
+      "technology": null,
+      "title": "Compara as tabelas publicadas com o esquema declarado"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.publicadasHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: conexões",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
+      },
+      "source": "casaHoje.pipelineHoje.publicadasHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.functionsHoje",
+      "technology": null,
+      "title": "Carrega por exec: conexões"
     },
     {
       "description": null,

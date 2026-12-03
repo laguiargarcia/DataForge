@@ -5,6 +5,7 @@ related_issues: [df-8x0m.23.4, df-8x0m.23.6, df-8x0m.23]
 code:
   - ninho/financas/leitura.py
   - workspaces/GetFinance/scripts/report/publicadas.py
+  - workspaces/GetFinance/scripts/validation/conferir_publicadas.py
 status: pronto
 ---
 
@@ -77,9 +78,11 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
 
 ## Check
 
-- Each job that writes a published table (the daily job, "apply" and the statement job `extrato`)
-  ends with a task that
-  compares the tables with their declared schema and fails the run when they differ.
+- Each job that writes a published table (the daily job, its demo and "apply") ends with a task,
+  `conferir_publicadas` (df-8x0m.23.45.2), that compares the tables the job rebuilds with their
+  declared schema and fails the run when they differ, naming table and column. "Apply" leaves out
+  `fact_transaction`, which only the daily job writes. The statement job `extrato` writes no
+  published table and has no such task.
 - A test of the server reads every published table of the synthetic run through its routes.
 - A quality-gate rule, still to be written, refuses a server route that reads a table outside the
   published list.
@@ -97,9 +100,12 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
   (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
 
-Left for later: the task that checks the declared schema at the end of each job that writes a
-published table (df-8x0m.23.45.2); a route, and its test, for every other table of the list; the
-gate rule (df-8x0m.23.45.3).
+The check at the end of each job: `workspaces/GetFinance/tests/test_conferir_publicadas.py` (a column
+more or less fails the task and the run, naming table and column) and
+`test_job_wiring.py::test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_last_writer`.
+
+Left for later: a route, and its test, for every other table of the list; the gate rule
+(df-8x0m.23.45.3).
 
 ## Left to the implementer
 

@@ -7,8 +7,8 @@ not write, no demo task runs before that fetch passed, and the real landing refu
 demo wrote (the prod checkout holds real raw data that cannot be rebuilt); the synthetic holdings
 map is found from any working directory; and the whole demo job runs to the end on a fresh copy, so a
 new task that cannot read the synthetic data fails here (df-bsb2.2.9: the balance check needed the
-accounts' updatedAt, which the generator did not write), with the published tables as declared
-(scripts/report/publicadas.py, df-8x0m.23.45.1).
+accounts' updatedAt, which the generator did not write), with the published tables as declared:
+its task conferir_publicadas fails the run otherwise (df-8x0m.23.45.2).
 """
 import os
 import shutil
@@ -21,9 +21,6 @@ import pytest
 
 from dataforge.parser import load_job
 from tests import _delta_util
-
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-from publicadas import conferir
 
 WORKSPACE = _delta_util.ROOT
 SYNTHETIC_FETCH = "synthetic/generate_synthetic_data.py"
@@ -234,8 +231,6 @@ def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):
     assert all(pessoa == "pessoa-teste" for rows in owners.values() for _, pessoa in rows)
     # the synthetic data has rows only in these (one balance snapshot: no interval to check, no PDF)
     assert all(owners[t] for t in ("dim_account", "fact_transaction", "fact_transaction_classified"))
-    # and every published table is as declared (df-8x0m.23.45.1)
-    assert conferir(pending.parent.parent / "curated") == []
 
 
 def test_an_account_nobody_owns_keeps_every_row_with_no_owner(tmp_path):

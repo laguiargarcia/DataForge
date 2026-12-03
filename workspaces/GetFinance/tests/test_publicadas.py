@@ -98,3 +98,14 @@ def test_varias_diferencas_saem_todas(lago):
         f"dim_account: a tabela publicada não existe em {lago}",
         "report_saude.sobra: declarada como Float64, falta no lago",
     ])
+
+
+def test_um_delta_log_vazio_da_uma_linha_e_as_outras_tabelas_seguem_conferidas(lago):
+    # A write cut in the middle leaves the table's _delta_log without a commit (df-8x0m.23.45.2).
+    shutil.rmtree(lago / "dim_account")
+    (lago / "dim_account" / "_delta_log").mkdir(parents=True)
+    _reescreve(lago, "report_saude", _vazia("report_saude").drop("sobra"))
+    (ilegivel, faltando) = sorted(conferir(lago))
+    assert ilegivel.startswith(f"dim_account: a tabela publicada não se lê em {lago}: ")
+    assert "\n" not in ilegivel
+    assert faltando == "report_saude.sobra: declarada como Float64, falta no lago"

@@ -9,6 +9,7 @@ declaration, one line per difference. Columns are compared by name: their order 
 from pathlib import Path
 
 import polars as pl
+from deltalake.exceptions import DeltaError
 
 UTC = pl.Datetime("us", "UTC")
 
@@ -87,7 +88,11 @@ def conferir(curated: Path) -> list[str]:
         if not (caminho / "_delta_log").is_dir():
             diferencas.append(f"{tabela}: a tabela publicada não existe em {curated}")
             continue
-        no_lago = pl.scan_delta(str(caminho)).collect_schema()
+        try:
+            no_lago = pl.scan_delta(str(caminho)).collect_schema()
+        except DeltaError as erro:   # a _delta_log with no commit: a write cut in the middle
+            diferencas.append(f"{tabela}: a tabela publicada não se lê em {curated}: {str(erro).splitlines()[0]}")
+            continue
         for coluna, tipo in declarado.items():
             if coluna not in no_lago:
                 diferencas.append(f"{tabela}.{coluna}: declarada como {tipo}, falta no lago")

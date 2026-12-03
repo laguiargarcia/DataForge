@@ -83,10 +83,10 @@ model {
     }
     publicadasHoje = componente 'Tabelas publicadas' {
       link ../docs/caixas/casa.pipeline.publicadas.md 'doc'
-      description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), e a função que diz onde o lago difere dele; nenhuma task a chama ainda'
+      description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem'
       technology 'Python, polars, deltalake'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
+        codigo ['workspaces/GetFinance/scripts/report/publicadas.py', 'workspaces/GetFinance/scripts/validation/conferir_publicadas.py']
       }
     }
     backupDadosHoje = componente 'backup' {
@@ -209,6 +209,17 @@ model {
       codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/backup/job.yaml']
     }
   }
+  casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.publicadasHoje 'Lança a conferência ao fim de cada job que escreve uma tabela publicada' {
+    metadata {
+      chamada 'processo'
+      codigo [
+        'dataforge/tasks/python_handler.py',
+        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
+        'workspaces/GetFinance/jobs/finance_demo/job.yaml',
+        'workspaces/GetFinance/jobs/reclassificar/job.yaml'
+      ]
+    }
+  }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.validationHoje 'Lança a task data_warnings' {
     metadata {
       chamada 'processo'
@@ -253,6 +264,11 @@ model {
   casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+    }
+  }
+  casaHoje.pipelineHoje.publicadasHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões' {
+    metadata {
+      codigo ['workspaces/GetFinance/scripts/validation/conferir_publicadas.py']
     }
   }
   casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: limpeza e leitura dos achados e gravação dos avisos pendentes' {
@@ -394,6 +410,11 @@ model {
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.lagoHoje 'Conta e apaga a tabela do cleansed (Delta)' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/reprocess.py']
+    }
+  }
+  casaHoje.pipelineHoje.publicadasHoje -[leitura]-> casaHoje.lagoHoje 'Compara as tabelas publicadas com o esquema declarado' {
+    metadata {
+      codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw e cleansed.holding_identities' {
