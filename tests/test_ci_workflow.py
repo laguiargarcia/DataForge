@@ -1407,3 +1407,19 @@ def test_windows_smoke_packs_the_build_of_telas_ninho_and_never_runs_without_it(
     download = [s["with"] for s in smoke["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact")]
     assert [(d["name"], d["path"]) for d in download] == [("telas-dist", "ninho/telas/dist")]
     assert not any("npm" in str(s.get("run", "")) or "setup-node" in str(s.get("uses", "")) for s in smoke["steps"])
+
+
+def test_no_job_runs_apt_get_and_the_qt_jobs_take_the_libraries_from_the_cache():
+    """df-n8ac.58: `apt-get update` took from 6 s to over 4 minutes per job. The Qt libraries come from
+    the composite action, which keeps their .deb files in a cache keyed by the runner image."""
+    jobs = _jobs()
+    assert [name for name, job in jobs.items() for step in job["steps"] if "apt-get" in step.get("run", "")] == []
+    uses = {name for name, job in jobs.items() for step in job["steps"] if step.get("uses") == "./.github/actions/qt-libs"}
+    assert uses == {"tests-shard", "tests-gui", "orders"}
+    action = yamlio.load((CI.parent.parent / "actions" / "qt-libs" / "action.yml").read_text(encoding="utf-8"))
+    cache, install = action["runs"]["steps"][1], action["runs"]["steps"][2]
+    assert cache["uses"].startswith("actions/cache@")
+    assert "ImageVersion" in action["runs"]["steps"][0]["run"]
+    assert "dpkg -i" in install["run"]
+    assert 'if [ "$HIT" != "true" ]' in install["run"]
+
