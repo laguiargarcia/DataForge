@@ -662,7 +662,7 @@ jobs:
     # (df-n8ac.37). It merges their coverage parts itself (df-n8ac.52.4: a job of its own cost a hop and
     # a runner). It runs after them whether they passed or not, and with no part at all it scans
     # without coverage; their own failure fails `tests`. A skipped part leaves no coverage artifact
-    # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1): the scan goes on with the others.
+    # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1; tests-gui likewise, df-n8ac.60.2): the scan goes on with the others.
     # A complement to the quality job, not a replacement. Required on main (repo ruleset,
     # df-ahua.1.6): a failed gate fails this check and blocks the merge. Left out of the report
     # job, since the SonarQube Cloud bot comments its own result on the PR.

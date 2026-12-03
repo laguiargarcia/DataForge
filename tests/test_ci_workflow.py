@@ -946,7 +946,23 @@ def _gui_checks(jobs: dict) -> list[str]:
             if classify == "success" and skips:
                 problems += [f"{gate} fails on {event} when gui is false" for gate in GATES
                              if not _gate_passes(jobs, gate, results, NOT_DOCS_OUTPUTS | {"gui": value}, event)]
-    return problems + _gui_gate_refusals(jobs)
+    return problems + _gui_with_getfinance(jobs) + _gui_gate_refusals(jobs)
+
+
+def _gui_with_getfinance(jobs: dict) -> list[str]:
+    """A PR that touches only ninho/ or scripts/ says gui=false and getfinance=false: exactly tests-gui
+    and the three GetFinance jobs are skipped and both gates pass. With gui=false and getfinance=true,
+    exactly tests-gui is skipped."""
+    problems = []
+    for getfinance, expected in (("false", {"tests-gui"} | GETFINANCE_JOBS), ("true", {"tests-gui"})):
+        outputs = NOT_DOCS_OUTPUTS | {"gui": "false", "getfinance": getfinance}
+        results = _simulate(jobs, "pull_request", "success", outputs)
+        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER}
+        if got != expected:
+            problems.append(f"a PR with gui false and getfinance {getfinance} skips {sorted(got)}, not {sorted(expected)}")
+        problems += [f"{gate} fails on a PR with gui false and getfinance {getfinance}" for gate in GATES
+                     if not _gate_passes(jobs, gate, results, outputs, "pull_request")]
+    return problems
 
 
 def _gui_gate_refusals(jobs: dict) -> list[str]:

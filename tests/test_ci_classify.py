@@ -281,7 +281,8 @@ def _imported(tree: ast.AST) -> list[str]:
         if isinstance(node, ast.Import):
             names += [a.name for a in node.names]
         elif isinstance(node, ast.ImportFrom) and not node.level:
-            names.append(node.module or "")
+            # `from tests import live_api` may name a module: each name is tried as one too.
+            names += [node.module or "", *[f"{node.module}.{a.name}" for a in node.names if node.module]]
         elif isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytest_plugins" for t in node.targets):
             names += [c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
     return names
@@ -341,8 +342,16 @@ def test_the_getfinance_paths_cover_what_the_workspace_reaches_above_its_folder(
     classifier = _classifier()
     root = Path(__file__).resolve().parents[1]
     reached = _leaves_the_workspace(root)
-    assert reached, "the walker no longer finds anything: it has lost its sight"
+    assert {"tests/crash_sweep.py", "dataforge/"} <= reached, "the walker has lost its sight"
     assert [path for path in sorted(reached) if not classifier.is_listed(path, classifier.GETFINANCE_PATHS)] == []
+
+
+def test_the_walker_follows_a_module_imported_by_name_from_a_package(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "a.py").write_text("from tests import live_api, not_a_module\n", encoding="utf-8")
+    (tmp_path / "tests" / "live_api.py").write_text("import dataforge\n", encoding="utf-8")
+    reached = _reached_from(tmp_path, ["tests/a.py"], None, ("dataforge", "tests"))
+    assert reached == {"tests/a.py", "tests/live_api.py", "dataforge/"}
 
 
 GUI_CHANGES = [
