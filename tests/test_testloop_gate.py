@@ -337,6 +337,15 @@ def test_a_restored_cache_keeps_mutmuts_stats_only_while_no_function_or_test_fil
     assert (copy / "mutants" / "pkg" / "mod.py.meta").read_text() == "run pkg/mod.py.meta"
 
 
+def test_the_files_that_decide_a_cached_survivor_are_the_tests_and_the_copied_files_under_a_test_dir(tmp_path):
+    for rel in ("scripts/mod.py", "scripts/helper.py", "tests/conftest.py", "tests/test_mod.py"):
+        (tmp_path / rel).parent.mkdir(exist_ok=True)
+        (tmp_path / rel).write_text("")
+    copy = ["scripts/*.py", "tests/conftest.py", "tests/absent.py"]
+    config = Config(repo=tmp_path, targets={"scripts/mod.py": {"copy": copy}})
+    assert mutate_cmd.test_files(config, "scripts/mod.py", ["tests/test_mod.py"]) == ["tests/conftest.py", "tests/test_mod.py"]
+
+
 def test_test_hashes_name_each_test_file_with_the_hash_of_its_bytes(tmp_path):
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_a.py").write_text("a")
