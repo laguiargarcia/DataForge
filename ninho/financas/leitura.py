@@ -46,6 +46,11 @@ COLUNAS_SUSPEITOS = (
 CONTAS = "dim_account"
 COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution": "instituicao", "type": "tipo"}
 
+# The holdings the Investimentos screen lists: the published column and the name the route gives it.
+HOLDINGS = "report_investimentos_holdings"
+COLUNAS_HOLDINGS = {"holding_uuid": "holding_uuid", "name": "nome", "institution": "instituicao", "subtype": "subtipo",
+                    "due_date": "vencimento", "current_value": "valor", "conta_no_investido": "conta_no_investido"}
+
 _POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ninho-delta")
 
 
@@ -165,6 +170,15 @@ def contas_publicadas(workspace: Path) -> list[dict]:
     ``tipo``), by institution and name. Not filtered by person: it is what the admin marks owners on."""
     return _ler(workspace / "data" / "curated" / CONTAS, lambda t: (
         t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
+
+
+def holdings_publicados(workspace: Path) -> list[dict]:
+    """Every holding of the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
+    ``instituicao``, ``subtipo``, ``vencimento``, ``valor``, ``conta_no_investido``): the ones in the
+    Investido first, larger value first. Not filtered by person: the table is the house's."""
+    return _ler(workspace / "data" / "curated" / HOLDINGS, lambda t: (
+        t.select(list(COLUNAS_HOLDINGS)).rename(COLUNAS_HOLDINGS)
+        .sort(["conta_no_investido", "valor", "holding_uuid"], descending=[True, True, False], nulls_last=True))).to_dicts()
 
 
 def conferencia_saldo(workspace: Path) -> list[dict] | None:
