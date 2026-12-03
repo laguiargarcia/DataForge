@@ -1532,16 +1532,23 @@ def _check_upsert_schema(table, target, source):
 def update_delta_columns(layer, table, df, keys):
     # Set the other columns of `df` on every row of the table whose `keys` match a row of `df` (a MERGE
     # with only an update clause): one row of `df` may update many rows; rows that match none keep their
-    # values and no row is added. A column the table lacks is added, null where no row matched
-    # (merge_schema). No table yet, or nothing to set: a no-op.
+    # values and no row is added. Only rows whose value really changes are written: when none does, the
+    # table gets no new version and no file. A table without one of the columns gets it on this call
+    # (merge_schema), every matched row written once, null where no row matched; until a call matches a
+    # row the column stays absent and the next call takes this path again. No table yet, or nothing to
+    # set: a no-op.
     if df.is_empty() or not delta_table_exists(layer, table):
         return
-    (
-        df.write_delta(str(delta_table_path(layer, table)), mode="merge",
-                       delta_merge_options={**_merge_options(keys), "merge_schema": True})
-        .when_matched_update(updates={c: f"s.{c}" for c in df.columns if c not in keys})
-        .execute()
-    )
+    path = str(delta_table_path(layer, table))
+    columns = [c for c in df.columns if c not in keys]
+    options = _merge_options(keys)
+    if all(c in pl.scan_delta(path).collect_schema() for c in columns):
+        changed = " OR ".join(f"t.{c} IS DISTINCT FROM s.{c}" for c in columns)
+        merge = df.write_delta(path, mode="merge", delta_merge_options=options)
+        merge.when_matched_update(updates={c: f"s.{c}" for c in columns}, predicate=changed).execute()
+    else:
+        merge = df.write_delta(path, mode="merge", delta_merge_options={**options, "merge_schema": True})
+        merge.when_matched_update(updates={c: f"s.{c}" for c in columns}).execute()
 
 
 def delete_delta_rows(layer, table, df, keys):

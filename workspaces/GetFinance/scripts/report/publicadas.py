@@ -4,7 +4,8 @@ Reading contract: docs/architecture-v2/published-tables.md. A table of ``data/cu
 ``PUBLICADAS`` is internal and may change freely; a published one changes here, in the pipeline
 and in the server's route in the same change. ``conferir`` says where the lake differs from this
 declaration, one line per difference. Columns are compared by name: their order does not count.
-``pessoa`` is the owner of the row's account (published-tables.md, "The owner of each row").
+``pessoa`` is the owner of the row's account, or for ``report_investimentos_holdings`` the one owner of the
+accounts of the holding's bank connection (published-tables.md, "The owner of each row").
 """
 from pathlib import Path
 

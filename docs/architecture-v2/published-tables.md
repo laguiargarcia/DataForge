@@ -47,8 +47,9 @@ pipeline writes it. The helpers are `workspaces/GetFinance/scripts/functions/fun
 `::account_owners` and, for the investments, `::item_owners`. `dim_investment` stamps the owner
 (`cleansed2curated_investments.py`); `fact_investment_position` and `report_investimentos_holdings` take it from
 `dim_investment` by `holding_uuid`. `fact_investment_position` accumulates (df-0xtw), so each daily run also sets
-the holding's owner of today on the snapshots of past days (`functions.py::update_delta_columns`): a table written
-before the column gains it there; a holding `dim_investment` no longer has keeps the owner its rows had, null on a
+the holding's owner of today on the snapshots of past days (`functions.py::update_delta_columns`), writing only the
+rows whose owner changes, so a day without a change leaves the files of past days untouched; a table written
+before the column gains it there, its old rows rewritten once with every other value kept; a holding `dim_investment` no longer has keeps the owner its rows had, null on a
 table from before the column. An "apply"
 (`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
 above but the three `extrato*`, which take it on the next daily run or `extrato` job, and

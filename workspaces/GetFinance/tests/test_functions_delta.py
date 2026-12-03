@@ -2,6 +2,7 @@ import re
 
 import pytest
 import polars as pl
+from deltalake import DeltaTable
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pathlib import Path
@@ -134,5 +135,11 @@ def test_update_delta_columns_sets_every_matching_row_and_adds_the_column(tmp_pa
     ns["update_delta_columns"]("curated", "t", pl.DataFrame({"k": ["a", "c"], "pessoa": ["pessoa-ana", "x"]}), ["k"])
     assert ns["read_delta_table"]("curated", "t").sort("k", "d").rows() == [
         ("a", 1, "pessoa-ana"), ("a", 2, "pessoa-ana"), ("b", 1, None)]
+    versao = DeltaTable(str(tmp_path / "curated" / "t")).version()
+    ns["update_delta_columns"]("curated", "t", pl.DataFrame({"k": ["a", "c"], "pessoa": ["pessoa-ana", "x"]}), ["k"])
+    assert DeltaTable(str(tmp_path / "curated" / "t")).version() == versao, "nothing changes: no new version"
+    ns["update_delta_columns"]("curated", "t", pl.DataFrame({"k": ["b"], "pessoa": ["pessoa-bia"]}), ["k"])
+    assert ns["read_delta_table"]("curated", "t").sort("k", "d")["pessoa"].to_list() == [
+        "pessoa-ana", "pessoa-ana", "pessoa-bia"]
     ns["update_delta_columns"]("curated", "nenhuma", pl.DataFrame({"k": ["a"], "pessoa": ["x"]}), ["k"])
     assert not ns["delta_table_exists"]("curated", "nenhuma")

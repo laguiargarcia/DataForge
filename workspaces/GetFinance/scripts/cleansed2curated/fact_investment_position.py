@@ -73,7 +73,8 @@ validate(layer_totals(joined.select("holding_uuid"), df, ["holding_uuid"]),
 upsert_delta_table(args.target, "fact_investment_position", df, ["holding_uuid", "snapshot_date"])
 # The owner is the holding's owner of today (dim_investment) on every day of its history, as every other
 # table carries its account's owner of today: the rows of past days, written before the column or under
-# an earlier owner, take it too. A holding the dim no longer has keeps the owner its rows had.
+# an earlier owner, take it too. A holding the dim no longer has keeps the owner its rows had. Only the rows
+# whose owner changes are written: a day without a change leaves the files of past days untouched.
 update_delta_columns(args.target, "fact_investment_position", dim_investment.select("holding_uuid", OWNER),
                      ["holding_uuid"])
 
