@@ -12,7 +12,8 @@ from tests.ninho.test_edicoes import _dar_financas_ao_beto, _versao
 
 CONTA = "conta-falsa-1"
 ATE = "2026-03-10T12:00:00+00:00"
-ROTA = f"/api/financas/explicacoes/{CONTA}/{ATE}"
+ROTA = "/api/financas/explicacoes"
+INTERVALO = {"conta": CONTA, "ate": ATE}
 FECHA = "2026-04-10T12:00:00+00:00"
 
 
@@ -78,7 +79,7 @@ def test_sem_as_tabelas_publicadas_cada_uma_vem_nula_e_a_rota_responde_200(clien
 def test_explicar_grava_a_diferenca_de_agora_sobe_a_versao_e_aparece_na_leitura(cliente, com_conferencia):
     antes = _versao(cliente, AUTH)
 
-    r = cliente.put(ROTA, json={"motivo": "  tarifa antiga  "}, auth=AUTH)
+    r = cliente.put(ROTA, json={**INTERVALO, "motivo": "  tarifa antiga  "}, auth=AUTH)
 
     assert (r.status_code, r.json()) == (200, {"conta": CONTA, "ate": ATE, "diferenca": 10.0, "motivo": "tarifa antiga"})
     assert _versao(cliente, AUTH) == antes + 1
@@ -87,78 +88,85 @@ def test_explicar_grava_a_diferenca_de_agora_sobe_a_versao_e_aparece_na_leitura(
 
 
 def test_explicar_de_novo_troca_o_motivo_e_desfazer_apaga(cliente, com_conferencia):
-    cliente.put(ROTA, json={"motivo": "um"}, auth=AUTH)
-    cliente.put(ROTA, json={"motivo": "dois"}, auth=AUTH)
+    cliente.put(ROTA, json={**INTERVALO, "motivo": "um"}, auth=AUTH)
+    cliente.put(ROTA, json={**INTERVALO, "motivo": "dois"}, auth=AUTH)
     assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["dois"]
 
-    assert cliente.delete(ROTA, auth=AUTH).status_code == 204
+    assert cliente.request("DELETE", ROTA, json=INTERVALO, auth=AUTH).status_code == 204
 
     assert cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"] == []
-    assert cliente.delete(ROTA, auth=AUTH).status_code == 404
+    assert cliente.request("DELETE", ROTA, json=INTERVALO, auth=AUTH).status_code == 404
 
 
-@pytest.mark.parametrize(("rota", "corpo"), [
-    (f"/api/financas/explicacoes/{CONTA}/{FECHA}", {"motivo": "x"}),               # fecha: nada a explicar
-    (f"/api/financas/explicacoes/{CONTA}/2026-03-11T12:00:00+00:00", {"motivo": "x"}),   # intervalo que não existe
-    ("/api/financas/explicacoes/outra-conta/" + ATE, {"motivo": "x"}),
-    (f"/api/financas/explicacoes/{CONTA}/nao-e-instante", {"motivo": "x"}),
-    (ROTA, {"motivo": "   "}),
+@pytest.mark.parametrize("corpo", [
+    {"conta": CONTA, "ate": FECHA, "motivo": "x"},                         # fecha: nada a explicar
+    {"conta": CONTA, "ate": "2026-03-11T12:00:00+00:00", "motivo": "x"},   # intervalo que não existe
+    {"conta": "outra-conta", "ate": ATE, "motivo": "x"},
+    {"conta": CONTA, "ate": "nao-e-instante", "motivo": "x"},
+    {**INTERVALO, "motivo": "   "},
 ])
-def test_explicacoes_recusadas_dao_422_e_nao_mexem_na_versao(cliente, com_conferencia, rota, corpo):
+def test_explicacoes_recusadas_dao_422_e_nao_mexem_na_versao(cliente, com_conferencia, corpo):
     antes = _versao(cliente, AUTH)
 
-    assert cliente.put(rota, json=corpo, auth=AUTH).status_code == 422
+    assert cliente.put(ROTA, json=corpo, auth=AUTH).status_code == 422
 
     assert _versao(cliente, AUTH) == antes
+
+
+@pytest.mark.parametrize("corpo", [{"motivo": "x"}, {"conta": CONTA, "motivo": "x"}, {"conta": 1, "ate": ATE, "motivo": "x"}])
+def test_corpo_fora_da_forma_da_422_sem_devolver_a_conta(cliente, com_conferencia, corpo):
+    r = cliente.put(ROTA, json=corpo, auth=AUTH)
+
+    assert (r.status_code, r.json()) == (422, {"detail": "conta, fim do intervalo e motivo fora da forma esperada"})
 
 
 def test_sem_a_tabela_da_conferencia_explicar_e_recusado(cliente, workspace):
     shutil.rmtree(workspace / "data" / "curated" / "conferencia_saldo")
 
-    assert cliente.put(ROTA, json={"motivo": "x"}, auth=AUTH).status_code == 422
+    assert cliente.put(ROTA, json={**INTERVALO, "motivo": "x"}, auth=AUTH).status_code == 422
 
 
 def test_desfazer_com_instante_invalido_da_422(cliente, com_conferencia):
-    assert cliente.delete(f"/api/financas/explicacoes/{CONTA}/nao-e-instante", auth=AUTH).status_code == 422
+    assert cliente.request("DELETE", ROTA, json={"conta": CONTA, "ate": "nao-e-instante"}, auth=AUTH).status_code == 422
 
 
 def test_uma_pessoa_nao_ve_nem_apaga_a_explicacao_da_outra_e_a_escrita_nao_sobe_a_versao_dela(cliente, com_conferencia):
-    assert cliente.put(ROTA, json={"motivo": "da ana"}, auth=AUTH).status_code == 200   # the first write adopts the old rows
+    assert cliente.put(ROTA, json={**INTERVALO, "motivo": "da ana"}, auth=AUTH).status_code == 200   # the first write adopts the old rows
     _dar_financas_ao_beto()
     versao_ana, versao_beto = _versao(cliente, AUTH), _versao(cliente, BETO)
 
     assert cliente.get("/api/financas/conferencia", auth=BETO).json()["explicacoes"] == []
-    assert cliente.delete(ROTA, auth=BETO).status_code == 404
+    assert cliente.request("DELETE", ROTA, json=INTERVALO, auth=BETO).status_code == 404
     assert _versao(cliente, BETO) == versao_beto
     assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["da ana"]
 
-    assert cliente.put(ROTA, json={"motivo": "do beto"}, auth=BETO).status_code == 200
+    assert cliente.put(ROTA, json={**INTERVALO, "motivo": "do beto"}, auth=BETO).status_code == 200
     assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["da ana"]
     assert (_versao(cliente, AUTH), _versao(cliente, BETO)) == (versao_ana, versao_beto + 1)
 
 
 def test_a_conferencia_pede_login(cliente):
     assert cliente.get("/api/financas/conferencia").status_code == 401
-    assert cliente.put(ROTA, json={"motivo": "x"}).status_code == 401
-    assert cliente.delete(ROTA).status_code == 401
+    assert cliente.put(ROTA, json={**INTERVALO, "motivo": "x"}).status_code == 401
+    assert cliente.request("DELETE", ROTA, json=INTERVALO).status_code == 401
 
 
 @pytest.mark.parametrize("forma", ["2026-03-10T12:00:00Z", "2026-03-10T09:00:00-03:00", "2026-03-10T12:00:00.000000+00:00"])
 def test_o_instante_em_outra_forma_acha_o_mesmo_registro(cliente, com_conferencia, forma):
-    rota = f"/api/financas/explicacoes/{CONTA}/{forma}"
-    assert cliente.put(rota, json={"motivo": "x"}, auth=AUTH).json()["ate"] == ATE
+    intervalo = {"conta": CONTA, "ate": forma}
+    assert cliente.put(ROTA, json={**intervalo, "motivo": "x"}, auth=AUTH).json()["ate"] == ATE
 
-    assert cliente.delete(rota, auth=AUTH).status_code == 204
+    assert cliente.request("DELETE", ROTA, json=intervalo, auth=AUTH).status_code == 204
     assert cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"] == []
 
 
 def test_o_instante_com_fracao_de_segundo_como_na_prod(cliente, workspace):
     fim = "2026-03-10T12:00:00.123456+00:00"
     _conferencia(workspace, fim)
-    rota = f"/api/financas/explicacoes/{CONTA}/{fim}"
+    intervalo = {"conta": CONTA, "ate": fim}
 
-    assert cliente.put(rota, json={"motivo": "x"}, auth=AUTH).json()["ate"] == fim
-    assert cliente.put(f"/api/financas/explicacoes/{CONTA}/2026-03-10T09:00:00.123456-03:00", json={"motivo": "y"},
+    assert cliente.put(ROTA, json={**intervalo, "motivo": "x"}, auth=AUTH).json()["ate"] == fim
+    assert cliente.put(ROTA, json={"conta": CONTA, "ate": "2026-03-10T09:00:00.123456-03:00", "motivo": "y"},
                        auth=AUTH).status_code == 200
     assert [e["motivo"] for e in cliente.get("/api/financas/conferencia", auth=AUTH).json()["explicacoes"]] == ["y"]
-    assert cliente.delete(rota, auth=AUTH).status_code == 204
+    assert cliente.request("DELETE", ROTA, json=intervalo, auth=AUTH).status_code == 204

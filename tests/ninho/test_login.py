@@ -17,6 +17,7 @@ from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import dependencias, pessoas
+from ninho.servidor.app import app
 from tests.ninho.conftest import ANA, BETO, Cliente
 
 RUN = "00000000-0000-4000-8000-000000000000"   # fixed: a random one would give each pytest-xdist worker other test ids
@@ -38,8 +39,8 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("DELETE", "/api/financas/investimentos/apelido", {"holding_uuid": "h1"}, 204),
             ("GET", "/api/financas/conferencia", None, 200),
             ("GET", "/api/financas/avisos", None, 200),
-            ("PUT", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", {"motivo": "tarifa"}, 200),
-            ("DELETE", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", None, 204),
+            ("PUT", "/api/financas/explicacoes", {"conta": "conta-1", "ate": "2026-01-01T00:00:00Z", "motivo": "tarifa"}, 200),
+            ("DELETE", "/api/financas/explicacoes", {"conta": "conta-1", "ate": "2026-01-01T00:00:00Z"}, 204),
             ("POST", "/api/financas/aplicar", None, 202),
             ("GET", f"/api/financas/aplicar/{RUN}", None, 200),
             ("GET", "/api/financas/extratos", None, 200),
@@ -125,6 +126,17 @@ def test_a_lista_de_rotas_do_teste_e_a_do_servidor():
                        and rota.path_regex.match(re.sub(r"\{\w+\}", "x", caminho.split("?")[0]))})
     assert cobertas == do_servidor
     assert len(ROTAS) == len(do_servidor)
+
+
+# What a route may carry in its path: the access log keeps every path (scripts/prod/start-ninho.ps1), so an
+# account's id goes in the body (df-zso0z). transacao_id is a pending case, df-nn6rz.
+PARAMETROS_DE_CAMINHO = {"transacao_id", "subcategoria", "padrao", "run_id", "caminho", "id_", "anotacao_id"}
+
+
+def test_nenhuma_rota_leva_no_caminho_um_parametro_fora_da_lista():
+    """A new path parameter is a decision about the log: it joins PARAMETROS_DE_CAMINHO or goes in the body."""
+    caminhos = [rota.path for rota in app.routes if hasattr(rota, "path")]
+    assert {p for caminho in caminhos for p in re.findall(r"\{(\w+)", caminho)} <= PARAMETROS_DE_CAMINHO
 
 
 @pytest.mark.parametrize("rota", ROTAS, ids=IDS)

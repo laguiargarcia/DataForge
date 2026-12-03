@@ -54,7 +54,7 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   `lancamentos_suspeitos` (suspect entries) whole, dates and instants as ISO text, and the logged person's
   explanations of differences. A table the pipeline has not published comes as null, so the screen says which one is
   missing. The two tables are the house's, not yet filtered by person (df-8x0m.23.6.8.8). Writes and undoes the
-  person's explanation of a difference (`PUT` and `DELETE` on `/api/financas/explicacoes/<account>/<end of the interval>`;
+  person's explanation of a difference (`PUT` and `DELETE` on `/api/financas/explicacoes`, with `conta` and `ate`, the end of the interval, in the body: never in the path, which the access log keeps, df-zso0z;
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
