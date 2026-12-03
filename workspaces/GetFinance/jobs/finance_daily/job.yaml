@@ -1,5 +1,4 @@
 name: finance_daily
-schedule: "0 6 * * *"
 env_file: .env
 retry:
   attempts: 2

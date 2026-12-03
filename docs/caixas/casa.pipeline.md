@@ -23,8 +23,8 @@ and `workspaces/GetFinance/docs/commands.md` (how to run jobs and scripts).
   `edicao.abrir_leitura` (`scripts/report/edicao.py::abrir_leitura`; contract `docs/architecture-v2/edits.md`).
   The exception is the `finance_demo` seed (`scripts/report/carga_inicial_edicao.py`).
 - Does not schedule itself: the triggers live only in prod, outside git (see
-  [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)). But `finance_daily`'s `job.yaml` in git has
-  `schedule: "0 6 * * *"`, which `schedule-sync` would register ([agendador](agendador.md), df-620e).
+  [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)). No `job.yaml` has a `schedule:`, so
+  `schedule-sync` registers nothing for it ([agendador](agendador.md)).
 
 ## Parts
 

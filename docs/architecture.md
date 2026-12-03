@@ -48,7 +48,8 @@ task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 triggers API, `dataforge register-triggers`), and `dataforge schedule-sync` turns each job's
 `schedule:` into one (`_register_windows_task`), with the same logon and settings but no UTC shift
 (how each cron reaches local time: [Agendamento](caixas/casa.dataforge.agendamento.md)).
-The two can double a run: see `docs/caixas/agendador.md`. Rules:
+`schedule-sync` skips a job that a trigger lists, so the two never run the same job
+(`docs/caixas/agendador.md`). Rules:
 
 - **Command:** the DataForge that registers the task (`_dataforge_command`): the `dataforge`
   console script next to the running interpreter (`sysconfig` scripts dir), else

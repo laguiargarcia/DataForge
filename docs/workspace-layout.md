@@ -36,7 +36,7 @@ How `--workspace <name>`, or no name, finds the workspace: `resolve_workspace` i
 ```yaml
 name: finance_daily
 env_file: .env          # optional: loaded into subprocess env
-schedule: "0 6 * * *"  # optional; only `dataforge schedule-sync` reads it, as local time
+schedule: "0 6 * * *"  # optional; only `dataforge schedule-sync` reads it, as local time, and skips a job a trigger lists
 parameters:             # optional: declared job parameters, listed by the API (JobParameter)
   - name: mes
     type: date            # string | int | float | bool | date | json

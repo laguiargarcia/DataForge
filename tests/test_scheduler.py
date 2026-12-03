@@ -231,6 +231,45 @@ def test_schedule_sync_skips_jobs_without_schedule(tmp_path, monkeypatch):
     assert not mock_sub.called
 
 
+def _trigger_file(ws_dir, name, jobs, enabled=True):
+    (ws_dir / "triggers").mkdir(parents=True, exist_ok=True)
+    entries = "".join(f"  - workspace: {w}\n    job: {j}\n" for w, j in jobs)
+    (ws_dir / "triggers" / f"{name}.yaml").write_text(
+        f"name: {name}\ncron: '0 6 * * *'\nenabled: {str(enabled).lower()}\njobs:\n{entries}")
+
+
+@pytest.mark.parametrize("trigger_ws, enabled", [
+    ("test_ws", True),
+    ("test_ws", False),     # enabling it later would double the run
+    ("other_ws", True),     # a trigger of another workspace may list the job
+])
+def test_schedule_sync_refuses_a_job_that_a_trigger_already_runs(tmp_path, trigger_ws, enabled):
+    """df-620e: the trigger's task and the schedule's task would both run the job."""
+    from dataforge.models import Job, Task
+
+    ws_dirs = {name: tmp_path / "workspaces" / name for name in ("test_ws", "other_ws")}
+    _trigger_file(ws_dirs[trigger_ws], "daily", [("test_ws", "by_trigger")], enabled)
+    jobs = [Job(name=n, schedule="0 6 * * *", tasks=[Task(name="t1", script="t1.py", depends_on=[])])
+            for n in ("by_trigger", "alone")]
+    mock_proc = MagicMock(returncode=0, stderr="")
+
+    with patch("dataforge.compat.list_workspaces", return_value=list(ws_dirs.values())), \
+         patch("dataforge.parser.load_jobs",
+               side_effect=lambda ws: jobs if ws.name == "test_ws" else []), \
+         patch("dataforge.cli._upsert_and_get_enabled", return_value=True) as upsert, \
+         patch("subprocess.run", return_value=mock_proc) as mock_sub:
+        result = runner.invoke(app, ["schedule-sync"])
+
+    assert result.exit_code == 0
+    assert f"{trigger_ws}/daily already runs it" in " ".join(result.output.split())
+    assert [c.args[:2] for c in upsert.call_args_list] == [("test_ws", "alone")]
+    scripts = [c.args[0][-1] for c in mock_sub.call_args_list]
+    assert len(scripts) == 1
+    assert "alone" in scripts[0]
+    assert "by_trigger" not in scripts[0]
+    assert "1 task(s) registered" in result.output
+
+
 # ── battery-flag hardening (df-413) ──────────────────────────────────────────
 
 def test_register_windows_task_sets_battery_flags(tmp_path, monkeypatch):
