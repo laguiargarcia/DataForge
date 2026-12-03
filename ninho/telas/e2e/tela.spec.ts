@@ -860,6 +860,86 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 409'))
 })
 
+test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um holding é gravado, fica ao recarregar e é tirado', async ({ page }) => {
+  await page.goto('?parte=investimentos')
+  await expect(page.getByRole('heading', { name: 'Investimentos', exact: true })).toBeVisible()
+  const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
+  const itens = lista.getByRole('listitem')
+  await expect(itens.first()).toBeVisible()
+  expect(await itens.count()).toBeGreaterThan(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+
+  // O total é a soma dos holdings que contam, e o mesmo número que o servidor dá.
+  const publicados = await (await page.request.get('api/financas/investimentos')).json()
+  const total = (await page.getByRole('region', { name: 'Total investido' }).innerText()).replace(/\s/g, ' ')
+  const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(publicados.investido).replace(/\s/g, ' ')
+  expect(total).toContain(reais)
+  expect(await itens.count()).toBe(publicados.holdings.length)
+
+  // Dar um apelido: a linha mostra o apelido, avisa que vale depois do Aplicar, e a pendência aparece sem recarregar.
+  const primeiro = itens.first()
+  const nome = await primeiro.getByRole('button').first().locator('span span').first().innerText()
+  await primeiro.getByRole('button').first().click()
+  await expect(primeiro.getByRole('button', { name: 'Tirar apelido' })).toHaveCount(0)
+  await expect(primeiro.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+  await primeiro.getByLabel('Apelido').fill('  Reserva e2e ')
+  await primeiro.getByRole('button', { name: 'Salvar' }).click()
+  const apelidado = itens.filter({ hasText: 'Reserva e2e' })
+  await expect(apelidado).toContainText('vale depois do Aplicar')
+  await expect(apelidado.getByLabel('Apelido')).toHaveCount(0)
+  await expect(pendencia(page)).toBeVisible()
+
+  // Recarregar traz o apelido gravado; abrir mostra o nome publicado, que ainda é o de antes.
+  await page.reload()
+  await expect(apelidado).toBeVisible()
+  await apelidado.getByRole('button').first().click()
+  await expect(apelidado.getByLabel('Apelido')).toHaveValue('Reserva e2e')
+  await expect(apelidado.getByText(`Nome publicado: ${nome}`)).toBeVisible()
+
+  // Tirar o apelido: a linha volta ao nome que o banco manda.
+  await apelidado.getByRole('button', { name: 'Tirar apelido' }).click()
+  await expect(lista.getByText('Reserva e2e')).toHaveCount(0)
+  await expect(lista.getByText('vale depois do Aplicar')).toHaveCount(0)
+  await expect(itens.filter({ hasText: nome }).first()).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('nos Investimentos, a recusa do servidor fica no formulário com o apelido digitado, e a lista vazia diz que não há nada', async ({ page }) => {
+  const holding = { holding_uuid: 'holding-e2e', nome: 'CDB Fictício', apelido: null, instituicao: 'Banco Fictício', subtipo: 'CDB',
+    vencimento: '2027-01-15', valor: 1234.5, conta_no_investido: false }
+  let holdings = [holding]
+  await page.route('**/api/financas/investimentos', r => r.fulfill({ json: { holdings, investido: 0 } }))
+  await page.route('**/api/financas/investimentos/apelido', r => {
+    expect(r.request().postDataJSON()).toEqual({ holding_uuid: 'holding-e2e', apelido: 'Meu CDB' })
+    return r.fulfill(recusa(422, 'o servidor recusou'))
+  })
+  await page.goto('?parte=investimentos')
+  const lista = page.getByRole('region', { name: 'Investimentos', exact: true })
+  await expect(lista.getByRole('listitem')).toContainText('Banco Fictício · CDB · vence 15/01/2027 · fora do Investido')
+  await lista.getByRole('button', { name: /CDB Fictício/ }).click()
+  await lista.getByLabel('Apelido').fill('Meu CDB')
+  await lista.getByRole('button', { name: 'Salvar' }).click()
+  await expect(lista.getByRole('alert')).toHaveText('o servidor recusou')
+  await expect(lista.getByLabel('Apelido')).toHaveValue('Meu CDB')
+  await expect(lista.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+
+  holdings = []
+  await page.reload()
+  await expect(page.getByText('Nenhum investimento ainda.')).toBeVisible()
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
+})
+
+test('os Investimentos que falham oferecem Tentar de novo', async ({ page }) => {
+  let falha = true
+  await page.route('**/api/financas/investimentos', r => (falha ? r.fulfill(recusa(503, 'tabela publicada ausente')) : r.fallback()))
+  await page.goto('?parte=investimentos')
+  await expect(page.getByRole('alert')).toContainText('Não foi possível carregar os investimentos: tabela publicada ausente')
+  falha = false
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(page.getByRole('region', { name: 'Investimentos', exact: true }).getByRole('listitem').first()).toBeVisible()
+  problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 503'))
+})
+
 // A conferência do finance_demo não tem nenhum intervalo: estes testes dão à tela as tabelas que o pipeline
 // publicaria, com contas inventadas, e o servidor de mentira confere o que a tela manda no endereço.
 const ATE = '2026-09-08T15:30:00.123456+00:00'   // a forma da prod: com fração de segundo

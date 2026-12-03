@@ -11,7 +11,7 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo, Categorias, Conferência and Extratos)
+  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência and Extratos)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -40,6 +40,18 @@ status: pronto
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
   null hides the share; the bar's `largura` (0 to 1, floor 0) gets a minimum visible width of 3 %
   (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail, and so does the end of an apply (`aplicados`). The detail opens scrolled to the top with the focus on "Resumo do mês".
+- Investimentos (df-jppv.6): the Investido on top and every published holding below, the ones that count in
+  the Investido first (`src/financas/Investimentos.tsx::Investimentos`, `src/financas/api.ts::lerInvestimentos`).
+  A row shows the name (the person's alias, else the published name), the institution, the type and the
+  due date the holding has, "fora do Investido" for one that does not count, and its value
+  (`src/financas/investimentosLogica.ts::titulo`, `::detalhe`). Tapping a row opens the alias: "Salvar"
+  (`::apelidar`; disabled while the text is empty or over 80 characters, `::apelidoValido`) and, for a holding
+  that has one, "Tirar apelido" (`::tirarApelido`). The holding goes in the body of the request, never in the
+  address. A saved alias shows at once with "vale depois do Aplicar" until an apply publishes it as the name
+  (`::esperaAplicar`), and the open form shows "Nome publicado: ..." meanwhile. A refusal of the server shows in
+  the form with the text kept. A write calls `aoGravar` like the Categorias, so "Há edições não aplicadas"
+  shows without reloading; the list re-reads after each write and when an apply ends. No holding shows
+  "Nenhum investimento ainda."; a failed read offers "Tentar de novo".
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
   category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
   opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
@@ -84,7 +96,7 @@ status: pronto
   what was sent (newest first, the person's own) shows the PDF's period, the file name, the size and when it
   went (Brasília time), and re-reads when the job ends; the job ending calls `aoTerminar`, so the Conferência
   re-reads.
-- Part switch: the five buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
+- Part switch: the six buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;

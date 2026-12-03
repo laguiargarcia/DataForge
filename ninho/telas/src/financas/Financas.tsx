@@ -4,6 +4,7 @@ import { Avisos } from './Avisos'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { Extratos } from './Extratos'
+import { Investimentos } from './Investimentos'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
@@ -11,7 +12,7 @@ import { Transacoes } from './Transacoes'
 import { Logo } from '../Logo'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
-// Resumo, Categorias, Conferência e Extratos) e a troca
+// Resumo, Investimentos, Categorias, Conferência e Extratos) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -20,6 +21,7 @@ import { Logo } from '../Logo'
 const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
   { id: 'resumo', rotulo: 'Resumo' },
+  { id: 'investimentos', rotulo: 'Investimentos' },
   { id: 'categorias', rotulo: 'Categorias' },
   { id: 'conferencia', rotulo: 'Conferência' },
   { id: 'extratos', rotulo: 'Extratos' },
@@ -69,7 +71,7 @@ export function Financas() {
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
 
-  // Quatro botões não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista. O respiro (p-1 com margem negativa) deixa o anel de foco inteiro, que o overflow cortaria.
+  // Os botões das partes não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista. O respiro (p-1 com margem negativa) deixa o anel de foco inteiro, que o overflow cortaria.
   const partes = useRef<HTMLElement>(null)
   useEffect(() => {
     partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -116,6 +118,7 @@ export function Financas() {
         <Avisos aplicados={aplicados} />
         <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
         {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
+        {parte === 'investimentos' && <Investimentos aplicados={aplicados} aoGravar={aoGravar} />}
         {parte === 'categorias' && <Categorias aplicados={aplicados} aoGravar={aoGravar} />}
         {parte === 'conferencia' && <Conferencia aplicados={aplicados} aoGravar={aoGravar} />}
         {parte === 'extratos' && <Extratos aoTerminar={aoAplicar} />}
