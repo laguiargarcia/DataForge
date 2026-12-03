@@ -39,8 +39,7 @@ workflow). Then the job tests-gui is skipped. The push to main always runs it, o
 
 `smoke` (df-n8ac.60.3) is read the same way: false only on a pull_request into the default branch whose
 changed paths touch nothing the install-like-prod smoke is made of: SMOKE_PATHS (the engine and ninho/, which the
-wheel packs, the screens' Node project in ninho/telas, the build check, the three scripts of
-scripts/prod/ that update-prod.ps1 runs or copies, the lock file, the Python version and the workflow). Then
+wheel packs, the screens' Node project in ninho/telas, the build check, scripts/prod/ whole, the lock file, the Python version and the workflow). Then
 both telas-ninho and windows-smoke are skipped, one output for the two because the smoke packs the
 screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyway, so for the smoke this
 list is the only protection (docs/testing.md). Anything else is true, as for testloop.
@@ -87,11 +86,12 @@ GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_ap
 # TESTLOOP_PATHS; one list for both, because the smoke packs the artifact telas-ninho builds and so runs
 # only when it ran: the engine and ninho/ (the wheel packs both: [tool.setuptools.packages.find]; ninho/telas
 # is the Node project the job tests and builds, and reads ninho/identidade/ for the logo), the check of the
-# build (scripts/ci_telas_build.py), update-prod.ps1 and the two scripts it copies into the release
-# (start-ninho.ps1, register-ninho-task.ps1), the environment and the workflow. The smoke reads
-# nothing under workspaces/ and no test.
-SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/update-prod.ps1",
-               "scripts/prod/start-ninho.ps1", "scripts/prod/register-ninho-task.ps1", *ENVIRONMENT, GITHUB)
+# build (scripts/ci_telas_build.py), scripts/prod/ whole (update-prod.ps1 and the two scripts it copies into
+# the release; on a push of a tested tree this list is the smoke's only protection and the tie test cannot see
+# a script update-prod.ps1 copies or reads through $PSScriptRoot, so the folder is held whole), the environment
+# and the workflow. The smoke reads nothing under workspaces/ and no test. The root LICENSE is read by the
+# wheel build (setuptools packs it into the metadata) and left out on purpose: its text cannot break the install.
+SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/", *ENVIRONMENT, GITHUB)
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 

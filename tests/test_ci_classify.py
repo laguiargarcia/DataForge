@@ -439,6 +439,7 @@ SMOKE_CHANGES = [
     pytest.param(_adds({"scripts/prod/update-prod.ps1": "x\n"}), "true", id="update-prod"),
     pytest.param(_adds({"scripts/prod/start-ninho.ps1": "x\n"}), "true", id="start-ninho"),
     pytest.param(_adds({"scripts/prod/register-ninho-task.ps1": "x\n"}), "true", id="register-ninho-task"),
+    pytest.param(_adds({"scripts/prod/deploy.sh": "x\n"}), "true", id="any-file-of-the-prod-folder"),
     pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
     pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
     pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
@@ -448,8 +449,8 @@ SMOKE_CHANGES = [
     pytest.param(lambda repo: (repo / "dataforge" / "m.py").unlink(), "true", id="a-deleted-engine-file"),
     pytest.param(lambda repo: ((repo / "ninho").mkdir(exist_ok=True), _git(repo, "mv", "scripts/tool.py", "ninho/tool.py")), "true", id="renamed-into-ninho"),
     pytest.param(lambda repo: _git(repo, "mv", "dataforge/m.py", "scripts/m.py"), "true", id="renamed-out-of-the-engine"),
-    pytest.param(_adds({"scripts/prod/deploy.sh": "x\n"}), "false", id="a-prod-script-the-smoke-does-not-read"),
-    pytest.param(_adds({"scripts/prod/ninho-task.ps1": "x\n"}), "false", id="the-task-control-script"),
+    pytest.param(_adds({"scripts/production.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-prod-folder"),
+    pytest.param(_adds({"scripts/dev/x.sh": "x\n"}), "false", id="another-scripts-folder"),
     pytest.param(_adds({"scripts/other.py": "x\n"}), "false", id="a-script"),
     pytest.param(_adds({"tests/test_a.py": "x\n"}), "false", id="a-test"),
     pytest.param(_adds({"tests/conftest.py": "x\n"}), "false", id="the-conftest"),
@@ -508,12 +509,13 @@ def _cited_paths(root: Path, jobs: dict) -> set[str]:
     return found
 
 
+@needs_git
 def test_the_smoke_paths_cover_what_the_two_jobs_cite():
     """df-n8ac.60.3: every repository path the steps of telas-ninho and windows-smoke name in a `run:`, a
     `working-directory`, a `path` or a `*-file` value (a script they run, the folder they work in, the
     node version file, the lock they cache by) is covered by the list. Not seen: a file one of those
-    scripts reads by a name it builds (the two scripts `update-prod.ps1` copies, which the list names
-    after reading it), the `uses:` actions (the list holds `.github/` whole) and a path in a step that
+    scripts reads by a name it builds or through $PSScriptRoot (the two scripts `update-prod.ps1` copies:
+    that is why the list holds scripts/prod/ whole), the `uses:` actions (the list holds `.github/` whole) and a path in a step that
     sits in a shell variable."""
     classifier = _classifier()
     root = Path(__file__).resolve().parents[1]

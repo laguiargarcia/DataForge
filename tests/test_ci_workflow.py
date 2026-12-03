@@ -1506,17 +1506,16 @@ LOOPHOLES = [
     # smoke=false PR, or loses another condition; they take different rules; a gate accepts a skip it should not.
     *[(f"{job}-{name}", _smoke_checks, _set(job, None, {"if": cond.replace("!cancelled() &&", SMOKE_START[job])})) for job in sorted(SMOKE_JOBS) for name, cond in [
         ("skipped-when-classify-did-not-succeed",
-         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.result == 'success' && needs.classify.outputs.smoke != 'false'"),
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.result == 'success' && needs.classify.outputs.smoke != 'false'"),
         ("without-the-smoke-condition", "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"),
         ("smoke-written-as-equals-true",
          "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.smoke == 'true')"),
         ("skipped-by-stale-outputs-of-a-failed-classify",
          "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.smoke != 'false'"),
     ]],
-    ("telas-ninho-skippable-where-the-smoke-is-not", _smoke_checks, _set("telas-ninho", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.smoke != 'false'"})),
-    ("smoke-skippable-where-telas-ninho-is-not", _smoke_checks, _set("windows-smoke", None, {
-        "if": "!cancelled() && needs.telas-ninho.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.smoke != 'false'"})),
+    # The smoke without the need of telas-ninho's success and without the smoke clause: it runs where telas-ninho was skipped.
+    ("windows-smoke-runs-where-telas-ninho-is-skipped", _smoke_checks, _set("windows-smoke", None, {
+        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     *[(f"{gate}-accepts-skipped-smoke-part-without-classify-saying-false", _smoke_checks,
        _replace(gate, GATE_STEP, '[ "$SMOKE_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]'))
       for gate in GATES],
