@@ -21,7 +21,7 @@ def _corrigir_uma(cliente, workspace) -> tuple[str, str, str]:
     linha = pl.read_delta(str(workspace / "data" / "curated" / leitura.TABELA)).sort("id").row(0, named=True)
     categorias = cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
     nova = sorted(c["subcategoria"] for c in categorias if c["subcategoria"] != linha["subcategoria"])[0]
-    r = cliente.put(f"/api/financas/correcoes/{linha['id']}", json={"subcategoria": nova}, auth=AUTH)
+    r = cliente.put("/api/financas/correcoes", json={"transacao_id": linha['id'], "subcategoria": nova}, auth=AUTH)
     assert r.status_code == 200, r.text
     return linha["id"], f"{linha['anomes_key'] // 100}-{linha['anomes_key'] % 100:02d}", nova
 

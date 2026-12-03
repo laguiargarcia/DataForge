@@ -135,7 +135,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         # Correct: one category, saved in the app database; the published table waits for "apply".
         edicoes = http.get("/api/financas/edicoes").json()
         nova = sorted(c["subcategoria"] for c in edicoes["categorias"] if c["subcategoria"] != alvo["subcategoria"])[0]
-        assert http.put(f"/api/financas/correcoes/{alvo['id']}", json={"subcategoria": nova}).status_code == 200
+        assert http.put("/api/financas/correcoes", json={"transacao_id": alvo["id"], "subcategoria": nova}).status_code == 200
         assert http.get("/api/financas/edicoes").json()["pendente"] is True
         antes = next(linha for linha in http.get("/api/financas/transacoes", params={"mes": mes}).json()["transacoes"]
                      if linha["id"] == alvo["id"])

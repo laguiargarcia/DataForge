@@ -28,6 +28,8 @@ rotas_admin = APIRouter(prefix="/api/admin")
 MES = r"^\d{4}-(0[1-9]|1[0-2])$"
 _APELIDO = "/investimentos/apelido"
 APELIDO = rotas.prefix + _APELIDO
+_CORRECOES = "/correcoes"
+CORRECOES = rotas.prefix + _CORRECOES
 _EXPLICACOES = "/explicacoes"
 EXPLICACOES = rotas.prefix + _EXPLICACOES
 CONTAS = "/contas"
@@ -85,7 +87,11 @@ def resumo(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dic
     return {"mes": mes, **corpo}
 
 
-class Correcao(BaseModel):
+class Transacao(BaseModel):
+    transacao_id: str   # in the body, never in the path: the access log keeps every path, and this is the aggregator's id
+
+
+class Correcao(Transacao):
     subcategoria: str
 
 
@@ -111,24 +117,22 @@ def ler_edicoes(pessoa: Pessoa, financistas: Financistas,
         raise _recusada(recusa) from recusa
 
 
-@rotas.put("/correcoes/{transacao_id:path}")
-def corrigir(transacao_id: str, corpo: Correcao, pessoa: Pessoa,
-             financistas: Financistas, workspace: Workspace) -> dict:
+@rotas.put(_CORRECOES)
+def corrigir(corpo: Correcao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> dict:
     """Set the category of one transaction; the published tables change at the next "apply"."""
     try:
-        edicoes.corrigir(workspace, pessoa["id"], financistas, transacao_id, corpo.subcategoria)
+        edicoes.corrigir(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.subcategoria)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
-    return {"transacao_id": transacao_id, "subcategoria": corpo.subcategoria.strip()}
+    return {"transacao_id": corpo.transacao_id, "subcategoria": corpo.subcategoria.strip()}
 
 
-@rotas.delete("/correcoes/{transacao_id:path}", status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_correcao(transacao_id: str, pessoa: Pessoa,
-                      financistas: Financistas, workspace: Workspace) -> None:
+@rotas.delete(_CORRECOES, status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_correcao(corpo: Transacao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> None:
     try:
-        edicoes.desfazer(workspace, pessoa["id"], financistas, transacao_id)
+        edicoes.desfazer(workspace, pessoa["id"], financistas, corpo.transacao_id)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 

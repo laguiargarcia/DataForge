@@ -50,8 +50,8 @@ export const lerTransacoes = (mes: string) =>
 export const lerMeses = () => pedir<{ meses: string[] }>('GET', 'meses').then(c => c.meses)
 export const lerEdicoes = () => pedir<Edicoes>('GET', 'edicoes')
 export const corrigir = (id: string, subcategoria: string) =>
-  pedir<Correcao>('PUT', `correcoes/${segmento(id)}`, { subcategoria })
-export const desfazer = (id: string) => pedir<void>('DELETE', `correcoes/${segmento(id)}`)
+  pedir<Correcao>('PUT', 'correcoes', { transacao_id: id, subcategoria })
+export const desfazer = (id: string) => pedir<void>('DELETE', 'correcoes', { transacao_id: id })
 export const pedirAplicar = () => pedir<Execucao>('POST', 'aplicar')
 /** O estado da execução; com `esperar` (segundos), o servidor só responde quando ela acaba ou o tempo passa. */
 export const andamento = (runId: string, esperar: number) =>
