@@ -17,7 +17,8 @@ status: pronto
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md),
-  [Finanças](casa.telasNinho.financasTelas.md).
+  [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
+  account is, is part of the shell.
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
 - It keeps no local copy of the data: the screens read the server and need the network (Lista and
@@ -43,7 +44,7 @@ status: pronto
 
 The commands (`npm ci`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dev`) and what the
 browser test needs are in [commands.md, "The ninho screen"](../commands.md). Unit tests sit next to
-the code (`src/**/*.test.ts`); the browser tests are `e2e/entrar.spec.ts` and `e2e/tela.spec.ts`,
+the code (`src/**/*.test.ts`); the browser tests are `e2e/entrar.spec.ts`, `e2e/painel.spec.ts` and `e2e/tela.spec.ts`,
 local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
 
 ## Known traps

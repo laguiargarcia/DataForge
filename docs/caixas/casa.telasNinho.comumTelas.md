@@ -20,7 +20,8 @@ status: pronto
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
 - **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page
   becomes visible again, `alterar` = change then re-read, `tentar` after a failed first load. Used by
-  [Compras](casa.telasNinho.listaTelas.md) and [Desejos](casa.telasNinho.desejosTelas.md);
+  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) and the
+  admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
@@ -51,7 +52,7 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 
 | Arrow | Contract |
 | --- | --- |
-| Casca, Compras, Desejos, Finanças → Comum (TS import) | none |
+| Casca (with the admin's panel), Compras, Desejos, Finanças → Comum (TS import) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
 whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).

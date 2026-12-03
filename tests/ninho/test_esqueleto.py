@@ -88,7 +88,7 @@ def test_o_login_do_esqueleto_nao_chega_ao_finance_demo_nem_ao_servidor(tmp_path
         return home
 
     monkeypatch.setattr(modulo, "preparar", preparar)
-    monkeypatch.setattr(modulo, "criar_pessoa", lambda *login: criada.append(login[1:]))
+    monkeypatch.setattr(modulo, "criar_pessoa", lambda *login, **_: criada.append(login[1:]))
     monkeypatch.setattr(modulo.uvicorn, "run", lambda *_, **__: vistos.append(dict(os.environ)))
     monkeypatch.setattr(signal, "signal", lambda *_: None)
     monkeypatch.setenv("NINHO_ESQUELETO_NOME", ANA[0])
@@ -170,16 +170,20 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
 
 
 def test_a_segunda_pessoa_do_esqueleto_so_tem_a_lista(tmp_path):
-    """The screen's browser test logs in as someone without finances (df-8x0m.23.6.3)."""
+    """The screen's browser test logs in as someone without finances (df-8x0m.23.6.3), and as the admin
+    who opens the control panel (df-8x0m.23.6.8.9)."""
     especificacao = importlib.util.spec_from_file_location("esqueleto_da_segunda_pessoa", ESQUELETO)
     modulo = importlib.util.module_from_spec(especificacao)
     especificacao.loader.exec_module(modulo)
     arquivo = tmp_path / "ninho.db"
-    modulo.criar_pessoa(arquivo, "ana", "senha-falsa-da-ana")
+    modulo.criar_pessoa(arquivo, "ana", "senha-falsa-da-ana", admin=True)
     modulo.criar_pessoa(arquivo, "beto", "senha-falsa-do-beto", modulos=("lista",))
     with modulo.banco.aberto(arquivo) as conn:
-        assert {p["nome"]: p["modulos"] for p in modulo.pessoas.listar(conn)} == {
-            "ana": list(modulo.pessoas.MODULOS), "beto": ["lista"]}
+        assert {p["nome"]: (p["modulos"], p["admin"]) for p in modulo.pessoas.listar(conn)} == {
+            "ana": (list(modulo.pessoas.MODULOS), True), "beto": (["lista"], False)}
+    modulo.criar_pessoa(arquivo, "ana", "outra-senha-falsa-da-ana")   # run again without the mark: it goes
+    with modulo.banco.aberto(arquivo) as conn:
+        assert [p["admin"] for p in modulo.pessoas.listar(conn) if p["nome"] == "ana"] == [False]
 
 
 
@@ -191,7 +195,8 @@ def _main_sem_subir(tmp_path, monkeypatch, nome: str):
     criadas = []
     monkeypatch.setattr(modulo, "preparar", lambda home: home)
     monkeypatch.setattr(modulo, "criar_pessoa",
-                        lambda _arquivo, nome, senha, modulos=modulo.pessoas.MODULOS: criadas.append((nome, senha, modulos)))
+                        lambda _arquivo, nome, senha, modulos=modulo.pessoas.MODULOS, *, admin=False:
+                        criadas.append((nome, senha, modulos, admin)))
     monkeypatch.setattr(modulo.uvicorn, "run", lambda *_, **__: None)
     monkeypatch.setattr(signal, "signal", lambda *_: None)
     monkeypatch.setenv("NINHO_ESQUELETO_NOME", ANA[0])
@@ -209,8 +214,8 @@ def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_cada(tmp_path, monkeypatch
                             ("NINHO_ESQUELETO_NOME_DESEJOS", "caio"), ("NINHO_ESQUELETO_SENHA_DESEJOS", "senha-falsa-do-caio")):
         monkeypatch.setenv(variavel, valor)
     assert modulo.main(["--home", str(tmp_path)]) == 0
-    assert criadas == [(*ANA, modulo.pessoas.MODULOS), (*BETO, ("lista",)),
-                       ("caio", "senha-falsa-do-caio", ("desejos",))]
+    assert criadas == [(*ANA, modulo.pessoas.MODULOS, True), (*BETO, ("lista",), False),
+                       ("caio", "senha-falsa-do-caio", ("desejos",), False)]
     assert not any(v.startswith("NINHO_ESQUELETO_") for v in os.environ)
 
 

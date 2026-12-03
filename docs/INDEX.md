@@ -116,7 +116,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho | When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
-| docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, or adding a module screen |
+| docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, or adding a module screen |
 | docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo |
 | docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screen of the ninho: its parts per person and Nós dois, editing a wish, notes and links, or the surprise gift |
 | docs/caixas/casa.telasNinho.financasTelas.md | Tela de finanças | When changing the Finanças screen of the ninho: the month's transactions, correcting a subcategory, the pending-edits notice, or applying and following the run |

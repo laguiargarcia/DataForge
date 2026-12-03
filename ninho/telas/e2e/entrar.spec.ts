@@ -160,7 +160,7 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
 test('quem não tem módulo nenhum vê o aviso e consegue sair', async ({ page }) => {
   await page.goto('')
   await expect(formulario(page)).toBeVisible()
-  await page.route('**/api/eu', rota => rota.fulfill({ json: { id: 'p9', nome: 'caio', modulos: [] } }))
+  await page.route('**/api/eu', rota => rota.fulfill({ json: { id: 'p9', nome: 'caio', modulos: [], admin: false } }))
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByText('caio, você ainda não tem acesso a nenhuma parte do ninho.')).toBeVisible()
@@ -209,16 +209,50 @@ test('depois de sair com um aplicar em curso, nada mais pergunta por ele ao serv
   expect(andamentos).toBeLessThanOrEqual(aoSair + 1)   // no máximo o pedido que já estava em voo
 })
 
-test('a barra com o Sair cabe num iPhone estreito (320 px)', async ({ page }) => {
+// Cada rótulo, com a sua pílula, cabe no seu item: uma pílula mais larga que o item cobre o rótulo do
+// vizinho sem alargar a página. A pílula tem o mesmo tamanho ativa ou não, então conferir todas vale
+// para qualquer item aberto; e o texto não passa da pílula.
+async function conferirBarra(page: Page, largura: number) {
+  const sair = (await barra(page).getByRole('button', { name: /^Sair\??$/ }).boundingBox())!
+  expect(sair.x + sair.width).toBeLessThanOrEqual(largura)
+  expect(sair.width).toBeGreaterThanOrEqual(44)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  for (const rotulo of await barra(page).getByRole('listitem').locator('button > span').all()) {
+    const item = (await rotulo.locator('xpath=ancestor::li[1]').boundingBox())!
+    const pilula = (await rotulo.boundingBox())!
+    const nome = `${await rotulo.textContent()} a ${largura} px`
+    expect(pilula.x, nome).toBeGreaterThanOrEqual(item.x)
+    expect(pilula.x + pilula.width, nome).toBeLessThanOrEqual(item.x + item.width)
+    expect(await rotulo.evaluate(n => n.scrollWidth <= n.clientWidth), nome).toBe(true)
+    expect(await rotulo.evaluate(n => parseFloat(getComputedStyle(n).fontSize)), nome).toBeGreaterThanOrEqual(12)
+  }
+}
+
+test('a barra do admin, com cinco itens, cabe em cada largura de iPhone, também com o "Sair?"', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Sair'])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  const sair = await barra(page).getByRole('button', { name: 'Sair', exact: true }).boundingBox()
-  expect(sair!.x + sair!.width).toBeLessThanOrEqual(320)
-  expect(sair!.width).toBeGreaterThanOrEqual(44)
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Painel', 'Sair'])
+  for (const largura of [320, 360, 375, 393, 430]) {
+    await page.setViewportSize({ width: largura, height: 700 })
+    await conferirBarra(page, largura)
+    await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
+    await expect(barra(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()
+    await conferirBarra(page, largura)
+    await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()   // o "Sair?" volta a "Sair"
+    await expect(barra(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible({ timeout: 6000 })
+  }
+})
+
+test('quem tem um item só não perde tamanho de letra num iPhone de 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('')
+  await preencher(page, soLista.nome, soLista.senha)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  const compras = barra(page).getByRole('button', { name: 'Compras', exact: true }).locator('span')
+  expect(await compras.evaluate(n => getComputedStyle(n).fontSize)).toBe('16px')
+  await conferirBarra(page, 320)
 })
 
 test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é dela', async ({ page }) => {

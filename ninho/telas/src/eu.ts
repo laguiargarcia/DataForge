@@ -4,8 +4,9 @@
 
 import { ErroPedido, pedir } from './pedido'
 
-/** `id` é o da pessoa em /api/pessoas: a tela dos desejos abre na parte dela. */
-export type Eu = { id: string; nome: string; modulos: string[] }
+/** `id` é o da pessoa em /api/pessoas: a tela dos desejos abre na parte dela. `admin`: a marca de quem
+ * administra o ninho, que abre o painel de controle (df-8x0m.23.6.8.9). */
+export type Eu = { id: string; nome: string; modulos: string[]; admin: boolean }
 
 /** Quem entrou, ou null quando não há sessão (o 401 do servidor); qualquer outra recusa é erro. */
 export const lerEuOuNinguem = () =>
@@ -30,9 +31,10 @@ export async function entrar(nome: string, senha: string): Promise<boolean> {
 /** Encerra a sessão deste navegador no servidor. */
 export const sair = () => pedir<void>('POST', 'api/sair')
 
-/** Os módulos da casca que a pessoa tem, na ordem da casca. */
-export function permitidos<T extends { id: string }>(todos: readonly T[], eu: Eu): T[] {
-  return todos.filter(m => eu.modulos.includes(m.id))
+/** Os módulos da casca que a pessoa tem, na ordem da casca. Um `soAdmin` (o painel) não é um módulo da
+ * pessoa: vem da marca de admin. */
+export function permitidos<T extends { id: string; soAdmin?: boolean }>(todos: readonly T[], eu: Eu): T[] {
+  return todos.filter(m => (m.soAdmin ? eu.admin : eu.modulos.includes(m.id)))
 }
 
 /** A tela a abrir: a pedida no endereço, se a pessoa a tem; senão a primeira que ela tem; null sem nenhuma. */
