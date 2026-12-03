@@ -38,8 +38,10 @@ second, df-8x0m.23.45.2.
   `extrato` writes no published table (`extrato*`, `veredito_suspeitos`, `extrato_sem_lancamento`,
   `acerto_por_motivo` are internal) and has no check. The task is skipped when a writer before it did
   not succeed: that failure already fails the run.
-- Not yet: the quality-gate rule refusing a server route that reads a table outside the list
-  (df-8x0m.23.45.3).
+- The server side: the quality-gate rule DF006 refuses a ninho read of a table outside the list
+  (`docs/quality-gate.md`; it reads the keys of `PUBLICADAS` with `ast`), and
+  `tests/ninho/test_publicadas.py` fails when a table of the list is read by no route in the
+  synthetic run (df-8x0m.23.45.3).
 
 ## Rules and invariants
 
@@ -65,7 +67,7 @@ the synthetic run. The tables are written by
   published table it does not write needs no change there, and one it does write is added to
   `tabelas` (the wiring test above says which).
 - `ninho/financas/leitura.py::contas` reads `cleansed/accounts`, which is not a curated table and is
-  not in the list (df-br03u).
+  not in the list (df-br03u); the gate's DF006 finding on that line is suppressed with a reason naming the bead.
 
 ## Who it talks to
 

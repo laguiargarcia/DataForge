@@ -1,7 +1,9 @@
 """Reading the finance tables the pipeline publishes, read-only (docs/architecture-v2/published-tables.md).
 
 The server never writes to the lake and reads only published tables, straight from their Delta files
-under ``<workspace>/data/curated``. Every read runs on a pool whose threads live as long as the
+under ``<workspace>/data/curated``. Every read goes through ``_ler``, given one of the table constants
+below: the quality gate refuses a table outside the pipeline's published list (rule DF006,
+docs/quality-gate.md). Every read runs on a pool whose threads live as long as the
 process: on Windows a Delta read on a thread that then ends crashes the process tens of reads later
 (df-5lk8), and the server's request threads end when idle.
 """
@@ -14,8 +16,7 @@ import polars as pl
 
 TABELA = "fact_transaction_classified"
 # The columns the route hands out, as the pipeline names them: what a screen needs to show a
-# transaction and correct its category. The declared schema of the published tables is still to be
-# written (published-tables.md); a column missing here fails the read instead of answering less.
+# transaction and correct its category; a column missing here fails the read instead of answering less.
 COLUNAS = (
     "id", "date", "anomes_key", "description_normalized", "amount_signed", "account_type",
     "categoria", "subcategoria", "corrigida",
@@ -48,6 +49,14 @@ COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution":
 
 # The holdings the Investimentos screen lists: the published column and the name the route gives it.
 HOLDINGS = "report_investimentos_holdings"
+
+# What the classification reads whole, and the version of the edits the pipeline last applied.
+FATOS = "fact_transaction"
+APLICADA = "edicao_aplicada"
+
+# The accounts a statement is matched against: an internal table of the cleansed layer, outside the
+# published list (df-br03u).
+CONTAS_DO_EXTRATO = "accounts"
 COLUNAS_HOLDINGS = {"holding_uuid": "holding_uuid", "name": "nome", "institution": "instituicao", "subtype": "subtipo",
                     "due_date": "vencimento", "current_value": "valor", "conta_no_investido": "conta_no_investido"}
 
@@ -62,14 +71,14 @@ def transacoes_do_mes(workspace: Path, mes: date) -> list[dict]:
     """The transactions of the month of ``mes`` (its ``anomes_key``), newest first."""
     anomes = mes.year * 100 + mes.month
 
-    linhas = _ler(workspace / "data" / "curated" / TABELA, lambda tabela: (
+    linhas = _ler(workspace, TABELA, lambda tabela: (
         tabela.filter(pl.col("anomes_key") == anomes).select(COLUNAS).sort(["date", "id"], descending=True)))
     return linhas.to_dicts()
 
 
 def meses(workspace: Path) -> list[str]:
     """The months (``AAAA-MM``) that have transactions, newest first."""
-    anomes = _ler(workspace / "data" / "curated" / TABELA, lambda tabela: (
+    anomes = _ler(workspace, TABELA, lambda tabela: (
         tabela.select("anomes_key").unique().sort("anomes_key", descending=True)))["anomes_key"].to_list()
     return [f"{a // 100}-{a % 100:02d}" for a in anomes]
 
@@ -84,20 +93,21 @@ def resumo(workspace: Path, mes: date) -> dict:
     not count); each lists its cash transactions, newest first (``valor`` positive: what went out).
     """
     anomes = mes.year * 100 + mes.month
-    curated = workspace / "data" / "curated"
 
-    def do_mes(tabela, colunas):
-        return _ler(curated / tabela, lambda t: t.filter(pl.col("anomes_key") == anomes).select(colunas))
+    def do_mes(*colunas):
+        return lambda t: t.filter(pl.col("anomes_key") == anomes).select(colunas)
 
-    def figura(par):
-        linhas = do_mes(par[0], par[1])
-        return linhas[par[1]][0] if linhas.height else None
+    def figura(linhas, coluna):
+        return linhas[coluna][0] if linhas.height else None
 
-    saude = do_mes(SAUDE, ["entradas", "saidas_total", "sobra"]).to_dicts()
+    saude = _ler(workspace, SAUDE, do_mes("entradas", "saidas_total", "sobra")).to_dicts()
     saude = saude[0] if saude else {"entradas": None, "saidas_total": None, "sobra": None}
-    saidas = sorted(do_mes(SAUDE_CATEGORIA, ["grupo", "categoria", "valor"]).filter(
+    saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_mes("grupo", "categoria", "valor")).filter(
         pl.col("grupo") != GRUPO_ENTRADAS).to_dicts(), key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
-    caixa = _ler(curated / TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag")).select(
+    fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
+    na_conta = figura(_ler(workspace, NA_CONTA[0], do_mes(NA_CONTA[1])), NA_CONTA[1])
+    investido = figura(_ler(workspace, INVESTIDO[0], do_mes(INVESTIDO[1])), INVESTIDO[1])
+    caixa = _ler(workspace, TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag")).select(
         "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
     ).sort(["date", "id"], descending=[True, False])).to_dicts()
 
@@ -111,8 +121,8 @@ def resumo(workspace: Path, mes: date) -> dict:
                         "valor": -t["amount_signed"], "conta": t["account_type"]}
                        for t in caixa if t["Tipo"] == c["grupo"] and t["categoria"] == c["categoria"]],
     } for c in saidas]
-    return {"entrou": saude["entradas"], "saiu": total, "sobrou": saude["sobra"], "fatura": figura(FATURA),
-            "na_conta": figura(NA_CONTA), "investido": figura(INVESTIDO), "categorias": categorias}
+    return {"entrou": saude["entradas"], "saiu": total, "sobrou": saude["sobra"], "fatura": fatura,
+            "na_conta": na_conta, "investido": investido, "categorias": categorias}
 
 
 def _alfabetica(nome: str) -> tuple[str, str]:
@@ -122,7 +132,11 @@ def _alfabetica(nome: str) -> tuple[str, str]:
     return sem_acento.casefold(), nome
 
 
-def _ler(caminho: Path, consulta) -> pl.DataFrame:
+def _ler(workspace: Path, tabela: str, consulta, camada: str = "curated") -> pl.DataFrame:
+    """The table of the lake, under ``consulta``. The only read of the lake in ninho: the quality gate
+    (DF006) refuses a ``tabela`` that is not one of this module's constants naming a published table,
+    and a ``camada`` other than curated."""
+    caminho = workspace / "data" / camada / tabela
     if not (caminho / "_delta_log").is_dir():
         raise TabelaAusente(str(caminho))
     try:
@@ -133,8 +147,7 @@ def _ler(caminho: Path, consulta) -> pl.DataFrame:
 
 def existe(workspace: Path, transacao_id: str) -> bool:
     """Whether the pipeline published a transaction with this id."""
-    tabela = workspace / "data" / "curated" / TABELA
-    return _ler(tabela, lambda t: t.filter(pl.col("id") == transacao_id).select("id")).height > 0
+    return _ler(workspace, TABELA, lambda t: t.filter(pl.col("id") == transacao_id).select("id")).height > 0
 
 
 def versao_aplicada(workspace: Path, pessoa: str) -> int | None:
@@ -148,7 +161,7 @@ def versao_aplicada(workspace: Path, pessoa: str) -> int | None:
         return tabela.filter(pl.col("pessoa") == pessoa).select("versao")
 
     try:
-        linhas = _ler(workspace / "data" / "curated" / "edicao_aplicada", da_pessoa)
+        linhas = _ler(workspace, APLICADA, da_pessoa)
     except TabelaAusente:
         return None
     return linhas["versao"][0] if linhas.height else 0
@@ -159,7 +172,7 @@ def fatos(workspace: Path) -> pl.DataFrame | None:
     the pipeline has not published it yet. Not filtered by person: the table is the house's
     (df-8x0m.23.6.8.8)."""
     try:
-        return _ler(workspace / "data" / "curated" / "fact_transaction", lambda t: t)
+        return _ler(workspace, FATOS, lambda t: t)
     except TabelaAusente:
         return None
 
@@ -168,7 +181,7 @@ def contas(workspace: Path) -> pl.DataFrame | None:
     """``cleansed.accounts`` (id, type, number, transfer_number: what a statement's account is matched
     against); None when the pipeline has not published it yet."""
     try:
-        return _ler(workspace / "data" / "cleansed" / "accounts", lambda t: t)
+        return _ler(workspace, CONTAS_DO_EXTRATO, lambda t: t, camada="cleansed")  # noqa: DF006 -- internal table read until df-br03u publishes what the statement needs
     except TabelaAusente:
         return None
 
@@ -176,7 +189,7 @@ def contas(workspace: Path) -> pl.DataFrame | None:
 def contas_publicadas(workspace: Path) -> list[dict]:
     """Every account of the published ``dim_account`` (``account_uuid``, ``nome``, ``instituicao``,
     ``tipo``), by institution and name. Not filtered by person: it is what the admin marks owners on."""
-    return _ler(workspace / "data" / "curated" / CONTAS, lambda t: (
+    return _ler(workspace, CONTAS, lambda t: (
         t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
 
 
@@ -184,7 +197,7 @@ def holdings_publicados(workspace: Path) -> list[dict]:
     """Every holding of the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
     ``instituicao``, ``subtipo``, ``vencimento``, ``valor``, ``conta_no_investido``): the ones in the
     Investido first, larger value first. Not filtered by person: the table is the house's."""
-    return _ler(workspace / "data" / "curated" / HOLDINGS, lambda t: (
+    return _ler(workspace, HOLDINGS, lambda t: (
         t.select(list(COLUNAS_HOLDINGS)).rename(COLUNAS_HOLDINGS)
         .sort(["conta_no_investido", "valor", "holding_uuid"], descending=[True, True, False], nulls_last=True))).to_dicts()
 
@@ -193,20 +206,22 @@ def conferencia_saldo(workspace: Path) -> list[dict] | None:
     """The balance check, one row per account and interval, as the pipeline publishes it; None when
     the pipeline has not published it yet. Not filtered by person: the table is the house's
     (df-8x0m.23.6.8.8). Dates and instants come as ISO text."""
-    return _publicada(workspace, CONFERENCIA, COLUNAS_CONFERENCIA)
+    try:
+        return _em_iso(_ler(workspace, CONFERENCIA, lambda t: t.select(COLUNAS_CONFERENCIA)))
+    except TabelaAusente:
+        return None
 
 
 def lancamentos_suspeitos(workspace: Path) -> list[dict] | None:
     """The suspect entries, one row per entry and reason; None when not published yet. Same as above."""
-    return _publicada(workspace, SUSPEITOS, COLUNAS_SUSPEITOS)
-
-
-def _publicada(workspace: Path, tabela: str, colunas: tuple[str, ...]) -> list[dict] | None:
     try:
-        linhas = _ler(workspace / "data" / "curated" / tabela, lambda t: t.select(colunas)).to_dicts()
+        return _em_iso(_ler(workspace, SUSPEITOS, lambda t: t.select(COLUNAS_SUSPEITOS)))
     except TabelaAusente:
         return None
-    return [{coluna: _iso(valor) for coluna, valor in linha.items()} for linha in linhas]
+
+
+def _em_iso(linhas: pl.DataFrame) -> list[dict]:
+    return [{coluna: _iso(valor) for coluna, valor in linha.items()} for linha in linhas.to_dicts()]
 
 
 def _iso(valor):
@@ -220,7 +235,7 @@ def intervalo(workspace: Path, conta: str, ate: datetime) -> dict | None:
     """The interval of the account ending at ``ate`` (an instant, UTC), or None when the table or
     the interval does not exist."""
     try:
-        linhas = _ler(workspace / "data" / "curated" / CONFERENCIA, lambda t: t.filter(
+        linhas = _ler(workspace, CONFERENCIA, lambda t: t.filter(
             (pl.col("account_uuid") == conta) & (pl.col("ate") == ate)).select("estado", "diferenca"))
     except TabelaAusente:
         return None
