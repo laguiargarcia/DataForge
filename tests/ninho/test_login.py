@@ -11,7 +11,7 @@ from fastapi.routing import APIRoute
 
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas import aplicar, avisos, edicoes, extratos, leitura
+from ninho.financas import aplicar, avisos, edicoes, extratos, investimentos, leitura
 from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco as banco_do_app
@@ -33,6 +33,9 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("POST", "/api/financas/regras", {"padrao": "LOJA", "subcategoria": "Pets"}, 201),
             ("PUT", "/api/financas/regras/LOJA", {"padrao": "LOJA", "subcategoria": "Pets"}, 200),
             ("DELETE", "/api/financas/regras/LOJA", None, 204),
+            ("GET", "/api/financas/investimentos", None, 200),
+            ("PUT", "/api/financas/investimentos/apelido", {"holding_uuid": "h1", "apelido": "Reserva"}, 200),
+            ("DELETE", "/api/financas/investimentos/apelido", {"holding_uuid": "h1"}, 204),
             ("GET", "/api/financas/conferencia", None, 200),
             ("GET", "/api/financas/avisos", None, 200),
             ("PUT", "/api/financas/explicacoes/conta-1/2026-01-01T00:00:00Z", {"motivo": "tarifa"}, 200),
@@ -81,6 +84,9 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "desfazer", lambda *_: None)
     for escrita in ("salvar_categoria", "excluir_categoria", "salvar_regra", "excluir_regra", "efeito_da_regra"):
         monkeypatch.setattr(edicoes, escrita, lambda *_: None)
+    monkeypatch.setattr(investimentos, "listar", lambda *_: {"holdings": [], "investido": 0.0})
+    monkeypatch.setattr(investimentos, "apelidar", lambda *_: None)
+    monkeypatch.setattr(investimentos, "tirar_apelido", lambda *_: None)
     monkeypatch.setattr(leitura, "conferencia_saldo", lambda *_: [])
     monkeypatch.setattr(leitura, "lancamentos_suspeitos", lambda *_: [])
     monkeypatch.setattr(edicoes, "explicacoes", lambda *_: [])
