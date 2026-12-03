@@ -15,7 +15,7 @@ import pytest
 from ninho.financas import aplicar, extratos
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
-from tests.ninho.conftest import ANA, AUTH, BETO
+from tests.ninho.conftest import ANA, AUTH, BETO, IDS
 
 ROTA = "/api/financas/extratos"
 PDF_TIPO = {"Content-Type": "application/pdf"}
@@ -32,10 +32,10 @@ def _linhas_do_cabecalho(emitido, agencia, conta, colunas):
         "Lançamentos", colunas])
 
 
-def _texto(linhas, emitido="05/06/2026 10:00:00", conta="1234567-8"):
+def _texto(linhas, emitido="05/06/2026 10:00:00", conta="1234567-8", agencia="0001"):
     """The pages of a statement of the known layout: the header, the list (newest first) and the closing."""
     rodape = "\n".join(["Posição consolidada", "Descrição Valor", "Saldo R$ 999,99", "01/07/2026 NADA DEPOIS DAQUI CONTA -1,00"])
-    return [_linhas_do_cabecalho(emitido, "0001", conta, COLUNAS) + "\n" + "\n".join(linhas) + "\n" + rodape]
+    return [_linhas_do_cabecalho(emitido, agencia, conta, COLUNAS) + "\n" + "\n".join(linhas) + "\n" + rodape]
 
 
 A_LINHAS = ["05/06/2026 COMPRA DÉBITO PADARIA FICTICIA -10,00", "04/06/2026 1.240,00",
@@ -82,9 +82,23 @@ def _enviar(cliente, nome="extrato-2026-01.pdf", corpo=None, auth=AUTH, cabecalh
                         headers=cabecalhos, auth=auth)
 
 
+def _donos(workspace, donos: dict[str, str | None]) -> None:
+    """The published dim_account with these owners (id of cleansed.accounts -> person id, None: nobody's).
+    Its ``account_uuid`` is another value, in the shape the pipeline writes (``<bank>-<kind>-<last 4>``), as
+    on a real lake: the owner is found by ``pluggy_account_id``."""
+    pl.DataFrame({"account_uuid": [f"banco-ficticio-checking-{n:04d}" for n in range(len(donos))],
+                  "pluggy_account_id": list(donos), "name": ["Conta falsa"] * len(donos),
+                  "institution": ["Banco falso"] * len(donos), "type": ["BANK"] * len(donos),
+                  "pessoa": list(donos.values())}, schema_overrides={"pessoa": pl.String}).write_delta(
+        str(workspace / "data" / "curated" / "dim_account"), mode="overwrite",
+        delta_write_options={"schema_mode": "overwrite"})
+
+
 @pytest.fixture(autouse=True)
 def contas(workspace):
-    """The accounts the pipeline would have published: two BANK accounts and a card."""
+    """The accounts the pipeline would have published: two BANK accounts and a card, all ana's (and the
+    id a reconnection gives the first one)."""
+    _donos(workspace, dict.fromkeys([BANCO_A, BANCO_B, "p-card-1", "p-bank-novo"], IDS["ana"]))
     pl.DataFrame({"id": [BANCO_A, BANCO_B, "p-card-1"], "type": ["BANK", "BANK", "CREDIT"],
                   "number": ["0001234567-8", "99999-9", "1234"],
                   "transfer_number": ["901/0001/0001234567-8", "901/0001/99999-9", None]}).write_delta(
@@ -127,8 +141,9 @@ def test_a_lista_traz_so_os_enviados_da_pessoa_logada(cliente, workspace, banco)
     _trocar_job(workspace)
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "beto", ["financas"])
+    _donos(workspace, {BANCO_A: IDS["ana"], BANCO_B: IDS["beto"]})
     assert _enviar(cliente, "da-ana.pdf").status_code == 201
-    assert _enviar(cliente, "do-beto.pdf", _pdf(B_LINHAS), auth=BETO).status_code == 201
+    assert _enviar(cliente, "do-beto.pdf", _pdf(B_LINHAS, conta="99999-9"), auth=BETO).status_code == 201
     da_ana = cliente.get(ROTA, auth=ANA).json()["arquivos"]
     do_beto = cliente.get(ROTA, auth=BETO).json()["arquivos"]
     assert [a["arquivo"] for a in da_ana] == ["da-ana.pdf"]
@@ -267,6 +282,7 @@ def test_mesmo_conteudo_com_outro_nome_e_409_sem_dizer_quem_enviou(cliente, work
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "beto", ["financas"])
     assert _enviar(cliente, "a.pdf").status_code == 201
+    _donos(workspace, {BANCO_A: IDS["beto"]})   # the account became his after she sent it
     r = _enviar(cliente, "b.pdf", auth=BETO)
     assert r.status_code == 409
     assert "ana" not in r.text.lower()
@@ -406,3 +422,75 @@ def test_pedir_o_job_de_novo_devolve_a_execucao(cliente, workspace):
 def test_andamento_de_id_desconhecido_e_404_e_o_que_nao_e_uuid_e_422(cliente):
     assert cliente.get(f"{ROTA}/{uuid.uuid4()}", auth=AUTH).status_code == 404
     assert cliente.get(f"{ROTA}/--help", auth=AUTH).status_code == 422
+
+
+def _recusa(r) -> tuple[int, dict]:
+    return r.status_code, r.json()
+
+
+@pytest.fixture
+def beto_com_financas(banco):
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_modulos(conn, "beto", ["financas"])
+    return banco
+
+
+def test_extrato_da_conta_de_outra_pessoa_e_recusado_igual_a_uma_conta_que_nao_existe(cliente, workspace, pasta, banco,
+                                                                                        beto_com_financas):
+    """df-8x0m.23.6.8.8: the account of the PDF must be of the person sending it. Another person's is the
+    refusal of an account that matches nothing, the same status and text, also when she already sent that
+    period or those very bytes: the answer tells nothing about the other's account."""
+    _trocar_job(workspace)
+    nenhuma = _recusa(_enviar(cliente, "x.pdf", _pdf(conta="7654321-0"), auth=BETO))
+    assert nenhuma[0] == 422
+    assert _recusa(_enviar(cliente, "x.pdf", auth=BETO)) == nenhuma   # ana's account
+    assert _enviar(cliente, "a.pdf").status_code == 201
+    assert _recusa(_enviar(cliente, "x.pdf", auth=BETO)) == nenhuma   # the same bytes she sent
+    assert _recusa(_enviar(cliente, "x.pdf", _pdf(emitido="06/06/2026 08:00:00"), auth=BETO)) == nenhuma   # her period
+    assert [p.name for p in pasta.iterdir()] == ["a.pdf"]
+    assert _banco_diz(banco, "SELECT pessoa_id FROM financas_extratos_enviados") == [(IDS["ana"],)]
+
+
+@pytest.mark.parametrize("admin", [False, True], ids=["pessoa comum", "admin"])
+def test_extrato_de_conta_sem_dono_so_o_admin_envia(cliente, workspace, pasta, banco, admin):
+    _trocar_job(workspace)
+    _donos(workspace, {BANCO_A: None, BANCO_B: IDS["beto"]})
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", admin)
+    nenhuma = _recusa(_enviar(cliente, "x.pdf", _pdf(conta="7654321-0")))
+    assert _recusa(_enviar(cliente, "y.pdf", _pdf(conta="99999-9"))) == nenhuma   # beto's: not even for the admin
+    r = _enviar(cliente, "a.pdf")   # nobody's
+    assert (r.status_code == 201) is admin, r.text
+    if not admin:
+        assert _recusa(r) == nenhuma
+
+
+@pytest.mark.parametrize("admin", [False, True], ids=["pessoa comum", "admin"])
+def test_conta_que_o_dim_account_nao_tem_nao_e_de_ninguem_nem_para_o_admin(cliente, workspace, pasta, banco, admin):
+    """An id of cleansed.accounts that dim_account does not have (the connector made the account again
+    under a new id, before the next run): its owner is unknown, so nobody sends for it."""
+    _donos(workspace, {BANCO_B: IDS["ana"]})
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", admin)
+    assert _recusa(_enviar(cliente, "a.pdf")) == _recusa(_enviar(cliente, "x.pdf", _pdf(conta="7654321-0")))
+    assert not pasta.exists()
+
+
+@pytest.mark.parametrize("caso", [(estrago, admin) for estrago in ("sem a tabela", "sem a coluna pessoa", "sem a coluna do id")
+                                  for admin in (False, True)], ids=str)
+def test_sem_os_donos_publicados_nenhum_extrato_e_aceito(cliente, workspace, pasta, banco, caso):
+    """Fails closed: without dim_account's owners no account is anyone's, the admin's neither; 503, and it says why."""
+    estrago, admin = caso
+    tabela = workspace / "data" / "curated" / "dim_account"
+    if estrago == "sem a tabela":
+        shutil.rmtree(tabela)
+    else:
+        coluna = "pessoa" if estrago == "sem a coluna pessoa" else "pluggy_account_id"
+        pl.read_delta(str(tabela)).drop(coluna).write_delta(str(tabela), mode="overwrite",
+                                                             delta_write_options={"schema_mode": "overwrite"})
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", admin)
+    r = _enviar(cliente)
+    assert (r.status_code, r.json()["detail"]) == (
+        503, "o dono das contas não está publicado (dim_account): nenhum extrato é aceito até o pipeline rodar")
+    assert not pasta.exists()

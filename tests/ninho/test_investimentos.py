@@ -5,7 +5,7 @@ import shutil
 import pytest
 
 from ninho.financas import leitura
-from tests.ninho.conftest import AUTH, BETO, rodar_job
+from tests.ninho.conftest import AUTH, BETO, IDS, rodar_job
 
 ROTA = "/api/financas/investimentos"
 APELIDO = "/api/financas/investimentos/apelido"
@@ -38,7 +38,7 @@ def test_a_lista_tem_cada_holding_publicado_e_a_soma_e_o_investido_do_resumo(cli
     assert all(set(h) == CAMPOS for h in holdings)
     assert [h["apelido"] for h in holdings] == [None] * len(holdings)
     assert sorted(h["holding_uuid"] for h in holdings) == sorted(
-        h["holding_uuid"] for h in leitura.holdings_publicados(workspace))
+        h["holding_uuid"] for h in leitura.holdings_publicados(workspace, IDS["ana"]))
     contam = [h for h in holdings if h["conta_no_investido"]]
     assert contam
     assert holdings[:len(contam)] == contam               # the ones that count come first

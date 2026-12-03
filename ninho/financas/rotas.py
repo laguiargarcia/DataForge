@@ -53,34 +53,67 @@ def _workspace() -> Path:
 
 Workspace = Annotated[Path, Depends(_workspace)]
 
+SEM_DONO = "sem-dono"   # ``?pessoa=`` of the rows of the accounts nobody owns; never a person's id (32 hex digits)
+
+
+def _de_quem(pessoa: Pessoa, conn: Conexao, pedida: Annotated[str | None, Query(alias="pessoa")] = None) -> str | None:
+    """Whose rows a read answers: the person logged in's, or, for the admin only, the person of
+    ``?pessoa=<id>`` (404 when nobody has that id) or, with ``?pessoa=sem-dono``, the rows of the accounts
+    nobody owns (None). Anyone else asking for another person's is 403 (people-and-visibility.md,
+    "Finances per person")."""
+    if pedida is None or pedida == pessoa["id"]:
+        return pessoa["id"]
+    if not pessoa["admin"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "só quem administra o ninho vê as finanças de outra pessoa")
+    if pedida == SEM_DONO:
+        return None
+    if pessoas.por_id(conn, pedida) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
+    return pedida
+
+
+DeQuem = Annotated[str | None, Depends(_de_quem)]
+
+
+def _propria(pessoa: Pessoa, pedida: Annotated[str | None, Query(alias="pessoa")] = None) -> dict:
+    """The person logged in, for a route that acts only on her own data (every write, and her list of
+    statements): ``?pessoa=`` of anyone else is 403, the admin's too, so a write never lands on a person
+    other than the one the screen shows."""
+    if pedida is not None and pedida != pessoa["id"]:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "esta rota é só de quem entrou: sem ?pessoa= de outra pessoa")
+    return pessoa
+
+
+Propria = Annotated[dict, Depends(_propria)]
+
 
 @rotas.get("/transacoes")
-def transacoes(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dict:
+def transacoes(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
     """The classified transactions of one month (``mes=AAAA-MM``), newest first."""
     ano, numero = map(int, mes.split("-"))
     try:
-        linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1))
+        linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1), dono)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
     return {"mes": mes, "transacoes": linhas}
 
 
 @rotas.get("/meses")
-def meses(workspace: Workspace) -> dict:
+def meses(dono: DeQuem, workspace: Workspace) -> dict:
     """The months (``AAAA-MM``) that have transactions, newest first."""
     try:
-        return {"meses": leitura.meses(workspace)}
+        return {"meses": leitura.meses(workspace, dono)}
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
 
 
 @rotas.get("/resumo")
-def resumo(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dict:
+def resumo(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
     """The summary of one month (``mes=AAAA-MM``): totals, the single figures and the outgoings by
     category, ready to show. A month with no data answers 200 with empty figures."""
     ano, numero = map(int, mes.split("-"))
     try:
-        corpo = leitura.resumo(workspace, date(ano, numero, 1))
+        corpo = leitura.resumo(workspace, date(ano, numero, 1), dono)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                             f"tabela publicada ausente: {Path(str(erro)).name}") from erro
@@ -108,17 +141,20 @@ Financistas = Annotated[list[str], Depends(_financistas)]
 
 
 @rotas.get("/edicoes")
-def ler_edicoes(pessoa: Pessoa, financistas: Financistas,
+def ler_edicoes(dono: DeQuem, financistas: Financistas,
                 workspace: Workspace) -> dict:
-    """The person's corrections, the categories to choose from and whether there are edits not applied yet."""
+    """The person's corrections, the categories to choose from and whether there are edits not applied yet.
+    The rows nobody owns have no edits: 422."""
+    if dono is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "as linhas sem dono não têm edições")
     try:
-        return edicoes.ler(workspace, pessoa["id"], financistas)
+        return edicoes.ler(workspace, dono, financistas)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 
 
 @rotas.put(_CORRECOES)
-def corrigir(corpo: Correcao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> dict:
+def corrigir(corpo: Correcao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> dict:
     """Set the category of one transaction; the published tables change at the next "apply"."""
     try:
         edicoes.corrigir(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.subcategoria)
@@ -130,7 +166,7 @@ def corrigir(corpo: Correcao, pessoa: Pessoa, financistas: Financistas, workspac
 
 
 @rotas.delete(_CORRECOES, status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_correcao(corpo: Transacao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> None:
+def desfazer_correcao(corpo: Transacao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     try:
         edicoes.desfazer(workspace, pessoa["id"], financistas, corpo.transacao_id)
     except edicoes.Recusa as recusa:
@@ -166,41 +202,41 @@ def _com_efeito(regra: Regra, pessoa: dict, financistas: list[str], workspace: P
 
 
 @rotas.post("/categorias", status_code=status.HTTP_201_CREATED)
-def criar_categoria(corpo: Categoria, pessoa: Pessoa, financistas: Financistas,
+def criar_categoria(corpo: Categoria, pessoa: Propria, financistas: Financistas,
                     workspace: Workspace) -> Categoria:
     _escrever(workspace, "salvar_categoria", pessoa, financistas, None, corpo.subcategoria, corpo.categoria, corpo.tipo)
     return corpo
 
 
 @rotas.put("/categorias/{subcategoria:path}")
-def alterar_categoria(subcategoria: str, corpo: Categoria, pessoa: Pessoa,
+def alterar_categoria(subcategoria: str, corpo: Categoria, pessoa: Propria,
                       financistas: Financistas, workspace: Workspace) -> Categoria:
     _escrever(workspace, "salvar_categoria", pessoa, financistas, subcategoria, corpo.subcategoria, corpo.categoria, corpo.tipo)
     return corpo
 
 
 @rotas.delete("/categorias/{subcategoria:path}", status_code=status.HTTP_204_NO_CONTENT)
-def excluir_categoria(subcategoria: str, pessoa: Pessoa,
+def excluir_categoria(subcategoria: str, pessoa: Propria,
                       financistas: Financistas, workspace: Workspace) -> None:
     _escrever(workspace, "excluir_categoria", pessoa, financistas, subcategoria)
 
 
 @rotas.post("/regras", status_code=status.HTTP_201_CREATED)
-def criar_regra(corpo: Regra, pessoa: Pessoa, financistas: Financistas,
+def criar_regra(corpo: Regra, pessoa: Propria, financistas: Financistas,
                 workspace: Workspace) -> dict:
     _escrever(workspace, "salvar_regra", pessoa, financistas, None, corpo.padrao, corpo.subcategoria)
     return _com_efeito(corpo, pessoa, financistas, workspace)
 
 
 @rotas.put("/regras/{padrao:path}")
-def alterar_regra(padrao: str, corpo: Regra, pessoa: Pessoa,
+def alterar_regra(padrao: str, corpo: Regra, pessoa: Propria,
                   financistas: Financistas, workspace: Workspace) -> dict:
     _escrever(workspace, "salvar_regra", pessoa, financistas, padrao, corpo.padrao, corpo.subcategoria)
     return _com_efeito(corpo, pessoa, financistas, workspace)
 
 
 @rotas.delete("/regras/{padrao:path}", status_code=status.HTTP_204_NO_CONTENT)
-def excluir_regra(padrao: str, pessoa: Pessoa, financistas: Financistas,
+def excluir_regra(padrao: str, pessoa: Propria, financistas: Financistas,
                   workspace: Workspace) -> None:
     _escrever(workspace, "excluir_regra", pessoa, financistas, padrao)
 
@@ -215,17 +251,17 @@ class Explicacao(Intervalo):
 
 
 @rotas.get("/conferencia")
-def conferencia(pessoa: Pessoa, financistas: Financistas,
+def conferencia(dono: DeQuem, financistas: Financistas,
                 workspace: Workspace) -> dict:
-    """The balance check: the intervals by account (``intervalos``), the suspect entries (``suspeitos``)
-    and the explanations the person marked (``explicacoes``). A table the pipeline has not published
-    is null, so the screen says which one is missing. The two tables are the house's, not filtered by person."""
+    """The balance check of the person's accounts: the intervals by account (``intervalos``), the suspect
+    entries (``suspeitos``) and the explanations she marked (``explicacoes``; none for the rows nobody
+    owns). A table the pipeline has not published is null, so the screen says which one is missing."""
     try:
-        explicacoes = edicoes.explicacoes(workspace, pessoa["id"], financistas)
+        explicacoes = [] if dono is None else edicoes.explicacoes(workspace, dono, financistas)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
-    return {"intervalos": leitura.conferencia_saldo(workspace), "suspeitos": leitura.lancamentos_suspeitos(workspace),
-            "explicacoes": explicacoes}
+    return {"intervalos": leitura.conferencia_saldo(workspace, dono),
+            "suspeitos": leitura.lancamentos_suspeitos(workspace, dono), "explicacoes": explicacoes}
 
 
 @rotas.get("/avisos")
@@ -238,7 +274,7 @@ def avisos_do_pipeline(workspace: Workspace) -> dict:
 
 
 @rotas.put(_EXPLICACOES)
-def explicar(corpo: Explicacao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> dict:
+def explicar(corpo: Explicacao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> dict:
     """Mark an interval that does not close (``conta``, ``ate``: its end) as a difference the person explains."""
     try:
         return edicoes.explicar(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate, corpo.motivo)
@@ -247,7 +283,7 @@ def explicar(corpo: Explicacao, pessoa: Pessoa, financistas: Financistas, worksp
 
 
 @rotas.delete(_EXPLICACOES, status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_explicacao(corpo: Intervalo, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> None:
+def desfazer_explicacao(corpo: Intervalo, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     try:
         edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate)
     except edicoes.Recusa as recusa:
@@ -286,7 +322,7 @@ def andamento_aplicar(run_id: uuid.UUID, workspace: Workspace,
         raise _sem_motor(erro) from erro
 
 
-_STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409}
+_STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409, "sem_donos": 503}
 
 
 def _pasta_extratos() -> Path:
@@ -310,7 +346,7 @@ def _extrato_pedido(workspace: Path) -> dict:
 
 @rotas.post("/extratos", status_code=status.HTTP_201_CREATED)
 async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noqa: PLR0913 -- the request and the name and the person and the connection and the folder and the workspace
-                         pessoa: Pessoa,
+                         pessoa: Propria,
                          conn: Conexao,
                          pasta: Annotated[Path, Depends(_pasta_extratos)],
                          workspace: Workspace) -> dict:
@@ -321,7 +357,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
     try:
         dados = await extratos.ler_corpo(request.stream(), request.headers.get("content-length", ""))
-        guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa["id"], nome, dados)
+        guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa, nome, dados)
     except extratos.Recusa as recusa:
         raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
     try:
@@ -334,7 +370,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
 
 
 @rotas.get("/extratos")
-def listar_extratos(pessoa: Pessoa,
+def listar_extratos(pessoa: Propria,
                     conn: Conexao,
                     pasta: Annotated[Path, Depends(_pasta_extratos)]) -> dict:
     """The PDFs the person logged in sent, the newest first; nobody sees the ones of another person."""
@@ -366,13 +402,13 @@ _HOLDINGS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela
 
 
 @rotas.get("/investimentos")
-def listar_investimentos(pessoa: Pessoa, financistas: Financistas,
+def listar_investimentos(dono: DeQuem, financistas: Financistas,
                          workspace: Workspace) -> dict:
-    """Every holding the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
+    """Every holding of the person the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
     ``vencimento``, ``valor``, ``conta_no_investido``) with ``apelido``, the alias the person saved
     (applied or not) or null, and ``investido``, the sum of the ones that count."""
     try:
-        return investimentos.listar(workspace, pessoa["id"], financistas)
+        return investimentos.listar(workspace, dono, financistas)
     except leitura.TabelaAusente as erro:
         raise _HOLDINGS_AUSENTES from erro
     except edicoes.Recusa as recusa:
@@ -380,7 +416,7 @@ def listar_investimentos(pessoa: Pessoa, financistas: Financistas,
 
 
 @rotas.put(_APELIDO)
-def apelidar_investimento(corpo: Apelido, pessoa: Pessoa, financistas: Financistas,
+def apelidar_investimento(corpo: Apelido, pessoa: Propria, financistas: Financistas,
                           workspace: Workspace) -> Apelido:
     """Give a holding the alias of the person logged in; the published name changes at the next "apply".
     A holding that was not published is 404."""
@@ -394,7 +430,7 @@ def apelidar_investimento(corpo: Apelido, pessoa: Pessoa, financistas: Financist
 
 
 @rotas.delete(_APELIDO, status_code=status.HTTP_204_NO_CONTENT)
-def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Pessoa,
+def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Propria,
                                   financistas: Financistas, workspace: Workspace) -> None:
     """Remove the alias of the person logged in; 404 when the holding has none of hers."""
     try:

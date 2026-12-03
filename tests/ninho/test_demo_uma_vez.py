@@ -19,11 +19,11 @@ def workspace_falso(tmp_path, monkeypatch):
 def test_varios_pedidos_ao_mesmo_tempo_rodam_o_job_uma_vez_e_todos_recebem_o_resultado(workspace_falso, monkeypatch):
     rodadas, largada = [], threading.Barrier(4)
 
-    def rodar(home, job):
-        rodadas.append(job)
+    def montar(home):
+        rodadas.append(home)
         (home / "feito.txt").write_text("resultado", encoding="utf-8")
 
-    monkeypatch.setattr(conftest, "rodar_job", rodar)
+    monkeypatch.setattr(conftest, "montar_demo", montar)
     monkeypatch.setattr(conftest, "ESPERA_DO_DEMO", 5)
     recebidos = []
 
@@ -37,7 +37,7 @@ def test_varios_pedidos_ao_mesmo_tempo_rodam_o_job_uma_vez_e_todos_recebem_o_res
         pedido.start()
     for pedido in pedidos:
         pedido.join(timeout=10)
-    assert rodadas == ["finance_demo"]
+    assert rodadas == [workspace_falso / "demo-home"]
     assert recebidos == ["resultado"] * 4
 
 

@@ -10,7 +10,7 @@ import polars as pl
 import pytest
 
 from ninho.financas import leitura
-from tests.ninho.conftest import ANA, AUTH, Cliente
+from tests.ninho.conftest import ANA, AUTH, IDS, Cliente
 
 ROTA = "/api/financas/transacoes"
 
@@ -135,7 +135,8 @@ def _workspace_falso(tmp_path):
 
     def gravar(nome, linhas):
         pl.DataFrame(linhas, schema_overrides={c: pl.Float64 for c in ("posicao",) if c in linhas}
-                     | {c: pl.String for c in ("etl_merchant_key",) if c in linhas}).write_delta(str(curated / nome))
+                     | {c: pl.String for c in ("etl_merchant_key",) if c in linhas}).with_columns(
+            pessoa=pl.lit(IDS["ana"])).write_delta(str(curated / nome))
 
     gravar("report_saude", {"anomes_key": [202602, 202603], "entradas": [1000.0, 5000.0],
                             "saidas_total": [10.0, 400.0], "sobra": [990.0, 4600.0]})
@@ -192,10 +193,10 @@ def test_resumo_nao_traz_transacao_de_outro_mes(cliente, monkeypatch, tmp_path):
 
 def test_resumo_largura_nunca_fica_negativa(cliente, monkeypatch, tmp_path):
     workspace = _workspace_falso(tmp_path)
-    pl.DataFrame({"anomes_key": [202605], "entradas": [0.0], "saidas_total": [60.0], "sobra": [-60.0]}).write_delta(
+    pl.DataFrame({"anomes_key": [202605], "entradas": [0.0], "saidas_total": [60.0], "sobra": [-60.0], "pessoa": [IDS["ana"]]}).write_delta(
         str(workspace / "data" / "curated" / "report_saude"), mode="append")
     pl.DataFrame({"anomes_key": [202605] * 2, "grupo": ["Essencial"] * 2, "categoria": ["Mercado", "Estorno"],
-                  "valor": [60.0, -20.0]}).write_delta(
+                  "valor": [60.0, -20.0], "pessoa": [IDS["ana"]] * 2}).write_delta(
         str(workspace / "data" / "curated" / "report_saude_categoria"), mode="append")
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     corpo = cliente.get(RESUMO, params={"mes": "2026-05"}, auth=AUTH).json()
@@ -212,9 +213,9 @@ def test_resumo_de_mes_sem_dados_responde_vazio(cliente, monkeypatch, tmp_path):
 
 def test_resumo_sem_saida_nao_divide_por_zero(cliente, monkeypatch, tmp_path):
     workspace = _workspace_falso(tmp_path)
-    pl.DataFrame({"anomes_key": [202604], "entradas": [10.0], "saidas_total": [0.0], "sobra": [10.0]}).write_delta(
+    pl.DataFrame({"anomes_key": [202604], "entradas": [10.0], "saidas_total": [0.0], "sobra": [10.0], "pessoa": [IDS["ana"]]}).write_delta(
         str(workspace / "data" / "curated" / "report_saude"), mode="append")
-    pl.DataFrame({"anomes_key": [202604], "grupo": ["Essencial"], "categoria": ["Mercado"], "valor": [0.0]}).write_delta(
+    pl.DataFrame({"anomes_key": [202604], "grupo": ["Essencial"], "categoria": ["Mercado"], "valor": [0.0], "pessoa": [IDS["ana"]]}).write_delta(
         str(workspace / "data" / "curated" / "report_saude_categoria"), mode="append")
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     corpo = cliente.get(RESUMO, params={"mes": "2026-04"}, auth=AUTH).json()
@@ -234,7 +235,7 @@ def test_resumo_empate_de_valor_segue_a_ordem_de_leitura_dos_nomes(cliente, monk
     workspace = _workspace_falso(tmp_path)
     nomes = ["Bar", "academia", "Água", "agua"]   # by code point: Bar, academia, agua, Água
     pl.DataFrame({"anomes_key": [202603] * 4, "grupo": ["Essencial"] * 4, "categoria": nomes,
-                  "valor": [50.0] * 4}).write_delta(
+                  "valor": [50.0] * 4, "pessoa": [IDS["ana"]] * 4}).write_delta(
         str(workspace / "data" / "curated" / "report_saude_categoria"), mode="overwrite")
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()

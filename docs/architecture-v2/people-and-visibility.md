@@ -70,7 +70,8 @@ admin's routes (df-8x0m.23.6.8.3; `edits.md`, "The owner of each account"), and 
 pipeline stamps on `dim_account` and the tables per transaction or account (df-8x0m.23.6.8.4;
 `published-tables.md`, "The owner of each row"), and `classify` per person with `edicao_aplicada` one row
 per person (df-8x0m.23.6.8.5; `edits.md`, "Edits per person"), and the month's `report_*` summed per
-(month, person) (df-8x0m.23.6.8.6; `published-tables.md`, "The month's sums per person"); the rest is the other
+(month, person) (df-8x0m.23.6.8.6; `published-tables.md`, "The month's sums per person"), and the finance routes per person
+(df-8x0m.23.6.8.8; `published-tables.md`, "Routes of the house server"); the rest is the other
 children of df-8x0m.23.6.8.
 
 - **The mark is per account, in the edits database, read by the pipeline.** A table
@@ -83,7 +84,8 @@ children of df-8x0m.23.6.8.
   in the app is where he says which account is whose ("minha conta admin vai poder ver no app tudo
   mesmo e fazer esse tipo de edicao de qual conta ve o que e tal. Um control panel"). "Each person
   sees only their own" is the rule for everyone else.
-- **An account nobody marked** is seen by the admin only, in the control panel, until he marks it.
+- **An account nobody marked** is seen by the admin only, in the control panel, until he marks it;
+  its rows reach him alone, when a finance route is asked with `?pessoa=sem-dono` (df-8x0m.23.6.8.8).
 - Dropped: the mark per bank connection or per account in a prod file (a hand edit of prod, and a
   reconnect can change the connection's id), the mark known only to the server (the pipeline has
   to pick each person's dictionary), and a mark per transaction (no account holds two people's
@@ -95,8 +97,8 @@ children of df-8x0m.23.6.8.
 
 ### What the mark has to serve
 
-- **The routes and the screen.** Every finance route answers only rows of the person calling. Today
-  the routes read `fact_transaction_classified`, `report_saude`, `report_saude_categoria`,
+- **The routes and the screen.** Every finance route answers only rows of the person calling (built:
+  df-8x0m.23.6.8.8; the admin asks for another person's with `?pessoa=<id>`). The routes read `fact_transaction_classified`, `report_saude`, `report_saude_categoria`,
   `report_cartao`, `report_liquidity`, `report_investimentos` and `edicao_aplicada`
   (`ninho/financas/leitura.py::transacoes_do_mes`, `::meses`, `::resumo`, `::existe`,
   `::versao_aplicada`); the rest of the PC app's list in `published-tables.md` follows.
@@ -144,8 +146,8 @@ children of df-8x0m.23.6.8.
   Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
   (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per
   `pessoa`) and `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) (`report/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
-  foreign key. The owner of a correction is not yet checked against the owner of the transaction
-  (the owner of each account exists since df-8x0m.23.6.8.3; the check comes with the routes per person, df-8x0m.23.6.8.8).
+  foreign key. A correction is written only on a transaction of the person's own accounts: another
+  person's is 404, as one that does not exist (df-8x0m.23.6.8.8).
 
 ### What changes
 
