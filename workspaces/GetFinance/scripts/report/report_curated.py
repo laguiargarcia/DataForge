@@ -12,7 +12,7 @@ exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(enc
 sys.path.insert(0, str(Path(__file__).parent))
 from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
 from report_lib import (
-    cartao_per_month, extend_liquidity_v3, investimentos_per_month, liquidity_per_month,
+    cartao_per_month, extend_liquidity_v3, investimentos_per_month, investimentos_por_holding, liquidity_per_month,
 )
 from saude import saude_por_categoria, saude_por_mes
 
@@ -31,9 +31,8 @@ holdings = read_delta_table(args.source, "dim_investment")
 # Cartão, investimentos e liquidez.
 cartao = cartao_per_month(snap, fatura, fact)
 # A correção do usuário vale também no fluxo de investimento (df-cns.8): só as linhas corrigidas.
-invest = investimentos_per_month(fact, positions,
-                                 classificada.filter(pl.col("corrigida")).select("id", "subcategoria"),
-                                 holdings)
+corrigidas = classificada.filter(pl.col("corrigida")).select("id", "subcategoria")
+invest = investimentos_per_month(fact, positions, corrigidas, holdings)
 liquidez = extend_liquidity_v3(liquidity_per_month(snap, fact), cartao, invest)
 
 # O que antes só existia no workbook.
@@ -46,6 +45,8 @@ saidas = {
     "report_liquidity": liquidez,
     "report_cartao": cartao,
     "report_investimentos": invest,
+    # Cada holding com o valor de hoje e se entra no Investido (df-jppv.4): a tela Investimentos do ninho.
+    "report_investimentos_holdings": investimentos_por_holding(fact, positions, holdings, corrigidas),
 }
 for tabela, df in saidas.items():
     write_delta_overwrite(args.target, tabela, df)
