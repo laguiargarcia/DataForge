@@ -1,8 +1,9 @@
 """Whether a CI run is a pull request that touches only docs (df-n8ac.53).
 
 Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
-library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`
-`testloop=true` or `testloop=false` and `getfinance=true` or `getfinance=false` for $GITHUB_OUTPUT; the reasons go to stderr.
+library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`,
+`testloop=true` or `testloop=false`, `getfinance=true` or `getfinance=false` and `gui=true` or
+`gui=false` for $GITHUB_OUTPUT; the reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
 --default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/, tests/ or dataforge/ folder
@@ -30,6 +31,12 @@ tests-getfinance again, on Linux; it never runs orders-getfinance, and on a test
 tests-getfinance-windows, so for GetFinance on Windows this list is the only protection
 (docs/testing.md). Anything else is true, as for testloop.
 
+`gui` (df-n8ac.60.2) is read the same way: false only on a pull_request into the default branch whose
+changed paths touch nothing the GUI tests depend on: GUI_PATHS (the engine, which holds the GUI, the
+API and the test plugin, the GUI tests and their helpers, the lock file, the Python version and the
+workflow). Then the job tests-gui is skipped. The push to main always runs it, on Linux, which is the net
+(docs/testing.md). Anything else is true, as for testloop.
+
     python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push
 """
@@ -45,18 +52,27 @@ from pathlib import Path, PurePosixPath
 DOC_FOLDERS = ("docs", "arquitetura")
 CODE_FOLDERS = ("scripts", "tests", "dataforge")
 SYMLINK = "120000"   # git's file mode of a symbolic link
+# The environment every job installs: the lock file, the project file and the Python version.
+ENVIRONMENT = ("uv.lock", "pyproject.toml", ".python-version")
 # What the mutation tool and its environment are made of: a path equal to one of these, or under
 # one that ends in "/", or starting with one that ends in "*" (df-n8ac.52.1).
 TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
-                  "tests/conftest.py", "uv.lock", "pyproject.toml",
-                  ".python-version", ".github/workflows/ci.yml")
+                  "tests/conftest.py", *ENVIRONMENT, ".github/workflows/ci.yml")
 # What the GetFinance suite depends on (df-n8ac.60.1), matched like TESTLOOP_PATHS: the workspace
 # (scripts, tests, jobs, config), the engine its pipeline runs (dataforge/, with the test plugin
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
 # environment and the workflow with its actions.
 GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "tests/crash_sweep.py", "tests/__init__.py",
-                    "uv.lock", "pyproject.toml", ".python-version", ".github/")
+                    *ENVIRONMENT, ".github/")
+# What the GUI tests depend on (df-n8ac.60.2), matched like TESTLOOP_PATHS: the engine (dataforge/: the
+# GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*
+# files, the helpers they import (tests/gui_contract.py, tests/live_api.py), the child process one of them
+# starts by path (tests/gc_guard_scenario.py), the conftest and package they run under (tests/conftest.py,
+# tests/__init__.py), the environment and the workflow with its actions (the qt-libs one among them).
+GUI_PATHS = ("dataforge/", "tests/test_gui_*", "tests/gui_contract.py", "tests/live_api.py",
+             "tests/gc_guard_scenario.py", "tests/conftest.py", "tests/__init__.py",
+             *ENVIRONMENT, ".github/")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
@@ -132,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
-    for name, listed in (("testloop", TESTLOOP_PATHS), ("getfinance", GETFINANCE_PATHS)):
+    for name, listed in (("testloop", TESTLOOP_PATHS), ("getfinance", GETFINANCE_PATHS), ("gui", GUI_PATHS)):
         answer = touches(listed, args.event, paths, args.base_branch, args.default_branch)
         print(f"{name}={'true' if answer else 'false'}")
     return 0

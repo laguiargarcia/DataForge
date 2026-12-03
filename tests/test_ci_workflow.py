@@ -684,8 +684,8 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations"}
@@ -773,7 +773,7 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true"}
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
@@ -920,6 +920,68 @@ def _getfinance_checks(jobs: dict) -> list[str]:
     return problems
 
 
+def _gui_checks(jobs: dict) -> list[str]:
+    """df-n8ac.60.2: tests-gui is skipped only when classify passed and said gui=false, on any event
+    (a PR that touches nothing the GUI tests depend on; a push and a manual run say true, and every
+    job that runs on them runs as before); then nothing else is skipped and both gates pass. An empty,
+    'true' or any other value, a failed, cancelled or skipped classify runs it, also with its outputs
+    kept. The gate `tests` refuses a skipped GUI part unless classify passed and said false, and any
+    other part skipped, failed or cancelled, or tests-gui failed or cancelled, still fails it."""
+    problems = []
+    for event in ("pull_request", "push", "workflow_dispatch"):
+        plain = {n for n, r in _simulate(jobs, event, "success", NOT_DOCS_OUTPUTS).items() if r == "skipped"}
+        for classify, value, skips in [
+            ("success", "false", True), ("success", "true", False), ("success", "", False),
+            ("success", '["target"]', False),
+            ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
+        ]:
+            for stale in (False, True):
+                results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"gui": value}, stale)
+                if (results["tests-gui"] == "skipped") != skips:
+                    problems.append(f"tests-gui on {event} with classify {classify} and gui {value!r} "
+                                    f"(outputs kept: {stale}) is {results['tests-gui']}")
+            results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"gui": value})
+            if classify == "success" and {n for n, r in results.items() if r == "skipped"} - {"tests-gui"} != plain:
+                problems.append(f"gui={value!r} changes what else runs on {event}")
+            if classify == "success" and skips:
+                problems += [f"{gate} fails on {event} when gui is false" for gate in GATES
+                             if not _gate_passes(jobs, gate, results, NOT_DOCS_OUTPUTS | {"gui": value}, event)]
+    return problems + _gui_with_getfinance(jobs) + _gui_gate_refusals(jobs)
+
+
+def _gui_with_getfinance(jobs: dict) -> list[str]:
+    """A PR that touches only ninho/ or scripts/ says gui=false and getfinance=false: exactly tests-gui
+    and the three GetFinance jobs are skipped and both gates pass. With gui=false and getfinance=true,
+    exactly tests-gui is skipped."""
+    problems = []
+    for getfinance, expected in (("false", {"tests-gui"} | GETFINANCE_JOBS), ("true", {"tests-gui"})):
+        outputs = NOT_DOCS_OUTPUTS | {"gui": "false", "getfinance": getfinance}
+        results = _simulate(jobs, "pull_request", "success", outputs)
+        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER}
+        if got != expected:
+            problems.append(f"a PR with gui false and getfinance {getfinance} skips {sorted(got)}, not {sorted(expected)}")
+        problems += [f"{gate} fails on a PR with gui false and getfinance {getfinance}" for gate in GATES
+                     if not _gate_passes(jobs, gate, results, outputs, "pull_request")]
+    return problems
+
+
+def _gui_gate_refusals(jobs: dict) -> list[str]:
+    """The gate `tests` on a gui=false PR: it refuses the skipped GUI part under any other value of
+    the output, and any part failed, cancelled or (but the GUI part) skipped."""
+    problems = []
+    false = NOT_DOCS_OUTPUTS | {"gui": "false"}
+    skipped = _simulate(jobs, "pull_request", "success", false)
+    for value in ("true", "", "False", '["target"]'):
+        if _gate_passes(jobs, "tests", skipped, NOT_DOCS_OUTPUTS | {"gui": value}, "pull_request"):
+            problems.append(f"tests accepts a skipped GUI part when classify said gui {value!r}")
+    for need in _needs(jobs["tests"]):
+        results = ("failure", "cancelled") if need == "tests-gui" else ("failure", "cancelled", "skipped")
+        if skipped[need] == "success" or need == "tests-gui":
+            problems += [f"tests passes a gui=false PR when {need} is {result}" for result in results
+                         if _gate_passes(jobs, "tests", skipped | {need: result}, false, "pull_request")]
+    return problems
+
+
 def _classify_checks(jobs: dict) -> list[str]:
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
     the PR's base branch, told the base and the default branch (only a PR into the default branch
@@ -937,6 +999,7 @@ def _classify_checks(jobs: dict) -> list[str]:
         "outputs": (classify.get("outputs"), {"docs_only": "${{ steps.paths.outputs.docs_only }}",
                                               "testloop": "${{ steps.paths.outputs.testloop }}",
                                               "getfinance": "${{ steps.paths.outputs.getfinance }}",
+                                              "gui": "${{ steps.paths.outputs.gui }}",
                                               "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
         "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
@@ -1081,6 +1144,7 @@ CHECKS = [
     pytest.param(_tested_checks, marks=needs_bash, id="tested-tree"),
     pytest.param(_testloop_checks, marks=needs_bash, id="testloop"),
     pytest.param(_getfinance_checks, marks=needs_bash, id="getfinance"),
+    pytest.param(_gui_checks, marks=needs_bash, id="gui"),
     pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
@@ -1344,6 +1408,21 @@ LOOPHOLES = [
       for gate in GATES],
     ("tests-accepts-skipped-orders-getfinance-without-classify-saying-false", _getfinance_checks,
      _replace("tests", GATE_STEP, 'untouched "$ORDERS_GETFINANCE"', '[ "$ORDERS_GETFINANCE" = "skipped" ]')),
+    # df-n8ac.60.2: tests-gui skips when classify did not say gui=false, never skips on a gui=false PR, or
+    # loses another condition; the gate accepts a skipped GUI part it should not.
+    *[(f"tests-gui-{name}", _gui_checks, _set("tests-gui", None, {"if": cond})) for name, cond in [
+        ("skipped-when-classify-did-not-succeed",
+         "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.gui != 'false'"),
+        ("without-the-gui-condition", "!cancelled() && needs.classify.outputs.docs_only != 'true'"),
+        ("gui-written-as-equals-true",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.gui == 'true')"),
+        ("skipped-by-stale-outputs-of-a-failed-classify",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.gui != 'false'"),
+    ]],
+    ("tests-accepts-skipped-gui-without-classify-saying-false", _gui_checks,
+     _replace("tests", GATE_STEP, '[ "$GUI_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]')),
+    ("tests-accepts-skipped-gui-when-not-true", _gui_checks,
+     _replace("tests", GATE_STEP, '[ "$GUI_PATHS" = "false" ]', '[ "$GUI_PATHS" != "true" ]')),
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
     # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.
@@ -1422,7 +1501,7 @@ LOOPHOLES = [
 
 @pytest.mark.parametrize(
     ("check", "inject"),
-    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks) else [])
+    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks, _gui_checks) else [])
      for name, check, inject in LOOPHOLES],
 )
 def test_the_checks_catch_each_loophole(check, inject):
