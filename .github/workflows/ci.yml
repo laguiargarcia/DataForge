@@ -45,6 +45,9 @@ jobs:
     # orders-getfinance are skipped, and the gates tests and tests-windows accept exactly those skips.
     # The same fail-safe as testloop: a failed or cancelled classify, an empty or any other value runs
     # them; a push and a manual run say 'true' (the push to main runs tests-getfinance again, on Linux only).
+    # gui (df-n8ac.60.2): the same rule for tests-gui, with ci_classify.py's GUI_PATHS (dataforge/, the
+    # tests/test_gui_* files and the helpers they load, tests/conftest.py, the environment, .github/);
+    # the gate tests accepts that skip. The push to main always runs tests-gui.
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
@@ -52,6 +55,7 @@ jobs:
       docs_only: "${{ steps.paths.outputs.docs_only }}"
       testloop: "${{ steps.paths.outputs.testloop }}"
       getfinance: "${{ steps.paths.outputs.getfinance }}"
+      gui: "${{ steps.paths.outputs.gui }}"
       head_tree: "${{ steps.tree.outputs.head_tree }}"
       tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
@@ -223,8 +227,11 @@ jobs:
         with: { path: .test_durations, key: "test-durations-windows-${{ github.run_id }}", enableCrossOsArchive: true }
   tests-gui:
     # Its own process: the GUI first crashed the full suite (df-t5cg). One job, not split: about 15 s.
+    # Skipped on a PR that touches nothing the GUI tests depend on (df-n8ac.60.2, see classify): only when
+    # classify passed and said gui=false, so a failed classify runs it. Its coverage part is then missing
+    # and sonar scans with the other parts.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.gui != 'false')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -439,7 +446,8 @@ jobs:
     # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped, nothing else. On any push
     # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them. tests-getfinance
     # and orders-getfinance may also be skipped when classify passed and said getfinance=false
-    # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on.
+    # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on. tests-gui may be skipped
+    # when classify passed and said gui=false (df-n8ac.60.2).
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -459,8 +467,9 @@ jobs:
           EVENT: "${{ github.event_name }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
           GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
+          GUI_PATHS: "${{ needs.classify.outputs.gui }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -474,7 +483,9 @@ jobs:
           pushed() { again "$1" || { [ "$EVENT" = push ] && [ "$1" = "skipped" ]; }; }
           # A GetFinance part was skipped because classify (passed, checked above) said getfinance=false (df-n8ac.60.1).
           untouched() { [ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
-          part "$SHARDS" && part "$GUI" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && pushed "$ORDERS" || exit 1
+          # The GUI part was skipped because classify (passed, checked above) said gui=false (df-n8ac.60.2).
+          gui_untouched() { [ "$GUI_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          part "$SHARDS" && { part "$GUI" || gui_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && pushed "$ORDERS" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of

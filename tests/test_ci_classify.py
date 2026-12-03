@@ -96,7 +96,7 @@ def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event)
     repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
     assert _answer(repo, "docs_only", event) == "false"
     proc = _run(repo, "--event", event)
-    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\n")
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\n")
 
 
 @needs_git
@@ -232,13 +232,14 @@ def _classifier():
 
 
 class _Leaving(ast.NodeVisitor):
-    """The paths one workspace file builds from `Path(__file__)` (and the workspace's `ROOT`, the
-    workspace folder: tests/_delta_util.py) with .parent, .parents[k] and `/ "literal"`, as repo
-    paths. A path no step of which can be read (a name, a call) is not followed: this sees what
-    it can resolve and nothing else."""
+    """The paths one Python file builds from `Path(__file__)` (and `ROOT`, the folder `inside`:
+    tests/_delta_util.py's name for the workspace folder) with .parent, .parents[k], .with_name("x")
+    and `/ "literal"`, as repo paths. With `inside`, a path under it is not reported. A path no step
+    of which can be read (a name, a call) is not followed: this sees what it can resolve and nothing
+    else."""
 
-    def __init__(self, file: Path, workspace: Path):
-        self.file, self.workspace, self.found = file, workspace, []
+    def __init__(self, file: Path, inside: Path | None):
+        self.file, self.inside, self.found = file, inside, []
 
     def resolve(self, node):
         got = None
@@ -246,11 +247,14 @@ class _Leaving(ast.NodeVisitor):
             case ast.Name(id="__file__"):
                 got = self.file
             case ast.Name(id="ROOT") | ast.Attribute(attr="ROOT"):
-                got = self.workspace
+                got = self.inside
             case ast.Call(func=ast.Name(id="Path"), args=[arg]):
                 got = self.resolve(arg)
             case ast.Call(func=ast.Attribute(attr="resolve", value=base), args=[]):
                 got = self.resolve(base)
+            case ast.Call(func=ast.Attribute(attr="with_name", value=base), args=[ast.Constant(value=str() as name)]):
+                got = self.resolve(base)
+                got = got and got.with_name(name)
             case ast.Attribute(attr="parent", value=base):
                 got = self.resolve(base)
                 got = got and got.parent
@@ -266,27 +270,66 @@ class _Leaving(ast.NodeVisitor):
         got = self.resolve(node)
         if got is None:
             self.generic_visit(node)
-        elif got != self.workspace and self.workspace not in got.parents:
+        elif self.inside is None or (got != self.inside and self.inside not in got.parents):
             self.found.append(got)
+
+
+def _imported(tree: ast.AST) -> list[str]:
+    """The module names a file imports, and those it names in `pytest_plugins = [...]`."""
+    names = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names += [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            names.append(node.module or "")
+        elif isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytest_plugins" for t in node.targets):
+            names += [c.value for c in ast.walk(node.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)]
+    return names
+
+
+def _repo_path(root: Path, rel: str, name: str, packages: tuple[str, ...]) -> str | None:
+    """The repo path a module name reaches: a folder of `packages` ("dataforge/"), a file of the
+    root `tests` package ("tests/live_api.py"), or a file beside the importing one (a bare name on
+    sys.path); None for the standard library and the installed packages."""
+    parts = name.split(".")
+    if parts[0] == "tests" and "tests" in packages:
+        return f"tests/{parts[1]}.py" if len(parts) > 1 else "tests/__init__.py"
+    if parts[0] in packages:
+        return f"{parts[0]}/"
+    beside = (root / rel).parent / f"{parts[0]}.py"
+    return beside.relative_to(root).as_posix() if beside.exists() else None
+
+
+def _reached_from(root: Path, start: list[str], inside: Path | None, packages: tuple[str, ...]) -> set[str]:
+    """Every repo path (relative, POSIX form, as the list is written) that the tracked Python files
+    `start` reach, and the files of `tests/` they reach in turn, by import or by a path built from
+    `Path(__file__)`; the files themselves are reached. With `inside`, paths under it are left out."""
+    reached, queue = set(), list(start)
+    while queue:
+        rel = queue.pop()
+        if rel in reached:
+            continue
+        reached.add(rel)
+        tree = ast.parse((root / rel).read_text(encoding="utf-8"))
+        walker = _Leaving(root / rel, inside)
+        walker.visit(tree)
+        # as_posix: the list is written as git names paths, with '/', on Windows too.
+        found = {path.relative_to(root).as_posix() for path in walker.found if path != root}
+        found |= {path for name in _imported(tree) if (path := _repo_path(root, rel, name, packages))}
+        reached |= {path for path in found if not path.endswith(".py")}
+        queue += [path for path in found if path.endswith(".py") and (root / path).is_file()]
+    return reached
+
+
+def _tracked(root: Path, *pathspecs: str) -> list[str]:
+    out = subprocess.run(["git", "ls-files", "-z", "--", *pathspecs], cwd=root, capture_output=True, text=True, check=True).stdout
+    return [rel for rel in out.split("\0") if rel.endswith(".py")]
 
 
 def _leaves_the_workspace(root: Path) -> set[str]:
     """The repo paths, relative to the repo root, that the workspace's tracked Python files reach
     above their own folder, plus the repo's own packages they import."""
-    workspace = root / "workspaces" / "GetFinance"
-    tracked = subprocess.run(["git", "ls-files", "-z", "--", "workspaces/GetFinance"], cwd=root, capture_output=True,
-                             text=True, check=True).stdout.split("\0")
-    reached = set()
-    for rel in (r for r in tracked if r.endswith(".py")):
-        tree = ast.parse((root / rel).read_text(encoding="utf-8"))
-        walker = _Leaving(root / rel, workspace)
-        walker.visit(tree)
-        # as_posix: the list is written as git names paths, with '/', on Windows too.
-        reached |= {path.relative_to(root).as_posix() for path in walker.found if path != root}
-        for node in ast.walk(tree):
-            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
-            reached |= {f"{name.split('.')[0]}/" for name in names if name.split(".")[0] in ("dataforge", "ninho")}
-    return reached
+    return _reached_from(root, _tracked(root, "workspaces/GetFinance"), root / "workspaces" / "GetFinance", ("dataforge", "ninho"))
 
 
 @needs_git
@@ -300,3 +343,75 @@ def test_the_getfinance_paths_cover_what_the_workspace_reaches_above_its_folder(
     reached = _leaves_the_workspace(root)
     assert reached, "the walker no longer finds anything: it has lost its sight"
     assert [path for path in sorted(reached) if not classifier.is_listed(path, classifier.GETFINANCE_PATHS)] == []
+
+
+GUI_CHANGES = [
+    pytest.param(_adds({"dataforge/gui/a.py": "x\n"}), "true", id="gui-module"),
+    pytest.param(_adds({"dataforge/api/a.py": "x\n"}), "true", id="api-module"),
+    pytest.param(_adds({"dataforge/testing.py": "x\n"}), "true", id="test-plugin"),
+    pytest.param(_adds({"tests/test_gui_new.py": "x\n"}), "true", id="a-gui-test"),
+    pytest.param(_adds({"tests/gui_contract.py": "x\n"}), "true", id="contract-helper"),
+    pytest.param(_adds({"tests/live_api.py": "x\n"}), "true", id="live-api-helper"),
+    pytest.param(_adds({"tests/gc_guard_scenario.py": "x\n"}), "true", id="gc-guard-child"),
+    pytest.param(_adds({"tests/conftest.py": "x\n"}), "true", id="conftest"),
+    pytest.param(_adds({"tests/__init__.py": "x\n"}), "true", id="tests-package"),
+    pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
+    pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
+    pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
+    pytest.param(_adds({".github/workflows/ci.yml": "x\n"}), "true", id="ci-yml"),
+    pytest.param(_adds({".github/actions/qt-libs/action.yml": "x\n"}), "true", id="qt-libs-action"),
+    pytest.param(_adds({"docs/a.md": "b\n", "scripts/tool.py": "z = 2\n", "dataforge/m.py": "x = 2\n"}), "true", id="one-listed-among-others"),
+    pytest.param(lambda repo: (repo / "dataforge" / "m.py").unlink(), "true", id="a-deleted-engine-file"),
+    pytest.param(lambda repo: ((repo / "dataforge").mkdir(exist_ok=True), _git(repo, "mv", "scripts/tool.py", "dataforge/tool.py")), "true", id="renamed-into-the-engine"),
+    pytest.param(lambda repo: _git(repo, "mv", "dataforge/m.py", "scripts/m.py"), "true", id="renamed-out-of-the-engine"),
+    pytest.param(_adds({"tests/test_a.py": "x\n"}), "false", id="an-engine-test"),
+    pytest.param(_adds({"tests/test_guix.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-gui-tests"),
+    pytest.param(_adds({"tests/live_api_gate.py": "x\n"}), "false", id="a-name-that-only-starts-like-a-helper"),
+    pytest.param(_adds({"tests/sub/conftest.py": "x\n"}), "false", id="a-conftest-deeper"),
+    pytest.param(_adds({"scripts/other.py": "x\n"}), "false", id="a-script"),
+    pytest.param(_adds({"workspaces/GetFinance/a.py": "x\n"}), "false", id="the-workspace"),
+    pytest.param(_adds({"ninho/telas/a.js": "x\n"}), "false", id="ninho"),
+    pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
+    pytest.param(_adds({"dataforge.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-engine"),
+    pytest.param(_adds({".githubx/a": "x\n"}), "false", id="a-name-that-only-starts-like-github"),
+    pytest.param(_adds({"sub/uv.lock": "x\n"}), "false", id="the-same-name-deeper"),
+    pytest.param(lambda repo: None, "true", id="no-changed-file"),
+]
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), GUI_CHANGES)
+def test_gui_is_true_when_the_diff_touches_what_the_gui_tests_depend_on(tmp_path, change, expected):
+    assert _answer(_repo(tmp_path, change), "gui") == expected
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_gui_is_true_on_an_event_that_is_not_a_pull_request(tmp_path, event):
+    assert _answer(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "gui", event) == "true"
+
+
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+])
+def test_gui_is_true_on_a_pull_request_into_another_branch(tmp_path, branches):
+    repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
+    assert _answer(repo, "gui", "pull_request", *branches) == "true"
+
+
+@needs_git
+def test_the_gui_paths_cover_what_the_gui_tests_reach():
+    """df-n8ac.60.2: every file the twelve tests/test_gui_*.py and their helpers import (by name or
+    through `pytest_plugins`) or build a path to from `Path(__file__)`, and the files of `tests/` those
+    reach in turn, is a path of the job's inputs. The job's own steps are the workflow and the action
+    under .github/, which the list holds whole. Not seen: a path built from a name or a call, and a
+    string in a subprocess command or in the text of a script a test writes."""
+    classifier = _classifier()
+    root = Path(__file__).resolve().parents[1]
+    start = _tracked(root, "tests/test_gui_*.py") + ["tests/gui_contract.py", "tests/live_api.py", "tests/conftest.py", "tests/__init__.py"]
+    assert len(start) >= 16, "the walker no longer finds the twelve GUI tests"
+    reached = _reached_from(root, start, None, ("dataforge", "ninho", "scripts", "tests"))
+    assert {"dataforge/", "tests/gc_guard_scenario.py"} <= reached, "the walker has lost its sight"
+    assert [path for path in sorted(reached) if not classifier.is_listed(path, classifier.GUI_PATHS)] == []
