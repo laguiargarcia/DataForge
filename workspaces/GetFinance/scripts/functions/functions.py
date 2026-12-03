@@ -1189,6 +1189,21 @@ def per_owner(df, apply):
     return pl.concat(parts).sort("_owner_order").drop("_owner_order")
 
 
+def item_owners(account_ids, dim_account):
+    """itemId -> pessoa of each bank connection whose accounts all have that one owner (df-8x0m.23.6.8.13).
+    An investment has no account, only its connection: it follows the owner of the connection's accounts.
+    A connection with an account nobody marked, or with accounts of two people, has no owner.
+    `account_ids` is cleansed.account_ids (current_id, itemId); dim_account gives each current id its owner."""
+    contas = with_owner(dim_account.select("account_uuid", "pluggy_account_id"), account_owners(dim_account))
+    return dict(
+        account_ids.select(pl.col("current_id").alias("pluggy_account_id"), "itemId")
+        .join(contas, on="pluggy_account_id", how="inner")
+        .group_by("itemId").agg(pl.col(OWNER).n_unique().alias("donos"), pl.col(OWNER).first())
+        .filter((pl.col("donos") == 1) & pl.col(OWNER).is_not_null())
+        .select("itemId", OWNER).iter_rows()
+    )
+
+
 FACT_TRANSACTION_COLUMNS = [
     "id", "date", "account_uuid", "account_type", "etl_merchant_key", "description_normalized",
     "amount", "amount_signed", "category", "categoryId", "counterparty_document",
@@ -1412,7 +1427,7 @@ ACERTO_POR_MOTIVO_RULES = [
 # (cleansed2curated_investments.py): it still enters the position, and the dim's check warns (df-jppv.7).
 UNKNOWN_INSTITUTION = "unknown"
 DIM_INVESTMENT_COLUMNS = [
-    "holding_uuid", "pluggy_holding_id", "name", "type", "subtype", "issuer", "institution", "due_date",
+    "holding_uuid", "pluggy_holding_id", "name", "type", "subtype", "issuer", "institution", "due_date", OWNER,
 ]
 DIM_INVESTMENT_RULES = [
     expected_columns_rule(DIM_INVESTMENT_COLUMNS),
@@ -1426,7 +1441,7 @@ DIM_INVESTMENT_RULES = [
 ]
 
 FACT_INVESTMENT_POSITION_COLUMNS = [
-    "holding_uuid", "snapshot_date", "invested_amount", "current_value", "return", "currency",
+    "holding_uuid", "snapshot_date", "invested_amount", "current_value", "return", "currency", OWNER,
 ]
 FACT_INVESTMENT_POSITION_RULES = [
     expected_columns_rule(FACT_INVESTMENT_POSITION_COLUMNS),
@@ -1512,6 +1527,28 @@ def _check_upsert_schema(table, target, source):
             f" (missing columns: {missing or 'none'}; changed types: {changed or 'none'});"
             " a column is removed or retyped only by a rebuild of the table"
         )
+
+
+def update_delta_columns(layer, table, df, keys):
+    # Set the other columns of `df` on every row of the table whose `keys` match a row of `df` (a MERGE
+    # with only an update clause): one row of `df` may update many rows; rows that match none keep their
+    # values and no row is added. Only rows whose value really changes are written: when none does, the
+    # table gets no new version and no file. A table without one of the columns gets it on this call
+    # (merge_schema), every matched row written once, null where no row matched; with no row matched the
+    # call still adds the column (a version that changes only the schema). No table yet, or nothing to
+    # set: a no-op.
+    if df.is_empty() or not delta_table_exists(layer, table):
+        return
+    path = str(delta_table_path(layer, table))
+    columns = [c for c in df.columns if c not in keys]
+    options = _merge_options(keys)
+    if all(c in pl.scan_delta(path).collect_schema() for c in columns):
+        changed = " OR ".join(f"t.{c} IS DISTINCT FROM s.{c}" for c in columns)
+        merge = df.write_delta(path, mode="merge", delta_merge_options=options)
+        merge.when_matched_update(updates={c: f"s.{c}" for c in columns}, predicate=changed).execute()
+    else:
+        merge = df.write_delta(path, mode="merge", delta_merge_options={**options, "merge_schema": True})
+        merge.when_matched_update(updates={c: f"s.{c}" for c in columns}).execute()
 
 
 def delete_delta_rows(layer, table, df, keys):

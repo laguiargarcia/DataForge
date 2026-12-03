@@ -580,5 +580,44 @@ def test_empty_input_produces_empty_typed_dim(tmp_path):
     assert df.schema["holding_uuid"] == pl.Utf8
     assert df.schema["pluggy_holding_id"] == pl.Utf8
     assert set(df.columns) == {"holding_uuid", "pluggy_holding_id", "name", "type", "subtype",
-                               "issuer", "institution", "due_date"}, "dim_investment column contract (spec §5)"
+                               "issuer", "institution", "due_date", "pessoa"}, "dim_investment column contract (spec §5)"
     assert df.schema["due_date"] == pl.Date
+    assert df.schema["pessoa"] == pl.Utf8
+
+
+# --- the owner of each holding, through its connection (df-8x0m.23.6.8.13) ---------------------------
+
+def _seed_accounts_with_owners(tmp_path: Path, contas: list[tuple]) -> None:
+    """contas: (pluggy account id, itemId, owner or None), each of Banco Fictício."""
+    ids = pl.DataFrame([(c, item, c) for c, item, _ in contas],
+                       schema={"id": pl.Utf8, "itemId": pl.Utf8, "current_id": pl.Utf8}, orient="row")
+    _delta_util.seed(tmp_path, "cleansed", "account_ids", ids)
+    _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
+        [(f"u-{c}", c, "n", "Banco Fictício", "BANK", "BRL", dono) for c, _, dono in contas],
+        schema={"account_uuid": pl.Utf8, "pluggy_account_id": pl.Utf8, "name": pl.Utf8, "institution": pl.Utf8,
+                "type": pl.Utf8, "currency": pl.Utf8, "pessoa": pl.Utf8}, orient="row"))
+
+
+def test_a_holding_takes_the_one_owner_of_its_connection_and_no_holding_is_dropped(tmp_path):
+    _seed_accounts_with_owners(tmp_path, [
+        ("acc-1", "item-ana", "pessoa-ana"), ("acc-2", "item-ana", "pessoa-ana"),
+        ("acc-3", "item-misto", "pessoa-ana"), ("acc-4", "item-misto", "pessoa-bia"),
+        ("acc-5", "item-sem-dono", None),
+        ("acc-6", "item-meio", "pessoa-bia"), ("acc-7", "item-meio", None),
+    ])
+    _seed_cleansed_investments(tmp_path, [
+        {"id": f"inv-{item}", "itemId": f"item-{item}", "type": "FIXED_INCOME", "name": f"CDB {item}"}
+        for item in ("ana", "misto", "sem-dono", "meio", "sem-conta")
+    ])
+    _run(tmp_path)
+    donos = {r["pluggy_holding_id"]: r["pessoa"] for r in _read_dim(tmp_path)}
+    assert donos == {"inv-ana": "pessoa-ana", "inv-misto": None, "inv-sem-dono": None, "inv-meio": None,
+                     "inv-sem-conta": None}
+
+
+def test_a_dim_account_from_before_the_owner_gives_every_holding_a_null_owner(tmp_path):
+    _seed_cleansed_investments(tmp_path, [{"id": "inv-1", "itemId": "item-ficticio", "type": "FIXED_INCOME",
+                                           "name": "CDB"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _run(tmp_path)
+    assert [r["pessoa"] for r in _read_dim(tmp_path)] == [None]

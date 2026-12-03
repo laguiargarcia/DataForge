@@ -399,7 +399,7 @@ def investment_inputs():
         "holding_uuid": ["h0", "h0", "h1"],
         "snapshot_date": [date(2026, 1, 10), date(2026, 1, 11), date(2026, 1, 10)],
         "invested_amount": [1000.0, 1000.0, 500.0], "current_value": [1010.0, 1011.0, 500.0],
-        "return": [10.0, 11.0, 0.0], "currency": ["BRL"] * 3})
+        "return": [10.0, 11.0, 0.0], "currency": ["BRL"] * 3, "pessoa": ["pessoa-ana", "pessoa-ana", None]})
     # holdings: cleansed.investments inner-joined with dim_investment (the mapped holdings).
     return {"fact": fact, "holdings": fact.select("holding_uuid")}
 

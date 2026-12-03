@@ -1,4 +1,7 @@
+from datetime import date
+
 import polars as pl
+from deltalake import DeltaTable
 import pytest
 from pathlib import Path
 
@@ -34,8 +37,8 @@ def _seed_cleansed_investments(tmp_path: Path, rows: list[dict]) -> None:
     _delta_util.seed(tmp_path, "cleansed", "investments", df)
 
 
-def _seed_dim_investment(tmp_path: Path, mapping: dict) -> None:
-    """mapping: pluggy_holding_id -> holding_uuid. dim_investment shape per U6."""
+def _seed_dim_investment(tmp_path: Path, mapping: dict, owners: dict | None = None) -> None:
+    """mapping: pluggy_holding_id -> holding_uuid; owners: holding_uuid -> pessoa (none: null). U6's shape."""
     df = pl.DataFrame(
         {
             "holding_uuid": list(mapping.values()),
@@ -45,10 +48,11 @@ def _seed_dim_investment(tmp_path: Path, mapping: dict) -> None:
             "subtype": ["CDB" for _ in mapping],
             "issuer": ["ISS" for _ in mapping],
             "institution": ["Banco Fictício" for _ in mapping],
+            "pessoa": [(owners or {}).get(h) for h in mapping.values()],
         },
         schema={
             "holding_uuid": pl.Utf8, "pluggy_holding_id": pl.Utf8, "name": pl.Utf8,
-            "type": pl.Utf8, "subtype": pl.Utf8, "issuer": pl.Utf8, "institution": pl.Utf8,
+            "type": pl.Utf8, "subtype": pl.Utf8, "issuer": pl.Utf8, "institution": pl.Utf8, "pessoa": pl.Utf8,
         },
     )
     _delta_util.seed(tmp_path, "curated", "dim_investment", df)
@@ -229,12 +233,119 @@ def test_empty_seam_produces_empty_typed_fact(tmp_path):
     schema = dict(df.schema)
     assert len(df) == 0, "empty seam must yield zero rows, not crash"
     assert set(df.columns) == {"holding_uuid", "snapshot_date", "invested_amount",
-                               "current_value", "return", "currency"}, "column contract (spec §5)"
+                               "current_value", "return", "currency", "pessoa"}, "column contract (spec §5)"
     assert schema["snapshot_date"] == pl.Date
     assert schema["invested_amount"] == pl.Float64
     assert schema["current_value"] == pl.Float64
     assert schema["return"] == pl.Float64
     assert schema["currency"] == pl.Utf8
+
+
+def test_each_snapshot_carries_the_owner_of_its_holding(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-a", "balance": 100.0}, {"id": "inv-b", "balance": 200.0}])
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a", "inv-b": "h-b"}, owners={"h-a": "pessoa-ana"})
+    _run(tmp_path)
+    assert [(r["holding_uuid"], r["pessoa"]) for r in _read_fact(tmp_path)] == [("h-a", "pessoa-ana"), ("h-b", None)]
+    assert _fact_df(tmp_path).schema["pessoa"] == pl.Utf8
+
+
+# --- the accumulated table of prod (df-0xtw): written before the owner, never rebuilt ----------------
+
+_OLD_SCHEMA = {"holding_uuid": pl.Utf8, "snapshot_date": pl.Date, "invested_amount": pl.Float64,
+               "current_value": pl.Float64, "return": pl.Float64, "currency": pl.Utf8}
+# One write per (day, holding), as the daily merges left files: h-b's rows sit in files of their own.
+_OLD_ROWS = [
+    ("h-a", date(2026, 5, 25), 90.0, 93.0, 3.0, "BRL"), ("h-b", date(2026, 5, 25), 50.0, 50.5, None, "BRL"),
+    ("h-a", date(2026, 5, 26), 90.0, 94.0, 4.0, None), ("h-b", date(2026, 5, 26), None, 50.7, 0.7, "BRL"),
+    ("h-a", date(2026, 5, 27), 90.0, 95.0, 5.0, "BRL"), ("h-velho", date(2026, 5, 27), 10.0, 11.0, 1.0, "USD"),
+]
+_FACT_PATH = ("curated", "fact_investment_position")
+
+
+def _seed_old_table(tmp_path: Path) -> pl.DataFrame:
+    for row in _OLD_ROWS:
+        pl.DataFrame([row], schema=_OLD_SCHEMA, orient="row").write_delta(
+            str(tmp_path.joinpath(*_FACT_PATH)), mode="append")
+    return pl.DataFrame(_OLD_ROWS, schema=_OLD_SCHEMA, orient="row")
+
+
+def _table(tmp_path: Path) -> DeltaTable:
+    return DeltaTable(str(tmp_path.joinpath(*_FACT_PATH)))
+
+
+def _old_rows_now(tmp_path: Path) -> pl.DataFrame:
+    """The rows of the old days as the table has them now, without the owner, in the old order."""
+    return (_fact_df(tmp_path).filter(pl.col("snapshot_date") <= date(2026, 5, 27)).drop("pessoa")
+            .select(list(_OLD_SCHEMA)).sort("snapshot_date", "holding_uuid"))
+
+
+def _owners(tmp_path: Path) -> dict:
+    return {(r["holding_uuid"], str(r["snapshot_date"])): r["pessoa"] for r in _read_fact(tmp_path)}
+
+
+def _first_day(tmp_path: Path, investments: list[dict]) -> pl.DataFrame:
+    antigo = _seed_old_table(tmp_path)
+    _seed_cleansed_investments(tmp_path, investments)
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a", "inv-b": "h-b"},
+                         owners={"h-a": "pessoa-ana", "h-b": "pessoa-ana"})
+    _run(tmp_path)
+    return antigo
+
+
+def test_a_table_from_before_the_owner_keeps_every_old_row_whole_and_takes_the_owner(tmp_path):
+    antigo = _first_day(tmp_path, [{"id": "inv-a", "amountOriginal": 90.0, "balance": 97.0,
+                                    "ingested_at": "2026-05-28T03:00:00Z"}])
+    assert _old_rows_now(tmp_path).equals(antigo.sort("snapshot_date", "holding_uuid"))
+    assert _fact_df(tmp_path).schema["pessoa"] == pl.Utf8
+    assert _owners(tmp_path) == {
+        ("h-a", "2026-05-25"): "pessoa-ana", ("h-a", "2026-05-26"): "pessoa-ana", ("h-a", "2026-05-27"): "pessoa-ana",
+        ("h-a", "2026-05-28"): "pessoa-ana", ("h-b", "2026-05-25"): "pessoa-ana", ("h-b", "2026-05-26"): "pessoa-ana",
+        ("h-velho", "2026-05-27"): None}
+
+
+def test_a_first_day_without_investments_still_gives_the_old_table_its_owner(tmp_path):
+    antigo = _first_day(tmp_path, [])
+    assert _old_rows_now(tmp_path).equals(antigo.sort("snapshot_date", "holding_uuid"))
+    assert _fact_df(tmp_path).height == len(_OLD_ROWS)
+    assert {k: v for k, v in _owners(tmp_path).items() if k[0] != "h-velho"} == {
+        k: "pessoa-ana" for k in _owners(tmp_path) if k[0] != "h-velho"}
+    assert _owners(tmp_path)[("h-velho", "2026-05-27")] is None
+
+
+def test_a_run_without_an_owner_change_writes_no_new_version(tmp_path):
+    _first_day(tmp_path, [])
+    before = (_table(tmp_path).version(), sorted(_table(tmp_path).file_uris()))
+    _run(tmp_path)
+    assert (_table(tmp_path).version(), sorted(_table(tmp_path).file_uris())) == before
+    # A day with investments writes its own rows (one version, the upsert) and nothing else.
+    _seed_cleansed_investments(tmp_path, [{"id": "inv-a", "balance": 97.0, "ingested_at": "2026-05-28T03:00:00Z"}])
+    _run(tmp_path)
+    version = _table(tmp_path).version()
+    assert version == before[0] + 1
+    _run(tmp_path)
+    assert _table(tmp_path).version() == version + 1, "the same-day re-run is the upsert alone"
+
+
+def test_an_owner_change_rewrites_only_the_rows_of_that_holding(tmp_path):
+    antigo = _first_day(tmp_path, [])
+    # A day on which only h-b arrives: the upsert writes its row in a file of its own.
+    before = set(_table(tmp_path).file_uris())
+    _seed_cleansed_investments(tmp_path, [{"id": "inv-b", "balance": 51.0, "ingested_at": "2026-05-28T03:00:00Z"}])
+    _run(tmp_path)
+    files_b = set(_table(tmp_path).file_uris()) - before
+    _seed_cleansed_investments(tmp_path, [])
+    version = _table(tmp_path).version()
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a", "inv-b": "h-b"},
+                         owners={"h-a": "pessoa-bia", "h-b": "pessoa-ana"})
+    _run(tmp_path)
+    assert _table(tmp_path).version() == version + 1
+    assert files_b
+    assert files_b <= set(_table(tmp_path).file_uris()), "h-b's file is not rewritten"
+    assert _old_rows_now(tmp_path).equals(antigo.sort("snapshot_date", "holding_uuid"))
+    assert {k: v for k, v in _owners(tmp_path).items() if k[0] != "h-velho"} == {
+        ("h-a", "2026-05-25"): "pessoa-bia", ("h-a", "2026-05-26"): "pessoa-bia", ("h-a", "2026-05-27"): "pessoa-bia",
+        ("h-b", "2026-05-25"): "pessoa-ana", ("h-b", "2026-05-26"): "pessoa-ana", ("h-b", "2026-05-28"): "pessoa-ana"}
 
 
 def test_matured_holding_leaves_gap_no_fabrication(tmp_path):

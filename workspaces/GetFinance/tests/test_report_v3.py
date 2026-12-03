@@ -389,6 +389,16 @@ def test_each_holding_has_its_latest_value_and_says_whether_it_counts():
         "Nome tesouro", "Banco Fictício", "CDB", date(2026, 8, 15))
 
 
+def test_each_holding_carries_its_owner_and_a_dim_from_before_the_owner_gives_null():
+    dim = _dim([("cdb", None), ("novo", None)]).with_columns(
+        pl.Series("pessoa", ["pessoa-ana", None], dtype=pl.String))
+    out = investimentos_por_holding(_inv_fact([]), _positions([]), dim)
+    assert out.select("holding_uuid", "pessoa").rows() == [("cdb", "pessoa-ana"), ("novo", None)]
+    antigo = investimentos_por_holding(_inv_fact([]), _positions([]), dim.drop("pessoa"))
+    assert antigo["pessoa"].to_list() == [None, None]
+    assert antigo.schema == out.schema
+
+
 def test_holdings_without_any_position_all_stay_out():
     out = investimentos_por_holding(_inv_fact([]), _positions([]), _dim([("cdb", None)]))
     assert out.select("holding_uuid", "snapshot_date", "current_value", "conta_no_investido").rows() == [

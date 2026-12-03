@@ -2,6 +2,9 @@ import re
 
 import pytest
 import polars as pl
+from deltalake import DeltaTable
+from hypothesis import given, settings
+from hypothesis import strategies as st
 from pathlib import Path
 
 from tests import _delta_util
@@ -96,3 +99,47 @@ def test_account_owners_reads_dim_account_and_one_from_before_the_column_has_non
     dim = pl.DataFrame({"account_uuid": ["a", "b"], "pessoa": ["pessoa-ana", None]})
     assert ns["account_owners"](dim) == {"a": "pessoa-ana"}
     assert ns["account_owners"](dim.drop("pessoa")) == {}
+
+
+# --- the owner of each bank connection (df-8x0m.23.6.8.13) ------------------------------------------
+
+_DONO = st.sampled_from([None, "pessoa-ana", "pessoa-bia"])
+
+
+@settings(max_examples=100, deadline=None)
+@given(itens=st.lists(st.lists(_DONO, min_size=1, max_size=3), max_size=4))
+def test_a_connection_has_an_owner_only_when_all_its_accounts_have_that_one_owner(tmp_path_factory, itens):
+    ns = _load_functions(tmp_path_factory.mktemp("f"))
+    contas = [(f"item-{i}", f"acc-{i}-{j}", dono) for i, donos in enumerate(itens) for j, dono in enumerate(donos)]
+    ids = pl.DataFrame([(c, item, c) for item, c, _ in contas], schema={c: pl.String for c in ("id", "itemId", "current_id")},
+                       orient="row")
+    dim = pl.DataFrame([(f"u-{c}", c, dono) for _, c, dono in contas],
+                       schema={"account_uuid": pl.String, "pluggy_account_id": pl.String, "pessoa": pl.String},
+                       orient="row")
+    esperado = {f"item-{i}": donos[0] for i, donos in enumerate(itens) if donos[0] and set(donos) == {donos[0]}}
+    assert ns["item_owners"](ids, dim) == esperado
+    assert ns["item_owners"](ids, dim.drop("pessoa")) == {}
+
+
+def test_an_old_account_id_counts_as_its_current_account(tmp_path):
+    ns = _load_functions(tmp_path)
+    ids = pl.DataFrame({"id": ["acc-velha", "acc-nova"], "itemId": ["item-x", "item-x"],
+                        "current_id": ["acc-nova", "acc-nova"]})
+    dim = pl.DataFrame({"account_uuid": ["u-1"], "pluggy_account_id": ["acc-nova"], "pessoa": ["pessoa-ana"]})
+    assert ns["item_owners"](ids, dim) == {"item-x": "pessoa-ana"}
+
+
+def test_update_delta_columns_sets_every_matching_row_and_adds_the_column(tmp_path):
+    ns = _load_functions(tmp_path)
+    ns["upsert_delta_table"]("curated", "t", pl.DataFrame({"k": ["a", "a", "b"], "d": [1, 2, 1]}), ["k", "d"])
+    ns["update_delta_columns"]("curated", "t", pl.DataFrame({"k": ["a", "c"], "pessoa": ["pessoa-ana", "x"]}), ["k"])
+    assert ns["read_delta_table"]("curated", "t").sort("k", "d").rows() == [
+        ("a", 1, "pessoa-ana"), ("a", 2, "pessoa-ana"), ("b", 1, None)]
+    versao = DeltaTable(str(tmp_path / "curated" / "t")).version()
+    ns["update_delta_columns"]("curated", "t", pl.DataFrame({"k": ["a", "c"], "pessoa": ["pessoa-ana", "x"]}), ["k"])
+    assert DeltaTable(str(tmp_path / "curated" / "t")).version() == versao, "nothing changes: no new version"
+    ns["update_delta_columns"]("curated", "t", pl.DataFrame({"k": ["b"], "pessoa": ["pessoa-bia"]}), ["k"])
+    assert ns["read_delta_table"]("curated", "t").sort("k", "d")["pessoa"].to_list() == [
+        "pessoa-ana", "pessoa-ana", "pessoa-bia"]
+    ns["update_delta_columns"]("curated", "nenhuma", pl.DataFrame({"k": ["a"], "pessoa": ["x"]}), ["k"])
+    assert not ns["delta_table_exists"]("curated", "nenhuma")
