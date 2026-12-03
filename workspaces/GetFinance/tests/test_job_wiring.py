@@ -395,6 +395,8 @@ def test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_l
     checked = set(check.params.get("tabelas", ",".join(PUBLICADAS)).split(","))
     assert checked == written
     assert {n for n, w in writers.items() if w} <= _upstream("conferir_publicadas", tasks)
+    # A file Windows holds locked for an instant must not fail an apply (df-8x0m.23.45.5).
+    assert (check.retry.attempts, check.retry.delay_seconds) == (3, 10)
 
 
 def test_the_published_table_writers_are_found():

@@ -8,6 +8,7 @@ declaration, one line per difference. Columns are compared by name: their order 
 accounts of the holding's bank connection; in the other ``report_*`` it is the person whose rows the month's
 row sums, null for the rows of accounts nobody owns (published-tables.md, "The owner of each row").
 """
+from collections.abc import Iterable
 from pathlib import Path
 
 import polars as pl
@@ -83,18 +84,22 @@ PUBLICADAS = {
 }
 
 
-def conferir(curated: Path) -> list[str]:
-    """Each difference between the published tables under ``curated`` and their declared schema,
-    one line naming the table (and the column); an empty list when they agree."""
+def conferir(curated: Path, tabelas: Iterable[str] = tuple(PUBLICADAS)) -> list[str]:
+    """Each difference between the published ``tabelas`` (all of them when not given) under ``curated``
+    and their declared schema, one line naming the table (and the column); an empty list when they
+    agree. Only those tables are read: one a job does not write cannot fail its check."""
     diferencas = []
-    for tabela, declarado in PUBLICADAS.items():
+    for tabela in tabelas:
+        declarado = PUBLICADAS[tabela]
         caminho = curated / tabela
         if not (caminho / "_delta_log").is_dir():
             diferencas.append(f"{tabela}: a tabela publicada não existe em {curated}")
             continue
         try:
             no_lago = pl.scan_delta(str(caminho)).collect_schema()
-        except DeltaError as erro:   # a _delta_log with no commit: a write cut in the middle
+        # A _delta_log with no commit (a write cut in the middle) is a DeltaError; a file of the log that
+        # Windows holds locked for an instant, or that this user may not read, an OSError (df-8x0m.23.45.5).
+        except (DeltaError, OSError) as erro:
             diferencas.append(f"{tabela}: a tabela publicada não se lê em {curated}: {str(erro).splitlines()[0]}")
             continue
         for coluna, tipo in declarado.items():

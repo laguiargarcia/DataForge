@@ -109,3 +109,31 @@ def test_um_delta_log_vazio_da_uma_linha_e_as_outras_tabelas_seguem_conferidas(l
     assert ilegivel.startswith(f"dim_account: a tabela publicada não se lê em {lago}: ")
     assert "\n" not in ilegivel
     assert faltando == "report_saude.sobra: declarada como Float64, falta no lago"
+
+
+def test_so_as_tabelas_pedidas_sao_lidas(lago):
+    # A job confers what it writes: a table outside the list is not even opened, so its trouble
+    # neither shows nor stops the check (df-8x0m.23.45.5).
+    shutil.rmtree(lago / "fact_transaction")
+    (lago / "fact_transaction" / "_delta_log").mkdir(parents=True)
+    _reescreve(lago, "report_saude", _vazia("report_saude").drop("sobra"))
+    assert conferir(lago, ["dim_account", "report_cartao"]) == []
+    assert conferir(lago, ["dim_account", "report_saude"]) == [
+        "report_saude.sobra: declarada como Float64, falta no lago"]
+
+
+def test_um_arquivo_do_log_que_nao_se_le_da_uma_linha_e_as_outras_tabelas_seguem_conferidas(lago, monkeypatch):
+    # Windows holds a file of the _delta_log locked for an instant: an OSError, not a DeltaError.
+    ler = pl.scan_delta
+
+    def travada(caminho, *a, **k):
+        if Path(caminho).name == "dim_account":
+            raise PermissionError(13, "The process cannot access the file\nbecause it is being used")
+        return ler(caminho, *a, **k)
+
+    monkeypatch.setattr(pl, "scan_delta", travada)
+    _reescreve(lago, "report_saude", _vazia("report_saude").drop("sobra"))
+    (ilegivel, faltando) = sorted(conferir(lago))
+    assert ilegivel.startswith(f"dim_account: a tabela publicada não se lê em {lago}: ")
+    assert "\n" not in ilegivel
+    assert faltando == "report_saude.sobra: declarada como Float64, falta no lago"

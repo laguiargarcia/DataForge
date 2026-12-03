@@ -64,7 +64,8 @@ tasks:
   # Tabelas publicadas (df-8x0m.23.45.2): compares the published tables this job rebuilds with their
   # declared schema (scripts/report/publicadas.py) and fails naming each difference. Not fact_transaction:
   # this job only sets its owner column (dono_das_contas), a difference there is fixed by finance_daily's next run.
-  # Skipped when a task before it did not succeed. One attempt: a retry reads the same tables.
+  # Skipped when a task before it did not succeed. Three attempts, 10 s apart, like
+  # alert_warnings: a file of a _delta_log that Windows holds locked for an instant reads on the next one (df-8x0m.23.45.5).
   - name: conferir_publicadas
     script: validation/conferir_publicadas.py
     params:
@@ -72,8 +73,8 @@ tasks:
       tabelas: fact_transaction_classified,edicao_aplicada,dim_account,report_saude,report_saude_categoria,report_cartao,report_investimentos,report_investimentos_holdings,report_liquidity,conferencia_saldo,lancamentos_suspeitos
     depends_on: [lancamentos_suspeitos]
     retry:
-      attempts: 1
-      delay_seconds: 0
+      attempts: 3
+      delay_seconds: 10
 
   # Trip-wire (ADR 0004, df-ahua.3): when the last task failed or was skipped (conferir_publicadas is
   # skipped when any task before it did not succeed), this error task fails the run with its message.
