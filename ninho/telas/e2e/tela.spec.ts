@@ -955,24 +955,18 @@ const suspeitoE2e = {
 }
 const edicoesE2e = (pendente: boolean) => ({ versao: 0, versao_aplicada: pendente ? 0 : null, pendente, correcoes: [], categorias: [], regras: [], tipos: [] })
 
-// A conta e o fim do intervalo que um pedido de explicação traz no endereço, já decodificados.
-const alvoDoPedido = (url: string) => {
-  const [conta, ate] = new URL(url).pathname.split('/explicacoes/')[1].split('/').map(decodeURIComponent)
-  return { conta, ate }
-}
-
 async function servidorDeConferencia(page: Page, tabelas: { intervalos: unknown[] | null; suspeitos: unknown[] | null }) {
   const marcas: Record<string, unknown>[] = []
   const pedidos: { metodo: string; conta: string; ate: string }[] = []
   let pendente = false
   await page.route('**/api/financas/conferencia', r => r.fulfill({ json: { ...tabelas, explicacoes: marcas } }))
-  await page.route('**/api/financas/explicacoes/**', async r => {
-    const { conta, ate } = alvoDoPedido(r.request().url())
+  await page.route('**/api/financas/explicacoes', async r => {
+    const { conta, ate, motivo } = r.request().postDataJSON()
     pedidos.push({ metodo: r.request().method(), conta, ate })
     // Só o intervalo que a tabela tem: qualquer outra conta ou outro texto de instante é recusado como o servidor faz.
     if (conta !== 'conta-e2e' || ate !== ATE) return r.fulfill({ status: 422, json: { detail: 'intervalo não encontrado na conferência' } })
     if (r.request().method() === 'PUT') {
-      marcas.push({ conta, ate, diferenca: 120, motivo: r.request().postDataJSON().motivo })
+      marcas.push({ conta, ate, diferenca: 120, motivo })
       pendente = true
       return r.fulfill({ json: marcas[0] })
     }
@@ -1026,7 +1020,7 @@ test('na Conferência, abre um intervalo, marca e desfaz a explicação, e a pen
 
 test('na Conferência, a recusa do servidor fica no formulário com o motivo digitado', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: [intervaloE2e()], suspeitos: [] })
-  await page.route('**/api/financas/explicacoes/**', r => r.fulfill({ status: 422, json: { detail: 'esse intervalo já fecha' } }))
+  await page.route('**/api/financas/explicacoes', r => r.fulfill({ status: 422, json: { detail: 'esse intervalo já fecha' } }))
   await page.goto('?parte=conferencia')
   await page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button').click()
   const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })

@@ -654,8 +654,8 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   the routes above; 503 names the first table that does not exist.
 - `GET /api/financas/conferencia`: `{"intervalos", "suspeitos", "explicacoes"}`: the rows of `conferencia_saldo` and
   `lancamentos_suspeitos` (dates and instants as ISO text; each `null` when the pipeline has not published it, still
-  200) and the logged person's explanations. `PUT` and `DELETE /api/financas/explicacoes/<account>/<end of the
-  interval>` (body `{"motivo"}` on PUT) mark and unmark a difference as explained: 422 for an interval that does not
+  200) and the logged person's explanations. `PUT` and `DELETE /api/financas/explicacoes` (body
+  `{"conta", "ate", "motivo"}` on PUT, `{"conta", "ate"}` on DELETE: the account never goes in the path) mark and unmark a difference as explained: 422 for an interval that does not
   exist or already closes, an end that is not an instant or an empty reason; 404 for undoing what is not marked.
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 

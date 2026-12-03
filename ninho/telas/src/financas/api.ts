@@ -152,11 +152,11 @@ export type DadosConferencia = {
   explicacoes: Explicacao[]
 }
 export const lerConferencia = () => pedir<DadosConferencia>('GET', 'conferencia')
-// O fim do intervalo é um instante ISO ("2026-09-08T15:30:00+00:00"): vai inteiro num segmento.
+// A conta vai no corpo, nunca no endereço: o log de acesso do servidor guarda cada endereço, e o id da conta tem dígitos reais.
+// O fim do intervalo é um instante ISO ("2026-09-08T15:30:00+00:00").
 export const explicar = (conta: string, ate: string, motivo: string) =>
-  pedir<Explicacao>('PUT', `explicacoes/${segmento(conta)}/${segmento(ate)}`, { motivo })
-export const desfazerExplicacao = (conta: string, ate: string) =>
-  pedir<void>('DELETE', `explicacoes/${segmento(conta)}/${segmento(ate)}`)
+  pedir<Explicacao>('PUT', 'explicacoes', { conta, ate, motivo })
+export const desfazerExplicacao = (conta: string, ate: string) => pedir<void>('DELETE', 'explicacoes', { conta, ate })
 
 /** Um aviso que o pipeline deixou pendente (ninho/financas/avisos.py): `kind` é `data` para um dado suspeito e
  * `run` para a rodada que falhou (`tasks`: as tasks que falharam, separadas por vírgula); `key` é a mesma a cada

@@ -92,15 +92,14 @@ describe('api', () => {
     expect(f.mock.calls[0][0]).toBe('api/financas/conferencia')
   })
 
-  it('grava e apaga a explicação com a conta e o instante, com fração de segundo, cada um num segmento', async () => {
+  it('grava e apaga a explicação com a conta e o instante no corpo, nunca no endereço', async () => {
     const f = falso(resposta(200, { conta: 'conta 1+x', ate: 'x', diferenca: 1, motivo: 'tarifa' }), resposta(204))
-    await explicar('conta 1+x', '2026-09-08T15:30:00.123456+00:00', 'tarifa')
-    await desfazerExplicacao('conta 1+x', '2026-09-08T15:30:00.123456+00:00')
-    const fim = 'conta%201%2Bx/2026-09-08T15%3A30%3A00%2E123456%2B00%3A00'
-    expect(f.mock.calls[0][0]).toBe(`api/financas/explicacoes/${fim}`)
-    expect(f.mock.calls[1][0]).toBe(`api/financas/explicacoes/${fim}`)
-    expect(f.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ motivo: 'tarifa' }) })
-    expect(f.mock.calls[1][1]).toMatchObject({ method: 'DELETE' })
+    const ate = '2026-09-08T15:30:00.123456+00:00'
+    await explicar('conta 1+x', ate, 'tarifa')
+    await desfazerExplicacao('conta 1+x', ate)
+    expect(f.mock.calls.map(([u]) => u)).toEqual(['api/financas/explicacoes', 'api/financas/explicacoes'])
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ conta: 'conta 1+x', ate, motivo: 'tarifa' }) })
+    expect(f.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: JSON.stringify({ conta: 'conta 1+x', ate }) })
   })
 
   it('lê os extratos enviados', async () => {

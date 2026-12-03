@@ -28,6 +28,8 @@ rotas_admin = APIRouter(prefix="/api/admin")
 MES = r"^\d{4}-(0[1-9]|1[0-2])$"
 _APELIDO = "/investimentos/apelido"
 APELIDO = rotas.prefix + _APELIDO
+_EXPLICACOES = "/explicacoes"
+EXPLICACOES = rotas.prefix + _EXPLICACOES
 CONTAS = "/contas"
 CONTAS_E_DONOS = rotas_admin.prefix + CONTAS
 
@@ -199,7 +201,12 @@ def excluir_regra(padrao: str, pessoa: Pessoa, financistas: Financistas,
     _escrever(workspace, "excluir_regra", pessoa, financistas, padrao)
 
 
-class Explicacao(BaseModel):
+class Intervalo(BaseModel):
+    conta: str   # in the body, never in the path: the access log keeps every path, and this id carries real digits
+    ate: str
+
+
+class Explicacao(Intervalo):
     motivo: str
 
 
@@ -226,21 +233,19 @@ def avisos_do_pipeline(workspace: Workspace) -> dict:
     return {"avisos": avisos.pendentes(workspace), "ultima_rodada_boa": avisos.ultima_rodada_boa(workspace)}
 
 
-@rotas.put("/explicacoes/{conta}/{ate:path}")
-def explicar(conta: str, ate: str, corpo: Explicacao, pessoa: Pessoa,  # noqa: PLR0913 -- the path parts and the body and the person and the list and the workspace
-             financistas: Financistas, workspace: Workspace) -> dict:
-    """Mark an interval that does not close as a difference the person explains."""
+@rotas.put(_EXPLICACOES)
+def explicar(corpo: Explicacao, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> dict:
+    """Mark an interval that does not close (``conta``, ``ate``: its end) as a difference the person explains."""
     try:
-        return edicoes.explicar(workspace, pessoa["id"], financistas, conta, ate, corpo.motivo)
+        return edicoes.explicar(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate, corpo.motivo)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 
 
-@rotas.delete("/explicacoes/{conta}/{ate:path}", status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_explicacao(conta: str, ate: str, pessoa: Pessoa,
-                        financistas: Financistas, workspace: Workspace) -> None:
+@rotas.delete(_EXPLICACOES, status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_explicacao(corpo: Intervalo, pessoa: Pessoa, financistas: Financistas, workspace: Workspace) -> None:
     try:
-        edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, conta, ate)
+        edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 
