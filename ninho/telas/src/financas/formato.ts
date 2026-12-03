@@ -1,16 +1,19 @@
 // Textos da tela: dinheiro, datas e meses (AAAA-MM, como a rota de transações pede).
 
+// O sinal vem do valor já arredondado: -0 e -0,004 são "R$ 0,00", não "-R$ 0,00" (df-8x0m.23.71).
+// 'exceptZero' tira o sinal do que arredonda para zero; um negativo passa por ele, que não põe "+".
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const reaisComSinal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' })
 const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 /** R$ com 2 casas; o número vem em reais (amount_signed) e só é arredondado aqui. */
-export const brl = (valor: number) => reais.format(valor)
+export const brl = (valor: number) => (valor < 0 ? reaisComSinal : reais).format(valor === 0 ? 0 : valor)
 
 /** Como `brl`, com "—" quando a tabela não tem o valor. */
 export const brlOuTraco = (valor: number | null) => (valor === null ? '—' : brl(valor))
 
-/** Como `brlOuTraco`, com "+" na frente do que é positivo: é uma diferença. */
-export const brlComSinal = (valor: number | null) => (valor !== null && valor > 0 ? `+${brl(valor)}` : brlOuTraco(valor))
+/** Como `brlOuTraco`, com "+" na frente do que é positivo: é uma diferença. Zero depois de arredondar, sem sinal. */
+export const brlComSinal = (valor: number | null) => (valor === null ? '—' : reaisComSinal.format(valor))
 
 /** "2026-06-30" vira "30/06". */
 export const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`
