@@ -356,7 +356,9 @@ changelog) reaches GetFinance through that layer, not through a connector of our
    already has (`cleansed.investments_unmapped` shows it): under another one, the position counts
    the holding twice in the month of the change. Two holdings of one fetch under one `holding_uuid`
    fail `dim_investments`.
-   After a reconnect the new id continues the holding by itself (§4), alias included.
+   After a reconnect the new id continues the holding by itself (§4), alias included. Every
+   identity given is kept in `cleansed.holding_identities` (df-jppv.1): taking an entry out of the
+   file does not change the holding's `holding_uuid`, only its name.
 
 Neither accounts (§4) nor holdings are quarantined. `cleansed.investments_unmapped` lists the
 holdings of `dim_investment` that `investments.yaml` does not name, each with the `holding_uuid`

@@ -384,58 +384,67 @@ def holding_natural_key(institution, kind, due_date, name):
     return "-".join(part for part in (slugify(institution), slugify(kind), tail) if part)
 
 
-def _free_holding_uuids(key, named_here, named_anywhere):
-    # The identities a holding of natural key `key` may take, in order: the ones investments.yaml
-    # gives to this key's holdings, then the key itself, then key-2, key-3... never one the yaml
-    # gave to a holding of another key.
-    yield from sorted(named_here)
+def _free_holding_uuids(key, given_here, given_anywhere):
+    # The identities a holding of natural key `key` may take, in order: the ones already given to
+    # this key's holdings (`given_here`, in its order), then the key itself, then key-2, key-3...
+    # never one given to a holding of another key.
+    yield from given_here
     n = 1
     while True:
         candidate = key if n == 1 else f"{key}-{n}"
-        if candidate not in named_anywhere:
+        if candidate not in given_anywhere:
             yield candidate
         n += 1
 
 
-def assign_holding_uuids(holdings, named, previous):
+def assign_holding_uuids(holdings, named, previous, known):
     # holding_uuid of every cleansed holding (df-bl6n). `holdings`: dicts with id, day (the fetch
-    # day of the id's latest row) and key (holding_natural_key); `named`: id -> holding_uuid of
-    # investments.yaml; `previous`: id -> holding_uuid of the dim_investment of the last run.
+    # day of the id's latest row), since (the fetch day the id had when it got the identity in
+    # `previous`, "" without one) and key (holding_natural_key); `named`: id -> holding_uuid of
+    # investments.yaml; `previous`: id -> holding_uuid of the runs before (cleansed.holding_identities,
+    # df-jppv.1); `known`: natural key -> the identities those runs gave to its holdings.
     # No two holdings of one fetch day share an identity (dim_investment keeps one row of each):
     # - an id the yaml names has that identity;
-    # - an id the last run identified keeps its identity, so a holding does not change holding_uuid
+    # - an id an earlier run identified keeps its identity, so a holding does not change holding_uuid
     #   from one day to the next (unless the yaml now names another holding of its day with it);
     # - any other id takes, in id order, the first identity of its natural key that no holding of
-    #   its day has. So the new id of a reconnected holding (the old id stopped on an earlier day)
+    #   its day has: the ones the yaml gives to the key, then the ones earlier runs gave to it, then
+    #   a new one. So the new id of a reconnected holding (the old id stopped on an earlier day)
     #   continues it, named in the yaml or not, and two holdings of one fetch stay two.
     # Two holdings with one natural key cannot be told apart once both ids change: they are then
     # matched in id order.
-    named_anywhere = set(named.values())
+    given_anywhere = set(named.values()).union(*known.values())
     named_by_key, by_day = {}, {}
     for h in holdings:
         by_day.setdefault(h["day"] or "", []).append(h)
         if h["id"] in named:
             named_by_key.setdefault(h["key"], set()).add(named[h["id"]])
+    given_by_key = {
+        key: sorted(named_by_key.get(key, ())) + sorted(set(known.get(key, ())) - named_by_key.get(key, set()))
+        for key in {*named_by_key, *known}
+    }
     out = {}
     for same_day in by_day.values():
         fetch = sorted(same_day, key=lambda h: (h["key"], h["id"]))
-        out.update(_holding_uuids_of_one_fetch(fetch, named, previous, named_by_key, named_anywhere))
+        out.update(_holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anywhere))
     return out
 
 
-def _holding_uuids_of_one_fetch(fetch, named, previous, named_by_key, named_anywhere):
+def _holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anywhere):
     # assign_holding_uuids for the holdings of one fetch day, in its three steps: the yaml's
-    # identities, then the ones kept from the last run, then a free one for each id left.
+    # identities, then the ones kept from earlier runs, then a free one for each id left.
     out = {h["id"]: named[h["id"]] for h in fetch if h["id"] in named}
     taken = set(out.values())
-    for h in fetch:
+    # Two ids of one fetch that earlier runs gave one identity (the second took it while the first
+    # was not arriving): the one that got it later had it last and keeps it.
+    for h in sorted(fetch, key=lambda h: h["since"], reverse=True):
         kept = previous.get(h["id"])
         if h["id"] not in out and kept and kept not in taken:
             out[h["id"]] = kept
             taken.add(kept)
     for h in fetch:
         if h["id"] not in out:
-            free = _free_holding_uuids(h["key"], named_by_key.get(h["key"], ()), named_anywhere)
+            free = _free_holding_uuids(h["key"], given_by_key.get(h["key"], ()), given_anywhere)
             out[h["id"]] = next(u for u in free if u not in taken)
             taken.add(out[h["id"]])
     return out
