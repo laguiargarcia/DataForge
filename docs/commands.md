@@ -373,7 +373,7 @@ powershell.exe -NoProfile -NonInteractive -Command \
 
 **Checking what prod serves** (df-p0pu; the rule is in `CLAUDE.md`, the hook in
 `docs/bead-check.md`). A ninho data route needs a session: `scripts/prod/ninho-com-login.sh
-<route>...` ("Prod is busy" above). A route with no login (the DataForge admin API, port 8000, with
+<route>...` ("The ninho server holds prod too" above). A route with no login (the DataForge admin API, port 8000, with
 `dataforge serve` of `.venv-prod` up): `curl.exe -s -o NUL -w '%{http_code}\n'
 'http://127.0.0.1:<port><route>'`. A bead that deletes a served part shows the opposite: after the
 deploy the deleted route answers 404 and the screens that stay still answer 200.

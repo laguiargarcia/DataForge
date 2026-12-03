@@ -45,8 +45,8 @@ cannot be rebuilt.
 
 ## Known traps
 
-- Every manual run in prod pushes the oldest weekly zip out (keeps 8) (CLAUDE.md, "GetFinance";
-  df-9m6m). Not near the Sunday 10:00 trigger.
+- Every manual run in prod pushes the oldest weekly zip out (keeps 8) (`docs/commands.md`, "Running a prod job by
+  hand"; df-9m6m). Not near the Sunday 10:00 trigger.
 
 ## Who it talks to
 
