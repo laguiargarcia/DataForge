@@ -322,7 +322,7 @@ def andamento_aplicar(run_id: uuid.UUID, workspace: Workspace,
         raise _sem_motor(erro) from erro
 
 
-_STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409}
+_STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409, "sem_donos": 503}
 
 
 def _pasta_extratos() -> Path:

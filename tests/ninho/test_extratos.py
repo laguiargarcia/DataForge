@@ -32,10 +32,10 @@ def _linhas_do_cabecalho(emitido, agencia, conta, colunas):
         "Lançamentos", colunas])
 
 
-def _texto(linhas, emitido="05/06/2026 10:00:00", conta="1234567-8"):
+def _texto(linhas, emitido="05/06/2026 10:00:00", conta="1234567-8", agencia="0001"):
     """The pages of a statement of the known layout: the header, the list (newest first) and the closing."""
     rodape = "\n".join(["Posição consolidada", "Descrição Valor", "Saldo R$ 999,99", "01/07/2026 NADA DEPOIS DAQUI CONTA -1,00"])
-    return [_linhas_do_cabecalho(emitido, "0001", conta, COLUNAS) + "\n" + "\n".join(linhas) + "\n" + rodape]
+    return [_linhas_do_cabecalho(emitido, agencia, conta, COLUNAS) + "\n" + "\n".join(linhas) + "\n" + rodape]
 
 
 A_LINHAS = ["05/06/2026 COMPRA DÉBITO PADARIA FICTICIA -10,00", "04/06/2026 1.240,00",
@@ -83,8 +83,11 @@ def _enviar(cliente, nome="extrato-2026-01.pdf", corpo=None, auth=AUTH, cabecalh
 
 
 def _donos(workspace, donos: dict[str, str | None]) -> None:
-    """The published dim_account with these owners (account id -> person id, None: nobody's)."""
-    pl.DataFrame({"account_uuid": list(donos), "name": ["Conta falsa"] * len(donos),
+    """The published dim_account with these owners (id of cleansed.accounts -> person id, None: nobody's).
+    Its ``account_uuid`` is another value, in the shape the pipeline writes (``<bank>-<kind>-<last 4>``), as
+    on a real lake: the owner is found by ``pluggy_account_id``."""
+    pl.DataFrame({"account_uuid": [f"banco-ficticio-checking-{n:04d}" for n in range(len(donos))],
+                  "pluggy_account_id": list(donos), "name": ["Conta falsa"] * len(donos),
                   "institution": ["Banco falso"] * len(donos), "type": ["BANK"] * len(donos),
                   "pessoa": list(donos.values())}, schema_overrides={"pessoa": pl.String}).write_delta(
         str(workspace / "data" / "curated" / "dim_account"), mode="overwrite",
@@ -462,6 +465,32 @@ def test_extrato_de_conta_sem_dono_so_o_admin_envia(cliente, workspace, pasta, b
         assert _recusa(r) == nenhuma
 
 
-def test_conta_que_o_dim_account_ainda_nao_tem_e_de_ninguem(cliente, workspace, pasta):
+@pytest.mark.parametrize("admin", [False, True], ids=["pessoa comum", "admin"])
+def test_conta_que_o_dim_account_nao_tem_nao_e_de_ninguem_nem_para_o_admin(cliente, workspace, pasta, banco, admin):
+    """An id of cleansed.accounts that dim_account does not have (the connector made the account again
+    under a new id, before the next run): its owner is unknown, so nobody sends for it."""
     _donos(workspace, {BANCO_B: IDS["ana"]})
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", admin)
     assert _recusa(_enviar(cliente, "a.pdf")) == _recusa(_enviar(cliente, "x.pdf", _pdf(conta="7654321-0")))
+    assert not pasta.exists()
+
+
+@pytest.mark.parametrize("caso", [(estrago, admin) for estrago in ("sem a tabela", "sem a coluna pessoa", "sem a coluna do id")
+                                  for admin in (False, True)], ids=str)
+def test_sem_os_donos_publicados_nenhum_extrato_e_aceito(cliente, workspace, pasta, banco, caso):
+    """Fails closed: without dim_account's owners no account is anyone's, the admin's neither; 503, and it says why."""
+    estrago, admin = caso
+    tabela = workspace / "data" / "curated" / "dim_account"
+    if estrago == "sem a tabela":
+        shutil.rmtree(tabela)
+    else:
+        coluna = "pessoa" if estrago == "sem a coluna pessoa" else "pluggy_account_id"
+        pl.read_delta(str(tabela)).drop(coluna).write_delta(str(tabela), mode="overwrite",
+                                                             delta_write_options={"schema_mode": "overwrite"})
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "ana", admin)
+    r = _enviar(cliente)
+    assert (r.status_code, r.json()["detail"]) == (
+        503, "o dono das contas não está publicado (dim_account): nenhum extrato é aceito até o pipeline rodar")
+    assert not pasta.exists()

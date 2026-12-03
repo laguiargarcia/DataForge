@@ -200,13 +200,14 @@ def contas_publicadas(workspace: Path) -> list[dict]:
         t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
 
 
-def donos_das_contas(workspace: Path) -> dict[str, str | None]:
-    """The owner of each account of the published ``dim_account`` (its ``pessoa``, None when nobody's);
-    empty while the pipeline has not published it."""
+def donos_pelo_id_pluggy(workspace: Path) -> dict[str, str | None] | None:
+    """The owner of each account of the published ``dim_account`` (its ``pessoa``, None when nobody's), by
+    ``pluggy_account_id``, the ``id`` the account has in ``cleansed.accounts`` (not ``account_uuid``). None
+    while the table is not published or lacks one of the two columns: owners unknown, not nobody's."""
     try:
-        return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pessoa")).iter_rows())
-    except TabelaAusente:
-        return {}
+        return dict(_ler(workspace, CONTAS, lambda t: t.select("pluggy_account_id", "pessoa")).iter_rows())
+    except (TabelaAusente, pl.exceptions.ColumnNotFoundError):
+        return None
 
 
 def holdings_publicados(workspace: Path, dono: str | None) -> list[dict]:

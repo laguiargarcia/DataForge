@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS financas_extratos_enviados (
 
 class Recusa(Exception):
     """An upload that was refused, with the message for the screen. ``motivo`` is "grande", "nome",
-    "invalido" or "conflito"."""
+    "invalido", "conflito" or "sem_donos" (the owners of the accounts are not published)."""
 
     def __init__(self, motivo: str, mensagem: str) -> None:
         super().__init__(mensagem)
@@ -112,11 +112,16 @@ def _ler_extrato(modulo, dados: bytes) -> tuple:
 
 def _conta(workspace: Path, modulo, lido, pessoa: dict) -> str:
     """The one account of the statement among the ones <pessoa> may send for: her own, and for the admin
-    also the ones nobody owns (an account ``dim_account`` does not have yet is nobody's)."""
+    also the ones nobody owns, by the owner ``dim_account`` gives the account's id. An id ``dim_account`` does not
+    have is nobody's to send for, the admin's neither: its owner is unknown, not nobody. Without the owners
+    published no account is anyone's (fails closed)."""
+    donos = leitura.donos_pelo_id_pluggy(workspace)
+    if donos is None:
+        raise Recusa("sem_donos", "o dono das contas não está publicado (dim_account): nenhum extrato é aceito "
+                                  "até o pipeline rodar")
     contas = leitura.contas(workspace)
-    donos = leitura.donos_das_contas(workspace)
     suas = [conta for conta in ([] if contas is None else contas["id"].to_list())
-            if donos.get(conta) == pessoa["id"] or (pessoa["admin"] and donos.get(conta) is None)]
+            if conta in donos and (donos[conta] == pessoa["id"] or (pessoa["admin"] and donos[conta] is None))]
     ids = [] if contas is None else modulo.contas_do_extrato(lido, contas.filter(pl.col("id").is_in(suas)))
     if len(ids) != 1:
         raise Recusa("invalido", f"a agência e a conta do extrato casam com {len(ids)} contas BANK dos dados "

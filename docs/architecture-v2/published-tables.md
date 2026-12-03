@@ -113,10 +113,14 @@ the lists are of each person's own last card month. With one owner every table i
   A write (and `GET /api/financas/extratos`, her list of uploads) carrying `?pessoa=` of anyone else is 403,
   the admin's too (`rotas.py::_propria`): it never lands on the person logged in in silence.
   The statement upload (`POST /api/financas/extratos`) is per person too: the PDF's account must be one of hers
-  in `dim_account` (`leitura.py::donos_das_contas`), or for the admin one nobody owns (an account `dim_account`
-  does not have yet is nobody's); another person's account is not counted at all, so the refusal is the one of an
-  account that matches nothing (422 "casam com 0 contas"), never the 409 of a period or a file already sent
-  (`ninho/financas/extratos.py::_conta`).
+  in `dim_account`, or for the admin one nobody owns; the account of `cleansed.accounts` is found in `dim_account`
+  by `pluggy_account_id`, not `account_uuid` (`leitura.py::donos_pelo_id_pluggy`). Another person's account is
+  not counted at all, so the refusal is the one of an account that matches nothing (422 "casam com 0 contas"),
+  never the 409 of a period or a file already sent (`ninho/financas/extratos.py::_conta`). An id `dim_account`
+  does not have (the connector made the account again under a new id, before the next run) is nobody's to send
+  for, the admin's neither: its owner is unknown. Without `dim_account`, or without its `pessoa` or
+  `pluggy_account_id`, no upload is accepted (503, it fails closed). The owner checked is the one of the last
+  run that wrote `dim_account` (the daily job or an apply), not a mark made after it.
   Not per person: `GET /api/financas/avisos` (the pipeline's notices about its run), `POST /aplicar`,
   `POST /extratos/job` and the run states (one job of the house runs over everyone's rows), and
   `GET /api/admin/contas` (the admin's list of every account).

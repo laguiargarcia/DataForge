@@ -18,6 +18,7 @@ from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from tests.ninho.conftest import ANA, BETO, IDS, Cliente
 from tests.ninho.test_conferencia import ATE, CONTA, _conferencia
+from tests.ninho.test_extratos import A_LINHAS, _pdf_de, _texto, _trocar_job
 
 ANA_ID, BETO_ID = IDS["ana"], IDS["beto"]
 DO_BETO, SEM_DONO_SUFIXO = "-do-beto", "-sem-dono-falso"
@@ -313,3 +314,25 @@ def test_desfazer_a_correcao_e_o_apelido_de_outra_pessoa_e_404_e_os_dela_ficam(c
     assert cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"] == beto
     apelidos = {h["holding_uuid"]: h["apelido"] for h in cliente.get("/api/financas/investimentos", auth=ANA).json()["holdings"]}
     assert apelidos[holding] == "x"
+
+
+def test_no_lago_do_finance_demo_so_o_dono_da_conta_envia_o_extrato_dela(cliente, casa, workspace, monkeypatch):
+    """No dim_account made by hand: the lake finance_demo writes, whose BANK account is ana's. The owner is
+    found by the account's id in cleansed.accounts (dim_account's pluggy_account_id, not its account_uuid)."""
+    _trocar_job(workspace)
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    with banco_do_app.aberto(casa) as conn:
+        pessoas.definir_admin(conn, "beto", True)
+    banco = pl.read_delta(str(workspace / "data" / "cleansed" / "accounts")).filter(pl.col("type") == "BANK").row(0, named=True)
+    _, agencia, conta = banco["transfer_number"].split("/")
+    da_conta = _pdf_de(_texto(A_LINHAS, agencia=agencia, conta=conta))
+
+    def enviar(nome, corpo, auth):
+        r = cliente.post("/api/financas/extratos", params={"nome": nome}, content=corpo,
+                         headers={"Content-Type": "application/pdf"}, auth=auth)
+        return r.status_code, r.json()
+
+    nenhuma = enviar("x.pdf", _pdf_de(_texto(A_LINHAS, conta="7654321-0")), BETO)
+    assert nenhuma[0] == 422
+    assert enviar("do-beto.pdf", da_conta, BETO) == nenhuma   # the admin, not the owner
+    assert enviar("da-ana.pdf", da_conta, ANA)[0] == 201
