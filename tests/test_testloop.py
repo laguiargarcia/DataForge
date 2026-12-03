@@ -889,6 +889,31 @@ def test_a_cached_survivor_that_a_new_test_kills_is_reported_killed(sample_repo)
     assert second["score"] == 1.0
 
 
+TEST_BY_FIXTURE = (
+    "from sample.mod import classify\n\n\n"
+    "def test_cases(cases):\n    for value, expected in cases:\n        assert classify(value) == expected\n"
+)
+CONFTEST = "import pytest\n\n\n@pytest.fixture\ndef cases():\n    return {cases}\n"
+WEAK_CASES, STRONG_CASES = "[(1, 'pos')]", "[(1, 'pos'), (-1, 'nonpos'), (0, 'nonpos')]"
+
+
+def test_a_cached_survivor_that_a_changed_copied_helper_kills_is_reported_killed(tmp_path):
+    """The tests of a target also run its copied helpers: a conftest that now feeds the same test file
+    the cases that kill a survivor must not leave the cache's `survived` standing (df-n8ac.47)."""
+    repo = make_repo(tmp_path, TEST_BY_FIXTURE)
+    toml = repo / "testloop.toml"
+    toml.write_text(toml.read_text().replace('copy = ["sample/**/*.py"]', 'copy = ["sample/**/*.py", "tests/conftest.py"]'))
+    (repo / "tests" / "conftest.py").write_text(CONFTEST.format(cases=WEAK_CASES))
+    cache = repo / "cache"
+    first = mutate_cached(repo, cache)
+    assert first["survived"]
+    (repo / "tests" / "conftest.py").write_text(CONFTEST.format(cases=STRONG_CASES))
+    second = mutate_cached(repo, cache)
+    assert (second["cache"], second["cached"], second["cached_survivors"]) == ("restored", first["killed"], 0)
+    assert second["survived"] == []
+    assert second["score"] == 1.0
+
+
 def test_the_cache_holds_only_mutmut_state_and_no_path_of_the_copy(tmp_path):
     """The copy is a new temp dir each run: what the cache keeps must not name it."""
     repo, _ = marked_repo(tmp_path)

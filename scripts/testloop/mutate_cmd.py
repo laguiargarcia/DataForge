@@ -238,7 +238,8 @@ def test_hashes(repo: Path, tests: list[str]) -> dict[str, str]:
 
 def reusable(status: str, *, same_text: bool, same_tests: bool) -> bool:
     """Whether a cached verdict stands: never for a function whose text changed; a killed one through
-    a test change; a survived, timed-out or no-tests one only while the test files are the same."""
+    a test change; a survived, timed-out or no-tests one only while the test files (test_files: the
+    tests and their copied helpers) are the same."""
     return same_text and (status == KILLED or (same_tests and status in TEST_BOUND))
 
 
@@ -350,6 +351,13 @@ def _copy_paths(config: Config, module: str) -> set[str]:
         for pattern in config.targets.get(module, {}).get("copy", [])
         for p in config.repo.glob(pattern) if p.is_file()
     }
+
+
+def test_files(config: Config, module: str, tests: list[str]) -> list[str]:
+    """What decides whether a cached survivor stands: the target's tests and the `copy` files under a
+    test dir (a conftest, a helper module), which a test run also executes (df-n8ac.47)."""
+    support = {rel for rel in _copy_paths(config, module) if Path(rel).parts[0] in MUTMUT_COPIES}
+    return sorted({*tests, *support})
 
 
 def _copy_files(config: Config, module: str, tests: list[str], dest: Path) -> None:
@@ -507,7 +515,7 @@ class _Mutation:
     cached_survivors: int = 0   # those of them not killed (survived, timeout, no tests)
     texts: dict[str, str] = field(default_factory=dict)         # function_texts of the module now
     cached_texts: dict[str, str] = field(default_factory=dict)  # those the cached verdicts were found on
-    same_tests: bool = False    # every test file has the bytes it had when the cache was written
+    same_tests: bool = False    # every file of test_files has the bytes it had when the cache was written
 
     def write(self, summary: dict, diffs: dict[str, str], total: int, complete: bool,
               warnings: list[str]) -> Path:
@@ -553,7 +561,7 @@ def main(config: Config, module: str, budget_seconds: float = DEFAULT_BUDGET_SEC
         if cache_dir is not None:
             cache_dir = Path(cache_dir).resolve()
             job.texts = _module_texts(config, module)
-            tests_now = test_hashes(config.repo, tests)
+            tests_now = test_hashes(config.repo, test_files(config, module, tests))
             cached = restore_cache(cache_dir, copy, module, tool_config, job.texts, tests_now)
             if cached is not None:
                 job.restored, job.cached_texts, job.same_tests = True, cached.texts, cached.tests == tests_now
