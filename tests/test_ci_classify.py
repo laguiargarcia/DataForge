@@ -281,7 +281,8 @@ def _leaves_the_workspace(root: Path) -> set[str]:
         tree = ast.parse((root / rel).read_text(encoding="utf-8"))
         walker = _Leaving(root / rel, workspace)
         walker.visit(tree)
-        reached |= {str(path.relative_to(root)) for path in walker.found if path != root}
+        # as_posix: the list is written as git names paths, with '/', on Windows too.
+        reached |= {path.relative_to(root).as_posix() for path in walker.found if path != root}
         for node in ast.walk(tree):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             reached |= {f"{name.split('.')[0]}/" for name in names if name.split(".")[0] in ("dataforge", "ninho")}
