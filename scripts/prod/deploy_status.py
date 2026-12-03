@@ -12,9 +12,10 @@ context. It prints nothing while prod follows main, and one notice for the first
   is that old. A deploy refused over and over (prod busy, a job row stuck), a check that keeps
   breaking, or a deploy that dies before its end on every run. A later merge does not restart it;
 - the main checkout is behind origin/main for more than an hour, counted from the oldest commit
-  it lacks (the CI of a push takes a quarter of that): no commit ahead has a green CI (main is
-  red, or GitHub does not answer), or the merge fails (the checkout is off main or cannot
-  fast-forward).
+  it lacks. The pushes to main queue (df-n8ac.77): a merge may wait for the run before it and
+  reach prod inside the run after, about a third of that hour. So no commit ahead has a green CI
+  (main is red, its runs keep being cancelled or stay queued, or GitHub does not answer), or the
+  merge fails (the checkout is off main or cannot fast-forward).
 
 It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the two files of
 scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and the state of that task (powershell.exe).
@@ -91,8 +92,9 @@ def notice(seen: Seen, now: int) -> str | None:
         return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
                 f"{HOW}")
     if behind_time is not None and now - behind_time > BEHIND_SECONDS:
-        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: the CI of main is not "
-                f"green (gh run list --branch main --event push --limit 5), or the merge of the automatic deploy "
+        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: no run of main's CI "
+                f"that holds its commits is green (red, cancelled or still queued: gh run list --branch main --event "
+                f"push --limit 8), or the merge of the automatic deploy "
                 f"fails (~/.cache/dataforge-auto-deploy.last says what the last run saw). {HOW}")
     return None
 
