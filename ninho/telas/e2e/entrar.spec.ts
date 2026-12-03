@@ -160,7 +160,7 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
 test('quem não tem módulo nenhum vê o aviso e consegue sair', async ({ page }) => {
   await page.goto('')
   await expect(formulario(page)).toBeVisible()
-  await page.route('**/api/eu', rota => rota.fulfill({ json: { id: 'p9', nome: 'caio', modulos: [] } }))
+  await page.route('**/api/eu', rota => rota.fulfill({ json: { id: 'p9', nome: 'caio', modulos: [], admin: false } }))
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByText('caio, você ainda não tem acesso a nenhuma parte do ninho.')).toBeVisible()
@@ -209,13 +209,20 @@ test('depois de sair com um aplicar em curso, nada mais pergunta por ele ao serv
   expect(andamentos).toBeLessThanOrEqual(aoSair + 1)   // no máximo o pedido que já estava em voo
 })
 
-test('a barra com o Sair cabe num iPhone estreito (320 px)', async ({ page }) => {
+test('a barra com o Painel do admin e o Sair cabe num iPhone estreito (320 px)', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Sair'])
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Painel', 'Sair'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // Cada rótulo cabe no seu item: um texto mais largo que o item invade o vizinho sem alargar a página.
+  for (const rotulo of await barra(page).getByRole('button').locator('span').all()) {
+    const caixa = (await rotulo.locator('xpath=..').boundingBox())!
+    const texto = (await rotulo.boundingBox())!
+    expect(texto.x).toBeGreaterThanOrEqual(caixa.x)
+    expect(texto.x + texto.width).toBeLessThanOrEqual(caixa.x + caixa.width)
+  }
   const sair = await barra(page).getByRole('button', { name: 'Sair', exact: true }).boundingBox()
   expect(sair!.x + sair!.width).toBeLessThanOrEqual(320)
   expect(sair!.width).toBeGreaterThanOrEqual(44)

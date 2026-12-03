@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react'
+import { Painel } from './admin/Painel'
 import { Desejos } from './desejos/Desejos'
 import { Entrar } from './Entrar'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
@@ -14,14 +15,17 @@ import { aoFicarSemSessao, sessaoMudou } from './pedido'
 // barra e só as telas deles são montadas (df-8x0m.23.6.3). Sem sessão (ninguém entrou, ela venceu ou
 // foi encerrada, o que qualquer pedido descobre por um 401), a casca tira as telas e mostra o
 // formulário de login; o "Sair" da barra encerra a sessão deste aparelho (df-8x0m.23.31.5).
+// O painel do admin (`soAdmin`) entra na barra pela marca de admin, não por um módulo da pessoa
+// (df-8x0m.23.6.8.9).
 
-type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; eu: Eu }> }
+type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; eu: Eu }>; soAdmin?: boolean }
 type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
 const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
   { id: 'lista', rotulo: 'Compras', Tela: Lista },
   { id: 'desejos', rotulo: 'Desejos', Tela: Desejos },
+  { id: 'admin', rotulo: 'Painel', Tela: Painel, soAdmin: true },
 ]
 
 const telaPedida = () => new URLSearchParams(location.search).get('tela')
@@ -119,9 +123,10 @@ export function App() {
           {modulos.map(({ id, rotulo }) => (
             <li key={id} className="flex-1 min-w-0">
               <button type="button" aria-current={id === tela ? 'page' : undefined} onClick={() => setEscolhida(id)}
-                className={`w-full h-14 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
-                {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. */}
-                <span className={`px-2 min-[360px]:px-4 py-1.5 rounded-[999px] ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
+                className={`w-full h-14 flex items-center justify-center text-[13px] min-[360px]:text-[16px] font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
+                {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. Num
+                    iPhone estreito, com os quatro itens do admin, o texto diminui (13 px) para cada um caber no seu lugar. */}
+                <span className={`px-1.5 min-[360px]:px-4 py-1.5 rounded-[999px] ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
               </button>
             </li>
           ))}

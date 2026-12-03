@@ -553,7 +553,8 @@ checkout's own workspace. It sets `NINHO_BANCO` to `<the copy's folder>/ninho.db
 so the list starts empty and goes away with the copy, and creates there one person with every
 module, the login the browser asks for: name and password from `NINHO_ESQUELETO_NOME` and
 `NINHO_ESQUELETO_SENHA` (at least 8 characters; read only by the skeleton, never by the server).
-Run again on the same `--home`, that person gets the password given and every module. Other
+That person also gets the admin mark (the control panel). Run again on the same `--home`, she gets
+the password given, every module and the admin mark. Other
 people, each with one module, are created when both of their variables are set:
 `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA` (the list only) and
 `NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2).

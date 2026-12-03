@@ -1,9 +1,10 @@
 ---
 topic: "Casca"
-read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, or adding a module screen"
+read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, or adding a module screen"
 code:
   - ninho/telas/index.html
   - ninho/telas/public
+  - ninho/telas/src/admin
   - ninho/telas/src/App.tsx
   - ninho/telas/src/Entrar.tsx
   - ninho/telas/src/eu.ts
@@ -30,6 +31,15 @@ status: pronto
 - **Modules.** `MODULOS` lists the screens; only the person's modules show and mount
   (`src/App.tsx::MODULOS`, `::App`, `src/eu.ts::permitidos`). A person with none sees a notice and Sair
   (`src/App.tsx::App`).
+- **Admin's control panel** (df-8x0m.23.6.8.9). The bar item `Painel` (`?tela=admin`) is
+  `soAdmin` in `MODULOS`: it shows for whoever `/api/eu` says has the admin mark, with or without
+  modules, never for anyone else (`src/eu.ts::permitidos`). `src/admin/Painel.tsx::Painel` lists
+  every published account (`GET /api/admin/contas`) with a select of the people of the house
+  (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
+  `PUT /api/admin/contas` with the account in the body, never in the path
+  (`src/admin/api.ts::marcarDono`). A mark is an edit: after one, the panel says the marks are not
+  applied yet; the route does not say so, so the notice lives only until the page reloads.
+  Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
 - **Sair.** Two taps (the second within 4 s), then the page leaves at once, with or without the
   server's answer, and drops the screen and month of who left (`src/App.tsx::PRAZO_SAIR`, `::App`).
 - It does not read any module's data; each screen does.
@@ -42,10 +52,14 @@ status: pronto
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
+- Below 360 px the bar's labels drop to 13 px, so the admin's five items (four screens and Sair) fit
+  320 px (`src/App.tsx::App`).
 
 ## How to run and test
 
-Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` (unit),
+Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` and
+`src/admin/api.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
+nobody else sees the panel),
 `e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar), the bar tests of
 `e2e/tela.spec.ts:177-232` and the logo and icons test `e2e/tela.spec.ts:778-789`.
 
@@ -62,8 +76,9 @@ Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test
 | Arrow | Contract |
 | --- | --- |
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
+| Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca → Comum às telas (request, 401, Logo) | none; TS import |
-| Casca → Compras, Desejos, Finanças (mounts them) | none; TS import |
+| Casca → Compras, Desejos, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 

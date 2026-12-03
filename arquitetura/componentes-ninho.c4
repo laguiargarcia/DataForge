@@ -192,5 +192,9 @@ views {
     include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje with {
       title 'Baixa a página, entra, sai, lê quem entrou e as pessoas'
     }
+    // E duas chegam às finanças: a tela de finanças e o painel do admin, que marca o dono das contas.
+    include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.financasNinhoHoje with {
+      title 'Lê e edita as finanças; o admin marca o dono das contas'
+    }
   }
 }

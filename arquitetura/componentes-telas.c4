@@ -20,10 +20,10 @@ model {
     cascaHoje = componente 'Casca' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma'
       technology 'React, TypeScript'
       metadata {
-        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts']
+        codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin']
       }
     }
     comumTelasHoje = componente 'Comum às telas' {
@@ -70,9 +70,9 @@ model {
       codigo ['ninho/telas/src/App.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje 'Monta a tela dos desejos' {
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje 'Monta a tela dos desejos; o painel lê as pessoas da casa pelo cliente dela' {
     metadata {
-      codigo ['ninho/telas/src/App.tsx']
+      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/admin']
     }
   }
   casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje 'Monta a tela de finanças' {
@@ -80,9 +80,9 @@ model {
       codigo ['ninho/telas/src/App.tsx']
     }
   }
-  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar' {
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar e no painel, que lê e relê as contas' {
     metadata {
-      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx']
+      codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/admin']
     }
   }
   casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os itens ao abrir e ao voltar, mostra o Logo' {
@@ -111,6 +111,12 @@ model {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/index.html', 'ninho/telas/src/eu.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lista as contas publicadas e marca o dono de cada uma, só o admin (/api/admin/contas)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/src/admin/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje 'Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)' {

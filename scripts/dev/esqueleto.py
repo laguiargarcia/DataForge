@@ -2,10 +2,11 @@
 workspace to a scratch home, run the synthetic job (finance_demo) there with DataForge, and serve the
 ninho server (routes and screen) over that copy. Never the checkout's own workspace, never real data.
 The app database (NINHO_BANCO: the people, the shopping list) is a file in the same folder,
-<home>/ninho.db, and gets one person with every module, whose name and password come from
+<home>/ninho.db, and gets one person with every module and the admin mark (the control panel's
+accounts, df-8x0m.23.6.8.9), whose name and password come from
 NINHO_ESQUELETO_NOME and NINHO_ESQUELETO_SENHA: the login the server asks for. They are read only
 here and taken out of the environment, so neither finance_demo nor the server sees them. Run again
-on the same --home, the person gets that password and every module. Other people, each with one
+on the same --home, the person gets that password, every module and the admin mark. Other people, each with one
 module, are created when both their variables are set (_OUTRAS): NINHO_ESQUELETO_NOME_LISTA and
 NINHO_ESQUELETO_SENHA_LISTA, the shopping list only (the screen's browser test uses it to see the bar
 of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS and NINHO_ESQUELETO_SENHA_DESEJOS, the
@@ -53,15 +54,17 @@ def preparar(home: Path) -> Path:
     return copia
 
 
-def criar_pessoa(arquivo: Path, nome: str, senha: str, modulos: tuple[str, ...] = pessoas.MODULOS) -> None:
+def criar_pessoa(arquivo: Path, nome: str, senha: str, modulos: tuple[str, ...] = pessoas.MODULOS, *,
+                 admin: bool = False) -> None:
     """A person of the skeleton in the app database at <arquivo>, with <senha> and <modulos> (every
-    module unless told)."""
+    module unless told), and the admin mark when <admin>."""
     with banco.aberto(arquivo) as conn:
         if pessoas.existe(conn, nome):
             pessoas.trocar_senha(conn, nome, senha)
             pessoas.definir_modulos(conn, nome, list(modulos))
         else:
             pessoas.criar(conn, nome, senha, list(modulos))
+        pessoas.definir_admin(conn, nome, admin)
 
 
 def _parar(*_) -> None:
@@ -111,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["NINHO_WORKSPACE"] = str(preparar(Path(home)))
         banco_do_app = Path(home) / "ninho.db"
         os.environ["NINHO_BANCO"] = str(banco_do_app)
-        criar_pessoa(banco_do_app, *login)
+        criar_pessoa(banco_do_app, *login, admin=True)
         for outra, modulos in outras:
             criar_pessoa(banco_do_app, *outra, modulos=modulos)
         uvicorn.run(app, host=args.endereco, port=args.porta)
