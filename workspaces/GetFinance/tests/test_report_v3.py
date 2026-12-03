@@ -143,6 +143,19 @@ def test_investimentos_flows_split_by_operation_type():
     assert jun["liquido"] == 0.0
 
 
+def test_a_redemption_the_bank_sends_as_outros_is_resgatado():
+    # df-re9f: the bank sends many redemptions with operation_type OUTROS (or none); only a yield is not one.
+    fact = _inv_fact([
+        (date(2026, 8, 3), "BANK", -1000.0, "investment", True, "APLIC_FINANCEIRA"),
+        (date(2026, 8, 10), "BANK", 800.0, "investment", True, "OUTROS"),
+        (date(2026, 8, 11), "BANK", 150.0, "investment", True, None),
+        (date(2026, 8, 12), "BANK", 50.0, "investment", True, "RESGATE_APLIC_FINANCEIRA"),
+        (date(2026, 8, 20), "BANK", 3.0, "investment", True, "RENDIMENTO_APLIC_FINANCEIRA"),
+    ])
+    ago = investimentos_per_month(fact, _positions([])).filter(pl.col("anomes_key") == 202608).row(0, named=True)
+    assert (ago["aplicado"], ago["resgatado"], ago["rendimento_conta"], ago["liquido"]) == (1000.0, 1000.0, 3.0, 0.0)
+
+
 def test_automatic_investment_lines_are_not_aplicado_nor_resgatado():
     # df-7twv.2: internal movement account <-> automatic investment, tagged on its own, is no investment flow.
     fact = _inv_fact([

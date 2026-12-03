@@ -4,11 +4,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-# One run at a time per PR: a new push to a PR cancels that PR's run in progress. Runs of main and
-# manual runs do not wait for each other (df-n8ac.55): each has its own group, and only the sonar
-# job queues (see there).
+# One run at a time per PR: a new push to a PR cancels that PR's run in progress. The pushes to main
+# share one group and queue (df-n8ac.77): one run goes on, one waits, and a newer push cancels the
+# one that waits, never the one that runs. Cost accepted there: a merge's deploy may wait for the run
+# before it, the merges in the middle are cancelled and a failure does not say which merge broke it.
+# Manual runs do not wait for each other (df-n8ac.55): each has its own group. The sonar job has its
+# own queue (see there).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   classify:
@@ -26,13 +29,15 @@ jobs:
     # whose tree is its second parent's, the PR's head, and that head's check runs hold, in one run,
     # tested-head-tree, tests, tests-windows, testloop-tools and every tests-shard passed. Then the
     # Linux chain, sonar and the affected mutation run again (the caches and Sonar's history of main)
-    # and the jobs that only repeat that run are skipped: the Windows ones, orders, orders-getfinance, testloop-tools,
-    # telas-ninho. Fails safe the same way: tested_tree empty or anything but 'true' runs everything,
-    # and the gates accept those skipped parts only when classify passed and said 'true'.
+    # and the jobs that only repeat that run are skipped: the Windows ones and telas-ninho. Fails safe
+    # the same way: tested_tree empty or anything but 'true' runs them, and the gates accept those
+    # skipped parts only when classify passed and said 'true'. orders, orders-getfinance and
+    # testloop-tools do not depend on it: no push runs them (df-n8ac.77).
     # testloop (df-n8ac.52.1): 'false' only on a PR into the default branch whose changed paths touch
     # nothing the mutation tool or its environment is made of (ci_classify.py, TESTLOOP_PATHS); then
     # testloop-tools is skipped. The skip needs classify's success explicitly (a failed or cancelled
-    # classify may still expose outputs of steps that ended before it failed): anything else runs it.
+    # classify may still expose outputs of steps that ended before it failed): anything else runs it,
+    # on a PR or a manual run; a push never does (df-n8ac.77).
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
@@ -420,7 +425,8 @@ jobs:
     # (df-n8ac.73). A failure to merge the coverage parts is not
     # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
-    # On a push of a tested tree (df-n8ac.65) telas-ninho, orders and orders-getfinance may be skipped, nothing else.
+    # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped, nothing else. On any push
+    # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them.
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -437,6 +443,7 @@ jobs:
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
+          EVENT: "${{ github.event_name }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
           echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
@@ -449,7 +456,9 @@ jobs:
           part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
           # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
           again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && again "$ORDERS_GETFINANCE" || exit 1
+          # A part passed, or was skipped on a docs-only PR, on a push of a tested tree or on any push (df-n8ac.77).
+          pushed() { again "$1" || { [ "$EVENT" = push ] && [ "$1" = "skipped" ]; }; }
+          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && pushed "$ORDERS" && pushed "$ORDERS_GETFINANCE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -548,14 +557,16 @@ jobs:
           part "$SHARDS" && part "$GETFINANCE" && part "$SMOKE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
-    # More shuffles of the engine suite on every PR and push, in parallel (df-n8ac.14): an
+    # More shuffles of the engine suite on every PR and manual run, in parallel (df-n8ac.14): an
     # order-dependent test fails here with its seed in the run summary instead of in a later run.
+    # Not on a push to main (df-n8ac.77): the PR run did it. Risk accepted: an order defect that only
+    # shows in the combination of two merges.
     # Reproduce with the same pytest command plus --randomly-seed=<seed> (docs/testing.md). The
     # properties draw new examples here (profile explore, df-91aq), from the same seed:
     # --hypothesis-profile=explore --hypothesis-seed=<seed> reproduces them.
     name: orders (${{ matrix.order }}/2)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"
     strategy:
       fail-fast: false
       matrix: { order: [1, 2] }
@@ -583,11 +594,12 @@ jobs:
   orders-getfinance:
     # The GetFinance suite in the same two random orders as `orders` (df-xkhx.1), in a job of its own so
     # it runs beside the engine's two (df-n8ac.52.3). tests-getfinance runs it in one order, seed run id.
+    # Not on a push to main, as `orders` (df-n8ac.77).
     # Its own pytest process, as there (its `tests` package cannot share one with the engine's). The
     # seeds are the ones `orders (k/2)` uses, run id + k. The second order runs even when the first
     # failed, so one red order does not hide the other; the step fails when either did.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -647,6 +659,11 @@ jobs:
         # whether or not the scan runs, so a broken merge never reads as green on a fork or a stale run.
         # (It failed the job `coverage` and, through it, `tests` before df-n8ac.52.4.) With no part at
         # all, the scan goes on without coverage, as it did.
+        # On a push to main it runs inside the group, before the tip is read (df-n8ac.74): measured on
+        # 22 pushes, installing and merging hold the group for 8 to 15 s, against 95 to 132 s of a scan,
+        # so reading the tip first would not shorten the queue. A run cancelled while it waits for the
+        # group never merges (none in those 22): that push shows `sonar` cancelled, and the newer run,
+        # which took its place, merges the same parts' successors.
         run: |
           if ls coverage-parts/.coverage.* >/dev/null 2>&1; then
             uv run --frozen --no-sync python -m coverage combine coverage-parts
@@ -892,8 +909,9 @@ jobs:
     # Tests of the test loop tools themselves (map, check, mutate, gate). A required check that a PR
     # may skip (df-n8ac.52.1): only when classify succeeded and said testloop=false, so a failed classify
     # runs it whatever its outputs say; ci_tested_tree.py accepts that skip on the PR head's check runs.
+    # Never on a push to main (df-n8ac.77): the PR run did it, even when classify failed.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.testloop != 'false')"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.testloop != 'false')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -22,7 +22,7 @@ _dias = st.dates(date(2026, 5, 1), date(2026, 7, 31))
 _fluxos = st.lists(st.tuples(
     _dias, st.just("BANK"), st.integers(-1000, 1000).map(float), st.sampled_from(["investment", None, "outra"]),
     st.sampled_from([True, True, False, None]),
-    st.sampled_from(["APLIC_FINANCEIRA", "RESGATE_APLIC_FINANCEIRA", "RENDIMENTO_APLIC_FINANCEIRA", None]),
+    st.sampled_from(["APLIC_FINANCEIRA", "RESGATE_APLIC_FINANCEIRA", "RENDIMENTO_APLIC_FINANCEIRA", "OUTROS", None]),
 ), max_size=12)
 _valor = st.none() | st.integers(0, 1000).map(float)
 _snapshots = st.dictionaries(st.tuples(st.sampled_from(["h1", "h2", "h3"]), _dias),
@@ -46,7 +46,7 @@ def test_propriedade_investimentos_fluxo_estrutural_e_posicao_do_ultimo_snapshot
     for r in out.iter_rows(named=True):
         do_mes = [f for f in estruturais if _anomes(f[0]) == r["anomes_key"]]
         assert r["aplicado"] == -sum(f[2] for f in do_mes if f[2] < 0)
-        assert r["resgatado"] == sum(f[2] for f in do_mes if f[2] > 0 and f[5] == "RESGATE_APLIC_FINANCEIRA")
+        assert r["resgatado"] == sum(f[2] for f in do_mes if f[2] > 0 and f[5] != "RENDIMENTO_APLIC_FINANCEIRA")
         assert r["rendimento_conta"] == sum(
             f[2] for f in do_mes if f[2] > 0 and f[5] == "RENDIMENTO_APLIC_FINANCEIRA")
         assert r["liquido"] == r["aplicado"] - r["resgatado"]

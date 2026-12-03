@@ -6,7 +6,11 @@ RUNS runs and, of those that passed, the jobs of the newest JOBS, and prints:
 - per event (pull_request, push): how many passed and the median, p90 and longest minutes from the
   run's creation to its end, queue included;
 - pull request runs by how many other runs were in progress at some point of theirs (0, 1, 2, 3 or
-  more): GitHub Free runs 20 jobs at a time, so runs that overlap wait for each other;
+  more): GitHub Free runs 20 jobs at a time, so runs that overlap wait for each other. A push to main
+  that waits for the push before it (df-n8ac.77) takes no runner while it waits: one cancelled there
+  never ran and is not counted, and one whose jobs were read counts from its first job on (the
+  others, from their creation, which overcounts);
+- how many pushes were cancelled, which since df-n8ac.77 is how many merges ran inside a later run;
 - per event, the wait from the run's creation to its first job;
 - per job (the numbered `mutation <n>` jobs as one), the median and longest seconds it ran;
 - how many pull request runs were docs-only (the `tests-docs` job ran, df-n8ac.53) and how many
@@ -53,18 +57,29 @@ def passed(runs: list[dict], event: str) -> list[dict]:
     return [r for r in runs if r["event"] == event and r["conclusion"] == "success"]
 
 
-def overlapping(run: dict, runs: list[dict]) -> int:
-    """How many other runs were in progress at some point of this one."""
+def waited_only(run: dict) -> bool:
+    """A push to main cancelled: it waited for the push before it and a newer push took its place."""
+    return run["event"] == "push" and run["conclusion"] == "cancelled"
+
+
+def began(run: dict, jobs: dict[int, list[dict]]) -> datetime:
+    """When the run first took a runner: its first job's start when its jobs were read, else its creation."""
+    starts = [when(j["startedAt"]) for j in jobs.get(run["databaseId"], []) if j.get("startedAt")]
+    return min(starts) if starts else when(run["createdAt"])
+
+
+def overlapping(run: dict, runs: list[dict], jobs: dict[int, list[dict]]) -> int:
+    """How many other runs were on runners at some point of this one."""
     start, end = when(run["createdAt"]), when(run["updatedAt"])
-    return sum(1 for other in runs if other is not run
-               and when(other["createdAt"]) < end and when(other["updatedAt"]) > start)
+    return sum(1 for other in runs if other is not run and not waited_only(other)
+               and began(other, jobs) < end and when(other["updatedAt"]) > start)
 
 
-def by_overlap(runs: list[dict]) -> dict[int, list[float]]:
+def by_overlap(runs: list[dict], jobs: dict[int, list[dict]]) -> dict[int, list[float]]:
     """Minutes of each passed pull request run, grouped by its overlaps (MOST_OVERLAPS = that or more)."""
     groups: dict[int, list[float]] = defaultdict(list)
     for run in passed(runs, "pull_request"):
-        groups[min(overlapping(run, runs), MOST_OVERLAPS)].append(seconds(run["createdAt"], run["updatedAt"]) / 60)
+        groups[min(overlapping(run, runs, jobs), MOST_OVERLAPS)].append(seconds(run["createdAt"], run["updatedAt"]) / 60)
     return dict(sorted(groups.items()))
 
 
@@ -103,7 +118,7 @@ def report(runs: list[dict], jobs: dict[int, list[dict]]) -> list[str]:
         if minutes:
             median, p90, longest = spread(minutes)
             lines.append(f"{event}: {len(minutes)} passed, median {median:.1f} min, p90 {p90:.1f}, longest {longest:.1f}")
-    for overlaps, minutes in by_overlap(runs).items():
+    for overlaps, minutes in by_overlap(runs, jobs).items():
         label = f"{overlaps}+" if overlaps == MOST_OVERLAPS else str(overlaps)
         lines.append(f"pull_request with {label} other runs at the same time: {len(minutes)}, median {statistics.median(minutes):.1f} min")
     read = [r for r in runs if r["databaseId"] in jobs]
@@ -119,6 +134,8 @@ def report(runs: list[dict], jobs: dict[int, list[dict]]) -> list[str]:
     pushes = [r for r in read if r["event"] == "push"]
     lines.append(f"docs-only pull requests: {sum(docs_only(jobs[r['databaseId']]) for r in prs)} of {len(prs)} read")
     lines.append(f"pushes of a tested tree: {sum(tested_tree(jobs[r['databaseId']]) for r in pushes)} of {len(pushes)} read")
+    every_push = [r for r in runs if r["event"] == "push"]
+    lines.append(f"pushes cancelled while they waited: {sum(waited_only(r) for r in every_push)} of {len(every_push)}")
     return lines
 
 

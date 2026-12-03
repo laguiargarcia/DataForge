@@ -171,11 +171,12 @@ def test_a_pr_and_a_push_pick_against_a_base_and_a_full_run_picks_every_target()
     assert pick["run"].count('${BASE_REF:+--base-ref "$BASE_REF"}') == 2
 
 
-def test_runs_of_main_do_not_wait_for_each_other_and_only_their_sonar_scans_queue():
-    """df-n8ac.55: a PR's runs share a group, where a new push cancels the one in progress; a push to
-    main has a group of its own. Only the sonar job queues on main (df-huj7: SonarCloud refuses an
-    older commit after a newer one), never cancels a scan in progress, and skips the scan of a commit
-    that is no longer main's tip."""
+def test_runs_of_main_queue_one_running_and_one_pending_and_their_sonar_scans_queue_too():
+    """df-n8ac.77: a PR's runs share a group, where a new push cancels the one in progress; the pushes
+    to main share the group `ci-main` and never cancel (one runs, one waits, a newer push replaces the
+    one that waits); a manual run has a group of its own (df-n8ac.55). The sonar job queues on main
+    (df-huj7: SonarCloud refuses an older commit after a newer one), never cancels a scan in
+    progress, and skips the scan of a commit that is no longer main's tip."""
     workflow = yamlio.load(CI.read_text(encoding="utf-8"))
     names = {"github.workflow": "ci", "github.ref": "refs/pull/1/merge", "github.run_id": "77"}
 
@@ -183,8 +184,8 @@ def test_runs_of_main_do_not_wait_for_each_other_and_only_their_sonar_scans_queu
         return EXPRESSION.sub(lambda m: _text(_Expression(m[1], names | {"github.event_name": event}, RUNNING).value()), str(text))
 
     group, cancel = workflow["concurrency"]["group"], workflow["concurrency"]["cancel-in-progress"]
-    assert [filled(group, e) for e in ("pull_request", "push", "workflow_dispatch")] == ["ci-refs/pull/1/merge", "ci-77", "ci-77"]
-    assert [filled(cancel, e) for e in ("pull_request", "push")] == ["true", "false"]
+    assert [filled(group, e) for e in ("pull_request", "push", "workflow_dispatch")] == ["ci-refs/pull/1/merge", "ci-main", "ci-77"]
+    assert [filled(cancel, e) for e in ("pull_request", "push", "workflow_dispatch")] == ["true", "false", "false"]
     sonar = workflow["jobs"]["sonar"]
     assert [filled(sonar["concurrency"]["group"], e) for e in ("pull_request", "push")] == ["sonar-refs/pull/1/merge", "sonar-main"]
     assert sonar["concurrency"]["cancel-in-progress"] is False
@@ -633,12 +634,15 @@ def _work_checks(jobs: dict) -> list[str]:
 
 def _job_if_checks(jobs: dict) -> list[str]:
     """A required job runs when everything passed and when any one need failed: GitHub counts a
-    skipped required job as a success (so one with needs keeps always() or !cancelled())."""
+    skipped required job as a success (so one with needs keeps always() or !cancelled()), except the
+    one that no push runs."""
     problems = []
     for name in sorted(REQUIRED):
         job = jobs[name]
         for failed in [None, *_needs(job)]:
             for event in EVENTS:
+                if event == "push" and name in TESTED_REQUIRED_SKIPPED:
+                    continue  # skipped on every push by design (df-n8ac.77), see _tested_checks
                 if why := _why_skipped(job.get("if"), *_scenario(jobs, job, failed, event)):
                     problems.append(f"{name} {why} on a {event} when {failed or 'nothing'} failed")
     return problems
@@ -724,22 +728,23 @@ def _outputs(jobs: dict, needs: list[str], results: dict[str, str], outputs: dic
             for n in needs for o in jobs[n].get("outputs", {})}
 
 
-def _gate_passes(jobs: dict, gate: str, results: dict[str, str], outputs: dict[str, str]) -> bool:
+def _gate_passes(jobs: dict, gate: str, results: dict[str, str], outputs: dict[str, str], event: str) -> bool:
     job = jobs[gate]
-    values = _outputs(jobs, _needs(job), results, outputs)
+    values = _outputs(jobs, _needs(job), results, outputs) | {"github.event_name": event}
     return _run_step(job, _step(jobs, gate, GATE_STEP), {n: results[n] for n in _needs(job)}, values=values)[0] == 0
 
 
 def _docs_checks(jobs: dict) -> list[str]:
     """A docs-only PR skips exactly DOCS_SKIPPED and its required checks end green or skipped; a code
-    PR, a push and a manual run skip only tests-docs (and report off a PR), as before df-n8ac.53; a
+    PR and a manual run skip only tests-docs (and report off a PR), as before df-n8ac.53, and a push also
+    skips PUSH_SKIPPED (df-n8ac.77); a
     PR whose classify failed runs every job too, and leaves no required check skipped. Each gate passes
     a docs-only PR only while classify passed and said so, and every part it does not skip passed."""
     problems = []
     runs = [
         ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED | {MARKER}, True),
         ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, True),
-        ("a push", "push", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
+        ("a push", "push", "success", NOT_DOCS_OUTPUTS, PUSH_SKIPPED | {DOCS_TESTS, "report", MARKER}, True),
         ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
         ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, False),
     ]
@@ -748,18 +753,19 @@ def _docs_checks(jobs: dict) -> list[str]:
         skipped = {name for name, result in results.items() if result == "skipped"}
         if skipped != expected:
             problems.append(f"{label} skips {sorted(skipped - expected)} and runs {sorted(expected - skipped)}")
-        if outputs is not DOCS_OUTPUTS and REQUIRED & skipped:
-            problems.append(f"{label} leaves required checks skipped: {sorted(REQUIRED & skipped)}")
+        allowed = TESTED_REQUIRED_SKIPPED if event == "push" else set()
+        if outputs is not DOCS_OUTPUTS and REQUIRED & skipped - allowed:
+            problems.append(f"{label} leaves required checks skipped: {sorted(REQUIRED & skipped - allowed)}")
         problems += [f"{gate} {'fails' if gates_pass else 'passes'} on {label}" for gate in GATES
-                     if _gate_passes(jobs, gate, results, outputs) != gates_pass]
+                     if _gate_passes(jobs, gate, results, outputs, event) != gates_pass]
     docs = _simulate(jobs, "pull_request", "success", DOCS_OUTPUTS)
     for gate in GATES:
         for docs_only in ("false", ""):
-            if _gate_passes(jobs, gate, docs, DOCS_OUTPUTS | {"docs_only": docs_only}):
+            if _gate_passes(jobs, gate, docs, DOCS_OUTPUTS | {"docs_only": docs_only}, "pull_request"):
                 problems.append(f"{gate} accepts skipped parts when classify said {docs_only!r}")
         for need in (n for n in _needs(jobs[gate]) if docs[n] == "success"):
             for result in ("failure", "cancelled", "skipped"):
-                if _gate_passes(jobs, gate, docs | {need: result}, DOCS_OUTPUTS):
+                if _gate_passes(jobs, gate, docs | {need: result}, DOCS_OUTPUTS, "pull_request"):
                     problems.append(f"{gate} passes a docs-only PR when {need} is {result}")
     return problems
 
@@ -771,25 +777,31 @@ TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "tr
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
-# The jobs a push of a tested tree skips besides those every push skips (tests-docs, report).
-TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "orders", "orders-getfinance",
-                  "testloop-tools", "telas-ninho"}
+# The jobs a push of a tested tree skips besides those every push skips.
+TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "telas-ninho"}
+# The jobs every push skips, tested tree or not (df-n8ac.77): the PR run before the merge did them.
+PUSH_SKIPPED = {"orders", "orders-getfinance", "testloop-tools"}
 # Of those, the required checks: skipped counts as green, and the PR run they repeat passed them.
 TESTED_REQUIRED_SKIPPED = {"testloop-tools"}
+# The same push, of a tree no PR run tested: only the jobs of PUSH_SKIPPED are skipped.
+UNTESTED_PUSH_OUTPUTS = NOT_DOCS_OUTPUTS
 
 
 def _tested_checks(jobs: dict) -> list[str]:
     """A push of a tested tree skips exactly TESTED_SKIPPED (and what every push skips) and both gates
-    pass; a push whose classify failed runs every job and fails them. A PR run of its head's tree runs
+    pass; a push of an untested tree skips exactly PUSH_SKIPPED (and what every push skips) and both
+    gates pass, but refuse a skipped part the tested tree may skip (df-n8ac.77); a push whose classify failed runs every job and fails them. A PR run of its head's tree runs
     every job and tested-head-tree too, which a failed classify skips. Each gate passes a tested tree
     only while classify passed and said so, and every part it does not skip passed."""
     problems = []
-    every_push = {DOCS_TESTS, "report", MARKER}
+    every_push = {DOCS_TESTS, "report", MARKER} | PUSH_SKIPPED
     runs = [
         ("a push of a tested tree", "push", "success", TESTED_OUTPUTS, TESTED_SKIPPED | every_push, True),
+        ("a push of an untested tree", "push", "success", UNTESTED_PUSH_OUTPUTS, every_push, True),
         ("a push whose classify failed", "push", "failure", TESTED_OUTPUTS, every_push, False),
         ("a push whose classify was cancelled", "push", "cancelled", TESTED_OUTPUTS, every_push, False),
         ("a PR run of its head's tree", "pull_request", "success", HEAD_TREE_OUTPUTS, {DOCS_TESTS}, True),
+        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
         ("a PR run of its head's tree whose classify failed", "pull_request", "failure", HEAD_TREE_OUTPUTS,
          {DOCS_TESTS, MARKER}, False),
     ]
@@ -798,21 +810,30 @@ def _tested_checks(jobs: dict) -> list[str]:
         skipped = {name for name, result in results.items() if result == "skipped"}
         if skipped != expected:
             problems.append(f"{label} skips {sorted(skipped - expected)} and runs {sorted(expected - skipped)}")
-        allowed = TESTED_REQUIRED_SKIPPED if gates_pass else set()
+        allowed = TESTED_REQUIRED_SKIPPED if gates_pass or event == "push" else set()
         if REQUIRED & skipped - allowed:
             problems.append(f"{label} leaves required checks skipped: {sorted(REQUIRED & skipped - allowed)}")
         problems += [f"{gate} {'fails' if gates_pass else 'passes'} on {label}" for gate in GATES
-                     if _gate_passes(jobs, gate, results, outputs) != gates_pass]
+                     if _gate_passes(jobs, gate, results, outputs, event) != gates_pass]
+    for label, event, outputs in [("a PR run", "pull_request", HEAD_TREE_OUTPUTS),
+                                  ("a push of an untested tree", "push", UNTESTED_PUSH_OUTPUTS),
+                                  ("a tested tree", "push", TESTED_OUTPUTS),
+                                  ("a manual run", "workflow_dispatch", NOT_DOCS_OUTPUTS)]:
+        problems += _gates_refuse_a_changed_part(jobs, label, event, outputs)
     tested = _simulate(jobs, "push", "success", TESTED_OUTPUTS)
     for gate in GATES:
         for value in ("false", "", "True", '["target"]'):
-            if _gate_passes(jobs, gate, tested, TESTED_OUTPUTS | {"tested_tree": value}):
+            if _gate_passes(jobs, gate, tested, TESTED_OUTPUTS | {"tested_tree": value}, "push"):
                 problems.append(f"{gate} accepts skipped parts when classify said tested_tree {value!r}")
-        for need in (n for n in _needs(jobs[gate]) if tested[n] == "success"):
-            for result in ("failure", "cancelled", "skipped"):
-                if _gate_passes(jobs, gate, tested | {need: result}, TESTED_OUTPUTS):
-                    problems.append(f"{gate} passes a tested tree when {need} is {result}")
     return problems
+
+
+def _gates_refuse_a_changed_part(jobs: dict, label: str, event: str, outputs: dict[str, str]) -> list[str]:
+    """Each gate fails when one of the parts that passed on `label` instead failed, was cancelled or was skipped."""
+    results = _simulate(jobs, event, "success", outputs)
+    return [f"{gate} passes {label} when {need} is {result}"
+            for gate in GATES for need in _needs(jobs[gate]) if results[need] == "success"
+            for result in ("failure", "cancelled", "skipped") if _gate_passes(jobs, gate, results | {need: result}, outputs, event)]
 
 
 def _testloop_checks(jobs: dict) -> list[str]:
@@ -820,7 +841,8 @@ def _testloop_checks(jobs: dict) -> list[str]:
     any event: a PR that touches nothing of the mutation tool skips it and every other job runs; an
     empty, 'true' or any other value, a failed or cancelled classify, runs it. A skipped required
     check counts as green, so that is the one skip it may have. A failed or cancelled classify runs it
-    also when its outputs are still set, since GitHub may keep those of steps that ended before the failure."""
+    also when its outputs are still set, since GitHub may keep those of steps that ended before the failure.
+    df-n8ac.77: on a push it is always skipped, whatever classify did, as orders and orders-getfinance."""
     problems = []
     for event in ("pull_request", "push", "workflow_dispatch"):
         for classify, value, skips in [
@@ -830,7 +852,7 @@ def _testloop_checks(jobs: dict) -> list[str]:
         ]:
             for stale in (False, True):
                 results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"testloop": value}, stale)
-                if (results["testloop-tools"] == "skipped") != skips:
+                if (results["testloop-tools"] == "skipped") != (skips or event == "push"):
                     problems.append(f"testloop-tools on {event} with classify {classify} and testloop {value!r} "
                                     f"(outputs kept: {stale}) is {results['testloop-tools']}")
             results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"testloop": value})
@@ -838,7 +860,7 @@ def _testloop_checks(jobs: dict) -> list[str]:
             plain = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS)
             if others != {n for n, r in plain.items() if r == "skipped"} - {"testloop-tools"}:
                 problems.append(f"testloop={value!r} changes what else runs on {event}")
-            gates = [g for g in GATES if _gate_passes(jobs, g, results, NOT_DOCS_OUTPUTS | {"testloop": value})]
+            gates = [g for g in GATES if _gate_passes(jobs, g, results, NOT_DOCS_OUTPUTS | {"testloop": value}, event)]
             if classify == "success" and set(gates) != set(GATES):
                 problems.append(f"{sorted(set(GATES) - set(gates))} fail when testloop-tools is {results['testloop-tools']}")
     return problems
@@ -1199,7 +1221,7 @@ LOOPHOLES = [
     ("tests-shard-only-when-classify-said-false", _docs_checks,
      _set("tests-shard", None, {"if": "!cancelled() && needs.classify.outputs.docs_only == 'false'"})),
     ("testloop-tools-skipped-when-classify-failed", _docs_checks,
-     _set("testloop-tools", None, {"if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true'"})),
+     _set("testloop-tools", None, {"if": "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"})),
     ("tests-docs-on-every-run", _docs_checks, _set(DOCS_TESTS, None, {"if": None})),
     # A gate that accepts a skipped part without classify saying docs, or with classify failed, or
     # without tests-docs.
@@ -1221,20 +1243,30 @@ LOOPHOLES = [
     ("sonar-skipped-on-a-tested-tree", _tested_checks, _set("sonar", None, {
         "if": "always() && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     ("testloop-tools-skipped-when-tested-tree-is-not-false", _tested_checks, _set("testloop-tools", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'false'"})),
+        "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'false'"})),
     # df-n8ac.52.1: testloop-tools skips when classify did not say testloop=false, never runs on a
     # testloop=false PR, or loses another condition.
     ("testloop-tools-skipped-when-classify-failed-testloop", _testloop_checks, _set("testloop-tools", None, {
-        "if": "needs.classify.outputs.testloop == 'true' && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+        "if": "needs.classify.outputs.testloop == 'true' && !cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"})),
     ("testloop-tools-without-the-testloop-condition", _testloop_checks, _set("testloop-tools", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+        "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"})),
     ("testloop-tools-skipped-by-stale-outputs-of-a-failed-classify", _testloop_checks, _set("testloop-tools", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
+        "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("testloop-tools-skipped-when-classify-did-not-succeed", _testloop_checks, _set("testloop-tools", None, {
-        "if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
+        "if": "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
     # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.
+    # df-n8ac.77: a job every push skips loses its push condition; a gate accepts a skipped part
+    # of a push that only a tested tree may skip.
+    *[(f"{job}-without-the-push-condition", _tested_checks,
+       _set(job, None, {"if": "!cancelled() && needs.classify.outputs.docs_only != 'true'" + (
+           " && (needs.classify.result != 'success' || needs.classify.outputs.testloop != 'false')" if job == "testloop-tools" else "")}))
+      for job in sorted(PUSH_SKIPPED)],
+    ("tests-accepts-skipped-telas-ninho-on-an-untested-push", _tested_checks,
+     _replace("tests", GATE_STEP, 'again "$TELAS"', 'pushed "$TELAS"')),
+    ("tests-accepts-skipped-orders-on-a-pull-request", _tested_checks,
+     _replace("tests", GATE_STEP, 'pushed "$ORDERS"', 'part "$ORDERS" || [ "$ORDERS" = "skipped" ]')),
     ("tests-tested-without-classify-saying-so", _tested_checks,
      _replace("tests", GATE_STEP, 'if [ "$TESTED_TREE" = "true" ]; then tested=true; fi', "tested=true")),
     ("tests-windows-tested-without-classify-saying-so", _tested_checks,
