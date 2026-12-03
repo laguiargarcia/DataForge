@@ -12,11 +12,11 @@ from fastapi.routing import APIRoute
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.financas import aplicar, avisos, edicoes, extratos, investimentos, leitura
+from ninho.financas.rotas import rotas as rotas_financas
 from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import dependencias, pessoas
-from ninho.servidor.app import app
 from tests.ninho.conftest import ANA, BETO, Cliente
 
 RUN = "00000000-0000-4000-8000-000000000000"   # fixed: a random one would give each pytest-xdist worker other test ids
@@ -118,7 +118,7 @@ def _pedir(servidor, banco, rota, auth):
 
 def test_a_lista_de_rotas_do_teste_e_a_do_servidor():
     """A new route of a module must join ROTAS, or it would escape the checks below."""
-    modulos = [rota for rota in [*app.routes, *rotas_lista.routes, *rotas_desejos.routes] if isinstance(rota, APIRoute)
+    modulos = [rota for rota in [*rotas_financas.routes, *rotas_lista.routes, *rotas_desejos.routes] if isinstance(rota, APIRoute)
                and rota.path.startswith(("/api/financas/", "/api/lista/", "/api/desejos"))]
     do_servidor = sorted((rota.path, metodo) for rota in modulos for metodo in rota.methods)
     cobertas = sorted({(rota.path, metodo) for rota in modulos for _, metodo, caminho, *_ in ROTAS if metodo in rota.methods

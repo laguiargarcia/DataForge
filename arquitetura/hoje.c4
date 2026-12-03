@@ -118,7 +118,7 @@ model {
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa edicao e classificacao dos scripts (provisório, df-8x0m.23.14); lê o connections.yaml e confere o workspace.yaml' {
     metadata {
       chamada ['carga', 'arquivo']
-      codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/servidor/app.py']
+      codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/financas/rotas.py']
     }
   }
 }

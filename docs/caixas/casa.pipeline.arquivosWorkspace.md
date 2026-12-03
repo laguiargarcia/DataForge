@@ -53,7 +53,7 @@ the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backu
 | DataForge compat: finds and lists workspaces by `workspace.yaml` | `arquitetura/componentes-dataforge.c4::compatHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/engine-interface.md` |
 | DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4::apiHoje->arquivosWorkspaceHoje` | `docs/subsystems/api.md` |
 | functions, raw2cleansed, cleansed2curated, report (seed) | `arquitetura/componentes-pipeline.c4::functionsHoje->arquivosWorkspaceHoje` and the three arrows after it | none (same container) |
-| ninho: finds `edicao.db` and the pending notices file; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje`, `::servidorHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
+| ninho: finds `edicao.db` and the pending notices file; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
 
 ## Target
 

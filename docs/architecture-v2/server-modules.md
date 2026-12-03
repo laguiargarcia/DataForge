@@ -9,12 +9,12 @@ status: pronto
 
 # Server-modules contract: house server ↔ its modules
 
-A starting plan, not a frozen spec (see `README.md`). Today ninho has three modules. Finances has
-its routes in the server file itself (`ninho/servidor/app.py`) and its edits in the finance
-workspace's `data/edicao.db`. The shopping list (`ninho/lista`, df-8x0m.23.20) and the wish list
-(`ninho/desejos`) already follow this contract: each is a folder with its own `APIRouter`
-(`/api/lista/`, `/api/desejos/`) that the server mounts behind the check that the person has the
-module. The calendar follows in the same mould (df-8x0m.23.21).
+A starting plan, not a frozen spec (see `README.md`). Today ninho has three modules, and each is a
+folder with its own `APIRouter` that the server mounts behind the check that the person has the
+module: finances (`ninho/financas/rotas.py`, `/api/financas/`, plus `/api/admin/contas` mounted
+behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20) and
+the wish list (`ninho/desejos`, `/api/desejos/`). Finances keeps its edits in the finance
+workspace's `data/edicao.db`, not in tables of the app database. The calendar follows in the same mould (df-8x0m.23.21).
 
 ## What crosses
 
@@ -61,8 +61,7 @@ has no pipeline at all.
 ## Left to the implementer
 
 The schema of a module's tables, the names inside its folder, how the front keeps which module is
-open, and whether the rules of a module sit in one file or several. Moving the finance routes out of
-`app.py` into their own router is free to happen whenever finances is next touched.
+open, and whether the rules of a module sit in one file or several.
 
 ## Decision
 

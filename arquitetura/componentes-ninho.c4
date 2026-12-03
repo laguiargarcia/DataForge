@@ -10,8 +10,8 @@
 // - Seta para fora sai do componente cujo código faz a leitura, a escrita ou a chamada. A CLI de pessoas
 //   roda num processo seu e abre o ninho.db direto, sem o servidor: por isso tem a sua seta para o banco.
 // - Finanças lê no connections.yaml do workspace onde está o edicao.db (ninho/banco.py), e o núcleo
-//   confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace: as duas setas vão ao banco
-//   dos arquivos do workspace, dentro do pipeline (df-8x0m.23.47.14).
+//   confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace (ninho/financas/rotas.py):
+//   a seta vai ao banco dos arquivos do workspace, dentro do pipeline (df-8x0m.23.47.14).
 // - A seta que é a única entre o ninho e um contêiner, banco ou pessoa de fora dá o rótulo da aresta da
 //   vista de contêineres: o título diz também o que o contêiner faz ali (README, Regras do desenho, 5;
 //   df-8x0m.23.47.13).
@@ -20,7 +20,7 @@ model {
     servidorHoje = componente 'Núcleo do servidor' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/financas, /api/eu e /api/pessoas, os routers da lista e dos desejos e o build das telas (ninho/telas/dist) em /; lê o NINHO_WORKSPACE, conferido pelo workspace.yaml da pasta, e passa a pasta às rotas de finanças; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/__init__.py', 'ninho/servidor']
@@ -55,7 +55,7 @@ model {
     financasNinhoHoje = componente 'Finanças' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem: lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
         codigo ['ninho/financas', 'ninho/banco.py']
@@ -74,9 +74,14 @@ model {
       codigo ['ninho/servidor/app.py']
     }
   }
-  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Atende /api/financas com a leitura, as edições, a conferência, os extratos e o aplicar (só para quem tem o módulo financas)' {
+  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Inclui o router /api/financas (só para quem tem o módulo financas)' {
     metadata {
       codigo ['ninho/servidor/app.py']
+    }
+  }
+  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)' {
+    metadata {
+      codigo ['ninho/financas/rotas.py']
     }
   }
   casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias)' {
@@ -129,14 +134,9 @@ model {
       codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/financas/edicoes.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo' {
+  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {
     metadata {
-      codigo ['ninho/banco.py', 'ninho/financas/avisos.py']
-    }
-  }
-  casaHoje.ninhoHoje.servidorHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {
-    metadata {
-      codigo ['ninho/servidor/app.py']
+      codigo ['ninho/banco.py', 'ninho/financas/avisos.py', 'ninho/financas/rotas.py']
     }
   }
   casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.lagoHoje 'Lê tabelas' {
@@ -187,10 +187,10 @@ views {
     // Mostra a seta do aplicar na CLI do DataForge, não no contêiner do DataForge.
     include casaHoje.dataforgeHoje.cliHoje
     include casaHoje.telasNinhoHoje
-    // Três setas dos componentes das telas chegam ao núcleo (componentes-telas.c4): sem um título dado
+    // Duas setas dos componentes das telas chegam ao núcleo (componentes-telas.c4): sem um título dado
     // aqui, a aresta sai '[...]' (df-8x0m.23.47.12).
     include casaHoje.telasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje with {
-      title 'Baixa a página, entra, sai, lê quem entrou e as pessoas, e chama /api/financas'
+      title 'Baixa a página, entra, sai, lê quem entrou e as pessoas'
     }
   }
 }

@@ -1,0 +1,432 @@
+"""The finance routes: ``/api/financas`` (``rotas``), which the server mounts behind the login for
+people who have the module ``financas``, and ``/api/admin/contas`` (``rotas_admin``), whose each
+account is, which it mounts for people with the admin mark. Here the calls of the finance modules
+are only translated to HTTP.
+
+The routes read the GetFinance workspace named by ``NINHO_WORKSPACE`` (its ``data/curated`` holds
+the published tables) on every request; finances keeps its edits there, not in the app database.
+"""
+import logging
+import os
+import sqlite3
+import uuid
+from datetime import date
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel
+
+from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura
+from ninho.servidor import banco, pessoas
+from ninho.servidor.dependencias import Pessoa, conexao
+
+rotas = APIRouter(prefix="/api/financas")
+rotas_admin = APIRouter(prefix="/api/admin")
+
+MES = r"^\d{4}-(0[1-9]|1[0-2])$"
+_APELIDO = "/investimentos/apelido"
+APELIDO = rotas.prefix + _APELIDO
+CONTAS = "/contas"
+CONTAS_E_DONOS = rotas_admin.prefix + CONTAS
+
+_STATUS = {"invalido": 422, "conflito": 409, "ausente": 404}
+_log = logging.getLogger("ninho")
+
+Conexao = Annotated[sqlite3.Connection, Depends(conexao)]
+
+
+def _workspace() -> Path:
+    pasta = os.environ.get("NINHO_WORKSPACE")  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
+    if not pasta:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "NINHO_WORKSPACE não definida")
+    if not (Path(pasta) / "workspace.yaml").is_file():
+        # A wrong folder must not be answered as "no data", nor get an app database created in it.
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "NINHO_WORKSPACE não é um workspace")
+    return Path(pasta).resolve()
+
+
+Workspace = Annotated[Path, Depends(_workspace)]
+
+
+@rotas.get("/transacoes")
+def transacoes(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dict:
+    """The classified transactions of one month (``mes=AAAA-MM``), newest first."""
+    ano, numero = map(int, mes.split("-"))
+    try:
+        linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1))
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    return {"mes": mes, "transacoes": linhas}
+
+
+@rotas.get("/meses")
+def meses(workspace: Workspace) -> dict:
+    """The months (``AAAA-MM``) that have transactions, newest first."""
+    try:
+        return {"meses": leitura.meses(workspace)}
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+
+
+@rotas.get("/resumo")
+def resumo(mes: Annotated[str, Query(pattern=MES)], workspace: Workspace) -> dict:
+    """The summary of one month (``mes=AAAA-MM``): totals, the single figures and the outgoings by
+    category, ready to show. A month with no data answers 200 with empty figures."""
+    ano, numero = map(int, mes.split("-"))
+    try:
+        corpo = leitura.resumo(workspace, date(ano, numero, 1))
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            f"tabela publicada ausente: {Path(str(erro)).name}") from erro
+    return {"mes": mes, **corpo}
+
+
+class Correcao(BaseModel):
+    subcategoria: str
+
+
+def _recusada(recusa: edicoes.Recusa) -> HTTPException:
+    return HTTPException(_STATUS[recusa.motivo], str(recusa))
+
+
+def _financistas(conn: Conexao) -> list[str]:
+    """The ids of the people who have the finance module: who may inherit the edits from before they had owners."""
+    return [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
+
+
+Financistas = Annotated[list[str], Depends(_financistas)]
+
+
+@rotas.get("/edicoes")
+def ler_edicoes(pessoa: Pessoa, financistas: Financistas,
+                workspace: Workspace) -> dict:
+    """The person's corrections, the categories to choose from and whether there are edits not applied yet."""
+    try:
+        return edicoes.ler(workspace, pessoa["id"], financistas)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas.put("/correcoes/{transacao_id:path}")
+def corrigir(transacao_id: str, corpo: Correcao, pessoa: Pessoa,
+             financistas: Financistas, workspace: Workspace) -> dict:
+    """Set the category of one transaction; the published tables change at the next "apply"."""
+    try:
+        edicoes.corrigir(workspace, pessoa["id"], financistas, transacao_id, corpo.subcategoria)
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return {"transacao_id": transacao_id, "subcategoria": corpo.subcategoria.strip()}
+
+
+@rotas.delete("/correcoes/{transacao_id:path}", status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_correcao(transacao_id: str, pessoa: Pessoa,
+                      financistas: Financistas, workspace: Workspace) -> None:
+    try:
+        edicoes.desfazer(workspace, pessoa["id"], financistas, transacao_id)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+class Categoria(BaseModel):
+    subcategoria: str
+    categoria: str
+    tipo: str
+
+
+class Regra(BaseModel):
+    padrao: str
+    subcategoria: str
+
+
+def _escrever(workspace: Path, funcao: str, pessoa: dict, financistas: list[str], *args: str | None) -> None:
+    """One write of the dictionary or the rules, on behalf of the person logged in."""
+    try:
+        getattr(edicoes, funcao)(workspace, pessoa["id"], financistas, *args)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+def _com_efeito(regra: Regra, pessoa: dict, financistas: list[str], workspace: Path) -> dict:
+    """The answer of a saved rule: the rule and what it does to the published transactions (null while there are none)."""
+    try:
+        efeito = edicoes.efeito_da_regra(workspace, pessoa["id"], financistas, regra.padrao)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return {"regra": regra, "efeito": efeito}
+
+
+@rotas.post("/categorias", status_code=status.HTTP_201_CREATED)
+def criar_categoria(corpo: Categoria, pessoa: Pessoa, financistas: Financistas,
+                    workspace: Workspace) -> Categoria:
+    _escrever(workspace, "salvar_categoria", pessoa, financistas, None, corpo.subcategoria, corpo.categoria, corpo.tipo)
+    return corpo
+
+
+@rotas.put("/categorias/{subcategoria:path}")
+def alterar_categoria(subcategoria: str, corpo: Categoria, pessoa: Pessoa,
+                      financistas: Financistas, workspace: Workspace) -> Categoria:
+    _escrever(workspace, "salvar_categoria", pessoa, financistas, subcategoria, corpo.subcategoria, corpo.categoria, corpo.tipo)
+    return corpo
+
+
+@rotas.delete("/categorias/{subcategoria:path}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_categoria(subcategoria: str, pessoa: Pessoa,
+                      financistas: Financistas, workspace: Workspace) -> None:
+    _escrever(workspace, "excluir_categoria", pessoa, financistas, subcategoria)
+
+
+@rotas.post("/regras", status_code=status.HTTP_201_CREATED)
+def criar_regra(corpo: Regra, pessoa: Pessoa, financistas: Financistas,
+                workspace: Workspace) -> dict:
+    _escrever(workspace, "salvar_regra", pessoa, financistas, None, corpo.padrao, corpo.subcategoria)
+    return _com_efeito(corpo, pessoa, financistas, workspace)
+
+
+@rotas.put("/regras/{padrao:path}")
+def alterar_regra(padrao: str, corpo: Regra, pessoa: Pessoa,
+                  financistas: Financistas, workspace: Workspace) -> dict:
+    _escrever(workspace, "salvar_regra", pessoa, financistas, padrao, corpo.padrao, corpo.subcategoria)
+    return _com_efeito(corpo, pessoa, financistas, workspace)
+
+
+@rotas.delete("/regras/{padrao:path}", status_code=status.HTTP_204_NO_CONTENT)
+def excluir_regra(padrao: str, pessoa: Pessoa, financistas: Financistas,
+                  workspace: Workspace) -> None:
+    _escrever(workspace, "excluir_regra", pessoa, financistas, padrao)
+
+
+class Explicacao(BaseModel):
+    motivo: str
+
+
+@rotas.get("/conferencia")
+def conferencia(pessoa: Pessoa, financistas: Financistas,
+                workspace: Workspace) -> dict:
+    """The balance check: the intervals by account (``intervalos``), the suspect entries (``suspeitos``)
+    and the explanations the person marked (``explicacoes``). A table the pipeline has not published
+    is null, so the screen says which one is missing. The two tables are the house's, not filtered by person."""
+    try:
+        explicacoes = edicoes.explicacoes(workspace, pessoa["id"], financistas)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return {"intervalos": leitura.conferencia_saldo(workspace), "suspeitos": leitura.lancamentos_suspeitos(workspace),
+            "explicacoes": explicacoes}
+
+
+@rotas.get("/avisos")
+def avisos_do_pipeline(workspace: Workspace) -> dict:
+    """What the pipeline left pending (a data warning, a failed run), for the top of the finance
+    screens; an empty list after a good run. The server only reads: the pipeline clears it.
+    ``ultima_rodada_boa`` is when the last good run ended (null when none is recorded): a run that
+    never starts leaves no notice, and the screen says how old the data is."""
+    return {"avisos": avisos.pendentes(workspace), "ultima_rodada_boa": avisos.ultima_rodada_boa(workspace)}
+
+
+@rotas.put("/explicacoes/{conta}/{ate:path}")
+def explicar(conta: str, ate: str, corpo: Explicacao, pessoa: Pessoa,  # noqa: PLR0913 -- the path parts and the body and the person and the list and the workspace
+             financistas: Financistas, workspace: Workspace) -> dict:
+    """Mark an interval that does not close as a difference the person explains."""
+    try:
+        return edicoes.explicar(workspace, pessoa["id"], financistas, conta, ate, corpo.motivo)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas.delete("/explicacoes/{conta}/{ate:path}", status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_explicacao(conta: str, ate: str, pessoa: Pessoa,
+                        financistas: Financistas, workspace: Workspace) -> None:
+    try:
+        edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, conta, ate)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
+    """The reason goes to the server's log, not to the screen: it can carry paths of this machine."""
+    _log.error("o DataForge não respondeu: %s", erro)
+    return HTTPException(status.HTTP_502_BAD_GATEWAY, "o DataForge não respondeu; o motivo está no log do servidor")
+
+
+@rotas.post("/aplicar", status_code=status.HTTP_202_ACCEPTED)
+def pedir_aplicar(workspace: Workspace) -> dict:
+    """Ask the engine to redo the categories and the numbers; answers the run to follow, which is
+    the apply already running when there is one. 409 while another job holds the workspace."""
+    try:
+        return aplicar.pedir(workspace)
+    except aplicar.Ocupado as ocupado:
+        qual = f"o job {ocupado.job}" if ocupado.job else "outra execução"
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"{qual} está rodando; tente de novo quando acabar") from ocupado
+    except aplicar.SemMotor as erro:
+        raise _sem_motor(erro) from erro
+
+
+@rotas.get("/aplicar/{run_id}")
+def andamento_aplicar(run_id: uuid.UUID, workspace: Workspace,
+                      esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
+    """The state of an apply run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
+    try:
+        return aplicar.andamento(workspace, str(run_id), esperar)
+    except aplicar.Desconhecida as erro:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "execução não encontrada") from erro
+    except aplicar.SemMotor as erro:
+        raise _sem_motor(erro) from erro
+
+
+_STATUS_EXTRATO = {"grande": 413, "nome": 422, "invalido": 422, "conflito": 409}
+
+
+def _pasta_extratos() -> Path:
+    """The folder of the statement PDFs, ``extratos`` beside the app database; it is made by the first upload."""
+    try:
+        return banco.caminho().parent / "extratos"
+    except banco.SemBanco as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
+
+
+def _extrato_pedido(workspace: Path) -> dict:
+    """The engine's answer to the ``extrato`` job. 409 while another job holds the workspace; 502 when the engine fails."""
+    try:
+        return extratos.pedir(workspace)
+    except aplicar.Ocupado as ocupado:
+        qual = f"o job {ocupado.job}" if ocupado.job else "outra execução"
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{qual} está rodando; tente de novo quando acabar") from ocupado
+    except aplicar.SemMotor as erro:
+        raise _sem_motor(erro) from erro
+
+
+@rotas.post("/extratos", status_code=status.HTTP_201_CREATED)
+async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noqa: PLR0913 -- the request and the name and the person and the connection and the folder and the workspace
+                         pessoa: Pessoa,
+                         conn: Conexao,
+                         pasta: Annotated[Path, Depends(_pasta_extratos)],
+                         workspace: Workspace) -> dict:
+    """Keep the PDF of a bank statement (the raw body, ``Content-Type: application/pdf``, its file name in
+    ``nome``) as sent by the person, and ask the engine for the ``extrato`` job. The PDF stays even
+    when the job cannot be asked: ``execucao`` is then null and ``aviso`` says why (502 when the engine fails)."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
+    try:
+        dados = await extratos.ler_corpo(request.stream(), request.headers.get("content-length", ""))
+        guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa["id"], nome, dados)
+    except extratos.Recusa as recusa:
+        raise HTTPException(_STATUS_EXTRATO[recusa.motivo], str(recusa)) from recusa
+    try:
+        return {**guardado, "execucao": await run_in_threadpool(_extrato_pedido, workspace), "aviso": None}
+    except HTTPException as erro:
+        if erro.status_code == status.HTTP_409_CONFLICT:
+            return {**guardado, "execucao": None, "aviso": erro.detail}
+        raise HTTPException(erro.status_code, f"o PDF foi guardado como {guardado['arquivo']}, mas o job extrato "
+                                              f"não foi pedido: {erro.detail}") from erro
+
+
+@rotas.get("/extratos")
+def listar_extratos(pessoa: Pessoa,
+                    conn: Conexao,
+                    pasta: Annotated[Path, Depends(_pasta_extratos)]) -> dict:
+    """The PDFs the person logged in sent, the newest first; nobody sees the ones of another person."""
+    return {"arquivos": extratos.listar(conn, pasta, pessoa["id"])}
+
+
+@rotas.post("/extratos/job", status_code=status.HTTP_202_ACCEPTED)
+def pedir_extrato(workspace: Workspace) -> dict:
+    """Ask the engine for the ``extrato`` job again (when an upload found the workspace busy); the run to follow."""
+    return _extrato_pedido(workspace)
+
+
+@rotas.get("/extratos/{run_id}")
+def andamento_extrato(run_id: uuid.UUID, workspace: Workspace,
+                      esperar: Annotated[float, Query(ge=0, le=60)] = 0) -> dict:
+    """The state of an ``extrato`` run; ``esperar`` (seconds, up to 60) holds the answer until it ends."""
+    return andamento_aplicar(run_id, workspace, esperar)
+
+
+class Investimento(BaseModel):
+    holding_uuid: str   # in the body, never in the path: the access log keeps every path
+
+
+class Apelido(Investimento):
+    apelido: str
+
+
+_HOLDINGS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.HOLDINGS}")
+
+
+@rotas.get("/investimentos")
+def listar_investimentos(pessoa: Pessoa, financistas: Financistas,
+                         workspace: Workspace) -> dict:
+    """Every holding the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
+    ``vencimento``, ``valor``, ``conta_no_investido``) with ``apelido``, the alias the person saved
+    (applied or not) or null, and ``investido``, the sum of the ones that count."""
+    try:
+        return investimentos.listar(workspace, pessoa["id"], financistas)
+    except leitura.TabelaAusente as erro:
+        raise _HOLDINGS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas.put(_APELIDO)
+def apelidar_investimento(corpo: Apelido, pessoa: Pessoa, financistas: Financistas,
+                          workspace: Workspace) -> Apelido:
+    """Give a holding the alias of the person logged in; the published name changes at the next "apply".
+    A holding that was not published is 404."""
+    try:
+        investimentos.apelidar(workspace, pessoa["id"], financistas, corpo.holding_uuid, corpo.apelido)
+    except leitura.TabelaAusente as erro:
+        raise _HOLDINGS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return Apelido(holding_uuid=corpo.holding_uuid, apelido=corpo.apelido.strip())
+
+
+@rotas.delete(_APELIDO, status_code=status.HTTP_204_NO_CONTENT)
+def tirar_apelido_do_investimento(corpo: Investimento, pessoa: Pessoa,
+                                  financistas: Financistas, workspace: Workspace) -> None:
+    """Remove the alias of the person logged in; 404 when the holding has none of hers."""
+    try:
+        investimentos.tirar_apelido(workspace, pessoa["id"], financistas, corpo.holding_uuid)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+class Dono(BaseModel):
+    account_uuid: str       # in the body, never in the path: the access log keeps every path, and this id carries real digits
+    pessoa_id: str | None   # required: null says "nobody's", a missing field is a mistake
+
+
+_CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.CONTAS}")
+
+
+@rotas_admin.get(CONTAS)
+def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
+    """Every account the pipeline published (``account_uuid``, ``nome``, ``instituicao``, ``tipo``)
+    with ``pessoa_id``, its owner's id, or null when nobody was marked. Admin only."""
+    try:
+        return {"contas": donos.listar(workspace, financistas)}
+    except leitura.TabelaAusente as erro:
+        raise _CONTAS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas_admin.put(CONTAS)
+def marcar_dono(corpo: Dono, financistas: Financistas, conn: Conexao,
+                workspace: Workspace) -> Dono:
+    """Say whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or that it is nobody's
+    (``"pessoa_id": null``). Admin only. An account that was not published or a person who does not
+    exist is 404. It is an edit: the published tables change at the next "apply"."""
+    if corpo.pessoa_id is not None and pessoas.por_id(conn, corpo.pessoa_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
+    try:
+        donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id)
+    except leitura.TabelaAusente as erro:
+        raise _CONTAS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    return corpo
+
