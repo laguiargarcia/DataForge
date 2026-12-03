@@ -40,8 +40,8 @@ where to look up the script that writes a table; what each curated table holds:
   (`cleansed2curated_investments.py::stored`, df-jppv.1): an id keeps the `holding_uuid` it got and a
   reconnected holding takes the one its natural key had, with or without an entry in
   `config/investments.yaml`. A lake from before that table starts it from the last run's
-  `dim_investment`. Losing the table loses the identities the file once gave (the backup does not
-  copy it, df-jppv.9).
+  `dim_investment`. Losing the table loses the identities the file once gave; the weekly backup zips it
+  (df-jppv.9).
 - **Check before write** with `validate()` (decided in ADR 0004): an impossible finding fails the task and
   every task downstream of it in the data chain is skipped, so their curated tables keep yesterday's;
   `calendar` and the check tasks whose edges accept `skipped` (`extrato`, `conferencia_fatura`) still

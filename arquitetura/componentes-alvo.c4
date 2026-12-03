@@ -756,7 +756,7 @@ model {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
     }
   }
-  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw' {
+  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw e cleansed.holding_identities' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
     }
