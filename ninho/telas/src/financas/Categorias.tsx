@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type Regra } from './api'
+import { useCallback, useState } from 'react'
+import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type DeQuem, type Regra } from './api'
 import { mensagem } from './aplicar'
+import { SEM_DONO } from './deQuem'
 import { textoEfeito } from './efeito'
 import { useLeitura } from './leitura'
 
@@ -8,7 +9,8 @@ import { useLeitura } from './leitura'
 // (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
 // para criar, mudar e apagar (apagar pede confirmação). Cada gravação vale na hora no servidor; os
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
-// aparece por `aoGravar`. Lista vazia é o estado normal da pessoa nova.
+// aparece por `aoGravar`. Lista vazia é o estado normal da pessoa nova. Com os dados de outra pessoa as listas
+// só mostram: nenhuma linha abre e nada se adiciona; as contas sem dono não têm categorias nem regras.
 
 type Campo<T> = { campo: keyof T & string; rotulo: string; opcoes?: string[] }
 type Aviso = { resumo: string; aviso: string | null }
@@ -16,6 +18,7 @@ type Aviso = { resumo: string; aviso: string | null }
 const NOVO = '\0novo'
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40'
 const botaoLeve = 'h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40'
+const classeLinha = 'w-full min-h-14 px-4 py-2.5 flex flex-col justify-center items-start text-left'
 
 type SecaoProps<T extends Record<string, string>> = Readonly<{
   titulo: string
@@ -30,6 +33,8 @@ type SecaoProps<T extends Record<string, string>> = Readonly<{
   salvar: (antiga: string | null, item: T) => Promise<Aviso | null>
   apagar: (chave: string) => Promise<void>
   avisoDeApagar: string
+  /** Os dados de outra pessoa: só a lista, sem formulário. */
+  soLeitura: boolean
 }>
 
 function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
@@ -111,33 +116,54 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
         {p.itens.map(item => {
           const chave = p.chave(item)
           const [destaque, detalhe] = p.linha(item)
+          const texto = (
+            <>
+              <span className="font-medium break-words max-w-full">{destaque}</span>
+              <span className="text-[14px] text-secundario break-words max-w-full">{detalhe}</span>
+            </>
+          )
           return (
             <li key={chave} className="border-t border-linha">
-              <button type="button" aria-expanded={aberta === chave} onClick={() => abrir(chave, item)}
-                className="w-full min-h-14 px-4 py-2.5 flex flex-col justify-center items-start text-left">
-                <span className="font-medium break-words max-w-full">{destaque}</span>
-                <span className="text-[14px] text-secundario break-words max-w-full">{detalhe}</span>
-              </button>
+              {p.soLeitura ? <div className={classeLinha}>{texto}</div> : (
+                <button type="button" aria-expanded={aberta === chave} onClick={() => abrir(chave, item)} className={classeLinha}>
+                  {texto}
+                </button>
+              )}
               {aberta === chave && formulario(chave)}
             </li>
           )
         })}
       </ul>
-      <div className="px-4 pt-2">
-        <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
-      </div>
+      {!p.soLeitura && (
+        <div className="px-4 pt-2">
+          <button type="button" aria-expanded={aberta === NOVO} onClick={() => abrir(NOVO, p.novo)} className={botao}>{p.adicionar}</button>
+        </div>
+      )}
       {aberta === NOVO && <div className="pt-3">{formulario(null)}</div>}
     </section>
   )
 }
 
-export function Categorias({ aplicados, aoGravar }: Readonly<{
+type Props = Readonly<{
+  /** De quem são as categorias (null: de quem entrou, a única que grava). */
+  pessoa: DeQuem
   /** Quantos aplicar terminaram: o dicionário publicado pode ter mudado, relê. */
   aplicados: number
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
   aoGravar: () => void
-}>) {
-  const { carga, carregar } = useLeitura(lerEdicoes, aplicados)
+}>
+
+export function Categorias(props: Props) {
+  if (props.pessoa === SEM_DONO) {
+    return <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">As contas sem dono não têm categorias nem regras: elas usam as de quem for marcado dono no Painel.</p>
+  }
+  return <DaPessoa {...props} />
+}
+
+function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
+  const ler = useCallback(() => lerEdicoes(pessoa), [pessoa])
+  const { carga, carregar } = useLeitura(ler, aplicados)
+  const soLeitura = pessoa !== null
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
   if (carga.fase === 'erro') {
@@ -160,7 +186,7 @@ export function Categorias({ aplicados, aoGravar }: Readonly<{
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="m-0 px-1 text-[14px] text-secundario">Cada gravação vale na hora; os números mudam depois do Aplicar.</p>
+      {!soLeitura && <p className="m-0 px-1 text-[14px] text-secundario">Cada gravação vale na hora; os números mudam depois do Aplicar.</p>}
       <Secao<Regra>
         titulo="Regras" adicionar="Adicionar regra" vazio="Nenhuma regra ainda."
         itens={regras} chave={r => r.padrao} novo={{ padrao: '', subcategoria: '' }}
@@ -171,7 +197,7 @@ export function Categorias({ aplicados, aoGravar }: Readonly<{
         linha={r => [r.padrao, r.subcategoria]}
         salvar={(antigo, r) => gravou(salvarRegra(antigo, r)).then(({ efeito }) => (efeito ? textoEfeito(efeito, r.subcategoria) : null))}
         apagar={chave => gravou(apagarRegra(chave))}
-        avisoDeApagar="Apagar esta regra?"
+        avisoDeApagar="Apagar esta regra?" soLeitura={soLeitura}
       />
       <Secao<Categoria>
         titulo="Dicionário de categorias" adicionar="Adicionar categoria" vazio="Nenhuma categoria ainda."
@@ -184,7 +210,7 @@ export function Categorias({ aplicados, aoGravar }: Readonly<{
         linha={c => [c.subcategoria, `${c.categoria} · ${c.tipo}`]}
         salvar={(antiga, c) => gravou(salvarCategoria(antiga, c)).then(() => null)}
         apagar={chave => gravou(apagarCategoria(chave))}
-        avisoDeApagar="Apagar esta categoria?"
+        avisoDeApagar="Apagar esta categoria?" soLeitura={soLeitura}
       />
     </div>
   )

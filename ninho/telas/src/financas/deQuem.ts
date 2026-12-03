@@ -1,0 +1,48 @@
+import type { Pessoa } from '../desejos/api'
+import type { Eu } from '../eu'
+
+// De quem são os dados que a tela de finanças mostra (df-8x0m.23.6.8.10). null é quem entrou: a tela
+// pede sem ?pessoa= e tudo se grava como antes. Só o admin escolhe outra pessoa, ou as contas sem dono,
+// e então a tela só lê: o servidor recusa toda escrita com ?pessoa= de outra pessoa, também a dele
+// (docs/architecture-v2/published-tables.md, "Routes of the house server").
+
+/** O ?pessoa= das linhas das contas que ninguém marcou (ninho/financas/rotas.py::SEM_DONO). */
+export const SEM_DONO = 'sem-dono'
+
+/** A escolha do endereço (?pessoa=): vale só para o admin, e o próprio id é o mesmo que não pedir. */
+export function deQuemInicial(eu: Eu, pedida: string | null): string | null {
+  if (!eu.admin || !pedida || pedida === eu.id) return null
+  return pedida
+}
+
+/** Com a lista de pessoas na mão, uma escolha que a casa não tem volta para quem entrou. */
+export function deQuemValido(escolha: string | null, pessoas: readonly Pessoa[]): string | null {
+  if (escolha === null || escolha === SEM_DONO) return escolha
+  return pessoas.some(p => p.id === escolha) ? escolha : null
+}
+
+export type Opcao = { valor: string; rotulo: string }
+
+/** As opções do seletor: quem entrou (valor vazio), as outras pessoas da casa e as contas sem dono. Sem a
+ * lista (não veio), a escolha de agora fica como "Outra pessoa", para o seletor não mentir. */
+export function opcoesDeQuem(eu: Eu, pessoas: readonly Pessoa[] | null, escolha: string | null): Opcao[] {
+  const outras = pessoas
+    ? pessoas.filter(p => p.id !== eu.id).map(p => ({ valor: p.id, rotulo: p.nome }))
+    : (escolha !== null && escolha !== SEM_DONO ? [{ valor: escolha, rotulo: 'Outra pessoa' }] : [])
+  return [{ valor: '', rotulo: `${eu.nome} (você)` }, ...outras, { valor: SEM_DONO, rotulo: 'Sem dono' }]
+}
+
+/** O que a tela diz quando o admin olha dados que não são dele: por que nada ali se grava. */
+export function avisoSoLeitura(escolha: string, pessoas: readonly Pessoa[] | null): string {
+  if (escolha === SEM_DONO) {
+    return 'Você está vendo as contas sem dono, só para ler: nada se edita nelas. O dono de uma conta se marca no Painel.'
+  }
+  const nome = pessoas?.find(p => p.id === escolha)?.nome
+  if (!nome) return 'Você está vendo as finanças de outra pessoa, só para ler: corrigir, regras, apelidos, explicações, extratos e o Aplicar são dela.'
+  return `Você está vendo as finanças de ${nome}, só para ler: corrigir, regras, apelidos, explicações, extratos e o Aplicar são de ${nome}.`
+}
+
+/** O que a parte Extratos diz no lugar do envio e da lista: o servidor só dá a quem entrou os extratos dela. */
+export const extratosSoLeitura = (escolha: string) => (escolha === SEM_DONO
+  ? 'O extrato de uma conta sem dono se envia nos seus Extratos: escolha você em De quem.'
+  : 'Os extratos ficam com quem os enviou: só ela vê a lista dela e envia um PDF.')

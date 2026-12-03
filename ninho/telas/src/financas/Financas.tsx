@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { lerPessoas, type Pessoa } from '../desejos/api'
+import type { Eu } from '../eu'
 import { lerMeses } from './api'
 import { Avisos } from './Avisos'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
+import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
 import { Extratos } from './Extratos'
 import { Investimentos } from './Investimentos'
 import { opcoesDeMes, vizinho } from './filtro'
@@ -17,6 +20,9 @@ import { Logo } from '../Logo'
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
+// Só o admin vê "De quem" (df-8x0m.23.6.8.10): de quem são os dados de todas as partes, no endereço (?pessoa=).
+// Com outra pessoa (ou as contas sem dono) a tela só lê e diz por quê; o conteúdo se monta de novo a cada troca,
+// para nada de uma pessoa ficar na tela da outra.
 
 const PARTES = [
   { id: 'transacoes', rotulo: 'Transações' },
@@ -39,6 +45,9 @@ function mesInicial(): string {
   return mesValido(pedido) ? pedido : mesDe(new Date())
 }
 
+/** O ?pessoa= do endereço, que só o admin usa (src/financas/deQuem.ts). */
+const pessoaPedida = () => new URLSearchParams(location.search).get('pessoa')
+
 function parteInicial(): Parte {
   const pedida = new URLSearchParams(location.search).get('parte')
   return PARTES.find(p => p.id === pedida)?.id ?? PARTE_INICIAL
@@ -49,9 +58,12 @@ const Seta = ({ d }: { d: string }) => (
 )
 const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
 
-export function Financas() {
+export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   const [mes, setMes] = useState(mesInicial)
   const [parte, setParte] = useState(parteInicial)
+  const [deQuem, setDeQuem] = useState(() => deQuemInicial(eu, pessoaPedida()))
+  // As pessoas da casa, só para o admin: undefined enquanto não veio, null quando não veio.
+  const [pessoas, setPessoas] = useState<Pessoa[] | null | undefined>(undefined)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
@@ -59,14 +71,25 @@ export function Financas() {
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
 
   useEffect(() => {
-    // Só o ?mes= e o ?parte= são desta tela: o resto do endereço (o ?tela= da casca) fica como está.
+    // Só o ?mes=, o ?parte= e o ?pessoa= são desta tela: o resto do endereço (o ?tela= da casca) fica como está.
+    // Um ?pessoa= que não vale (de quem não é admin, ou de quem a casa não tem) sai do endereço.
     const endereco = new URLSearchParams(location.search)
     endereco.set('mes', mes)
     if (parte === PARTE_INICIAL) endereco.delete('parte')
     else endereco.set('parte', parte)
+    if (deQuem === null) endereco.delete('pessoa')
+    else endereco.set('pessoa', deQuem)
     history.replaceState(null, '', `?${endereco}`)
-  }, [mes, parte])
-  useEffect(() => { lerMeses().then(setMeses, () => setMeses(null)) }, [])
+  }, [mes, parte, deQuem])
+  useEffect(() => {
+    if (!eu.admin) return
+    lerPessoas().then(lidas => { setPessoas(lidas); setDeQuem(d => deQuemValido(d, lidas)) }, () => setPessoas(null))
+  }, [eu.admin])
+  // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
+  const esperando = deQuem !== null && pessoas === undefined
+  useEffect(() => {
+    if (!esperando) lerMeses(deQuem).then(setMeses, () => setMeses(null))
+  }, [deQuem, esperando])
 
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
@@ -77,6 +100,7 @@ export function Financas() {
     partes.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [parte])
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
+  const soLeitura = deQuem !== null
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
@@ -114,15 +138,34 @@ export function Financas() {
         </div>
       </header>
 
-      <main className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-        <Avisos aplicados={aplicados} />
-        <Transacoes mes={mes} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
-        {parte === 'resumo' && <Resumo mes={mes} aplicados={aplicados} />}
-        {parte === 'investimentos' && <Investimentos aplicados={aplicados} aoGravar={aoGravar} />}
-        {parte === 'categorias' && <Categorias aplicados={aplicados} aoGravar={aoGravar} />}
-        {parte === 'conferencia' && <Conferencia aplicados={aplicados} aoGravar={aoGravar} />}
-        {parte === 'extratos' && <Extratos aoTerminar={aoAplicar} />}
-      </main>
+      {/* Fora do cabeçalho fixo: no celular ele já tem três linhas, e o detalhe fixo da Conferência conta com a altura dele. */}
+      {eu.admin && (
+        <section aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
+          <div className={`rounded-[20px] px-4 py-3 flex flex-col gap-2 ${soLeitura ? 'bg-ativa' : 'bg-cartao'}`}>
+            <label className="flex items-center justify-between gap-3">
+              <span className="font-medium text-secundario shrink-0">De quem</span>
+              <select aria-label="De quem" value={deQuem ?? ''} onChange={e => setDeQuem(e.target.value || null)}
+                className="h-11 min-w-0 rounded-[10px] bg-faixa px-3 font-medium text-texto">
+                {opcoesDeQuem(eu, pessoas ?? null, deQuem).map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+              </select>
+            </label>
+            {soLeitura && <p className="m-0 break-words">{avisoSoLeitura(deQuem, pessoas ?? null)}</p>}
+          </div>
+        </section>
+      )}
+      {esperando ? <p className="m-0 px-4 py-6 text-secundario">Carregando…</p> : (
+        <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
+          <Avisos aplicados={aplicados} />
+          <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
+          {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
+          {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
+          {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
+          {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
+          {parte === 'extratos' && (soLeitura
+            ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
+            : <Extratos aoTerminar={aoAplicar} />)}
+        </main>
+      )}
     </div>
   )
 }

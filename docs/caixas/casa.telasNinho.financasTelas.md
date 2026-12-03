@@ -17,6 +17,24 @@ status: pronto
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
+- "De quem" (df-8x0m.23.6.8.10): only the admin (`admin` of `/api/eu`) sees it, a card at the top of the content,
+  outside the sticky header (`Financas.tsx::Financas`; rules in `src/financas/deQuem.ts`). It offers himself
+  ("<name> (você)", the default), every person of `GET /api/pessoas` and "Sem dono"; the choice holds for every
+  part and stays in the address as `?pessoa=<id>` or `?pessoa=sem-dono` (himself: no parameter). The list offers
+  everyone of the house, not only who has the finance module: no route says who has it, and an account can be
+  marked to anyone in the control panel. The six reads send it (`src/financas/api.ts::comPessoa`: `transacoes`,
+  `meses`, `resumo`, `edicoes`, `investimentos`, `conferencia`); no write ever does. A `?pessoa=` of someone who
+  is not admin is dropped from the address and never sent (`src/financas/deQuem.ts::deQuemInicial`); one the house does not have falls
+  back to himself once `/api/pessoas` answers, and nothing is read before (`src/financas/deQuem.ts::deQuemValido`). Each change mounts the
+  content again, so nothing of one person stays on the other's screen.
+- Read-only while the admin looks at another person or at "Sem dono" (the server refuses every write carrying
+  `?pessoa=` of someone else, his too). The card says so in words (`src/financas/deQuem.ts::avisoSoLeitura`), and no
+  write control is offered: the transactions do not open (`Linha.tsx::Linha`, `soLeitura`), "Aplicar" and its
+  "Tentar de novo" do not show (her pending edits still say "Há edições não aplicadas"), the holdings do not open,
+  the Categorias show the two lists without forms or "Adicionar", the Conferência shows an explanation but not
+  "Marcar como explicado" or "Desfazer", and the Extratos part shows a sentence instead of the upload and the list
+  (`GET /extratos` is only one's own; `src/financas/deQuem.ts::extratosSoLeitura`). "Sem dono" has no edits (`/edicoes` answers 422):
+  the screen does not ask for them, and the Categorias say the unowned accounts have none.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
@@ -137,9 +155,13 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/financas/{api,aplicar,avisos,conferencia,efeito,extratos,filtro,formato,Linha}.test.ts`; browser tests
+`npm test` runs `src/financas/{api,aplicar,avisos,conferencia,deQuem,efeito,extratos,filtro,formato,Linha}.test.ts`; browser tests
 `e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category) and `e2e/entrar.spec.ts`
-"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as cinco partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). Commands: [commands.md, "The ninho screen"](../commands.md).
+"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as cinco partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
+(in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
+"Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
+no request other than a GET), and someone who is not admin (`/api/eu` served without the mark) with `?pessoa=`
+typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 

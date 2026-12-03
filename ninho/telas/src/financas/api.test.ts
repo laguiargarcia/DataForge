@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ErroPedido } from '../pedido'
-import { andamento, andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerAvisos, lerMeses, lerResumo, lerTransacoes } from './api'
+import { andamento, andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, apagarCategoria, desfazerExplicacao, explicar, lerConferencia, apagarRegra, corrigir, desfazer, salvarCategoria, salvarRegra, lerAvisos, lerEdicoes, lerInvestimentos, lerMeses, lerResumo, lerTransacoes } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -16,8 +16,25 @@ afterEach(() => vi.unstubAllGlobals())
 describe('api', () => {
   it('pede as transações do mês, relativo à página', async () => {
     const f = falso(resposta(200, { mes: '2026-06', transacoes: [{ id: 'a' }] }))
-    expect(await lerTransacoes('2026-06')).toEqual([{ id: 'a' }])
+    expect(await lerTransacoes('2026-06', null)).toEqual([{ id: 'a' }])
     expect(f.mock.calls[0][0]).toBe('api/financas/transacoes?mes=2026-06')
+  })
+
+  it('as seis leituras levam a pessoa escolhida pelo admin, e as linhas sem dono, no endereço', async () => {
+    const f = falso(...Array.from({ length: 12 }, () => resposta(200, { transacoes: [], meses: [] })))
+    for (const pessoa of ['id beto/1', 'sem-dono']) {
+      await lerTransacoes('2026-06', pessoa)
+      await lerMeses(pessoa)
+      await lerResumo('2026-06', pessoa)
+      await lerEdicoes(pessoa)
+      await lerInvestimentos(pessoa)
+      await lerConferencia(pessoa)
+    }
+    expect(f.mock.calls.map(([u]) => u)).toEqual(['id%20beto%2F1', 'sem-dono'].flatMap(p => [
+      `api/financas/transacoes?mes=2026-06&pessoa=${p}`, `api/financas/meses?pessoa=${p}`,
+      `api/financas/resumo?mes=2026-06&pessoa=${p}`, `api/financas/edicoes?pessoa=${p}`,
+      `api/financas/investimentos?pessoa=${p}`, `api/financas/conferencia?pessoa=${p}`,
+    ]))
   })
 
   it('pede os avisos pendentes do pipeline', async () => {
@@ -29,7 +46,7 @@ describe('api', () => {
 
   it('pede os meses que existem', async () => {
     const f = falso(resposta(200, { meses: ['2026-06', '2026-05'] }))
-    expect(await lerMeses()).toEqual(['2026-06', '2026-05'])
+    expect(await lerMeses(null)).toEqual(['2026-06', '2026-05'])
     expect(f.mock.calls[0][0]).toBe('api/financas/meses')
   })
 
@@ -67,7 +84,7 @@ describe('api', () => {
 
   it('pede o resumo do mês, relativo à página', async () => {
     const f = falso(resposta(200, { mes: '2026-06', entrou: null, categorias: [] }))
-    expect((await lerResumo('2026-06')).categorias).toEqual([])
+    expect((await lerResumo('2026-06', null)).categorias).toEqual([])
     expect(f.mock.calls[0][0]).toBe('api/financas/resumo?mes=2026-06')
   })
 
@@ -89,7 +106,7 @@ describe('api', () => {
   it('lê a conferência: cada tabela pode vir null', async () => {
     const corpo = { intervalos: null, suspeitos: [], explicacoes: [] }
     const f = falso(resposta(200, corpo))
-    expect(await lerConferencia()).toEqual(corpo)
+    expect(await lerConferencia(null)).toEqual(corpo)
     expect(f.mock.calls[0][0]).toBe('api/financas/conferencia')
   })
 

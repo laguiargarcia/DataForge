@@ -1124,6 +1124,8 @@ test('na Conferência, num PC o detalhe mais alto que a janela rola até o últi
   const detalhe = page.getByRole('region', { name: 'Intervalo', exact: true })
   const ultimo = detalhe.getByText('Loja Fictícia 29', { exact: true })
   await ultimo.scrollIntoViewIfNeeded()
+  // A página do admin tem "De quem" acima do conteúdo: o detalhe só chega ao topo com a página rolada até o fim.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
   const caixa = (await ultimo.boundingBox())!
   expect(caixa.y + caixa.height).toBeLessThanOrEqual(barra.y)

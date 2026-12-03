@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { lerResumo, type CategoriaDoResumo, type Resumo as DoMes } from './api'
+import { lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } from './api'
 import { mensagem } from './aplicar'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
 
@@ -59,7 +59,7 @@ function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResu
   )
 }
 
-export function Resumo({ mes, aplicados }: Readonly<{ mes: string; aplicados: number }>) {
+export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pessoa: DeQuem; aplicados: number }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [aberta, setAberta] = useState<string | null>(null)
 
@@ -70,11 +70,11 @@ export function Resumo({ mes, aplicados }: Readonly<{ mes: string; aplicados: nu
     const minha = ++leitura.current
     setCarga({ fase: 'carregando' })
     setAberta(null)
-    lerResumo(mes).then(
+    lerResumo(mes, pessoa).then(
       valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [mes, aplicados])   // um aplicar que termina muda as tabelas publicadas: relê
+  }, [mes, pessoa, aplicados])   // um aplicar que termina muda as tabelas publicadas: relê
   useEffect(() => {
     carregar()
     return () => { leitura.current++ }

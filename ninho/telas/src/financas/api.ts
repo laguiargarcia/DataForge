@@ -45,10 +45,16 @@ export type Execucao = {
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
   pedirAoServidor<T>(metodo, `api/financas/${caminho}`, corpo)
 
-export const lerTransacoes = (mes: string) =>
-  pedir<{ mes: string; transacoes: Transacao[] }>('GET', `transacoes?mes=${mes}`).then(c => c.transacoes)
-export const lerMeses = () => pedir<{ meses: string[] }>('GET', 'meses').then(c => c.meses)
-export const lerEdicoes = () => pedir<Edicoes>('GET', 'edicoes')
+/** De quem uma leitura pede as linhas: null é quem entrou (sem ?pessoa=); o admin pede o id de outra pessoa
+ * ou `sem-dono` (src/financas/deQuem.ts). Só as seis leituras abaixo levam a pessoa: toda escrita vai sem. */
+export type DeQuem = string | null
+export const comPessoa = (caminho: string, pessoa: DeQuem) =>
+  pessoa === null ? caminho : `${caminho}${caminho.includes('?') ? '&' : '?'}pessoa=${encodeURIComponent(pessoa)}`
+
+export const lerTransacoes = (mes: string, pessoa: DeQuem) =>
+  pedir<{ mes: string; transacoes: Transacao[] }>('GET', comPessoa(`transacoes?mes=${mes}`, pessoa)).then(c => c.transacoes)
+export const lerMeses = (pessoa: DeQuem) => pedir<{ meses: string[] }>('GET', comPessoa('meses', pessoa)).then(c => c.meses)
+export const lerEdicoes = (pessoa: DeQuem) => pedir<Edicoes>('GET', comPessoa('edicoes', pessoa))
 export const corrigir = (id: string, subcategoria: string) =>
   pedir<Correcao>('PUT', 'correcoes', { transacao_id: id, subcategoria })
 export const desfazer = (id: string) => pedir<void>('DELETE', 'correcoes', { transacao_id: id })
@@ -79,7 +85,7 @@ export type Resumo = {
   investido: number | null
   categorias: CategoriaDoResumo[]
 }
-export const lerResumo = (mes: string) => pedir<Resumo>('GET', `resumo?mes=${mes}`)
+export const lerResumo = (mes: string, pessoa: DeQuem) => pedir<Resumo>('GET', comPessoa(`resumo?mes=${mes}`, pessoa))
 
 /** Um holding de report_investimentos_holdings (ninho/financas/leitura.py::COLUNAS_HOLDINGS): `nome` é o nome
  * publicado e `apelido` o que a pessoa gravou (aplicado ou não), ou null; o vencimento vem AAAA-MM-DD. */
@@ -95,7 +101,7 @@ export type Holding = {
 }
 /** Os holdings publicados, os que contam no Investido primeiro, e a soma dos que contam. */
 export type Investimentos = { holdings: Holding[]; investido: number }
-export const lerInvestimentos = () => pedir<Investimentos>('GET', 'investimentos')
+export const lerInvestimentos = (pessoa: DeQuem) => pedir<Investimentos>('GET', comPessoa('investimentos', pessoa))
 // O holding vai no corpo, nunca no endereço: o registro de acessos do servidor guarda o endereço.
 export const apelidar = (holding_uuid: string, apelido: string) =>
   pedir<{ holding_uuid: string; apelido: string }>('PUT', 'investimentos/apelido', { holding_uuid, apelido })
@@ -151,7 +157,7 @@ export type DadosConferencia = {
   suspeitos: LinhaSuspeito[] | null
   explicacoes: Explicacao[]
 }
-export const lerConferencia = () => pedir<DadosConferencia>('GET', 'conferencia')
+export const lerConferencia = (pessoa: DeQuem) => pedir<DadosConferencia>('GET', comPessoa('conferencia', pessoa))
 // A conta vai no corpo, nunca no endereço: o log de acesso do servidor guarda cada endereço, e o id da conta tem dígitos reais.
 // O fim do intervalo é um instante ISO ("2026-09-08T15:30:00+00:00").
 export const explicar = (conta: string, ate: string, motivo: string) =>
