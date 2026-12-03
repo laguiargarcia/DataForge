@@ -49,6 +49,9 @@ def _count(parquet_path: Path) -> int:
     return pl.read_parquet(str(parquet_path)).height
 
 
+MOCK_ITEM = {"id": "item-111", "status": "UPDATED", "lastUpdatedAt": "2026-06-01T05:00:00.000Z"}
+
+
 def test_landing2raw_writes_accounts_transactions_investments(tmp_path):
     raw_root = tmp_path / "raw"
 
@@ -66,7 +69,7 @@ def test_landing2raw_writes_accounts_transactions_investments(tmp_path):
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"apiKey": "test-token"}
         mock_get.return_value.status_code = 200
-        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments]
+        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
             "ITEMS_ID": ["item-111"],
@@ -90,7 +93,7 @@ def test_landing2raw_partition_stamped_with_ingestion_date(tmp_path):
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"apiKey": "test-token"}
         mock_get.return_value.status_code = 200
-        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments]
+        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
             "ITEMS_ID": ["item-111"],
@@ -120,7 +123,7 @@ def test_landing2raw_stamps_ingested_at_as_date(tmp_path):
         mock_post.return_value.status_code = 200
         mock_post.return_value.json.return_value = {"apiKey": "test-token"}
         mock_get.return_value.status_code = 200
-        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments]
+        mock_get.return_value.json.side_effect = [mock_accounts, mock_transactions, mock_investments, MOCK_ITEM]
 
         run_script("landing2raw", ["--target", "raw"], overrides={
             "ITEMS_ID": ["item-111"],

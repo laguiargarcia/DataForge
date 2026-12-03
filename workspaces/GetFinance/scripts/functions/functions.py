@@ -76,6 +76,18 @@ def list_accounts(item_id):
     return response.json()
 
 
+def get_item(item_id):
+    # The item itself: its lastUpdatedAt says when the bank connection last brought data (df-hm2fm).
+    token = get_api_token()
+    if token is None:
+        raise RuntimeError("get_item: Pluggy POST /auth answered 200 without an apiKey")
+    url = f"https://api.pluggy.ai/items/{item_id}"
+    headers = {"accept": JSON_MEDIA_TYPE, "X-API-KEY": token}
+    response = requests.get(url, headers=headers, timeout=PLUGGY_TIMEOUT_SECONDS)
+    _require_ok(response, "GET /items")
+    return response.json()
+
+
 def list_transactions(account_id):
     token = get_api_token()
     if token is None:
@@ -647,6 +659,22 @@ def _day(col):
     # The first 10 characters of `col` as a date, for raw text and typed dates alike; null when they
     # are not a YYYY-MM-DD day.
     return pl.col(col).cast(pl.Utf8).str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False)
+
+
+# An item of the MeuPluggy connector mirrors a connection of the owner's app and has no sync of its own:
+# it stays UPDATED while the original stops, and only its lastUpdatedAt shows it (df-hm2fm). An item
+# the owner knows is stopped goes in ITEM_IDS_PARADOS (the .env, next to ITEM_IDS) and stays quiet.
+STALE_ITEM_DAYS = 7
+STOPPED_ITEMS_OK = [item.strip() for item in os.getenv("ITEM_IDS_PARADOS", "").split(",") if item.strip()]
+
+
+def stale_item_rule(accepted=(), days=STALE_ITEM_DAYS):
+    # The rule "the item brought nothing for more than <days> days before the fetch" on raw.items,
+    # whose key is the item's position in ITEM_IDS (never its id). An item never updated is stale too.
+    last = _day("lastUpdatedAt")
+    stale = last.is_null() | ((_day("ingestion_date") - last).dt.total_days() > days)
+    return (f"item do Pluggy sem atualizar há mais de {days} dias", SUSPICIOUS,
+            stale & ~pl.col("id").is_in(list(accepted)))
 
 
 def run_day():

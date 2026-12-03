@@ -29,6 +29,11 @@ OUTPUT_SCHEMA = {
 }
 
 
+# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm): a warning, never a stop.
+item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "data.parquet")))
+if item_files:
+    validate(read_raw(item_files[-1:]), "raw.items", [stale_item_rule(STOPPED_ITEMS_OK)], key="item")
+
 files = sorted(_glob.glob(acc_glob))
 
 if not files:

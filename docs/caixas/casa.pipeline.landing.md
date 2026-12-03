@@ -14,7 +14,8 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 ## What it does, and what not
 
 - For each Pluggy item in `ITEM_IDS` it lists accounts, their transactions, the bills of CREDIT
-  accounts and the item's investments, stamps every record with `ingested_at`, the UTC day, and
+  accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status` and
+  `lastUpdatedAt`, with `item`, its position in `ITEM_IDS`; df-hm2fm), stamps every record with `ingested_at`, the UTC day, and
   writes one parquet partition per entity, `raw/<entity>/ingestion_date=<day>/data.parquet`
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job

@@ -1,3 +1,5 @@
+import json
+
 import polars as pl
 import pytest
 from hypothesis import given, settings
@@ -314,3 +316,52 @@ def test_current_account_ids_join_every_id_of_a_chain_of_reconnects(lives, cards
     assert {v for k, v in current.items() if k.startswith("acc-")} == {f"acc-{last}"}
     if cards:
         assert {v for k, v in current.items() if k.startswith("card-")} == {f"card-{last}"}
+
+
+# --- items that stopped updating (df-hm2fm) ---------------------------------------------------
+
+ITEM_COLS = ["id", "item", "status", "lastUpdatedAt", "ingested_at"]
+
+
+def _write_items(raw_root: Path, day: str, items: list[tuple]) -> None:
+    """One raw.items partition, all text as landing2raw writes it: each item as (id, position, lastUpdatedAt)."""
+    part_dir = raw_root / "items" / f"ingestion_date={day}"
+    part_dir.mkdir(parents=True, exist_ok=True)
+    rows = [{"id": i, "item": p, "status": "UPDATED", "lastUpdatedAt": u, "ingested_at": day} for i, p, u in items]
+    pl.DataFrame(rows, schema={c: pl.Utf8 for c in ITEM_COLS}).write_parquet(str(part_dir / "data.parquet"))
+
+
+def _item_findings(tmp_path: Path, **overrides) -> list[dict]:
+    _delta_util.run_script("raw2cleansed", "raw2cleansed_accounts", ["--source", "raw", "--target", "cleansed"],
+                           tmp_path, overrides=overrides)
+    return json.loads((tmp_path / "validation" / "raw.items.json").read_text(encoding="utf-8"))["findings"]
+
+
+def test_an_item_stale_for_more_than_the_limit_is_a_warning_naming_its_position_never_its_id(tmp_path):
+    _write_items(tmp_path / "raw", "2026-06-20", [
+        ("item-fresco", "1", "2026-06-19T05:00:00.000Z"),
+        ("item-parado", "2", "2025-12-01T05:00:00.000Z"),
+        ("item-no-limite", "3", "2026-06-13T05:00:00.000Z"),   # 7 days: not yet
+    ])
+    (finding,) = _item_findings(tmp_path)
+    assert finding["severity"] == "suspicious"
+    assert "item do Pluggy sem atualizar" in finding["rule"]
+    assert (finding["count"], finding["keys"]) == (1, ["2"])
+    assert "item-parado" not in json.dumps(finding)
+
+
+def test_an_item_never_updated_is_stale_and_an_accepted_item_is_quiet(tmp_path):
+    _write_items(tmp_path / "raw", "2026-06-20", [("item-novo", "1", None), ("item-parado", "2", "2025-12-01")])
+    assert [f["keys"] for f in _item_findings(tmp_path)] == [["1", "2"]]
+    assert _item_findings(tmp_path, STOPPED_ITEMS_OK=["item-parado", "item-novo"]) == []
+
+
+def test_only_the_latest_fetch_of_the_items_counts(tmp_path):
+    _write_items(tmp_path / "raw", "2026-06-01", [("item-a", "1", "2025-01-01")])
+    _write_items(tmp_path / "raw", "2026-06-20", [("item-a", "1", "2026-06-19")])
+    assert _item_findings(tmp_path) == []
+
+
+def test_without_a_raw_items_partition_there_is_no_items_check(tmp_path):
+    _run(tmp_path)
+    assert not (tmp_path / "validation" / "raw.items.json").exists()

@@ -47,7 +47,7 @@ connection) live in the workspace's `.env`: `workspaces/GetFinance/docs/commands
 | Endpoint | Wrapper | Notes |
 |----------|---------|-------|
 | `POST /auth` | `functions.py::get_api_token` | 2 h cache |
-| `GET /items/{id}` | (probe only) | item status + `connector` block |
+| `GET /items/{id}` | `raw/items` (`status`, `lastUpdatedAt`, position in `ITEM_IDS`) | item status + `connector` block; the stale-item warning reads it (df-hm2fm) |
 | `GET /accounts?itemId={id}` | `functions.py::list_accounts` | all accounts for one connection |
 | `GET /v2/transactions?accountId={id}` | `functions.py::list_transactions` | cursor: follows `next` until `null` |
 | `GET /bills?accountId={id}&pageSize=500&page=N` | `functions.py::list_bills` | CREDIT accounts only; page-based |
@@ -283,6 +283,13 @@ Stored data is only as fresh as the item's last sync. An item re-syncs two ways:
   feature.** `GET /items/{id}.nextAutoSyncAt` shows the next run (**`null` = no auto-sync**).
   On `LOGIN_ERROR` the item is dropped from auto-sync until reconnected; other errors retry
   hourly up to 5×, then drop.
+- **A MeuPluggy item (connector 200, §8) has neither**: it mirrors the owner's connection in the
+  MeuPluggy app, stays `UPDATED` when that one stops, and only its `lastUpdatedAt` shows it. So each
+  `finance_daily` lands every item's `lastUpdatedAt` in `raw/items`, and `transform_accounts` warns
+  (`suspicious`, so a data notice on the finance screen) for an item that brought nothing for more than
+  `STALE_ITEM_DAYS` (7) days before the fetch, naming its position in `ITEM_IDS`, never its id. An item
+  known to be stopped goes in `ITEM_IDS_PARADOS` in the same `.env` and stays quiet
+  (`scripts/functions/functions.py::stale_item_rule`, df-hm2fm).
 - **Manual** `PATCH /items/{id}`: triggers a fresh sync (optionally updating credentials).
   Rate-limited (20/min). Pluggy explicitly says **don't** build a batch `PATCH` loop for
   daily refresh — use auto-sync instead.

@@ -227,10 +227,13 @@ for k in range(3):
     })
 
 # --- stamp lineage + write partitions (same helper landing2raw.py uses) ---
-for rec in accounts + transactions + bills + investments:
+# The item, as landing2raw lands it: updated on the day of the fetch, so the demo has no stale item.
+items = [{"id": "item-show-0001", "item": "1", "status": "UPDATED", "lastUpdatedAt": f"{ingestion_date.isoformat()}T05:00:00.000Z"}]
+
+for rec in accounts + transactions + bills + investments + items:
     rec["ingested_at"] = ingested_at
 
 for entity, records in [("accounts", accounts), ("transactions", transactions),
-                        ("bills", bills), ("investments", investments)]:
+                        ("bills", bills), ("investments", investments), ("items", items)]:
     out = write_parquet_partition(args.target, entity, records, ingestion_date)
     print(f"{entity}: {len(records)} -> {out}")
