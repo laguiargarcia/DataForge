@@ -70,6 +70,6 @@ runs only when something failed, and no job has a `job` task. Tests:
 | Tasks → banco do DataForge (task row) | [db](../subsystems/db.md) |
 | Motor → Tasks (handler per task); Tasks → Motor (`job` task) | [engine](../subsystems/engine.md) |
 | Tasks → definição, histórico, compat | none; Python import |
-| Target: Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-alvo.c4::tasksAlvo->publicadasAlvo`, df-8x0m.23.45) | [engine-interface.md](../architecture-v2/engine-interface.md) |
+| Tasks → Tabelas publicadas, launches the check at the end of each job that writes a published table (`arquitetura/componentes-pipeline.c4::tasksHoje->publicadasHoje`, df-8x0m.23.45.2) | [engine-interface.md](../architecture-v2/engine-interface.md) |
 
 A failed run and a data warning go to a file channel that the ninho finance screen shows, written by script tasks of the workspace; no message leaves the house (`docs/architecture-v2/operations.md`; [validation](casa.pipeline.validation.md); df-hsey, df-ahua.3.2).

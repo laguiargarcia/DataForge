@@ -53,13 +53,27 @@ tasks:
       target: curated
     depends_on: [conferencia_saldo]
 
-  # Trip-wire (ADR 0004, df-ahua.3): when the last task failed or was skipped, this error task fails
-  # the run with its message. Since df-h864 the engine already fails a run whose failure nobody took
-  # over (run_status); the task stays so the run says why, and so a future alert task (when: failed)
-  # cannot turn the run into `success`.
+  # Tabelas publicadas (df-8x0m.23.45.2): compares the published tables this job rebuilds with their
+  # declared schema (scripts/report/publicadas.py) and fails naming each difference. Not fact_transaction,
+  # which only finance_daily writes: a difference there is fixed by that job's next run, not this one.
+  # Skipped when a task before it did not succeed. One attempt: a retry reads the same tables.
+  - name: conferir_publicadas
+    script: validation/conferir_publicadas.py
+    params:
+      target: curated
+      tabelas: fact_transaction_classified,edicao_aplicada,dim_account,report_saude,report_saude_categoria,report_cartao,report_investimentos,report_investimentos_holdings,report_liquidity,conferencia_saldo,lancamentos_suspeitos
+    depends_on: [lancamentos_suspeitos]
+    retry:
+      attempts: 1
+      delay_seconds: 0
+
+  # Trip-wire (ADR 0004, df-ahua.3): when the last task failed or was skipped (conferir_publicadas is
+  # skipped when any task before it did not succeed), this error task fails the run with its message.
+  # Since df-h864 the engine already fails a run whose failure nobody took over (run_status); the task
+  # stays so the run says why, and so a future alert task (when: failed) cannot turn the run into `success`.
   - name: job_failed
     type: error
     depends_on:
-      - {task: lancamentos_suspeitos, when: [failed, skipped]}
+      - {task: conferir_publicadas, when: [failed, skipped]}
     params:
       message: "reclassificar: uma tarefa falhou"

@@ -348,7 +348,7 @@ model {
       description 'A lista das tabelas que o pipeline publica para o servidor, com o esquema declarado no módulo finanças, e a task que, ao fim de cada job que escreve uma delas, compara as tabelas com o esquema e falha a rodada quando diferem'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
+        codigo ['workspaces/GetFinance/scripts/report/publicadas.py', 'workspaces/GetFinance/scripts/validation/conferir_publicadas.py']
         bead 'df-8x0m.23.45'
       }
     }
@@ -513,9 +513,13 @@ model {
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.publicadasAlvo 'Lança a conferência ao fim de cada job que escreve uma tabela publicada' {
-    #novo
     metadata {
-      bead 'df-8x0m.23.45'
+      codigo [
+        'dataforge/tasks/python_handler.py',
+        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
+        'workspaces/GetFinance/jobs/finance_demo/job.yaml',
+        'workspaces/GetFinance/jobs/reclassificar/job.yaml'
+      ]
     }
   }
 
@@ -831,9 +835,8 @@ model {
     }
   }
   casaAlvo.pipelineAlvo.publicadasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Compara as tabelas publicadas com o esquema declarado' {
-    #novo
     metadata {
-      bead 'df-8x0m.23.45'
+      codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> outrasFontesAlvo 'Busca dados' {

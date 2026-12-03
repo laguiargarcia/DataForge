@@ -7,6 +7,7 @@ The jobs are read from this checkout (_delta_util.ROOT).
 """
 import json
 import re
+import sys
 
 import pytest
 from sqlalchemy.orm import Session
@@ -19,6 +20,9 @@ from dataforge.models import Job, RetryConfig, Task
 from dataforge.parser import load_job, load_jobs
 from tests import _delta_util
 from tests.test_report_scripts import ENTRADAS
+
+sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
+from publicadas import PUBLICADAS
 
 WORKSPACE = _delta_util.SCRIPTS.parent
 NO_RETRY = RetryConfig(attempts=1, delay_seconds=0)
@@ -58,7 +62,8 @@ def test_finance_daily_clean_run_succeeds_and_the_trip_wire_stays_off(tmp_path, 
 # The bug the trip-wire fixes: before it, a failed fetch (all else skipped) ended as success.
 @pytest.mark.parametrize("failing", ["fetch", "transform", "curate", "fact_card_statement",
                                      "classify", "report", "conferencia_saldo", "lancamentos_suspeitos",
-                                     "extrato", "veredito_suspeitos", "conferencia_fatura", "calendar"])
+                                     "extrato", "veredito_suspeitos", "conferencia_fatura", "calendar",
+                                     "conferir_publicadas"])
 def test_finance_daily_fails_when_any_task_fails(tmp_path, db_url, global_engine, outcomes, failing):
     outcomes[failing] = 1
     status, results = _run("finance_daily", tmp_path, db_url, global_engine)
@@ -187,7 +192,7 @@ def test_finance_daily_a_warning_is_not_a_failed_run_for_the_run_notice(tmp_path
 
 
 @pytest.mark.parametrize("failing", ["fetch", "transform", "conferencia_saldo", "lancamentos_suspeitos", "extrato",
-                                     "veredito_suspeitos", "conferencia_fatura", "calendar"])
+                                     "veredito_suspeitos", "conferencia_fatura", "calendar", "conferir_publicadas"])
 def test_finance_daily_failure_leaves_the_run_notice_and_still_fails(tmp_path, db_url, global_engine,
                                                                     outcomes, failing):
     outcomes[failing] = 1
@@ -306,7 +311,8 @@ def test_no_task_sends_a_message_out_of_the_house():
 @pytest.mark.parametrize("case", [(None, "success"), ("classify", "failed"), ("dim_accounts", "failed"),
                                   ("dim_investments", "failed"),
                                   ("report", "failed"),
-                                  ("conferencia_saldo", "failed"), ("lancamentos_suspeitos", "failed")])
+                                  ("conferencia_saldo", "failed"), ("lancamentos_suspeitos", "failed"),
+                                  ("conferir_publicadas", "failed")])
 def test_reclassificar_fails_when_a_task_fails(tmp_path, db_url, global_engine, outcomes, case):
     failing, expected = case
     if failing:
@@ -353,3 +359,44 @@ def test_no_job_carries_a_schedule_because_the_triggers_run_them():
     jobs = load_jobs(WORKSPACE)
     assert jobs
     assert {j.name: j.schedule for j in jobs if j.schedule is not None} == {}
+
+
+def _published_tables_written(script):
+    """The published tables a task's script writes: each `write_delta_overwrite(args.target, "<table>"`, and
+    the tables report_curated.py writes from its dict of outputs."""
+    text = (WORKSPACE / "scripts" / script).read_text(encoding="utf-8")
+    written = set(re.findall(r'write_delta_overwrite\(args\.target, "(\w+)"', text))
+    written |= set(re.findall(r'^\s+"(\w+)": ', text, re.MULTILINE)) if script == "report/report_curated.py" else set()
+    return written & set(PUBLICADAS)
+
+
+def _upstream(name, tasks):
+    seen, todo = set(), [name]
+    while todo:
+        for edge in tasks[todo.pop()].depends_on:
+            if edge.task not in seen:
+                seen.add(edge.task)
+                todo.append(edge.task)
+    return seen
+
+
+@pytest.mark.parametrize("job", sorted(j.name for j in load_jobs(WORKSPACE)))
+def test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_last_writer(job):
+    """df-8x0m.23.45.2: the check comes after every writer of a published table, and covers just the tables
+    the job rebuilds, so a difference another job will fix never fails this one (extrato writes none)."""
+    tasks = {t.name: t for t in load_job(WORKSPACE, job).tasks}
+    writers = {n: _published_tables_written(t.script) for n, t in tasks.items() if t.script}
+    written = set().union(*writers.values())
+    if not written:
+        assert "conferir_publicadas" not in tasks
+        return
+    check = tasks["conferir_publicadas"]
+    checked = set(check.params.get("tabelas", ",".join(PUBLICADAS)).split(","))
+    assert checked == written
+    assert {n for n, w in writers.items() if w} <= _upstream("conferir_publicadas", tasks)
+
+
+def test_the_published_table_writers_are_found():
+    # the regexes above would otherwise find nothing and let every job pass
+    assert _published_tables_written("report/report_curated.py") >= {"report_saude", "report_investimentos_holdings"}
+    assert _published_tables_written("report/classify.py") == {"fact_transaction_classified", "edicao_aplicada"}

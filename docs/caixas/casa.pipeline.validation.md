@@ -18,7 +18,9 @@ file channel of the failed run (`workspaces/GetFinance/scripts/validation/alert_
 df-ahua.3.2). The checks
 themselves are not here: they are the `validate()` calls inside each writing script
 (`scripts/functions/functions.py::validate`), which leave their suspicious findings in
-[achados](casa.pipeline.achados.md).
+[achados](casa.pipeline.achados.md). The folder also holds `conferir_publicadas.py`, the check of the
+published tables' schema at the end of each job that writes one: it is the box
+[publicadas](casa.pipeline.publicadas.md)'s, not this one's.
 
 ## What it does, and what not
 

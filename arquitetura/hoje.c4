@@ -134,9 +134,10 @@ views {
   view hoje-conteineres of casaHoje {
     title 'Hoje: contêineres'
     include casaHoje.*, donoHoje, outraHoje, pluggyHoje, agendadorHoje
-    // A cópia do backup é leitura; junto das gravações, deixaria pontilhada a seta pipeline -> lago,
-    // cujo título já diz que o job backup copia o raw (df-8x0m.23.47.12).
+    // A cópia do backup e a conferência das publicadas são leitura; junto das gravações, deixariam
+    // pontilhada a seta pipeline -> lago, cujo título já diz que o job backup copia o raw (df-8x0m.23.47.12).
     exclude casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.lagoHoje
+    exclude casaHoje.pipelineHoje.publicadasHoje -> casaHoje.lagoHoje
     // As leituras do edicao.db (classify, conferência de saldo, backup) também: só a semente do finance_demo
     // o grava, e o título da seta de contêiner diz as leituras (df-14lf).
     exclude

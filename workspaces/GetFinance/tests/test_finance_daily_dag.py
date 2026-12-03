@@ -85,6 +85,7 @@ def test_job_loads_and_has_all_branches():
         # The data checks and the failure path (df-ahua.3); when each one runs is tested in
         # test_job_wiring.py.
         "data_warnings",
+        "conferir_publicadas",   # the published tables' schema (df-8x0m.23.45.2)
         "alert_warnings",
         "alert_failure",
         "job_failed",

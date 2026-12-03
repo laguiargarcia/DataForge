@@ -190,6 +190,20 @@ tasks:
       target: curated
     depends_on: [conferencia_saldo]
 
+  # Tabelas publicadas (df-8x0m.23.45.2): compares every published table (scripts/report/publicadas.py)
+  # with its declared schema and fails naming each difference; job_failed turns that into a failed run
+  # and alert_failure still leaves its notice. After lancamentos_suspeitos, the last writer of a published
+  # table (extrato, veredito_suspeitos and conferencia_fatura write none); skipped when it did not
+  # succeed, a failure job_failed already catches. One attempt: a retry reads the same tables.
+  - name: conferir_publicadas
+    script: validation/conferir_publicadas.py
+    params:
+      target: curated
+    depends_on: [lancamentos_suspeitos]
+    retry:
+      attempts: 1
+      delay_seconds: 0
+
   # Extrato do banco (df-z4fh.5): os PDFs de ninho-dados/extratos/ (conexão extratos) viram curated.extrato,
   # curated.extrato_saldos (o saldo de cada dia e se ele fecha com os lançamentos) e curated.extrato_arquivos.
   # Real data deps: cleansed.accounts and curated.dim_account (dim_accounts). The edge to
@@ -310,6 +324,7 @@ tasks:
       - {task: veredito_suspeitos, when: failed}
       - {task: conferencia_fatura, when: failed}
       - {task: calendar, when: failed}
+      - {task: conferir_publicadas, when: failed}
       - {task: data_warnings, when: skipped}
     params:
       message: "finance_daily: uma tarefa falhou (ver failed_tasks no histórico)"
