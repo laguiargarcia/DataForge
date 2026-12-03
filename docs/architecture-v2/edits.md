@@ -89,20 +89,39 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   applied one, since the merged edits are those of neither), so a database that got rows of both
   heals on that open. With more than one person with the module the refusal says the way out that
   exists: leave only one with the module (`python -m ninho pessoas modulos`) until the database is adopted.
-  The seed of `finance_demo` (`carga_inicial`) is written under the placeholder too.
-- The pipeline opens read-only and migrates nothing: a database still in the old schema reads as
-  before (everything is of one person); in the new one, until `classify` runs per person, it reads
-  the edits of the one person who has rows in the edit tables (`dono_unico`; a version row alone does not
-  make an owner) and refuses to run when there are two. The owner and all the reads are one snapshot
-  (`leitura_consistente`), so a migration or adoption in between cannot give empty corrections or version 0.
-  `pendente` compares a person's version with the one global `edicao_aplicada`, which stays so until
-  the pipeline classifies per person.
+  The seed of `finance_demo` (`carga_inicial`, and `semear_donos` for the synthetic accounts' owner) is
+  written under the placeholder too, without raising its version (a seed is the starting point, not an
+  edit); the adoption moves the placeholder's accounts (`contas_donos`) with its edits, so the
+  dictionary and the accounts stay one person's.
+- The pipeline opens read-only and migrates nothing. Per person (df-8x0m.23.6.8.5): `classify`
+  classifies each account's transactions with the dictionary, rules and corrections of the account's
+  owner, and the balance check uses only the owner's explanations on an account's intervals
+  (`functions.py::per_owner`). A transaction of an account nobody owns gets nobody's edits (`pessoa`
+  None: only the pipeline's own tags and the side's default; its row says `pessoa` null). A database
+  still in the old schema reads as before: nobody owns an account there, and the edits read for
+  nobody are all of them (everything is of one person). A person with accounts and no category yet
+  is not an error (her list starts empty); no category of anyone is (`exigir_categorias`: the seed
+  did not run). The owners, the edits and the versions are one snapshot (`edicao.py::retrato`), so a
+  migration, adoption or edit in between cannot give owners and versions that do not go together.
+  `dim_investments` still reads the aliases of the one person with edits (`dono_unico`, until
+  df-8x0m.23.6.8.13) and uses nobody's when there are two.
+- `edicao_aplicada` is one row per person (`pessoa`, `versao`, `aplicada_em`): every person who owns an
+  account or has a version, with the version of her edits that run used (0 for one with accounts and
+  no edits); an old-schema database gives one row of nobody. `pendente` compares a person's version
+  with her row (`ninho/financas/leitura.py::versao_aplicada`; no row: 0), so one person's edit never
+  shows as "not applied" to another. A table still in the shape from before people (one number, no
+  `pessoa`: on disk between the deploy and the first run after it) counts for everyone, as it did; the
+  run replaces it whole.
 - Tests: `workspaces/GetFinance/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
-  old schema and its refusal, adoption), `test_classify_script.py` (refuses with two people, reads an
-  old schema; the validations of each write: categories, rules, corrections),
+  old schema and its refusal, adoption, the accounts adopted with the edits, the seed of owners),
+  `test_classify_script.py` (the same description in two people's categories, one's correction does not
+  reach the other, an account nobody owns, one row per person in `edicao_aplicada` replacing the old
+  shape, one owner classifies as before people, reads an old schema), `test_conferencia_saldo.py`
+  (only the owner's explanation counts; the validations of each write: categories, rules, corrections),
   `tests/ninho/test_conferencia.py` (the explanation of a difference per person: one cannot see or delete the other's, a write
   of one does not raise the other's version; the server's routes `PUT` and `DELETE /api/financas/explicacoes`, the account and the end in the body, df-8x0m.23.19.6, df-zso0z),
-  `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person, one person cannot undo the other's correction).
+  `tests/ninho/test_edicoes.py` (the server migrates, refuses with two, versions per person, one person cannot undo the other's correction,
+  the apply with two people and one's pending notice not shown to the other, the old shape of `edicao_aplicada`).
   Also there: two openers at once, an old database with only some tables, the merge of versions, the
   owner chosen inside the transaction, the read snapshot.
 
@@ -117,10 +136,8 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
 - Setting, changing or clearing an owner is an edit (`edicao.py::marcar_dono`): in one
   `BEGIN IMMEDIATE` transaction it writes the row and adds 1 to the version of the person who gets
   the account and of the one who loses it. Marking the owner an account already has writes nothing.
-  `pendente` still compares a person's version with the one global `edicao_aplicada`, the version of
-  the one person the pipeline classifies for (above): a person who got or lost an account and is not
-  that one sees "edits not applied" also after an apply, until the pipeline classifies per person
-  (df-8x0m.23.6.8.5). The pipeline reads the table read-only and stamps each account's owner as the column
+  Each person's `pendente` compares with her own row of `edicao_aplicada` (above), so whoever got or
+  lost an account sees "edits not applied" until the next apply. The pipeline reads the table read-only and stamps each account's owner as the column
   `pessoa` ([published-tables.md](published-tables.md), "The owner of each row"; df-8x0m.23.6.8.4).
 - The pipeline reads it with `edicao.py::ler_donos` (`account_uuid -> pessoa`), which answers empty
   on a database that does not have the table yet (the read-only open creates nothing). Nothing in
@@ -159,7 +176,7 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
   aliases of the one person who has edits (`cleansed2curated_investments.py::apelidos`, df-jppv.3) and
   writes them as `dim_investment.name`, before the bank's name; it runs in `finance_daily` and in `reclassificar` (after `classify`, which records the version as
   applied: every reader of the edits reads after it), so an "apply" publishes an alias. With edits of
-  two people it uses nobody's alias and goes on; `classify` is the task that refuses.
+  two people it uses nobody's alias and goes on (until df-8x0m.23.6.8.13).
   The server's routes: `GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`
   ([finanças](../caixas/casa.ninho.financasNinho.md); `tests/ninho/test_investimentos.py`).
 - Tests: `workspaces/GetFinance/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the alias before

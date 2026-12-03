@@ -8,6 +8,7 @@ regras são os CSVs de tests/fixtures.
 import sqlite3
 import sys
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 import polars as pl
@@ -18,7 +19,9 @@ from tests.test_classificacao import _FACT_SCHEMA, ENTRADA, SAIDA, _row
 
 sys.path.insert(0, str(SCRIPTS / "report"))
 
-from edicao import abrir, dono_unico, ler_dicionario, marcar_dono
+from classificacao import classificar
+from edicao import (DONO_PROVISORIO, abrir, carga_inicial, ler_correcoes, ler_dicionario, ler_mapeamento,
+                    marcar_dono, salvar_correcao)
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 _CARGA = ["--dicionario", str(_FIXTURES / "dicionario_v3.csv"), "--mapeamento", str(_FIXTURES / "mapeamento_v3.csv")]
@@ -43,11 +46,12 @@ def test_a_carga_inicial_e_a_classificacao_rodam_sobre_lancamentos_inventados(tm
     run_script("report", "classify", _ARGV, tmp_path)
 
     with closing(abrir(tmp_path / "edicao")) as conn:
-        assert ler_dicionario(conn, dono_unico(conn)).height > 0
+        assert ler_dicionario(conn, DONO_PROVISORIO).height > 0
     classificada = read(tmp_path, "curated", "fact_transaction_classified")
     assert sorted(classificada["id"]) == ["1", "2"]   # a linha compensada (netting_applied) não entra
     assert classificada["subcategoria"].null_count() == 0
-    assert read(tmp_path, "curated", "edicao_aplicada")["versao"].to_list() == [0]
+    # nobody owns an account and nobody edited: no person has a version to apply
+    assert read(tmp_path, "curated", "edicao_aplicada").height == 0
 
 
 def test_classify_carimba_o_dono_que_le_no_banco_de_edicoes_e_conta_sem_dono_fica_nula(tmp_path):
@@ -74,24 +78,11 @@ def test_classify_sem_a_carga_inicial_falha_dizendo_o_que_rodar(tmp_path):
     assert not (tmp_path / "curated" / "fact_transaction_classified").exists()
 
 
-def test_classify_com_edicoes_de_duas_pessoas_recusa_rodar_e_nao_publica_nada(tmp_path):
-    """Até classificar por pessoa (df-8x0m.23.6.8): o pipeline não sabe de quem é cada transação."""
-    _fact(tmp_path)
-    run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn, conn:
-        conn.execute("INSERT INTO categorias VALUES ('p-beto', 'Mercado', 'Compras', 'Essencial')")
-
-    with pytest.raises(ValueError, match="2 pessoas"):
-        run_script("report", "classify", _ARGV, tmp_path)
-
-    assert not (tmp_path / "curated" / "fact_transaction_classified").exists()
-
-
 def test_classify_le_um_banco_ainda_no_esquema_antigo_como_antes(tmp_path):
     _fact(tmp_path)
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
     with closing(abrir(tmp_path / "edicao")) as conn:
-        dicionario = ler_dicionario(conn, dono_unico(conn))
+        dicionario = ler_dicionario(conn, DONO_PROVISORIO)
     (tmp_path / "edicao").unlink()
     with closing(sqlite3.connect(tmp_path / "edicao")) as antigo, antigo:
         antigo.executescript(
@@ -104,5 +95,101 @@ def test_classify_le_um_banco_ainda_no_esquema_antigo_como_antes(tmp_path):
 
     run_script("report", "classify", _ARGV, tmp_path)
 
-    assert sorted(read(tmp_path, "curated", "fact_transaction_classified")["id"]) == ["1", "2"]
-    assert read(tmp_path, "curated", "edicao_aplicada")["versao"].to_list() == [3]
+    # no account has an owner in the old schema, and its edits are everybody's, as before
+    classificada = read(tmp_path, "curated", "fact_transaction_classified")
+    assert sorted(classificada["id"]) == ["1", "2"]
+    assert classificada.filter(pl.col("id") == "1")["categoria"].to_list() == ["Alimentação"]
+    assert read(tmp_path, "curated", "edicao_aplicada").select("pessoa", "versao").rows() == [(None, 3)]
+
+
+# --- per person (df-8x0m.23.6.8.5) -------------------------------------------------------------------
+
+ANA, BETO, CAIO = "p-ana", "p-beto", "p-caio"
+CONTA_ANA, CONTA_BETO = CONTA_MARCADA, "banco-z-checking-0003"
+_DIC_SCHEMA = {"subcategoria": pl.String, "categoria": pl.String, "Tipo": pl.String}
+_MAP_SCHEMA = {"padrao": pl.String, "subcategoria": pl.String}
+
+
+def _duas_pessoas(tmp_path):
+    """The same description in an account of ana, one of beto and one nobody owns; each person has a
+    dictionary and a rule of her own for it."""
+    seed(tmp_path, "curated", "fact_transaction", pl.DataFrame(
+        [_row("1", SAIDA, "padaria inventada", category="Bakery", account_uuid=CONTA_ANA),
+         _row("2", SAIDA, "padaria inventada", category="Bakery", account_uuid=CONTA_BETO),
+         _row("3", SAIDA, "padaria inventada", category="Bakery", account_uuid=CONTA_SEM_DONO),
+         _row("4", SAIDA, "posto inventado", account_uuid=CONTA_BETO)],
+        schema={**_FACT_SCHEMA, "account_uuid": pl.String}))
+    with closing(abrir(tmp_path / "edicao")) as conn:
+        carga_inicial(conn, ANA, pl.DataFrame([("Mercado", "Alimentação", "Essencial")], schema=_DIC_SCHEMA, orient="row"),
+                      pl.DataFrame([("PADARIA", "Mercado")], schema=_MAP_SCHEMA, orient="row"))
+        carga_inicial(conn, BETO, pl.DataFrame([("Padaria", "Lazer", "Não Essencial"),
+                                                ("Carro", "Transporte", "Essencial")], schema=_DIC_SCHEMA, orient="row"),
+                      pl.DataFrame([("PADARIA", "Padaria")], schema=_MAP_SCHEMA, orient="row"))
+        marcar_dono(conn, CONTA_ANA, ANA)
+        marcar_dono(conn, CONTA_BETO, BETO)
+
+
+def _por_id(tmp_path, *colunas):
+    classificada = read(tmp_path, "curated", "fact_transaction_classified")
+    return {linha[0]: linha[1:] for linha in classificada.select("id", *colunas).iter_rows()}
+
+
+def test_a_mesma_descricao_cai_na_categoria_de_cada_dono_e_conta_sem_dono_em_nenhuma(tmp_path):
+    _duas_pessoas(tmp_path)
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    por_id = _por_id(tmp_path, "pessoa", "subcategoria", "categoria", "Tipo")
+    assert por_id["1"] == (ANA, "Mercado", "Alimentação", "Essencial")
+    assert por_id["2"] == (BETO, "Padaria", "Lazer", "Não Essencial")
+    # nobody's rule, nobody's dictionary: the side's default, marked as nobody's
+    assert por_id["3"] == (None, "Bakery", "Bakery", "Não Essencial")
+
+
+def test_a_correcao_de_uma_pessoa_nao_atinge_a_transacao_da_outra(tmp_path):
+    _duas_pessoas(tmp_path)
+    with closing(abrir(tmp_path / "edicao")) as conn:
+        salvar_correcao(conn, ANA, "2", "Mercado")    # ana's correction of beto's transaction
+        salvar_correcao(conn, BETO, "4", "Carro")     # beto's correction of his own
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    por_id = _por_id(tmp_path, "subcategoria", "corrigida")
+    assert (por_id["2"], por_id["4"], por_id["1"]) == (("Padaria", False), ("Carro", True), ("Mercado", False))
+
+
+def test_edicao_aplicada_tem_uma_linha_por_pessoa_com_a_versao_de_cada_uma(tmp_path):
+    _duas_pessoas(tmp_path)
+    with closing(abrir(tmp_path / "edicao")) as conn:
+        salvar_correcao(conn, BETO, "4", "Carro")
+        marcar_dono(conn, CONTA_SEM_DONO, CAIO)   # caio gets an account and loses it: a version, no account
+        marcar_dono(conn, CONTA_SEM_DONO, None)
+    seed(tmp_path, "curated", "edicao_aplicada", pl.DataFrame(   # the shape before people, as prod has it
+        {"versao": [7], "aplicada_em": [datetime(2026, 6, 1, tzinfo=UTC)]}))
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    aplicada = read(tmp_path, "curated", "edicao_aplicada")
+    assert aplicada.schema == {"pessoa": pl.String, "versao": pl.Int64, "aplicada_em": pl.Datetime("us", "UTC")}
+    assert aplicada.select("pessoa", "versao").rows() == [(ANA, 1), (BETO, 2), (CAIO, 2)]
+
+
+def test_com_um_dono_so_a_classificacao_e_a_de_antes_das_pessoas(tmp_path):
+    """Prod today: every account is one person's. The table is the one classificar gives the whole fact
+    with her edits, row for row and in order, plus her id in pessoa."""
+    _fact(tmp_path)
+    run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
+    with closing(abrir(tmp_path / "edicao")) as conn:
+        for conta in (CONTA_MARCADA, CONTA_SEM_DONO):
+            marcar_dono(conn, conta, DONO_PROVISORIO)
+        salvar_correcao(conn, DONO_PROVISORIO, "2", "Groceries")
+        edicoes = (ler_dicionario(conn, DONO_PROVISORIO), ler_mapeamento(conn, DONO_PROVISORIO),
+                   ler_correcoes(conn, DONO_PROVISORIO))
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    classificada = read(tmp_path, "curated", "fact_transaction_classified")
+    antes = classificar(read(tmp_path, "curated", "fact_transaction"), *edicoes)
+    assert classificada.drop("pessoa").equals(antes)
+    assert classificada["pessoa"].to_list() == [DONO_PROVISORIO] * antes.height
+    assert read(tmp_path, "curated", "edicao_aplicada").select("pessoa", "versao").rows() == [(DONO_PROVISORIO, 3)]

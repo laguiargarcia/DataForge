@@ -32,7 +32,8 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
 - The edits are a person's own: `pessoa` is in the key of every table, every function takes it, and
   `versao` is one row per person; a database from before is migrated on the write open
   ([edits.md](../architecture-v2/edits.md), "Edits per person"; `scripts/report/edicao.py::abrir`, `::_migrar`).
-  The ETL reads the one person who has rows and refuses with two (`::dono_unico`).
+  The ETL reads each account owner's edits for that account's rows, all in one snapshot (`::retrato`, `::ler_versoes`;
+  df-8x0m.23.6.8.5); only the aliases are still read for the one person who has rows (`::dono_unico`, refusing with two).
 - The owner of each account is the table `contas_donos` (`scripts/report/edicao.py::marcar_dono`, `::marcar_sem_dono`,
   `::ler_donos`): a mark adds 1 to the version of who gets and who loses the account, and it does not count as
   having rows for `::dono_unico` ([edits.md](../architecture-v2/edits.md), "The owner of each account").
@@ -43,11 +44,11 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
   nothing. The task `dim_investments` reads it into `dim_investment.name` ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
 - The ETL only reads, through `scripts/report/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
   [edits.md](../architecture-v2/edits.md)). With no file yet it reads an empty database, which has no
-  categories, so `classify` then fails (`::ler_tabelas`; [report](casa.pipeline.report.md)).
+  categories, so `classify` then fails (`::exigir_categorias`; [report](casa.pipeline.report.md)).
 - Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
   write raises `Recusa` and changes nothing (`scripts/report/edicao.py::Recusa`, `::_gravacao`).
 - A Tipo outside the lists is refused, else a rule would match no row (`scripts/report/edicao.py::salvar_categoria`; df-8uck).
-- `carga_inicial` fills only a person's empty tables (`scripts/report/edicao.py::carga_inicial`; under the placeholder owner `DONO_PROVISORIO` in `finance_demo`); it runs only there. With `--donos` its script also gives each listed account to its person while no account has an owner (`scripts/report/carga_inicial_edicao.py::n_donos`, df-8x0m.23.6.8.4): `finance_demo` gives the synthetic accounts to the test person `pessoa-teste` (`config/edicao/donos.csv`).
+- `carga_inicial` fills only a person's empty tables (`scripts/report/edicao.py::carga_inicial`; under the placeholder owner `DONO_PROVISORIO` in `finance_demo`); it runs only there. With `--donos` its script also gives each listed account to its person while no account has an owner, without raising a version (`scripts/report/edicao.py::semear_donos`, df-8x0m.23.6.8.4): `finance_demo` gives the synthetic accounts to the placeholder owner, the owner of the seeded dictionary (`config/edicao/donos.csv`), and the first server open moves both to the person with finances (`scripts/report/edicao.py::_adotar`, df-8x0m.23.6.8.5).
 
 ## How to run and test
 

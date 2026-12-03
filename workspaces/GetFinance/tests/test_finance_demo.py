@@ -229,9 +229,10 @@ def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):
     assert pending.read_text(encoding="utf-8") == ""
     # and the run, which ended well, recorded when (df-8x0m.23.69)
     assert "finished_at" in (pending.parent / "ultima_rodada_boa.json").read_text(encoding="utf-8")
-    # every synthetic account is the test person's (config/edicao/donos.csv), so is every row
+    # every synthetic account is the placeholder owner's, as the seeded dictionary (config/edicao/donos.csv),
+    # so is every row
     owners = _owners_by_table(home / "workspaces" / "GetFinance")
-    assert all(pessoa == "pessoa-teste" for rows in owners.values() for _, pessoa in rows)
+    assert all(pessoa == "provisorio" for rows in owners.values() for _, pessoa in rows)
     # the synthetic data has rows only in these (one balance snapshot: no interval to check, no PDF)
     assert all(owners[t] for t in ("dim_account", "fact_transaction", "fact_transaction_classified"))
     # and every published table is as declared (df-8x0m.23.45.1)

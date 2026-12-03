@@ -1179,6 +1179,16 @@ def with_owner(df, owners):
         pl.col("account_uuid").replace_strict(owners, default=None, return_dtype=pl.Utf8).alias(OWNER))
 
 
+def per_owner(df, apply):
+    """`apply(owner, rows)` on the rows of each owner of `df` (None: the rows nobody owns), put back
+    together in the order of `df` (df-8x0m.23.6.8.5: each person's edits reach only her rows). `apply`
+    may drop rows and add columns; with no rows it runs once, on the empty frame, as nobody's."""
+    numbered = df.with_row_index("_owner_order")
+    owners = numbered[OWNER].unique(maintain_order=True).to_list() or [None]
+    parts = [apply(owner, numbered.filter(pl.col(OWNER).eq_missing(owner))) for owner in owners]
+    return pl.concat(parts).sort("_owner_order").drop("_owner_order")
+
+
 FACT_TRANSACTION_COLUMNS = [
     "id", "date", "account_uuid", "account_type", "etl_merchant_key", "description_normalized",
     "amount", "amount_signed", "category", "categoryId", "counterparty_document",

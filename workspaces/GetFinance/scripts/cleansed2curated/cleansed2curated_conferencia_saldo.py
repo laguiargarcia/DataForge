@@ -14,7 +14,7 @@ import polars as pl
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
 from conferencia_saldo import EM_ABERTO, ESTADOS, NAO_FECHA, TOLERANCIA, aplicar_explicacoes, conferencia_saldo
-from edicao import abrir_leitura, ler_explicacoes, leitura_consistente
+from edicao import abrir_leitura, ler_explicacoes, retrato
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # raw (accounts and transactions, every partition)
@@ -32,20 +32,25 @@ raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "date", "ingeste
 # The transactions are cleansed's, the set the report sums; dim_account names each account.
 transactions = read_delta_table("cleansed", "transactions")
 dim_account = read_delta_table(args.target, "dim_account")
-conn = abrir_leitura(_connection_root("edicao"))
-try:
-    with leitura_consistente(conn) as pessoa:   # até classificar por pessoa: a única que tem linhas
-        explicacoes = ler_explicacoes(conn, pessoa)
-finally:
-    conn.close()
-
-# The owner of each interval is its account's, from dim_account (df-8x0m.23.6.8.4).
-conferencia = with_owner(aplicar_explicacoes(
+# The owner of each interval is its account's, from dim_account (df-8x0m.23.6.8.4), and only the owner's
+# explanations count on it (df-8x0m.23.6.8.5); an account nobody owns has nobody's (none, once the edits
+# database has people).
+conferencia = with_owner(
     conferencia_saldo(accounts, transactions, raw_transactions)
     .join(dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "account_uuid"),
           on="account_id", how="left"),
-    explicacoes,
-), account_owners(dim_account)).select(CONFERENCIA_SALDO_COLUMNS)
+    account_owners(dim_account),
+)
+conn = abrir_leitura(_connection_root("edicao"))
+try:
+    with retrato(conn):
+        explicacoes = {pessoa: ler_explicacoes(conn, pessoa)
+                       for pessoa in [None, *conferencia[OWNER].drop_nulls().unique().sort()]}
+finally:
+    conn.close()
+conferencia = per_owner(
+    conferencia, lambda pessoa, intervalos: aplicar_explicacoes(intervalos, explicacoes[pessoa]),
+).select(CONFERENCIA_SALDO_COLUMNS)
 
 validate(conferencia, "curated.conferencia_saldo", CONFERENCIA_SALDO_RULES + [new_balance_break_rule()],
          "ate")

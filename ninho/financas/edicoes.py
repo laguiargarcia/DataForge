@@ -31,7 +31,8 @@ class Recusa(Exception):
 
 def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
     """What a screen needs to edit: the person's corrections, the categories to choose from, the
-    version of her edits and the version the pipeline last applied (``pendente`` when they differ)."""
+    version of her edits and the version of hers the pipeline last applied (``pendente`` when they
+    differ: another person's edits never make it true)."""
     edicao = regras.edicao(workspace)
     with aberto(workspace, financistas) as conn:
         conn.execute("BEGIN")   # one snapshot: a write between the reads would show a version the rows do not match
@@ -42,7 +43,7 @@ def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
             regras_da_pessoa = edicao.ler_mapeamento(conn, pessoa).to_dicts()
         finally:
             conn.rollback()
-    aplicada = leitura.versao_aplicada(workspace)
+    aplicada = leitura.versao_aplicada(workspace, pessoa)
     return {"versao": versao, "versao_aplicada": aplicada, "pendente": versao != (aplicada or 0),
             "correcoes": correcoes, "categorias": categorias, "regras": regras_da_pessoa,
             "tipos": list(edicao.TIPOS)}

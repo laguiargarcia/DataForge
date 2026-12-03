@@ -11,14 +11,15 @@ e explicações têm a pessoa na chave também, e a versão é uma por pessoa. A
 `pessoas` do banco do ninho (texto); este banco não aponta para lá. Toda função de leitura e de escrita
 recebe a pessoa. Um banco no esquema de antes das pessoas migra, numa transação só, na abertura de
 escrita (`abrir`): todas as linhas vão para a única pessoa com o módulo finanças, e com mais de uma
-`abrir` recusa e diz. O ETL, que só lê, lê um banco ainda no esquema antigo como antes (tudo é de uma
-pessoa só) e, num já migrado, lê as edições da única pessoa que tem linhas (`dono_unico`), recusando
-se houver duas: até o pipeline classificar por pessoa, ele não sabe de quem é cada transação.
+`abrir` recusa e diz. O ETL, que só lê, lê as edições de cada pessoa para as transações das contas dela
+(df-8x0m.23.6.8.5), e as de ninguém (`pessoa` None) para as contas sem dono: num banco migrado, nada; num
+ainda no esquema antigo, tudo, como antes (tudo é de uma pessoa só, e nenhuma conta tem dono).
 
 O dono de cada conta (df-8x0m.23.6.8.3) é a tabela `contas_donos` (account_uuid -> pessoa), que o admin
 do ninho marca. Marcar, trocar ou tirar um dono é uma edição: soma 1 na versão de quem ganha e de quem
 perde a conta. Conta sem linha não tem dono. O account_uuid traz dígitos reais: nunca vai para mensagem
-de erro nem para log.
+de erro nem para log. A semente do finance_demo dá as contas ao dono provisório, e a adoção as passa
+com as edições dele, para que o dicionário e as contas sigam da mesma pessoa.
 
 O apelido de um investimento (df-jppv.2) é a tabela `apelidos_investimento` (pessoa, holding_uuid ->
 apelido): o nome que a pessoa dá a um holding, no lugar do que o banco manda. É uma edição dela como as
@@ -97,8 +98,9 @@ _TABELAS = (
     numero     INTEGER NOT NULL,
     editado_em TEXT
 )""",
-    # De quem é cada conta (df-8x0m.23.6.8.3): nasceu já com pessoas, então não entra na migração nem
-    # na adoção (`_NOMES`), e ter contas não faz de ninguém o dono das edições (`dono_unico`).
+    # De quem é cada conta (df-8x0m.23.6.8.3): nasceu já com pessoas, então não entra na migração
+    # (`_NOMES`), e ter contas não faz de ninguém o dono das edições (`dono_unico`). A adoção passa as do
+    # dono provisório (`_ADOTADAS`).
     f"""CREATE TABLE IF NOT EXISTS {T_DONOS} (
     account_uuid TEXT PRIMARY KEY NOT NULL,
     pessoa       TEXT NOT NULL
@@ -112,8 +114,10 @@ _TABELAS = (
 )""",
 )
 _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
-# As tabelas com as edições de uma pessoa: ter linha numa delas faz dela dona de edições, e a adoção as passa.
+# As tabelas com as edições de uma pessoa: ter linha numa delas faz dela dona de edições.
 _EDITAVEIS = (*_NOMES[:-1], T_APELIDOS)
+# O que a adoção passa do dono provisório para a pessoa (a versão se soma à parte).
+_ADOTADAS = (*_EDITAVEIS, T_DONOS)
 # As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
 _ANTIGAS = {
     T_CATEGORIAS: ("subcategoria", "categoria", "tipo"),
@@ -187,7 +191,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
     try:
         with conn:
             conn.execute(_ESCRITA)
-            for tabela in _EDITAVEIS:
+            for tabela in _ADOTADAS:
                 conn.execute(f"UPDATE {tabela} SET pessoa = ? WHERE pessoa = ?", (herdeiro, DONO_PROVISORIO))  # noqa: S608 -- tabela é constante do módulo
             conn.execute(
                 f"INSERT INTO {T_VERSAO} (pessoa, numero, editado_em) "  # noqa: S608 -- tabela é constante do módulo
@@ -203,7 +207,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
 
 def _tem_dono(conn: sqlite3.Connection, dono: str) -> bool:
     return any(conn.execute(f"SELECT 1 FROM {t} WHERE pessoa = ? LIMIT 1", (dono,)).fetchone()  # noqa: S608 -- tabela é constante do módulo
-               for t in (*_EDITAVEIS, T_VERSAO))
+               for t in (*_ADOTADAS, T_VERSAO))
 
 
 def abrir(caminho: Path, financistas: list[str] | None = None) -> sqlite3.Connection:
@@ -245,12 +249,12 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
 
 
 class VariasPessoas(Recusa):
-    """O banco tem edições de mais de uma pessoa e quem pergunta (o ETL) ainda não sabe
-    de quem é cada coisa."""
+    """O banco tem edições de mais de uma pessoa e quem pergunta ainda não sabe de quem é cada coisa
+    (quem escreve sem conhecer pessoas, e os apelidos do dim_investment até df-8x0m.23.6.8.13)."""
 
     def __init__(self, donos: list[str]) -> None:
         super().__init__("conflito", f"o banco de edições tem edições de {len(donos)} pessoas e este passo "
-                                     "ainda trabalha com uma só: classificar por pessoa é outro passo")
+                                     "ainda trabalha com uma só")
 
 
 def dono_unico(conn: sqlite3.Connection) -> str | None:
@@ -270,15 +274,22 @@ def dono_ou_provisorio(conn: sqlite3.Connection) -> str:
 
 
 @contextmanager
-def leitura_consistente(conn: sqlite3.Connection) -> Iterator[str | None]:
-    """Uma leitura num instante só: entrega `dono_unico` e, até sair, tudo o que se ler vem do mesmo
-    retrato do banco. Sem isso uma migração ou adoção entre o dono e as leituras daria correções vazias
-    e versão 0 em silêncio."""
+def retrato(conn: sqlite3.Connection) -> Iterator[None]:
+    """Uma leitura num instante só: até sair, tudo o que se ler vem do mesmo retrato do banco. Sem isso
+    uma migração, adoção ou edição no meio das leituras daria donos, edições e versões que não andam
+    juntos, em silêncio."""
     conn.execute("BEGIN")
     try:
-        yield dono_unico(conn)
+        yield
     finally:
         conn.rollback()
+
+
+@contextmanager
+def leitura_consistente(conn: sqlite3.Connection) -> Iterator[str | None]:
+    """O `retrato`, entregando `dono_unico`: para quem ainda lê as edições de uma pessoa só."""
+    with retrato(conn):
+        yield dono_unico(conn)
 
 
 def _de(conn: sqlite3.Connection, tabela: str, pessoa: str | None) -> tuple[str, tuple]:
@@ -321,15 +332,22 @@ def ler_versao(conn: sqlite3.Connection, pessoa: str | None) -> int:
     return row[0] if row else 0
 
 
-def ler_tabelas(conn: sqlite3.Connection, pessoa: str | None) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """(dicionario, mapeamento). Dicionário vazio é erro: rotear sem ele classificaria tudo pelo
-    padrão do lado, em silêncio."""
-    dicionario = ler_dicionario(conn, pessoa)
-    if dicionario.is_empty():
+def ler_versoes(conn: sqlite3.Connection) -> dict[str | None, int]:
+    """pessoa -> a versão dela, de toda pessoa que já gravou. No esquema antigo, a versão única do banco,
+    de ninguém (None)."""
+    if _tem_pessoa(conn, T_VERSAO):
+        return dict(conn.execute(f"SELECT pessoa, numero FROM {T_VERSAO} ORDER BY pessoa"))  # noqa: S608 -- tabela é constante do módulo
+    row = conn.execute(f"SELECT numero FROM {T_VERSAO} WHERE id = 1").fetchone()  # noqa: S608 -- tabela é constante do módulo
+    return {None: row[0]} if row else {}
+
+
+def exigir_categorias(conn: sqlite3.Connection) -> None:
+    """Erro se ninguém tem categoria: a carga inicial não rodou, e rotear sem dicionário classificaria
+    tudo pelo padrão do lado, em silêncio. A lista de uma pessoa nova, essa sim, começa vazia."""
+    if conn.execute(f"SELECT 1 FROM {T_CATEGORIAS} LIMIT 1").fetchone() is None:  # noqa: S608 -- tabela é constante do módulo
         raise RuntimeError(
             f"tabela {T_CATEGORIAS!r} vazia — rode carga_inicial_edicao.py neste workspace"
         )
-    return dicionario, ler_mapeamento(conn, pessoa)
 
 
 def _inserir_se_vazia(conn: sqlite3.Connection, pessoa: str, tabela: str, colunas: dict[str, str],
@@ -578,6 +596,18 @@ def marcar_dono(conn: sqlite3.Connection, conta: str, pessoa: str | None) -> boo
             if afetada is not None:
                 _subir_versao(conn, afetada)
     return True
+
+
+def semear_donos(conn: sqlite3.Connection, donos: dict[str, str]) -> int:
+    """A carga inicial dos donos (account_uuid -> pessoa), só num banco em que nenhuma conta tem dono.
+    Como `carga_inicial`, é o ponto de partida e não uma edição: não sobe versão. Devolve quantas
+    contas ganharam dono."""
+    with conn:
+        conn.execute(_ESCRITA)
+        if conn.execute(f"SELECT 1 FROM {T_DONOS} LIMIT 1").fetchone() is not None:  # noqa: S608 -- tabela é constante do módulo
+            return 0
+        conn.executemany(f"INSERT INTO {T_DONOS} (account_uuid, pessoa) VALUES (?, ?)", donos.items())  # noqa: S608 -- tabela é constante do módulo
+    return len(donos)
 
 
 def marcar_sem_dono(conn: sqlite3.Connection, contas: list[str], pessoa: str) -> int:

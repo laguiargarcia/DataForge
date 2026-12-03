@@ -20,8 +20,8 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
 - Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
-- Reads the logged person's corrections, categories and edits version, and compares it with the version the
-  pipeline last applied (`edicao_aplicada`) to say whether an edit is pending
+- Reads the logged person's corrections, categories and edits version, and compares it with the version of
+  hers the pipeline last applied (her row of `edicao_aplicada`, df-8x0m.23.6.8.5) to say whether an edit is pending
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
 - Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published is refused
   (`edicoes.py::corrigir`, `::desfazer`).
