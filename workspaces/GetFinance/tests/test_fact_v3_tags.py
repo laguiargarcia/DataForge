@@ -1,10 +1,14 @@
 # df-dnc + E2b: structural etl_tag — investment ops and both bill-payment legs.
 
 import json
+import tempfile
 from datetime import date
+from pathlib import Path
 
 import polars as pl
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from tests import _delta_util
 from tests.test_fact_v3_carries import _seed_cleansed, _run_c2c, _fact
@@ -338,3 +342,101 @@ def test_a_bill_paid_before_the_cards_first_transaction_is_quiet():
 def test_an_unpaid_or_zero_paid_bill_is_quiet():
     assert _accused([], [_bill("b6", 0.0, _PAID)]) == []
     assert _accused([], [_bill("b6", None, None)]) == []
+
+
+# df-8x0m.23.6.8.7: a mirror pairs the two legs of one person only. When one person pays the other's
+# card, each sees only their own side; an account nobody owns pairs only with another nobody owns.
+_BY_PERSON = {f"acc-{kind}-{who}": (None if who == "sem" else f"pessoa-{who}")
+              for kind in ("bank", "card") for who in ("ana", "bia", "sem")}
+
+
+def _seed_owned(tmp_path, txns, owner_of=_BY_PERSON):
+    _seed_cleansed(tmp_path, txns)
+    _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
+        {"account_uuid": [f"u-{a}" for a in owner_of], "pluggy_account_id": list(owner_of),
+         "pessoa": list(owner_of.values())}, schema_overrides={"pessoa": pl.Utf8}))
+
+
+# The bank leg and the card leg of each mirror, and the leg whose tag only the mirror gives.
+_SHAPES = {
+    "automatic debit": ({"categoryId": "05060000", "operation_type": "OUTROS", "amount": -321.09},
+                        {"categoryId": "05060000", "amount": -321.09}, "bank"),
+    "card leg mislabeled": ({"categoryId": "05100000", "operation_type": "OUTROS", "amount": -246.17},
+                            {"categoryId": "08000000", "amount": 246.17}, "card"),
+    "pix": ({"categoryId": "05100000", "operation_type": "PIX", "amount": -400.0},
+            {"categoryId": "08000000", "amount": 400.0}, "both"),
+}
+
+
+@pytest.mark.parametrize("shape", list(_SHAPES))
+@pytest.mark.parametrize("bank, card, pairs", [
+    ("acc-bank-ana", "acc-card-ana", True),    # one person's own payment
+    ("acc-bank-ana", "acc-card-bia", False),   # ana pays bia's card: each sees only their own side
+    ("acc-bank-sem", "acc-card-sem", True),    # two accounts nobody owns
+    ("acc-bank-ana", "acc-card-sem", False),
+    ("acc-bank-sem", "acc-card-bia", False),
+])
+def test_a_mirror_pairs_the_legs_of_one_person_only(tmp_path, shape, bank, card, pairs):
+    bank_leg, card_leg, mirrored = _SHAPES[shape]
+    _seed_owned(tmp_path, [
+        {**bank_leg, "id": "bank-leg", "date": "2026-10-10", "accountId": bank, "account_type": "BANK",
+         "txn_type": "DEBIT"},
+        {**card_leg, "id": "card-leg", "date": "2026-10-11", "accountId": card, "account_type": "CREDIT",
+         "txn_type": "CREDIT"},
+    ])
+    _run_c2c(tmp_path)
+    t = _tags(tmp_path)
+    if mirrored in ("bank", "both"):
+        assert t["bank-leg"] == ("card_payment_bank" if pairs else None)
+    if mirrored in ("card", "both"):
+        assert t["card-leg"] == ("card_payment_card" if pairs else None)
+
+
+# Rows that the three mirrors can pair: bank debits and card inflows of two amounts on nearby days.
+_MIRROR_ROW = st.fixed_dictionaries({
+    "bank": st.booleans(),
+    "categoryId": st.sampled_from(["05100000", "05060000", "08000000", "03000000", None]),
+    "operation_type": st.sampled_from(["PIX", "OUTROS"]),
+    "amount": st.sampled_from([80.0, 125.5]),
+    "day": st.integers(1, 6),
+    "owner": st.sampled_from(["ana", "bia", "sem"]),
+    "sign": st.sampled_from([-1, 1]),
+})
+
+
+def _mirror_txns(rows):
+    return [{"id": f"t{i}", "date": f"2026-10-{r['day']:02d}", "categoryId": r["categoryId"],
+             "operation_type": r["operation_type"], "amount": r["sign"] * r["amount"],
+             "accountId": f"acc-{'bank' if r['bank'] else 'card'}-{r['owner']}",
+             "account_type": "BANK" if r["bank"] else "CREDIT",
+             "txn_type": "DEBIT" if r["bank"] else "CREDIT"} for i, r in enumerate(rows)]
+
+
+def _tags_of(txns, owner_of):
+    with tempfile.TemporaryDirectory() as tmp:
+        _seed_owned(Path(tmp), txns, owner_of)
+        _run_c2c(Path(tmp))
+        return _tags(Path(tmp))
+
+
+
+@settings(max_examples=25, deadline=None)
+@given(rows=st.lists(_MIRROR_ROW, min_size=1, max_size=8))
+def test_pairing_never_crosses_people(rows):
+    # Each person's tags are the ones that person's rows get alone: no row of another person, owned
+    # or not, changes them.
+    txns = _mirror_txns(rows)
+    together = _tags_of(txns, _BY_PERSON)
+    for owner in set(_BY_PERSON.values()):
+        own = [t for t in txns if _BY_PERSON[t["accountId"]] == owner]
+        if own:
+            assert _tags_of(own, _BY_PERSON) == {t["id"]: together[t["id"]] for t in own}
+
+
+@settings(max_examples=25, deadline=None)
+@given(rows=st.lists(_MIRROR_ROW, min_size=1, max_size=8))
+def test_one_owner_for_every_account_pairs_as_no_owner_did(rows):
+    # Prod today has one owner for every account: its tags are the ones of the pairing before owners.
+    txns = _mirror_txns(rows)
+    assert (_tags_of(txns, dict.fromkeys(_BY_PERSON, "pessoa-ana"))
+            == _tags_of(txns, dict.fromkeys(_BY_PERSON)))

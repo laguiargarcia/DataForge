@@ -28,6 +28,7 @@ args = parser.parse_args()
 # quarantine), so the reconciliation before the write refuses a transaction this join would drop.
 transactions = read_delta_table(args.source, "transactions")
 dim_account = read_delta_table(args.target, "dim_account")
+owners = account_owners(dim_account)
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are now FROZEN at the cleansed
 # insert (raw2cleansed.py) and carried here. Fail fast rather than silently re-deriving (which
@@ -147,14 +148,19 @@ df = df.with_columns(
     .otherwise(None)
 )
 
+# The three mirrors below pair the legs of one person only (df-8x0m.23.6.8.7): when one person pays the
+# other's card, each sees only their own side, so those two legs stay unpaired. The owner is the account's
+# (dim_account, read above; the column pessoa itself is stamped at the end); an account nobody owns pairs
+# only with another nobody owns, hence nulls_equal.
 # Shape 3 (df-sf61): the BANK leg of the automatic debit carries no stable category (03000000, null
 # or 05060000 from 07/2026 on), so mirror-match BANK debits against the card-side payment legs: equal
 # |amount|, within 3 days. It overrides a category-made `investment` tag: Pluggy filed two of these
 # debits as Investments. Same known limitation as Shape 2, mirrored: a genuine debit (an investment
 # included) equal to the centavo to a bill payment within the window is taken as the payment.
-_card_legs = df.filter(pl.col("etl_tag") == "card_payment_card").select(
+_card_legs = with_owner(df.filter(pl.col("etl_tag") == "card_payment_card"), owners).select(
     pl.col("amount").abs().round(2).alias("_pay_abs"),
     pl.col("date").alias("_pay_date"),
+    OWNER,
 )
 _bank_mirror_ids = (
     df.filter(
@@ -162,8 +168,9 @@ _bank_mirror_ids = (
         & (pl.col("txn_type") == "DEBIT")
         & (pl.col("etl_tag").is_null() | (pl.col("etl_tag") == "investment"))
     )
-    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date")
-    .join(_card_legs, on="_pay_abs")
+    .pipe(with_owner, owners)
+    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date", OWNER)
+    .join(_card_legs, on=["_pay_abs", OWNER], nulls_equal=True)
     .filter((pl.col("date") - pl.col("_pay_date")).dt.total_days().abs() <= MIRROR_WINDOW_DAYS)["id"]
     .unique()
 )
@@ -176,9 +183,9 @@ df = df.with_columns(
 # A bill paid by Pix whose card leg Pluggy mislabeled (df-zpme): an untagged Pix 05100000 debit is
 # the bank leg when an untagged inflow on a card has its |amount| within 3 days; Shape 2 below then
 # tags that inflow. Without it neither leg is tagged and the leg-without-pair warning stays quiet.
-_card_inflows = df.filter(
+_card_inflows = with_owner(df.filter(
     (pl.col("account_type") == "CREDIT") & (pl.col("txn_type") == "CREDIT") & pl.col("etl_tag").is_null()
-).select(pl.col("amount").abs().round(2).alias("_pay_abs"), pl.col("date").alias("_pay_date"))
+), owners).select(pl.col("amount").abs().round(2).alias("_pay_abs"), pl.col("date").alias("_pay_date"), OWNER)
 _pix_mirror_ids = (
     df.filter(
         (pl.col("account_type") == "BANK")
@@ -187,8 +194,9 @@ _pix_mirror_ids = (
         & (pl.col("operation_type") == PIX_OPERATION_TYPE)
         & pl.col("etl_tag").is_null()
     )
-    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date")
-    .join(_card_inflows, on="_pay_abs")
+    .pipe(with_owner, owners)
+    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date", OWNER)
+    .join(_card_inflows, on=["_pay_abs", OWNER], nulls_equal=True)
     .filter((pl.col("date") - pl.col("_pay_date")).dt.total_days().abs() <= MIRROR_WINDOW_DAYS)["id"]
     .unique()
 )
@@ -204,9 +212,10 @@ df = df.with_columns(
 # with a bill payment within the ±3-day window gets tagged card_payment_card and escapes
 # df-0fc netting; accepted (documented) — Saúde unaffected (both rows non-cash), Cartão
 # surface risk only.
-_bank_legs = df.filter(pl.col("etl_tag") == "card_payment_bank").select(
+_bank_legs = with_owner(df.filter(pl.col("etl_tag") == "card_payment_bank"), owners).select(
     pl.col("amount").abs().round(2).alias("_pay_abs"),
     pl.col("date").alias("_pay_date"),
+    OWNER,
 )
 _mirror_ids = (
     df.filter(
@@ -214,8 +223,9 @@ _mirror_ids = (
         & (pl.col("txn_type") == "CREDIT")
         & pl.col("etl_tag").is_null()
     )
-    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date")
-    .join(_bank_legs, on="_pay_abs")
+    .pipe(with_owner, owners)
+    .select("id", pl.col("amount").abs().round(2).alias("_pay_abs"), "date", OWNER)
+    .join(_bank_legs, on=["_pay_abs", OWNER], nulls_equal=True)
     .filter((pl.col("date") - pl.col("_pay_date")).dt.total_days().abs() <= MIRROR_WINDOW_DAYS)["id"]
     .unique()
 )
@@ -273,7 +283,7 @@ df = df.with_columns(
 
 # The owner of each transaction is the owner of its account (dim_account, df-8x0m.23.6.8.4); a
 # transaction of an account nobody owns stays, with pessoa null.
-df = with_owner(df, account_owners(dim_account))
+df = with_owner(df, owners)
 
 # Checks before the write (ADR 0004): a bad day leaves yesterday's fact_transaction, and so the
 # report, as it was. The calendar rule is suspicious: dim_calendar has no reader today (df-cri), and
