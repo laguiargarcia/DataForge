@@ -1321,21 +1321,38 @@ def upsert_delta_table(layer, table, df, keys):
     path = delta_table_path(layer, table)
     if not delta_table_exists(layer, table):
         path.mkdir(parents=True, exist_ok=True)
-        # No schema_mode here (unlike write_delta_overwrite): accumulating tables must fail loud
-        # on schema drift rather than silently redefine an evolving history. (First run on an
-        # empty df still creates the empty, typed table — the empty-seam contract.)
+        # First run on an empty df still creates the empty, typed table (the empty-seam contract).
         df.write_delta(str(path), mode="overwrite")
         return
     # A11: once history exists, an empty source must never lose it — an empty MERGE source is a
     # no-op that leaves prior rows intact (and skips a pointless merge).
     if df.is_empty():
         return
+    _check_upsert_schema(table, pl.scan_delta(str(path)).collect_schema(), df.schema)
+    # merge_schema: a column new in the source is added to the table, its older rows null
+    # (df-ahua.3.5; without it the MERGE dropped the column with no error).
     (
-        df.write_delta(str(path), mode="merge", delta_merge_options=_merge_options(keys))
+        df.write_delta(str(path), mode="merge",
+                       delta_merge_options={**_merge_options(keys), "merge_schema": True})
         .when_matched_update_all()
         .when_not_matched_insert_all()
         .execute()
     )
+
+
+def _check_upsert_schema(table, target, source):
+    # An accumulating table only grows columns. A column the source lacks would leave its matched
+    # rows stale and its new rows null; a changed type is cast by the MERGE, and a float into an
+    # integer column is truncated. Both pass with no error, so both stop here (df-ahua.3.5).
+    missing = [c for c in target if c not in source]
+    changed = [f"{c} ({target[c]} -> {source[c]})" for c in target
+               if c in source and source[c] != target[c]]
+    if missing or changed:
+        raise ValueError(
+            f"upsert into {table}: the source does not fit the accumulated table"
+            f" (missing columns: {missing or 'none'}; changed types: {changed or 'none'});"
+            " a column is removed or retyped only by a rebuild of the table"
+        )
 
 
 def delete_delta_rows(layer, table, df, keys):

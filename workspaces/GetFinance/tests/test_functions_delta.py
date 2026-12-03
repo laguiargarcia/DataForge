@@ -1,3 +1,6 @@
+import re
+
+import pytest
 import polars as pl
 from pathlib import Path
 
@@ -30,3 +33,31 @@ def test_upsert_creates_then_merges(tmp_path):
         {"k": 1, "d": "x", "v": 11},   # updated
         {"k": 1, "d": "y", "v": 99},   # inserted
     ]
+
+
+def test_upsert_adds_a_new_source_column_to_the_existing_table(tmp_path):
+    # df-ahua.3.5: the MERGE used to drop a column the table did not have yet, with no error.
+    ns = _load_functions(tmp_path)
+    ns["upsert_delta_table"]("cleansed", "t", pl.DataFrame({"k": [1, 2], "v": [10, 20]}), ["k"])
+    ns["upsert_delta_table"]("cleansed", "t", pl.DataFrame({"k": [2, 3], "v": [21, 30], "c": ["b", "c"]}), ["k"])
+    got = ns["read_delta_table"]("cleansed", "t").sort("k")
+    assert got.to_dicts() == [
+        {"k": 1, "v": 10, "c": None},
+        {"k": 2, "v": 21, "c": "b"},
+        {"k": 3, "v": 30, "c": "c"},
+    ]
+
+
+
+@pytest.mark.parametrize("source, reason", [
+    (pl.DataFrame({"k": [2]}), "missing columns: ['v']"),
+    (pl.DataFrame({"k": [2], "v": [1.5]}), "v (Int64 -> Float64)"),
+    (pl.DataFrame({"k": [2], "v": ["x"]}), "v (Int64 -> String)"),
+])
+def test_upsert_refuses_a_missing_or_retyped_column_and_keeps_the_table(tmp_path, source, reason):
+    # A float merged into an integer column was truncated (1.5 -> 1) with no error.
+    ns = _load_functions(tmp_path)
+    ns["upsert_delta_table"]("cleansed", "t", pl.DataFrame({"k": [1, 2], "v": [10, 20]}), ["k"])
+    with pytest.raises(ValueError, match=re.escape(reason)):
+        ns["upsert_delta_table"]("cleansed", "t", source, ["k"])
+    assert ns["read_delta_table"]("cleansed", "t").sort("k").to_dicts() == [{"k": 1, "v": 10}, {"k": 2, "v": 20}]
