@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brl, deslocar, diaMes, larguraDaBarra, mesDe, mesValido, percentual, rotuloMes, tipoConta } from './formato'
+import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, mesValido, percentual, rotuloMes, tipoConta } from './formato'
 
 // Intl separa "R$" do número com NBSP.
 const semNbsp = (texto: string) => texto.replaceAll(' ', ' ')
@@ -9,6 +9,23 @@ describe('brl', () => {
     expect(semNbsp(brl(-1234.5))).toBe('-R$ 1.234,50')
     expect(semNbsp(brl(0.1 + 0.2))).toBe('R$ 0,30')
     expect(semNbsp(brl(6500))).toBe('R$ 6.500,00')
+  })
+
+  it('não põe sinal num zero, nem no que arredonda para zero (df-8x0m.23.71)', () => {
+    for (const valor of [-0, -0.004, 0.004, 0]) {
+      expect(semNbsp(brl(valor))).toBe('R$ 0,00')
+      expect(semNbsp(brlComSinal(valor))).toBe('R$ 0,00')
+    }
+    expect(semNbsp(brl(-0.005))).toBe('-R$ 0,01')
+  })
+})
+
+describe('brlComSinal', () => {
+  it('diz o sinal de uma diferença, e "—" sem valor', () => {
+    expect(semNbsp(brlComSinal(12.5))).toBe('+R$ 12,50')
+    expect(semNbsp(brlComSinal(-12.5))).toBe('-R$ 12,50')
+    expect(brlComSinal(null)).toBe('—')
+    expect(brlOuTraco(null)).toBe('—')
   })
 })
 
