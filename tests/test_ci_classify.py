@@ -1,12 +1,15 @@
 """scripts/ci_classify.py: a pull request that touches only docs is docs-only, anything else is not (df-n8ac.53)."""
 import ast
 import importlib.util
+import re
 import shutil
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
+
+from dataforge import yamlio
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ci_classify.py"
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="builds a throwaway git repo")
@@ -96,7 +99,7 @@ def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event)
     repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
     assert _answer(repo, "docs_only", event) == "false"
     proc = _run(repo, "--event", event)
-    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\n")
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\nsmoke=true\n")
 
 
 @needs_git
@@ -424,3 +427,101 @@ def test_the_gui_paths_cover_what_the_gui_tests_reach():
     reached = _reached_from(root, start, None, ("dataforge", "ninho", "scripts", "tests"))
     assert {"dataforge/", "tests/gc_guard_scenario.py"} <= reached, "the walker has lost its sight"
     assert [path for path in sorted(reached) if not classifier.is_listed(path, classifier.GUI_PATHS)] == []
+
+
+SMOKE_CHANGES = [
+    pytest.param(_adds({"dataforge/gui/a.py": "x\n"}), "true", id="engine"),
+    pytest.param(_adds({"ninho/servidor/a.py": "x\n"}), "true", id="ninho-server"),
+    pytest.param(_adds({"ninho/telas/src/a.tsx": "x\n"}), "true", id="a-screen"),
+    pytest.param(_adds({"ninho/telas/package-lock.json": "x\n"}), "true", id="the-screens-lock"),
+    pytest.param(_adds({"ninho/identidade/logo-ninho.svg": "x\n"}), "true", id="the-logo"),
+    pytest.param(_adds({"scripts/ci_telas_build.py": "x\n"}), "true", id="build-check"),
+    pytest.param(_adds({"scripts/prod/update-prod.ps1": "x\n"}), "true", id="update-prod"),
+    pytest.param(_adds({"scripts/prod/start-ninho.ps1": "x\n"}), "true", id="start-ninho"),
+    pytest.param(_adds({"scripts/prod/register-ninho-task.ps1": "x\n"}), "true", id="register-ninho-task"),
+    pytest.param(_adds({"scripts/prod/deploy.sh": "x\n"}), "true", id="any-file-of-the-prod-folder"),
+    pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
+    pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
+    pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
+    pytest.param(_adds({".github/workflows/ci.yml": "x\n"}), "true", id="ci-yml"),
+    pytest.param(_adds({".github/actions/qt-libs/action.yml": "x\n"}), "true", id="an-action"),
+    pytest.param(_adds({"docs/a.md": "b\n", "workspaces/GetFinance/a.py": "z = 2\n", "ninho/a.py": "x = 2\n"}), "true", id="one-listed-among-others"),
+    pytest.param(lambda repo: (repo / "dataforge" / "m.py").unlink(), "true", id="a-deleted-engine-file"),
+    pytest.param(lambda repo: ((repo / "ninho").mkdir(exist_ok=True), _git(repo, "mv", "scripts/tool.py", "ninho/tool.py")), "true", id="renamed-into-ninho"),
+    pytest.param(lambda repo: _git(repo, "mv", "dataforge/m.py", "scripts/m.py"), "true", id="renamed-out-of-the-engine"),
+    pytest.param(_adds({"scripts/production.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-prod-folder"),
+    pytest.param(_adds({"scripts/dev/x.sh": "x\n"}), "false", id="another-scripts-folder"),
+    pytest.param(_adds({"scripts/other.py": "x\n"}), "false", id="a-script"),
+    pytest.param(_adds({"tests/test_a.py": "x\n"}), "false", id="a-test"),
+    pytest.param(_adds({"tests/conftest.py": "x\n"}), "false", id="the-conftest"),
+    pytest.param(_adds({"workspaces/GetFinance/a.py": "x\n"}), "false", id="the-workspace"),
+    pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
+    pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
+    pytest.param(_adds({"ninho.py": "x\n"}), "false", id="a-name-that-only-starts-like-ninho"),
+    pytest.param(_adds({"scripts/ci_telas_build.pyc": "x\n"}), "false", id="a-name-that-only-starts-like-the-build-check"),
+    pytest.param(_adds({".githubx/a": "x\n"}), "false", id="a-name-that-only-starts-like-github"),
+    pytest.param(_adds({"sub/uv.lock": "x\n"}), "false", id="the-same-name-deeper"),
+    pytest.param(lambda repo: None, "true", id="no-changed-file"),
+]
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), SMOKE_CHANGES)
+def test_smoke_is_true_when_the_diff_touches_what_the_smoke_installs(tmp_path, change, expected):
+    assert _answer(_repo(tmp_path, change), "smoke") == expected
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_smoke_is_true_on_an_event_that_is_not_a_pull_request(tmp_path, event):
+    assert _answer(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "smoke", event) == "true"
+
+
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+])
+def test_smoke_is_true_on_a_pull_request_into_another_branch(tmp_path, branches):
+    repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
+    assert _answer(repo, "smoke", "pull_request", *branches) == "true"
+
+
+def _cited_paths(root: Path, jobs: dict) -> set[str]:
+    """Every word of a `run:`, `working-directory`, `path` or `*-file` value of these jobs' steps (and
+    the job's own defaults) that names a tracked path or sits under a tracked top-level folder, without
+    the `$GITHUB_WORKSPACE/` prefix (a bare word is one only when it is a tracked file)."""
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True, text=True, check=True).stdout.split("\0")
+    tracked = set(tracked)
+    top = {PurePosixPath(rel).parts[0] for rel in tracked if rel}
+    values = []
+    for job in jobs.values():
+        values.append(job.get("defaults", {}).get("run", {}).get("working-directory", ""))
+        for step in job["steps"]:
+            values += [step.get("run", ""), step.get("working-directory", "")]
+            values += [str(v) for k, v in step.get("with", {}).items() if k.endswith(("-file", "path"))]
+    found = set()
+    for raw in re.split(r"[\s\"'`;|&()]+", "\n".join(map(str, values))):
+        word = re.sub(r"^\$(?:env:)?GITHUB_WORKSPACE/", "", raw).rstrip("/")
+        parts = PurePosixPath(word).parts
+        if "$" not in word and parts[:1] and (word in tracked or len(parts) > 1 and parts[0] in top):
+            found.add(PurePosixPath(word).as_posix())
+    return found
+
+
+@needs_git
+def test_the_smoke_paths_cover_what_the_two_jobs_cite():
+    """df-n8ac.60.3: every repository path the steps of telas-ninho and windows-smoke name in a `run:`, a
+    `working-directory`, a `path` or a `*-file` value (a script they run, the folder they work in, the
+    node version file, the lock they cache by) is covered by the list. Not seen: a file one of those
+    scripts reads by a name it builds or through $PSScriptRoot (the two scripts `update-prod.ps1` copies:
+    that is why the list holds scripts/prod/ whole), the `uses:` actions (the list holds `.github/` whole) and a path in a step that
+    sits in a shell variable."""
+    classifier = _classifier()
+    root = Path(__file__).resolve().parents[1]
+    jobs = yamlio.load((root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    cited = _cited_paths(root, {name: jobs[name] for name in ("telas-ninho", "windows-smoke")})
+    assert {"scripts/ci_telas_build.py", "scripts/prod/update-prod.ps1", "ninho/telas", ".python-version",
+            "ninho/telas/.node-version", "ninho/telas/package-lock.json"} <= cited, "the reader has lost its sight"
+    assert [path for path in sorted(cited)
+            if not classifier.is_listed(path, classifier.SMOKE_PATHS) and not classifier.is_listed(path + "/", classifier.SMOKE_PATHS)] == []
