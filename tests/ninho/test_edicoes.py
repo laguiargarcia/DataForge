@@ -30,8 +30,8 @@ def _alvo(cliente, workspace) -> tuple[str, str]:
 
 def test_as_rotas_de_edicao_pedem_a_senha(cliente):
     assert cliente.get("/api/financas/edicoes").status_code == 401
-    assert cliente.put("/api/financas/correcoes/x", json={"subcategoria": "y"}).status_code == 401
-    assert cliente.delete("/api/financas/correcoes/x").status_code == 401
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": "x", "subcategoria": "y"}).status_code == 401
+    assert cliente.request("DELETE", "/api/financas/correcoes", json={"transacao_id": "x"}).status_code == 401
 
 
 def test_uma_correcao_e_gravada_soma_1_na_versao_e_o_aplicar_a_publica(cliente, workspace):
@@ -40,7 +40,7 @@ def test_uma_correcao_e_gravada_soma_1_na_versao_e_o_aplicar_a_publica(cliente, 
     assert antes["categorias"]
     transacao, nova = _alvo(cliente, workspace)
 
-    r = cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH)
+    r = cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH)
     assert r.status_code == 200, r.text
     depois = cliente.get("/api/financas/edicoes", auth=AUTH).json()
     assert depois["versao"] == antes["versao"] + 1
@@ -76,23 +76,30 @@ def test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar(cliente, workspa
 
 def test_desfazer_tira_a_correcao_e_soma_1_na_versao(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)
-    cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH)
+    cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH)
     versao = cliente.get("/api/financas/edicoes", auth=AUTH).json()["versao"]
-    assert cliente.delete(f"/api/financas/correcoes/{transacao}", auth=AUTH).status_code == 204
+    assert cliente.request("DELETE", "/api/financas/correcoes", json={"transacao_id": transacao}, auth=AUTH).status_code == 204
     depois = cliente.get("/api/financas/edicoes", auth=AUTH).json()
     assert depois["versao"] == versao + 1
     assert transacao not in [c["transacao_id"] for c in depois["correcoes"]]
-    assert cliente.delete(f"/api/financas/correcoes/{transacao}", auth=AUTH).status_code == 404
+    assert cliente.request("DELETE", "/api/financas/correcoes", json={"transacao_id": transacao}, auth=AUTH).status_code == 404
 
 
 def test_correcoes_recusadas_nao_mudam_a_versao(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)
     versao = cliente.get("/api/financas/edicoes", auth=AUTH).json()["versao"]
-    assert cliente.put("/api/financas/correcoes/nao-existe", json={"subcategoria": nova}, auth=AUTH).status_code == 404
-    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": "categoria que nao existe"},
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": "nao-existe", "subcategoria": nova}, auth=AUTH).status_code == 404
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": "categoria que nao existe"},
                        auth=AUTH).status_code == 422
-    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": "  "}, auth=AUTH).status_code == 422
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": "  "}, auth=AUTH).status_code == 422
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["versao"] == versao
+
+
+@pytest.mark.parametrize("corpo", [{"subcategoria": "x"}, {"transacao_id": 1, "subcategoria": "x"}, {"transacao_id": "t"}])
+def test_corpo_da_correcao_fora_da_forma_da_422_sem_devolver_o_id(cliente, corpo):
+    r = cliente.put("/api/financas/correcoes", json=corpo, auth=AUTH)
+
+    assert (r.status_code, r.json()) == (422, {"detail": "transação e subcategoria fora da forma esperada"})
 
 
 def test_a_abertura_do_pipeline_nao_consegue_escrever(workspace):
@@ -173,14 +180,14 @@ def test_com_duas_pessoas_com_financas_o_banco_sem_dono_nao_abre_e_diz_por_que(c
     r = cliente.get("/api/financas/edicoes", auth=AUTH)
     assert r.status_code == 409
     assert "2 pessoas com o módulo finanças" in r.json()["detail"]
-    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 409
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH).status_code == 409
     assert banco.caminho(workspace).read_bytes() == antes
 
 
 def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)   # ana tem o dicionario semeado
     _dar_financas_ao_beto()
-    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 200
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH).status_code == 200
     ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
     beto = cliente.get("/api/financas/edicoes", auth=BETO).json()
     assert ana["pendente"] is True
@@ -196,16 +203,16 @@ def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(clien
     assert [c["categoria"] for c in dela if c["subcategoria"] == "Mercado"] == ["Alimentação"]
     assert [c["categoria"] for c in depois["categorias"]] == ["Compras"]
     # a correção dela, na transação dela, não vale para ele: ele não tem a subcategoria dela
-    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=BETO).status_code == 422
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=BETO).status_code == 422
 
 
 def test_uma_pessoa_nao_desfaz_a_correcao_da_outra(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)
-    assert cliente.put(f"/api/financas/correcoes/{transacao}", json={"subcategoria": nova}, auth=AUTH).status_code == 200
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH).status_code == 200
     _dar_financas_ao_beto()
     ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
 
-    assert cliente.delete(f"/api/financas/correcoes/{transacao}", auth=BETO).status_code == 404
+    assert cliente.request("DELETE", "/api/financas/correcoes", json={"transacao_id": transacao}, auth=BETO).status_code == 404
 
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json() == ana
     assert cliente.get("/api/financas/edicoes", auth=BETO).json()["versao"] == 0

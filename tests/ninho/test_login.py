@@ -26,8 +26,8 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("GET", "/api/financas/meses", None, 200),
             ("GET", "/api/financas/resumo?mes=2026-01", None, 200),
             ("GET", "/api/financas/edicoes", None, 200),
-            ("PUT", "/api/financas/correcoes/t1", {"subcategoria": "Mercado"}, 200),
-            ("DELETE", "/api/financas/correcoes/t1", None, 204),
+            ("PUT", "/api/financas/correcoes", {"transacao_id": "t1", "subcategoria": "Mercado"}, 200),
+            ("DELETE", "/api/financas/correcoes", {"transacao_id": "t1"}, 204),
             ("POST", "/api/financas/categorias", {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}, 201),
             ("PUT", "/api/financas/categorias/Pets", {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}, 200),
             ("DELETE", "/api/financas/categorias/Pets", None, 204),
@@ -129,8 +129,8 @@ def test_a_lista_de_rotas_do_teste_e_a_do_servidor():
 
 
 # What a route may carry in its path: the access log keeps every path (scripts/prod/start-ninho.ps1), so an
-# account's id goes in the body (df-zso0z). transacao_id is a pending case, df-nn6rz.
-PARAMETROS_DE_CAMINHO = {"transacao_id", "subcategoria", "padrao", "run_id", "caminho", "id_", "anotacao_id"}
+# account's or a transaction's id goes in the body (df-zso0z, df-nn6rz).
+PARAMETROS_DE_CAMINHO = {"subcategoria", "padrao", "run_id", "caminho", "id_", "anotacao_id"}
 
 
 def test_nenhuma_rota_leva_no_caminho_um_parametro_fora_da_lista():

@@ -33,12 +33,13 @@ describe('api', () => {
     expect(f.mock.calls[0][0]).toBe('api/financas/meses')
   })
 
-  it('grava a correção em JSON, com o id num segmento só', async () => {
-    const f = falso(resposta(200, { transacao_id: 'a/..', subcategoria: 'Mercado' }))
+  it('grava e desfaz a correção com o id no corpo, nunca no endereço', async () => {
+    const f = falso(resposta(200, { transacao_id: 'a/..', subcategoria: 'Mercado' }), resposta(204))
     await corrigir('a/..', 'Mercado')
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/financas/correcoes/a%2F%2E%2E')
-    expect(opcoes).toMatchObject({ method: 'PUT', body: JSON.stringify({ subcategoria: 'Mercado' }) })
+    await desfazer('a/..')
+    expect(f.mock.calls.map(([u]) => u)).toEqual(['api/financas/correcoes', 'api/financas/correcoes'])
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ transacao_id: 'a/..', subcategoria: 'Mercado' }) })
+    expect(f.mock.calls[1][1]).toMatchObject({ method: 'DELETE', body: JSON.stringify({ transacao_id: 'a/..' }) })
   })
 
   it('um 204 não tem corpo', async () => {

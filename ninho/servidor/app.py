@@ -31,7 +31,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, EXPLICACOES, rotas as rotas_financas, rotas_admin as rotas_contas
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, EXPLICACOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import dependencias, sessoes
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir, exigir_admin
@@ -64,6 +64,8 @@ async def corpo_invalido(request: Request, erro: RequestValidationError) -> Resp
         return JSONResponse({"detail": "conta e dono fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     if request.url.path == APELIDO:
         return JSONResponse({"detail": "investimento e apelido fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+    if request.url.path == CORRECOES:
+        return JSONResponse({"detail": "transação e subcategoria fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     if request.url.path == EXPLICACOES:
         return JSONResponse({"detail": "conta, fim do intervalo e motivo fora da forma esperada"},
                             status.HTTP_422_UNPROCESSABLE_CONTENT)
