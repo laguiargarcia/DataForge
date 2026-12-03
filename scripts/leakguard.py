@@ -9,8 +9,9 @@ audits every version of every file, every commit message and every path ever com
    it was given (absolute, or relative to a subdirectory). Surfaces that are never published (PATH-BLOCK:
    .beads/, the history under docs/ (superpowers/, phases/...), ...; the rest of docs/ is versioned
    and read like any file, df-azm6). Inside a workspace (workspaces/<name>/): data/, report/, docs/archive/,
-   docs/workbook.md, the config files that hold real values, an archive (.zip, .7z, .gz...) and any
-   binary file other than a web font or an image. Anywhere: a .env other than .env.example, a data
+   docs/workbook.md, the config files that hold real values, an archive (.zip, .7z, .gz...), an
+   image or a PDF (.png, .jpg, .svg, .pdf...: a screenshot or a statement, df-7f78), by name, and any
+   other binary file, by content. Anywhere: a .env other than .env.example, a data
    artifact (.db, .parquet, .xlsx...), and any file that .gitignore excludes (tracked anyway, it was
    force-added).
 2. Patterns: a CPF or CNPJ whose check digits are valid (an invalid one is a made-up test value),

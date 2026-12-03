@@ -33,10 +33,11 @@ PRIVATE_SUFFIXES = {".db", ".sqlite", ".duckdb", ".parquet", ".xlsx", ".xlsm", "
 # Inside a workspace, an archive is a copy of its data (backup_dados.py zips data/raw and edicao.db),
 # whatever the name; it is judged by its path, since its content cannot be read.
 WORKSPACE_ARCHIVE_SUFFIXES = (".zip", ".7z", ".gz", ".tgz", ".bz2", ".xz", ".zst", ".tar", ".rar")
-# Inside a workspace, any other binary file is refused too (a dump under any name), except a built
-# app's web fonts and images: public assets that hold no record.
-PUBLIC_BINARY_SUFFIXES = {".woff", ".woff2", ".ttf", ".otf", ".eot", ".png", ".jpg", ".jpeg", ".gif",
-                          ".ico", ".webp"}
+# Inside a workspace, an image is private by its name too (df-7f78, decided 2026-12-03): its text
+# cannot be read, and a screenshot of a statement or of the app shows real values. Any other binary
+# file is refused by its content (a dump under any name); no binary is public there.
+WORKSPACE_IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".bmp", ".tif", ".tiff",
+                            ".heic", ".heif", ".avif", ".svg", ".pdf")
 PRIVATE_FILE = "private file (data, report, .env, real config, a data artifact or gitignored)"
 HISTORY = "history"   # what the audit of the history calls its text: no file name, so no file's exemption
 UTF16_MARKS = (b"\xff\xfe", b"\xfe\xff")   # the byte order marks: little and big endian
@@ -74,7 +75,7 @@ def _private_reason(rel, ignored, shown=None):
     inside = _inside_workspace(rel) or ""
     name = lower.rsplit("/", 1)[-1]
     if (inside.startswith(WORKSPACE_PRIVATE_DIRS) or inside in WORKSPACE_PRIVATE_FILES
-            or (inside and name.endswith(WORKSPACE_ARCHIVE_SUFFIXES))
+            or (inside and name.endswith(WORKSPACE_ARCHIVE_SUFFIXES + WORKSPACE_IMAGE_SUFFIXES))
             or (name.startswith(".env") and name != ".env.example")
             or Path(name).suffix in PRIVATE_SUFFIXES or rel in ignored):
         return f"PRIVATE: {shown} is a {PRIVATE_FILE}"
@@ -160,7 +161,7 @@ def _decode(data):
 
 def _binary_in_workspace(rel, data):
     inside = _inside_workspace(rel)
-    return inside is not None and b"\0" in data and Path(inside).suffix not in PUBLIC_BINARY_SUFFIXES
+    return inside is not None and b"\0" in data
 
 
 def check_files(files, sources):
@@ -216,6 +217,14 @@ def _utf16_blobs():
 # A commit whose message holds a finding the owner decided to leave in the history: full hash -> the bead
 # of the decision. Only the message is let through; the commit's diff is still read.
 ACCEPTED_MESSAGES = {"d2cb9cf0544c4667918927a500d6170456599830": "df-0eat"}
+# Paths once committed that a later rule made private, each looked at and let stay in the history: path ->
+# the bead that says why. The e2e reference screenshots of the deleted Finanças app show the
+# synthetic finance_demo data (df-7f78). Only the path's own "was committed" finding is let through.
+ACCEPTED_HISTORY_PATHS = {f"workspaces/{ws}/apps/financas/e2e/referencia/{name}.png": "df-7f78"
+                          for ws, names in (("GetFinance", ("resumo-maio", "detalhe-mercado-maio")),
+                                            ("GetFinance-Show", ("resumo-maio", "detalhe-mercado-maio", "F-resumo",
+                                                                 "F-detalhe-mercado")))
+                          for name in names}
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", re.MULTILINE)   # only these ranges, not the context after
 MERGE_LOGIN = re.compile(r"^Merge pull request #\d+ from [^/\s]+/")   # the subject only; the login is public on GitHub
 FIRST_HUNK = re.compile(r"^@@ ", re.MULTILINE)
@@ -330,4 +339,4 @@ def check_history(sources):
         failures += check_text(HISTORY, _decode(data), sources, where=lambda n, shown=shown: f"history: {shown}:{n}")
     paths = {p for p in _git("log", "--all", "-m", "--name-only", "-z", "--format=").split("\0") if p}
     return failures + [f"history: {_path_failures(p, sources)[0]}: private file was committed"
-                       for p in sorted(paths) if _private_reason(p, set())]
+                       for p in sorted(paths) if p not in ACCEPTED_HISTORY_PATHS and _private_reason(p, set())]
