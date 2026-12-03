@@ -381,7 +381,7 @@ model {
       codigo ['workspaces/GetFinance/scripts/reprocess.py']
     }
   }
-  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw' {
+  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw e cleansed.holding_identities' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
     }
