@@ -397,44 +397,37 @@ def _free_holding_uuids(key, given_here, given_anywhere):
         n += 1
 
 
-def assign_holding_uuids(holdings, named, previous, known):
+def assign_holding_uuids(holdings, previous, known):
     # holding_uuid of every cleansed holding (df-bl6n). `holdings`: dicts with id, day (the fetch
     # day of the id's latest row), last_seen (the fetch day the id had on the run before, "" on
-    # its first) and key (holding_natural_key); `named`: id -> holding_uuid of
-    # investments.yaml; `previous`: id -> holding_uuid of the runs before (cleansed.holding_identities,
-    # df-jppv.1); `known`: natural key -> the identities those runs gave to its holdings.
+    # its first) and key (holding_natural_key); `previous`: id -> holding_uuid of the runs before
+    # (cleansed.holding_identities, df-jppv.1); `known`: natural key -> the identities those runs
+    # gave to its holdings.
     # No two holdings of one fetch day share an identity (dim_investment keeps one row of each):
-    # - an id the yaml names has that identity;
     # - an id an earlier run identified keeps its identity, so a holding does not change holding_uuid
-    #   from one day to the next (unless the yaml now names another holding of its day with it);
+    #   from one day to the next;
     # - any other id takes, in id order, the first identity of its natural key that no holding of
-    #   its day has: the ones the yaml gives to the key, then the ones earlier runs gave to it, then
-    #   a new one. So the new id of a reconnected holding (the old id stopped on an earlier day)
-    #   continues it, named in the yaml or not, and two holdings of one fetch stay two.
+    #   its day has: the ones earlier runs gave to the key, then a new one. So the new id of a
+    #   reconnected holding (the old id stopped on an earlier day) continues it, and two holdings
+    #   of one fetch stay two.
     # Two holdings with one natural key cannot be told apart once both ids change: they are then
     # matched in id order.
-    given_anywhere = set(named.values()).union(*known.values())
-    named_by_key, by_day = {}, {}
+    given_anywhere = set().union(*known.values())
+    by_day = {}
     for h in holdings:
         by_day.setdefault(h["day"] or "", []).append(h)
-        if h["id"] in named:
-            named_by_key.setdefault(h["key"], set()).add(named[h["id"]])
-    given_by_key = {
-        key: sorted(named_by_key.get(key, ())) + sorted(set(known.get(key, ())) - named_by_key.get(key, set()))
-        for key in {*named_by_key, *known}
-    }
+    given_by_key = {key: sorted(set(uuids)) for key, uuids in known.items()}
     out = {}
     for same_day in by_day.values():
         fetch = sorted(same_day, key=lambda h: (h["key"], h["id"]))
-        out.update(_holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anywhere))
+        out.update(_holding_uuids_of_one_fetch(fetch, previous, given_by_key, given_anywhere))
     return out
 
 
-def _holding_uuids_of_one_fetch(fetch, named, previous, given_by_key, given_anywhere):
-    # assign_holding_uuids for the holdings of one fetch day, in its three steps: the yaml's
-    # identities, then the ones kept from earlier runs, then a free one for each id left.
-    out = {h["id"]: named[h["id"]] for h in fetch if h["id"] in named}
-    taken = set(out.values())
+def _holding_uuids_of_one_fetch(fetch, previous, given_by_key, given_anywhere):
+    # assign_holding_uuids for the holdings of one fetch day, in its two steps: the identities kept
+    # from earlier runs, then a free one for each id left.
+    out, taken = {}, set()
     # Two ids of one fetch that earlier runs gave one identity (the second took it while the first
     # was not arriving): the one that arrived last before this fetch had it last and keeps it, as
     # the dim, which kept the latest id of each identity, used to decide.

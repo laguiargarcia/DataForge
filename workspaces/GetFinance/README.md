@@ -14,9 +14,9 @@ the data, and protected nothing that cannot be rebuilt.
 `jobs/finance_demo` is `finance_daily` with one task swapped: `fetch` runs
 `scripts/synthetic/generate_synthetic_data.py`, which writes six months of fabricated Pluggy
 payloads (fixed seed and date, so every run is the same) instead of calling Pluggy. It needs no
-`.env`. Two demo inputs are versioned: `config/investments.synthetic.yaml` (the holdings map) and
-`config/edicao/*.csv` (the categories and rules, seeded into `data/edicao.db` by the task
-`seed_edicao` when it is empty). From a DataForge venv, with `DATAFORGE_HOME` set to the DataForge
+`.env`. Its versioned input is `config/edicao/*.csv` (the categories and rules, seeded into
+`data/edicao.db` by the task `seed_edicao` when it is empty); the synthetic holdings get derived
+identities and keep their own names (no alias is seeded). From a DataForge venv, with `DATAFORGE_HOME` set to the DataForge
 folder that holds this workspace:
 
 ```bash
@@ -57,7 +57,8 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
   workspace of the same commit over prod's (`scripts/prod/mirror_workspace.py`). The mirror writes the
   repo's files and deletes the ones it wrote before and the repo dropped (`.mirrored-files` lists
   them); prod's own files are never touched: `data/`, `.env`, `dataforge.db`, `report/`, `triggers/`,
-  `deploy/.ledger/` and `config/investments.yaml`.
+  `deploy/.ledger/` and the retired `config/investments.yaml`, which the pipeline no longer reads but
+  may still be on prod.
 
 ## What is precious and what is not
 
@@ -95,8 +96,8 @@ database (`../../ninho-dados/ninho.db`, the param `ninho`; where it does not exi
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
 `data/raw/`, `edicao.db` over `data/edicao.db`, `extratos/` over `../../ninho-dados/extratos/` and
 `cleansed/holding_identities/` over `data/cleansed/holding_identities/`, then rebuild the rest of cleansed
-with `reprocess.py` (it does not bring back `holding_identities`: without it the holdings the old
-`config/investments.yaml` named get a new identity, DataForge df-jppv.9). To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
+with `reprocess.py` (it does not bring back `holding_identities`: without it a holding whose identity
+was given by hand gets a new one, DataForge df-jppv.9). To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
 at the path `NINHO_BANCO` names (removing a `ninho.db-wal` and a `ninho.db-shm` left beside it) and start
 the server again; sessions older than the copy are still valid, newer ones log in again.
 
@@ -163,7 +164,7 @@ it no longer does). `report_cartao` and `report_liquidity` come from balances an
 DataForge's `scripts/leakguard.py` guards this workspace too (it took in the guard this workspace
 had, df-bsb2.2.2). It runs in pre-commit, on the staged files and on the commit message, and in CI
 (job `leak-scan`, with gitleaks). It blocks private files (here, in any case: `data/`, `report/`,
-`docs/archive/`, `docs/workbook.md`, `config/investments.yaml`, an archive such as a `.zip` of a
+`docs/archive/`, `docs/workbook.md`, the retired `config/investments.yaml`, an archive such as a `.zip` of a
 backup, and any binary file other than the app's fonts and images; anywhere: a `.env` other than
 `.env.example`, a `.db`/`.parquet`/`.xlsx`), CPF/CNPJ with valid check digits, account short codes and personal
 e-mails. On the owner's machine it also blocks every **real value** read from the real `data/`

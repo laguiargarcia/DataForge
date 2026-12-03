@@ -18,12 +18,12 @@ The files that say what the workspace runs and where its data is. No code runs h
 | `workspace.yaml` | name, and two vestigial fields (`engine: duckdb`, `database: sqlite`) that nothing uses: only `dataforge validate` prints the engine (`dataforge/cli.py::_check_workspace_yaml`); nothing uses DuckDB (df-kmnai) (`workspaces/GetFinance/workspace.yaml::engine`); its presence is what makes a folder a workspace (`dataforge/compat.py::resolve_workspace`) |
 | `jobs/<job>/job.yaml` | tasks, script, params, `depends_on`, retry, schedule; one folder per job ([the job list](casa.pipeline.md)) |
 | `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`), the pending notices (`avisos`) and the statements (`extratos`) live (`connections/connections.yaml::connections`) |
-| `config/` | institutions, merchant map, synthetic investments, `investments.example.yaml`, and the `edicao/` CSVs of the demo seed |
+| `config/` | institutions, merchant map, and the `edicao/` CSVs of the demo seed; no file names an investment holding (its identity is the pipeline's, its alias an edit) |
 
 ## What it does not hold
 
-`triggers/`, `.env`, the real `data/` and `config/investments.yaml` exist only in prod, outside git;
-no deploy touches them (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3). The `schedule:` of a job.yaml is in
+`triggers/`, `.env` and the real `data/` exist only in prod, outside git; no deploy touches them, nor
+the retired `config/investments.yaml`, which nothing reads but may still be on prod (CLAUDE.md, "GetFinance"; df-bsb2.2.6.3). The `schedule:` of a job.yaml is in
 git, though, and `schedule-sync` would register it beside the triggers ([agendador](agendador.md), df-620e).
 
 ## Rules and invariants
@@ -42,9 +42,8 @@ the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backu
 
 ## Known traps
 
-- `config/investments.yaml` is the owner's own map and exists only in prod: the demo passes
-  `config/investments.synthetic.yaml` instead (its comment in `jobs/finance_demo/job.yaml`). A change that
-  reads the real file works in prod and breaks the demo, or the other way round.
+- A config file that exists only in prod works there and breaks the demo, or the other way round:
+  that is why no task reads a per-user file under `config/` (the holdings map was retired in df-jppv.8).
 
 ## Who it talks to (all read, except Definição)
 

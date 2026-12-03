@@ -872,7 +872,7 @@
       "title": "Pipeline do módulo finanças"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos, investimentos sintéticos e os CSV da semente do edicao.db). Muda: vai para ninho/financas com o módulo; o DataForge acha a pasta pelo registro, df-7cyk",
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). Muda: vai para ninho/financas com o módulo; o DataForge acha a pasta pelo registro, df-7cyk",
       "id": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "kind": "banco",
       "links": [
@@ -940,7 +940,7 @@
       "title": "bin"
     },
     {
-      "description": "Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); contas e investimentos usam o config/",
+      "description": "Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/",
       "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
       "kind": "componente",
       "links": [
@@ -1730,7 +1730,7 @@
       "title": "Achados das validações"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos, investimentos sintéticos e os CSV da semente do edicao.db). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as camadas, o ninho e o backend Finanças os leem. Os triggers/ e o config/investments.yaml existem só na prod, fora do git",
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as camadas, o ninho e o backend Finanças os leem. Os triggers/ existem só na prod, fora do git",
       "id": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "kind": "banco",
       "links": [
@@ -1786,7 +1786,7 @@
       "title": "bin"
     },
     {
-      "description": "Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); contas e investimentos usam o config/",
+      "description": "Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/",
       "id": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "kind": "componente",
       "links": [
@@ -5364,20 +5364,17 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê as instituições e o mapa de investimentos do config/",
+      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê as instituições do config/",
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": [
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
-        ]
+        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py"
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "technology": null,
-      "title": "Lê as instituições e o mapa de investimentos do config/"
+      "title": "Lê as instituições do config/"
     },
     {
       "description": null,

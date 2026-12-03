@@ -21,8 +21,9 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 - Deterministic: fixed seed and anchor day, never `datetime.now()` (`generate_synthetic_data.py::SEED`, `::ANCHOR`); the partition is
   the anchor day (`::ingestion_date`).
 - It does not change the transforms: a field they need is added here (its header).
-- Holding ids must match `config/investments.synthetic.yaml` so they reach `dim_investment` under
-  its names (`generate_synthetic_data.py::INVESTMENT_IDS`); an id outside it gets a derived identity.
+- The holdings get derived identities and reach `dim_investment` under their own names, which are
+  distinct and readable because no alias is seeded (`generate_synthetic_data.py::INVESTMENT_NAMES`);
+  with no `dueDate`, the name is also what keeps their natural keys apart.
 
 ## Rules and invariants
 
@@ -41,7 +42,7 @@ dataforge run GetFinance finance_demo        # whole pipeline on synthetic data,
 ```
 
 Tests: `tests/test_finance_demo.py` (the demo run, and its tasks equal to `finance_daily`'s but
-for `fetch`, the seed and the holdings map, and `calendar` waits for `fetch`).
+for `fetch` and the seed, and `calendar` waits for `fetch`).
 
 ## Known traps
 

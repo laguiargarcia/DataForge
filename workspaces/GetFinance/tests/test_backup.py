@@ -17,8 +17,8 @@ from tests import _delta_util
 from tests._delta_util import SCRIPTS, compile_script, exec_functions
 from tests.test_cleansed2curated_investments import (
     _seed_cleansed_investments,
+    _seed_identities,
     _seed_institution_via_accounts,
-    _write_investments_config,
 )
 
 _SCRIPT = SCRIPTS / "backup" / "backup_dados.py"
@@ -218,35 +218,34 @@ def test_a_zip_that_fails_its_check_is_removed_and_nothing_is_kept(tmp_path, mon
     assert list((tmp_path / "backups").iterdir()) == []   # neither the final zip nor the .parcial
 
 
-def _dim_investments(ws: Path, investments_config: Path) -> dict:
+def _dim_investments(ws: Path) -> dict:
     """Runs the task dim_investments on the throwaway workspace's lake: pluggy_holding_id -> holding_uuid."""
     lake = ws / "data"
     _delta_util.run_script("cleansed2curated", "cleansed2curated_investments",
-                           ["--source", "cleansed", "--target", "curated", "--investments-config", str(investments_config)],
+                           ["--source", "cleansed", "--target", "curated"],
                            lake)
     dim = _delta_util.read(lake, "curated", "dim_investment")
     return dict(zip(dim["pluggy_holding_id"].to_list(), dim["holding_uuid"].to_list(), strict=True))
 
 
 def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holding_uuid(tmp_path, capsys):
-    """df-jppv.9: cleansed.holding_identities has no rebuild (df-jppv.1). With the yaml gone, a lake restored
-    from the zip gives every holding the holding_uuid it had; without the table the named one would change."""
+    """df-jppv.9: cleansed.holding_identities has no rebuild (df-jppv.1). A lake restored from the zip gives
+    every holding the holding_uuid it had; without the table one given by hand would change."""
     ws = _workspace(tmp_path)
     lake = ws / "data"
     cdb = {"itemId": "item-ficticio", "type": "FIXED_INCOME", "subtype": "CDB", "name": "CDB",
            "dueDate": "2031-07-22T03:00:00.000Z"}
     _seed_cleansed_investments(lake, [{**cdb, "id": "inv-a"}, {**cdb, "id": "inv-b", "dueDate": None, "name": "Fundo"}])
     _seed_institution_via_accounts(lake, institutions={"item-ficticio": "Banco Fictício"})
-    named = _write_investments_config(tmp_path, holdings={"inv-a": {"holding_uuid": "apelidado-a", "alias": "CDB A"}})
-    before = _dim_investments(ws, named)
+    _seed_identities(lake, {"inv-a": ("apelidado-a", "banco-ficticio-cdb-2031-07-22", "2026-01-01")})
+    before = _dim_investments(ws)
     assert before["inv-a"] == "apelidado-a"
 
     assert _run(ws, "../backups", 3) == 0
     assert "+ holding_identities +" in capsys.readouterr().out
     shutil.rmtree(lake / "cleansed" / "holding_identities")
     shutil.rmtree(lake / "curated" / "dim_investment")
-    no_yaml = _write_investments_config(tmp_path, holdings={})
-    assert _dim_investments(ws, no_yaml)["inv-a"] != "apelidado-a"   # what a lost table costs
+    assert _dim_investments(ws)["inv-a"] != "apelidado-a"   # what a lost table costs
 
     shutil.rmtree(lake / "cleansed" / "holding_identities")
     shutil.rmtree(lake / "curated" / "dim_investment")
@@ -256,7 +255,7 @@ def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holdin
         assert any(n.startswith("cleansed/holding_identities/_delta_log/") for n in tabela)
         assert not [n for n in tabela if not n.startswith("cleansed/holding_identities/")]   # the rest of cleansed stays out
         z.extractall(lake, members=tabela)
-    assert _dim_investments(ws, no_yaml) == before
+    assert _dim_investments(ws) == before
 
 
 def test_a_lake_without_the_holding_identities_is_backed_up_as_before(tmp_path, capsys):

@@ -89,8 +89,8 @@ workspaces/*/triggers/
 workspaces/*/report/aux/
 workspaces/*/report/aux/backups/
 
-# Per-user holdings config (ship investments.example.yaml; GetFinance's demo map is
-# config/investments.synthetic.yaml, a different name, so it is tracked as is).
+# GetFinance's retired holdings map (df-jppv.8): the pipeline no longer reads it, but prod's own
+# copy, with real values, may still exist on disk. Never versioned.
 workspaces/*/config/investments.yaml
 
 # REAL workspaces — present on disk for the owner's daily work, NEVER published.

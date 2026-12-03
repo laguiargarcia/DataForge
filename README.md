@@ -54,7 +54,6 @@ real bank via [Pluggy](https://pluggy.ai) (Open Finance Brazil):
 2. Copy the example settings and fill in your credentials:
    ```bash
    cp workspaces/GetFinance/.env.example workspaces/GetFinance/.env
-   cp workspaces/GetFinance/config/investments.example.yaml workspaces/GetFinance/config/investments.yaml
    # edit workspaces/GetFinance/.env — add CLIENT_ID, CLIENT_SECRET, ITEM_IDS
    ```
 3. Run the daily job:

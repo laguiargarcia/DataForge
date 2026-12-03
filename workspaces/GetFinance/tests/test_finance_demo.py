@@ -20,15 +20,9 @@ import pytest
 
 from dataforge.parser import load_job
 from tests import _delta_util
-from tests.test_cleansed2curated_investments import (
-    _read_dim,
-    _seed_cleansed_investments,
-    _seed_institution_via_accounts,
-)
 
 WORKSPACE = _delta_util.ROOT
 SYNTHETIC_FETCH = "synthetic/generate_synthetic_data.py"
-SYNTHETIC_HOLDINGS = "config/investments.synthetic.yaml"
 # The demo's own tasks: the one-time seed of the editable tables, which prod already has filled.
 DEMO_ONLY = {"seed_edicao"}
 # The demo's own edges: calendar waits for the synthetic fetch, so a refused fetch writes nothing.
@@ -63,8 +57,6 @@ def test_demo_runs_the_same_pipeline_as_finance_daily():
             continue
         shared = _comparable(demo[name], drop_edges=DEMO_ONLY | DEMO_EDGES.get(name, set()))
         expected = _comparable(task)
-        if name == "dim_investments":
-            assert shared["params"].pop("investments-config") == SYNTHETIC_HOLDINGS
         if name == "job_failed":   # the message names its job: the engine does not fill {job} in
             assert shared["params"].pop("message").startswith("finance_demo:")
             expected["params"].pop("message")
@@ -174,19 +166,6 @@ def test_real_landing_refuses_a_raw_layer_the_demo_wrote(tmp_path, capsys, exit_
     assert "refusing" in capsys.readouterr().out
 
 
-def test_synthetic_holdings_map_is_read_from_the_workspace_from_any_cwd(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    _seed_cleansed_investments(tmp_path, [
-        {"id": "inv-cdb-0001", "itemId": "item-show-0001", "type": "FIXED_INCOME",
-         "subtype": "CDB", "name": "CDB Synthetic Bank A"},
-    ])
-    _seed_institution_via_accounts(tmp_path, {"item-show-0001": "Banco do Brasil"})
-    _delta_util.run_script("cleansed2curated", "cleansed2curated_investments",
-                           ["--source", "cleansed", "--target", "curated",
-                            "--investments-config", SYNTHETIC_HOLDINGS], tmp_path)
-    assert [r["holding_uuid"] for r in _read_dim(tmp_path)] == ["synthetic-cdb-a"]
-
-
 # Without digits the account_uuid ends in '-', a suspicious finding that fails the demo run's
 # data_warnings (functions.py, "account_uuid has no account digits").
 def test_every_synthetic_account_has_account_digits(tmp_path):
@@ -196,12 +175,15 @@ def test_every_synthetic_account_has_account_digits(tmp_path):
     assert all(n and any(c.isdigit() for c in n) for n in accounts["number"].to_list())
 
 
-@pytest.mark.parametrize("holding", ["inv-cdb-0001", "inv-cdb-0002", "inv-tesouro-0001"])
-def test_every_synthetic_holding_is_mapped(tmp_path, holding):
+# No alias is seeded: dim_investment shows each synthetic holding under its own name, and with no
+# dueDate the name is what keeps their natural keys, and so their holding_uuids, apart.
+def test_every_synthetic_holding_has_a_name_of_its_own(tmp_path):
     _generate(tmp_path)
     inv = pl.read_parquet(next((tmp_path / "raw" / "investments").glob("*/data.parquet")))
-    assert holding in inv["id"].to_list()
-    assert holding in (WORKSPACE / SYNTHETIC_HOLDINGS).read_text(encoding="utf-8")
+    names = inv["name"].to_list()
+    assert len(names) == 3
+    assert all(n and n.strip() for n in names)
+    assert len(set(names)) == len(names)
 
 
 def test_the_demo_job_runs_to_the_end_on_a_fresh_copy(tmp_path):

@@ -156,13 +156,12 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
 - The pipeline reads it with `edicao.py::ler_apelidos` (`holding_uuid -> apelido` of one person), which
   answers empty on a database that does not have the table yet. The task `dim_investments` reads the
   aliases of the one person who has edits (`cleansed2curated_investments.py::apelidos`, df-jppv.3) and
-  writes them as `dim_investment.name`, before the alias of `config/investments.yaml` and the bank's
-  name; it runs in `finance_daily` and in `reclassificar` (after `classify`, which records the version as
+  writes them as `dim_investment.name`, before the bank's name; it runs in `finance_daily` and in `reclassificar` (after `classify`, which records the version as
   applied: every reader of the edits reads after it), so an "apply" publishes an alias. With edits of
   two people it uses nobody's alias and goes on; `classify` is the task that refuses.
   The routes are df-jppv.5.
-- Tests: `workspaces/GetFinance/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the order of
-  the three names, the reconnected holding, two people), `tests/ninho/test_edicoes.py::test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar`.
+- Tests: `workspaces/GetFinance/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the alias before
+  the bank's name, the reconnected holding, two people), `tests/ninho/test_edicoes.py::test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar`.
 
 ## Left to the implementer
 
