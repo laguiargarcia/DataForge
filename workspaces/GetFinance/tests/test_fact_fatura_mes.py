@@ -27,7 +27,7 @@ FACT_SCHEMA = {
     "amount": pl.Float64, "amount_signed": pl.Float64, "cc_bill_id": pl.Utf8,
     "cc_installment_number": pl.Int64, "cc_total_installments": pl.Int64,
     "cc_purchase_date": pl.Date, "etl_tag": pl.Utf8, "description_normalized": pl.Utf8,
-    "netting_applied": pl.Boolean,
+    "netting_applied": pl.Boolean, "status": pl.Utf8,
 }
 
 
@@ -119,9 +119,15 @@ def test_refund_reduces_open_sum(tmp_path):
     assert abs(out.filter(pl.col("is_open")).row(0, named=True)["valor_fatura"] - 70.0) < 0.001
 
 
-def _compra(id_, conta, valor, bill=None, tag=None):
+def _compra(id_, conta, valor, **campos):
+    """Um lançamento de cartão já lançado e sem fatura; `campos` troca bill, tag ou status."""
     return {"id": id_, "date": date(2026, 5, 20), "account_uuid": conta, "account_type": "CREDIT",
-            "amount": valor, "cc_bill_id": bill, "etl_tag": tag, "netting_applied": False}
+            "amount": valor, "cc_bill_id": campos.get("bill"), "etl_tag": campos.get("tag"),
+            "netting_applied": False, "status": campos.get("status", "POSTED")}
+
+
+def _pagamento_pendente(id_, conta, valor):
+    return _compra(id_, conta, valor, tag="card_payment_card", status="PENDING")
 
 
 def test_pagamento_de_fatura_sem_bill_nao_reduz_a_aberta(tmp_path):
@@ -131,7 +137,7 @@ def test_pagamento_de_fatura_sem_bill_nao_reduz_a_aberta(tmp_path):
           stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
                   "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0}],
           txns=[_compra("t1", "u1", 100.0), _compra("t2", "u1", 117.0),
-                _compra("p1", "u1", -445.0, tag="card_payment_card")])
+                _pagamento_pendente("p1", "u1", -445.0)])
     aberta = _run(tmp_path).filter(pl.col("is_open")).row(0, named=True)
     assert (aberta["valor_fatura"], aberta["valor_pendente"]) == (217.0, 217.0)
 
@@ -140,8 +146,16 @@ def test_so_pagamento_sem_bill_nao_abre_fatura(tmp_path):
     _seed(tmp_path,
           stmts=[{"account_uuid": "u1", "statement_id": "b1", "due_date": date(2026, 5, 17),
                   "anomes_key": 202605, "statement_amount": 445.0, "paid_amount": 445.0}],
-          txns=[_compra("p1", "u1", -445.0, tag="card_payment_card")])
+          txns=[_pagamento_pendente("p1", "u1", -445.0)])
     assert _run(tmp_path).filter(pl.col("is_open")).height == 0
+
+
+def test_pagamento_lancado_sem_bill_ainda_reduz_a_aberta(tmp_path):
+    # Só o pagamento PENDING fica fora: um já lançado e sem fatura seria adiantamento do ciclo aberto.
+    _seed(tmp_path, stmts=[],
+          txns=[_compra("t1", "u1", 100.0), _compra("p1", "u1", -40.0, tag="card_payment_card"),
+                _compra("t2", "u1", 5.0, status="PENDING")])
+    assert _run(tmp_path).filter(pl.col("is_open")).row(0, named=True)["valor_fatura"] == 65.0
 
 
 def test_itens_da_proxima_fatura_somam_a_proxima_fatura(tmp_path):
@@ -149,7 +163,7 @@ def test_itens_da_proxima_fatura_somam_a_proxima_fatura(tmp_path):
     # pendente sem billId, estorno, dois cartões no mesmo mês (um aberto, um fechado e não pago),
     # compra já faturada e fatura futura.
     txns = [_compra("a1", "u1", 100.0), _compra("a2", "u1", 117.0), _compra("a3", "u1", -30.0),
-            _compra("pg", "u1", -445.0, tag="card_payment_card"),
+            _pagamento_pendente("pg", "u1", -445.0),
             _compra("f1", "u2", 60.0, bill="c6"), _compra("f2", "u2", 40.5, bill="c6"),
             _compra("v1", "u1", 445.0, bill="b1"), _compra("x1", "u2", 9.0, bill="c7")]
     _seed(tmp_path,

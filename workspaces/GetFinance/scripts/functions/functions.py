@@ -559,6 +559,7 @@ def kept_bill_ids(bills, referenced_bill_ids):
 # then catches a column Pluggy stopped sending, and a rule on an optional column stays quiet.
 IMPOSSIBLE = "impossible"   # validate raises: the job stops before the write, yesterday's data stays
 SUSPICIOUS = "suspicious"   # recorded for the data_warnings task, which alerts; the write goes on
+TAG_CARD_PAYMENT_CARD = "card_payment_card"   # etl_tag of the card-side leg of a bill payment
 SAMPLE_KEYS = 5             # offending keys quoted per rule
 MONEY_TOLERANCE = 0.005     # two money totals within half a centavo are equal
 
@@ -684,7 +685,7 @@ def bill_payment_leg_without_pair_rule(fact, today=None):
     if not ({"id", "etl_tag"} <= set(schema) and schema.get("date") == pl.Date
             and schema.get("amount", pl.Null).is_numeric()):
         return (name, SUSPICIOUS, pl.lit(False))
-    legs = fact.filter(pl.col("etl_tag").is_in(["card_payment_bank", "card_payment_card"])).select(
+    legs = fact.filter(pl.col("etl_tag").is_in(["card_payment_bank", TAG_CARD_PAYMENT_CARD])).select(
         "id", "etl_tag", "date", pl.col("amount").abs().round(2).alias("_abs"))
     paired = (
         legs.join(legs.select(pl.col("etl_tag").alias("_other_tag"), pl.col("date").alias("_other_date"),

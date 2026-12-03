@@ -110,6 +110,8 @@ def _no_ultimo_mes(cartao, col):
 def test_validacao_b11_itens_somam_proxima_fatura(classificada, fatura, cartao):
     # A lista traz os lançamentos das faturas de proxima_fatura; o número é o que falta pagar
     # delas. Os dois batem depois de somar o que já foi pago (pagamento parcial de fatura fechada).
+    # Ou seja: os lançamentos somam o valor das faturas pendentes. Não confere o valor_pago que o
+    # banco informa; a conferência do cartão pela fatura (conferencia_fatura) olha as fechadas.
     m, esperado = _no_ultimo_mes(cartao, "proxima_fatura")
     itens = itens_proxima_fatura(classificada, fatura, m)
     if itens.is_empty():
