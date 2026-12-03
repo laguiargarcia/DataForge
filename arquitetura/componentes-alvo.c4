@@ -343,11 +343,12 @@ model {
       }
     }
     publicadasAlvo = componente 'Tabelas publicadas' {
-      #novo #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/caixas/casa.pipeline.publicadas.md 'doc'
       description 'A lista das tabelas que o pipeline publica para o servidor, com o esquema declarado no módulo finanças, e a task que, ao fim de cada job que escreve uma delas, compara as tabelas com o esquema e falha a rodada quando diferem'
       technology 'Python'
       metadata {
+        codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
         bead 'df-8x0m.23.45'
       }
     }

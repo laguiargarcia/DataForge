@@ -81,6 +81,14 @@ model {
         ]
       }
     }
+    publicadasHoje = componente 'Tabelas publicadas' {
+      link ../docs/caixas/casa.pipeline.publicadas.md 'doc'
+      description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), e a função que diz onde o lago difere dele; nenhuma task a chama ainda'
+      technology 'Python, polars, deltalake'
+      metadata {
+        codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
+      }
+    }
     backupDadosHoje = componente 'backup' {
       link ../docs/caixas/casa.pipeline.backupDados.md 'doc'
       description 'Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos'
@@ -294,6 +302,11 @@ model {
         'workspaces/GetFinance/scripts/report/cartao_listas.py',
         'workspaces/GetFinance/scripts/report/saude.py'
       ]
+    }
+  }
+  casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.publicadasHoje 'Importa o esquema declarado de report_investimentos_holdings' {
+    metadata {
+      codigo ['workspaces/GetFinance/scripts/report/report_lib.py']
     }
   }
   casaHoje.pipelineHoje.conferenciasHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa classificacao' {
