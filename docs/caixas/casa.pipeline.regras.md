@@ -47,7 +47,7 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
 - Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
   write raises `Recusa` and changes nothing (`scripts/report/edicao.py::Recusa`, `::_gravacao`).
 - A Tipo outside the lists is refused, else a rule would match no row (`scripts/report/edicao.py::salvar_categoria`; df-8uck).
-- `carga_inicial` fills only a person's empty tables (`scripts/report/edicao.py::carga_inicial`; under the placeholder owner `DONO_PROVISORIO` in `finance_demo`); it runs only there.
+- `carga_inicial` fills only a person's empty tables (`scripts/report/edicao.py::carga_inicial`; under the placeholder owner `DONO_PROVISORIO` in `finance_demo`); it runs only there. With `--donos` its script also gives each listed account to its person while no account has an owner (`scripts/report/carga_inicial_edicao.py::n_donos`, df-8x0m.23.6.8.4): `finance_demo` gives the synthetic accounts to the test person `pessoa-teste` (`config/edicao/donos.csv`).
 
 ## How to run and test
 

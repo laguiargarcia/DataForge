@@ -15,7 +15,8 @@ the data, and protected nothing that cannot be rebuilt.
 `scripts/synthetic/generate_synthetic_data.py`, which writes six months of fabricated Pluggy
 payloads (fixed seed and date, so every run is the same) instead of calling Pluggy. It needs no
 `.env`. Its versioned input is `config/edicao/*.csv` (the categories and rules, seeded into
-`data/edicao.db` by the task `seed_edicao` when it is empty); the synthetic holdings get derived
+`data/edicao.db` by the task `seed_edicao` when it is empty, and `donos.csv`, which gives both synthetic
+accounts to the test person `pessoa-teste` while no account has an owner); the synthetic holdings get derived
 identities and keep their own names (no alias is seeded). From a DataForge venv, with `DATAFORGE_HOME` set to the DataForge
 folder that holds this workspace:
 
@@ -35,8 +36,9 @@ The demo and the real data never share a `data/raw/`:
   Pluggy call. **To go from the demo to real data, delete `data/` first**: the demo's
   `data/edicao.db` and curated tables are synthetic too.
 
-`tests/test_finance_demo.py` keeps every other task equal to `finance_daily`'s (the one intended
-difference is that the demo's `calendar` waits for `fetch`): change a task in both job files.
+`tests/test_finance_demo.py` keeps every other task equal to `finance_daily`'s (the intended
+differences are that the demo's `calendar` waits for `fetch` and its `dim_accounts` for `seed_edicao`):
+change a task in both job files.
 
 ## The finance screens
 
@@ -147,7 +149,8 @@ The report logic lives in `scripts/report/`:
   (the `versao` of `edicao.db` it used); `report_curated.py` →
   `curated.report_*`. Both run at the end of `finance_daily` and, alone, as the job `reclassificar`
   (no Pluggy), which also rebuilds `curated.conferencia_saldo` and `curated.lancamentos_suspeitos` so an
-  interval marked as explained shows after Aplicar.
+  interval marked as explained shows after Aplicar, and `curated.dim_account` so an account's owner marked in
+  the app does (the column `pessoa`, df-8x0m.23.6.8.4).
 
 Categories (`categorias`), rules (`mapeamento`), per-transaction corrections (`correcoes`, Pluggy id
 → subcategory; a correction beats every other step, `etl_tag` included) and explained divergences of the

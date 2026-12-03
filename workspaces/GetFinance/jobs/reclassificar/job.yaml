@@ -9,6 +9,16 @@ tasks:
       source: curated
       target: curated
 
+  # O dono de cada conta que o admin marcou no app (df-8x0m.23.6.8.4): o Aplicar o leva ao dim_account, de onde
+  # a conferência e os suspeitos abaixo o carimbam (o classify o lê direto do banco de edições). Lê o cleansed
+  # que já existe. Depois do classify pela mesma razão do dim_investments, abaixo.
+  - name: dim_accounts
+    script: cleansed2curated/cleansed2curated_accounts.py
+    params:
+      source: cleansed
+      target: curated
+    depends_on: [classify]
+
   # O apelido que o dono deu a um investimento no app (df-jppv.3): o Aplicar o leva ao dim_investment.
   # Lê o cleansed que já existe. Vem depois do classify, que grava a versão das edições como aplicada:
   # quem lê as edições lê depois dessa versão, senão um apelido salvo no meio ficaria de fora de uma
@@ -18,7 +28,7 @@ tasks:
     params:
       source: cleansed
       target: curated
-    depends_on: [classify]
+    depends_on: [dim_accounts]
 
   - name: report
     script: report/report_curated.py

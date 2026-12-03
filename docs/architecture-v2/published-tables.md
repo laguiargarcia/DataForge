@@ -24,6 +24,25 @@ UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, exc
 `fact_investment_position`, which accumulates one snapshot per day; no code rebuilds it, though
 the raw daily `investments` partitions hold it (df-0xtw).
 
+## The owner of each row (`pessoa`)
+
+Since df-8x0m.23.6.8.4 the tables per account or per transaction carry a column `pessoa` (text): the id
+of the ninho person who owns the row's account, or null for an account nobody marked yet. Rows without
+an owner are written like the others: nothing is dropped. The decision is in
+[people-and-visibility.md](people-and-visibility.md), "Finances per person".
+
+| Table | Where its `pessoa` comes from |
+| --- | --- |
+| `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `edicao.py::ler_donos`) |
+| `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`) |
+| `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
+
+The internal `fact_transaction` carries it too, from `dim_account`. The helpers are
+`workspaces/GetFinance/scripts/functions/functions.py::with_owner` and `::account_owners`. An "apply"
+(`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
+above but the three `extrato*`, which take it on the next daily run or `extrato` job. The server does not
+filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person yet (df-8x0m.23.6.8.6).
+
 ## What crosses
 
 - **Published tables.** The pipeline publishes a named list of tables for the server. The list
@@ -84,6 +103,7 @@ made for it, the routes and their shapes, caching.
 
 Lucas, 2026-11-23: the server only reads. Lucas, 2026-12-01: the product's data stops going
 through DataForge's generic tables route, which is deleted (`engine-scope.md`, df-8x0m.23.63). Lucas, 2026-12-01: inside finances each person sees only
-their own, with no "shared" (`people-and-visibility.md`). **Open:** where the owner's mark lives
-(df-8x0m.23.6.8). Until it is built, every person who has the finance module sees everything; the
-mark enters this contract when its place is decided.
+their own, with no "shared" (`people-and-visibility.md`). Lucas, 2026-12-01 (df-8x0m.23.6.8): the
+owner's mark is per account, in the edits database, and the pipeline stamps it as the column `pessoa`
+(above). Until the routes filter on it (df-8x0m.23.6.8.8), every person who has the finance module sees
+everything.

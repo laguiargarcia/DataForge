@@ -360,7 +360,7 @@ def _seed_partition(tmp_path, entity, day, frame):
 TXNS = [_txn("t1", BANK, "2026-06-02", -30.0), _txn("t2", BANK, "2026-06-03", -10.0)]
 
 
-def _seed(tmp_path, *saldos):
+def _seed(tmp_path, *saldos, dono=None):
     # Uma coleta da conta BANK por dia a partir de 01/06 (100 e 50 nas duas primeiras, depois `saldos`) e
     # duas do cartão. O intervalo de 01/06 a 02/06 não fecha: falta -20.
     for d, s in enumerate((100.0, 50.0, *saldos), 1):
@@ -373,7 +373,8 @@ def _seed(tmp_path, *saldos):
                          ("t2", "2026-06-03T03:00:00.000Z", "2026-06-03")))
     _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(*TXNS))
     _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
-        {"pluggy_account_id": [BANK, CARTAO], "account_uuid": ["banco-conta-0001", "banco-cartao-0002"]}))
+        {"pluggy_account_id": [BANK, CARTAO], "account_uuid": ["banco-conta-0001", "banco-cartao-0002"],
+         "pessoa": [dono, None]}, schema_overrides={"pessoa": pl.String}))
 
 
 def _run(tmp_path, day):
@@ -397,6 +398,16 @@ def test_task_grava_por_account_uuid_e_avisa_a_quebra(tmp_path):
     (finding,) = _findings(tmp_path)
     assert finding["rule"] == "the third-newest interval of an account does not close"
     assert (finding["count"], finding["keys"]) == (1, ["2026-06-02 19:00:00+00:00"])
+
+
+@pytest.mark.parametrize("dono", ["pessoa-ana", None])
+def test_task_carimba_o_dono_da_conta_e_conta_sem_dono_fica_nula_sem_perder_linha(tmp_path, dono):
+    # df-8x0m.23.6.8.4: o dono vem do dim_account; os mesmos três intervalos com ou sem ele.
+    _seed(tmp_path, 40.0, 40.0, dono=dono)
+    _run(tmp_path, 4)
+    out = _delta_util.read(tmp_path, "curated", "conferencia_saldo")
+    assert out.columns[:2] == ["account_uuid", "pessoa"]
+    assert out["pessoa"].to_list() == [dono] * 3
 
 
 def test_task_sem_snapshot_novo_nao_avisa(tmp_path):

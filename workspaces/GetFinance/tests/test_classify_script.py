@@ -18,19 +18,22 @@ from tests.test_classificacao import _FACT_SCHEMA, ENTRADA, SAIDA, _row
 
 sys.path.insert(0, str(SCRIPTS / "report"))
 
-from edicao import abrir, dono_unico, ler_dicionario
+from edicao import abrir, dono_unico, ler_dicionario, marcar_dono
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 _CARGA = ["--dicionario", str(_FIXTURES / "dicionario_v3.csv"), "--mapeamento", str(_FIXTURES / "mapeamento_v3.csv")]
 _ARGV = ["--source", "curated", "--target", "curated"]
 
 
+CONTA_MARCADA, CONTA_SEM_DONO = "banco-x-checking-0001", "banco-y-checking-0002"
+
+
 def _fact(tmp_path):
     seed(tmp_path, "curated", "fact_transaction", pl.DataFrame(
-        [_row("1", SAIDA, "padaria inventada", category="Groceries"),
-         _row("2", ENTRADA, "empresa inventada"),
-         _row("3", SAIDA, "compensada", netting_applied=True)],
-        schema=_FACT_SCHEMA))
+        [_row("1", SAIDA, "padaria inventada", category="Groceries", account_uuid=CONTA_MARCADA),
+         _row("2", ENTRADA, "empresa inventada", account_uuid=CONTA_SEM_DONO),
+         _row("3", SAIDA, "compensada", netting_applied=True, account_uuid=CONTA_MARCADA)],
+        schema={**_FACT_SCHEMA, "account_uuid": pl.String}))
 
 
 def test_a_carga_inicial_e_a_classificacao_rodam_sobre_lancamentos_inventados(tmp_path):
@@ -45,6 +48,20 @@ def test_a_carga_inicial_e_a_classificacao_rodam_sobre_lancamentos_inventados(tm
     assert sorted(classificada["id"]) == ["1", "2"]   # a linha compensada (netting_applied) não entra
     assert classificada["subcategoria"].null_count() == 0
     assert read(tmp_path, "curated", "edicao_aplicada")["versao"].to_list() == [0]
+
+
+def test_classify_carimba_o_dono_que_le_no_banco_de_edicoes_e_conta_sem_dono_fica_nula(tmp_path):
+    """df-8x0m.23.6.8.4: o dono vem de contas_donos na mesma leitura da versão aplicada, não do
+    fact_transaction (que o Aplicar não refaz); nenhuma linha some por não ter dono."""
+    _fact(tmp_path)
+    run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
+    with closing(abrir(tmp_path / "edicao")) as conn:
+        marcar_dono(conn, CONTA_MARCADA, "pessoa-ana")
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    classificada = read(tmp_path, "curated", "fact_transaction_classified")
+    assert dict(classificada.select("id", "pessoa").iter_rows()) == {"1": "pessoa-ana", "2": None}
 
 
 def test_classify_sem_a_carga_inicial_falha_dizendo_o_que_rodar(tmp_path):

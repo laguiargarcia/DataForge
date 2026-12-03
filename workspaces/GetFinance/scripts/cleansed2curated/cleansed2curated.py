@@ -271,6 +271,10 @@ df = df.with_columns(
     .otherwise(None)
 ).drop("_counterparty_name")
 
+# The owner of each transaction is the owner of its account (dim_account, df-8x0m.23.6.8.4); a
+# transaction of an account nobody owns stays, with pessoa null.
+df = with_owner(df, account_owners(dim_account))
+
 # Checks before the write (ADR 0004): a bad day leaves yesterday's fact_transaction, and so the
 # report, as it was. The calendar rule is suspicious: dim_calendar has no reader today (df-cri), and
 # the calendar task runs before this one, from the previous run's facts.

@@ -49,6 +49,13 @@ where to look up the script that writes a table; what each curated table holds:
 - `conferencia_saldo` reads the explained differences from `data/edicao.db` read-only
   (`cleansed2curated_conferencia_saldo.py::explicacoes`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
+- `dim_accounts` reads from it, read-only too, the owner of each account (`contas_donos`, through
+  `scripts/report/edicao.py::ler_donos`; df-8x0m.23.6.8.4) and stamps it as `dim_account.pessoa`, null for an
+  account nobody marked: no account is dropped for it. `fact_transaction`, `conferencia_saldo`,
+  `lancamentos_suspeitos` and the three `extrato*` tables take `pessoa` from `dim_account` by `account_uuid`
+  (`scripts/functions/functions.py::account_owners`, `::with_owner`); the contract is
+  [published-tables.md](../architecture-v2/published-tables.md), "The owner of each row". In `finance_demo`,
+  `dim_accounts` waits for `seed_edicao`, which marks the synthetic accounts (`config/edicao/donos.csv`).
 - `dim_investments` reads from it, read-only too, the alias the owner gave each holding
   (`cleansed2curated_investments.py::apelidos`, df-jppv.3): `dim_investment.name` is that alias, else the
   bank's name. With edits of two people it uses nobody's
@@ -65,7 +72,7 @@ where to look up the script that writes a table; what each curated table holds:
 
 ## How to run and test
 
-- In the jobs; `dim_investments` (after `classify`, for the aliases), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
+- In the jobs; `dim_accounts` and `dim_investments` (after `classify`, for the owners and the aliases), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
   (`jobs/reclassificar/job.yaml`), `extrato` in its own job `extrato`, followed there by
   `veredito_suspeitos` (`jobs/extrato/job.yaml`).
 - Tests: one file per script (`tests/test_cleansed2curated*.py`, `tests/test_dim_*.py`,
@@ -93,7 +100,7 @@ where to look up the script that writes a table; what each curated table holds:
 | cleansed2curated → conferencias: imports `extrato` and the checks | none (same workspace) |
 | cleansed2curated → regras: imports `classificacao`, `edicao` | [edits.md](../architecture-v2/edits.md), "The rules" |
 | cleansed2curated → lake: reads raw, cleansed, curated; writes curated | [published-tables.md](../architecture-v2/published-tables.md) for the tables a screen reads |
-| cleansed2curated → edicao.db: reads explanations | [edits.md](../architecture-v2/edits.md) |
+| cleansed2curated → edicao.db: reads explanations, aliases and the owners of the accounts | [edits.md](../architecture-v2/edits.md) |
 | cleansed2curated → extratos: reads the PDFs | none written |
 | cleansed2curated → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | cleansed2curated → arquivosWorkspace: reads institutions and the investments map in `config/` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |

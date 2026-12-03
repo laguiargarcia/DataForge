@@ -15,6 +15,15 @@ from tests.ninho.conftest import ANA, BETO
 ROTA = "/api/admin/contas"
 
 
+@pytest.fixture(autouse=True)
+def sem_donos(workspace):
+    """The synthetic run gives its accounts to a test person (config/edicao/donos.csv, df-8x0m.23.6.8.4):
+    these tests start from accounts nobody owns, as prod had before the one-time command."""
+    with sqlite3.connect(banco_de_edicoes.caminho(workspace)) as conn:
+        conn.execute("DELETE FROM contas_donos")
+    conn.close()
+
+
 @pytest.fixture
 def ids(banco):
     """ana becomes the admin; the ids of the two people."""

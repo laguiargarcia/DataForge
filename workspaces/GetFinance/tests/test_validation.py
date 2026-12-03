@@ -255,7 +255,7 @@ FACT_TXN = {c: [None, None] for c in [
     "etl_merchant_key", "description_normalized", "category", "categoryId",
     "counterparty_document", "payment_method", "cc_bill_id", "cc_installment_number",
     "cc_total_installments", "cc_purchase_date", "status", "txn_type", "operation_type",
-    "cash_flag", "etl_tag", "netting_applied", "income_source_key"]}
+    "cash_flag", "etl_tag", "netting_applied", "income_source_key", "pessoa"]}
 FACT_TXN.update(id=["t1", "t2"], date=["2026-01-15", "2026-01-16"], account_uuid=["u1", "u2"],
                 account_type=["BANK", "CREDIT"], amount=[-10.0, 20.0], amount_signed=[-10.0, -20.0])
 CARD = {c: [None, None] for c in [
@@ -281,7 +281,7 @@ POS = dict(id=["x", "y"], holding_uuid=["h1", "h1"], snapshot_date=["2026-01-01"
            invested_amount=[100.0, 100.0], current_value=[101.0, 102.0], currency=["BRL", "BRL"])
 POS["return"] = [1.0, 2.0]
 CLASSIFIED = dict(id=["t1", "t2"])
-CONF = dict(account_uuid=["u1", "u1"], de=[date(2026, 1, 1), date(2026, 1, 2)],
+CONF = dict(account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], de=[date(2026, 1, 1), date(2026, 1, 2)],
             ate=[date(2026, 1, 2), date(2026, 1, 3)], coletado_em=[date(2026, 1, 2), date(2026, 1, 3)],
             saldo_de=[10.0, 12.0], saldo_ate=[12.0, 12.0],
             variacao_saldo=[2.0, 0.0], soma_lancamentos=[2.0, 0.0], n_lancamentos=[1, 0],
@@ -293,17 +293,17 @@ CONF_FATURA = dict(account_uuid=["u2", "u2"], statement_id=["s1", "s2"],
                    diferenca_lancamentos=[0.0, -10.0], estado_lancamentos=["fecha", "nao_fecha"],
                    pago=[300.0, 0.0], n_pagamentos=[1, 0], diferenca_pagamento=[0.0, 310.0],
                    estado_pagamento=["fecha", "a_vencer"])
-SUSP = dict(transaction_id=["t1", "t1"], account_uuid=["u1", "u1"], date=[date(2026, 1, 2)] * 2,
+SUSP = dict(transaction_id=["t1", "t1"], account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], date=[date(2026, 1, 2)] * 2,
             amount=[-5.0, -5.0], description=["COMPRA", "COMPRA"], status=["PENDING", "PENDING"],
             motivo=["sumiu_da_coleta", "pendente_que_sumiu"], primeira_coleta=[date(2026, 1, 2)] * 2,
             ultima_coleta=[date(2026, 1, 3)] * 2, n_coletas=[2, 2], intervalo_de=[date(2026, 1, 1), None],
             intervalo_ate=[date(2026, 1, 2), None], intervalo_estado=["fecha", None])
-EXTRATO = dict(arquivo=["a.pdf", "a.pdf"], account_uuid=["u1", "u1"], dia=[date(2026, 1, 2)] * 2, ordem=[1, 2],
+EXTRATO = dict(arquivo=["a.pdf", "a.pdf"], account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], dia=[date(2026, 1, 2)] * 2, ordem=[1, 2],
                descricao=["COMPRA", "COMPRA"], valor=[-5.0, -5.0], saldo_do_dia=[90.0, 90.0])
-EXTRATO_SALDOS = dict(account_uuid=["u1", "u1"], dia=[date(2026, 1, 1), date(2026, 1, 2)], arquivo=["a.pdf"] * 2,
+EXTRATO_SALDOS = dict(account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], dia=[date(2026, 1, 1), date(2026, 1, 2)], arquivo=["a.pdf"] * 2,
                       saldo_do_dia=[100.0, 90.0], saldo_anterior=[None, 100.0], soma_lancamentos=[0.0, -10.0],
                       n_lancamentos=[0, 2], diferenca=[None, 0.0], fecha=[None, True], divergente=[False, True])
-EXTRATO_ARQUIVOS = dict(arquivo=["a.pdf", "b.pdf"], account_uuid=["u1", "u1"],
+EXTRATO_ARQUIVOS = dict(arquivo=["a.pdf", "b.pdf"], account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None],
                         emitido_em=[date(2026, 1, 3), date(2026, 1, 4)], n_lancamentos=[2, 0], n_saldos=[2, 1],
                         linhas_ignoradas=[0, 1])
 VEREDITO = dict(transaction_id=["t1", "t2"], account_uuid=["u1", "u1"], date=[date(2026, 1, 2)] * 2,

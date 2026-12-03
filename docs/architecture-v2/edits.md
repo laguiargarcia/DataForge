@@ -120,7 +120,8 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   `pendente` still compares a person's version with the one global `edicao_aplicada`, the version of
   the one person the pipeline classifies for (above): a person who got or lost an account and is not
   that one sees "edits not applied" also after an apply, until the pipeline classifies per person
-  (df-8x0m.23.6.8.4).
+  (df-8x0m.23.6.8.5). The pipeline reads the table read-only and stamps each account's owner as the column
+  `pessoa` ([published-tables.md](published-tables.md), "The owner of each row"; df-8x0m.23.6.8.4).
 - The pipeline reads it with `edicao.py::ler_donos` (`account_uuid -> pessoa`), which answers empty
   on a database that does not have the table yet (the read-only open creates nothing). Nothing in
   the pipeline uses it yet: stamping `pessoa` on `dim_account` is df-8x0m.23.6.8.4.

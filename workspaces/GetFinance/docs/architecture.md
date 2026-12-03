@@ -135,7 +135,9 @@ Delta tables at `data/curated/<table>/`, written by the scripts under `scripts/c
 writes `dim_investment` and cleansed's `holding_identities`,
 `cleansed2curated_investments.py::dim`, `::stored`):
 
-- `dim_account` — one row per stable account identity (`account_uuid`). Full overwrite.
+- `dim_account` — one row per stable account identity (`account_uuid`), with its owner `pessoa` (from
+  `contas_donos` of `data/edicao.db`, null for an account nobody marked; df-8x0m.23.6.8.4), which the tables
+  per transaction or account carry too. Full overwrite.
 - `dim_investment` — one row per stable investment identity (`holding_uuid`), for every cleansed holding:
   the identity an earlier run gave it or, for a new one, a derived one
   (`functions.py::assign_holding_uuids`: institution, kind, maturity day; DataForge df-bl6n), which the

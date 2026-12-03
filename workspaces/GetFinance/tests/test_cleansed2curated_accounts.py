@@ -1,8 +1,14 @@
-import polars as pl
-import yaml
+import sys
+from contextlib import closing
 from pathlib import Path
 
+import polars as pl
+import yaml
+
 from tests import _delta_util
+
+sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
+from edicao import abrir, marcar_dono
 
 # Cleansed accounts now carry number/subtype/transfer_number (D3); the derivation reads them.
 CLEANSED_COLS = {
@@ -181,7 +187,7 @@ def test_accounts_unmapped_no_longer_written(tmp_path):
     assert not (tmp_path / "cleansed" / "accounts_unmapped" / "_delta_log").exists()
 
 
-def test_dim_account_column_set_unchanged(tmp_path):
+def test_dim_account_column_set(tmp_path):
     _seed_cleansed_accounts(tmp_path, [
         {"id": "p-1", "itemId": "item-ficticio", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
          "number": "12345123-6", "transfer_number": "901/0001/12345123-6", "name": "A"},
@@ -189,7 +195,33 @@ def test_dim_account_column_set_unchanged(tmp_path):
     cfg = _write_institutions(tmp_path, {"901": "Banco Fictício"})
     _run(tmp_path, cfg)
     cols = _delta_util.read(tmp_path, "curated", "dim_account").columns
-    assert cols == ["account_uuid", "pluggy_account_id", "name", "institution", "type", "currency"]
+    assert cols == ["account_uuid", "pluggy_account_id", "name", "institution", "type", "currency", "pessoa"]
+
+
+_TWO_ACCOUNTS = [
+    {"id": "p-1", "itemId": "item-ficticio", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+     "number": "12345123-6", "transfer_number": "901/0001/12345123-6", "name": "A"},
+    {"id": "p-2", "itemId": "item-modelo", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
+     "number": "246802466", "transfer_number": "902/0001/24680246-6", "name": "B"},
+]
+
+
+def test_the_owner_marked_in_the_edits_database_is_stamped_and_an_account_without_one_stays(tmp_path):
+    # df-8x0m.23.6.8.4: contas_donos (the admin's mark) says whose each account is; an account nobody
+    # marked still flows, with pessoa null.
+    _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
+    with closing(abrir(tmp_path / "edicao")) as conn:
+        marcar_dono(conn, "banco-ficticio-checking-1236", "pessoa-ana")
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
+    owners = {r["account_uuid"]: r["pessoa"] for r in _read_dim(tmp_path)}
+    assert owners == {"banco-ficticio-checking-1236": "pessoa-ana", "banco-modelo-checking-2466": None}
+
+
+def test_without_an_edits_database_every_account_flows_with_no_owner(tmp_path):
+    _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
+    assert [r["pessoa"] for r in _read_dim(tmp_path)] == [None, None]
+    assert not (tmp_path / "edicao").exists()   # the pipeline only reads the edits database
 
 
 def test_multi_institution_resolves_per_bank_code(tmp_path):

@@ -17,13 +17,16 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 | --- | --- | --- | --- |
 | `classify` | `classify.py` | `fact_transaction`, `edicao.db` | `fact_transaction_classified`, `edicao_aplicada` |
 | `report` | `report_curated.py` | six curated tables (the reads at the top of `report_curated.py`) | the `report_*` tables (`report_curated.py::saidas`) |
-| `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` | `edicao.db` |
+| `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` (`donos.csv`: the owner of each synthetic account) | `edicao.db` |
 
 ## What it does, and what not
 
 - `classify` routes every live transaction to a category with the dictionary, the rules and the
   per-transaction corrections of `edicao.db` (`classify.py::classificada`), then records the edits version
   it used (`::versao`, df-cns.8) so the screen can say "edits not applied yet". It reads the edits of the one person who has rows and refuses to run with two (`edicao.py::dono_unico`; [edits](../architecture-v2/edits.md), "Edits per person").
+  In the same read it takes the owner of each account (`edicao.py::ler_donos`) and stamps it on every row as
+  `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
+  covers the owners it stamped, which an "apply" does not get from `fact_transaction`.
 - `report` derives the app's numbers and lists with `report_lib.py`, `cartao_listas.py` and
   `saude.py`, every table rewritten whole (header of `report_curated.py`).
 - It does not write the edits: `classify` opens `edicao.db` read-only ([regras](casa.pipeline.regras.md)).
@@ -47,7 +50,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 
 ## How to run and test
 
-- After an edit in the ninho Finanças screen, "Aplicar" runs `reclassificar` (classify, `dim_investments` for the aliases of the holdings, report, the balance check and
+- After an edit in the ninho Finanças screen, "Aplicar" runs `reclassificar` (classify, `dim_accounts` for the owners of the accounts, `dim_investments` for the aliases of the holdings, report, the balance check and
   the suspects, `jobs/reclassificar/job.yaml`), with no Pluggy call.
 - Tests: `tests/test_classify_script.py`, `tests/test_report_curated_script.py`,
   `tests/test_report_v3.py`, `tests/test_report_v3_propriedades.py`, `tests/test_report_paridade.py`,

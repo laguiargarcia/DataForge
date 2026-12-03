@@ -27,22 +27,22 @@ def _publicar(workspace, tabela: str, linhas: list[dict], schema: dict) -> None:
 
 def _conferencia(workspace, ate: str = ATE) -> None:
     tz = pl.Datetime("us", "UTC")
-    base = {"account_uuid": CONTA, "de": _instante("2026-03-01T12:00:00+00:00"), "coletado_em": date(2026, 3, 10),
+    base = {"account_uuid": CONTA, "pessoa": None, "de": _instante("2026-03-01T12:00:00+00:00"), "coletado_em": date(2026, 3, 10),
             "saldo_de": 100.0, "saldo_ate": 150.0, "variacao_saldo": 50.0, "soma_lancamentos": 40.0,
             "n_lancamentos": 3, "diferenca_acumulada": 10.0, "explicacao": None}
     linhas = [{**base, "ate": _instante(ate), "diferenca": 10.0, "estado": "nao_fecha"},
               {**base, "ate": _instante(FECHA), "diferenca": 0.0, "estado": "fecha"}]
-    esquema = {"account_uuid": pl.String, "de": tz, "ate": tz, "coletado_em": pl.Date, "saldo_de": pl.Float64,
+    esquema = {"account_uuid": pl.String, "pessoa": pl.String, "de": tz, "ate": tz, "coletado_em": pl.Date, "saldo_de": pl.Float64,
                "saldo_ate": pl.Float64, "variacao_saldo": pl.Float64, "soma_lancamentos": pl.Float64,
                "n_lancamentos": pl.Int64, "diferenca": pl.Float64, "diferenca_acumulada": pl.Float64,
                "estado": pl.String, "explicacao": pl.String}
     _publicar(workspace, "conferencia_saldo", linhas, esquema)
     _publicar(workspace, "lancamentos_suspeitos", [{
-        "transaction_id": "t-falsa", "account_uuid": CONTA, "date": date(2026, 3, 5), "amount": -12.5,
+        "transaction_id": "t-falsa", "account_uuid": CONTA, "pessoa": None, "date": date(2026, 3, 5), "amount": -12.5,
         "description": "LOJA FALSA", "status": "POSTED", "motivo": "uma_coleta_so", "primeira_coleta": date(2026, 3, 5),
         "ultima_coleta": date(2026, 3, 5), "n_coletas": 1, "intervalo_de": _instante("2026-03-01T12:00:00+00:00"),
         "intervalo_ate": _instante(ATE), "intervalo_estado": "nao_fecha"}],
-        {"transaction_id": pl.String, "account_uuid": pl.String, "date": pl.Date, "amount": pl.Float64,
+        {"transaction_id": pl.String, "account_uuid": pl.String, "pessoa": pl.String, "date": pl.Date, "amount": pl.Float64,
          "description": pl.String, "status": pl.String, "motivo": pl.String, "primeira_coleta": pl.Date,
          "ultima_coleta": pl.Date, "n_coletas": pl.Int64, "intervalo_de": tz, "intervalo_ate": tz,
          "intervalo_estado": pl.String})
