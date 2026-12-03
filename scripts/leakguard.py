@@ -5,7 +5,8 @@ The one leak guard of this repo (df-bsb2.2.2: it took in the GetFinance workspac
 pre-commit passes it the staged files, CI runs it with --all (every tracked file), and --history
 audits every version of every file, every commit message and every path ever committed.
 
-1. Private files, whatever the case of their path. Surfaces that are never published (PATH-BLOCK:
+1. Private files, whatever the case of their path, which is read from the repository's top however
+   it was given (absolute, or relative to a subdirectory). Surfaces that are never published (PATH-BLOCK:
    .beads/, the history under docs/ (superpowers/, phases/...), ...; the rest of docs/ is versioned
    and read like any file, df-azm6). Inside a workspace (workspaces/<name>/): data/, report/, docs/archive/,
    docs/workbook.md, the config files that hold real values, an archive (.zip, .7z, .gz...) and any
