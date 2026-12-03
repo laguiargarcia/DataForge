@@ -108,6 +108,11 @@ validate(df, "curated.fact_fatura_mes",
 validate(layer_totals(stmts.filter(pl.col("anomes_key").is_not_null()).select("statement_id"),
                       df.filter(~pl.col("is_open")).select("statement_id"), ["statement_id"]),
          "curated.fact_fatura_mes vs fact_card_statement", ROWS_CARRIED_RULES, "statement_id")
+# And the open rows (df-ahua.4.12): every account with unbilled charges has one, worth their sum. No
+# key is quoted: the only one is account_uuid, which ends in the account number's last digits.
+validate(layer_totals(unbilled.group_by("account_uuid").agg(pl.col("amount").sum().alias("valor_fatura")),
+                      df.filter(pl.col("is_open")), ["account_uuid"], "valor_fatura"),
+         "curated.fact_fatura_mes vs fact_transaction", TOTALS_CONSERVED_RULES, [])
 write_delta_overwrite(args.target, "fact_fatura_mes", df)
 
 n_open = df.filter(pl.col("is_open")).height

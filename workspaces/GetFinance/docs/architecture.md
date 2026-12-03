@@ -359,7 +359,8 @@ What the curated rules also check (df-ahua.4.8 to 4.11): every fact's `account_u
 `dim_account` row, and `dim_account` has every cleansed account (D3), so an inner join that would drop
 an account's rows stops the run instead (impossible). Each snapshot fact is reconciled with its source:
 `fact_card_statement` with `cleansed.bills` (minus the re-issued twins it drops), `fact_fatura_mes`
-with `fact_card_statement`, `fact_balance_snapshot` with `raw.accounts`, `fact_investment_position`
+with `fact_card_statement` (its closed rows) and with `fact_transaction` (its open rows: one per account
+with unbilled charges, worth their sum, df-ahua.4.12), `fact_balance_snapshot` with `raw.accounts`, `fact_investment_position`
 with the mapped holdings. Each of them checks its columns, that amounts and dates are typed
 (impossible), and the values readers use: a null amount, a negative `current_value` or a due date
 more than a year away is suspicious; a `snapshot_date` after the run day is impossible.
