@@ -39,9 +39,10 @@ an owner are written like the others: nothing is dropped. The decision is in
 | `edicao_aplicada` | one row per person who owns an account or has an edits version (`classify.py::aplicada`; df-8x0m.23.6.8.5) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
 | `dim_investment`, `fact_investment_position`, `report_investimentos_holdings` | the holding's bank connection (item): the one owner of all the item's accounts in `dim_account`, null when an account of the item has no owner, the item has accounts of two people, or none at all (df-8x0m.23.6.8.13) |
+| `report_saude`, `report_saude_categoria`, `report_cartao`, `report_liquidity`, `report_investimentos` (and the internal `report_parcelas`, `report_fatura_itens`) | the person whose rows the row sums (df-8x0m.23.6.8.6): below, "The month's sums per person" |
 
 `fact_transaction`, published too (the server reads it whole, `ninho/financas/leitura.py::fatos`), carries it
-from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the seven of them
+from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the twelve of them
 that are published (all but the three `extrato*` and the two investment tables of the lake), in the position the
 pipeline writes it. The helpers are `workspaces/GetFinance/scripts/functions/functions.py::with_owner`,
 `::account_owners` and, for the investments, `::item_owners`. `dim_investment` stamps the owner
@@ -54,7 +55,25 @@ table from before the column. An "apply"
 (`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
 above but the three `extrato*`, which take it on the next daily run or `extrato` job, and
 `fact_investment_position`, which `reclassificar` does not run: it takes it on the next daily run. The server does not
-filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person yet (df-8x0m.23.6.8.6).
+filter on it yet (df-8x0m.23.6.8.8).
+
+### The month's sums per person
+
+Each `report_*` above has `pessoa` in its key (df-8x0m.23.6.8.6): `report_saude`, `report_cartao`,
+`report_liquidity` and `report_investimentos` one row per (`anomes_key`, `pessoa`), `report_saude_categoria`
+one per (`anomes_key`, `grupo`, `categoria`, `pessoa`), and the two lists of the last month one block per
+person. Each person's rows are what the report computed before for everyone, over that person's rows only
+(`scripts/report/report_lib.py::por_pessoa`, called by `report_curated.py`): the Saúde and the bill items over
+the rows of `fact_transaction_classified` with her `pessoa`; balances, bills and transactions with the owner
+`dim_account` gives their account (`report_curated.py::donos`, so after an apply they follow the new owner
+even while `fact_transaction` still has the old one); the position with the `pessoa` of
+`fact_investment_position`. The rows of an account nobody owns, and of a holding with no owner, are in no
+person's sums: they form their own rows, with `pessoa` null, which the admin sees. So nothing is dropped: the
+rows of a month added up give the number of before, for every column that is a plain sum. Three are not:
+`proxima_fatura` (and the bill items) is each person's first bill with something pending, which can be a
+different month for two people; `patrimonio` is null in a month when that person's position is unknown; and
+the lists are of each person's own last card month. With one owner every table is the one of before, plus
+`pessoa` (`workspaces/GetFinance/tests/test_report_curated_script.py`).
 
 ## What crosses
 

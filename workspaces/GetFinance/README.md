@@ -148,7 +148,8 @@ The report logic lives in `scripts/report/`:
   liquidez), `edicao.py` (the editable tables);
 - task scripts: `classify.py` → `curated.fact_transaction_classified` and `curated.edicao_aplicada`
   (the `versao` of `edicao.db` it used); `report_curated.py` →
-  `curated.report_*`. Both run at the end of `finance_daily` and, alone, as the job `reclassificar`
+  `curated.report_*`, summed per (month, `pessoa`), the rows of accounts nobody owns as `pessoa` null
+  (df-8x0m.23.6.8.6). Both run at the end of `finance_daily` and, alone, as the job `reclassificar`
   (no Pluggy), which also rebuilds `curated.conferencia_saldo` and `curated.lancamentos_suspeitos` so an
   interval marked as explained shows after Aplicar, and `curated.dim_account` so an account's owner marked in
   the app does (the column `pessoa`, df-8x0m.23.6.8.4).
