@@ -151,7 +151,10 @@ writes `dim_investment` and cleansed's `holding_identities`,
   `aplicacao_automatica` before any other rule (DataForge df-7twv.2): it is internal movement between the
   account and its automatic investment, which the balance (the total of both) and the bank statement do not
   show. It stays, out of income, expense and aplicado/resgatado: the classification gives it the neutral
-  subcategory and Tipo `Aplicação automática` (a user correction still wins). The two legs of a bill
+  subcategory and Tipo `Aplicação automática` (a user correction still wins). Next, `etl_tag`
+  `investment`: the Investments family (`categoryId` `03…`) or a `RESGATE_APLIC_FINANCEIRA` line, except a
+  credit under `0307` Pension, which Pluggy uses for a pension benefit received (INSS): that one is income
+  (df-g9yre). The two legs of a bill
   payment get `etl_tag` `card_payment_bank` / `card_payment_card` (rules in `cleansed2curated.py`): by
   category (`05100000` on both legs; `05060000` on the card, the automatic debit since 07/2026), or by
   mirror, when one leg has its tag, the other one is the same |amount| within `MIRROR_WINDOW_DAYS` on the

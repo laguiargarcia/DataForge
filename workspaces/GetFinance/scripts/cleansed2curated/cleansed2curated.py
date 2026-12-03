@@ -113,6 +113,9 @@ df = df.with_columns(
 # df-dnc + E2b: structural etl_tag (E3 precedence step 1 — user rules can never override).
 INVESTMENT_CATEGORY_PREFIX = "03"          # Pluggy 03xxxxxx = Investments family
 RESGATE_OPERATION_TYPE = "RESGATE_APLIC_FINANCEIRA"
+# Pluggy files a pension benefit received (INSS) under 0307 "Pension", inside the Investments family. A
+# credit there is a benefit, so income; a debit stays an investment, a pension contribution (df-g9yre).
+PENSION_CATEGORY_PREFIX = "0307"
 
 # df-7twv.2: an automatic investment or redemption line of a BANK account is internal movement (account <->
 # automatic investment), not an investment flow, whatever its category (Pluggy files it as Investments, the
@@ -124,7 +127,8 @@ df = df.with_columns(
     etl_tag=pl.when(pl.col("id").is_in(_aplicacao_automatica_ids.implode()))
     .then(pl.lit(TAG_APLICACAO_AUTOMATICA))
     .when(
-        pl.col("categoryId").str.starts_with(INVESTMENT_CATEGORY_PREFIX)
+        (pl.col("categoryId").str.starts_with(INVESTMENT_CATEGORY_PREFIX)
+         & ~(pl.col("categoryId").str.starts_with(PENSION_CATEGORY_PREFIX) & (pl.col("txn_type") == "CREDIT")))
         | (pl.col("operation_type") == RESGATE_OPERATION_TYPE)
     )
     .then(pl.lit("investment"))
