@@ -32,10 +32,11 @@ all_accounts: list = []
 all_transactions: list = []
 all_bills: list = []
 all_investments: list = []
+all_items: list = []
 
 # Every fetch comes before every write, and a failed Pluggy call raises (df-ahua.10.1): a run that
 # fails anywhere in this loop writes nothing, so the task's retry starts from the same disk.
-for item_id in ITEMS_ID:
+for position, item_id in enumerate(ITEMS_ID, start=1):
     accounts = list_accounts(item_id).get("results", [])
     all_accounts.extend(accounts)
     for account in accounts:
@@ -60,7 +61,12 @@ for item_id in ITEMS_ID:
         inv["itemId"] = item_id
         all_investments.append(inv)
 
-for rec in all_accounts + all_transactions + all_bills + all_investments:
+    # When the item last brought data, keyed by its position in ITEM_IDS for the warning (df-hm2fm).
+    item = get_item(item_id)
+    all_items.append({"id": item_id, "item": str(position), "status": item.get("status"),
+                      "lastUpdatedAt": item.get("lastUpdatedAt")})
+
+for rec in all_accounts + all_transactions + all_bills + all_investments + all_items:
     rec["ingested_at"] = ingested_at
 
 if all_accounts:
@@ -75,3 +81,6 @@ if all_bills:
 if all_investments:
     out = write_parquet_partition(args.target, "investments", all_investments, ingestion_date)
     print(f"investments: {len(all_investments)} -> {out}")
+if all_items:
+    out = write_parquet_partition(args.target, "items", all_items, ingestion_date)
+    print(f"items: {len(all_items)} -> {out}")

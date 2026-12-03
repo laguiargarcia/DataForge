@@ -792,7 +792,7 @@ VALIDATED_SCRIPTS = {
     "raw2cleansed/raw2cleansed.py": ["RAW_TRANSACTIONS_RULES", "CLEANSED_TRANSACTIONS_RULES",
                                      "FETCH_REMOVALS_RULES", "CARD_COPIES_RULES", "IDS_KEPT_RULES",
                                      "ROWS_KEPT_RULES", "ROWS_REMOVED_RULES"],
-    "raw2cleansed/raw2cleansed_accounts.py": ["RAW_ACCOUNTS_RULES", "IDS_KEPT_RULES"],
+    "raw2cleansed/raw2cleansed_accounts.py": ["stale_item_rule", "RAW_ACCOUNTS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_bills.py": ["RAW_BILLS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_investments.py": ["RAW_INVESTMENTS_RULES", "IDS_KEPT_RULES"],
     "cleansed2curated/cleansed2curated_accounts.py": ["DIM_ACCOUNT_RULES", "ROWS_CARRIED_RULES"],

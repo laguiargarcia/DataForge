@@ -35,7 +35,7 @@ HOST = "api.pluggy.ai"
 TOKEN = "fake-api-key"
 FAKE_ENV = {"CLIENT_ID": "test-client", "CLIENT_SECRET": "test-secret"}
 DEFAULT_NOW = _datetime.datetime(2030, 1, 15, 12, 0, tzinfo=_datetime.UTC)
-ENTITIES = ("accounts", "transactions", "bills", "investments")
+ENTITIES = ("accounts", "transactions", "bills", "investments", "items")
 
 
 class UnexpectedCall(AssertionError):
@@ -105,6 +105,12 @@ def investment(inv_id, **extra):
     return row
 
 
+def item(item_id, last_updated=None, status="UPDATED"):
+    """An item as GET /items/{id} answers it; updated at DEFAULT_NOW unless told otherwise."""
+    return {"id": item_id, "status": status,
+            "lastUpdatedAt": last_updated or DEFAULT_NOW.isoformat().replace("+00:00", "Z")}
+
+
 def offset_pages(rows, page_size, **override):
     """Honest page-number pages (bills, investments): `total` and `totalPages` tell the truth."""
     chunks = [rows[i:i + page_size] for i in range(0, len(rows), page_size)] or [[]]
@@ -123,6 +129,7 @@ class FakePluggy:
     accounts[item_id]      -> one entry
     transactions[acc_id]   -> list of entries, one per cursor page (v2: follow `next`)
     bills[acc_id], investments[item_id] -> list of entries, one per `page` number
+    items[item_id]         -> one entry; an item not set answers as updated at DEFAULT_NOW
     An entry is a dict (a 200 body), a Reply, or an exception instance (raised, as requests would).
     A cursor page without a "next" key gets one pointing at the following page (None on the last);
     a page number past the list gets an empty page with the first page's `total`, as Pluggy answers.
@@ -134,6 +141,7 @@ class FakePluggy:
         self.transactions = {}
         self.bills = {}
         self.investments = {}
+        self.items = {}
         self.auth_body = None    # the JSON body of the last POST /auth
         self.calls = []          # (method, url, headers, timeout)
         self.max_calls = max_calls
@@ -156,6 +164,9 @@ class FakePluggy:
         q = {k: v[0] for k, v in parse_qs(parts.query).items()}
         if parts.path == "/accounts":
             return self._serve(self._lookup(self.accounts, q.get("itemId"), url))
+        if parts.path.startswith("/items/"):
+            item_id = parts.path.removeprefix("/items/")
+            return self._serve(self.items.get(item_id, item(item_id)))
         if parts.path == "/v2/transactions":
             if "pageSize" in q:   # the real v2 endpoint rejects it (functions.py comment)
                 return FakeResponse(400, {"message": "property pageSize should not exist"})

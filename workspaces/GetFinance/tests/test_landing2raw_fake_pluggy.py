@@ -119,7 +119,7 @@ def test_auth_posts_the_env_credentials_once_and_every_get_carries_the_key(plugg
     gets = [c for c in pluggy.calls if c[0] == "GET"]
     assert len(posts) == 1
     assert pluggy.auth_body == {"clientId": "test-client", "clientSecret": "test-secret"}
-    assert len(gets) == 5
+    assert len(gets) == 6
     assert all(h.get("X-API-KEY") == fp.TOKEN for _, _, h, _ in gets)
     assert {t for *_, t in pluggy.calls} == {60}
 
@@ -488,19 +488,20 @@ def test_failed_transactions_fail_the_run_before_the_bills(pluggy, ws, raw):
 # --- items and accounts --------------------------------------------------------------------
 
 def test_an_item_with_no_accounts_still_lands_its_investments(pluggy, ws, raw):
-    """An item whose accounts list is empty writes no accounts/transactions/bills, but its investments."""
+    """An item whose accounts list is empty writes no accounts/transactions/bills, but its investments
+    and the item itself."""
     pluggy.accounts["item-a"] = {"results": [], "total": 0}
     pluggy.investments["item-a"] = offset_pages([investment("i-1")], 500)
     fp.run_landing(ws)
-    assert written(raw) == ["investments"]
+    assert written(raw) == ["investments", "items"]
 
 
 def test_nothing_fetched_writes_no_partition(pluggy, ws, raw):
-    """An entity with no rows writes no partition at all (no empty file)."""
+    """An entity with no rows writes no partition at all (no empty file); the item is always read."""
     pluggy.accounts["item-a"] = {"results": []}
     pluggy.investments["item-a"] = offset_pages([], 500)
     fp.run_landing(ws)
-    assert written(raw) == []
+    assert written(raw) == ["items"]
 
 
 def test_bills_are_fetched_for_credit_accounts_only(pluggy, ws, raw):
@@ -534,7 +535,9 @@ def test_every_item_in_item_ids_lands_in_one_partition(pluggy, ws, raw, monkeypa
     assert ids(raw, "accounts") == ["acc-item-a", "acc-item-b"]
     assert ids(raw, "transactions") == ["t-item-a", "t-item-b"]
     assert today(raw, "investments")["itemId"].to_list() == ["item-a", "item-b"]
-    assert len(fp.partition_files(raw)) == 3
+    assert len(fp.partition_files(raw)) == 4
+    # The item is named by its position in ITEM_IDS, which the warning quotes instead of its id (df-hm2fm).
+    assert today(raw, "items").select("item", "id").rows() == [("1", "item-a"), ("2", "item-b")]
 
 
 def test_empty_item_ids_calls_nothing(pluggy, ws, raw, monkeypatch):
@@ -913,7 +916,7 @@ def sweep(tmp_path_factory):
     dry = _child(dry_dir, 0, "before")
     assert dry.returncode == 0, dry.stdout + dry.stderr
     seen = [line[len(crash.REACHED):] for line in dry.stdout.splitlines() if line.startswith(crash.REACHED)]
-    assert seen.count(crash.TORN) == 4, seen
+    assert seen.count(crash.TORN) == len(fp.ENTITIES), seen
     steps = [(k, point, how) for k, point in enumerate(seen, start=1)
              for how in ("before", "after", "torn") if how == "before" or point == crash.TORN]
     workdirs = [fresh(f"k{k}-{how}") for k, _, how in steps]
@@ -951,7 +954,7 @@ def test_crash_sweep_leaves_each_partition_whole(sweep):
 def test_crash_sweep_reaches_the_publish_step(sweep):
     """The sweep kills before each os.replace too: the moment a whole temp file waits to be published."""
     _, _, runs = sweep
-    assert sum(1 for (_, point, how), _ in runs if point == crash.REPLACE and how == "before") == 4
+    assert sum(1 for (_, point, how), _ in runs if point == crash.REPLACE and how == "before") == len(fp.ENTITIES)
 
 
 def test_crash_sweep_never_loses_todays_earlier_partition(sweep):
