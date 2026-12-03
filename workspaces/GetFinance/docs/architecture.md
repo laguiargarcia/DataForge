@@ -58,7 +58,7 @@ No types, no dedup. An entity with no records that day writes no partition
 when the connected Pluggy items expose no investment data.
 
 How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun that
-replaces the day's file (df-fs58), are in [landing](../../../docs/caixas/casa.pipeline.landing.md);
+merges into the day's file by id (df-fs58), are in [landing](../../../docs/caixas/casa.pipeline.landing.md);
 the Pluggy answers that raise and the bounded pagination, in the
 [Pluggy doc](../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write and its
 Windows failure, in [functions](../../../docs/caixas/casa.pipeline.functions.md). Its temp file

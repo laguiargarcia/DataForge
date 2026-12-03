@@ -217,6 +217,21 @@ def _connection_root(name: str) -> Path:
 RAW_PARTITION_TEMP = ".data.parquet.tmp"
 
 
+# The key a same-day rerun merges on (df-fs58): every raw entity carries Pluggy's `id`.
+RAW_PARTITION_KEY = "id"
+
+
+def _merge_same_day(new, old):
+    # A second fetch in the same UTC day (df-fs58) must not lose what only the first one saw: the
+    # partition keeps every new row, plus each old row whose id the new fetch did not bring (an old
+    # row with a null id, or a file without the column, stays whole). The new row wins per id, and
+    # new rows come first, so latest_by_key's tie rule (first in input order) also picks them.
+    # diagonal_relaxed unions the column sets, which differ per fetch.
+    if RAW_PARTITION_KEY in new.columns and RAW_PARTITION_KEY in old.columns:
+        old = old.filter(~pl.col(RAW_PARTITION_KEY).is_in(new[RAW_PARTITION_KEY].implode()).fill_null(False))
+    return pl.concat([new, old], how="diagonal_relaxed")
+
+
 def write_parquet_partition(connection_name, entity, records, ingestion_date):
     cfg = _connection_config(connection_name)
     if cfg["type"] != "parquet_dir":
@@ -231,13 +246,16 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
             if k not in seen:
                 all_keys.append(k); seen.add(k)
     rows = {k: [(str(r[k]) if r.get(k) is not None else None) for r in records] for k in all_keys}
+    frame = pl.DataFrame(rows, schema={k: pl.Utf8 for k in all_keys})
+    if out_path.exists():
+        frame = _merge_same_day(frame, pl.read_parquet(out_path))
     # Atomic (df-ahua.10.5): write a temp file beside data.parquet, flush it to disk, then os.replace
     # it over data.parquet in one step, so a crash leaves the old file or the new one, never a torn
     # one. The temp name is fixed, so a leftover from a crashed run is overwritten by the next write
     # of the same partition. On Windows os.replace fails while another process holds data.parquet
     # open (as the in-place write did): the task then fails.
     tmp_path = partition_dir / RAW_PARTITION_TEMP
-    pl.DataFrame(rows, schema={k: pl.Utf8 for k in all_keys}).write_parquet(str(tmp_path))
+    frame.write_parquet(str(tmp_path))
     with open(tmp_path, "r+b") as f:
         os.fsync(f.fileno())
     os.replace(tmp_path, out_path)

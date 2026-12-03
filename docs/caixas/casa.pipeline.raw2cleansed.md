@@ -57,8 +57,9 @@ a path that starts with `scripts/` or `jobs/` is under `workspaces/GetFinance/`.
 
 - The cleansed writers are serialized only by `depends_on` edges, some of them serialization-only
   (the header comment of `jobs/finance_daily/job.yaml` and the one over its investments branch): a new edge must keep one writer at a time.
-- A raw day partition can shrink on a second fetch the same day (df-fs58); the cleansed state of
-  that day follows it.
+- A second fetch the same day merges into the day's raw partition (df-fs58), so the "latest fetch"
+  the gone-transaction rule reads is the union of that day's fetches: an id dropped between two
+  fetches of one day leaves cleansed only after the next day's fetch.
 
 ## Who it talks to
 

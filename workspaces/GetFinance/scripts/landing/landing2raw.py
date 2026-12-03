@@ -23,9 +23,10 @@ now = datetime.now(timezone.utc)
 ingestion_date = now.date()
 # A16: ingested_at is day-granular ("YYYY-MM-DD"), not a full timestamp. It is the single
 # carried lineage + cross-day dedup-ordering key; nothing downstream consumes sub-day
-# precision (snapshot_date truncates to [:10]) and raw is one-overwriting-partition-per-day,
-# so a same-day cross-partition tie can't occur. The hive dir key `ingestion_date=` stays the
-# physical partition layout; no `ingestion_date` data column is introduced.
+# precision (snapshot_date truncates to [:10]) and raw is one partition per day, which a same-day
+# rerun merges into by id (df-fs58), so a same-day cross-partition tie can't occur. The hive dir
+# key `ingestion_date=` stays the physical partition layout; no `ingestion_date` data column is
+# introduced.
 ingested_at = ingestion_date.isoformat()
 all_accounts: list = []
 all_transactions: list = []

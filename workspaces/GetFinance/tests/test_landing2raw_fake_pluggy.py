@@ -639,11 +639,42 @@ def test_write_partition_property_union_columns_and_str_cells(pluggy, ws, raw):
     @given(records=RECORDS)
     def check(records):
         records = [{**r, "ingested_at": TODAY} for r in records]
+        for part in fp.partition_files(raw, "transactions"):   # each example starts a new day
+            part.unlink()
         out = ns["write_parquet_partition"]("raw", "transactions", records, fp.DEFAULT_NOW.date())
         df = pl.read_parquet(out)
         keys = list(dict.fromkeys(k for r in records for k in r))
         assert df.columns == keys
         assert df.rows() == [tuple(None if r.get(k) is None else str(r[k]) for k in keys) for r in records]
+
+    check()
+
+
+def test_write_partition_property_a_same_day_rewrite_loses_no_id(pluggy, ws, raw):
+    """df-fs58: for any first and second write of the same day, the partition holds every row of the
+    second write first, then each row of the first whose id the second did not bring (a null id stays)."""
+    path = ws / "scripts" / "functions" / "functions.py"
+    ns = {"__file__": str(path)}
+    exec(path.read_text(encoding="utf-8"), ns)
+    write = ns["write_parquet_partition"]
+
+    def cells(r, keys):
+        return tuple(None if r.get(k) is None else str(r[k]) for k in keys)
+
+    @settings(max_examples=40, deadline=None, database=None)   # no example DB: writes are confined to ws
+    @given(first=RECORDS, second=RECORDS)
+    def check(first, second):
+        first, second = ([{**r, "ingested_at": TODAY} for r in rs] for rs in (first, second))
+        for part in fp.partition_files(raw, "transactions"):
+            part.unlink()
+        write("raw", "transactions", first, fp.DEFAULT_NOW.date())
+        df = pl.read_parquet(write("raw", "transactions", second, fp.DEFAULT_NOW.date()))
+        keys = df.columns
+        assert set(keys) == {k for r in first + second for k in r}
+        new_ids = {str(r["id"]) for r in second if r.get("id") is not None}
+        has_key = any("id" in r for r in first) and any("id" in r for r in second)
+        kept = [r for r in first if not has_key or r.get("id") is None or str(r["id"]) not in new_ids]
+        assert df.rows() == [cells(r, keys) for r in second + kept]
 
     check()
 
@@ -690,20 +721,19 @@ def test_ingested_at_is_the_utc_day_on_every_row_and_names_the_partition(pluggy,
         assert pl.read_parquet(part)["ingested_at"].to_list() == ["2030-01-16"] * pl.read_parquet(part).height
 
 
-def test_a_second_run_the_same_day_replaces_the_partition(pluggy, ws, raw):
-    """Pins (df-fs58): a second run on the same UTC day rewrites today's files with its own rows;
-    an entity it fetched nothing for keeps the first run's file."""
+def test_a_second_run_the_same_day_merges_into_the_partition(pluggy, ws, raw):
+    """df-fs58: a second run on the same UTC day puts its own rows first and keeps the first run's
+    rows whose id it did not bring; an entity it fetched nothing for keeps the first run's file."""
     _full_item(pluggy)
     fp.run_landing(ws)
     pluggy.transactions["acc-1"] = [{"results": [txn("t-3")]}]
     pluggy.bills["acc-2"] = offset_pages([], 500)   # no bills today (a 500 now fails the run, df-ahua.10.1)
     fp.run_landing(ws, now=fp.DEFAULT_NOW.replace(hour=20))
-    assert ids(raw, "transactions") == ["t-3", "t-2"]
+    assert ids(raw, "transactions") == ["t-3", "t-2", "t-1"]
     assert ids(raw, "bills") == ["b-1"]
     assert len(fp.partition_files(raw, "transactions")) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="df-fs58: a same-day rerun overwrites today's raw partition with less")
 def test_a_same_day_rerun_never_loses_rows_of_the_first_run(pluggy, ws, raw):
     """A second run on the same day keeps every row the first run landed, even when it fetches less."""
     _full_item(pluggy)

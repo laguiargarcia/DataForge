@@ -158,7 +158,8 @@ def raw_at(fn, monkeypatch, tmp_path):
 
 
 def test_a_partition_write_replaces_through_a_temp_file(fn, raw_at):
-    """df-ahua.10.5: the write leaves data.parquet only; a leftover temp is overwritten; a rewrite replaces."""
+    """df-ahua.10.5: the write leaves data.parquet only; a leftover temp is overwritten; a rewrite of the
+    same day merges by id, its rows first (df-fs58)."""
     day = datetime.date(2030, 1, 15)
     raw_at.mkdir(parents=True)
     (raw_at / fn.RAW_PARTITION_TEMP).write_bytes(b"torn")
@@ -166,7 +167,7 @@ def test_a_partition_write_replaces_through_a_temp_file(fn, raw_at):
     out = fn.write_parquet_partition("raw", "bills", [{"id": "b2"}], day)
     assert out == raw_at / "data.parquet"
     assert sorted(p.name for p in raw_at.iterdir()) == ["data.parquet"]
-    assert pl.read_parquet(out)["id"].to_list() == ["b2"]
+    assert pl.read_parquet(out)["id"].to_list() == ["b2", "b1"]
 
 
 def test_a_partition_write_to_a_connection_that_is_not_parquet_dir_raises(fn, monkeypatch, tmp_path):

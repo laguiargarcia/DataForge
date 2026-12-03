@@ -32,8 +32,9 @@ Nothing to run: no code exists (df-8x0m.23.10).
 
 ## Known traps
 
-- Today each `finance_daily` fetch replaces the raw partition of its UTC day (df-fs58), which the
-  append-only rule of df-8x0m.23.10 must end before a second source joins.
+- Today a second `finance_daily` fetch the same UTC day merges into that day's raw partition by `id`
+  (df-fs58): no id is lost, but the later row of an id overwrites the earlier one. The append-only
+  rule of df-8x0m.23.10 must end that before a second source joins.
 
 ## Who it talks to
 

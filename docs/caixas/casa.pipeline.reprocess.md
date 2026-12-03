@@ -44,8 +44,9 @@ is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
 
 ## Known traps
 
-- A second fetch in the same UTC day replaces that day's raw partition (df-fs58). History lost
-  there is not recovered by reprocess.
+- A second fetch in the same UTC day merges into that day's raw partition by `id` (df-fs58): an
+  id both fetches brought keeps only the later row. Partitions overwritten before that fix are not
+  recovered by reprocess.
 - A transform may decline to write (no raw partition); the script reports it instead of failing
   (the `else` branch of its loop). For transactions this means the table stays dropped.
 - While a transform runs, the old table waits beside it as `<table>.reprocess-old`

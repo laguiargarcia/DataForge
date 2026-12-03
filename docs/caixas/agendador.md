@@ -32,7 +32,7 @@ its own module (df-2kia, `casa.dataforge.agendamento.md`; `arquitetura/component
   `\DataForge\<ws>\<job>` for every job with a `schedule:`, which runs `dataforge run -- <ws> <job>`
   (`dataforge/cli.py::_register_windows_task`, `::schedule_sync`). `finance_daily` has `schedule: "0 6 * * *"`
   (`jobs/finance_daily/job.yaml::schedule`), so a `schedule-sync` in prod would add a second 06:00 run beside
-  the `daily` trigger, and a second fetch the same UTC day replaces the raw partition (df-fs58).
+  the `daily` trigger, and a second fetch the same UTC day merges into the raw partition (df-fs58).
   Prod has only the trigger tasks (checked 2026-12-01); do not run `schedule-sync` there (df-620e).
 - A disabled trigger file removes its task on `register-triggers` (`dataforge/cli.py::_register_one_trigger`).
 - The UTC shift of a trigger's cron (a job's `schedule:` is registered as written), the S4U logon
