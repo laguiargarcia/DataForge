@@ -94,7 +94,8 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
 - The edits file is the `edicao` entry of the workspace's `connections.yaml`, the same entry the
   pipeline reads, so the two can never name different files (`ninho/banco.py::caminho`).
 - Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
-  read on a thread that then ends crashes the process later (df-5lk8).
+  read on a thread that then ends crashes the process later (df-5lk8). `_ler` is the only read of the lake in ninho, each call
+  naming a published table by a constant of `leitura.py` (quality-gate rule DF006, df-8x0m.23.45.3).
 - An apply never queues and never becomes two (df-8x0m.23.57): when the engine refuses the request
   because an apply already holds the workspace, `POST /api/financas/aplicar` answers 202 with that
   run's id (`run_id`, `job`, `state: running`), so a lost answer or a second tab follows the same

@@ -93,9 +93,14 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
   declared schema and fails the run when they differ, naming table and column. "Apply" leaves out
   `fact_transaction`, which only the daily job writes. The statement job `extrato` writes no
   published table and has no such task.
-- A test of the server reads every published table of the synthetic run through its routes.
-- A quality-gate rule, still to be written, refuses a server route that reads a table outside the
-  published list.
+- A test of the server reads every published table of the synthetic run through its routes:
+  `tests/ninho/test_publicadas.py::test_cada_tabela_publicada_e_lida_por_uma_rota` (fact_transaction
+  through the effect of a new rule, `POST /api/financas/regras`; edicao_aplicada through `GET /api/financas/edicoes`).
+- The quality gate refuses a server read of a table outside the published list (rule DF006,
+  `docs/quality-gate.md`; df-8x0m.23.45.3): in `ninho/` the lake is read only in
+  `ninho/financas/leitura.py::_ler`, each call naming a table constant of that module whose value is a key of
+  `PUBLICADAS`, in `data/curated`. One known exception, suppressed on its line: `leitura.py::contas`
+  reads `cleansed/accounts` for the statement upload until df-br03u publishes what it needs.
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Read so far:
 `fact_transaction_classified`, by `GET /api/financas/transacoes?mes=AAAA-MM`, `GET /api/financas/meses` and the cash lines of the summary; `report_saude`, `report_saude_categoria`, `report_liquidity` (`caixa_saldo`), `report_investimentos` (`posicao`) and `report_cartao` (`proxima_fatura`), by `GET /api/financas/resumo?mes=AAAA-MM` (df-8x0m.23.19.2; the phone's summary needs all five, as the PC's does: totals, by category, and the three single figures); plus
@@ -113,9 +118,6 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
 The check at the end of each job: `workspaces/GetFinance/tests/test_conferir_publicadas.py` (a column
 more or less fails the task and the run, naming table and column) and
 `test_job_wiring.py::test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_last_writer`.
-
-Left for later: a route, and its test, for every other table of the list; the gate rule
-(df-8x0m.23.45.3).
 
 ## Left to the implementer
 
