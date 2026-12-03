@@ -17,8 +17,10 @@ ROTA = "/api/admin/contas"
 
 @pytest.fixture(autouse=True)
 def sem_donos(workspace):
-    """The synthetic run gives its accounts to a test person (config/edicao/donos.csv, df-8x0m.23.6.8.4):
-    these tests start from accounts nobody owns, as prod had before the one-time command."""
+    """Still needed: the synthetic run gives its accounts to the placeholder owner (config/edicao/donos.csv),
+    and ana's first request adopts them with the dictionary (df-8x0m.23.6.8.5), so every account would
+    already be hers. These tests mark accounts nobody owns, as prod had before the one-time command;
+    the demo as it comes is tested in test_edicoes.py and test_esqueleto.py."""
     with sqlite3.connect(banco_de_edicoes.caminho(workspace)) as conn:
         conn.execute("DELETE FROM contas_donos")
     conn.close()
@@ -98,8 +100,8 @@ def test_trocar_o_dono_sobe_a_versao_de_quem_perde_e_de_quem_ganha_e_tirar_so_a_
 
 
 def test_quem_perde_e_quem_ganha_veem_a_pendencia_ate_o_aplicar_de_cada_um(cliente, workspace, banco, ids):
-    """With two people with finances the applied version is still one number (the pipeline classifies
-    for one person until df-8x0m.23.6.8.4), so the mark shows as pending to both."""
+    """The applied version is one per person (edicao_aplicada, df-8x0m.23.6.8.5): moving an account
+    raises the version of who loses it and of who gets it, so each sees it pending until an apply."""
     conta = _contas(cliente)[0]["account_uuid"]   # ana alone adopts the seed's edits; then beto gets the module
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "beto", ["financas", "lista", "desejos"])

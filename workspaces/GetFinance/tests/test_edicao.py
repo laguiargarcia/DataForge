@@ -619,6 +619,25 @@ def test_so_as_contas_do_provisorio_tambem_sao_adotadas(tmp_path):
         assert ler_donos(conn) == {CONTA_A: ANA}
 
 
+@pytest.mark.parametrize("financistas", [[ANA], [BETO], [ANA, BETO]])
+def test_sem_linha_do_provisorio_a_abertura_do_ninho_nao_muda_nada(tmp_path, financistas):
+    """df-8x0m.23.6.8.14: a adoção já rodou no banco de edições real da prod. Num banco só de pessoas de
+    verdade, em toda tabela, abrir com a lista não move linha nem soma versão (nem recusa com duas)."""
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        carga_inicial(conn, ANA, DIC, RULES)
+        carga_inicial(conn, BETO, DIC, RULES)
+        salvar_correcao(conn, ANA, "tx-ficticia-1", "Groceries")
+        salvar_explicacao(conn, BETO, CONTA_B, "2026-05-28T19:00:00+00:00", 1.0, "motivo")
+        salvar_apelido(conn, ANA, HOLDING_A, "Reserva")
+        marcar_dono(conn, CONTA_A, ANA)
+        marcar_dono(conn, CONTA_B, BETO)
+        antes = list(conn.iterdump())
+    assert DONO_PROVISORIO not in "\n".join(antes)
+    with closing(abrir(caminho, financistas)) as conn:
+        assert list(conn.iterdump()) == antes
+
+
 def test_ter_contas_nao_faz_de_ninguem_o_dono_das_edicoes(tmp_path):
     with closing(abrir(tmp_path / "edicao.db")) as conn:
         carga_inicial(conn, ANA, DIC, RULES)

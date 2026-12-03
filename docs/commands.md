@@ -558,6 +558,10 @@ the password given, every module and the admin mark. Other
 people, each with one module, are created when both of their variables are set:
 `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA` (the list only) and
 `NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2).
+Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
+the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
+and runs `reclassificar`, so the published tables say she owns them and nothing shows pending
+(df-8x0m.23.6.8.14). `fact_transaction` keeps the placeholder until a `finance_daily` (df-8x0m.23.6.8.17).
 
 ```bash
 NINHO_ESQUELETO_NOME=<a name> NINHO_ESQUELETO_SENHA=<a password> python scripts/dev/esqueleto.py   # http://127.0.0.1:8100/

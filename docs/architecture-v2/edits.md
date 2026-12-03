@@ -92,7 +92,11 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   The seed of `finance_demo` (`carga_inicial`, and `semear_donos` for the synthetic accounts' owner) is
   written under the placeholder too, without raising its version (a seed is the starting point, not an
   edit); the adoption moves the placeholder's accounts (`contas_donos`) with its edits, so the
-  dictionary and the accounts stay one person's.
+  dictionary and the accounts stay one person's. A seed alone has version 0, so its adoption leaves
+  the adopter's version as it was and nothing shows pending, while the published tables still say the
+  placeholder until the next apply: the skeleton applies right after adopting (`scripts/dev/esqueleto.py`,
+  df-8x0m.23.6.8.14). With no placeholder row the open changes nothing (a test pins it: the adoption
+  once ran on the real database).
 - The pipeline opens read-only and migrates nothing. Per person (df-8x0m.23.6.8.5): `classify`
   classifies each account's transactions with the dictionary, rules and corrections of the account's
   owner, and the balance check uses only the owner's explanations on an account's intervals
