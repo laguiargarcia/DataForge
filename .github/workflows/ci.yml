@@ -29,13 +29,15 @@ jobs:
     # whose tree is its second parent's, the PR's head, and that head's check runs hold, in one run,
     # tested-head-tree, tests, tests-windows, testloop-tools and every tests-shard passed. Then the
     # Linux chain, sonar and the affected mutation run again (the caches and Sonar's history of main)
-    # and the jobs that only repeat that run are skipped: the Windows ones, orders, orders-getfinance, testloop-tools,
-    # telas-ninho. Fails safe the same way: tested_tree empty or anything but 'true' runs everything,
-    # and the gates accept those skipped parts only when classify passed and said 'true'.
+    # and the jobs that only repeat that run are skipped: the Windows ones and telas-ninho. Fails safe
+    # the same way: tested_tree empty or anything but 'true' runs them, and the gates accept those
+    # skipped parts only when classify passed and said 'true'. orders, orders-getfinance and
+    # testloop-tools do not depend on it: no push runs them (df-n8ac.77).
     # testloop (df-n8ac.52.1): 'false' only on a PR into the default branch whose changed paths touch
     # nothing the mutation tool or its environment is made of (ci_classify.py, TESTLOOP_PATHS); then
     # testloop-tools is skipped. The skip needs classify's success explicitly (a failed or cancelled
-    # classify may still expose outputs of steps that ended before it failed): anything else runs it.
+    # classify may still expose outputs of steps that ended before it failed): anything else runs it,
+    # on a PR or a manual run; a push never does (df-n8ac.77).
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
@@ -555,7 +557,7 @@ jobs:
           part "$SHARDS" && part "$GETFINANCE" && part "$SMOKE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
-    # More shuffles of the engine suite on every PR and push, in parallel (df-n8ac.14): an
+    # More shuffles of the engine suite on every PR and manual run, in parallel (df-n8ac.14): an
     # order-dependent test fails here with its seed in the run summary instead of in a later run.
     # Not on a push to main (df-n8ac.77): the PR run did it. Risk accepted: an order defect that only
     # shows in the combination of two merges.

@@ -817,7 +817,8 @@ def _tested_checks(jobs: dict) -> list[str]:
                      if _gate_passes(jobs, gate, results, outputs, event) != gates_pass]
     for label, event, outputs in [("a PR run", "pull_request", HEAD_TREE_OUTPUTS),
                                   ("a push of an untested tree", "push", UNTESTED_PUSH_OUTPUTS),
-                                  ("a tested tree", "push", TESTED_OUTPUTS)]:
+                                  ("a tested tree", "push", TESTED_OUTPUTS),
+                                  ("a manual run", "workflow_dispatch", NOT_DOCS_OUTPUTS)]:
         problems += _gates_refuse_a_changed_part(jobs, label, event, outputs)
     tested = _simulate(jobs, "push", "success", TESTED_OUTPUTS)
     for gate in GATES:
@@ -1220,7 +1221,7 @@ LOOPHOLES = [
     ("tests-shard-only-when-classify-said-false", _docs_checks,
      _set("tests-shard", None, {"if": "!cancelled() && needs.classify.outputs.docs_only == 'false'"})),
     ("testloop-tools-skipped-when-classify-failed", _docs_checks,
-     _set("testloop-tools", None, {"if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true'"})),
+     _set("testloop-tools", None, {"if": "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"})),
     ("tests-docs-on-every-run", _docs_checks, _set(DOCS_TESTS, None, {"if": None})),
     # A gate that accepts a skipped part without classify saying docs, or with classify failed, or
     # without tests-docs.
@@ -1242,17 +1243,17 @@ LOOPHOLES = [
     ("sonar-skipped-on-a-tested-tree", _tested_checks, _set("sonar", None, {
         "if": "always() && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
     ("testloop-tools-skipped-when-tested-tree-is-not-false", _tested_checks, _set("testloop-tools", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'false'"})),
+        "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'false'"})),
     # df-n8ac.52.1: testloop-tools skips when classify did not say testloop=false, never runs on a
     # testloop=false PR, or loses another condition.
     ("testloop-tools-skipped-when-classify-failed-testloop", _testloop_checks, _set("testloop-tools", None, {
-        "if": "needs.classify.outputs.testloop == 'true' && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+        "if": "needs.classify.outputs.testloop == 'true' && !cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"})),
     ("testloop-tools-without-the-testloop-condition", _testloop_checks, _set("testloop-tools", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"})),
+        "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"})),
     ("testloop-tools-skipped-by-stale-outputs-of-a-failed-classify", _testloop_checks, _set("testloop-tools", None, {
-        "if": "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
+        "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("testloop-tools-skipped-when-classify-did-not-succeed", _testloop_checks, _set("testloop-tools", None, {
-        "if": "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.testloop != 'false'"})),
+        "if": "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
     # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.

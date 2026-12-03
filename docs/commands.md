@@ -201,15 +201,16 @@ next deploy says `did not reach its end` and starts over (df-4j83). Prod itself 
 before, as `.venv-prod\dataforge-releases\current.json` shows.
 
 **The automatic deploy** (df-8x0m.23.58, df-8glmv). Nobody runs `git pull` for a deploy, and only a
-commit of main whose CI is green reaches prod: the `ci` run of the push must end in success.
-A red main, a CI still running or a GitHub that does not answer deploy nothing; prod waits for the
-next green commit. The deploy is Linux (the clone inside WSL) on a Windows machine where nothing
+commit of main that a green `ci` run of a push contains reaches prod. The pushes queue (one run,
+one waiting; df-n8ac.77), so a merge in the middle of a burst has its run cancelled and reaches prod
+with the first green run at or after it. A red main, runs still running, queued or cancelled and a
+GitHub that does not answer deploy nothing; prod waits for the next green run. The deploy is Linux (the clone inside WSL) on a Windows machine where nothing
 keeps WSL on, so what starts it lives in Windows and goes through `wsl.exe`, which turns WSL on
 when it is off. Two things run `scripts/prod/auto-deploy.sh` in the main checkout:
 
 - **The workflow `deploy`** (`.github/workflows/deploy.yml`), as soon as the `ci` run of a push to
   main ends green, on the self-hosted runner of this machine (label `dataforge-prod`). It gives the
-  script the green commit, so a merge is on prod about a minute after its CI. The run shows on
+  script the green commit, so a merge is on prod about a minute after the green run that contains it (its own, or a later one when its run was cancelled). The run shows on
   GitHub (`gh run list --workflow deploy`): red when the deploy failed, a warning when it was
   refused.
 - **The Windows task `\dataforge\deploy-retry`**, at the logon and every 5 minutes. It asks GitHub
@@ -252,7 +253,7 @@ the first of these:
   the file when a deploy goes through, so later merges and later tries do not restart it. Time with WSL off
   counts only after a first try: a refusal late at night is "9 h" to the first session of the morning;
 - the main checkout is behind origin/main by a commit older than an hour: no commit ahead has a
-  green CI (main is red, or GitHub does not answer), or the merge fails (the checkout is off main or
+  green CI (main is red, the runs ahead wait or were cancelled, or GitHub does not answer), or the merge fails (the checkout is off main or
   cannot fast-forward).
 
 It prints nothing while prod follows main. The session that sees the notice runs `bd search deploy`
@@ -269,7 +270,7 @@ scripts/prod/auto-deploy.sh                                # run it now, in the 
 ```
 
 A session that needs its merged PR on prod waits for the CI of main (`gh run list --branch main
---event push --limit 3`; the pushes to main queue, one run and one waiting, so it may first wait for the
+--event push --limit 6`, and look for the first green run at or after the merge commit: the list may show one running, one pending and one cancelled run that are not the session's merge; the pushes to main queue, one run and one waiting, so it may first wait for the
 run before its merge, and a merge in the middle of a burst has its run cancelled and is deployed by the
 next green one: df-n8ac.77) and the `deploy` run after it; it never runs `git pull` in the main
 checkout, which would deploy a commit whose CI has not passed.
