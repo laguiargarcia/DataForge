@@ -303,7 +303,8 @@ def test_no_task_sends_a_message_out_of_the_house():
         assert [t.name for t in load_job(WORKSPACE, job_name).tasks if t.type == "message"] == []
 
 
-@pytest.mark.parametrize("case", [(None, "success"), ("classify", "failed"), ("report", "failed"),
+@pytest.mark.parametrize("case", [(None, "success"), ("dim_investments", "failed"), ("classify", "failed"),
+                                  ("report", "failed"),
                                   ("conferencia_saldo", "failed"), ("lancamentos_suspeitos", "failed")])
 def test_reclassificar_fails_when_a_task_fails(tmp_path, db_url, global_engine, outcomes, case):
     failing, expected = case

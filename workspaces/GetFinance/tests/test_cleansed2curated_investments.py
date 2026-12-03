@@ -1,14 +1,20 @@
 import shutil
+import sys
 import tempfile
+from contextlib import closing
 from datetime import date
 
 import polars as pl
+import pytest
 import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pathlib import Path
 
 from tests import _delta_util
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
+import edicao
 
 
 def _seed_cleansed_investments(tmp_path: Path, rows: list[dict]) -> None:
@@ -579,6 +585,69 @@ def test_dim_name_uses_alias_for_display(tmp_path):
     _run(tmp_path, inv_cfg)
     assert _read_dim(tmp_path)[0]["name"] == "CDB Banco Fictício mar/2031", \
         "dim name must use the friendly alias, not the non-unique raw Pluggy name"
+
+
+def _give_alias(tmp_path: Path, pessoa: str, holding_uuid: str, apelido: str) -> None:
+    with closing(edicao.abrir(tmp_path / "edicao")) as conn:
+        edicao.salvar_apelido(conn, pessoa, holding_uuid, apelido)
+
+
+def test_the_alias_of_the_edits_database_names_the_holding_before_the_yaml_and_the_bank(tmp_path):
+    # df-jppv.3: the owner's alias, then the yaml's, then Pluggy's name; it follows the holding_uuid.
+    _seed_cleansed_investments(tmp_path, [
+        {**_CDB_FICTICIO, "id": "inv-a"},
+        {**_CDB_FICTICIO, "id": "inv-b", "dueDate": "2032-01-10T03:00:00.000Z"},
+        {**_CDB_FICTICIO, "id": "inv-c", "dueDate": "2033-01-10T03:00:00.000Z"},
+    ])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    cfg = _write_investments_config(tmp_path, holdings={
+        "inv-a": {"holding_uuid": "apelidado-a", "alias": "Do arquivo A"},
+        "inv-b": {"holding_uuid": "apelidado-b", "alias": "Do arquivo B"}})
+    _give_alias(tmp_path, "p-ana", "apelidado-a", "Reserva")
+
+    _run(tmp_path, cfg)
+
+    assert {r["holding_uuid"]: r["name"] for r in _read_dim(tmp_path)} == {
+        "apelidado-a": "Reserva", "apelidado-b": "Do arquivo B", "banco-ficticio-cdb-2033-01-10": "CDB"}
+    assert not (tmp_path / "edicao-wal").exists()   # read-only: the script leaves nothing beside the database
+
+
+def test_the_alias_follows_a_reconnected_holding(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {**_CDB_FICTICIO, "id": "inv-old", "ingested_at": "2026-01-01T00:00:00Z"},
+        {**_CDB_FICTICIO, "id": "inv-new", "ingested_at": "2026-02-01T00:00:00Z"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _give_alias(tmp_path, "p-ana", "banco-ficticio-cdb-2031-07-22", "Reserva")
+
+    _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert [(r["pluggy_holding_id"], r["name"]) for r in _read_dim(tmp_path)] == [("inv-new", "Reserva")]
+
+
+def test_aliases_of_two_people_stop_the_task_before_it_writes(tmp_path):
+    # Until the pipeline works per person it cannot say whose alias names the holding.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _give_alias(tmp_path, "p-ana", "banco-ficticio-cdb-2031-07-22", "Reserva")
+    _give_alias(tmp_path, "p-beto", "banco-ficticio-cdb-2031-07-22", "CDB do Beto")
+
+    with pytest.raises(edicao.VariasPessoas):
+        _run(tmp_path, _write_investments_config(tmp_path, holdings={}))
+
+    assert not (tmp_path / "curated" / "dim_investment").exists()
+
+
+def test_without_the_default_yaml_the_task_names_nothing_and_an_asked_one_must_exist(tmp_path):
+    # `reclassificar` passes no file: on the synthetic data config/investments.yaml does not exist.
+    _seed_cleansed_investments(tmp_path, [{**_CDB_FICTICIO, "id": "inv-a"}])
+    _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
+    _delta_util.run_script("cleansed2curated", "cleansed2curated_investments",
+                           ["--source", "cleansed", "--target", "curated"], tmp_path,
+                           overrides={"_workspace_root": lambda: tmp_path})
+
+    assert [r["holding_uuid"] for r in _read_dim(tmp_path)] == ["banco-ficticio-cdb-2031-07-22"]
+    with pytest.raises(FileNotFoundError):
+        _run(tmp_path, tmp_path / "nao-existe.yaml")
 
 
 def test_dim_investment_written_to_curated(tmp_path):

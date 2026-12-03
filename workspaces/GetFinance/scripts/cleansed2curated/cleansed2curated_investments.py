@@ -1,10 +1,14 @@
 import argparse
 import os
+import sys
 import yaml
 import polars as pl
+from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
+from edicao import abrir_leitura, ler_apelidos, leitura_consistente
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -18,13 +22,17 @@ args = parser.parse_args()
 # (df-6j6), not from a config.
 # A relative path starts at the workspace root, not at the caller's directory: the demo job passes
 # config/investments.synthetic.yaml, and `dataforge run` may be started from anywhere.
+asked_config = args.investments_config or os.environ.get("INVESTMENTS_CONFIG")
 investments_config_path = _workspace_root() / Path(
-    args.investments_config
-    or os.environ.get("INVESTMENTS_CONFIG")
-    or str(Path(__file__).parent.parent.parent / "config" / "investments.yaml")
+    asked_config or str(Path(__file__).parent.parent.parent / "config" / "investments.yaml")
 )
-
-inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
+# The file nobody asked for by name may be missing (a workspace with no holding named by hand, and
+# `reclassificar` on the synthetic data): then it names nothing. Every identity is already in
+# cleansed.holding_identities and the aliases come from the edits database (df-jppv.3).
+if asked_config or investments_config_path.is_file():
+    inv_cfg = yaml.safe_load(investments_config_path.read_text(encoding="utf-8")) or {}
+else:
+    inv_cfg = {}
 holdings_map = inv_cfg.get("holdings") or {}          # pluggy_holding_id -> {holding_uuid, alias}
 HOLDING_IDENTITIES_SCHEMA = {
     "pluggy_holding_id": pl.Utf8, "holding_uuid": pl.Utf8, "natural_key": pl.Utf8, "last_seen": pl.Utf8,
@@ -156,6 +164,11 @@ upsert_delta_table(
     ),
     keys=["pluggy_holding_id"],
 )
+# The alias the owner gave the holding in the app (the edits database, read-only; df-jppv.3) comes
+# before the one investments.yaml gives it. Until the pipeline works per person: the aliases of
+# the one person who has edits, as classify reads them.
+with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
+    apelidos = ler_apelidos(conn, pessoa)
 # The alias follows the identity, not the Pluggy id: the new id of a reconnected holding shows it too.
 identified = (
     located.drop("alias")
@@ -164,13 +177,17 @@ identified = (
     )
     .join(holding_map.select("holding_uuid", "alias").unique(subset=["holding_uuid"], keep="first"),
           on="holding_uuid", how="left")
+    .with_columns(
+        pl.coalesce(pl.col("holding_uuid").replace_strict(apelidos, return_dtype=pl.Utf8, default=None), "alias")
+        .alias("alias")
+    )
 )
 
 # dim_investment (spec §5, grain holding_uuid). When two Pluggy ids carry one holding_uuid (the old
 # and the new id of a reconnected holding: cleansed keeps both), the row of the latest fetch stays,
 # so pluggy_holding_id is the current link and the report's joins on holding_uuid never double.
 # The table is rebuilt each run; the identities come from cleansed.holding_identities above.
-# name = COALESCE(alias, raw Pluggy name): several CDBs of one bank share one raw name, so the alias
+# name = COALESCE(the owner's alias, the yaml's alias, raw Pluggy name): several CDBs of one bank share one raw name, so the alias
 # is what tells them apart. subtype is carried through (A19): within type=FIXED_INCOME it tells a
 # CDB from a TREASURY. Descriptive only: measures and currency stay in the fact (A18).
 dim = (

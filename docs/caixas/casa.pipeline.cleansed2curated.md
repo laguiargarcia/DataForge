@@ -25,7 +25,9 @@ where to look up the script that writes a table; what each curated table holds:
 - Accounts and investments read `config/institutions.yaml` and `config/investments.yaml`
   (`cleansed2curated_accounts.py::config_path`, `cleansed2curated_investments.py::investments_config_path`); the demo passes
   `config/investments.synthetic.yaml` (`jobs/finance_demo/job.yaml`). `config/investments.yaml`
-  exists only in prod.
+  exists only in prod; where it is missing and no task names another file, it names nothing
+  (`cleansed2curated_investments.py::asked_config`), which is how `reclassificar` runs on the synthetic
+  data: there the holdings go back to the bank's names until the next `finance_demo`.
 
 ## Rules and invariants
 
@@ -51,10 +53,14 @@ where to look up the script that writes a table; what each curated table holds:
 - `conferencia_saldo` reads the explained differences from `data/edicao.db` read-only
   (`cleansed2curated_conferencia_saldo.py::explicacoes`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
+- `dim_investments` reads from it, read-only too, the alias the owner gave each holding
+  (`cleansed2curated_investments.py::apelidos`, df-jppv.3): `dim_investment.name` is that alias, else the
+  one of `config/investments.yaml`, else the bank's name. With aliases of two people the task stops
+  before it writes, as `classify` does.
 
 ## How to run and test
 
-- In the jobs; `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
+- In the jobs; `dim_investments` (first, for the aliases), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
   (`jobs/reclassificar/job.yaml`), `extrato` in its own job `extrato`, followed there by
   `veredito_suspeitos` (`jobs/extrato/job.yaml`).
 - Tests: one file per script (`tests/test_cleansed2curated*.py`, `tests/test_dim_*.py`,

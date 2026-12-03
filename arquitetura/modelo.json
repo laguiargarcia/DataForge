@@ -3275,7 +3275,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.bancoAppAlvo: Lê as explicações (conferência de saldo)",
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.bancoAppAlvo: Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -3288,7 +3288,7 @@
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê as explicações (conferência de saldo)"
+      "title": "Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)"
     },
     {
       "description": null,
@@ -5301,7 +5301,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje: Lê as explicações (conferência de saldo)",
+      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje: Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -5311,7 +5311,7 @@
       "tags": [],
       "target": "casaHoje.edicaoHoje",
       "technology": null,
-      "title": "Lê as explicações (conferência de saldo)"
+      "title": "Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)"
     },
     {
       "description": null,

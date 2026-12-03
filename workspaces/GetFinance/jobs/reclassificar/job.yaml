@@ -3,11 +3,20 @@ name: reclassificar
 # (df-cns etapa 1). NÃO chama o Pluggy. É o "salvar e reclassificar" que a tela de edição de
 # categorias (etapa 2) vai disparar depois de uma edição. Sem schedule: roda sob demanda.
 tasks:
+  # O apelido que o dono deu a um investimento no app (df-jppv.3): o Aplicar o leva ao dim_investment.
+  # Lê o cleansed que já existe; vem antes do classify, que grava a versão das edições como aplicada.
+  - name: dim_investments
+    script: cleansed2curated/cleansed2curated_investments.py
+    params:
+      source: cleansed
+      target: curated
+
   - name: classify
     script: report/classify.py
     params:
       source: curated
       target: curated
+    depends_on: [dim_investments]
 
   - name: report
     script: report/report_curated.py

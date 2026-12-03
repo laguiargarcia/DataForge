@@ -351,7 +351,7 @@ model {
       codigo ['workspaces/GetFinance/scripts/cleansed2curated']
     }
   }
-  casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.edicaoHoje 'Lê as explicações (conferência de saldo)' {
+  casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.edicaoHoje 'Lê as explicações (conferência de saldo) e os apelidos dos investimentos (dim_investments)' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py']
     }
