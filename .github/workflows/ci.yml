@@ -40,7 +40,8 @@ jobs:
     # on a PR or a manual run; a push never does (df-n8ac.77).
     # getfinance (df-n8ac.60.1): 'false' only on a PR into the default branch whose changed paths touch
     # nothing the GetFinance suite depends on (ci_classify.py, GETFINANCE_PATHS: the workspace, dataforge/,
-    # the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
+    # tests/crash_sweep.py, which a workspace test loads by path, and tests/__init__.py, which its children
+    # import from the repo root, the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
     # orders-getfinance are skipped, and the gates tests and tests-windows accept exactly those skips.
     # The same fail-safe as testloop: a failed or cancelled classify, an empty or any other value runs
     # them; a push and a manual run say 'true' (the push to main is the net).

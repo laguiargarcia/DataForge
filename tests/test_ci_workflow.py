@@ -685,7 +685,7 @@ GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
 NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "targets": "[]", "matrix": "[]"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations"}
@@ -1312,11 +1312,11 @@ LOOPHOLES = [
         "if": "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
     # df-n8ac.60.1: each GetFinance job skips when classify did not say getfinance=false, never skips on a
     # getfinance=false PR, or loses another condition; a gate accepts a skipped part it should not.
-    *[(f"{job}-skipped-when-classify-failed-getfinance", _getfinance_checks, _set(job, None, {"if": cond}))
+    *[(f"{job}-skipped-when-classify-did-not-succeed-getfinance", _getfinance_checks, _set(job, None, {"if": cond}))
       for job, cond in [
-          ("tests-getfinance", "needs.classify.outputs.getfinance != 'false' && !cancelled() && needs.classify.outputs.docs_only != 'true'"),
-          ("tests-getfinance-windows", "needs.classify.outputs.getfinance != 'false' && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"),
-          ("orders-getfinance", "needs.classify.outputs.getfinance != 'false' && !cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"),
+          ("tests-getfinance", "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.getfinance != 'false'"),
+          ("tests-getfinance-windows", "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.getfinance != 'false'"),
+          ("orders-getfinance", "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.getfinance != 'false'"),
       ]],
     *[(f"{job}-without-the-getfinance-condition", _getfinance_checks, _set(job, None, {"if": cond}))
       for job, cond in [

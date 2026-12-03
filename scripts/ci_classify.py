@@ -24,7 +24,7 @@ prints nothing, and the job's condition runs it too).
 
 `getfinance` (df-n8ac.60.1) is read the same way: false only on a pull_request into the default branch
 whose changed paths touch nothing the GetFinance suite depends on: GETFINANCE_PATHS (the workspace, the engine
-its pipeline runs and its test plugin, the lock file, the Python version and the workflow). Then the jobs
+its pipeline runs and its test plugin, the crash sweep helper tests/crash_sweep.py and tests/__init__.py, the lock file, the Python version and the workflow). Then the jobs
 tests-getfinance, tests-getfinance-windows and orders-getfinance are skipped; the push to main, which
 runs them all, is the net. Anything else is true, as for testloop.
 
@@ -50,9 +50,11 @@ TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
                   ".python-version", ".github/workflows/ci.yml")
 # What the GetFinance suite depends on (df-n8ac.60.1), matched like TESTLOOP_PATHS: the workspace
 # (scripts, tests, jobs, config), the engine its pipeline runs (dataforge/, with the test plugin
-# dataforge/testing.py), the environment and the workflow with its actions.
-GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "uv.lock", "pyproject.toml",
-                    ".python-version", ".github/")
+# dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
+# and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
+# environment and the workflow with its actions.
+GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "tests/crash_sweep.py", "tests/__init__.py",
+                    "uv.lock", "pyproject.toml", ".python-version", ".github/")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
