@@ -132,7 +132,7 @@ def test_run_updates_schedule_last_run_at(tmp_path, monkeypatch):
 def test_run_unknown_workspace(tmp_path, monkeypatch):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     result = runner.invoke(app, ["run", "nonexistent_ws", "some_job"])
-    assert result.exit_code == 1
+    assert result.exit_code == 2   # an invalid request, as with --detach (df-8x0m.23.16)
 
 
 # ── schedule-sync command ─────────────────────────────────────────────────────

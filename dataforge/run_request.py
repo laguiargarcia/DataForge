@@ -55,7 +55,8 @@ class InvalidRequest(Exception):
     """The request names a workspace or a job that cannot run; nothing was recorded."""
 
 
-def _load(workspace: str, job: str):
+def load_request(workspace: str, job: str):
+    """(the workspace's folder, its job) for a run of `job`; InvalidRequest when either cannot run."""
     try:
         workspace_path = resolve_workspace(workspace)
         return workspace_path, load_job(workspace_path, job)
@@ -87,7 +88,7 @@ def request_run(
     With `if_busy=refuse` the detached process does not queue: when another run holds the workspace
     it ends the row as refused, and the answer (state `refused`, `held_by`) says which run does.
     """
-    _load(workspace, job)
+    load_request(workspace, job)
     run_id = str(uuid.uuid4())
     mine = current_owner_text()
     with Session(init_db(global_db_url())) as session:
@@ -196,7 +197,7 @@ def execute_requested(workspace: str, job: str, run_id: str, if_busy: str = IF_B
     if not _take_over(run_id):
         return
     try:
-        workspace_path, loaded = _load(workspace, job)
+        workspace_path, loaded = load_request(workspace, job)
         run_job(
             loaded, workspace_path, db_url(workspace_path / DB_FILE), run_id,
             on_running=lambda: _started(workspace, job, run_id, if_busy),
