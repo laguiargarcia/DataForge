@@ -16,7 +16,8 @@ the data, and protected nothing that cannot be rebuilt.
 payloads (fixed seed and date, so every run is the same) instead of calling Pluggy. It needs no
 `.env`. Its versioned input is `config/edicao/*.csv` (the categories and rules, seeded into
 `data/edicao.db` by the task `seed_edicao` when it is empty, and `donos.csv`, which gives both synthetic
-accounts to the test person `pessoa-teste` while no account has an owner); the synthetic holdings get derived
+accounts to the placeholder owner `provisorio`, the seeded dictionary's, while no account has an owner:
+`classify` uses the dictionary of each account's owner); the synthetic holdings get derived
 identities and keep their own names (no alias is seeded). From a DataForge venv, with `DATAFORGE_HOME` set to the DataForge
 folder that holds this workspace:
 

@@ -22,6 +22,7 @@ from edicao import (
     carga_inicial,
     dono_ou_provisorio,
     dono_unico,
+    exigir_categorias,
     excluir_categoria,
     excluir_correcao,
     excluir_regra,
@@ -31,16 +32,18 @@ from edicao import (
     ler_donos,
     ler_explicacoes,
     ler_mapeamento,
-    ler_tabelas,
     ler_versao,
+    ler_versoes,
     leitura_consistente,
     marcar_dono,
     marcar_sem_dono,
+    retrato,
     salvar_apelido,
     salvar_categoria,
     salvar_correcao,
     salvar_explicacao,
     salvar_regra,
+    semear_donos,
 )
 
 DIC = pl.DataFrame({"subcategoria": ["Groceries", "Salario"],
@@ -75,7 +78,7 @@ def test_abrir_cria_esquema(aberto):
 def test_carga_inicial_insere(aberto):
     conn = aberto()
     assert carga_inicial(conn, ANA, DIC, RULES) == (2, 1)
-    dic, rules = ler_tabelas(conn, ANA)
+    dic, rules = ler_dicionario(conn, ANA), ler_mapeamento(conn, ANA)
     assert dic.sort("subcategoria").equals(DIC.sort("subcategoria"))
     assert rules.equals(RULES)
 
@@ -90,10 +93,14 @@ def test_carga_inicial_nao_sobrescreve(aberto):
     assert dic.filter(pl.col("subcategoria") == "Groceries")["categoria"].item() == "Editada"
 
 
-def test_ler_tabelas_falha_sem_carga(aberto):
+def test_exigir_categorias_falha_sem_carga_e_basta_alguem_ter_categorias(aberto):
+    """Sem nenhuma categoria a carga não rodou; a lista de uma pessoa nova começa vazia (df-8x0m.23.6.8)."""
     conn = aberto()
     with pytest.raises(RuntimeError, match="carga_inicial_edicao"):
-        ler_tabelas(conn, ANA)
+        exigir_categorias(conn)
+    carga_inicial(conn, BETO, DIC, RULES)
+    exigir_categorias(conn)
+    assert ler_dicionario(conn, ANA).is_empty()
 
 
 def test_subcategoria_duplicada_rejeitada(aberto):
@@ -259,7 +266,7 @@ def test_a_edicao_de_uma_pessoa_nao_sobe_a_versao_da_outra(aberto):
     assert ler_explicacoes(conn, ANA).is_empty()
 
 
-def test_o_etl_recusa_com_edicoes_de_duas_pessoas(aberto):
+def test_dono_unico_recusa_com_edicoes_de_duas_pessoas(aberto):
     conn = aberto()
     salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
     assert dono_unico(conn) == ANA
@@ -277,6 +284,20 @@ def test_ler_correcoes_e_versao(aberto):
         conn.execute("INSERT INTO versao (pessoa, numero, editado_em) VALUES ('p-ana', 7, '2026-11-20T12:00:00Z')")
     assert ler_correcoes(conn, ANA).rows() == [("tx1", "Groceries")]
     assert ler_versao(conn, ANA) == 7
+
+
+def test_ler_versoes_da_a_versao_de_cada_pessoa(aberto):
+    conn = aberto()
+    assert ler_versoes(conn) == {}
+    salvar_categoria(conn, BETO, None, "Mercado", "Compras", "Não Essencial")
+    marcar_dono(conn, "banco-x-checking-0001", ANA)
+    marcar_dono(conn, "banco-x-checking-0001", BETO)
+    assert ler_versoes(conn) == {ANA: 2, BETO: 2}
+
+
+def test_ler_versoes_no_esquema_antigo_e_a_unica_versao_de_ninguem(antigo):
+    with closing(abrir_leitura(antigo)) as conn:
+        assert ler_versoes(conn) == {None: 7}
 
 
 def test_versao_tem_uma_linha_por_pessoa(aberto):
@@ -366,6 +387,22 @@ def test_a_leitura_consistente_segura_a_migracao_ate_acabar(antigo):
         assert pessoa is None
         escritor.execute("BEGIN IMMEDIATE")
         escritor.execute("ALTER TABLE categorias RENAME TO outra")
+        with pytest.raises(sqlite3.OperationalError, match="locked"):
+            escritor.commit()
+    escritor.rollback()
+    escritor.close()
+    leitura.close()
+
+
+def test_o_retrato_segura_a_escrita_ate_acabar(tmp_path):
+    caminho = tmp_path / "e.db"
+    abrir(caminho).close()
+    leitura = abrir_leitura(caminho)
+    escritor = sqlite3.connect(caminho, timeout=0.1)
+    with retrato(leitura):
+        assert ler_versoes(leitura) == {}
+        escritor.execute("BEGIN IMMEDIATE")
+        escritor.execute("INSERT INTO versao VALUES ('p-ana', 1, NULL)")
         with pytest.raises(sqlite3.OperationalError, match="locked"):
             escritor.commit()
     escritor.rollback()
@@ -550,6 +587,36 @@ def test_o_passo_unico_marca_so_as_contas_sem_dono_e_sobe_a_versao_uma_vez(tmp_p
 
         assert marcar_sem_dono(conn, [CONTA_A, CONTA_B], ANA) == 0   # nada a marcar não é uma edição
         assert ler_versao(conn, ANA) == 1
+
+
+def test_a_semente_dos_donos_grava_so_num_banco_sem_donos_e_nao_sobe_versao(tmp_path):
+    """A carga do finance_demo: o ponto de partida, como carga_inicial, não uma edição."""
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        assert semear_donos(conn, {CONTA_A: ANA, CONTA_B: BETO}) == 2
+        assert (ler_donos(conn), ler_versoes(conn)) == ({CONTA_A: ANA, CONTA_B: BETO}, {})
+        assert semear_donos(conn, {"banco-y-checking-0002": ANA}) == 0
+        assert ler_donos(conn) == {CONTA_A: ANA, CONTA_B: BETO}
+
+
+def test_a_adocao_passa_as_contas_do_provisorio_com_as_edicoes(tmp_path):
+    """df-8x0m.23.6.8.5: o dicionário e as contas do finance_demo são da mesma pessoa também depois que o
+    ninho adota, senão as correções dela não valeriam para as transações das contas."""
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        carga_inicial(conn, DONO_PROVISORIO, DIC, RULES)
+        semear_donos(conn, {CONTA_A: DONO_PROVISORIO})
+        marcar_dono(conn, CONTA_B, BETO)
+    with closing(abrir(caminho, [ANA])) as conn:
+        assert ler_donos(conn) == {CONTA_A: ANA, CONTA_B: BETO}
+        assert ler_versoes(conn) == {BETO: 1}
+
+
+def test_so_as_contas_do_provisorio_tambem_sao_adotadas(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        semear_donos(conn, {CONTA_A: DONO_PROVISORIO})
+    with closing(abrir(caminho, [ANA])) as conn:
+        assert ler_donos(conn) == {CONTA_A: ANA}
 
 
 def test_ter_contas_nao_faz_de_ninguem_o_dono_das_edicoes(tmp_path):

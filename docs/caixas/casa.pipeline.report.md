@@ -22,8 +22,12 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 ## What it does, and what not
 
 - `classify` routes every live transaction to a category with the dictionary, the rules and the
-  per-transaction corrections of `edicao.db` (`classify.py::classificada`), then records the edits version
-  it used (`::versao`, df-cns.8) so the screen can say "edits not applied yet". It reads the edits of the one person who has rows and refuses to run with two (`edicao.py::dono_unico`; [edits](../architecture-v2/edits.md), "Edits per person").
+  per-transaction corrections of `edicao.db` of the owner of its account (`classify.py::classificada`,
+  `functions.py::per_owner`; df-8x0m.23.6.8.5): the same description may fall in different categories for
+  two people, and one person's correction never reaches another's transaction. A transaction of an account
+  nobody owns gets nobody's edits (only the pipeline's tags and the side's default). It then records, per
+  person, the edits version it used (`classify.py::aplicada`, df-cns.8) so the screen can say "edits not applied
+  yet" to that person only ([edits](../architecture-v2/edits.md), "Edits per person").
   In the same read it takes the owner of each account (`edicao.py::ler_donos`) and stamps it on every row as
   `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
   covers the owners it stamped, which an "apply" does not get from `fact_transaction`.
@@ -44,7 +48,8 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 - One classified row per live transaction (not netted), none lost or repeated: two `validate()`
   calls before the write (`classify.py`, df-ahua.22).
 - `edicao_aplicada` is written after the classification, so a failed classify keeps the old version
-  and the screen keeps warning (its comment in `classify.py`).
+  and the screen keeps warning (its comment in `classify.py`). One row per person who owns an account or
+  has a version; the table of before people (one number) is replaced whole (`write_delta_overwrite`).
 - The seed runs only in `finance_demo`, after `fetch`, so it does not run where the demo's fetch
   refused (the comment over `seed_edicao` in `jobs/finance_demo/job.yaml`); it never runs in prod.
 
@@ -64,8 +69,8 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
   `tests/test_finance_demo.py` keeps them equal (header of `jobs/finance_demo/job.yaml`).
 - The seed resolves relative CSV paths from the workspace root, not the caller's directory
   (`carga_inicial_edicao.py::_caminho`).
-- `classify` fails when `edicao.db` is missing or its `categorias` table is empty: `ler_tabelas`
-  raises `RuntimeError` (`edicao.py::ler_tabelas`, called for `classify.py::dicionario`), and `report` and the
+- `classify` fails when `edicao.db` is missing or nobody has a category: `exigir_categorias`
+  raises `RuntimeError` (`edicao.py::exigir_categorias`; a person with no category yet is fine), and `report` and the
   balance check after it are skipped, so the run fails (through `job_failed`,
   `jobs/finance_daily/job.yaml`). The seed never runs in prod, so a prod
   workspace without its `edicao.db` (a new machine, `data/` restored without it) fails every daily run.

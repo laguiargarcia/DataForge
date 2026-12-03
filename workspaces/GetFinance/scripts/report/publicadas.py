@@ -35,7 +35,7 @@ PUBLICADAS = {
         "institution": pl.String, "type": pl.String, "currency": pl.String,
         "pessoa": pl.String,
     },
-    "edicao_aplicada": {"versao": pl.Int64, "aplicada_em": UTC},
+    "edicao_aplicada": {"pessoa": pl.String, "versao": pl.Int64, "aplicada_em": UTC},
     "report_saude": {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "entradas": pl.Float64, "saidas_essencial": pl.Float64,
         "saidas_nao_essencial": pl.Float64, "saidas_pagamento_cartao": pl.Float64, "saidas_total": pl.Float64,

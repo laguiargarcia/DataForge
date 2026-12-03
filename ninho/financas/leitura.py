@@ -137,13 +137,21 @@ def existe(workspace: Path, transacao_id: str) -> bool:
     return _ler(tabela, lambda t: t.filter(pl.col("id") == transacao_id).select("id")).height > 0
 
 
-def versao_aplicada(workspace: Path) -> int | None:
-    """The version of the edits the pipeline last classified with; None before its first run."""
+def versao_aplicada(workspace: Path, pessoa: str) -> int | None:
+    """The version of the person's edits the pipeline last classified with (0 for a person it found
+    no edits of); None before its first run. The table is one row per person (df-8x0m.23.6.8.5); one
+    still in the shape from before people (one number, no ``pessoa``) is the version of the one person
+    the pipeline classified for, and counts for everyone until the next run replaces it."""
+    def da_pessoa(tabela: pl.LazyFrame) -> pl.LazyFrame:
+        if "pessoa" not in tabela.collect_schema().names():
+            return tabela.select("versao")
+        return tabela.filter(pl.col("pessoa") == pessoa).select("versao")
+
     try:
-        linhas = _ler(workspace / "data" / "curated" / "edicao_aplicada", lambda t: t.select("versao"))
+        linhas = _ler(workspace / "data" / "curated" / "edicao_aplicada", da_pessoa)
     except TabelaAusente:
         return None
-    return linhas["versao"][0] if linhas.height else None
+    return linhas["versao"][0] if linhas.height else 0
 
 
 def fatos(workspace: Path) -> pl.DataFrame | None:

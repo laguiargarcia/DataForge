@@ -4,7 +4,8 @@
 #   (caminhos relativos partem da raiz do workspace)
 #   dicionario: colunas subcategoria,categoria,Tipo · mapeamento: colunas padrao,subcategoria
 #   donos (df-8x0m.23.6.8.4): colunas account_uuid,pessoa; o dono de cada conta (contas_donos), gravado só
-#   se nenhuma conta tem dono ainda. O finance_demo marca assim as contas sintéticas com uma pessoa de teste.
+#   se nenhuma conta tem dono ainda, sem subir versão. O finance_demo dá assim as contas sintéticas ao dono
+#   provisório, o mesmo do dicionário, e o ninho adota os dois juntos (df-8x0m.23.6.8.5).
 import argparse
 import sys
 from contextlib import closing
@@ -14,7 +15,7 @@ import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent))
-from edicao import abrir, carga_inicial, dono_ou_provisorio, ler_donos, marcar_sem_dono
+from edicao import abrir, carga_inicial, dono_ou_provisorio, semear_donos
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--dicionario", required=True)
@@ -37,9 +38,7 @@ donos = (pl.read_csv(_caminho(args.donos), encoding="utf8", infer_schema_length=
 
 with closing(abrir(_connection_root("edicao"))) as conn:   # fecha também quando a carga falha
     n_dic, n_map = carga_inicial(conn, dono_ou_provisorio(conn), dicionario, mapeamento)
-    n_donos = 0 if ler_donos(conn) else sum(
-        marcar_sem_dono(conn, contas["account_uuid"].to_list(), pessoa)
-        for (pessoa,), contas in donos.group_by("pessoa", maintain_order=True))
+    n_donos = semear_donos(conn, dict(donos.select("account_uuid", "pessoa").iter_rows()))
 
 
 def _msg(n):

@@ -74,6 +74,23 @@ def test_with_owner_keeps_every_row_in_order_and_an_account_without_owner_gets_n
     assert ns["with_owner"](df.clear(), {"a": "pessoa-ana"}).schema["pessoa"] == pl.String
 
 
+def test_per_owner_gives_each_owner_only_its_rows_and_puts_them_back_in_order(tmp_path):
+    """df-8x0m.23.6.8.5: classify and the balance check apply each person's edits to that person's rows."""
+    ns = _load_functions(tmp_path)
+    df = pl.DataFrame({"id": ["1", "2", "3", "4", "5"], "pessoa": ["ana", None, "beto", "ana", None]})
+    seen = {}
+
+    def apply(owner, rows):
+        seen[owner] = rows["id"].to_list()
+        return rows.filter(pl.col("id") != "4").with_columns(pl.lit(owner).alias("by"))
+
+    out = ns["per_owner"](df, apply)
+    assert seen == {"ana": ["1", "4"], None: ["2", "5"], "beto": ["3"]}
+    assert out.rows() == [("1", "ana", "ana"), ("2", None, None), ("3", "beto", "beto"), ("5", None, None)]
+    # no rows: the rows nobody owns, empty, so the result still has every column
+    assert ns["per_owner"](df.clear(), apply).columns == ["id", "pessoa", "by"]
+
+
 def test_account_owners_reads_dim_account_and_one_from_before_the_column_has_none(tmp_path):
     ns = _load_functions(tmp_path)
     dim = pl.DataFrame({"account_uuid": ["a", "b"], "pessoa": ["pessoa-ana", None]})

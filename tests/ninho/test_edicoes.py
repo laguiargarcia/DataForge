@@ -206,6 +206,39 @@ def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(clien
     assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=BETO).status_code == 422
 
 
+def test_o_aplicar_publica_a_versao_de_cada_pessoa_e_a_pendencia_de_uma_nao_aparece_para_a_outra(cliente, workspace):
+    """df-8x0m.23.6.8.5: edicao_aplicada is one row per person, so her edit is "not applied" for her alone."""
+    transacao, nova = _alvo(cliente, workspace)   # ana adopts the seed: its dictionary and its accounts
+    _dar_financas_ao_beto()
+    assert cliente.post("/api/financas/categorias", json={"subcategoria": "Mercado", "categoria": "Compras",
+                                                           "tipo": "Essencial"}, auth=BETO).status_code == 201
+    assert cliente.get("/api/financas/edicoes", auth=BETO).json()["pendente"] is True
+
+    rodar_job(workspace.parents[1], "reclassificar")   # two people with edits: it classifies each one's own
+
+    ana, beto = (cliente.get("/api/financas/edicoes", auth=quem).json() for quem in (AUTH, BETO))
+    assert (ana["pendente"], beto["pendente"], beto["versao_aplicada"]) == (False, False, 1)
+    aplicada = pl.read_delta(str(workspace / "data" / "curated" / "edicao_aplicada")).select("pessoa", "versao")
+    assert sorted(aplicada.rows()) == sorted([(_id(cliente, AUTH), ana["versao"]), (_id(cliente, BETO), 1)])
+    assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH).status_code == 200
+    assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True
+    assert cliente.get("/api/financas/edicoes", auth=BETO).json()["pendente"] is False
+
+
+def test_a_versao_aplicada_ainda_no_formato_de_antes_das_pessoas_vale_para_todas(workspace):
+    """Between the deploy and the first run after it, the table on disk is one number with no person:
+    it reads as before (the version of the one person the pipeline classified for), not as an error."""
+    tabela = workspace / "data" / "curated" / "edicao_aplicada"
+    pl.DataFrame({"versao": [4]}).write_delta(str(tabela), mode="overwrite",
+                                              delta_write_options={"schema_mode": "overwrite"})
+    assert (leitura.versao_aplicada(workspace, "p-ana"), leitura.versao_aplicada(workspace, "p-beto")) == (4, 4)
+    pl.DataFrame({"pessoa": ["p-ana"], "versao": [4]}).write_delta(
+        str(tabela), mode="overwrite", delta_write_options={"schema_mode": "overwrite"})
+    assert (leitura.versao_aplicada(workspace, "p-ana"), leitura.versao_aplicada(workspace, "p-beto")) == (4, 0)
+    shutil.rmtree(tabela)
+    assert leitura.versao_aplicada(workspace, "p-ana") is None
+
+
 def test_uma_pessoa_nao_desfaz_a_correcao_da_outra(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)
     assert cliente.put("/api/financas/correcoes", json={"transacao_id": transacao, "subcategoria": nova}, auth=AUTH).status_code == 200

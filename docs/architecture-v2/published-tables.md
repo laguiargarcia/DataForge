@@ -35,11 +35,12 @@ an owner are written like the others: nothing is dropped. The decision is in
 | Table | Where its `pessoa` comes from |
 | --- | --- |
 | `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `edicao.py::ler_donos`) |
-| `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`) |
+| `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
+| `edicao_aplicada` | one row per person who owns an account or has an edits version (`classify.py::aplicada`; df-8x0m.23.6.8.5) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
 
 `fact_transaction`, published too (the server reads it whole, `ninho/financas/leitura.py::fatos`), carries it
-from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the five of them
+from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the six of them
 that are published (all but the three `extrato*`), in the position the pipeline writes it. The helpers are
 `workspaces/GetFinance/scripts/functions/functions.py::with_owner` and `::account_owners`. An "apply"
 (`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
@@ -89,7 +90,7 @@ filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person 
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Read so far:
 `fact_transaction_classified`, by `GET /api/financas/transacoes?mes=AAAA-MM`, `GET /api/financas/meses` and the cash lines of the summary; `report_saude`, `report_saude_categoria`, `report_liquidity` (`caixa_saldo`), `report_investimentos` (`posicao`) and `report_cartao` (`proxima_fatura`), by `GET /api/financas/resumo?mes=AAAA-MM` (df-8x0m.23.19.2; the phone's summary needs all five, as the PC's does: totals, by category, and the three single figures); plus
-`edicao_aplicada` for the version applied; `conferencia_saldo` and `lancamentos_suspeitos`, by `GET /api/financas/conferencia` (df-8x0m.23.19.6); `dim_account` (`account_uuid`, `name`, `institution`, `type`), by `GET /api/admin/contas` (df-8x0m.23.6.8.3; `tests/ninho/test_donos.py`). Tests in `tests/ninho/test_leitura.py` unless said otherwise:
+`edicao_aplicada` for the version applied, the row of the person asking (`leitura.py::versao_aplicada`; a table still in the shape from before people counts for everyone until the next run); `conferencia_saldo` and `lancamentos_suspeitos`, by `GET /api/financas/conferencia` (df-8x0m.23.19.6); `dim_account` (`account_uuid`, `name`, `institution`, `type`), by `GET /api/admin/contas` (df-8x0m.23.6.8.3; `tests/ninho/test_donos.py`). Tests in `tests/ninho/test_leitura.py` unless said otherwise:
 
 - the server reads the table of the synthetic run through its route: `test_transacoes_do_mes_com_a_senha`,
   `test_transacoes_vem_da_mais_recente_para_a_mais_antiga`, `test_mes_sem_transacao_devolve_lista_vazia`,

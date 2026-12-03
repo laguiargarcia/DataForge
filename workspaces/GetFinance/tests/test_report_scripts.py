@@ -24,7 +24,7 @@ _FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS / "report"))
 
 from classificacao import classificar
-from edicao import abrir, carga_inicial
+from edicao import abrir, carga_inicial, semear_donos
 from report_lib import investimentos_per_month
 from saude import saude_por_mes
 
@@ -61,6 +61,8 @@ def _preparar(tmp_path, so_banco=False, carregar=True):
     if carregar:
         with closing(abrir(tmp_path / "edicao")) as conn:
             carga_inicial(conn, "p-ana", *_dic_rules())
+            # every account is p-ana's, as prod has one owner (classify uses the edits of each account's owner)
+            semear_donos(conn, dict.fromkeys(tabelas["fact_transaction"]["account_uuid"].unique().to_list(), "p-ana"))
     return tabelas
 
 
@@ -74,7 +76,7 @@ def test_scripts_gravam_tabelas(tmp_path):
         assert (tmp_path / "curated" / t / "_delta_log").exists(), t
     assert read(tmp_path, "curated", "report_saude").equals(saude_por_mes(classificada))
     assert not classificada["corrigida"].any()
-    assert read(tmp_path, "curated", "edicao_aplicada")["versao"].to_list() == [0]
+    assert read(tmp_path, "curated", "edicao_aplicada").select("pessoa", "versao").rows() == [("p-ana", 0)]
 
 
 def test_scripts_rodam_sem_cartao(tmp_path):
@@ -112,7 +114,7 @@ def test_classify_aplica_correcao_e_grava_versao(tmp_path):
     assert not esperado.equals(investimentos_per_month(tabelas["fact_transaction"], tabelas["fact_investment_position"],
                                                        holdings=tabelas["dim_investment"]))
     aplicada = read(tmp_path, "curated", "edicao_aplicada")
-    assert aplicada["versao"].to_list() == [5]
+    assert aplicada.select("pessoa", "versao").rows() == [("p-ana", 5)]
     assert aplicada.schema["aplicada_em"] == pl.Datetime("us", "UTC")
 
 
