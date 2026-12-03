@@ -34,6 +34,23 @@ def test_investment_tag_by_category_prefix_and_resgate_op(tmp_path):
     assert t["food"] is None
 
 
+def test_a_pension_credit_is_income_and_a_pension_debit_an_investment(tmp_path):
+    # df-g9yre: Pluggy files a pension benefit received (INSS) under 0307 Pension, inside Investments.
+    _seed_cleansed(tmp_path, [
+        {"id": "beneficio", "amount": 1500.0, "category": "Pension", "categoryId": "03070000",
+         "txn_type": "CREDIT", "operation_type": "OUTROS"},
+        {"id": "aporte", "amount": -300.0, "category": "Pension", "categoryId": "03070000",
+         "txn_type": "DEBIT", "operation_type": "OUTROS"},
+        {"id": "resgate-prev", "amount": 800.0, "category": "Pension", "categoryId": "03070000",
+         "txn_type": "CREDIT", "operation_type": "RESGATE_APLIC_FINANCEIRA"},  # a stated redemption stays one
+    ])
+    _run_c2c(tmp_path)
+    t = _tags(tmp_path)
+    assert t["beneficio"] is None
+    assert t["aporte"] == "investment"
+    assert t["resgate-prev"] == "investment"
+
+
 def test_bill_payment_both_legs_category_shape(tmp_path):
     # Shape 1: both legs carry categoryId 05100000; card leg amount is NEGATIVE with type CREDIT.
     _seed_cleansed(tmp_path, [
