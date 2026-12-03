@@ -269,7 +269,9 @@ scripts/prod/auto-deploy.sh                                # run it now, in the 
 ```
 
 A session that needs its merged PR on prod waits for the CI of main (`gh run list --branch main
---event push --limit 3`) and the `deploy` run after it; it never runs `git pull` in the main
+--event push --limit 3`; the pushes to main queue, one run and one waiting, so it may first wait for the
+run before its merge, and a merge in the middle of a burst has its run cancelled and is deployed by the
+next green one: df-n8ac.77) and the `deploy` run after it; it never runs `git pull` in the main
 checkout, which would deploy a commit whose CI has not passed.
 
 To stop it (a risky change is about to merge, prod must stay as it is): both ways in, or the other

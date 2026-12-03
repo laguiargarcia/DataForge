@@ -4,11 +4,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-# One run at a time per PR: a new push to a PR cancels that PR's run in progress. Runs of main and
-# manual runs do not wait for each other (df-n8ac.55): each has its own group, and only the sonar
-# job queues (see there).
+# One run at a time per PR: a new push to a PR cancels that PR's run in progress. The pushes to main
+# share one group and queue (df-n8ac.77): one run goes on, one waits, and a newer push cancels the
+# one that waits, never the one that runs. Cost accepted there: a merge's deploy may wait for the run
+# before it, the merges in the middle are cancelled and a failure does not say which merge broke it.
+# Manual runs do not wait for each other (df-n8ac.55): each has its own group. The sonar job has its
+# own queue (see there).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'push' && 'main' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   classify:
@@ -420,7 +423,8 @@ jobs:
     # (df-n8ac.73). A failure to merge the coverage parts is not
     # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
-    # On a push of a tested tree (df-n8ac.65) telas-ninho, orders and orders-getfinance may be skipped, nothing else.
+    # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped, nothing else. On any push
+    # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them.
     needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
@@ -437,6 +441,7 @@ jobs:
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
           TESTED_TREE: "${{ needs.classify.outputs.tested_tree }}"
+          EVENT: "${{ github.event_name }}"
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
         run: |
           echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
@@ -449,7 +454,9 @@ jobs:
           part() { [ "$1" = "success" ] || { [ "$docs" = true ] && [ "$1" = "skipped" ]; }; }
           # A part passed, or was skipped on a docs-only PR or on a push of a tested tree.
           again() { part "$1" || { [ "$tested" = true ] && [ "$1" = "skipped" ]; }; }
-          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && again "$ORDERS" && again "$ORDERS_GETFINANCE" || exit 1
+          # A part passed, or was skipped on a docs-only PR, on a push of a tested tree or on any push (df-n8ac.77).
+          pushed() { again "$1" || { [ "$EVENT" = push ] && [ "$1" = "skipped" ]; }; }
+          part "$SHARDS" && part "$GUI" && part "$GETFINANCE" && again "$TELAS" && [ "$ARQUITETURA" = "success" ] && pushed "$ORDERS" && pushed "$ORDERS_GETFINANCE" || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -550,12 +557,14 @@ jobs:
   orders:
     # More shuffles of the engine suite on every PR and push, in parallel (df-n8ac.14): an
     # order-dependent test fails here with its seed in the run summary instead of in a later run.
+    # Not on a push to main (df-n8ac.77): the PR run did it. Risk accepted: an order defect that only
+    # shows in the combination of two merges.
     # Reproduce with the same pytest command plus --randomly-seed=<seed> (docs/testing.md). The
     # properties draw new examples here (profile explore, df-91aq), from the same seed:
     # --hypothesis-profile=explore --hypothesis-seed=<seed> reproduces them.
     name: orders (${{ matrix.order }}/2)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"
     strategy:
       fail-fast: false
       matrix: { order: [1, 2] }
@@ -583,11 +592,12 @@ jobs:
   orders-getfinance:
     # The GetFinance suite in the same two random orders as `orders` (df-xkhx.1), in a job of its own so
     # it runs beside the engine's two (df-n8ac.52.3). tests-getfinance runs it in one order, seed run id.
+    # Not on a push to main, as `orders` (df-n8ac.77).
     # Its own pytest process, as there (its `tests` package cannot share one with the engine's). The
     # seeds are the ones `orders (k/2)` uses, run id + k. The second order runs even when the first
     # failed, so one red order does not hide the other; the step fails when either did.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -897,8 +907,9 @@ jobs:
     # Tests of the test loop tools themselves (map, check, mutate, gate). A required check that a PR
     # may skip (df-n8ac.52.1): only when classify succeeded and said testloop=false, so a failed classify
     # runs it whatever its outputs say; ci_tested_tree.py accepts that skip on the PR head's check runs.
+    # Never on a push to main (df-n8ac.77): the PR run did it, even when classify failed.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.testloop != 'false')"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.testloop != 'false')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
