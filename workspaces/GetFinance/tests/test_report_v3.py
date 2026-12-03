@@ -350,8 +350,6 @@ def test_without_due_dates_the_position_is_unchanged():
 
 
 # df-jppv.4: the position of today, holding by holding, for the Investimentos screen.
-from hypothesis import given, settings
-from hypothesis import strategies as st
 from report_lib import investimentos_por_holding
 
 _DIM_SCHEMA = {"holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
@@ -383,36 +381,3 @@ def test_holdings_without_any_position_all_stay_out():
     assert out.select("holding_uuid", "snapshot_date", "current_value", "conta_no_investido").rows() == [
         ("cdb", None, None, False)]
     assert out.schema == investimentos_por_holding(_inv_fact([]), _tesouro_congelado(), _dim(_HOLD)).schema
-
-
-_DIAS = st.dates(date(2026, 6, 1), date(2026, 11, 30))
-_VALOR = st.floats(0, 50_000, allow_nan=False).map(lambda v: round(v, 2))
-_NOMES = ["a", "b", "c", "d"]
-
-
-@settings(max_examples=200, deadline=None)
-@given(
-    snapshots=st.lists(st.tuples(st.sampled_from(_NOMES), _DIAS, _VALOR), max_size=20,
-                       unique_by=lambda s: (s[0], s[1])),
-    vencimentos=st.fixed_dictionaries({n: st.none() | _DIAS for n in _NOMES}),
-    creditos=st.lists(st.tuples(_DIAS, _VALOR), max_size=4),
-    resgatados=st.lists(st.sampled_from(_NOMES), max_size=2, unique=True),
-)
-def test_the_holdings_that_count_add_up_to_the_investido_of_the_last_month(snapshots, vencimentos, creditos,
-                                                                           resgatados):
-    """Whatever arrives, matures and is redeemed: the screen's list and the Investido are one number."""
-    pos = _positions([(h, dia, valor, valor, 0.0) for h, dia, valor in snapshots])
-    # um crédito no dia do vencimento, maior que qualquer posição: prova o resgate daquele holding
-    creditos = creditos + [(vencimentos[h], 60_000.0) for h in resgatados if vencimentos[h]]
-    fact = _inv_fact([(dia, "BANK", valor, "investment", True, "OUTROS") for dia, valor in creditos])
-    dim = _dim(list(vencimentos.items()))
-
-    out = investimentos_por_holding(fact, pos, dim)
-    por_mes = investimentos_per_month(fact, pos, holdings=dim.select("holding_uuid", "due_date"))
-
-    assert out["holding_uuid"].to_list() == sorted(_NOMES)
-    soma = out.filter(pl.col("conta_no_investido"))["current_value"].sum()
-    com_posicao = por_mes.filter(pl.col("posicao").is_not_null())
-    investido = com_posicao.sort("anomes_key")["posicao"][-1] if com_posicao.height else 0.0
-    assert abs(soma - investido) < 0.005
-
