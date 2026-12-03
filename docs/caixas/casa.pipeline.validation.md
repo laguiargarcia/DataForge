@@ -8,7 +8,9 @@ status: pronto
 
 # validation
 
-Three tasks at the end of `finance_daily` and `finance_demo`: `data_warnings`
+`clear_findings` at the start of `finance_daily` and `finance_demo`, which empties
+[achados](casa.pipeline.achados.md) before any check writes there
+(`workspaces/GetFinance/scripts/validation/clear_findings.py`, df-k98z), and three tasks at their end: `data_warnings`
 (`workspaces/GetFinance/scripts/validation/data_warnings.py`, decided in ADR 0004, df-ahua.3),
 `alert_warnings`, the file channel of the warnings
 (`workspaces/GetFinance/scripts/validation/alert_warnings.py`, df-hsey), and `alert_failure`, the
@@ -20,7 +22,8 @@ themselves are not here: they are the `validate()` calls inside each writing scr
 
 ## What it does, and what not
 
-- Reads every findings file (`scripts/functions/functions.py::read_findings`), prints one line per finding
+- Reads every findings file, all of this run since `clear_findings` emptied the folder
+  (`scripts/functions/functions.py::read_findings`), prints one line per finding
   and exits 1 when there is any (`data_warnings.py::findings`). With none it prints so and exits 0.
 - It never stops or undoes the data: the writes already happened (header of `data_warnings.py`).
 - `alert_warnings` runs after it, whatever it ended with, and rewrites the pending data notices
@@ -106,8 +109,6 @@ exists only where a job ran. UTF-8, one JSON object per line, no line when nothi
 - When `report` did not succeed, both tasks are skipped and `job_failed` catches that case
   (the edges of `data_warnings` and `job_failed` in `jobs/finance_daily/job.yaml`). The data
   notices then stay as the last run that reached them left them.
-- A check that did not run this time keeps its old findings file (df-k98z), so its old finding is
-  written again as a notice with today's date.
 
 ## Who it talks to
 

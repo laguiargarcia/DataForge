@@ -27,18 +27,23 @@ reader are in `workspaces/GetFinance/scripts/functions/functions.py` ([functions
 - Each `validate()` call rewrites its own file, with an empty list when clean, so a fixed problem
   clears on the next run (`validate`; test
   `tests/test_validation.py::test_a_clean_run_clears_the_previous_findings`).
-- Nothing else writes here, and nothing deletes a file.
+- The run starts by emptying the folder: the `clear_findings` task, after `fetch` and before any
+  check (`workspaces/GetFinance/scripts/functions/functions.py::clear_findings`, df-k98z). So the folder holds only the
+  findings of the checks that ran this time, and a check whose task failed or was skipped leaves no
+  old file to be reported again (tests `tests/test_validation.py::test_a_check_that_did_not_run_is_not_reported_again`
+  and `tests/test_finance_daily_dag.py::test_every_check_runs_after_the_findings_are_cleared`).
+- Nothing else writes or deletes here.
 
 ## How to run and test
 
-No task of its own: every `validate()` writes it, the `data_warnings` and `alert_warnings` tasks read it. Tests:
+No task of its own: `clear_findings` empties it, every `validate()` writes it, the `data_warnings` and
+`alert_warnings` tasks read it. Tests:
 `tests/test_validation.py`.
 
 ## Known traps
 
-- A check that did not run this time (its task failed or was skipped) keeps its file from the last
-  run that reached it, and `read_findings` reads every file in the folder (`workspaces/GetFinance/scripts/functions/functions.py::read_findings`):
-  an old finding can be reported again. Tracked in df-k98z.
+- A job that calls `validate()` without running `clear_findings` first (`reclassificar`, a script
+  run by hand) leaves its files for the next `finance_daily`, which clears them before its own checks.
 - Not backed up and not needed: it is rebuilt by the next run (its comment in `workspaces/GetFinance/connections/connections.yaml`).
 
 ## Who it talks to
@@ -46,4 +51,5 @@ No task of its own: every `validate()` writes it, the `data_warnings` and `alert
 | Arrow | Contract |
 | --- | --- |
 | raw2cleansed, cleansed2curated, report → achados: `validate()` writes | `workspaces/GetFinance/docs/architecture.md`, "Data checks"; `docs/testing.md, "How the test system works"` (decided in ADR 0004) |
+| validation → achados: `clear_findings` empties it at the start of a run | `jobs/finance_daily/job.yaml`, task `clear_findings` (df-k98z) |
 | validation → achados: `read_findings` | `workspaces/GetFinance/docs/architecture.md`, "Data checks" (decided in ADR 0004) |

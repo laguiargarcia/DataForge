@@ -944,6 +944,24 @@ def test_data_warnings_fails_and_lists_findings(F, tmp_path, capsys):
     assert SECRET_AMOUNT not in "\n".join(out)
 
 
+# A check that did not run this time leaves no old finding for data_warnings (df-k98z): the run
+# starts with clear_findings, then only the checks that ran write, and data_warnings reads only them.
+def test_a_check_that_did_not_run_is_not_reported_again(F, tmp_path, capsys):
+    always = [("always", F["SUSPICIOUS"], pl.lit(True))]
+    F["validate"](_frame(id=["old"]), "curated.skipped_today", always)   # an earlier run
+    assert _run_validation_script(tmp_path, "clear_findings") == 0
+    F["validate"](_frame(id=["new"]), "curated.ran_today", always)      # this run
+    capsys.readouterr()
+    assert _run_data_warnings(tmp_path) == 1
+    out = capsys.readouterr().out
+    assert "1 suspicious finding(s) in curated.ran_today" in out
+    assert "skipped_today" not in out
+
+
+def test_clear_findings_on_a_missing_folder_removes_nothing(F):
+    assert F["clear_findings"]() == 0
+
+
 # --- alert_warnings: the pending notices file (df-hsey) -----------------------------------------
 
 def _pending(tmp_path):

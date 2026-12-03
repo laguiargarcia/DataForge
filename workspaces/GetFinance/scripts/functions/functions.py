@@ -835,8 +835,19 @@ def validate(df, table, rules, key="id"):
     return suspicious
 
 
+def clear_findings():
+    # Empty the `validation` connection at the start of a run (task clear_findings, df-k98z): a
+    # check that does not run this time (its task failed or was skipped) leaves no file behind, so
+    # read_findings reports only this run's findings. Returns how many files it removed.
+    paths = sorted(_connection_root("validation").glob("*.json"))
+    for path in paths:
+        path.unlink()
+    return len(paths)
+
+
 def read_findings():
-    # Every recorded suspicious finding, as (table, finding), for the data_warnings task.
+    # Every suspicious finding recorded in this run (clear_findings emptied the folder at its
+    # start), as (table, finding), for the data_warnings task.
     out = []
     for path in sorted(_connection_root("validation").glob("*.json")):
         record = json.loads(path.read_text(encoding="utf-8"))
