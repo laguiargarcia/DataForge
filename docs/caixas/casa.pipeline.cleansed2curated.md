@@ -54,7 +54,10 @@ where to look up the script that writes a table; what each curated table holds:
   account nobody marked: no account is dropped for it. `fact_transaction`, `conferencia_saldo`,
   `lancamentos_suspeitos` and the three `extrato*` tables take `pessoa` from `dim_account` by `account_uuid`
   (`scripts/functions/functions.py::account_owners`, `::with_owner`); the contract is
-  [published-tables.md](../architecture-v2/published-tables.md), "The owner of each row". In `finance_demo`,
+  [published-tables.md](../architecture-v2/published-tables.md), "The owner of each row". Investments have no
+  account: `dim_investment.pessoa` is the one owner of all the accounts of the holding's connection, else null
+  (`functions.py::item_owners`, df-8x0m.23.6.8.13), and `fact_investment_position` takes it from the dim, on
+  today's snapshots and on those of past days (`functions.py::update_delta_columns`). In `finance_demo`,
   `dim_accounts` waits for `seed_edicao`, which marks the synthetic accounts (`config/edicao/donos.csv`).
 - **The bill-payment mirrors pair the legs of one person only** (`cleansed2curated.py`, the comment over
   `_bank_mirror_ids`, `_pix_mirror_ids`, `_mirror_ids`; df-8x0m.23.6.8.7): a bank debit and a card inflow

@@ -395,7 +395,10 @@ def investimentos_por_holding(fact: pl.DataFrame, positions: pl.DataFrame, holdi
     was redeemed at maturity, does not count and keeps the value of its last snapshot."""
     dim = holdings.select("holding_uuid", "name", "institution", "subtype",
                           pl.col("due_date") if "due_date" in holdings.columns
-                          else pl.lit(None, dtype=pl.Date).alias("due_date"))
+                          else pl.lit(None, dtype=pl.Date).alias("due_date"),
+                          # The holding's owner (df-8x0m.23.6.8.13); a dim from before it has none.
+                          pl.col("pessoa") if "pessoa" in holdings.columns
+                          else pl.lit(None, dtype=pl.String).alias("pessoa"))
     if positions.is_empty():
         ultimo = pl.DataFrame(schema={"holding_uuid": pl.String, "snapshot_date": pl.Date,
                                       "current_value": pl.Float64})

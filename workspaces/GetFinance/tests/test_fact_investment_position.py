@@ -1,3 +1,5 @@
+from datetime import date
+
 import polars as pl
 import pytest
 from pathlib import Path
@@ -34,8 +36,8 @@ def _seed_cleansed_investments(tmp_path: Path, rows: list[dict]) -> None:
     _delta_util.seed(tmp_path, "cleansed", "investments", df)
 
 
-def _seed_dim_investment(tmp_path: Path, mapping: dict) -> None:
-    """mapping: pluggy_holding_id -> holding_uuid. dim_investment shape per U6."""
+def _seed_dim_investment(tmp_path: Path, mapping: dict, owners: dict | None = None) -> None:
+    """mapping: pluggy_holding_id -> holding_uuid; owners: holding_uuid -> pessoa (none: null). U6's shape."""
     df = pl.DataFrame(
         {
             "holding_uuid": list(mapping.values()),
@@ -45,10 +47,11 @@ def _seed_dim_investment(tmp_path: Path, mapping: dict) -> None:
             "subtype": ["CDB" for _ in mapping],
             "issuer": ["ISS" for _ in mapping],
             "institution": ["Banco Fictício" for _ in mapping],
+            "pessoa": [(owners or {}).get(h) for h in mapping.values()],
         },
         schema={
             "holding_uuid": pl.Utf8, "pluggy_holding_id": pl.Utf8, "name": pl.Utf8,
-            "type": pl.Utf8, "subtype": pl.Utf8, "issuer": pl.Utf8, "institution": pl.Utf8,
+            "type": pl.Utf8, "subtype": pl.Utf8, "issuer": pl.Utf8, "institution": pl.Utf8, "pessoa": pl.Utf8,
         },
     )
     _delta_util.seed(tmp_path, "curated", "dim_investment", df)
@@ -229,12 +232,48 @@ def test_empty_seam_produces_empty_typed_fact(tmp_path):
     schema = dict(df.schema)
     assert len(df) == 0, "empty seam must yield zero rows, not crash"
     assert set(df.columns) == {"holding_uuid", "snapshot_date", "invested_amount",
-                               "current_value", "return", "currency"}, "column contract (spec §5)"
+                               "current_value", "return", "currency", "pessoa"}, "column contract (spec §5)"
     assert schema["snapshot_date"] == pl.Date
     assert schema["invested_amount"] == pl.Float64
     assert schema["current_value"] == pl.Float64
     assert schema["return"] == pl.Float64
     assert schema["currency"] == pl.Utf8
+
+
+def test_each_snapshot_carries_the_owner_of_its_holding(tmp_path):
+    _seed_cleansed_investments(tmp_path, [
+        {"id": "inv-a", "balance": 100.0}, {"id": "inv-b", "balance": 200.0}])
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a", "inv-b": "h-b"}, owners={"h-a": "pessoa-ana"})
+    _run(tmp_path)
+    assert [(r["holding_uuid"], r["pessoa"]) for r in _read_fact(tmp_path)] == [("h-a", "pessoa-ana"), ("h-b", None)]
+    assert _fact_df(tmp_path).schema["pessoa"] == pl.Utf8
+
+
+def test_a_table_from_before_the_owner_gains_it_on_every_row_and_keeps_every_row(tmp_path):
+    # The accumulated table of prod (df-0xtw): written before the column, never rebuilt.
+    antigo = pl.DataFrame(
+        [("h-a", date(2026, 5, 27), 90.0, 95.0, 5.0, "BRL"), ("h-a", date(2026, 5, 28), 90.0, 96.0, 6.0, "BRL"),
+         ("h-velho", date(2026, 5, 28), 10.0, 11.0, 1.0, "BRL")],
+        schema={"holding_uuid": pl.Utf8, "snapshot_date": pl.Date, "invested_amount": pl.Float64,
+                "current_value": pl.Float64, "return": pl.Float64, "currency": pl.Utf8}, orient="row")
+    _delta_util.seed(tmp_path, "curated", "fact_investment_position", antigo)
+    _seed_cleansed_investments(tmp_path, [{"id": "inv-a", "amountOriginal": 90.0, "balance": 97.0,
+                                           "ingested_at": "2026-05-29T03:00:00Z"}])
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a"}, owners={"h-a": "pessoa-ana"})
+    _run(tmp_path)
+    rows = [(r["holding_uuid"], str(r["snapshot_date"]), r["current_value"], r["pessoa"]) for r in _read_fact(tmp_path)]
+    assert rows == [("h-a", "2026-05-27", 95.0, "pessoa-ana"), ("h-a", "2026-05-28", 96.0, "pessoa-ana"),
+                    ("h-a", "2026-05-29", 97.0, "pessoa-ana"), ("h-velho", "2026-05-28", 11.0, None)]
+
+
+def test_a_new_owner_reaches_the_snapshots_of_past_days(tmp_path):
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a"}, owners={"h-a": "pessoa-ana"})
+    _seed_cleansed_investments(tmp_path, [{"id": "inv-a", "balance": 1.0, "ingested_at": "2026-05-28T03:00:00Z"}])
+    _run(tmp_path)
+    _seed_dim_investment(tmp_path, {"inv-a": "h-a"}, owners={"h-a": "pessoa-bia"})
+    _seed_cleansed_investments(tmp_path, [{"id": "inv-a", "balance": 2.0, "ingested_at": "2026-05-29T03:00:00Z"}])
+    _run(tmp_path)
+    assert [r["pessoa"] for r in _read_fact(tmp_path)] == ["pessoa-bia", "pessoa-bia"]
 
 
 def test_matured_holding_leaves_gap_no_fabrication(tmp_path):

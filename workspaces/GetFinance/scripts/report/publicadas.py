@@ -56,7 +56,7 @@ PUBLICADAS = {
     "report_investimentos_holdings": {
         "holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
         "due_date": pl.Date, "snapshot_date": pl.Date, "current_value": pl.Float64,
-        "conta_no_investido": pl.Boolean,
+        "conta_no_investido": pl.Boolean, "pessoa": pl.String,
     },
     "report_liquidity": {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "cash_disponivel": pl.Float64,

@@ -143,7 +143,9 @@ writes `dim_investment` and cleansed's `holding_identities`,
   (`functions.py::assign_holding_uuids`: institution, kind, maturity day; DataForge df-bl6n), which the
   holding keeps from one run to the next and across a reconnect: every identity given is stored in
   cleansed's `holding_identities`, so it stays when the dim is lost. `name` is the alias the owner gave
-  the holding in the edits database, else Pluggy's name (no config file names a holding). Full overwrite.
+  the holding in the edits database, else Pluggy's name (no config file names a holding). `pessoa` is the one
+  owner of every account of the holding's connection (`itemId`) in `dim_account`, else null
+  (`functions.py::item_owners`, df-8x0m.23.6.8.13). Full overwrite.
 - `dim_calendar` — date dimension (see below). Full overwrite.
 - `dim_counterparty` — one row per counterparty document of `cleansed.transactions` (`dim_counterparty.py:8-9`). Full overwrite.
 - `fact_transaction` — full overwrite each run from cleansed (`cleansed2curated.py:78-80`). An automatic investment or
@@ -171,6 +173,7 @@ writes `dim_investment` and cleansed's `holding_identities`,
 - `fact_balance_snapshot` — full overwrite each run, rebuilt from every `raw.accounts` partition
   (the comment over `fact_balance_snapshot.py::df`; the write at `fact_balance_snapshot.py:122`).
 - `fact_investment_position` — the one curated table that accumulates, by `(holding_uuid, snapshot_date)`;
+  its `pessoa` is the holding's owner in `dim_investment`, set each run on the snapshots of past days too;
   why losing the table loses that history, and that no code rebuilds it from raw: [cleansed2curated](../../../docs/caixas/casa.pipeline.cleansed2curated.md),
   "Rules and invariants" (df-0xtw).
 - `fact_card_statement` — one row per card statement from `cleansed.bills`, re-issued twins dropped

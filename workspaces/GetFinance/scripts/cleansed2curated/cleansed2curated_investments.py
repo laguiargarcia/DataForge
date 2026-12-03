@@ -34,13 +34,18 @@ if not (delta_table_exists(args.target, "dim_account") and delta_table_exists(ar
         "is derived from them). Run the transform_accounts and dim_accounts tasks first; "
         "finance_daily guarantees this ordering."
     )
-_acc = read_delta_table(args.source, "account_ids").select(pl.col("current_id").alias("id"), "itemId")
-_dim_acc = read_delta_table(args.target, "dim_account").select("pluggy_account_id", "institution")
+account_ids = read_delta_table(args.source, "account_ids")
+dim_account = read_delta_table(args.target, "dim_account")
 institution_map = (
-    _acc.join(_dim_acc, left_on="id", right_on="pluggy_account_id", how="inner")
+    account_ids.select(pl.col("current_id").alias("id"), "itemId")
+    .join(dim_account.select("pluggy_account_id", "institution"), left_on="id", right_on="pluggy_account_id",
+          how="inner")
     .select("itemId", "institution")
     .unique(subset=["itemId"], keep="first")
 )
+# The owner of each holding (df-8x0m.23.6.8.13): the one owner of all the accounts of its connection, or
+# null (functions.py::item_owners). The position and the report take it from this dim.
+owners = item_owners(account_ids, dim_account)
 
 investments = read_delta_table(args.source, "investments")
 
@@ -55,7 +60,8 @@ no_institution = pl.col("institution").is_null() | (pl.col("institution").str.st
 # holding neither leaves the position nor stops the daily job. The dim's check warns the owner
 # while it stays so (DIM_INVESTMENT_RULES, below).
 located = located.with_columns(
-    pl.when(no_institution).then(pl.lit(UNKNOWN_INSTITUTION)).otherwise("institution").alias("institution")
+    pl.when(no_institution).then(pl.lit(UNKNOWN_INSTITUTION)).otherwise("institution").alias("institution"),
+    pl.col("itemId").replace_strict(owners, default=None, return_dtype=pl.Utf8).alias(OWNER),
 )
 
 # The identities every earlier run gave (cleansed.holding_identities, written below; df-jppv.1):
@@ -137,6 +143,7 @@ dim = (
         "institution",
         # Pluggy's dueDate is midnight in Brasília written in UTC (T03:00Z): the day is its first 10 characters.
         pl.col("dueDate").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("due_date"),
+        OWNER,
     )
 )
 # Keys and the unknown institution: a holding of an item with no bank/credit account is a suspicious

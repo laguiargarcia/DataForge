@@ -18,7 +18,7 @@ generic route for whole tables of the curated layer (`/api/workspaces/<ws>/table
 
 `report_investimentos_holdings` (df-jppv.4, 2026-12-02) is published for the Investimentos screen of ninho and read by
 `GET /api/financas/investimentos` (df-jppv.5): one row per holding, columns `holding_uuid`, `name`, `institution`, `subtype`,
-`due_date`, `snapshot_date`, `current_value`, `conta_no_investido`.
+`due_date`, `snapshot_date`, `current_value`, `conta_no_investido`, `pessoa`.
 
 Format, today and in the target (Lucas, 2026-11-30, df-sgo8): raw is Parquet, one partition per
 UTC fetch day; cleansed and curated are Delta Lake tables, rebuilt from raw, except
@@ -38,13 +38,21 @@ an owner are written like the others: nothing is dropped. The decision is in
 | `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
 | `edicao_aplicada` | one row per person who owns an account or has an edits version (`classify.py::aplicada`; df-8x0m.23.6.8.5) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |
+| `dim_investment`, `fact_investment_position`, `report_investimentos_holdings` | the holding's bank connection (item): the one owner of all the item's accounts in `dim_account`, null when an account of the item has no owner, the item has accounts of two people, or none at all (df-8x0m.23.6.8.13) |
 
 `fact_transaction`, published too (the server reads it whole, `ninho/financas/leitura.py::fatos`), carries it
-from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the six of them
-that are published (all but the three `extrato*`), in the position the pipeline writes it. The helpers are
-`workspaces/GetFinance/scripts/functions/functions.py::with_owner` and `::account_owners`. An "apply"
+from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the seven of them
+that are published (all but the three `extrato*` and the two investment tables of the lake), in the position the
+pipeline writes it. The helpers are `workspaces/GetFinance/scripts/functions/functions.py::with_owner`,
+`::account_owners` and, for the investments, `::item_owners`. `dim_investment` stamps the owner
+(`cleansed2curated_investments.py`); `fact_investment_position` and `report_investimentos_holdings` take it from
+`dim_investment` by `holding_uuid`. `fact_investment_position` accumulates (df-0xtw), so each daily run also sets
+the holding's owner of today on the snapshots of past days (`functions.py::update_delta_columns`): a table written
+before the column gains it there; a holding `dim_investment` no longer has keeps the owner its rows had, null on a
+table from before the column. An "apply"
 (`reclassificar`) rebuilds `dim_account` after `classify`, so an owner marked in the app reaches every table
-above but the three `extrato*`, which take it on the next daily run or `extrato` job. The server does not
+above but the three `extrato*`, which take it on the next daily run or `extrato` job, and
+`fact_investment_position`, which `reclassificar` does not run: it takes it on the next daily run. The server does not
 filter on it yet (df-8x0m.23.6.8.8), and the `report_*` sums are not per person yet (df-8x0m.23.6.8.6).
 
 ## What crosses

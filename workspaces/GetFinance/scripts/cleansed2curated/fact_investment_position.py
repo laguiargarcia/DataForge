@@ -20,10 +20,7 @@ investments = read_delta_table(args.source, "investments")
 dim_investment = read_delta_table(args.target, "dim_investment")
 
 joined = investments.join(
-    dim_investment.select(
-        pl.col("pluggy_holding_id"),
-        pl.col("holding_uuid"),
-    ),
+    dim_investment.select("pluggy_holding_id", "holding_uuid", OWNER),
     left_on="id",
     right_on="pluggy_holding_id",
     how="inner",
@@ -50,7 +47,7 @@ for row in joined.iter_rows(named=True):
         ret = amount_profit
     elif invested_amount is not None and current_value is not None:
         ret = current_value - invested_amount
-    fact_rows.append((holding_uuid, snapshot_date, invested_amount, current_value, ret, currency))
+    fact_rows.append((holding_uuid, snapshot_date, invested_amount, current_value, ret, currency, row[OWNER]))
 
 # Append-only snapshot fact: NEVER dropped (a past position has no source — A11). Upsert by
 # (holding_uuid, snapshot_date): same-day re-run replaces today's rows; prior dates untouched.
@@ -63,6 +60,7 @@ df = pl.DataFrame(
         "current_value": pl.Float64,
         "return": pl.Float64,
         "currency": pl.Utf8,
+        OWNER: pl.Utf8,
     },
     orient="row",
 )
@@ -71,6 +69,12 @@ validate(df, "curated.fact_investment_position", FACT_INVESTMENT_POSITION_RULES,
 # Reconciliation (df-ahua.4.11): every holding of cleansed that is in the dim is one row of this run.
 validate(layer_totals(joined.select("holding_uuid"), df, ["holding_uuid"]),
          "curated.fact_investment_position vs cleansed", ROWS_CARRIED_RULES, "holding_uuid")
+# A table from before the owner (df-8x0m.23.6.8.13) gains the column here (merge_schema), null on its rows.
 upsert_delta_table(args.target, "fact_investment_position", df, ["holding_uuid", "snapshot_date"])
+# The owner is the holding's owner of today (dim_investment) on every day of its history, as every other
+# table carries its account's owner of today: the rows of past days, written before the column or under
+# an earlier owner, take it too. A holding the dim no longer has keeps the owner its rows had.
+update_delta_columns(args.target, "fact_investment_position", dim_investment.select("holding_uuid", OWNER),
+                     ["holding_uuid"])
 
 print(f"fact_investment_position: {len(df)} rows this run -> curated")

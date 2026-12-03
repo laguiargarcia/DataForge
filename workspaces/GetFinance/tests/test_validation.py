@@ -276,9 +276,10 @@ SNAP.update(id=["x", "y"], account_uuid=["u1", "u1"], snapshot_date=["2026-01-01
 DIM_INV = dict(id=["x", "y"], holding_uuid=["h1", "h2"], pluggy_holding_id=["inv-1", "inv-2"],
                name=["CDB", "Fundo"], type=["FIXED_INCOME", "MUTUAL_FUND"], subtype=["CDB", None],
                issuer=[None, None], institution=["Banco Fictício", "Banco Fictício"],
-               due_date=["2031-07-22", None])
+               due_date=["2031-07-22", None], pessoa=["pessoa-ana", None])
 POS = dict(id=["x", "y"], holding_uuid=["h1", "h1"], snapshot_date=["2026-01-01", "2026-01-02"],
-           invested_amount=[100.0, 100.0], current_value=[101.0, 102.0], currency=["BRL", "BRL"])
+           invested_amount=[100.0, 100.0], current_value=[101.0, 102.0], currency=["BRL", "BRL"],
+           pessoa=["pessoa-ana", "pessoa-ana"])
 POS["return"] = [1.0, 2.0]
 CLASSIFIED = dict(id=["t1", "t2"])
 CONF = dict(account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], de=[date(2026, 1, 1), date(2026, 1, 2)],
