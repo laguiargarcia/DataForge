@@ -40,7 +40,7 @@ python3 scripts/reprocess.py --source raw --target cleansed --entity all --dry-r
 ```
 
 Test: `tests/test_reprocess.py` (temporary workspace, fake data). In prod it rewrites cleansed: it
-is a write to the Windows path, so ask first (CLAUDE.md, "Still asking").
+is a write to the Windows path, so ask first (`docs/commands.md`, "Running a prod job by hand").
 
 ## Known traps
 

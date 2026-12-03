@@ -24,6 +24,12 @@ The `modo` label is what claudemain uses to date each change in the measurement,
 description says why. Trap: in claudemain, `regras.py definir` and `publicar.py dataforge` still
 copy over a skill or agent edited here (a bead is open there); do not run them until it closes.
 
+**After any edit to `.claude/regras.json` or `.claude/experimento.json`, run `regras.py conferir
+dataforge`** (below). Nothing else checks a hand edit, and a contract with a problem makes
+`entregar` deliver no rule at all, to every session, without a word (it only logs the error).
+`conferir` also reports a skill or agent edited here as different from claudemain's copy ("a cópia
+do projeto é diferente da do modo"): that report is expected.
+
 ## The contract
 
 `.claude/regras.json` holds the categories (`vol:` is size, `inc:` is uncertainty) and the rules
@@ -47,7 +53,8 @@ of a medium or large bead of partial uncertainty or more). The file is the truth
 contract for about half of the sessions (arm B); arm A gets the contract as it is. Running now:
 `roteiro-v1` (df-q9xl; `roteiro-v0` was stopped on 2026-11-17, before it had data). Arm B adds: a
 `vol:2` bead is implemented by a subagent and a `vol:3` bead is split; subagents are launched by
-role (`busca`, `implementador`, `revisor`, in `.claude/agents/`) following the `orquestrar` skill;
+role (`busca`, `implementador`, `revisor`, in `.claude/agents/`) following the `orquestrar` skill,
+each on the model the `modelo_do_subagente` rule names for its role;
 review follows the `revisar` skill; a test that keeps failing follows the `depurar` skill. The
 skills and roles are installed for every session, but only a session whose rules block names them
 uses them. Creating, changing or removing the experiment file is a `modo` bead, tied to a note in

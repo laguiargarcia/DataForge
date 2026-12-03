@@ -1,5 +1,5 @@
 // Implantação de HOJE (df-8x0m.23.42): onde roda cada contêiner de hoje.c4. Fonte: CLAUDE.md
-// ("Where to work", a parte de GetFinance) e ADR 0005. Rótulos genéricos: nenhum caminho real.
+// ("Where to work" e "GetFinance") e ADR 0005. Rótulos genéricos: nenhum caminho real.
 deployment {
   pcCasa = pc 'PC da casa' {
     description 'Um PC só, com Windows; a prod roda nativa no Windows e o desenvolvimento no WSL do mesmo PC'

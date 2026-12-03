@@ -38,8 +38,8 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 ## Known traps
 
-- Each manual run pushes the oldest weekly zip out (8 kept): CLAUDE.md, "Any session may run any
-  prod job".
+- Each manual run pushes the oldest weekly zip out (8 kept): `docs/commands.md`, "Running a prod job by
+  hand".
 
 ## Who it talks to
 
