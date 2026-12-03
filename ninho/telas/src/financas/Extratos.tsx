@@ -1,7 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
 import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
-import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratos'
+import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
 
 // A parte Extratos do módulo finanças (df-8x0m.23.19.9): a pessoa envia o PDF do extrato da conta
 // corrente, vê os que já enviou e o andamento do job `extrato`, que refaz o veredito da Conferência. O

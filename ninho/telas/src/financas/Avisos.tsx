@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { lerAvisos, type AvisosDoPipeline } from './api'
 import { mensagem } from './aplicar'
-import { idadeDoDado, textoAviso, tituloAvisos } from './avisos'
+import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
 // dado suspeito, a rodada que falhou e quais tasks), em qualquer parte. A tela não limpa nada: mostra o que o arquivo

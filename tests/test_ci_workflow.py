@@ -1395,7 +1395,7 @@ def test_a_sharded_job_names_lists_and_splits_by_the_same_number_of_shards(name,
 
 
 def test_windows_smoke_packs_the_build_of_telas_ninho_and_never_runs_without_it():
-    """The screens do not build on Windows (case pairs in src/financas): the smoke downloads the artifact
+    """Prod's screens are built on Linux (deploy.sh, in WSL), so the smoke downloads the artifact
     telas-ninho uploads, and runs only when telas-ninho succeeded (else tests-windows reads it as red)."""
     jobs = _jobs()
     smoke, telas = jobs["windows-smoke"], jobs["telas-ninho"]

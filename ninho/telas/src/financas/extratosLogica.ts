@@ -1,6 +1,6 @@
 import { ErroPedido } from '../pedido'
 import { type Aceite, type Execucao, type ExtratoGuardado } from './api'
-import { rotuloDia, rotuloInstante } from './conferencia'
+import { rotuloDia, rotuloInstante } from './conferenciaLogica'
 
 // Os textos e as regras da parte Extratos (df-8x0m.23.19.9): o envio do PDF e
 // o que dizer de cada resposta, a linha de um extrato guardado e o andamento do job `extrato`. A tela

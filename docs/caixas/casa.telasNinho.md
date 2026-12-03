@@ -29,9 +29,9 @@ status: pronto
 
 - `dist/` is not versioned (df-n8ac.56.2): the deploy and the CI job `telas-ninho`
   build it on the spot, with the node of `.node-version` (22, the one installed in WSL; moved by hand);
-  `windows-smoke` takes `telas-ninho`'s build (artifact `telas-dist`), because the screens do not build on
-  Windows (`src/financas` has file names that differ only in case, which a case-insensitive disk merges),
-  which is fine: prod never builds there either, `deploy.sh` builds in WSL.
+  `windows-smoke` takes `telas-ninho`'s build (artifact `telas-dist`), because prod's screens are
+  built on Linux too: `deploy.sh` builds in WSL. No two source files may differ only in case, or the
+  build breaks on a disk that ignores case (`tests/test_ci_telas_build.py`, df-n8ac.56.8).
   A dev worktree has no `dist/` until someone runs `npm ci && npm run build` in `ninho/telas`; without
   it the server answers 404 at `/`. `telas-ninho` checks the build with `scripts/ci_telas_build.py` (`--installed` for a wheel's):
   the page asks only for files the build holds and its icons are `icone-64.png` and `icone-180.png`.

@@ -19,11 +19,11 @@ status: pronto
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
-  (`src/financas/avisos.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
+  (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed
   run's says "A rodada de 16/06 falhou: fetch, transform"; another kind shows its key). Nothing pending shows nothing. The screen clears nothing: the pipeline does, on the next
   good run. It reads when the screen opens, when the page becomes visible again (an app left open sees the morning run's notice) and when an apply or a statement job ends; a read that fails says
   "Não foi possível ler os avisos do pipeline" and the rest of the screen goes on.
-- How old the data is (same component, below the notices; `src/financas/avisos.ts::idadeDoDado`, df-8x0m.23.69): from
+- How old the data is (same component, below the notices; `src/financas/avisosLogica.ts::idadeDoDado`, df-8x0m.23.69): from
   `ultima_rodada_boa` of the same answer, a quiet line "Última rodada boa há menos de um dia (15/01)." or "há 1 dia";
   from 30 hours (`HORAS_PARA_VELHO`: the daily run's day plus 6 h for a late one; df-8x0m.23.72, left to the session by
   Lucas on 2026-12-02) an alert in the notice's colours, "A última rodada boa foi há mais de um dia (15/01): os dados
@@ -52,17 +52,17 @@ status: pronto
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
 - Conferência: the balance check (`src/financas/Conferencia.tsx::Conferencia`, rules in
-  `src/financas/conferencia.ts::montarConferencia`, ported from the PC app's, deleted in df-8x0m.23.61). The summary (each account's accumulated difference, the suspects
+  `src/financas/conferenciaLogica.ts::montarConferencia`, ported from the PC app's, deleted in df-8x0m.23.61). The summary (each account's accumulated difference, the suspects
   outside any interval) sits beside the list of intervals between collections, the ones that do not close
   first; opening one shows its difference, variation, sum of entries, suspects and the explanation of the
   difference, which can be marked (the reason) or undone for an interval that does not close
   (`src/financas/api.ts::Explicacao`, `::lerConferencia`, `::explicar`, `::desfazerExplicacao`). The person's
   marks come from the server (`explicacoes`) and win over the table's `explicacao`; what the next Aplicar
-  does to a mark is `src/financas/conferencia.ts::faltaDaMarca`: `aplicar` ("Vale depois do Aplicar."), `desfeita` (undone while the
+  does to a mark is `src/financas/conferenciaLogica.ts::faltaDaMarca`: `aplicar` ("Vale depois do Aplicar."), `desfeita` (undone while the
   table still says explicado: it stops counting after the Aplicar) and `mudou` (the interval's difference is
   no longer the mark's, beyond the pipeline's 0.005, so it is not accepted: undo and mark again). A write
   calls `aoGravar` like the Categorias, so "Há edições não aplicadas" shows without reloading, and focus goes
-  to the explanation block. Each missing table has its own message (`src/financas/conferencia.ts::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
+  to the explanation block. Each missing table has its own message (`src/financas/conferenciaLogica.ts::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
   no interval at all says "Nenhum intervalo.". Reads are numbered: an older answer arriving late does not
   win; a failed read offers "Tentar de novo".
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
@@ -73,7 +73,7 @@ status: pronto
   interval neither scrolls the page nor takes the focus out of the list.
 - Extratos: the person sends the PDF of the current-account statement, sees the ones sent and the progress of
   the `extrato` job (`src/financas/Extratos.tsx::Extratos`, texts and rules in
-  `src/financas/extratos.ts::enviarExtrato`, `::jobDe`, `::textoJob`). The file picker is the system's
+  `src/financas/extratosLogica.ts::enviarExtrato`, `::jobDe`, `::textoJob`). The file picker is the system's
   (`input type=file`, `accept="application/pdf"`) opened by a 44 px button, "Escolher PDF". The PDF goes raw
   (`src/financas/api.ts::enviarPdf`: body the PDF, `Content-Type: application/pdf`, the file name in `?nome=`,
   no multipart; `src/pedido.ts::pedir` sends a `Blob` as it is). While it goes the button is disabled

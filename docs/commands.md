@@ -778,8 +778,8 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   node of `ninho/telas/.node-version` (22, as installed in WSL; Renovate does not move it).
 - CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py` (the page's
   files exist, its icons are the two expected) and uploads the build as artifact `telas-dist`; `windows-smoke`
-  downloads it before `uv build` and checks the wheel's copy with `--installed`. The screens do not build on
-  Windows (`src/financas` has file names that differ only in case); prod builds in WSL too. The browser test stays local.
+  downloads it before `uv build` and checks the wheel's copy with `--installed`. Prod's screens are built on
+  Linux too (`deploy.sh`, in WSL). The browser test stays local.
 
 ## Architecture drawings (C4, LikeC4; df-8x0m.23.33)
 

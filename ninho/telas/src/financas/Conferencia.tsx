@@ -1,7 +1,7 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { desfazerExplicacao, explicar, lerConferencia } from './api'
 import { mensagem } from './aplicar'
-import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferencia'
+import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
 
 // A parte Conferência do módulo finanças (df-8x0m.23.19.7), com as regras de conferencia.ts:
 // a diferença acumulada de cada conta, os intervalos entre coletas (os que não fecham primeiro), os
