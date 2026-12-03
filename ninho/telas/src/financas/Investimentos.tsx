@@ -1,16 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { apelidar, lerInvestimentos, tirarApelido, type Holding, type Investimentos as Publicados } from './api'
+import { useState } from 'react'
+import { apelidar, lerInvestimentos, tirarApelido, type Holding } from './api'
 import { mensagem } from './aplicar'
 import { brl, brlOuTraco } from './formato'
 import { APELIDO_MAXIMO, apelidoValido, detalhe, esperaAplicar, titulo } from './investimentosLogica'
+import { useLeitura } from './leitura'
 
 // A parte Investimentos do módulo finanças (df-jppv.6): o Investido e cada holding publicado com o
 // valor, os que contam no Investido primeiro. Tocar num holding abre o apelido, o nome que a pessoa
 // dá a ele: gravar e tirar valem na hora no servidor, o nome publicado só muda no próximo Aplicar
 // (a faixa "Há edições não aplicadas", em Transacoes.tsx, aparece por `aoGravar`), e até lá a linha
 // mostra o apelido com "vale depois do Aplicar".
-
-type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: Publicados }
 
 const botao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold disabled:opacity-40'
 const botaoLeve = 'h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40'
@@ -60,22 +59,8 @@ export function Investimentos({ aplicados, aoGravar }: Readonly<{
   /** Uma gravação mudou a versão das edições: quem mostra a faixa de pendência relê. */
   aoGravar: () => void
 }>) {
-  const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
+  const { carga, carregar } = useLeitura(lerInvestimentos, aplicados)
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
-  // Cada leitura tem o seu número: só a última vale, e sair da tela invalida a que estiver no ar.
-  const leitura = useRef(0)
-  const carregar = useCallback((silencioso: boolean) => {
-    const minha = ++leitura.current
-    if (!silencioso) setCarga({ fase: 'carregando' })
-    return lerInvestimentos().then(
-      valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
-      e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
-    )
-  }, [])
-  useEffect(() => {
-    carregar(false)
-    return () => { leitura.current++ }
-  }, [carregar, aplicados])
 
   if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
   if (carga.fase === 'erro') {

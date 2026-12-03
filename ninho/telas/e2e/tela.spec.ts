@@ -874,7 +874,7 @@ test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um hold
   const total = (await page.getByRole('region', { name: 'Total investido' }).innerText()).replace(/\s/g, ' ')
   const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(publicados.investido).replace(/\s/g, ' ')
   expect(total).toContain(reais)
-  expect(await itens.count()).toBe(publicados.holdings.length)
+  await expect(itens).toHaveCount(publicados.holdings.length)
 
   // Dar um apelido: a linha mostra o apelido, avisa que vale depois do Aplicar, e a pendência aparece sem recarregar.
   const primeiro = itens.first()

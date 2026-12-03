@@ -45,12 +45,13 @@ status: pronto
   A row shows the name (the person's alias, else the published name), the institution, the type and the
   due date the holding has, "fora do Investido" for one that does not count, and its value
   (`src/financas/investimentosLogica.ts::titulo`, `::detalhe`). Tapping a row opens the alias: "Salvar"
-  (`::apelidar`; disabled while the text is empty or over 80 characters, `::apelidoValido`) and, for a holding
-  that has one, "Tirar apelido" (`::tirarApelido`). The holding goes in the body of the request, never in the
+  (`src/financas/api.ts::apelidar`; disabled while the text is empty or over 80 characters, `src/financas/investimentosLogica.ts::apelidoValido`) and, for a holding
+  that has one, "Tirar apelido" (`src/financas/api.ts::tirarApelido`). The holding goes in the body of the request, never in the
   address. A saved alias shows at once with "vale depois do Aplicar" until an apply publishes it as the name
-  (`::esperaAplicar`), and the open form shows "Nome publicado: ..." meanwhile. A refusal of the server shows in
+  (`src/financas/investimentosLogica.ts::esperaAplicar`), and the open form shows "Nome publicado: ..." meanwhile. A refusal of the server shows in
   the form with the text kept. A write calls `aoGravar` like the Categorias, so "Há edições não aplicadas"
-  shows without reloading; the list re-reads after each write and when an apply ends. No holding shows
+  shows without reloading; the list re-reads after each write and when an apply ends, like the
+  Categorias (`src/financas/leitura.ts::useLeitura`). No holding shows
   "Nenhum investimento ainda."; a failed read offers "Tentar de novo".
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
   category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
