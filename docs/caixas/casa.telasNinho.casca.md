@@ -37,8 +37,10 @@ status: pronto
   every published account (`GET /api/admin/contas`) with a select of the people of the house
   (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
   `PUT /api/admin/contas` with the account in the body, never in the path
-  (`src/admin/api.ts::marcarDono`). A mark is an edit: after one, the panel says the marks are not
-  applied yet; the route does not say so, so the notice lives only until the page reloads.
+  (`src/admin/api.ts::marcarDono`). A mark is an edit: after one is saved, the panel says so and
+  that it takes effect on the next pipeline run (the daily one, or an Aplicar by whoever gained or
+  lost the account). It claims nothing about what is still pending: the route does not say
+  (df-8x0m.23.6.8.12).
   Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
 - **Sair.** Two taps (the second within 4 s), then the page leaves at once, with or without the
   server's answer, and drops the screen and month of who left (`src/App.tsx::PRAZO_SAIR`, `::App`).
@@ -52,8 +54,9 @@ status: pronto
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
-- Below 360 px the bar's labels drop to 13 px, so the admin's five items (four screens and Sair) fit
-  320 px (`src/App.tsx::App`).
+- Each bar item sizes its pill and label by its own width (container units), not the screen's: with
+  few items they stay at 16 px, with the admin's five on a narrow iPhone they shrink together so
+  the widest label, "Compras", fits its item (`src/App.tsx::PILULA`).
 
 ## How to run and test
 

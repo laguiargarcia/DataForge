@@ -21,9 +21,9 @@ test.afterEach(() => { expect(problemas).toEqual([]) })
 
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
 const contas = (page: Page) => page.getByRole('list', { name: 'Contas publicadas' }).getByRole('listitem')
-const pendencia = (page: Page) => page.getByText('Há marcas não aplicadas')
+const salva = (page: Page) => page.getByText('Marca salva. Vale na próxima rodada das finanças')
 
-test('o admin abre o painel, vê uma conta sem dono, marca o dono e vê a pendência de aplicar', async ({ page }) => {
+test('o admin abre o painel, vê uma conta sem dono, marca o dono e vê que a marca foi salva e quando vale', async ({ page }) => {
   await entrar(page.context(), login)
   vigiar(page)
   const marcas: string[] = []
@@ -33,16 +33,16 @@ test('o admin abre o painel, vê uma conta sem dono, marca o dono e vê a pendê
   await expect(page.getByRole('heading', { name: 'Painel', exact: true })).toBeVisible()
   await expect(page).toHaveURL(/[?&]tela=admin$/)
   await expect(contas(page).first()).toBeVisible()
-  await expect(page.getByText(/contas? sem dono: só você/)).toBeVisible()
+  await expect(page.getByText(/^\d+ contas? sem dono\.$/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   const dono = contas(page).first().getByRole('combobox')
   await expect(dono).toHaveValue('')
   await expect(dono.locator('option:checked')).toHaveText('Sem dono')
-  await expect(pendencia(page)).toHaveCount(0)
+  await expect(salva(page)).toHaveCount(0)
 
   await dono.selectOption({ label: soLista.nome })
-  await expect(pendencia(page)).toBeVisible()
+  await expect(salva(page)).toBeVisible()
   await expect(dono.locator('option:checked')).toHaveText(soLista.nome)
   // Relido do servidor: a marca ficou gravada.
   await page.reload()
@@ -50,7 +50,7 @@ test('o admin abre o painel, vê uma conta sem dono, marca o dono e vê a pendê
 
   // Desfaz, para a conta voltar a não ter dono e os outros testes acharem o esqueleto como estava.
   await contas(page).first().getByRole('combobox').selectOption({ label: 'Sem dono' })
-  await expect(pendencia(page)).toBeVisible()
+  await expect(salva(page)).toBeVisible()
   await expect(contas(page).first().getByRole('combobox')).toHaveValue('')
   await expect(contas(page).first().getByRole('combobox')).toBeEnabled()
   // A conta vai no corpo do PUT, nunca no caminho, que o log de acesso guarda.

@@ -6,9 +6,9 @@ import type { Pessoa } from '../desejos/api'
 
 // O painel de controle do admin (df-8x0m.23.6.8.9): lista as contas que o pipeline publicou e diz de
 // quem é cada uma. Só quem tem a marca de admin o vê na barra (src/eu.ts::permitidos), e as rotas
-// recusam os outros com 403. Uma conta sem dono só o admin vê, aqui, até ser marcada
-// (docs/architecture-v2/people-and-visibility.md, "Finances per person"). Marcar é uma edição das
-// finanças: as telas de cada pessoa só mudam depois do próximo "aplicar", e o painel avisa disso.
+// recusam os outros com 403 (docs/architecture-v2/people-and-visibility.md, "Finances per person").
+// Marcar é uma edição das finanças: vale na próxima rodada do pipeline, e o painel diz isso depois de
+// salvar. Ele não diz se ainda falta aplicar, que a rota não conta (df-8x0m.23.6.8.12).
 
 type Props = Readonly<{ aberta: boolean }>
 
@@ -36,11 +36,10 @@ function Linha({ conta, pessoas, ocupado, marcar }: Readonly<{
 
 export function Painel({ aberta }: Props) {
   const { carga, ocupado, falha, alterar, tentar } = useDados(aberta, lerPainel, 'as contas')
-  // A rota não diz se há marca não aplicada: o painel lembra das que fez desde que foi aberto.
-  const [pendente, setPendente] = useState(false)
+  const [salvou, setSalvou] = useState(false)
 
   const marcar = (conta: Conta, pessoa: string | null) =>
-    alterar(() => marcarDono(conta.account_uuid, pessoa).then(() => setPendente(true)),
+    alterar(() => marcarDono(conta.account_uuid, pessoa).then(() => setSalvou(true)),
       d => ({ ...d, contas: comDono(d.contas, conta.account_uuid, pessoa) }))
 
   const sem = carga.fase === 'ok' ? semDono(carga.valor.contas).length : 0
@@ -56,9 +55,9 @@ export function Painel({ aberta }: Props) {
 
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
-        {pendente && (
+        {salvou && (
           <output className="block rounded-[20px] bg-ativa px-4 py-3">
-            Há marcas não aplicadas: quem vê cada conta muda depois do Aplicar, em Finanças.
+            Marca salva. Vale na próxima rodada das finanças: a diária, ou um Aplicar de quem ganhou ou perdeu a conta.
           </output>
         )}
 
@@ -76,7 +75,7 @@ export function Painel({ aberta }: Props) {
           )}
           {sem > 0 && (
             <p className="m-0 text-[14px] text-secundario">
-              {sem === 1 ? '1 conta sem dono' : `${sem} contas sem dono`}: só você as vê até marcar de quem são.
+              {sem === 1 ? '1 conta sem dono.' : `${sem} contas sem dono.`}
             </p>
           )}
           {carga.fase === 'ok' && carga.valor.contas.length > 0 && (

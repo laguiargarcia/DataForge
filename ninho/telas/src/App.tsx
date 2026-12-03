@@ -29,6 +29,10 @@ const MODULOS: Modulo[] = [
 ]
 
 const telaPedida = () => new URLSearchParams(location.search).get('tela')
+/** O tamanho da pílula de um item da barra, pela largura do item (100cqw): a folga dos lados é 6 % dela
+ * (até 16 px) e a letra o que sobra dividido pela largura do rótulo mais largo, "Compras", que mede 4,4
+ * vezes o tamanho da letra em Quicksand 600 no Chromium; 4,6 deixa margem para outro motor de fonte. */
+const PILULA = 'px-[min(16px,6cqw)] py-1.5 text-[length:min(16px,calc(86cqw/4.6))]'
 /** Quanto (ms) o "Sair?" espera pelo segundo toque antes de voltar a "Sair". */
 const PRAZO_SAIR = 4000
 
@@ -121,12 +125,13 @@ export function App() {
         className="fixed bottom-0 inset-x-0 z-20 bg-cartao border-t border-linha pb-[env(safe-area-inset-bottom)]">
         <ul className="m-0 p-0 list-none max-w-[480px] mx-auto flex">
           {modulos.map(({ id, rotulo }) => (
-            <li key={id} className="flex-1 min-w-0">
+            <li key={id} className="flex-1 min-w-0 @container">
               <button type="button" aria-current={id === tela ? 'page' : undefined} onClick={() => setEscolhida(id)}
-                className={`w-full h-14 flex items-center justify-center text-[13px] min-[360px]:text-[16px] font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
-                {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. Num
-                    iPhone estreito, com os quatro itens do admin, o texto diminui (13 px) para cada um caber no seu lugar. */}
-                <span className={`px-1.5 min-[360px]:px-4 py-1.5 rounded-[999px] ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
+                className={`w-full h-14 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
+                {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. A pílula e
+                    a letra se medem pela largura do item (cqw), não da tela: com poucos itens ficam em 16 px; com
+                    muitos num iPhone estreito, encolhem juntas para o rótulo mais longo caber no item. */}
+                <span className={`${PILULA} rounded-[999px] whitespace-nowrap ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
               </button>
             </li>
           ))}
