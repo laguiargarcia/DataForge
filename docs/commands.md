@@ -352,6 +352,32 @@ A crash of the server shows in the Windows Application log (event 1000, `pythonw
 (`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) The script installs a wheel and builds none:
 the wheel is deploy.sh's, with the ninho screens built into it (df-n8ac.56.6).
 
+## Running a prod job by hand (df-9m6m)
+
+Any session may run any prod job to test something, without asking (Lucas, 2026-11-18). Today:
+GetFinance `finance_daily`, `reclassificar`, `backup`. A job's writes (raw partition, cleansed,
+curated, `job_runs`, backup zips) are the pipeline's own, not an experiment's. Run it with prod's own
+DataForge, from WSL (the trigger runs `scheduled-run <ws> <trigger>`; one job is `run`):
+
+```bash
+powershell.exe -NoProfile -NonInteractive -Command \
+  "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' run <workspace> <job>"
+```
+
+- Not between 05:30 and 06:30 (the daily trigger), not on Sunday near 10:00 (the backup trigger),
+  and not while a deploy runs.
+- A second `finance_daily` fetch in a UTC day merges into that day's raw partition by id (df-fs58):
+  nothing is lost, but an id keeps only the later row.
+- `backup` keeps the 8 newest zips, so each manual run pushes the oldest weekly one out.
+- Any other write to the Windows path still asks Lucas first.
+
+**Checking what prod serves** (df-p0pu; the rule is in `CLAUDE.md`, the hook in
+`docs/bead-check.md`). A ninho data route needs a session: `scripts/prod/ninho-com-login.sh
+<route>...` ("Prod is busy" above). A route with no login (the DataForge admin API, port 8000, with
+`dataforge serve` of `.venv-prod` up): `curl.exe -s -o NUL -w '%{http_code}\n'
+'http://127.0.0.1:<port><route>'`. A bead that deletes a served part shows the opposite: after the
+deploy the deleted route answers 404 and the screens that stay still answer 200.
+
 ## Registering triggers with the OS scheduler
 
 ```powershell

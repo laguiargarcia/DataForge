@@ -141,6 +141,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/documentation.md | Documentation | When writing, naming, or maintaining files under docs/ |
 | docs/qa-environment.md | QA environment (DataForge-QA) | When working on QA/validation of the GetFinance report workbook (workbook era, not maintained since df-cns), or you need the sibling DataForge-QA folder's location, purpose, workbook, and keep-clean rule |
 | docs/quality-gate.md | Quality gate (lint, dead code, import contracts, dependency drift against a baseline) | A commit, CI run or Claude Code hook fails with "quality gate"; adding or tuning a lint rule; suppressing a finding; changing scripts/quality/ |
+| docs/rules-contract.md | Rules contract, the A/B experiment and what claudemain does here | Changing how sessions work (CLAUDE.md, .claude/, hooks, the gate's rules); the 'Project rules in force' block of a session; turning a rule on or off; the A/B experiment; a subagent launch refused for lack of a model |
 | docs/scripts-conventions.md | Workspace Scripts Conventions | When writing workspace-level scripts (functions.py, argparse params) |
 | docs/session-coordination.md | Session coordination (several Claude Code sessions in one repo) | Starting work while other sessions run; asking "whose worktree is this?"; a "Session guard" warning; the session hooks or the session beads (type session) misbehave |
 
