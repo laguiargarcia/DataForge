@@ -52,18 +52,19 @@ from pathlib import Path, PurePosixPath
 DOC_FOLDERS = ("docs", "arquitetura")
 CODE_FOLDERS = ("scripts", "tests", "dataforge")
 SYMLINK = "120000"   # git's file mode of a symbolic link
+# The environment every job installs: the lock file, the project file and the Python version.
+ENVIRONMENT = ("uv.lock", "pyproject.toml", ".python-version")
 # What the mutation tool and its environment are made of: a path equal to one of these, or under
 # one that ends in "/", or starting with one that ends in "*" (df-n8ac.52.1).
 TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
-                  "tests/conftest.py", "uv.lock", "pyproject.toml",
-                  ".python-version", ".github/workflows/ci.yml")
+                  "tests/conftest.py", *ENVIRONMENT, ".github/workflows/ci.yml")
 # What the GetFinance suite depends on (df-n8ac.60.1), matched like TESTLOOP_PATHS: the workspace
 # (scripts, tests, jobs, config), the engine its pipeline runs (dataforge/, with the test plugin
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
 # environment and the workflow with its actions.
 GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "tests/crash_sweep.py", "tests/__init__.py",
-                    "uv.lock", "pyproject.toml", ".python-version", ".github/")
+                    *ENVIRONMENT, ".github/")
 # What the GUI tests depend on (df-n8ac.60.2), matched like TESTLOOP_PATHS: the engine (dataforge/: the
 # GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*
 # files, the helpers they import (tests/gui_contract.py, tests/live_api.py), the child process one of them
@@ -71,7 +72,7 @@ GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "tests/crash_sweep.p
 # tests/__init__.py), the environment and the workflow with its actions (the qt-libs one among them).
 GUI_PATHS = ("dataforge/", "tests/test_gui_*", "tests/gui_contract.py", "tests/live_api.py",
              "tests/gc_guard_scenario.py", "tests/conftest.py", "tests/__init__.py",
-             "uv.lock", "pyproject.toml", ".python-version", ".github/")
+             *ENVIRONMENT, ".github/")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
