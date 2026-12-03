@@ -94,7 +94,7 @@ def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event)
     repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
     assert _answer(repo, "docs_only", event) == "false"
     proc = _run(repo, "--event", event)
-    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\n")
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\n")
 
 
 @needs_git
@@ -168,3 +168,50 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     proc = _run(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "--event", "pull_request", f"--base-ref={ref}", *INTO_MAIN)
     assert proc.returncode == 1
     assert proc.stdout == ""
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), [
+    pytest.param(_adds({"workspaces/GetFinance/scripts/a.py": "x\n"}), "true", id="workspace-script"),
+    pytest.param(_adds({"workspaces/GetFinance/tests/test_a.py": "x\n"}), "true", id="workspace-test"),
+    pytest.param(_adds({"workspaces/GetFinance/jobs/j.yaml": "x\n"}), "true", id="workspace-job"),
+    pytest.param(_adds({"dataforge/m.py": "x = 2\n"}), "true", id="engine"),
+    pytest.param(_adds({"dataforge/testing.py": "x\n"}), "true", id="test-plugin"),
+    pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
+    pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
+    pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
+    pytest.param(_adds({".github/workflows/ci.yml": "x\n"}), "true", id="ci-yml"),
+    pytest.param(_adds({".github/actions/a/action.yml": "x\n"}), "true", id="an-action"),
+    pytest.param(_adds({"docs/a.md": "b\n", "scripts/tool.py": "z = 2\n", "dataforge/m.py": "x = 2\n"}), "true", id="one-listed-among-others"),
+    pytest.param(lambda repo: (repo / "dataforge" / "m.py").unlink(), "true", id="a-deleted-engine-file"),
+    pytest.param(lambda repo: ((repo / "dataforge").mkdir(exist_ok=True), _git(repo, "mv", "scripts/tool.py", "dataforge/tool.py")), "true", id="renamed-into-the-engine"),
+    pytest.param(lambda repo: _git(repo, "mv", "dataforge/m.py", "scripts/m.py"), "true", id="renamed-out-of-the-engine"),
+    pytest.param(_adds({"scripts/other.py": "x\n"}), "false", id="another-script"),
+    pytest.param(_adds({"tests/test_a.py": "x\n"}), "false", id="an-engine-test"),
+    pytest.param(_adds({"ninho/telas/a.js": "x\n"}), "false", id="ninho"),
+    pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
+    pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
+    pytest.param(_adds({"workspaces/GetFinanceX/a.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-workspace"),
+    pytest.param(_adds({"dataforge.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-engine"),
+    pytest.param(_adds({".githubx/a": "x\n"}), "false", id="a-name-that-only-starts-like-github"),
+    pytest.param(_adds({"sub/uv.lock": "x\n"}), "false", id="the-same-name-deeper"),
+    pytest.param(lambda repo: None, "true", id="no-changed-file"),
+])
+def test_getfinance_is_true_when_the_diff_touches_what_the_workspace_suite_depends_on(tmp_path, change, expected):
+    assert _answer(_repo(tmp_path, change), "getfinance") == expected
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_getfinance_is_true_on_an_event_that_is_not_a_pull_request(tmp_path, event):
+    assert _answer(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "getfinance", event) == "true"
+
+
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+])
+def test_getfinance_is_true_on_a_pull_request_into_another_branch(tmp_path, branches):
+    repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
+    assert _answer(repo, "getfinance", "pull_request", *branches) == "true"

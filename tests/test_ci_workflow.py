@@ -684,8 +684,8 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "targets": "[]", "matrix": "[]"}
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations"}
@@ -773,7 +773,7 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true"}
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
@@ -866,6 +866,60 @@ def _testloop_checks(jobs: dict) -> list[str]:
     return problems
 
 
+# The three GetFinance jobs, skipped together when classify says getfinance=false (df-n8ac.60.1).
+GETFINANCE_JOBS = {"tests-getfinance", "tests-getfinance-windows", "orders-getfinance"}
+
+
+def _getfinance_skips(jobs: dict) -> list[str]:
+    """The jobs _getfinance_checks says are skipped, per event, classify result and value of the output."""
+    problems = []
+    for event in ("pull_request", "push", "workflow_dispatch"):
+        plain = {n for n, r in _simulate(jobs, event, "success", NOT_DOCS_OUTPUTS).items() if r == "skipped"}
+        for classify, value, skips in [
+            ("success", "false", True), ("success", "true", False), ("success", "", False),
+            ("success", '["target"]', False),
+            ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
+        ]:
+            for stale in (False, True):
+                results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"getfinance": value}, stale)
+                got = {n for n in GETFINANCE_JOBS if results[n] == "skipped"}
+                # A push skips orders-getfinance whatever classify says (df-n8ac.77).
+                expected = GETFINANCE_JOBS if skips else ({"orders-getfinance"} if event == "push" else set())
+                if got != expected:
+                    problems.append(f"{sorted(got)} skipped on {event} with classify {classify} and getfinance {value!r} "
+                                    f"(outputs kept: {stale}), not {sorted(expected)}")
+            results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"getfinance": value})
+            if classify == "success" and {n for n, r in results.items() if r == "skipped"} - GETFINANCE_JOBS != plain - GETFINANCE_JOBS:
+                problems.append(f"getfinance={value!r} changes what else runs on {event}")
+            if classify == "success" and skips:
+                problems += [f"{gate} fails on {event} when getfinance is false" for gate in GATES
+                             if not _gate_passes(jobs, gate, results, NOT_DOCS_OUTPUTS | {"getfinance": value}, event)]
+    return problems
+
+
+def _getfinance_checks(jobs: dict) -> list[str]:
+    """df-n8ac.60.1: the three GetFinance jobs are skipped only when classify passed and said
+    getfinance=false, on a PR (a push and a manual run say true, and every job that runs on them runs
+    as before); then nothing else is skipped and both gates pass. An empty, 'true' or any other value,
+    a failed, cancelled or skipped classify runs them, also with its outputs kept. A gate refuses a
+    skipped GetFinance part unless classify passed and said false, and any other part skipped, failed or
+    cancelled still fails it."""
+    problems = _getfinance_skips(jobs)
+    problems += _gates_refuse_a_changed_part(jobs, "a PR that touches the GetFinance suite's inputs", "pull_request", NOT_DOCS_OUTPUTS)
+    skipped = _simulate(jobs, "pull_request", "success", NOT_DOCS_OUTPUTS | {"getfinance": "false"})
+    false = NOT_DOCS_OUTPUTS | {"getfinance": "false"}
+    for gate in GATES:
+        for value in ("true", "", "False", '["target"]'):
+            if _gate_passes(jobs, gate, skipped, NOT_DOCS_OUTPUTS | {"getfinance": value}, "pull_request"):
+                problems.append(f"{gate} accepts skipped GetFinance parts when classify said getfinance {value!r}")
+        for need in _needs(jobs[gate]):
+            results = ("failure", "cancelled") if need in GETFINANCE_JOBS else ("failure", "cancelled", "skipped")
+            if skipped[need] == "success" or need in GETFINANCE_JOBS:
+                problems += [f"{gate} passes a getfinance=false PR when {need} is {result}" for result in results
+                             if _gate_passes(jobs, gate, skipped | {need: result}, false, "pull_request")]
+    return problems
+
+
 def _classify_checks(jobs: dict) -> list[str]:
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
     the PR's base branch, told the base and the default branch (only a PR into the default branch
@@ -882,6 +936,7 @@ def _classify_checks(jobs: dict) -> list[str]:
         "fetch-depth": (checkout.get("with", {}).get("fetch-depth"), 0),
         "outputs": (classify.get("outputs"), {"docs_only": "${{ steps.paths.outputs.docs_only }}",
                                               "testloop": "${{ steps.paths.outputs.testloop }}",
+                                              "getfinance": "${{ steps.paths.outputs.getfinance }}",
                                               "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
         "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
@@ -1025,6 +1080,7 @@ CHECKS = [
     pytest.param(_docs_checks, marks=needs_bash, id="docs-only"),
     pytest.param(_tested_checks, marks=needs_bash, id="tested-tree"),
     pytest.param(_testloop_checks, marks=needs_bash, id="testloop"),
+    pytest.param(_getfinance_checks, marks=needs_bash, id="getfinance"),
     pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
@@ -1254,6 +1310,40 @@ LOOPHOLES = [
         "if": "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
     ("testloop-tools-skipped-when-classify-did-not-succeed", _testloop_checks, _set("testloop-tools", None, {
         "if": "needs.classify.result == 'success' && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.testloop != 'false'"})),
+    # df-n8ac.60.1: each GetFinance job skips when classify did not say getfinance=false, never skips on a
+    # getfinance=false PR, or loses another condition; a gate accepts a skipped part it should not.
+    *[(f"{job}-skipped-when-classify-failed-getfinance", _getfinance_checks, _set(job, None, {"if": cond}))
+      for job, cond in [
+          ("tests-getfinance", "needs.classify.outputs.getfinance != 'false' && !cancelled() && needs.classify.outputs.docs_only != 'true'"),
+          ("tests-getfinance-windows", "needs.classify.outputs.getfinance != 'false' && !cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"),
+          ("orders-getfinance", "needs.classify.outputs.getfinance != 'false' && !cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"),
+      ]],
+    *[(f"{job}-without-the-getfinance-condition", _getfinance_checks, _set(job, None, {"if": cond}))
+      for job, cond in [
+          ("tests-getfinance", "!cancelled() && needs.classify.outputs.docs_only != 'true'"),
+          ("tests-getfinance-windows", "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"),
+          ("orders-getfinance", "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"),
+      ]],
+    *[(f"{job}-getfinance-written-as-equals-true", _getfinance_checks, _set(job, None, {"if": cond}))
+      for job, cond in [
+          ("tests-getfinance", "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.getfinance == 'true')"),
+          ("tests-getfinance-windows", "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.getfinance == 'true')"),
+          ("orders-getfinance", "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.getfinance == 'true')"),
+      ]],
+    *[(f"{job}-getfinance-skipped-by-stale-outputs-of-a-failed-classify", _getfinance_checks, _set(job, None, {"if": cond}))
+      for job, cond in [
+          ("tests-getfinance", "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.getfinance != 'false'"),
+          ("tests-getfinance-windows", "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.getfinance != 'false'"),
+          ("orders-getfinance", "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.getfinance != 'false'"),
+      ]],
+    *[(f"{gate}-accepts-skipped-getfinance-without-classify-saying-false", _getfinance_checks,
+       _replace(gate, GATE_STEP, '[ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]'))
+      for gate in GATES],
+    *[(f"{gate}-accepts-skipped-getfinance-when-not-true", _getfinance_checks,
+       _replace(gate, GATE_STEP, '[ "$GETFINANCE_PATHS" = "false" ]', '[ "$GETFINANCE_PATHS" != "true" ]'))
+      for gate in GATES],
+    ("tests-accepts-skipped-orders-getfinance-without-classify-saying-false", _getfinance_checks,
+     _replace("tests", GATE_STEP, 'untouched "$ORDERS_GETFINANCE"', '[ "$ORDERS_GETFINANCE" = "skipped" ]')),
     ("windows-smoke-skipped-when-classify-failed", _tested_checks, _set("windows-smoke", None, {
         "if": "needs.classify.result == 'success' && needs.classify.outputs.tested_tree != 'true'"})),
     # A gate that accepts a skipped part without classify saying tested tree, or a part of the Linux chain skipped.
@@ -1332,7 +1422,7 @@ LOOPHOLES = [
 
 @pytest.mark.parametrize(
     ("check", "inject"),
-    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks) else [])
+    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks) else [])
      for name, check, inject in LOOPHOLES],
 )
 def test_the_checks_catch_each_loophole(check, inject):

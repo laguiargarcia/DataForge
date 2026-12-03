@@ -2,7 +2,7 @@
 
 Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
 library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`
-and `testloop=true` or `testloop=false` for $GITHUB_OUTPUT; the reasons go to stderr.
+`testloop=true` or `testloop=false` and `getfinance=true` or `getfinance=false` for $GITHUB_OUTPUT; the reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
 --default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/, tests/ or dataforge/ folder
@@ -21,6 +21,12 @@ feature branch, retargeted to main, would carry that branch's code in on checks 
 Then the job testloop-tools is skipped. Anything else is true: a push, a manual run, a PR into
 another branch, a PR that changes no file, and paths that cannot be read (then this script fails and
 prints nothing, and the job's condition runs it too).
+
+`getfinance` (df-n8ac.60.1) is read the same way: false only on a pull_request into the default branch
+whose changed paths touch nothing the GetFinance suite depends on: GETFINANCE_PATHS (the workspace, the engine
+its pipeline runs and its test plugin, the lock file, the Python version and the workflow). Then the jobs
+tests-getfinance, tests-getfinance-windows and orders-getfinance are skipped; the push to main, which
+runs them all, is the net. Anything else is true, as for testloop.
 
     python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push
@@ -42,6 +48,11 @@ SYMLINK = "120000"   # git's file mode of a symbolic link
 TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
                   "tests/conftest.py", "uv.lock", "pyproject.toml",
                   ".python-version", ".github/workflows/ci.yml")
+# What the GetFinance suite depends on (df-n8ac.60.1), matched like TESTLOOP_PATHS: the workspace
+# (scripts, tests, jobs, config), the engine its pipeline runs (dataforge/, with the test plugin
+# dataforge/testing.py), the environment and the workflow with its actions.
+GETFINANCE_PATHS = ("workspaces/GetFinance/", "dataforge/", "uv.lock", "pyproject.toml",
+                    ".python-version", ".github/")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
@@ -53,16 +64,16 @@ def is_doc(path: str) -> bool:
     return path.endswith(".md") and not any(folder in CODE_FOLDERS for folder in parts[:-1])
 
 
-def is_testloop(path: str) -> bool:
-    return any(path.startswith(p.removesuffix("*")) if p.endswith(("/", "*")) else path == p for p in TESTLOOP_PATHS)
+def is_listed(path: str, listed: tuple[str, ...]) -> bool:
+    return any(path.startswith(p.removesuffix("*")) if p.endswith(("/", "*")) else path == p for p in listed)
 
 
-def testloop(event: str, paths: list[str], base_branch: str, default_branch: str) -> bool:
-    """Whether job testloop-tools must run: false only for a PR into the default branch that reads
-    as a non-empty list of paths none of which is_testloop."""
+def touches(listed: tuple[str, ...], event: str, paths: list[str], base_branch: str, default_branch: str) -> bool:
+    """False only for a PR into the default branch that reads as a non-empty list of paths none of
+    which is under `listed`: the jobs that test what `listed` names are skipped then."""
     if not (into_default(event, base_branch, default_branch) and paths):
         return True
-    return any(is_testloop(p) for p in paths)
+    return any(is_listed(p, listed) for p in paths)
 
 
 def into_default(event: str, base_branch: str, default_branch: str) -> bool:
@@ -117,7 +128,9 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
-    print(f"testloop={'true' if testloop(args.event, paths, args.base_branch, args.default_branch) else 'false'}")
+    for name, listed in (("testloop", TESTLOOP_PATHS), ("getfinance", GETFINANCE_PATHS)):
+        answer = touches(listed, args.event, paths, args.base_branch, args.default_branch)
+        print(f"{name}={'true' if answer else 'false'}")
     return 0
 
 
