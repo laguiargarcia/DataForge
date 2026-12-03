@@ -313,7 +313,14 @@ def card_statement_checks(F, frames):
     ]
 
 
+OTHER_CREDIT_UUID = "bank0-credit-0003"
+FATURA_DIM = pl.DataFrame({"pluggy_account_id": ["acc1", "acc2"],
+                           "account_uuid": [CREDIT_UUID, OTHER_CREDIT_UUID]})
+
+
 def fatura_inputs():
+    # `fact` holds the closed rows and `open` the open ones (one per card with unbilled charges), so
+    # a corruption of `open` always lands on an open row; the script writes them as one frame.
     months = [202601, 202602, 202603]
     fact = pl.DataFrame({
         "account_uuid": [CREDIT_UUID] * 3, "anomes_key": months,
@@ -321,14 +328,25 @@ def fatura_inputs():
         "due_date": [date(2026, m, 20) for m in (1, 2, 3)], "statement_id": ["b0", "b1", "b2"],
         "valor_fatura": [300.0, 310.0, 320.0], "valor_pago": [300.0, 310.0, 0.0],
         "valor_pendente": [0.0, 0.0, 320.0], "is_open": [False] * 3})
+    open_rows = pl.DataFrame({
+        "account_uuid": [CREDIT_UUID, OTHER_CREDIT_UUID], "anomes_key": [202604, 202602],
+        "mes_inicio": [date(2026, 4, 1), date(2026, 2, 1)], "due_date": [None, None],
+        "statement_id": [None, None], "valor_fatura": [45.5, 80.0], "valor_pago": [0.0, 0.0],
+        "valor_pendente": [45.5, 80.0], "is_open": [True] * 2}, schema=fact.schema)
     statements = pl.DataFrame({"statement_id": ["b0", "b1", "b2"], "anomes_key": months})
-    return {"fact": fact, "statements": statements, "dim": SNAPSHOT_DIM}
+    # unbilled: the card charges of fact_transaction with no bill yet (a refund is negative).
+    unbilled = pl.DataFrame({"account_uuid": [CREDIT_UUID] * 2 + [OTHER_CREDIT_UUID],
+                             "amount": [50.0, -4.5, 80.0]})
+    return {"fact": fact, "open": open_rows, "statements": statements, "unbilled": unbilled,
+            "dim": FATURA_DIM}
 
 
 def fatura_checks(F, frames):
     # fact_fatura_mes.py: the rows, with the dim rule; then every statement with a due month is one
-    # closed row.
-    stmts, df = frames["statements"], frames["fact"]
+    # closed row, and every account with unbilled charges has one open row worth their sum.
+    stmts, closed = frames["statements"], frames["fact"]
+    df = pl.concat([closed, frames["open"].select([c for c in closed.columns if c in frames["open"].columns])],
+                   how="vertical_relaxed")
     return [
         ("curated.fact_fatura_mes", lambda: df,
          F["FACT_FATURA_MES_RULES"] + [F["no_dim_account_rule"](frames["dim"])], "anomes_key"),
@@ -336,6 +354,11 @@ def fatura_checks(F, frames):
          lambda: F["layer_totals"](stmts.filter(pl.col("anomes_key").is_not_null()).select("statement_id"),
                                    df.filter(~pl.col("is_open")).select("statement_id"), ["statement_id"]),
          "ROWS_CARRIED_RULES", "statement_id"),
+        ("curated.fact_fatura_mes vs fact_transaction",
+         lambda: F["layer_totals"](frames["unbilled"].group_by("account_uuid")
+                                   .agg(pl.col("amount").sum().alias("valor_fatura")),
+                                   df.filter(pl.col("is_open")), ["account_uuid"], "valor_fatura"),
+         "TOTALS_CONSERVED_RULES", []),
     ]
 
 
@@ -473,7 +496,10 @@ BOUNDARIES = [
                             fks=("account_uuid",))}),
     Boundary("curated.fact_fatura_mes", fatura_inputs, fatura_checks,
              {"fact": Shape(keys=(("account_uuid", "anomes_key"),), amounts=("valor_fatura",),
-                            dates=("due_date",), fks=("account_uuid",))}),
+                            dates=("due_date",), fks=("account_uuid",)),
+              # The script builds both parts as one frame with one schema: `fact` covers its corruption.
+              "open": Shape(keys=(("account_uuid", "anomes_key"),), amounts=("valor_fatura",),
+                            fks=("account_uuid",), fixed_schema=True)}),
     Boundary("curated.fact_balance_snapshot", balance_inputs, balance_checks,
              {"fact": Shape(keys=(("account_uuid", "snapshot_date"),), amounts=("balance",),
                             dates=("snapshot_date",), enums=("account_type",), fks=("account_uuid",))}),
@@ -819,14 +845,24 @@ OUTCOMES = {
         PLAUSIBLE_DATE: ["fact/shift_date[due_date]"],
     },
     "curated.fact_fatura_mes": {
-        ("I: account_uuid is null", "I: anomes_key is null"): ["fact/null_value[account_uuid+anomes_key]"],
-        ("I: account_uuid is null",): ["fact/null_value[account_uuid]"],
+        ("I: account_uuid is null", "I: anomes_key is null"): [
+            "fact/null_value[account_uuid+anomes_key]", "open/null_value[account_uuid+anomes_key]"],
+        ("I: account_uuid is null",): ["fact/null_value[account_uuid]", "open/null_value[account_uuid]"],
         ("I: account_uuid is null", "I: expected columns are present"): ["fact/missing_column[account_uuid]"],
         ("I: anomes_key is null", "I: expected columns are present"): ["fact/missing_column[anomes_key]"],
-        ("I: account_uuid has no dim_account row",): ["fact/dangling_fk[account_uuid]"],
-        ("I: more than one row per account and due month",): ["fact/duplicate_key[account_uuid+anomes_key]",
-                                                              "fact/duplicate_row"],
+        ("I: account_uuid has no dim_account row",): ["fact/dangling_fk[account_uuid]",
+                                                      "open/dangling_fk[account_uuid]"],
+        ("I: more than one row per account and due month",): [
+            "fact/duplicate_key[account_uuid+anomes_key]", "fact/duplicate_row",
+            "open/duplicate_key[account_uuid+anomes_key]", "open/duplicate_row"],
         ("I vs fact_card_statement: rows not carried one to one",): ["fact/drop_row", "fact/empty_input"],
+        # The open row (df-ahua.4.12): lost, or not the sum of the account's unbilled charges.
+        ("I vs fact_transaction: rows not carried one to one",
+         "I vs fact_transaction: amount total not conserved"): ["open/drop_row", "open/empty_input"],
+        ("I vs fact_transaction: amount total not conserved",): ["open/flip_sign[valor_fatura]",
+                                                                 "open/nudge_amount[valor_fatura]"],
+        ("S: valor_fatura is null", "I vs fact_transaction: amount total not conserved"): [
+            "open/null_value[valor_fatura]"],
         ("S: valor_fatura is null",): ["fact/null_value[valor_fatura]"],
         ("S: due_date is null on a closed bill",): ["fact/null_value[due_date]"],
         ("I: valor_fatura is not a number",): ["fact/comma_decimal[valor_fatura]",
