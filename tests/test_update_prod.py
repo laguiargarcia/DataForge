@@ -265,8 +265,10 @@ def test_a_rollback_after_an_install_that_failed_returns_to_the_release_it_repla
             capture_output=True, text=True, errors="replace", check=False)
 
     def installed() -> str:
-        return subprocess.run([str(venv / "Scripts" / "python.exe"), "-c", "import dataforge; print(dataforge.RELEASE)"],
-                              capture_output=True, text=True, check=True).stdout.strip()
+        # -P: without it the repo's own dataforge, in the working directory, is the one imported.
+        return subprocess.run(
+            [str(venv / "Scripts" / "python.exe"), "-P", "-c", "import dataforge; print(dataforge.RELEASE)"],
+            capture_output=True, text=True, check=True).stdout.strip()
 
     def recorded(name: str) -> str:
         return json.loads((state / name).read_text(encoding="utf-8"))["id"]
