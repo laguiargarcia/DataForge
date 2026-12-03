@@ -56,8 +56,9 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 
 ## Known traps
 
-- Each `finance_daily` fetch replaces the raw partition of its UTC day, so a second run in a day
-  drops what only the first one saw (CLAUDE.md; target fix df-8x0m.23.10).
+- A second `finance_daily` run in a UTC day merges into that day's raw partition by `id` (df-fs58):
+  nothing the first run saw is dropped, but an id keeps only the later row
+  ([landing](casa.pipeline.landing.md); raw that only grows is df-8x0m.23.10).
 - The job-level `retry:` does not reach tasks (df-a16k); `fetch` has its own (`jobs/finance_daily/job.yaml`).
 
 ## Who it talks to

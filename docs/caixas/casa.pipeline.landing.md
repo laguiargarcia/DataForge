@@ -19,7 +19,7 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job
   ([raw2cleansed](casa.pipeline.raw2cleansed.md)).
-- It does not clean, dedupe or validate: no `validate()` call here.
+- It does not clean, dedupe a fetch or validate: no `validate()` call here (a same-day rerun drops only the earlier rows whose `id` it brings again, df-fs58).
 - The Pluggy client and the partition writer are in `scripts/functions/functions.py`
   ([functions](casa.pipeline.functions.md)).
 
@@ -46,8 +46,12 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 
 ## Known traps
 
-- **A second run in the same UTC day replaces that day's partition** (df-fs58, open): what only the
-  first fetch saw is lost.
+- **A second run in the same UTC day merges into that day's partition** (df-fs58): its rows first,
+  plus each row of the earlier run whose `id` it did not bring
+  (`scripts/functions/functions.py::_merge_same_day`). So the day's partition is the union of the
+  day's fetches, and a transaction gone between two fetches of one day is judged gone only by the
+  next day's fetch ([raw2cleansed](casa.pipeline.raw2cleansed.md)). Raw that only grows, one file per
+  fetch, is still the target (`landingAlvo`, df-8x0m.23.10).
 - On Windows the raw write fails while another process holds `data.parquet` open
   ([functions](casa.pipeline.functions.md)).
 - `ingested_at` is day-granular on purpose (its comment, `landing2raw.py::ingested_at`).

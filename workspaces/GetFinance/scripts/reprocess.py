@@ -10,9 +10,9 @@ that failed (df-zwwcn).
 
 Lossless as far as raw is: raw is the parquet system-of-record, this job never writes it, and the
 raw2cleansed* transforms glob every partition (incl. aged-out ids Pluggy no longer returns). One
-partition per UTC day accumulates, but a second fetch in the same UTC day replaces that day's
-partition (write_parquet_partition, df-fs58): what only the first fetch saw is gone from raw, and
-no reprocess brings it back. Manual/explicit only — NEVER scheduled.
+partition per UTC day accumulates; a second fetch in the same UTC day merges into it by id
+(write_parquet_partition, df-fs58), so an id keeps only its latest row of that day.
+Manual/explicit only — NEVER scheduled.
 
   reprocess.py --source raw --target cleansed --entity transactions|accounts|investments|bills|all
   reprocess.py --source raw --target cleansed --entity all --dry-run

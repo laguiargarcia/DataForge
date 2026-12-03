@@ -75,7 +75,7 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 Rules that follow from this table:
 
 - **Never write to `data/raw/` or `data/edicao.db` from an experiment, a test or a one-off script.**
-  Only `landing/landing2raw.py` writes raw (new partitions only, never rewrites), and only the house server or
+  Only `landing/landing2raw.py` writes raw (one partition per UTC day; a same-day rerun merges into it by id, df-fs58), and only the house server or
   `scripts/report/carga_inicial_edicao.py` writes `edicao.db`. A change to `landing2raw.py` deserves
   extra care: it is the one script whose bug cannot be undone by a rerun.
 - Before a risky change near raw (a migration, a rename), run the backup by hand first:

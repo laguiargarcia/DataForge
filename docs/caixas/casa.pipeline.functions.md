@@ -26,6 +26,8 @@ It does not hold business rules of classification or edits: those are [regras](c
 ## Rules and invariants
 
 - The raw write is atomic: temp file, `fsync`, `os.replace` (`scripts/functions/functions.py::write_parquet_partition`; df-ahua.10.5).
+- A raw write to a day partition that already exists merges by `id`: the new rows first, then the old
+  rows whose `id` the new write did not bring (`scripts/functions/functions.py::_merge_same_day`; df-fs58).
 - `validate` raises `DataValidationError` on any `impossible` finding and writes the suspicious ones
   to the check's findings file: what that file holds and why it quotes only ids and dates is
   [achados](casa.pipeline.achados.md).
