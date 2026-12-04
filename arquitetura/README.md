@@ -217,7 +217,7 @@ da docstring dele:
    regra 3 pede, que recebe o erro de `codigo` da regra 7.
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
-para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import delta_pool` roda
+para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import compat` roda
 `dataforge/__init__.py`, que registra os tipos de task, então quem importa precisa de seta para o
 dono desse `__init__.py`. Conta porque o código roda de fato no processo de quem importa; avisar
 deixaria a dependência fora do desenho, e não contar esconderia o caso que motivou a regra. Não

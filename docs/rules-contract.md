@@ -50,12 +50,14 @@ of a medium or large bead of partial uncertainty or more). The file is the truth
 ## The experiment (A/B)
 
 `.claude/experimento.json` (`{"nome": "...", "b": {"regras": {...}}}`) puts its values over the
-contract for about half of the sessions (arm B); arm A gets the contract as it is. Running now:
-`roteiro-v1` (df-q9xl; `roteiro-v0` was stopped on 2026-11-17, before it had data). Arm B adds: a
-`vol:2` bead is implemented by a subagent and a `vol:3` bead is split; subagents are launched by
-role (`busca`, `implementador`, `revisor`, in `.claude/agents/`) following the `orquestrar` skill,
-each on the model the `modelo_do_subagente` rule names for its role;
-review follows the `revisar` skill; a test that keeps failing follows the `depurar` skill. The
-skills and roles are installed for every session, but only a session whose rules block names them
-uses them. Creating, changing or removing the experiment file is a `modo` bead, tied to a note in
-claudemain's `pesquisa/experimentos/`.
+contract for about half of the sessions (arm B); arm A gets the contract as it is. Without the
+file every session gets the contract as it is.
+
+**Running now: none.** `roteiro-v0` was stopped on 2026-11-17, before it had data. `roteiro-v1`
+(df-q9xl) was stopped on 2026-12-03 without adopting its route (df-ulau3): its arm B had a `vol:2`
+bead implemented by a subagent and a `vol:3` bead split, and cost more tokens, left more defects
+after closing and did not cut Lucas's messages per hour (note in claudemain's
+`pesquisa/experimentos/2026-11-17-roteiro-v1.md`). The `orquestrar`, `revisar` and `depurar` skills
+and the `busca`, `implementador` and `revisor` roles (`.claude/agents/`) stay installed for any
+session that launches a subagent by choice. Creating, changing or removing the experiment file is
+a `modo` bead, tied to a note in claudemain's `pesquisa/experimentos/`.

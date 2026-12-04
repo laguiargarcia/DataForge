@@ -12,10 +12,10 @@ model {
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
       }
     }
-    apiHoje = componente 'API HTTP' {
+    apiHoje = componente 'API de admin' {
       #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos'
+      description 'O servidor FastAPI da administração: workspaces, jobs, execuções, triggers, presença e o stream de eventos; não serve dado de produto (engine-scope.md)'
       technology 'Python, FastAPI'
       metadata {
         codigo ['dataforge/api']
@@ -80,15 +80,6 @@ model {
       technology 'Python'
       metadata {
         codigo ['dataforge/compat.py']
-      }
-    }
-    deltaPoolHoje = componente 'Leituras Delta' {
-      #servidoPelaProd
-      link ../docs/caixas/casa.dataforge.deltaPool.md 'doc'
-      description 'As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8)'
-      technology 'Python, polars, deltalake'
-      metadata {
-        codigo ['dataforge/delta_pool.py']
       }
     }
     instanciaHoje = componente 'Instância e presença' {
@@ -161,11 +152,6 @@ model {
   casaHoje.dataforgeHoje.apiHoje -[leitura]-> casaHoje.pipelineHoje.pastaScriptsHoje 'Lista os scripts do workspace para o editor de job e confere que o script de cada task existe' {
     metadata {
       codigo ['dataforge/api/routers/jobs.py']
-    }
-  }
-  casaHoje.dataforgeHoje.apiHoje -[leitura]-> casaHoje.lagoHoje 'Serve o curated pela rota genérica' {
-    metadata {
-      codigo ['dataforge/api/routers/tables.py']
     }
   }
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.dbDataforgeHoje 'Lê o histórico; grava os runs que inicia' {
@@ -295,11 +281,6 @@ model {
       codigo ['dataforge/api/routers/triggers.py']
     }
   }
-  casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.deltaPoolHoje 'Lê o curated nas threads do pool' {
-    metadata {
-      codigo ['dataforge/api/routers/tables.py']
-    }
-  }
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.instanciaHoje 'O /health, o registro das janelas, a conta dos jobs do servidor e o pedido de desligamento' {
     metadata {
       codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/instance.py', 'dataforge/api/routers/jobs.py']
@@ -427,7 +408,7 @@ model {
 views {
   view hoje-componentes-dataforge of casaHoje.dataforgeHoje {
     title 'Hoje: componentes do DataForge'
-    description 'Quase todo componente usa o Compat (caminhos, banco, porta), menos Definição do workspace e Leituras Delta; essas setas estão no modelo e ficam fora desta vista'
+    description 'Quase todo componente usa o Compat (caminhos, banco, porta), menos Definição do workspace; essas setas estão no modelo e ficam fora desta vista'
     include *
     exclude * -> casaHoje.dataforgeHoje.compatHoje
     // Os arquivos do workspace que Definição, Compat e API leem (componentes-pipeline.c4); as leituras do

@@ -9,28 +9,24 @@
 //   no hoje (vistas hoje-componentes-*). As regras 3, 4, 7 e 8 do checker não valem no alvo
 //   (README): um espelho inteiro do hoje ficaria solto do código e ficaria falso em silêncio.
 // - Um componente que existe tem o id de hoje com o sufixo Alvo e o mesmo codigo; uma seta que existe
-//   e não muda, o mesmo título e codigo. Exceções: dois ids, porque o do hoje com Alvo já é de um
-//   contêiner ou banco do alvo.c4 (servidorHoje é nucleoAlvo; historicoHoje, historicoRunsAlvo); e o
-//   re-corte da API do DataForge, para o que sai ser um componente inteiro: rotaTabelasAlvo leva
-//   dataforge/api/routers/tables.py, que no hoje é do apiHoje.
+//   e não muda, o mesmo título e codigo. Exceção: dois ids, porque o do hoje com Alvo já é de um
+//   contêiner ou banco do alvo.c4 (servidorHoje é nucleoAlvo; historicoHoje, historicoRunsAlvo).
 // - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
 //   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
 //   a task extrato e o backup leem. O ninho.db e o edicao.db são o banco do app: as duas cópias do
 //   backup viram uma seta só.
-// - O que sai do DataForge vira componente #sai: a rota genérica de tabelas (api/routers/tables.py) e
-//   as leituras Delta, que saem com ela. A hospedagem de apps, a janela do app e o atalho já saíram
-//   (df-8x0m.23.62), do hoje e do alvo.
+// - O que saiu do DataForge saiu do hoje e do alvo: a hospedagem de apps, a janela do app e o atalho
+//   (df-8x0m.23.62), a rota genérica de tabelas e as leituras Delta (df-8x0m.23.63).
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
 //   vista dá, depois das regras de tag, a cor (e o título, quando falta) da marca da seta daquele nível.
 model {
   extend casaAlvo.dataforgeAlvo {
     apiAlvo = componente 'API de admin' {
-      #muda #servidoPelaProd
+      #servidoPelaProd
       link ../docs/subsystems/api.md 'doc'
-      description 'O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas; existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)'
+      description 'O servidor FastAPI da administração: workspaces, jobs, execuções, triggers, presença e o stream de eventos; não serve dado de produto (engine-scope.md)'
       technology 'Python, FastAPI'
       metadata {
-        bead 'df-8x0m.23.63'
         codigo ['dataforge/api']
       }
     }
@@ -60,16 +56,6 @@ model {
       technology 'Python, pydantic, PyYAML'
       metadata {
         codigo ['dataforge/models.py', 'dataforge/parser.py', 'dataforge/yamlio.py', 'dataforge/cron.py']
-      }
-    }
-    deltaPoolAlvo = componente 'Leituras Delta' {
-      #sai #servidoPelaProd
-      link ../docs/caixas/casa.dataforge.deltaPool.md 'doc'
-      description 'As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com a rota genérica de tabelas, que a usa; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)'
-      technology 'Python, polars, deltalake'
-      metadata {
-        bead 'df-8x0m.23.63'
-        codigo ['dataforge/delta_pool.py']
       }
     }
     guiAlvo = componente 'Tela de admin' {
@@ -132,16 +118,6 @@ model {
       technology 'Python'
       metadata {
         bead 'df-2kia'
-      }
-    }
-    rotaTabelasAlvo = componente 'Rota genérica de tabelas' {
-      #sai #servidoPelaProd
-      link ../docs/subsystems/api.md 'doc'
-      description '/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)'
-      technology 'Python, FastAPI, polars'
-      metadata {
-        bead 'df-8x0m.23.63'
-        codigo ['dataforge/api/routers/tables.py']
       }
     }
   }
@@ -360,20 +336,6 @@ model {
       codigo ['dataforge/api/routers/triggers.py']
     }
   }
-  casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.dataforgeAlvo.deltaPoolAlvo 'Lê o curated nas threads do pool' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.63'
-      codigo ['dataforge/api/routers/tables.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.rotaTabelasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Serve o curated pela rota genérica' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.63'
-      codigo ['dataforge/api/routers/tables.py']
-    }
-  }
   casaAlvo.dataforgeAlvo.cliAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
     #sai
     metadata {
@@ -492,20 +454,6 @@ model {
     #novo
     metadata {
       bead 'df-2kia'
-    }
-  }
-  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.rotaTabelasAlvo 'Inclui a rota de tabelas' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.63'
-      codigo ['dataforge/api/__init__.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Pasta do workspace e do curated' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.63'
-      codigo ['dataforge/api/routers/tables.py']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.publicadasAlvo 'Lança a conferência ao fim de cada job que escreve uma tabela publicada' {
