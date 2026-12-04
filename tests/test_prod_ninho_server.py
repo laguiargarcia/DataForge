@@ -18,6 +18,8 @@ from typing import ClassVar
 
 import pytest
 
+from scripts import finance_workspace
+
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the prod scripts run in Windows PowerShell")
 
 PROD = Path(__file__).resolve().parents[1] / "scripts" / "prod"
@@ -238,7 +240,7 @@ def test_the_configuration_the_register_script_writes_starts_the_server(instalad
     started = _start(casa, server_exit=0)
     assert started.returncode == 0, started.stdout + started.stderr
     [run] = _runs(casa)
-    assert run["env"] == {"NINHO_WORKSPACE": str(home / "workspaces" / "GetFinance"),
+    assert run["env"] == {"NINHO_WORKSPACE": str(finance_workspace.in_home(home)),
                           "NINHO_BANCO": str(home / "ninho-dados" / "ninho.db")}
 
 

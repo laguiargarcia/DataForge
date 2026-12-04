@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from hypothesis import HealthCheck, given, settings, strategies as st
 
-from scripts import leakguard, leakguard_files, leakguard_patterns, leakguard_values
+from scripts import finance_workspace, leakguard, leakguard_files, leakguard_patterns, leakguard_values
 from tests import leakguard_fixtures
 from tests.leakguard_fixtures import (
     CPF, NO_DATA, NO_SOURCE, NUMBER_BARE, OWNER, RECEIVER, _clean_env, _git, _init, make_workspace, run,
@@ -26,8 +26,9 @@ workspace = pytest.fixture(leakguard_fixtures.workspace)
 
 
 GUARD = Path(leakguard.__file__)
-# The guard's parts beside the command (df-n8ac.36): a copy of the command needs them beside it.
-GUARD_PARTS = sorted(GUARD.parent.glob("leakguard_*.py"))
+# The guard's parts beside the command (df-n8ac.36), and the one place it reads the finance workspace's
+# folder from (scripts/finance_workspace.py): a copy of the command needs them beside it.
+GUARD_PARTS = [*sorted(GUARD.parent.glob("leakguard_*.py")), GUARD.parent / "finance_workspace.py"]
 
 
 # ---------------------------------------------------------------------------- a clean run
@@ -57,7 +58,7 @@ def _cli_repo(tmp_path, monkeypatch):
     # The parts are excluded like a gitignored file, so the scratch repo tracks the command alone, as
     # before the guard was split; _cli puts them beside the copy it runs (a worktree checks out none).
     with (repo / ".git" / "info" / "exclude").open("a", encoding="utf-8") as exclude:
-        exclude.write("scripts/leakguard_*.py\n")
+        exclude.write("scripts/leakguard_*.py\nscripts/finance_workspace.py\n")
     return repo
 
 
@@ -107,14 +108,14 @@ def test_the_command_without_real_data_or_its_waiver_fails_outside_ci(tmp_path, 
 def test_the_command_finds_the_data_directory_of_a_workspace_in_the_checkout(tmp_path, monkeypatch):
     repo = _cli_repo(tmp_path, monkeypatch)
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
-    make_workspace(repo / "workspaces" / "GetFinance")
+    ws = make_workspace(repo / finance_workspace.FOLDER)
     (repo / ".gitignore").write_text("workspaces/*/data/\nworkspaces/*/.env\n", encoding="utf-8")
     (repo / "fixture.py").write_text(f"OWNER = '{OWNER}'\n", encoding="utf-8")
     _git("add", "-A", cwd=repo)
     result = _cli(repo, repo / "scripts" / "leakguard.py", "--all")
     assert result.returncode == 1
     assert "REAL: fixture.py:1 -> 'fu…'" in result.stderr
-    assert "raw.accounts.owner from GetFinance" in result.stderr
+    assert f"raw.accounts.owner from {ws.name}" in result.stderr
 
 
 def test_a_force_added_ignored_file_is_private(tmp_path, monkeypatch):

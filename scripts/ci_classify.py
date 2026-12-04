@@ -56,6 +56,10 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # scripts/: finance_workspace
+
+import finance_workspace
+
 DOC_FOLDERS = ("docs", "arquitetura")
 CODE_FOLDERS = ("scripts", "tests", "dataforge")
 SYMLINK = "120000"   # git's file mode of a symbolic link
@@ -72,7 +76,7 @@ TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
 # environment and the workflow with its actions.
-GETFINANCE_PATHS = ("workspaces/GetFinance/", ENGINE, "tests/crash_sweep.py", "tests/__init__.py",
+GETFINANCE_PATHS = (f"{finance_workspace.FOLDER}/", ENGINE, "tests/crash_sweep.py", "tests/__init__.py",
                     *ENVIRONMENT, GITHUB)
 # What the GUI tests depend on (df-n8ac.60.2), matched like TESTLOOP_PATHS: the engine (dataforge/: the
 # GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*

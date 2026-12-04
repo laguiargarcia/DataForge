@@ -42,8 +42,12 @@ from ninho.financas import aplicar, edicoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.app import app
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
+
+import finance_workspace
+
 RAIZ = Path(__file__).resolve().parents[2]
-WORKSPACE = RAIZ / "workspaces" / "GetFinance"
+WORKSPACE = RAIZ / finance_workspace.FOLDER
 # Never reach a job the server starts: they point the pipeline at real data.
 _FORA = ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")
 # The skeleton's other people: the suffix of their two variables and their one module.
@@ -52,13 +56,13 @@ _OUTRAS = (("_LISTA", ("lista",)), ("_DESEJOS", ("desejos",)))
 
 def _rodar(home: Path, job: str) -> None:
     """`dataforge run GetFinance <job>` with <home> as DATAFORGE_HOME; its output goes to stderr."""
-    subprocess.run([sys.executable, "-m", "dataforge", "run", "GetFinance", job], cwd=home,
+    subprocess.run([sys.executable, "-m", "dataforge", "run", finance_workspace.NAME, job], cwd=home,
                    env={**os.environ, "DATAFORGE_HOME": str(home)}, stdout=sys.stderr, check=True)
 
 
 def preparar(home: Path) -> Path:
     """The GetFinance workspace copied under <home>/workspaces, after finance_demo ran there."""
-    copia = home / "workspaces" / "GetFinance"
+    copia = finance_workspace.in_home(home)
     shutil.copytree(WORKSPACE, copia,
                     ignore=shutil.ignore_patterns("data", "tests", ".pytest_cache", "__pycache__"))
     _rodar(home, "finance_demo")

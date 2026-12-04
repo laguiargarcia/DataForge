@@ -16,6 +16,7 @@ from ninho.financas import edicoes, leitura
 from ninho.financas.rotas import SEM_DONO
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
+from scripts import finance_workspace
 from tests.ninho.conftest import ANA, BETO, IDS, Cliente
 from tests.ninho.test_conferencia import ATE, CONTA, _conferencia
 from tests.ninho.test_extratos import A_LINHAS, _pdf_de, _texto, _trocar_job
@@ -41,7 +42,7 @@ def _lago(origem, destino, com_ana: bool, outros: tuple[tuple[str | None, str, f
     """A copy of the synthetic run at <destino>, ana's edits adopted, whose every table with ``pessoa``
     holds ana's rows (when <com_ana>) and her rows as each of <outros> (owner, id suffix, amount factor)."""
     shutil.copytree(origem.parents[1], destino)
-    workspace = destino / "workspaces" / "GetFinance"
+    workspace = finance_workspace.in_home(destino)
     _conferencia(workspace)
     with edicoes.aberto(workspace, [ANA_ID]):   # ana adopts the seed before beto gets the module
         pass
@@ -177,7 +178,7 @@ def test_com_um_dono_so_cada_rota_responde_o_mesmo_que_a_leitura_sem_filtro(clie
 def todos(lagos, tmp_path, monkeypatch):
     """The test's own copy of the lake of everyone, for the writes."""
     shutil.copytree(lagos["todos"].parents[1], tmp_path / "home")
-    workspace = tmp_path / "home" / "workspaces" / "GetFinance"
+    workspace = finance_workspace.in_home(tmp_path / "home")
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     return workspace
 
@@ -235,7 +236,7 @@ def test_o_efeito_de_uma_regra_conta_so_as_transacoes_da_pessoa(cliente, lagos, 
     regra = {"padrao": "LIVRARIA CULTURA", "subcategoria": sub}
     com_os_outros = cliente.post("/api/financas/regras", json=regra, auth=ANA)
     shutil.copytree(lagos["ana"].parents[1], tmp_path / "so-da-ana")
-    monkeypatch.setenv("NINHO_WORKSPACE", str(tmp_path / "so-da-ana" / "workspaces" / "GetFinance"))
+    monkeypatch.setenv("NINHO_WORKSPACE", str(finance_workspace.in_home(tmp_path / "so-da-ana")))
     so_dela = cliente.post("/api/financas/regras", json=regra, auth=ANA)
     assert (com_os_outros.status_code, com_os_outros.content) == (201, so_dela.content)
     assert so_dela.json()["efeito"]["casa"] > 0

@@ -37,6 +37,10 @@ from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
+
+import finance_workspace
+
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 BASELINE = HERE / "baseline.json"
@@ -63,7 +67,7 @@ DIRECT_DELTA_READS = {"read_delta", "scan_delta"}
 NINHO = "ninho/"
 LAKE_READ_HOME = ("ninho/financas/leitura.py", "_ler")
 LAKE_READERS = {"read_delta", "scan_delta", "read_parquet", "scan_parquet", "DeltaTable"}
-PUBLISHED_LIST = "workspaces/GetFinance/scripts/report/publicadas.py"
+PUBLISHED_LIST = f"{finance_workspace.FOLDER}/scripts/report/publicadas.py"
 PUBLISHED_LAYER = "curated"
 # The project rules a line may suppress with `# noqa: <code> -- why` (the reason is DF001's to demand).
 SUPPRESSIBLE = {"DF006"}

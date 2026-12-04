@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from scripts import finance_workspace
 from tests.sessions_repo import add_worktree, git, make_repo, write
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="deploy.sh runs in WSL (bash, wslpath)")
@@ -25,6 +26,7 @@ pty = pytest.importorskip("pty")
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "prod" / "deploy.sh"
 MIRROR = SCRIPT.with_name("mirror_workspace.py")
 MODELO = SCRIPT.parents[1] / "arquitetura" / "modelo.py"
+WHERE = SCRIPT.parents[1] / "finance_workspace.py"
 
 _STUBS = {
     # uv build --wheel --out-dir DIR SRC / uv export ... --output-file FILE
@@ -97,10 +99,11 @@ def prod(tmp_path):
     write(repo / ".python-version", "3.14\n")
     write(repo / "scripts" / "prod" / "mirror_workspace.py", MIRROR.read_text(encoding="utf-8"))
     write(repo / "scripts" / "arquitetura" / "modelo.py", MODELO.read_text(encoding="utf-8"))
+    write(repo / "scripts" / "finance_workspace.py", WHERE.read_text(encoding="utf-8"))
     write(repo / "ninho" / "telas" / "package.json", "{}\n")
     write(repo / "ninho" / "telas" / "dist" / "old.js", "old\n")
     write(repo / "ninho" / "identidade" / "logo.svg", "<svg/>\n")
-    write(repo / "workspaces" / "GetFinance" / "scripts" / "a.py", "a = 1\n")
+    write(repo / finance_workspace.FOLDER / "scripts" / "a.py", "a = 1\n")
     git(repo, "add", ".")
     git(repo, "commit", "-q", "-m", "release")
     bin_dir = tmp_path / "bin"
@@ -109,15 +112,15 @@ def prod(tmp_path):
         (bin_dir / name).write_text(body, encoding="utf-8")
         (bin_dir / name).chmod(0o755)
     home = tmp_path / "prod"
-    (home / "workspaces" / "GetFinance").mkdir(parents=True)
-    (home / "workspaces" / "GetFinance" / ".env").write_text("prod's own\n", encoding="utf-8")
+    finance_workspace.in_home(home).mkdir(parents=True)
+    (finance_workspace.in_home(home) / ".env").write_text("prod's own\n", encoding="utf-8")
     config = tmp_path / "prod.env"
     config.write_text(f"PROD_HOME={home}\nPROD_TMP={tmp_path / 'ctmp'}\n", encoding="utf-8")
     # UV: `uv run` exports the real uv's path, which deploy.sh prefers to PATH (df-n8ac.28).
     # DEPLOY_NOW: a Wednesday noon, outside the closed windows, whatever the real clock says.
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "UV": str(bin_dir / "uv"), "NPM": str(bin_dir / "npm"),
            "DATAFORGE_PROD_CONFIG": str(config), "STUB_LOG": str(tmp_path / "calls.log"),
-           "DEPLOY_NOW": OPEN, "STUB_SEE": str(home / "workspaces" / "GetFinance" / "scripts" / "a.py")}
+           "DEPLOY_NOW": OPEN, "STUB_SEE": str(finance_workspace.in_home(home) / "scripts" / "a.py")}
     return {"repo": repo, "env": env, "log": tmp_path / "calls.log", "home": home, "tmp": tmp_path}
 
 
@@ -469,7 +472,7 @@ def test_a_failed_smoke_test_puts_the_workspace_back_too(prod, before):
         assert not _mirrored(prod).exists()
     else:
         assert _mirrored(prod).read_text(encoding="utf-8") == before
-    assert (prod["home"] / "workspaces" / "GetFinance" / ".env").read_text(encoding="utf-8") == "prod's own\n"
+    assert (finance_workspace.in_home(prod["home"]) / ".env").read_text(encoding="utf-8") == "prod's own\n"
     assert "back as it was before the mirror" in r.stdout
 
 
@@ -518,15 +521,30 @@ def test_without_the_prod_config_nothing_is_deployed(prod, tmp_path):
 
 
 def _mirrored(prod) -> Path:
-    return prod["home"] / "workspaces" / "GetFinance" / "scripts" / "a.py"
+    return finance_workspace.in_home(prod["home"]) / "scripts" / "a.py"
 
 
 def test_the_workspace_of_the_same_commit_is_mirrored_after_the_install(prod):
     r = _deploy(prod["repo"], prod["env"])
     assert r.returncode == 0, r.stderr
     assert _mirrored(prod).read_text(encoding="utf-8") == "a = 1\n"
-    assert (prod["home"] / "workspaces" / "GetFinance" / ".env").read_text(encoding="utf-8") == "prod's own\n"
+    assert (finance_workspace.in_home(prod["home"]) / ".env").read_text(encoding="utf-8") == "prod's own\n"
     assert "1 written" in r.stdout
+
+
+def test_the_mirror_takes_the_folder_the_commit_names(prod):
+    """df-8x0m.23.14.2: the deploy reads the workspace's folder from scripts/finance_workspace.py of the
+    commit it deploys, so a commit that moves the folder mirrors it from its new place."""
+    repo = prod["repo"]
+    where = repo / "scripts" / "finance_workspace.py"
+    where.write_text(where.read_text(encoding="utf-8").replace(f'FOLDER = "{finance_workspace.FOLDER}"',
+                                                               'FOLDER = "elsewhere/finance"'), encoding="utf-8")
+    (repo / "elsewhere").mkdir()
+    git(repo, "mv", finance_workspace.FOLDER, "elsewhere/finance")
+    git(repo, "commit", "-q", "-am", "move")
+    r = _deploy(repo, prod["env"])
+    assert r.returncode == 0, r.stderr
+    assert _mirrored(prod).read_text(encoding="utf-8") == "a = 1\n"
 
 
 @pytest.mark.parametrize("rc", ["3", "4", "5", "1"])
@@ -536,7 +554,7 @@ def test_no_mirror_when_the_install_did_not_go_through(prod, rc):
 
 
 def test_prod_still_a_git_checkout_installs_the_engine_but_keeps_the_workspace(prod):
-    (prod["home"] / "workspaces" / "GetFinance" / ".git").mkdir()
+    (finance_workspace.in_home(prod["home"]) / ".git").mkdir()
     r = _deploy(prod["repo"], prod["env"])
     assert r.returncode == 0, r.stderr
     assert "still a git checkout" in r.stdout
@@ -545,7 +563,7 @@ def test_prod_still_a_git_checkout_installs_the_engine_but_keeps_the_workspace(p
 
 
 def test_a_failed_mirror_rolls_the_engine_back(prod):
-    ws = prod["home"] / "workspaces" / "GetFinance"
+    ws = finance_workspace.in_home(prod["home"])
     shutil.rmtree(ws)
     ws.write_text("a file where the workspace folder goes\n", encoding="utf-8")
     r = _deploy(prod["repo"], prod["env"])

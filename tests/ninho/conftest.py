@@ -15,8 +15,9 @@ from ninho.financas import edicoes
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
 from ninho.servidor.app import app
+from scripts import finance_workspace
 
-WORKSPACE = Path(__file__).resolve().parents[2] / "workspaces" / "GetFinance"
+WORKSPACE = Path(__file__).resolve().parents[2] / finance_workspace.FOLDER
 ANA = ("ana", "senha-falsa-da-ana")
 BETO = ("beto", "senha-falsa-do-beto")
 AUTH = ANA
@@ -59,7 +60,7 @@ def rodar_job(home: Path, job: str) -> None:
     """`dataforge run GetFinance <job>` with <home> as DATAFORGE_HOME, as a process of its own."""
     env = {k: v for k, v in os.environ.items() if k not in ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")}
     env["DATAFORGE_HOME"] = str(home)
-    result = subprocess.run([sys.executable, "-m", "dataforge", "run", "GetFinance", job],
+    result = subprocess.run([sys.executable, "-m", "dataforge", "run", finance_workspace.NAME, job],
                             cwd=home, env=env, capture_output=True, text=True, encoding="utf-8",
                             timeout=600, check=False)
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-2000:]
@@ -86,7 +87,7 @@ def rodar_demo_uma_vez(pasta: Path) -> Path:
             time.sleep(0.2)
         return home
     try:
-        shutil.copytree(WORKSPACE, home / "workspaces" / "GetFinance",
+        shutil.copytree(WORKSPACE, finance_workspace.in_home(home),
                         ignore=shutil.ignore_patterns("data", "tests", "apps", ".pytest_cache", "__pycache__"))
         montar_demo(home)
     except BaseException as erro:
@@ -107,7 +108,7 @@ def montar_demo(home: Path) -> None:
     as the first seed left it, with the placeholder owner, so the tests of the adoption still find it;
     ana's first request adopts it again, the same edits the lake was classified with."""
     rodar_job(home, "finance_demo")
-    workspace = home / "workspaces" / "GetFinance"
+    workspace = finance_workspace.in_home(home)
     arquivo = banco_de_edicoes.caminho(workspace)
     semente = arquivo.read_bytes()
     with edicoes.aberto(workspace, [IDS["ana"]]):   # opening with the list is what adopts
@@ -130,7 +131,7 @@ def workspace_demo(tmp_path_factory):
     feito = rodar_demo_uma_vez(pasta_da_execucao(tmp_path_factory.getbasetemp()))
     home = tmp_path_factory.mktemp("home")
     shutil.copytree(feito, home, dirs_exist_ok=True)
-    return home / "workspaces" / "GetFinance"
+    return finance_workspace.in_home(home)
 
 
 @pytest.fixture
@@ -138,7 +139,7 @@ def workspace(workspace_demo, tmp_path):
     """A test's own copy of the synthetic run, for tests that write edits or run a job."""
     home = tmp_path / "home"
     shutil.copytree(workspace_demo.parents[1], home, dirs_exist_ok=True)
-    return home / "workspaces" / "GetFinance"
+    return finance_workspace.in_home(home)
 
 
 @pytest.fixture(autouse=True)

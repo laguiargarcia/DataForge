@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from scripts import finance_workspace
 from scripts.arquitetura import docs, modelo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,6 +61,7 @@ def test_conferir_command_exits_1_naming_the_element_on_a_failing_model(tmp_path
     """The CLI on a copy of the scripts whose model has an element without a doc link."""
     shutil.copytree(ROOT / "scripts" / "arquitetura", tmp_path / "scripts" / "arquitetura",
                     ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(ROOT / "scripts" / "finance_workspace.py", tmp_path / "scripts")
     (tmp_path / "arquitetura").mkdir()
     (tmp_path / "arquitetura" / "modelo.json").write_text(json.dumps(_model(_element("casaHoje.semDocHoje"))),
                                                           encoding="utf-8")
@@ -573,13 +575,14 @@ def test_citations_are_checked_in_every_doc_but_the_adrs_index_and_history(repo)
 
 
 def test_getfinance_docs_resolve_from_the_workspace(repo):
-    ws = repo / "workspaces" / "GetFinance"
+    folder = finance_workspace.FOLDER
+    ws = repo / folder
     (ws / "jobs").mkdir(parents=True)
     (ws / "jobs" / "job.yaml").write_text("a\nb\n", encoding="utf-8")
-    assert _citing(repo, "`jobs/job.yaml:2`\n", "workspaces/GetFinance/docs/a.md") == []
-    assert _citing(repo, "`jobs/job.yaml:3`\n", "workspaces/GetFinance/docs/a.md") == [
-        "error: workspaces/GetFinance/docs/a.md:2: jobs/job.yaml:3 is past the end of "
-        "workspaces/GetFinance/jobs/job.yaml (2 lines)"]
+    assert _citing(repo, "`jobs/job.yaml:2`\n", f"{folder}/docs/a.md") == []
+    assert _citing(repo, "`jobs/job.yaml:3`\n", f"{folder}/docs/a.md") == [
+        f"error: {folder}/docs/a.md:2: jobs/job.yaml:3 is past the end of "
+        f"{folder}/jobs/job.yaml (2 lines)"]
 
 
 def test_a_url_port_or_a_time_is_no_citation(repo):
