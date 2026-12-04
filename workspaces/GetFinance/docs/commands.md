@@ -48,9 +48,7 @@ dataforge run GetFinance reclassificar     # reapply the category rules and the 
 dataforge run GetFinance backup            # zip data/raw, edicao.db, extratos/ and ninho.db (see the README, Backup)
 ```
 
-`bin/run.sh` (WSL/Linux) and `bin/run.ps1` (PowerShell) are unused leftovers, to delete or fix in
-DataForge df-o0cc; what they run, and why it is not prod's entry point:
-[bin](../../../docs/caixas/casa.pipeline.bin.md). Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
+Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
 
 ## Production schedule (Windows Task Scheduler)
 
