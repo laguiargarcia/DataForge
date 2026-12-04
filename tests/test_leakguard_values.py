@@ -43,6 +43,23 @@ def test_real_values_come_from_raw_edicao_and_env(workspace):
         assert values.get(expected) == source, expected
 
 
+def test_a_raw_partition_is_read_with_only_the_columns_the_guard_takes(workspace, monkeypatch):
+    """Raw sits on a slow (Windows) disk on the owner's machine: each partition is read with the
+    columns the guard reads values from, never whole (the made-up accounts also hold one it does not take: name)."""
+    read = []
+    real_read = pl.read_parquet
+
+    def spy(*args, **kwargs):
+        frame = real_read(*args, **kwargs)
+        read.append(set(frame.columns))
+        return frame
+
+    monkeypatch.setattr(pl, "read_parquet", spy)
+    columns = leakguard_values._raw_columns(workspace / "data" / "raw")
+    assert read
+    assert set().union(*read) == {col for _, col in columns}
+
+
 def test_short_descriptions_dates_short_words_and_temp_files_are_not_real_values(workspace):
     values = leakguard_values.real_values(workspace)
     for absent in ["padaria", "netflix", "x", "conta", "2026-11-20", "2026-11-12t09:00:00.000z",
