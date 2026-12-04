@@ -3,7 +3,7 @@ topic: compat.py path and database URL discipline
 read_when: Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL
 subsystem: compat
 last_synced_at: "2026-05-23T01:13:02Z"
-related_issues: [df-3ul]
+related_issues: [df-3ul, df-7cyk]
 code:
   - dataforge/compat.py
 status: pronto
@@ -34,14 +34,23 @@ Public API (the only sanctioned interface for path/URL work):
   (`dataforge/compat.py::data_dir`: the folder per platform, created on first call)
 - `db_url(path: Path) -> str` — returns `sqlite:///` URL with forward slashes (Windows-safe via `as_posix()`); always pass the full path including the filename (`db_url(data_dir() / "dataforge.db")`)
 - `resolve_db(db, workspace_path) -> str` — returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_path / "data" / "dataforge.db")`, creating `data/` (`::resolve_db`; which commands write another store: [db.md](db.md), "Where the rows live")
-- `resolve_workspace(name) -> Path` — a name gives `data_dir()/workspaces/<name>`, refused with
-  `ValueError` when the name is not valid or that folder has no `workspace.yaml`; no name gives the
-  cwd when it holds `workspace.yaml`, else `ValueError` (`dataforge/compat.py::resolve_workspace`)
-- `list_workspaces() -> list[Path]` — enumerates the workspaces under `data_dir() / "workspaces/"` whose folder name `resolve_workspace` accepts; a folder with any other name is skipped with a warning
+- `resolve_workspace(name) -> Path` — a registered name (below) gives its registered folder, which
+  must hold `workspace.yaml`; any other name gives `data_dir()/workspaces/<name>`. Refused with
+  `ValueError` when the name is not valid or the folder has no `workspace.yaml` (the CLI answers
+  exit 2, an invalid request); no name gives the cwd when it holds `workspace.yaml`, else
+  `ValueError` (`dataforge/compat.py::resolve_workspace`)
+- `list_workspaces() -> list[Path]` — every workspace, sorted by name: the registered ones and the
+  folders under `data_dir() / "workspaces/"` whose name is not registered and that `resolve_workspace`
+  accepts; a folder with any other name, or a registered folder with no `workspace.yaml`, is skipped
+  with a warning. A workspace's name is `workspace_name(path)` (the registered name, else the folder's
+  name), never `path.name`
+- `workspace_registry() -> dict[str, Path]` / `workspace_name(path) -> str` — the registry below
+  (`dataforge/compat.py::workspace_registry`, `::workspace_name`)
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
-  `run_lock_path(workspace_dir)` is `<home of that workspace>/locks/<ws>.lock`, taken from the
-  workspace's path, which is `locks_dir()/<ws>.lock` for every real workspace under the home:
-  `::run_lock_path`) and `data_dir()/logs` (`background.log`, `gui.log`),
+  `run_lock_path(workspace_dir)` is `locks_dir()/<registered name>.lock` for a registered workspace,
+  else `<home of that workspace>/locks/<ws>.lock`, taken from the workspace's path, which is
+  `locks_dir()/<ws>.lock` for every real workspace under the home: `::run_lock_path`) and
+  `data_dir()/logs` (`background.log`, `gui.log`),
   both created on demand. Never build `data_dir() / "locks"` or `/ "logs"` inline.
 - `global_db_url()` — the URL of `data_dir()/dataforge.db` (`::global_db_url`).
 - `curated_dir(workspace_path)` — `<ws>/data/curated`, not created (`::curated_dir`).
@@ -52,6 +61,29 @@ Public API (the only sanctioned interface for path/URL work):
 - `force_offscreen_without_display()` — headless Qt on Linux with no display (`::force_offscreen_without_display`).
 - `valid_name(name)` — a workspace, job or trigger name of ASCII letters, digits, `-` and `_` only
   (`::valid_name`).
+
+## Registering a workspace outside `workspaces/` (df-7cyk)
+
+A workspace lives in `$DATAFORGE_HOME/workspaces/<name>` unless the registry names another folder
+for it. The registry is the file `$DATAFORGE_HOME/workspaces.yaml`, a YAML mapping of workspace name
+to folder; there is no command, registering is editing this file:
+
+```yaml
+Reports: ../projects/reports        # relative to $DATAFORGE_HOME
+Lab: /srv/lab-workspace             # or absolute
+```
+
+- No file (the usual case) means nothing is registered; every name is `workspaces/<name>`.
+- The name follows `valid_name`; the folder must hold a `workspace.yaml`. A registered folder that is
+  missing is an invalid request (`dataforge run` exits 2 and records no run); the workspace list
+  skips it with a warning.
+- A registered name wins over a folder `workspaces/<name>` of the same name, with a warning: moving a
+  workspace out and back is one line of this file.
+- A file that is not such a mapping, an invalid name, a folder that is not text, or two names for one
+  folder make every lookup fail with a `ValueError` naming the file, never a half-read registry.
+- Everything else keeps using the name: `run`, `scheduled-run`, the triggers' `workspace:`, the API
+  and the run history. The run lock of a registered workspace is `locks/<name>.lock` in the home;
+  its own `dataforge.db` (task rows) stays in its folder.
 
 ## Component diagram
 

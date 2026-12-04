@@ -3,7 +3,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from ...compat import global_db_url
+from ...compat import global_db_url, workspace_name
 from ...db import ExecucaoORM, JobRunORM, init_db, utcnow
 from ...models import Job, Task
 from .channels import get_channel
@@ -105,7 +105,7 @@ class MessageHandler:
 
             siblings = [r for r in task_results if r["name"] != task.name]
             variables = build_variables(
-                workspace=workspace_dir.name, job=job.name,
+                workspace=workspace_name(workspace_dir), job=job.name,
                 trigger=trigger, run_id=run_id or "",
                 status=pre_status,
                 started_at=run_started, finished_at=utcnow(),

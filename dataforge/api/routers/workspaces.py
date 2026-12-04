@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from dataforge.db import JobRunORM, init_db
 from dataforge.parser import load_jobs
-from dataforge.compat import global_db_url, list_workspaces
+from dataforge.compat import global_db_url, list_workspaces, workspace_name
 from dataforge.orphans import reconcile_or_log
 from dataforge.run_states import REFUSED
 
@@ -46,7 +46,7 @@ async def list_workspaces_endpoint():
     result = []
     with Session(global_engine) as session:
         for ws_path in workspace_paths:
-            ws_name = ws_path.name
+            ws_name = workspace_name(ws_path)
             jobs = []
             try:
                 loaded_jobs = load_jobs(ws_path)

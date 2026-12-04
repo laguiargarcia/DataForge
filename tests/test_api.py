@@ -30,6 +30,17 @@ def test_list_workspaces_returns_200(test_client, dataforge_home):
     assert isinstance(data, list)
 
 
+def test_list_workspaces_names_a_registered_workspace_by_its_registered_name(test_client, dataforge_home, tmp_path):
+    """A workspace registered in another folder (df-7cyk) is listed by the name the API takes back."""
+    folder = tmp_path / "projetos" / "financas"
+    folder.mkdir(parents=True)
+    (folder / "workspace.yaml").write_text("name: financas\n")
+    (dataforge_home / compat.REGISTRY_FILE).write_text(f"fin: {folder.as_posix()}\n")
+    response = test_client.get("/api/workspaces")
+    assert response.status_code == 200
+    assert [w["name"] for w in response.json()] == ["fin"]
+
+
 def test_list_workspaces_includes_jobs(test_client, dataforge_home):
     """GET /api/workspaces lists jobs and last_run_status per workspace."""
     ws = dataforge_home / "workspaces" / "acme"

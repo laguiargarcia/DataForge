@@ -144,7 +144,8 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
   (`ninho/financas/regras.py::edicao`): a change there needs a server restart. Provisional until the
   workspace moves to `ninho/financas` (df-8x0m.23.14).
 - The engine's home is taken as two folders above the workspace (`ninho/financas/aplicar.py::_chamar`); a workspace
-  elsewhere breaks the apply until the engine has a folder registry (df-7cyk).
+  elsewhere (the engine finds one through its folder registry, df-7cyk) breaks the apply until the
+  ninho gets the home by configuration (df-8x0m.23.14).
 - `NINHO_DATAFORGE` overrides which `dataforge` runs; else the one next to this Python
   (`ninho/financas/aplicar.py::_comando`).
 - Sonar S6350 flags the `subprocess.run` of `_chamar` (`ninho/financas/aplicar.py::_chamar`) as command injection;
@@ -177,5 +178,5 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 Same box as `casaAlvo.servidorAlvo.financasNinhoAlvo`. Planned: the only writer of the edits (the PC app
 was deleted, df-8x0m.23.61); reads published tables through domain
 routes (df-8x0m.23.45); imports the rules as a package and creates the edits tables and seed from
-its own package, not the workspace's, and `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14); asks the job by name once the engine has a folder registry (df-7cyk); what each
+its own package, not the workspace's, and `NINHO_WORKSPACE` changes when the workspace moves to `ninho/financas` (df-8x0m.23.14); asks the job by name, the workspace registered in the engine's folder registry; what each
 person sees (df-8x0m.23.6).

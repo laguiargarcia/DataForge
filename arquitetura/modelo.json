@@ -546,7 +546,7 @@
       "title": "API de admin"
     },
     {
-      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: acha o workspace pelo registro de pastas (df-7cyk); o registro no agendador vai para o Agendamento (df-2kia)",
+      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: o registro no agendador vai para o Agendamento (df-2kia)",
       "id": "casaAlvo.dataforgeAlvo.cliAlvo",
       "kind": "componente",
       "links": [
@@ -560,10 +560,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-7cyk",
-          "df-2kia"
-        ],
+        "bead": "df-2kia",
         "codigo": [
           "dataforge/cli.py",
           "dataforge/__main__.py"
@@ -576,7 +573,7 @@
       "title": "CLI (interface pública)"
     },
     {
-      "description": "Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME. Muda: a pasta de um workspace vem do registro de pastas, com workspaces/<nome> como padrão (df-7cyk)",
+      "description": "Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME e o registro de pastas de workspace (workspaces.yaml), com workspaces/<nome> como padrão",
       "id": "casaAlvo.dataforgeAlvo.compatAlvo",
       "kind": "componente",
       "links": [
@@ -586,11 +583,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-7cyk",
         "codigo": "dataforge/compat.py"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python",
@@ -824,7 +819,7 @@
       "title": "Pipeline do módulo finanças"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). Muda: vai para ninho/financas com o módulo; o DataForge acha a pasta pelo registro, df-7cyk",
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge",
       "id": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "kind": "banco",
       "links": [
@@ -834,10 +829,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.14",
-          "df-7cyk"
-        ],
+        "bead": "df-8x0m.23.14",
         "codigo": [
           "workspaces/GetFinance/workspace.yaml",
           "workspaces/GetFinance/jobs",
@@ -1058,7 +1050,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o registro de pastas do DataForge (df-7cyk), pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1070,7 +1062,6 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.14",
-          "df-7cyk",
           "df-8x0m.23.6.8"
         ],
         "codigo": [
@@ -1256,7 +1247,7 @@
       "title": "CLI"
     },
     {
-      "description": "Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME",
+      "description": "Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME e o registro de pastas de workspace (workspaces.yaml), com workspaces/<nome> como padrão",
       "id": "casaHoje.dataforgeHoje.compatHoje",
       "kind": "componente",
       "links": [
@@ -2764,13 +2755,10 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-7cyk",
         "codigo": "dataforge/compat.py"
       },
       "source": "casaAlvo.dataforgeAlvo.compatAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "technology": null,
       "title": "Acha a pasta pelo registro (padrão workspaces/<nome>) e confere o workspace.yaml"
@@ -4068,7 +4056,21 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.compatHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Acha e lista os workspaces pelo workspace.yaml",
+      "id": "casaHoje.dataforgeHoje.compatHoje -> casaHoje.dataforgeHoje.definicaoHoje: Lê o YAML do registro de pastas de workspace",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/compat.py"
+      },
+      "source": "casaHoje.dataforgeHoje.compatHoje",
+      "tags": [],
+      "target": "casaHoje.dataforgeHoje.definicaoHoje",
+      "technology": null,
+      "title": "Lê o YAML do registro de pastas de workspace"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.dataforgeHoje.compatHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Acha a pasta pelo registro (padrão workspaces/<nome>) e confere o workspace.yaml",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -4078,7 +4080,7 @@
       "tags": [],
       "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "technology": null,
-      "title": "Acha e lista os workspaces pelo workspace.yaml"
+      "title": "Acha a pasta pelo registro (padrão workspaces/<nome>) e confere o workspace.yaml"
     },
     {
       "description": null,

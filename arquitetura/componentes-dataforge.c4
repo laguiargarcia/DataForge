@@ -76,7 +76,7 @@ model {
     compatHoje = componente 'Compat' {
       #servidoPelaProd
       link ../docs/subsystems/compat.md 'doc'
-      description 'Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME'
+      description 'Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME e o registro de pastas de workspace (workspaces.yaml), com workspaces/<nome> como padrão'
       technology 'Python'
       metadata {
         codigo ['dataforge/compat.py']
@@ -133,7 +133,12 @@ model {
       codigo ['dataforge/parser.py']
     }
   }
-  casaHoje.dataforgeHoje.compatHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Acha e lista os workspaces pelo workspace.yaml' {
+  casaHoje.dataforgeHoje.compatHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Acha a pasta pelo registro (padrão workspaces/<nome>) e confere o workspace.yaml' {
+    metadata {
+      codigo ['dataforge/compat.py']
+    }
+  }
+  casaHoje.dataforgeHoje.compatHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Lê o YAML do registro de pastas de workspace' {
     metadata {
       codigo ['dataforge/compat.py']
     }

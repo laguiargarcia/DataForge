@@ -10,10 +10,10 @@ from hypothesis import example, given, strategies as st
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
 
-from dataforge import compat
+from dataforge import compat, yamlio
 from dataforge.compat import (
-    DEFAULT_API_PORT, allowed_hosts, api_port, curated_dir, data_dir, db_url, global_db_url,
-    list_workspaces, resolve_db, resolve_workspace, valid_name,
+    DEFAULT_API_PORT, REGISTRY_FILE, allowed_hosts, api_port, curated_dir, data_dir, db_url, global_db_url,
+    list_workspaces, resolve_db, resolve_workspace, valid_name, workspace_name, workspace_registry,
 )
 from dataforge.db import init_db
 
@@ -178,6 +178,13 @@ def test_resolve_db_default_is_a_usable_database_in_a_fresh_workspace(tmp_path):
     assert (ws / "data" / "dataforge.db").is_file()
 
 
+def test_resolve_db_creates_the_data_folder_with_missing_parents(tmp_path):
+    """A workspace path whose folders do not exist yet still gets <ws>/data, parents and all."""
+    ws = tmp_path / "nao" / "existe"
+    assert resolve_db(None, ws) == db_url(ws / "data" / "dataforge.db")
+    assert (ws / "data").is_dir()
+
+
 def test_resolve_db_default_is_the_same_on_every_run(tmp_path):
     """Every run of a workspace resolves the same database, also once data/ already exists."""
     (tmp_path / "data").mkdir()
@@ -234,7 +241,8 @@ def test_list_workspaces_is_the_sorted_folders_holding_workspace_yaml(plants):
         with pytest.MonkeyPatch.context() as mp:
             mp.setenv("DATAFORGE_HOME", str(home))
             listed = list_workspaces()
-            expected = sorted(home / "workspaces" / n for n, y in zip(names, with_yaml, strict=True) if y)
+            # By name as text (code points), not Path order, which ignores case on Windows.
+            expected = [home / "workspaces" / n for n, y in sorted(zip(names, with_yaml, strict=True)) if y]
             assert listed == expected
             for ws in listed:
                 assert resolve_workspace(ws.name) == ws
@@ -265,7 +273,9 @@ def test_every_listed_workspace_resolves_by_its_name(tmp_path, monkeypatch, capl
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     _plant(tmp_path, ["meu ws", "ok"], [True, True])
     assert [ws.name for ws in list_workspaces()] == ["ok"]
-    assert "meu ws" in caplog.text   # skipped with a warning, not silently
+    # skipped with a warning, not silently
+    assert [r.getMessage() for r in caplog.records] == [
+        f"workspace {tmp_path / 'workspaces' / 'meu ws'}: folder name must match [A-Za-z0-9_-]+ — skipped"]
 
 
 @pytest.mark.parametrize("name", ["", "etl\n", ".", "..", "a\\b", "C:x", "a b", "relatório"])
@@ -300,8 +310,117 @@ def test_resolve_workspace_without_a_name_outside_a_workspace_fails(tmp_path, mo
     """Without --workspace and outside a workspace, the error says to pass --workspace."""
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path / "home"))
     monkeypatch.chdir(tmp_path)
-    with pytest.raises(ValueError, match="--workspace"):
+    with pytest.raises(ValueError) as exc:
         resolve_workspace(None)
+    assert str(exc.value) == "Não está em um workspace. Use --workspace <nome> ou entre no diretório do workspace."
+
+
+# --- workspace registry (df-7cyk) -----------------------------------------------------------------
+
+def _registry(home: Path, text: str) -> None:
+    home.mkdir(parents=True, exist_ok=True)
+    (home / REGISTRY_FILE).write_text(text, encoding="utf-8")
+
+
+@given(_PLANTS, st.booleans())
+@example((["fin", "ws"], [True, False]), True)
+def test_a_registered_name_is_its_registry_folder_and_any_other_name_the_default(plants, relative):
+    """Every name also has a folder under workspaces/; a registered one resolves to its registry
+    folder (relative to the home or absolute) instead, the rest to workspaces/<name>. The list holds
+    each name once, sorted, and names every folder back by the name it resolves from."""
+    names, registered = plants
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d).resolve()
+        home = root / "home"
+        _plant(home, names, [True] * len(names))
+        expected, entries = {}, {}
+        for name, is_registered in zip(names, registered, strict=True):
+            expected[name] = home / "workspaces" / name
+            if is_registered:
+                folder = root / "elsewhere" / name
+                folder.mkdir(parents=True)
+                (folder / "workspace.yaml").write_bytes(f"name: {name}\n".encode("utf-8"))
+                entries[name] = f"../elsewhere/{name}" if relative else folder.as_posix()
+                expected[name] = folder
+        _registry(home, yamlio.dump(entries))
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("DATAFORGE_HOME", str(home))
+            for name in names:
+                assert resolve_workspace(name) == expected[name]
+            listed = list_workspaces()
+            assert listed == [expected[name] for name in sorted(names)]
+            assert [workspace_name(ws) for ws in listed] == sorted(names)
+
+
+def test_without_a_registry_file_nothing_is_registered(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    assert workspace_registry() == {}
+    _registry(tmp_path, "")
+    assert workspace_registry() == {}
+
+
+def test_a_registered_folder_that_is_missing_is_an_invalid_name_and_is_not_listed(tmp_path, monkeypatch, caplog):
+    """The contract: a registered folder missing, or without workspace.yaml, is an invalid request;
+    the list skips it with a warning instead of failing for every other workspace."""
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _plant(tmp_path, ["fin", "ok"], [True, True])
+    _registry(tmp_path, "fin: ../nao/existe\n")
+    missing = (tmp_path.parent / "nao" / "existe").resolve()   # relative to the home
+    with pytest.raises(ValueError) as exc:
+        resolve_workspace("fin")
+    assert str(exc.value) == (f"Workspace 'fin' is registered in {tmp_path / REGISTRY_FILE} at {missing}, "
+                              "which has no workspace.yaml.")
+    assert list_workspaces() == [tmp_path / "workspaces" / "ok"]
+    assert [r.getMessage() for r in caplog.records] == [
+        f"workspace fin: registered folder {missing} has no workspace.yaml — skipped"]
+
+
+@pytest.mark.parametrize("text", [
+    "- fin\n",                       # a list, not a mapping
+    "'meu ws': ../x\n",              # a name resolve_workspace refuses
+    "fin: 3\n",                      # a folder that is not text
+    "fin: ''\n",
+    "fin: ../x\nfin2: ../x/\n",       # two names for one folder
+    "fin: [\n",                      # not YAML
+])
+def test_a_broken_registry_is_refused_naming_its_file(tmp_path, monkeypatch, text):
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _registry(tmp_path, text)
+    with pytest.raises(ValueError, match=REGISTRY_FILE):
+        resolve_workspace("ok")
+
+
+def test_a_registered_name_wins_over_its_folder_under_workspaces_with_a_warning(tmp_path, monkeypatch, caplog):
+    """What lets a workspace move out of workspaces/ and back by editing the registry alone."""
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path / "home"))
+    _plant(tmp_path / "home", ["fin"], [True])
+    _plant(tmp_path, ["fin"], [True])   # tmp_path/workspaces/fin
+    _registry(tmp_path / "home", f"fin: {(tmp_path / 'workspaces' / 'fin').as_posix()}\n")
+    registered = (tmp_path / "workspaces" / "fin").resolve()
+    assert resolve_workspace("fin") == registered
+    assert [r.getMessage() for r in caplog.records] == [
+        f"registered workspace folder {registered} is used, not the one of the same name under workspaces/"]
+
+
+def test_an_unregistered_folder_keeps_its_folder_name(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    assert workspace_name(tmp_path / "workspaces" / "ws") == "ws"
+
+
+def test_a_registered_folder_is_named_by_its_registered_name_and_locks_by_it(tmp_path, monkeypatch):
+    """The folder's own name ('relatório', read as UTF-8 on any locale) is not the workspace's name:
+    the name and the run lock (<home>/locks/<name>.lock) come from the registry."""
+    home = tmp_path / "home"
+    monkeypatch.setenv("DATAFORGE_HOME", str(home))
+    folder = tmp_path / "projetos" / "relatório"
+    folder.mkdir(parents=True)
+    (folder / "workspace.yaml").write_bytes(b"name: x\n")
+    _registry(home, "rep: ../projetos/relatório\n")
+    assert workspace_registry() == {"rep": folder.resolve()}
+    assert workspace_name(folder) == "rep"
+    assert compat.run_lock_path(folder) == home / "locks" / "rep.lock"
+    assert (home / "locks").is_dir()
+    assert not (tmp_path / "locks").exists()
 
 
 # --- allowed_hosts --------------------------------------------------------------------------------
