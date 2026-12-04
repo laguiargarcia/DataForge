@@ -79,10 +79,10 @@ model {
       #muda
       link ../docs/architecture.md 'doc'
       link ../docs/architecture-v2/engine-scope.md 'doc extra'
-      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte'
+      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte'
       technology 'Python'
       metadata {
-        bead ['df-8x0m.23.63', 'df-8x0m.23.14']
+        bead 'df-8x0m.23.14'
         codigo ['dataforge']
       }
     }
@@ -138,12 +138,6 @@ model {
   casaAlvo.servidorAlvo -> casaAlvo.dataforgeAlvo 'Pede o job e acompanha pela interface pública (run --detach / run-state --wait)'
   casaAlvo.dataforgeAlvo -> casaAlvo.historicoAlvo 'Lê e escreve (único escritor)'
   casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)'
-  casaAlvo.dataforgeAlvo -[leitura]-> casaAlvo.lagoAlvo 'Serve o curated pela rota genérica' {
-    #sai
-    metadata {
-      bead 'df-8x0m.23.63'
-    }
-  }
   casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e publicado (único escritor); o job backup copia o raw' {
     #muda
     metadata {
