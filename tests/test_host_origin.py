@@ -14,7 +14,7 @@ RUN_URL = "/api/workspaces/x/jobs/j/run"
 
 @pytest.mark.parametrize("url", [
     "/health",
-    "/api/workspaces/test_ws/tables/vendas",
+    "/api/workspaces/",
 ])
 def test_foreign_host_is_403(test_client, url):
     assert test_client.get(url, headers={"Host": "evil.example"}).status_code == 403

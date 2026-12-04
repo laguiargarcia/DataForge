@@ -43,16 +43,6 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   every field the panel reads is one the stream sends.
 - `stream` — `GET /api/workspaces/{ws}/stream` (per-workspace SSE event feed).
 - `triggers` — under `/api/workspaces`: CRUD + `reconcile` for OS-scheduled triggers.
-- `tables` — under `/api/workspaces`: `GET /{ws}/tables/{table}` reads a curated Delta table
-  (`curated_dir(ws)/<table>`, name `[A-Za-z0-9_]+`; unknown workspace/table -> 404). The read (schema,
-  filters, collect) runs on `dataforge.delta_pool`, never on the request thread (df-5lk8;
-  [Leituras Delta](../caixas/casa.dataforge.deltaPool.md)).
-  Query params, all optional and repeatable except `limit`: `eq`, `gte`, `lte` as
-  `column:value` (split at the first `:`, value cast to the column type; `Date` takes
-  `YYYY-MM-DD`, `Boolean` takes `true`/`false`), and `limit` (1..100000, default 100000).
-  Bad filter, unknown column or bad value -> 422. Response:
-  `{"columns": [...], "rows": [{...}], "truncated": bool}`; NaN and +/-inf floats become `null`.
-
 - `instance` — under `/api/instance` (`routers/instance.py`), used by the GUI and `dataforge stop`:
 
   - `POST /api/instance/presence` — body `{client_id}`. Registers or refreshes that admin window in
@@ -99,8 +89,11 @@ startup or the read.
 
 ## Subsystem-specific rules
 
-- **Delta reads go through `dataforge.delta_pool.read(path, build)`** (df-5lk8): why, and the gate
-  rules that enforce it, in [Leituras Delta](../caixas/casa.dataforge.deltaPool.md).
+- **Administration only** (df-8x0m.23.63): every route is under `/health`, `/api/workspaces`,
+  `/api/executions`, `/api/instance` or `/api/triggers/notify` (plus FastAPI's `/openapi.json`,
+  `/docs`, `/redoc`). The API serves no product data: no lake table, no `/tables` route; ninho
+  serves those (`docs/architecture-v2/engine-scope.md`). `tests/test_api_escopo.py` fails on a route
+  outside that list.
 
 <!-- MANUAL:rules -->
 - Persistence is **SQLAlchemy over SQLite** (see `dataforge/db.py`), reached through

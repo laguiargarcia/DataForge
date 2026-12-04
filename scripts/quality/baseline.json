@@ -12,11 +12,6 @@
   "dataforge/api/routers/stream.py": {
     "B904": 1
   },
-  "dataforge/api/routers/tables.py": {
-    "B904": 2,
-    "BLE001": 1,
-    "PLR0913": 1
-  },
   "dataforge/api/routers/triggers.py": {
     "B904": 5
   },
