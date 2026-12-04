@@ -143,13 +143,14 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 - The rules are loaded from `<workspace>/scripts/report` by `sys.path` and kept per process
   (`ninho/financas/regras.py::edicao`): a change there needs a server restart. Provisional until the
   workspace moves to `ninho/financas` (df-8x0m.23.14).
-- The engine's home is taken as two folders above the workspace (`ninho/financas/aplicar.py::_chamar`); a workspace
-  elsewhere (the engine finds one through its folder registry, df-7cyk) breaks the apply until the
-  ninho gets the home by configuration (df-8x0m.23.14).
+- The engine's home is `NINHO_DATAFORGE_HOME` when set, and the apply then asks by the name the
+  workspace's `workspace.yaml` gives, which must be the name the engine's registry (df-7cyk) holds
+  it under; unset, the default layout: the home two folders above the workspace and the name its
+  folder's, as on prod (`ninho/financas/aplicar.py::_motor`, df-8x0m.23.14.1).
 - `NINHO_DATAFORGE` overrides which `dataforge` runs; else the one next to this Python
   (`ninho/financas/aplicar.py::_comando`).
 - Sonar S6350 flags the `subprocess.run` of `_chamar` (`ninho/financas/aplicar.py::_chamar`) as command injection;
-  `workspace.name` comes from `NINHO_WORKSPACE`, not the request, so it is marked a false positive
+  the workspace's name comes from `NINHO_WORKSPACE` or its `workspace.yaml`, not the request, so it is marked a false positive
   (PR #199).
 - The edits have an owner, the person's id: the routes pass the person logged in and the ids of the people with
   the module, with which the first open migrates a database from before the owners; more than one such

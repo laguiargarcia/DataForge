@@ -7,6 +7,10 @@ Windows, so a caller asks to wait instead of asking again and again (df-8x0m.23.
 
 An apply never waits in the queue: it asks with `--if-busy refuse`, so a second request while the
 workspace is busy starts nothing (df-8x0m.23.57).
+
+The engine's home is ``NINHO_DATAFORGE_HOME`` when set, and the engine knows the workspace by the
+name its ``workspace.yaml`` gives (the name it is registered under, df-7cyk); unset, the default
+layout holds: the workspace is <home>/workspaces/<its folder's name> (df-8x0m.23.14.1).
 """
 import json
 import os
@@ -14,6 +18,8 @@ import subprocess
 import sys
 import sysconfig
 from pathlib import Path
+
+import yaml
 
 JOB = "reclassificar"
 _SAIDA_PEDIDO_INVALIDO = 2      # the engine's exit code for an invalid request or an unknown run id
@@ -48,11 +54,19 @@ def _comando() -> list[str]:
     return [str(script)] if script.is_file() else [sys.executable, "-m", "dataforge.cli"]
 
 
+def _motor(workspace: Path) -> tuple[Path, str]:
+    """The engine's home and the name it knows the workspace by: ``NINHO_DATAFORGE_HOME`` and the
+    name the workspace's ``workspace.yaml`` gives, when that variable is set."""
+    home = os.environ.get("NINHO_DATAFORGE_HOME")  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
+    if not home:
+        return workspace.parents[1], workspace.name   # the default layout: <home>/workspaces/<folder name>
+    declarado = yaml.safe_load((workspace / "workspace.yaml").read_text(encoding="utf-8"))  # noqa: TID251 -- ninho cannot import dataforge.yamlio; this small file is read once per request
+    return Path(home), declarado["name"]
+
+
 def _chamar(workspace: Path, argumentos: list[str], espera: float = 0) -> tuple[int, dict]:
     """Run one engine command for this workspace; its exit code and the JSON object it printed."""
-    # The engine finds a workspace by name under <home>/workspaces (a registry of folders is still
-    # to come, engine-interface.md), so its home is two folders above the workspace.
-    ambiente = {**os.environ, "DATAFORGE_HOME": str(workspace.parents[1])}  # noqa: TID251 -- the child gets this process's environment plus the engine's home
+    ambiente = {**os.environ, "DATAFORGE_HOME": str(_motor(workspace)[0])}  # noqa: TID251 -- the child gets this process's environment plus the engine's home
     try:
         feito = subprocess.run([*_comando(), *argumentos], env=ambiente, capture_output=True, text=True,
                                encoding="utf-8", timeout=_SEGUNDOS_DO_COMANDO + espera, check=False)
@@ -73,7 +87,7 @@ def pedir_job(workspace: Path, job: str) -> dict:
     """Ask for <job>; the engine's answer, with the run id to follow. When that same job already
     holds the workspace nothing new starts and the answer is that run, as ``run_id``, ``job`` and
     ``state`` only; another job holding it is ``Ocupado``."""
-    saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", workspace.name, job])
+    saida, resposta = _chamar(workspace, ["run", "--detach", "--if-busy", "refuse", "--", _motor(workspace)[1], job])
     if resposta.get("state") == "refused":
         dono = resposta.get("held_by") or {}
         if dono.get("job") == job and dono.get("run_id"):

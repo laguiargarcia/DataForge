@@ -198,3 +198,24 @@ def test_workspace_dado_como_caminho_relativo_funciona(cliente, workspace, monke
     monkeypatch.chdir(workspace.parent)
     monkeypatch.setenv("NINHO_WORKSPACE", workspace.name)
     assert cliente.get(f"{ROTA}/{uuid.uuid4()}", auth=AUTH).status_code == 404
+
+
+def test_com_o_home_do_motor_configurado_aplica_um_workspace_registrado_fora_de_workspaces(cliente, workspace,
+                                                                                         monkeypatch, tmp_path):
+    """The workspace sits in a folder the engine's registry names, under a name that is not the
+    folder's: ninho takes the home from NINHO_DATAFORGE_HOME and the name from workspace.yaml."""
+    home = workspace.parents[1]
+    fora = tmp_path / "fora" / "outra-pasta"
+    fora.parent.mkdir()
+    workspace.rename(fora)
+    (fora / "workspace.yaml").write_text('name: Registrado\nversion: "1.0"\n', encoding="utf-8")
+    (home / "workspaces.yaml").write_text(f"Registrado: {fora.as_posix()}\n", encoding="utf-8")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(fora))
+    monkeypatch.setenv("NINHO_DATAFORGE_HOME", str(home))
+
+    pedido = cliente.post(ROTA, auth=AUTH)
+    assert pedido.status_code == 202, pedido.text
+    fim = cliente.get(f"{ROTA}/{pedido.json()['run_id']}", params={"esperar": 60}, auth=AUTH)
+    assert (fim.json()["state"], fim.json()["failed_task"]) == ("success", None)
+    with closing(sqlite3.connect(home / "dataforge.db")) as banco:
+        assert banco.execute("select workspace from job_runs order by rowid desc limit 1").fetchone() == ("Registrado",)
