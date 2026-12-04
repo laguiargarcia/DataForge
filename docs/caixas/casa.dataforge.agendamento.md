@@ -1,39 +1,45 @@
 ---
 topic: "Agendamento"
-read_when: "When moving the OS-scheduler registration out of dataforge/cli.py (df-2kia), or changing how a trigger becomes a scheduler task"
-code: []
+read_when: "When changing how a trigger or a job's schedule becomes an OS scheduler task (Task Scheduler, launchd, crontab)"
+code:
+  - dataforge/scheduling.py
 status: pronto
 ---
 
 # Agendamento
 
-A box of the target only. **It has no code yet**: bead df-2kia (open) builds it. Today the same
-work is private functions of `dataforge/cli.py`; who calls them: [the CLI's doc](casa.dataforge.cli.md).
+The registration of triggers and job schedules in the OS scheduler, `dataforge/scheduling.py`
+(df-2kia). The CLI (`register-triggers`, `schedule-sync`) and the API (the route that saves a
+trigger) both call it.
 
-## What it will do, and what not
+## What it does, and what not
 
-- Register and remove each trigger as a task in the OS scheduler, in a module of its own that the
-  CLI (`register-triggers`) and the API (the route that saves a trigger) both call (df-2kia); the
-  job-schedule path of `schedule-sync` (`_register_windows_task`) moves with it, or goes (df-ahua.16.7).
+- Registers and removes each trigger as a task in the OS scheduler
+  (`dataforge/scheduling.py::_platform_register_trigger`, `::_platform_deregister_trigger`); the
+  job-schedule path of `schedule-sync` registers each job's `schedule:` (`::_register_windows_task`,
+  or goes: df-ahua.16.7).
 - It does not run jobs: the scheduler calls `dataforge scheduled-run`, which stays in the CLI.
 
-## Rules it inherits from today's code
+## Rules
 
 - A trigger's cron is stored in UTC and shifted to local time when registered
-  (`dataforge/cli.py::_utc_cron_to_local`); a DST change needs a new registration. A job's `schedule:` is not shifted: `schedule-sync` registers it as
+  (`dataforge/scheduling.py::_utc_cron_to_local`); a DST change needs a new registration. A job's `schedule:` is not shifted: `schedule-sync` registers it as
   written, as local time (`::_register_windows_task`).
 - A cron the platform cannot register is refused before anything is saved or removed
-  (`dataforge/cli.py::_platform_check_cron`, df-vo3x.3). Task Scheduler takes daily and weekly only.
+  (`dataforge/scheduling.py::_platform_check_cron`, df-vo3x.3). Task Scheduler takes daily and weekly only.
 - Workspace and trigger names are checked before they reach a scheduler
-  (`dataforge/cli.py::_check_scheduler_names`, `tests/test_scheduler_names.py`).
+  (`dataforge/scheduling.py::_check_scheduler_names`, `tests/test_scheduler_names.py`).
 - Windows/WSL goes to Task Scheduler through PowerShell, macOS to launchd, Linux to crontab
-  (`dataforge/cli.py::_platform_register_trigger`, `::_platform_deregister_trigger`).
+  (`dataforge/scheduling.py::_platform_register_trigger`, `::_platform_deregister_trigger`).
+- The logon, the command a task runs and the task settings: [architecture.md](../architecture.md),
+  "OS scheduler registration".
 
 ## How to run and test
 
-Not built. The tests that move with the code are `tests/test_scheduler.py`,
+The scheduler is faked in every test: `tests/test_scheduler.py`,
 `tests/test_windows_task_registration.py`, `tests/test_scheduler_names.py` and
-`tests/test_triggers.py`.
+`tests/test_triggers.py`. Registering for real: `docs/commands.md`, "Registering triggers with the
+OS scheduler".
 
 ## Known traps
 
@@ -47,6 +53,7 @@ Not built. The tests that move with the code are `tests/test_scheduler.py`,
 
 | Arrow | Contract |
 | --- | --- |
-| CLI → Agendamento (register-triggers) | none; Python call (df-2kia) |
-| API → Agendamento (the trigger the route saves) | none; Python call (df-2kia) |
+| CLI → Agendamento (register-triggers, schedule-sync) | none; Python call |
+| API → Agendamento (the trigger the route saves) | none; Python call |
+| Agendamento → definição, compat (UTC shift of the cron, DataForge folder, valid names) | none; Python import |
 | Agendamento → [agendador](agendador.md) (PowerShell) | none in `docs/architecture-v2/` |

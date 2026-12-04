@@ -185,6 +185,7 @@ source_modules = [
     "dataforge.engine", "dataforge.parser", "dataforge.dag", "dataforge.db", "dataforge.models",
     "dataforge.compat", "dataforge.tasks", "dataforge.conditions",
     "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
+    "dataforge.scheduling",
 ]
 forbidden_modules = ["dataforge.cli", "dataforge.api", "dataforge.gui"]
 
@@ -193,8 +194,6 @@ name = "The API does not import the CLI"
 type = "forbidden"
 source_modules = ["dataforge.api"]
 forbidden_modules = ["dataforge.cli"]
-# Known violation, tracked in beads: the OS scheduler registration lives in cli.py.
-ignore_imports = ["dataforge.api.routers.triggers -> dataforge.cli"]
 
 [[tool.importlinter.contracts]]
 name = "The GUI talks to the daemon over HTTP, not to the core"
@@ -216,10 +215,9 @@ source_modules = [
     "dataforge.engine", "dataforge.parser", "dataforge.dag", "dataforge.db", "dataforge.models",
     "dataforge.compat", "dataforge.tasks", "dataforge.conditions",
     "dataforge.api", "dataforge.cron", "dataforge.runlock", "dataforge.instance", "dataforge.presence",
+    "dataforge.scheduling",
 ]
 forbidden_modules = ["PySide6"]
-# The API reaches Qt only through the known API -> CLI import above (cli lazily imports the GUI).
-ignore_imports = ["dataforge.api.routers.triggers -> dataforge.cli"]
 
 # pytest takes as its root the nearest folder up the tree that holds a configuration. Without this
 # table a worktree (.worktrees/<issue>, inside the main checkout) took the main checkout's local

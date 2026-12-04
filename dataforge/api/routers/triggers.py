@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException
 from dataforge.models import TriggerModel
 from dataforge.parser import delete_trigger, load_triggers, save_trigger
 from dataforge.compat import resolve_workspace, valid_name
-from dataforge.cli import (
+from dataforge.scheduling import (
     _platform_check_cron,
     _platform_deregister_trigger,
     _platform_register_trigger,

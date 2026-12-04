@@ -508,7 +508,7 @@
       "title": "DataForge (orquestrador)"
     },
     {
-      "description": "O registro de cada trigger como tarefa no agendador do sistema, num módulo próprio que a CLI e a API usam; hoje são funções privadas de dataforge/cli.py, que a API importa (df-2kia)",
+      "description": "O registro de cada trigger e de cada agenda de job como tarefa no agendador do sistema (Task Scheduler, launchd ou crontab), num módulo próprio que a CLI e a API usam",
       "id": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "kind": "componente",
       "links": [
@@ -518,11 +518,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-2kia"
+        "codigo": "dataforge/scheduling.py"
       },
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "technology": "Python",
       "title": "Agendamento"
     },
@@ -546,7 +544,7 @@
       "title": "API de admin"
     },
     {
-      "description": "O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: o registro no agendador vai para o Agendamento (df-2kia)",
+      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync)",
       "id": "casaAlvo.dataforgeAlvo.cliAlvo",
       "kind": "componente",
       "links": [
@@ -560,17 +558,14 @@
         }
       ],
       "metadata": {
-        "bead": "df-2kia",
         "codigo": [
           "dataforge/cli.py",
           "dataforge/__main__.py"
         ]
       },
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "technology": "Python, Typer",
-      "title": "CLI (interface pública)"
+      "title": "CLI"
     },
     {
       "description": "Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME e o registro de pastas de workspace (workspaces.yaml), com workspaces/<nome> como padrão",
@@ -1184,6 +1179,23 @@
       "title": "DataForge"
     },
     {
+      "description": "O registro de cada trigger e de cada agenda de job como tarefa no agendador do sistema (Task Scheduler, launchd ou crontab), num módulo próprio que a CLI e a API usam",
+      "id": "casaHoje.dataforgeHoje.agendamentoHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.dataforge.agendamento.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "dataforge/scheduling.py"
+      },
+      "tags": [],
+      "technology": "Python",
+      "title": "Agendamento"
+    },
+    {
       "description": "O servidor FastAPI da administração: workspaces, jobs, execuções, triggers, presença e o stream de eventos; não serve dado de produto (engine-scope.md)",
       "id": "casaHoje.dataforgeHoje.apiHoje",
       "kind": "componente",
@@ -1203,7 +1215,7 @@
       "title": "API de admin"
     },
     {
-      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema",
+      "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync)",
       "id": "casaHoje.dataforgeHoje.cliHoje",
       "kind": "componente",
       "links": [
@@ -2575,12 +2587,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-2kia"
+        "codigo": "dataforge/scheduling.py"
       },
       "source": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "agendadorAlvo",
       "technology": null,
       "title": "Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)"
@@ -2591,32 +2601,13 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-2kia"
-      },
-      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
-      "tags": [
-        "novo"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
-      "technology": null,
-      "title": "Registra e remove o trigger que a rota grava"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Registra o trigger no agendador pela função da CLI",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-2kia",
         "codigo": "dataforge/api/routers/triggers.py"
       },
       "source": "casaAlvo.dataforgeAlvo.apiAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.cliAlvo",
+      "tags": [],
+      "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "technology": null,
-      "title": "Registra o trigger no agendador pela função da CLI"
+      "title": "Registra e remove o trigger que a rota grava"
     },
     {
       "description": null,
@@ -2639,33 +2630,14 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> agendadorAlvo: Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-2kia",
-        "codigo": "dataforge/cli.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.cliAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "agendadorAlvo",
-      "technology": null,
-      "title": "Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo: Registra e remove cada trigger (register-triggers)",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-2kia"
+        "codigo": "dataforge/cli.py"
       },
       "source": "casaAlvo.dataforgeAlvo.cliAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "technology": null,
       "title": "Registra e remove cada trigger (register-triggers)"
@@ -3707,7 +3679,49 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.cliHoje: Registra o trigger no agendador pela função da CLI",
+      "id": "casaHoje.dataforgeHoje.agendamentoHoje -> agendadorHoje: Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/scheduling.py"
+      },
+      "source": "casaHoje.dataforgeHoje.agendamentoHoje",
+      "tags": [],
+      "target": "agendadorHoje",
+      "technology": null,
+      "title": "Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.dataforgeHoje.agendamentoHoje -> casaHoje.dataforgeHoje.compatHoje: Pasta do DataForge e nomes válidos",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/scheduling.py"
+      },
+      "source": "casaHoje.dataforgeHoje.agendamentoHoje",
+      "tags": [],
+      "target": "casaHoje.dataforgeHoje.compatHoje",
+      "technology": null,
+      "title": "Pasta do DataForge e nomes válidos"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.dataforgeHoje.agendamentoHoje -> casaHoje.dataforgeHoje.definicaoHoje: Converte o cron de UTC para a hora local",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/scheduling.py"
+      },
+      "source": "casaHoje.dataforgeHoje.agendamentoHoje",
+      "tags": [],
+      "target": "casaHoje.dataforgeHoje.definicaoHoje",
+      "technology": null,
+      "title": "Converte o cron de UTC para a hora local"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.agendamentoHoje: Registra e remove o trigger que a rota grava",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3715,9 +3729,9 @@
       },
       "source": "casaHoje.dataforgeHoje.apiHoje",
       "tags": [],
-      "target": "casaHoje.dataforgeHoje.cliHoje",
+      "target": "casaHoje.dataforgeHoje.agendamentoHoje",
       "technology": null,
-      "title": "Registra o trigger no agendador pela função da CLI"
+      "title": "Registra e remove o trigger que a rota grava"
     },
     {
       "description": null,
@@ -3855,7 +3869,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> agendadorHoje: Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)",
+      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.agendamentoHoje: Registra e remove cada trigger (register-triggers)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3863,9 +3877,9 @@
       },
       "source": "casaHoje.dataforgeHoje.cliHoje",
       "tags": [],
-      "target": "agendadorHoje",
+      "target": "casaHoje.dataforgeHoje.agendamentoHoje",
       "technology": null,
-      "title": "Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)"
+      "title": "Registra e remove cada trigger (register-triggers)"
     },
     {
       "description": null,
@@ -3901,7 +3915,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.definicaoHoje: Carrega workspace, jobs, triggers e conexões; converte o cron",
+      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.definicaoHoje: Carrega workspace, jobs, triggers e conexões",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3911,7 +3925,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.definicaoHoje",
       "technology": null,
-      "title": "Carrega workspace, jobs, triggers e conexões; converte o cron"
+      "title": "Carrega workspace, jobs, triggers e conexões"
     },
     {
       "description": null,

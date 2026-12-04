@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from typer.testing import CliRunner
 
-from dataforge import cli
+from dataforge import cli, scheduling
 
 OK = MagicMock(returncode=0, stdout="", stderr="")
 DENIED = MagicMock(returncode=1, stdout="", stderr=(
@@ -30,9 +30,9 @@ def _scripts(mock_run):
 
 
 def _register(side_effect, wsl=False, bin_="C:\\venv\\Scripts\\dataforge.exe"):
-    with patch("dataforge.cli.subprocess.run", side_effect=side_effect) as run, \
-         patch("dataforge.cli._is_wsl", return_value=wsl):
-        warning = cli._register_windows_trigger("myws", "daily", "0 6 * * *", bin_,
+    with patch("dataforge.scheduling.subprocess.run", side_effect=side_effect) as run, \
+         patch("dataforge.scheduling._is_wsl", return_value=wsl):
+        warning = scheduling._register_windows_trigger("myws", "daily", "0 6 * * *", bin_,
                                                 "C:\\DataForge")
     return warning, run
 
@@ -113,9 +113,9 @@ def test_settings_keep_the_df413_hardening_and_add_nothing_that_can_skip_a_run(w
 
 def test_a_schedule_sync_job_task_gets_the_same_logon_and_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
-    with patch("dataforge.cli.subprocess.run", side_effect=[OK]) as run, \
-         patch("dataforge.cli._is_wsl", return_value=False):
-        assert cli._register_windows_task("myws", "myjob", "0 6 * * *") is None
+    with patch("dataforge.scheduling.subprocess.run", side_effect=[OK]) as run, \
+         patch("dataforge.scheduling._is_wsl", return_value=False):
+        assert scheduling._register_windows_task("myws", "myjob", "0 6 * * *") is None
     script = _scripts(run)[0]
     assert "-LogonType S4U" in script
     assert "-TaskName 'DataForge\\myws\\myjob'" in script
@@ -124,10 +124,10 @@ def test_a_schedule_sync_job_task_gets_the_same_logon_and_settings(tmp_path, mon
 
 def test_a_schedule_sync_fallback_warning_points_at_schedule_sync(tmp_path, monkeypatch):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
-    with patch("dataforge.cli.subprocess.run",
+    with patch("dataforge.scheduling.subprocess.run",
                side_effect=[DENIED, MagicMock(returncode=1, stderr=""), OK]), \
-         patch("dataforge.cli._is_wsl", return_value=False):
-        warning = cli._register_windows_task("myws", "myjob", "0 6 * * *")
+         patch("dataforge.scheduling._is_wsl", return_value=False):
+        warning = scheduling._register_windows_task("myws", "myjob", "0 6 * * *")
     assert warning.rstrip().endswith("schedule-sync")
 
 
@@ -162,9 +162,9 @@ def test_names_follow_an_end_of_options_marker_so_a_leading_dash_is_not_an_optio
     expected = {False: "''scheduled-run'' ''--'' ''myws'' ''--help''",
                 True: "scheduled-run -- myws --help"}
     for wsl, args in expected.items():
-        with patch("dataforge.cli.subprocess.run", side_effect=[OK]) as run, \
-             patch("dataforge.cli._is_wsl", return_value=wsl):
-            cli._register_windows_trigger("myws", "--help", "0 6 * * *", "dataforge", "/h")
+        with patch("dataforge.scheduling.subprocess.run", side_effect=[OK]) as run, \
+             patch("dataforge.scheduling._is_wsl", return_value=wsl):
+            scheduling._register_windows_trigger("myws", "--help", "0 6 * * *", "dataforge", "/h")
         assert args in _scripts(run)[0].splitlines()[0]
     result = CliRunner().invoke(cli.app, ["scheduled-run", "--", "no_such_ws", "--help"])
     assert "Usage" not in result.output        # parsed as names, not as the --help option
@@ -174,15 +174,15 @@ def test_names_follow_an_end_of_options_marker_so_a_leading_dash_is_not_an_optio
 def test_the_command_is_the_console_script_of_the_running_interpreter(tmp_path):
     script = tmp_path / ("dataforge.exe" if os.name == "nt" else "dataforge")
     script.write_bytes(b"")
-    with patch("dataforge.cli.sysconfig.get_path", return_value=str(tmp_path)), \
+    with patch("dataforge.scheduling.sysconfig.get_path", return_value=str(tmp_path)), \
          patch("shutil.which", return_value="/somewhere/else/dataforge"):
-        assert cli._dataforge_command() == [str(script)]
+        assert scheduling._dataforge_command() == [str(script)]
 
 
 def test_without_a_console_script_the_command_is_this_interpreter_with_the_cli_module(tmp_path):
-    with patch("dataforge.cli.sysconfig.get_path", return_value=str(tmp_path)), \
+    with patch("dataforge.scheduling.sysconfig.get_path", return_value=str(tmp_path)), \
          patch("shutil.which", return_value="/somewhere/else/dataforge"):
-        assert cli._dataforge_command() == [sys.executable, "-m", "dataforge.cli"]
+        assert scheduling._dataforge_command() == [sys.executable, "-m", "dataforge.cli"]
 
 
 def test_the_cli_module_fallback_really_starts_dataforge():
@@ -199,14 +199,14 @@ def test_the_cli_module_fallback_really_starts_dataforge():
 
 def _platform_register(system, command, tmp_path, monkeypatch):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path / "home dir"))
-    with patch("dataforge.cli.platform.system", return_value=system), \
-         patch("dataforge.cli._is_wsl", return_value=False), \
-         patch("dataforge.cli._dataforge_command", return_value=command), \
-         patch("dataforge.cli._utc_cron_to_local", side_effect=lambda c: c), \
-         patch("dataforge.cli.Path.home", return_value=tmp_path), \
-         patch("dataforge.cli.subprocess.run") as run:
+    with patch("dataforge.scheduling.platform.system", return_value=system), \
+         patch("dataforge.scheduling._is_wsl", return_value=False), \
+         patch("dataforge.scheduling._dataforge_command", return_value=command), \
+         patch("dataforge.scheduling._utc_cron_to_local", side_effect=lambda c: c), \
+         patch("dataforge.scheduling.Path.home", return_value=tmp_path), \
+         patch("dataforge.scheduling.subprocess.run") as run:
         run.return_value = MagicMock(returncode=0, stdout="", stderr="")
-        assert cli._platform_register_trigger("myws", "daily", "0 6 * * *") is None
+        assert scheduling._platform_register_trigger("myws", "daily", "0 6 * * *") is None
     return run
 
 
@@ -232,12 +232,12 @@ def test_macos_plist_gets_one_program_argument_per_token(tmp_path, monkeypatch):
 
 def test_windows_dispatch_joins_the_registration_and_history_warnings(tmp_path, monkeypatch):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
-    with patch("dataforge.cli.platform.system", return_value="Windows"), \
-         patch("dataforge.cli._is_wsl", return_value=False), \
-         patch("dataforge.cli._register_windows_trigger", return_value="LOGON") as reg, \
-         patch("dataforge.cli._ensure_task_scheduler_history", return_value="HISTORY"):
-        assert cli._platform_register_trigger("ws", "t", "0 6 * * *") == "LOGON\n\nHISTORY"
-    assert reg.call_args[0][3] == cli._dataforge_command()
+    with patch("dataforge.scheduling.platform.system", return_value="Windows"), \
+         patch("dataforge.scheduling._is_wsl", return_value=False), \
+         patch("dataforge.scheduling._register_windows_trigger", return_value="LOGON") as reg, \
+         patch("dataforge.scheduling._ensure_task_scheduler_history", return_value="HISTORY"):
+        assert scheduling._platform_register_trigger("ws", "t", "0 6 * * *") == "LOGON\n\nHISTORY"
+    assert reg.call_args[0][3] == scheduling._dataforge_command()
 
 
 # ── dataforge register-triggers ──────────────────────────────────────────────
@@ -318,12 +318,12 @@ def test_on_windows_the_registered_task_really_has_the_s4u_logon(tmp_path, monke
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     ws = f"DataForgeCi{uuid.uuid4().hex[:8]}"
     try:
-        warning = cli._register_windows_trigger(ws, "daily", "0 6 * * *",
-                                                cli._dataforge_command(), str(tmp_path))
+        warning = scheduling._register_windows_trigger(ws, "daily", "0 6 * * *",
+                                                scheduling._dataforge_command(), str(tmp_path))
         xml = subprocess.run(["schtasks.exe", "/Query", "/TN", f"\\DataForge\\{ws}\\trigger\\daily",
                               "/XML"], capture_output=True, text=True, check=True).stdout
     finally:
-        cli._deregister_windows_trigger(ws, "daily")
+        scheduling._deregister_windows_trigger(ws, "daily")
     assert warning is None
     assert "<LogonType>S4U</LogonType>" in xml
     assert "<StartWhenAvailable>true</StartWhenAvailable>" in xml
