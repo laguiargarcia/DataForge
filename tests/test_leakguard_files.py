@@ -187,6 +187,44 @@ def test_inside_a_workspace_only_a_path_under_workspaces_has_an_inside():
     assert leakguard_files._inside_workspace("Workspaces/W/Data/x") == "data/x"
 
 
+# ---------------------------------------------------------------------------- the finance workspace moved
+# Out of workspaces/ (df-8x0m.23.14.3 moves it), its folder is still a workspace (df-8x0m.23.14.12).
+MOVED = "ninho/financas/pipeline"
+
+
+@pytest.fixture
+def moved(monkeypatch):
+    monkeypatch.setattr(leakguard_files.finance_workspace, "FOLDER", MOVED)
+    return MOVED
+
+
+@pytest.mark.parametrize("inside", ["data/raw/x.csv", "Data/x.csv", "report/r.txt", ".env", "docs/archive/a.md",
+                                    "docs/workbook.md", "backup.zip", "docs/tela.png"])
+def test_the_moved_finance_workspace_keeps_its_private_paths(repo, capsys, moved, inside):
+    rel = f"{moved}/{inside}"
+    assert run(capsys, rel)[2] == [f"PRIVATE: {rel} is a {leakguard_files.PRIVATE_FILE}"]
+
+
+def test_a_binary_file_inside_the_moved_finance_workspace_is_private(repo, capsys, tmp_path, moved):
+    (tmp_path / moved).mkdir(parents=True)
+    (tmp_path / moved / "dados.bak").write_bytes(b"SQLite format 3\x00rows")
+    assert run(capsys, f"{moved}/dados.bak")[2] == [
+        f"PRIVATE: {moved}/dados.bak is a {leakguard_files.BINARY_IN_WORKSPACE}"]
+
+
+@pytest.mark.parametrize("rel", [f"{MOVED}-old/data/x.csv", "ninho/financas/data/x.csv", "ninho/data/x.csv"])
+def test_beside_the_moved_finance_workspace_a_data_folder_is_read(repo, capsys, moved, rel):
+    """Only the workspace's own folder is one: a sibling or a parent's data/ is checked by its content."""
+    assert run(capsys, repo(rel, f"x = '{CPF}'\n"))[2] == [f"CPF: {rel}:1 -> '52…' (11 chars)"]
+
+
+def test_with_the_finance_workspace_moved_every_folder_under_workspaces_stays_a_workspace(repo, capsys, moved):
+    assert run(capsys, "workspaces/W/data/x.csv")[2] == [
+        f"PRIVATE: workspaces/W/data/x.csv is a {leakguard_files.PRIVATE_FILE}"]
+    assert leakguard_files._inside_workspace(f"{moved}/Data/x") == "data/x"
+    assert leakguard_files._inside_workspace(moved) is None
+
+
 def test_an_archive_in_a_nested_folder_outside_a_workspace_is_read(repo, capsys, tmp_path):
     (tmp_path / "tests/fixtures").mkdir(parents=True)
     (tmp_path / "tests/fixtures/data.zip").write_bytes(b"PK\x03\x04 " + CPF.encode())

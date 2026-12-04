@@ -50,7 +50,7 @@ LOCAL_BASELINE = HERE / "baseline.local.json"
 PYPROJECT_NAME = "pyproject.toml"
 PYPROJECT = ROOT / PYPROJECT_NAME
 # Gitignored folders that still hold code worth gating: private workspaces and their tests.
-PRIVATE_ROOTS = ("workspaces", "tests")
+PRIVATE_ROOTS = (finance_workspace.WORKSPACES, finance_workspace.FOLDER, "tests")
 SKIP_PARTS = {"node_modules", ".venv", "venv", "__pycache__"}
 TESTS = "tests/"
 # Only compat may spell a SQLite URL (docs/subsystems/compat.md); this file names it to find it.
@@ -72,10 +72,11 @@ PUBLISHED_LAYER = "curated"
 # The project rules a line may suppress with `# noqa: <code> -- why` (the reason is DF001's to demand).
 SUPPRESSIBLE = {"DF006"}
 NOQA_CODES = re.compile(r"#\s*noqa:\s*(?P<codes>[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+)*)")
-# A workspace script (workspaces/<ws>/scripts/**) is alive when a job.yaml runs it or another file of the
-# workspace outside its tests names it: imports it, or spells "<name>.py" in a string (the exec(...) loader, a
-# "run reprocess.py" message). A script kept to be run by hand says so on a line of its own (df-aq85).
-WORKSPACE_SCRIPT = re.compile(r"workspaces/(?P<ws>[^/]+)/scripts/(?P<rel>.+\.py)")
+# A workspace script (<workspace>/scripts/**, finance_workspace.split) is alive when a job.yaml runs it or
+# another file of the workspace outside its tests names it: imports it, or spells "<name>.py" in a string (the
+# exec(...) loader, a "run reprocess.py" message). A script kept to be run by hand says so on a line of its own
+# (df-aq85).
+WORKSPACE_SCRIPT = re.compile(r"scripts/(?P<rel>.+\.py)")
 JOB_SCRIPT = re.compile(r"^\s*script:\s*['\"]?(?P<rel>[^'\"\s#]+\.py)", re.MULTILINE)
 # Splits a string into words that can be file names; a word ending in ".py" names that file.
 NOT_A_NAME = re.compile(r"[^\w.-]+")
@@ -508,13 +509,13 @@ def _is_manual_script(rel: str) -> bool:
     return False
 
 
-def _workspace_orphans(ws: str, rels: list[str]) -> list[Finding]:
-    jobs = {m["rel"] for job in (ROOT / "workspaces" / ws / "jobs").rglob("*.yaml")
+def _workspace_orphans(folder: str, rels: list[str]) -> list[Finding]:
+    jobs = {m["rel"] for job in (ROOT / folder / "jobs").rglob("*.yaml")
             for m in JOB_SCRIPT.finditer(job.read_text(encoding="utf-8"))}
     named = {r: _named_files(_tokens(r)) for r in rels if not _is_workspace_test(r)}
     found = []
     for rel in rels:
-        m = WORKSPACE_SCRIPT.fullmatch(rel)
+        m = WORKSPACE_SCRIPT.fullmatch(rel[len(folder) + 1:])
         if m is None or m["rel"] in jobs or _is_manual_script(rel):
             continue
         name = Path(rel).name
@@ -526,11 +527,16 @@ def _workspace_orphans(ws: str, rels: list[str]) -> list[Finding]:
 
 def orphan_scripts(files: list[str]) -> list[Finding]:
     """DF004 a workspace script that no job runs and no other file of the workspace names (df-aq85)."""
-    by_ws = defaultdict(list)
+    return [f for folder, rels in _by_workspace(files).items() for f in _workspace_orphans(folder, rels)]
+
+
+def _by_workspace(files: list[str]) -> dict[str, list[str]]:
+    """The files of each workspace (finance_workspace.split), by its folder; files outside one are left out."""
+    groups = defaultdict(list)
     for rel in files:
-        if rel.startswith("workspaces/") and rel.count("/") > 1:
-            by_ws[rel.split("/")[1]].append(rel)
-    return [f for ws, rels in by_ws.items() for f in _workspace_orphans(ws, rels)]
+        if found := finance_workspace.split(rel):
+            groups[found[0]].append(rel)
+    return groups
 
 
 def _module_name(rel: str) -> str:
@@ -588,23 +594,18 @@ def collect_full(public: list[str], private: list[str]) -> list[Finding]:
     found = (ruff(every) + project_rules(every) + import_contracts() + dependencies(public)
              + orphan_scripts(every) + orphan_modules(public))
     # Tests count as callers, but their own findings are fixtures and mocks, not dead code.
-    # So are a published workspace's own tests (workspaces/<ws>/tests/), as for a private one below.
+    # So are a published workspace's own tests (<workspace>/tests/), as for a private one below.
     found += [f for f in vulture(public) if not f.file.startswith(TESTS) and not _is_workspace_test(f.file)]
-    workspaces = defaultdict(list)
-    for rel in private:
-        if rel.startswith("workspaces/"):
-            workspaces[rel.split("/")[1]].append(rel)
-    for group in workspaces.values():  # each private workspace sees only its own functions.py
-        # Its own tests (workspaces/<ws>/tests/) count as callers too, and are not dead code either.
+    for group in _by_workspace(private).values():  # each private workspace sees only its own functions.py
+        # Its own tests (<workspace>/tests/) count as callers too, and are not dead code either.
         found += [f for f in vulture(group) if not _is_workspace_test(f.file)]
     return found
 
 
 def _is_workspace_test(rel: str) -> bool:
-    """workspaces/<ws>/tests/<...>: a file inside a workspace's own tests/ directory."""
-    root, _, rest = rel.partition("/")
-    _, _, inside = rest.partition("/")
-    return root == "workspaces" and inside.startswith("tests/")
+    """<workspace>/tests/<...> (finance_workspace.split): a file inside a workspace's own tests/ directory."""
+    found = finance_workspace.split(rel)
+    return found is not None and found[1].startswith("tests/")
 
 
 # ---------------------------------------------------------------------------- baseline

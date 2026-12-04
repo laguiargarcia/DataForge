@@ -365,6 +365,26 @@ def test_df004_a_workspace_script_nobody_calls(tmp_path, monkeypatch):
                      "workspaces/outro/scripts/lib.py"]
 
 
+MOVED = "ninho/financas/pipeline"   # where df-8x0m.23.14.3 moves the finance workspace
+
+
+def test_df004_finds_the_finance_workspace_out_of_workspaces(tmp_path, monkeypatch):
+    """df-8x0m.23.14.12: its scripts are alive by its own job.yaml or a caller in its folder; its tests call."""
+    monkeypatch.setattr(gate.finance_workspace, "FOLDER", MOVED)
+    s = f"{MOVED}/scripts/"
+    files = tree(tmp_path, monkeypatch, {
+        f"{MOVED}/jobs/diario/job.yaml": "tasks:\n  - name: a\n    script: etapa/run.py\n",
+        s + "etapa/run.py": "from lib import f\n",
+        s + "lib.py": "def f(): ...\n",
+        s + "so_o_teste.py": "x = 1\n",
+        s + "orfao.py": "x = 1\n",
+        f"{MOVED}/tests/test_x.py": "import so_o_teste\n",
+        "ninho/financas/outro/scripts/solto.py": "x = 1\n",    # beside the workspace: no workspace script
+    })
+    found = sorted(f.file.removeprefix(s) for f in gate.orphan_scripts(files) if f.code == "DF004")
+    assert found == ["orfao.py", "so_o_teste.py"]
+
+
 def test_df004_a_package_module_nothing_imports(tmp_path, monkeypatch):
     files = tree(tmp_path, monkeypatch, {
         "pyproject.toml": "[project.scripts]\ndataforge = 'dataforge.cli:app'\n",
@@ -714,3 +734,29 @@ def test_vulture_findings_in_a_published_workspace_tests_dir_are_dropped_too(mon
                                                ("tests/workspaces/x.py", False)])
 def test_what_counts_as_a_workspace_test(rel, expected):
     assert gate._is_workspace_test(rel) is expected
+
+
+@pytest.mark.parametrize(("rel", "expected"), [(f"{MOVED}/tests/test_a.py", True),
+                                               (f"{MOVED}/scripts/tests.py", False),
+                                               ("ninho/financas/tests/test_a.py", False),
+                                               ("workspaces/Priv/tests/test_a.py", True)])
+def test_the_finance_workspace_out_of_workspaces_has_workspace_tests(monkeypatch, rel, expected):
+    monkeypatch.setattr(gate.finance_workspace, "FOLDER", MOVED)
+    assert gate._is_workspace_test(rel) is expected
+
+
+def test_vulture_sees_the_moved_finance_workspace_as_one_workspace(monkeypatch):
+    """Its private files are one group, apart from another workspace's; its tests' findings are dropped."""
+    seen = []
+    def fake_vulture(files):
+        seen.append(sorted(files))
+        return [finding(f, "vulture:unused-function") for f in files]
+    for name in ("ruff", "project_rules", "dependencies", "orphan_scripts", "orphan_modules"):
+        monkeypatch.setattr(gate, name, lambda files: [])
+    monkeypatch.setattr(gate, "import_contracts", lambda: [])
+    monkeypatch.setattr(gate, "vulture", fake_vulture)
+    monkeypatch.setattr(gate.finance_workspace, "FOLDER", MOVED)
+    private = [f"{MOVED}/scripts/a.py", f"{MOVED}/tests/test_a.py", "workspaces/Priv/scripts/b.py"]
+    found = gate.collect_full([], private)
+    assert sorted(f.file for f in found) == [f"{MOVED}/scripts/a.py", "workspaces/Priv/scripts/b.py"]
+    assert seen == [[], [f"{MOVED}/scripts/a.py", f"{MOVED}/tests/test_a.py"], ["workspaces/Priv/scripts/b.py"]]

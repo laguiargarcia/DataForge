@@ -8,7 +8,8 @@ audits every version of every file, every commit message and every path ever com
 1. Private files, whatever the case of their path, which is read from the repository's top however
    it was given (absolute, or relative to a subdirectory). Surfaces that are never published (PATH-BLOCK:
    .beads/, the history under docs/ (superpowers/, phases/...), ...; the rest of docs/ is versioned
-   and read like any file, df-azm6). Inside a workspace (workspaces/<name>/): data/, report/, docs/archive/,
+   and read like any file, df-azm6). Inside a workspace (workspaces/<name>/, or the finance workspace's folder
+   wherever scripts/finance_workspace.py puts it): data/, report/, docs/archive/,
    docs/workbook.md, the config files that hold real values, an archive (.zip, .7z, .gz...), an
    image or a PDF (.png, .jpg, .svg, .pdf...: a screenshot or a statement, df-7f78), by name, and any
    other binary file, by content. Anywhere: a .env file (.env*, *.env) other than

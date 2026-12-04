@@ -3,6 +3,9 @@ moving its folder changes FOLDER here and nothing in them.
 
 FOLDER is its folder in a checkout, relative to the root (POSIX form, as git names paths). NAME is the
 name the engine runs it by (`dataforge run GetFinance <job>`); it does not change with the folder.
+Every folder under workspaces/ is a workspace too: split(rel) says which workspace a path is in, and
+folders(repo) lists them, for the rules that treat a workspace's files apart (the leak guard, the
+quality gate, the test loop; df-8x0m.23.14.12).
 in_home(home) is where a DATAFORGE_HOME without a registry of workspaces holds it, by that name:
 prod's home, the folder the deploy mirrors it into, and the scratch homes of the tests and of
 scripts/dev/esqueleto.py.
@@ -21,6 +24,26 @@ from pathlib import Path
 
 NAME = "GetFinance"
 FOLDER = "workspaces/GetFinance"
+WORKSPACES = "workspaces"
+
+
+def split(rel: str) -> tuple[str, str] | None:
+    """(the workspace folder, the path inside it) of `rel`, a POSIX path relative to the repo root:
+    FOLDER, or workspaces/<ws> for any other workspace; None outside one, and for a folder itself.
+    Case does not matter (on Windows, the prod disk, Data/ is data/): both come back as `rel` spells them."""
+    if rel.lower().startswith(FOLDER.lower() + "/"):
+        folder, inside = rel[:len(FOLDER)], rel[len(FOLDER) + 1:]
+    else:
+        top, _, rest = rel.partition("/")
+        ws, _, inside = rest.partition("/")
+        folder = f"{top}/{ws}" if top.lower() == WORKSPACES else ""
+    return (folder, inside) if folder and inside else None
+
+
+def folders(repo: Path) -> list[str]:
+    """The workspace folders of the checkout at `repo`: each one under workspaces/, and FOLDER."""
+    found = {p.relative_to(repo).as_posix() for p in (repo / WORKSPACES).glob("*/") if p.is_dir()}
+    return sorted(found | ({FOLDER} if (repo / FOLDER).is_dir() else set()))
 
 
 def in_home(home: Path) -> Path:
