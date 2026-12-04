@@ -11,7 +11,7 @@ _FAKE_TRIGGERS = [
         "name": "daily-at-6am",
         "cron": "0 6 * * *",
         "enabled": True,
-        "jobs": [{"workspace": "test_ws", "job": "finance_daily", "params": {}}],
+        "jobs": [{"workspace": "test_ws", "job": "sales_daily", "params": {}}],
     },
     {
         "name": "weekly-monday",

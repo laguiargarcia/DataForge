@@ -57,7 +57,7 @@ def test_mesmo_workspace_nunca_sobrepoe(ws, tmp_path):
 def test_workspace_registrado_fora_do_home_trava_pelo_nome_registrado(dataforge_home, tmp_path):
     """A workspace registered in another folder (df-7cyk) is still one at a time across processes,
     and its lock is <home>/locks/<registered name>.lock, not a locks/ two folders above its folder."""
-    folder = tmp_path / "projetos" / "financas"
+    folder = tmp_path / "projetos" / "vendas"
     folder.mkdir(parents=True)
     (dataforge_home / "workspaces.yaml").write_text(f"reg: {folder.as_posix()}\n", encoding="utf-8")
     outs = [tmp_path / "a.txt", tmp_path / "b.txt"]

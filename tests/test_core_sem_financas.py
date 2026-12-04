@@ -1,12 +1,41 @@
-"""The engine package knows no finance term: the product lives outside it."""
+"""The engine names no product: neither dataforge/ nor the engine's own tests (df-8x0m.23.14.6).
+
+The finance product and ninho live outside the engine (docs/architecture-v2/README.md,
+"Dependencies"), so any file of the package, Python or not, and any test of the engine that names
+one is a rule, a default or a fixture that exists for that product only.
+"""
 import re
+from fnmatch import fnmatch
 from pathlib import Path
 
 import dataforge
 
+PRODUCT = re.compile(rb"pluggy|getfinance|ninho|financ|fatura|fact_transaction", re.I)
+TESTS = Path(__file__).parent
 
-def test_core_has_no_finance_terms():
-    pattern = re.compile(r"pluggy|getfinance|financ|fatura|fact_transaction", re.I)
-    hits = [p for p in Path(dataforge.__file__).parent.rglob("*.py")
-            if pattern.search(p.read_text(encoding="utf-8"))]
+# Tests of the repo's tooling, which knows the product by name to do its job.
+TOOLING = (
+    "ninho/*",                   # ninho's own tests
+    "test_core_sem_financas.py",  # this test, which spells the words it refuses
+    "leakguard_fixtures.py", "test_leakguard*.py",  # the leak guard reads the finance workspace
+    "test_finance_workspace.py",  # the repo tools' one pointer to the finance workspace
+    "test_arquitetura_*.py",     # the architecture model names every box, the product's included
+    "test_ci_*.py",              # CI has jobs per product (tests-getfinance, telas-ninho)
+    "test_prod_*.py", "test_update_prod.py",  # the deploy mirrors GetFinance and runs ninho
+    "test_quality_gate.py",      # the gate's rules know the workspace's paths
+    "test_beads_check.py",       # bead labels and C4 boxes name the product
+)
+
+
+def _files_naming_a_product(root: Path) -> list[str]:
+    return sorted(p.relative_to(root).as_posix() for p in root.rglob("*")
+                  if p.is_file() and "__pycache__" not in p.parts and PRODUCT.search(p.read_bytes()))
+
+
+def test_core_names_no_product():
+    assert _files_naming_a_product(Path(dataforge.__file__).parent) == []
+
+
+def test_engine_tests_name_no_product():
+    hits = [f for f in _files_naming_a_product(TESTS) if not any(fnmatch(f, g) for g in TOOLING)]
     assert hits == []
