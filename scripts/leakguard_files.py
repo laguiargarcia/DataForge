@@ -9,7 +9,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from scripts import leakguard_patterns, leakguard_values
+from scripts import finance_workspace, leakguard_patterns, leakguard_values
 
 # Surfaces of this repo that are never published.
 BLOCK_PREFIXES = (
@@ -26,7 +26,8 @@ BLOCK_PREFIXES = (
     "docs/gsd-workflow.md",
     "docs/workbook-handoff.md",
 )
-# Inside a workspace (workspaces/<name>/...): where its real data and its real config live.
+# Inside a workspace (finance_workspace.split: workspaces/<name>/..., or the finance workspace's folder):
+# where its real data and its real config live.
 WORKSPACE_PRIVATE_DIRS = ("data/", "report/", "docs/archive/")
 WORKSPACE_PRIVATE_FILES = {"docs/workbook.md"}
 # Anywhere: a database, a data dump or a bank's statement export (df-wj7j), and a database's side
@@ -63,10 +64,9 @@ def _path_failures(rel, sources):
 
 
 def _inside_workspace(rel):
-    """The path of `rel` inside its workspace (workspaces/<name>/...), lowercased; None outside one."""
-    parts = rel.lower().split("/")
-    inside = "/".join(parts[2:])
-    return inside if parts[0] == "workspaces" and inside else None
+    """The path of `rel` inside its workspace (finance_workspace.split), lowercased; None outside one."""
+    found = finance_workspace.split(rel)
+    return found[1].lower() if found else None
 
 
 def _private_reason(rel, ignored, shown=None):

@@ -16,7 +16,8 @@ kept when one of them is
 - the target's module, one of its test files, or a first-party module either of them imports,
   directly or through other first-party modules (imports inside functions included); a module under
   scripts/ counts too, imported as `scripts.x` or by its bare name: from a script in its own folder,
-  from a test in scripts/ (df-n8ac.36); in workspaces/<ws>/, a script finds its own folder and the
+  from a test in scripts/ (df-n8ac.36); in a workspace (workspaces/<ws>/ or the finance workspace's
+  folder, finance_workspace.split), a script finds its own folder and the
   workspace root, a test the root and every folder under its scripts/ (df-mbi7);
 - a workspace test's conftest.py files, followed like any module (df-mbi7);
 - shared by every target: the test loop code that `mutate` runs, the test package setup, the
@@ -41,7 +42,9 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
 
+import finance_workspace
 import mutate_cmd
 from common import ToolError, costs_or_empty, load_config, resolve_tests, shard_count
 
@@ -50,9 +53,9 @@ FIRST_PARTY = ("dataforge", "tests")
 # Repo tooling: its modules are followed too (a script split into sibling modules, df-n8ac.36), but a
 # file there that is not Python is no shared file: scripts/ holds many tools no target runs.
 SCRIPTS = "scripts"
-# A workspace's scripts and tests import each other by bare name too (df-mbi7).
-WORKSPACES = "workspaces"
-WORKSPACE_DEPTH = 4   # workspaces/<ws>/<scripts|tests>/<file>: a path with fewer parts is no workspace code
+# A workspace's scripts and tests import each other by bare name too (df-mbi7). Its code is
+# <workspace>/<scripts|tests>/<file> (finance_workspace.split): a path with fewer parts inside is not.
+WORKSPACE_CODE_DEPTH = 2
 
 # The test loop's config: compared table by table against the base (_config_changes).
 CONFIG = "testloop.toml"
@@ -136,25 +139,34 @@ def _imported_names(tree: ast.AST, package: list[str]) -> set[str]:
 
 def _bare_folders(repo: Path, rel: str) -> list[str]:
     """Folders of the repo where a bare import in `rel` may find a module: a script's own folder (it
-    runs with that folder on sys.path), and scripts/ for a test. In a workspace (workspaces/<ws>/), a
-    script has its own folder and the workspace root (`pythonpath = .`), and a test has the root, its
+    runs with that folder on sys.path), and scripts/ for a test. In a workspace (finance_workspace.split),
+    a script has its own folder and the workspace root (`pythonpath = .`), and a test has the root, its
     scripts/ and every folder under it (the tests put them on sys.path; df-mbi7)."""
-    parts = Path(rel).parts
-    top = parts[0]
+    top = Path(rel).parts[0]
     if top == SCRIPTS:
         return [Path(rel).parent.as_posix()]
     if top == "tests":
         return [SCRIPTS]
-    if top != WORKSPACES or len(parts) < WORKSPACE_DEPTH:
+    found = _workspace_code(rel)
+    if found is None:
         return []
-    root = Path(*parts[:2])
-    if parts[2] == SCRIPTS:
-        return [Path(rel).parent.as_posix(), root.as_posix()]
-    if parts[2] == "tests":
+    root, inside = found
+    if inside[0] == SCRIPTS:
+        return [Path(rel).parent.as_posix(), root]
+    if inside[0] == "tests":
         scripts = repo / root / SCRIPTS
         folders = sorted(p.relative_to(repo).as_posix() for p in scripts.glob("**/") if p.is_dir())
-        return [root.as_posix(), *folders]
+        return [root, *folders]
     return []
+
+
+def _workspace_code(rel: str) -> tuple[str, tuple[str, ...]] | None:
+    """(the workspace folder, the parts of the path inside it) of a file in a folder of a workspace; None
+    for any other path."""
+    found = finance_workspace.split(rel)
+    if found is None or len(inside := Path(found[1]).parts) < WORKSPACE_CODE_DEPTH:
+        return None
+    return found[0], inside
 
 
 def _imports(repo: Path, rel: str) -> set[str]:
@@ -175,12 +187,13 @@ def _imports(repo: Path, rel: str) -> set[str]:
 
 
 def _conftests(repo: Path, rel: str) -> list[str]:
-    """The conftest.py files pytest loads for a test in a workspace (workspaces/<ws>/...): no import
+    """The conftest.py files pytest loads for a test in a workspace (finance_workspace.split): no import
     names them. The engine's tests/conftest.py is shared by every target (SHARED) instead."""
-    parts = Path(rel).parts
-    if parts[0] != WORKSPACES or len(parts) < WORKSPACE_DEPTH:
+    found = _workspace_code(rel)
+    if found is None:
         return []
-    folders = [Path(*parts[:i]) for i in range(2, len(parts))]
+    root, inside = found
+    folders = [Path(root, *inside[:i]) for i in range(len(inside))]
     return [(folder / "conftest.py").as_posix() for folder in folders if (repo / folder / "conftest.py").is_file()]
 
 
