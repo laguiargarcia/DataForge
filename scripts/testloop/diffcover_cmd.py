@@ -17,11 +17,11 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
 
-import finance_workspace
+import finance_workspace as workspaces  # where the workspaces are: every folder under workspaces/, and the finance one
 from common import Config, ToolError
 
 ENGINE_TESTS = ["tests", "-m", "not integration", "--ignore-glob=tests/test_gui_*", "-q"]
-WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (finance_workspace.folders): it has its own suite
+WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (workspaces.folders): it has its own suite
 BELOW = "Coverage is below"  # diff-cover's message when --fail-under is not met; any other exit 1 is an error
 
 
@@ -36,7 +36,7 @@ def suites(config: Config) -> list[tuple[str, list[str], str]]:
     """(name, pytest arguments, coverage source) of each suite: the engine's, then each workspace's."""
     return [("engine", ENGINE_TESTS, "dataforge")] + [
         (ws, [ws, "-m", "not integration", "-q"], f"{ws}/scripts")
-        for ws in finance_workspace.folders(config.repo) if (config.repo / ws / WORKSPACE_INI).is_file()]
+        for ws in workspaces.folders(config.repo) if (config.repo / ws / WORKSPACE_INI).is_file()]
 
 
 def main(config: Config, compare_branch: str) -> int:

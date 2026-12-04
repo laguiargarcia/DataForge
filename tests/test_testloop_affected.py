@@ -375,13 +375,14 @@ def test_a_change_in_a_workspace_picks_the_targets_that_reach_it(ws_repo, change
     assert picked(ws_repo, changed) == expected
 
 
-# The finance workspace out of workspaces/ (df-8x0m.23.14.3 moves it) is followed the same (df-8x0m.23.14.12).
-MOVED = "ninho/financas/pipeline"
+# The one workspace whose folder is not under workspaces/ (FOLDER of the tools' workspace module) is
+# followed the same (df-8x0m.23.14.12).
+MOVED = "produto/pipeline"
 
 
 @pytest.fixture
 def moved_repo(tmp_path, monkeypatch):
-    monkeypatch.setattr(affected.finance_workspace, "FOLDER", MOVED)
+    monkeypatch.setattr(affected.workspaces, "FOLDER", MOVED)
     for rel, text in WS_FILES.items():
         moved = rel.replace(WS, MOVED)
         (tmp_path / moved).parent.mkdir(parents=True, exist_ok=True)
@@ -398,7 +399,7 @@ def moved_repo(tmp_path, monkeypatch):
     (["dataforge/db.py"], [LIB, RULES]),
     ([f"{WS}/scripts/report/unused.py"], []),
 ])
-def test_a_change_in_the_moved_finance_workspace_picks_the_targets_that_reach_it(moved_repo, changed, expected):
+def test_a_change_in_the_workspace_out_of_workspaces_picks_the_targets_that_reach_it(moved_repo, changed, expected):
     moved = [rel.replace(WS, MOVED) for rel in changed]
     assert picked(moved_repo, moved) == [rel.replace(WS, MOVED) for rel in expected]
 

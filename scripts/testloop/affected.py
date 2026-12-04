@@ -44,7 +44,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
 
-import finance_workspace
+import finance_workspace as workspaces  # where the workspaces are: every folder under workspaces/, and the finance one
 import mutate_cmd
 from common import ToolError, costs_or_empty, load_config, resolve_tests, shard_count
 
@@ -163,7 +163,7 @@ def _bare_folders(repo: Path, rel: str) -> list[str]:
 def _workspace_code(rel: str) -> tuple[str, tuple[str, ...]] | None:
     """(the workspace folder, the parts of the path inside it) of a file in a folder of a workspace; None
     for any other path."""
-    found = finance_workspace.split(rel)
+    found = workspaces.split(rel)
     if found is None or len(inside := Path(found[1]).parts) < WORKSPACE_CODE_DEPTH:
         return None
     return found[0], inside
