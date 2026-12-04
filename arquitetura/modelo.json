@@ -2630,7 +2630,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo: Registra e remove cada trigger (register-triggers)",
+      "id": "casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo: Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2640,7 +2640,7 @@
       "tags": [],
       "target": "casaAlvo.dataforgeAlvo.agendamentoAlvo",
       "technology": null,
-      "title": "Registra e remove cada trigger (register-triggers)"
+      "title": "Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)"
     },
     {
       "description": null,
@@ -3869,7 +3869,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.agendamentoHoje: Registra e remove cada trigger (register-triggers)",
+      "id": "casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.agendamentoHoje: Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3879,7 +3879,7 @@
       "tags": [],
       "target": "casaHoje.dataforgeHoje.agendamentoHoje",
       "technology": null,
-      "title": "Registra e remove cada trigger (register-triggers)"
+      "title": "Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)"
     },
     {
       "description": null,

@@ -299,7 +299,7 @@ model {
       codigo ['dataforge/api/routers/triggers.py']
     }
   }
-  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.agendamentoHoje 'Registra e remove cada trigger (register-triggers)' {
+  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.agendamentoHoje 'Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)' {
     metadata {
       codigo ['dataforge/cli.py']
     }

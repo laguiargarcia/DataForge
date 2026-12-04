@@ -411,7 +411,7 @@ model {
       codigo ['dataforge/tasks/python_handler.py']
     }
   }
-  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo 'Registra e remove cada trigger (register-triggers)' {
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo 'Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)' {
     metadata {
       codigo ['dataforge/cli.py']
     }
