@@ -39,12 +39,11 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/architecture.md | DataForge, DataForge (orquestrador) | When you need module responsibilities, key behaviors, or the OS scheduler registration rules (cross-module deps/hubs: grep the code) |
 | docs/architecture-v2/engine-scope.md | DataForge (orquestrador) | Removing or moving a module of dataforge/ that hosts or serves the product (apps, the generic tables route, the Delta pool, the app window); adding a route, a command or a panel to DataForge and asking whether it belongs there; asking when the DataForge API process exists |
 | docs/caixas/casa.dataforge.agendamento.md | Agendamento | When moving the OS-scheduler registration out of dataforge/cli.py (df-2kia), or changing how a trigger becomes a scheduler task |
-| docs/subsystems/api.md | API HTTP, API de admin, Rota genérica de tabelas | When working on the HTTP / FastAPI surface (routers, `/health`, `/api/instance` presence and shutdown) |
+| docs/subsystems/api.md | API de admin | When working on the HTTP / FastAPI surface (routers, `/health`, `/api/instance` presence and shutdown) |
 | docs/caixas/casa.dataforge.cli.md | CLI, CLI (interface pública) | When adding or changing a dataforge command, its exit codes or JSON output, or how a product or the OS scheduler calls the engine |
 | docs/architecture-v2/engine-interface.md | CLI, CLI (interface pública) | Changing `dataforge run`, the run history, the run lock or how a workspace path is resolved; building the part of ninho that asks for a job; adding a command a product may call |
 | docs/subsystems/compat.md | Compat | Touching anything that constructs filesystem paths, reads DATAFORGE_HOME, or builds a SQLite/database URL |
 | docs/workspace-layout.md | Definição do workspace | When dealing with workspace paths, per-workspace data, or YAML reference for workspace/job/task definitions |
-| docs/caixas/casa.dataforge.deltaPool.md | Leituras Delta | When a server (the API or an app backend) reads a Delta table, or the gate refuses scan_delta/read_delta |
 | docs/subsystems/gui.md | Tela de admin, Segundo plano (API e bandeja) | When working on the PySide6 / Qt desktop surface |
 | docs/subsystems/db.md | Histórico de execuções, dataforge.db, Histórico e agendas | When changing schema or queries (SQLAlchemy ORM over SQLite: the execucoes, job_runs and schedules tables of dataforge.db) |
 | docs/caixas/casa.dataforge.instancia.md | Instância e presença | When the server does not start, another program or DataForge holds the port, dataforge stop refuses, or the server stops by itself |

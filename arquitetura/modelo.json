@@ -484,7 +484,7 @@
       "title": "Banco do app"
     },
     {
-      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: sai o que não é orquestrador (rota genérica de tabelas); paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte",
+      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte",
       "id": "casaAlvo.dataforgeAlvo",
       "kind": "conteiner",
       "links": [
@@ -498,10 +498,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.63",
-          "df-8x0m.23.14"
-        ],
+        "bead": "df-8x0m.23.14",
         "codigo": "dataforge"
       },
       "tags": [
@@ -530,7 +527,7 @@
       "title": "Agendamento"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, presença e o stream de eventos. Muda: serve só a administração, sem a rota genérica de tabelas; existe só com a tela de admin aberta ou um job dela em curso (engine-scope.md, df-8x0m.23.63)",
+      "description": "O servidor FastAPI da administração: workspaces, jobs, execuções, triggers, presença e o stream de eventos; não serve dado de produto (engine-scope.md)",
       "id": "casaAlvo.dataforgeAlvo.apiAlvo",
       "kind": "componente",
       "links": [
@@ -540,11 +537,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.63",
         "codigo": "dataforge/api"
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI",
@@ -622,27 +617,6 @@
       "tags": [],
       "technology": "Python, pydantic, PyYAML",
       "title": "Definição do workspace"
-    },
-    {
-      "description": "As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8). Sai com a rota genérica de tabelas, que a usa; o servidor do ninho lê o lago com o seu próprio pool (ninho/financas/leitura.py)",
-      "id": "casaAlvo.dataforgeAlvo.deltaPoolAlvo",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.dataforge.deltaPool.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-8x0m.23.63",
-        "codigo": "dataforge/delta_pool.py"
-      },
-      "tags": [
-        "sai",
-        "servidoPelaProd"
-      ],
-      "technology": "Python, polars, deltalake",
-      "title": "Leituras Delta"
     },
     {
       "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local; o dataforge gui acha ou inicia o segundo plano",
@@ -731,27 +705,6 @@
       "tags": [],
       "technology": "Python",
       "title": "Motor de execução"
-    },
-    {
-      "description": "/api/workspaces/<ws>/tables/<tabela>: entrega uma tabela inteira do curated pelo nome. Sai: o servidor lê as tabelas publicadas por rotas de domínio (df-8x0m.23.45), e o DataForge não serve dado de produto (ADR 0006)",
-      "id": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/subsystems/api.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-8x0m.23.63",
-        "codigo": "dataforge/api/routers/tables.py"
-      },
-      "tags": [
-        "sai",
-        "servidoPelaProd"
-      ],
-      "technology": "Python, FastAPI, polars",
-      "title": "Rota genérica de tabelas"
     },
     {
       "description": "O processo longo da prod: hospeda a API numa thread, mostra a bandeja e sai sozinho quando não há janela admin nem job; a janela admin o inicia quando não acha o servidor na porta, e o aviso de servidor perdido o reinicia",
@@ -1260,7 +1213,7 @@
       "title": "DataForge"
     },
     {
-      "description": "O servidor FastAPI: workspaces, jobs, execuções, triggers, tabelas do curated, presença e o stream de eventos",
+      "description": "O servidor FastAPI da administração: workspaces, jobs, execuções, triggers, presença e o stream de eventos; não serve dado de produto (engine-scope.md)",
       "id": "casaHoje.dataforgeHoje.apiHoje",
       "kind": "componente",
       "links": [
@@ -1276,7 +1229,7 @@
         "servidoPelaProd"
       ],
       "technology": "Python, FastAPI",
-      "title": "API HTTP"
+      "title": "API de admin"
     },
     {
       "description": "O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema",
@@ -1342,25 +1295,6 @@
       "tags": [],
       "technology": "Python, pydantic, PyYAML",
       "title": "Definição do workspace"
-    },
-    {
-      "description": "As leituras Delta de um processo longo em threads que vivem com ele (falha nativa no Windows, df-5lk8)",
-      "id": "casaHoje.dataforgeHoje.deltaPoolHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.dataforge.deltaPool.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "dataforge/delta_pool.py"
-      },
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "Python, polars, deltalake",
-      "title": "Leituras Delta"
     },
     {
       "description": "A janela admin com os painéis (jobs, editor de job, agenda), cliente HTTP da API local; o dataforge gui acha ou inicia o segundo plano",
@@ -2671,22 +2605,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.dataforgeAlvo -> casaAlvo.lagoAlvo: Serve o curated pela rota genérica",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.63"
-      },
-      "source": "casaAlvo.dataforgeAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.lagoAlvo",
-      "technology": null,
-      "title": "Serve o curated pela rota genérica"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)",
       "kind": null,
       "links": [],
@@ -2745,23 +2663,6 @@
       "target": "casaAlvo.dataforgeAlvo.cliAlvo",
       "technology": null,
       "title": "Registra o trigger no agendador pela função da CLI"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.rotaTabelasAlvo: Inclui a rota de tabelas",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.63",
-        "codigo": "dataforge/api/__init__.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.apiAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
-      "technology": null,
-      "title": "Inclui a rota de tabelas"
     },
     {
       "description": null,
@@ -3005,57 +2906,6 @@
       "target": "casaAlvo.historicoAlvo",
       "technology": null,
       "title": "Grava cada run e cada task"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.dataforgeAlvo.compatAlvo: Pasta do workspace e do curated",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.63",
-        "codigo": "dataforge/api/routers/tables.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.compatAlvo",
-      "technology": null,
-      "title": "Pasta do workspace e do curated"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.dataforgeAlvo.deltaPoolAlvo: Lê o curated nas threads do pool",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.63",
-        "codigo": "dataforge/api/routers/tables.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.deltaPoolAlvo",
-      "technology": null,
-      "title": "Lê o curated nas threads do pool"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo -> casaAlvo.lagoAlvo: Serve o curated pela rota genérica",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.63",
-        "codigo": "dataforge/api/routers/tables.py"
-      },
-      "source": "casaAlvo.dataforgeAlvo.rotaTabelasAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.lagoAlvo",
-      "technology": null,
-      "title": "Serve o curated pela rota genérica"
     },
     {
       "description": null,
@@ -3972,20 +3822,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.deltaPoolHoje: Lê o curated nas threads do pool",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/api/routers/tables.py"
-      },
-      "source": "casaHoje.dataforgeHoje.apiHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.deltaPoolHoje",
-      "technology": null,
-      "title": "Lê o curated nas threads do pool"
-    },
-    {
-      "description": null,
       "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.historicoHoje: Usa as tabelas e corrige órfãos",
       "kind": null,
       "links": [],
@@ -4053,20 +3889,6 @@
       "target": "casaHoje.dbDataforgeHoje",
       "technology": null,
       "title": "Lê o histórico; grava os runs que inicia"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.dataforgeHoje.apiHoje -> casaHoje.lagoHoje: Serve o curated pela rota genérica",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "dataforge/api/routers/tables.py"
-      },
-      "source": "casaHoje.dataforgeHoje.apiHoje",
-      "tags": [],
-      "target": "casaHoje.lagoHoje",
-      "technology": null,
-      "title": "Serve o curated pela rota genérica"
     },
     {
       "description": null,
@@ -6748,7 +6570,7 @@
       "viewOf": null
     },
     {
-      "description": "Quase todo componente usa o Compat (caminhos, banco, porta), menos Definição do workspace e Leituras Delta; essas setas estão no modelo e ficam fora desta vista",
+      "description": "Quase todo componente usa o Compat (caminhos, banco, porta), menos Definição do workspace; essas setas estão no modelo e ficam fora desta vista",
       "id": "hoje-componentes-dataforge",
       "links": [],
       "steps": [],

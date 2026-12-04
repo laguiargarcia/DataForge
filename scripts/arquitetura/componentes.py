@@ -83,7 +83,7 @@ import n` to a/b/n when it is a module, else to a/b; a relative import resolves 
 package. A name no base resolves (yaml, polars) is not code of the repo.
 
 An import also imports, before the module, the __init__.py of each package between the base it
-resolved from and the module (`from dataforge import delta_pool` runs dataforge/__init__.py first):
+resolved from and the module (`from dataforge import compat` runs dataforge/__init__.py first):
 each one counts as an import of that line, checked as in (3) and (7) (df-8x0m.23.47.9). Python runs
 that code in the importing process, so the dependency is real. Not counted: the packages that hold
 the importing file, which ran before the importing file itself, and the packages above the base
