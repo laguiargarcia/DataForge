@@ -147,7 +147,7 @@ rule): CI flags the raise against the base branch.
 - `scripts/quality/baseline.local.json` — gitignored files (private workspaces, private tests).
   Gitignored, so their paths never leave the machine. CI never sees them.
 - A private workspace that is its own git checkout (until df-bsb2.2.7, the main clone's
-  `ninho/financas/pipeline`, the dev clone of the private `GetFinance-Workspace` repo; the published
+  `workspaces/GetFinance`, the dev clone of the private `GetFinance-Workspace` repo; the published
   workspace of the same name is tracked by this repo and read like any other file, its `tests/` as
   tests) is read through that repository's own `git ls-files`: its tracked and
   untracked files, minus what its own `.gitignore` excludes (`data/`, `.venv/`...). Before df-grvi

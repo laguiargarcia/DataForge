@@ -77,5 +77,5 @@ no credentials) and `pytest ninho/financas/pipeline -m 'not integration'` (CI `t
 
 ## Target
 
-Moves from `ninho/financas/pipeline` to `ninho/financas`, and the rules become an importable package
-instead of `sys.path` (df-8x0m.23.14).
+The code is already in its target folder, `ninho/financas/pipeline` (df-8x0m.23.14.3); what is left is the
+rules becoming an importable package instead of `sys.path` (df-8x0m.23.14.4).

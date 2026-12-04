@@ -25,7 +25,8 @@ prints nothing, and the job's condition runs it too).
 
 `getfinance` (df-n8ac.60.1) is read the same way: false only on a pull_request into the default branch
 whose changed paths touch nothing the GetFinance suite depends on: GETFINANCE_PATHS (the workspace, the engine
-its pipeline runs and its test plugin, the crash sweep helper tests/crash_sweep.py and tests/__init__.py, the lock file, the Python version and the workflow). Then the jobs
+its pipeline runs and its test plugin, the crash sweep helper tests/crash_sweep.py and tests/__init__.py, the __init__.py of each
+package above the workspace's folder, the lock file, the Python version and the workflow). Then the jobs
 tests-getfinance, tests-getfinance-windows and orders-getfinance are skipped. The push to main runs
 tests-getfinance again, on Linux; it never runs orders-getfinance, and on a tested tree it skips
 tests-getfinance-windows, so for GetFinance on Windows this list is the only protection
@@ -76,9 +77,13 @@ TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
 # (scripts, tests, jobs, config), the engine its pipeline runs (dataforge/, with the test plugin
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
-# environment and the workflow with its actions.
+# __init__.py of each package above the workspace's folder (the children import its scenarios by their
+# dotted name, ninho.financas.pipeline.tests...: df-8x0m.23.14.3), the environment and the workflow
+# with its actions.
+PACKAGES_ABOVE = tuple(f"{folder}/__init__.py" for folder in PurePosixPath(finance_workspace.FOLDER).parents
+                       if folder != PurePosixPath("."))
 GETFINANCE_PATHS = (f"{finance_workspace.FOLDER}/", ENGINE, "tests/crash_sweep.py", "tests/__init__.py",
-                    *ENVIRONMENT, GITHUB)
+                    *PACKAGES_ABOVE, *ENVIRONMENT, GITHUB)
 # What the GUI tests depend on (df-n8ac.60.2), matched like TESTLOOP_PATHS: the engine (dataforge/: the
 # GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*
 # files, the helpers they import (tests/gui_contract.py, tests/live_api.py), the child process one of them

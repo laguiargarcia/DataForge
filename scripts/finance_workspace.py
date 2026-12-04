@@ -11,8 +11,10 @@ in_home(home) is where a DATAFORGE_HOME without a registry of workspaces holds i
 prod's home, the folder the deploy mirrors it into, and the scratch homes of the tests and of
 scripts/dev/esqueleto.py.
 
-The files that cannot read this name the folder themselves: .github/workflows/ci.yml,
-sonar-project.properties, testloop.toml and a comment of .pre-commit-config.yaml.
+The files that cannot read this name the folder themselves: workspaces.yaml (the registry),
+pyproject.toml (the wheel's exclude, ruff and deptry), .gitignore, .github/workflows/ci.yml,
+sonar-project.properties, testloop.toml, a comment of .pre-commit-config.yaml, and the docs and
+arquitetura/*.c4 that cite its files.
 
 As a command it prints FOLDER, or with --in-home HOME the workspace's folder in that home, for
 scripts/prod/deploy.sh:

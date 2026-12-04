@@ -186,6 +186,9 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     pytest.param(_adds({"dataforge/testing.py": "x\n"}), "true", id="test-plugin"),
     pytest.param(_adds({"tests/crash_sweep.py": "x\n"}), "true", id="crash-sweep-helper"),
     pytest.param(_adds({"tests/__init__.py": "x\n"}), "true", id="tests-package"),
+    # The crash sweep's child imports the scenarios by their dotted name, running each package above the folder.
+    pytest.param(_adds({"ninho/__init__.py": "x\n"}), "true", id="ninho-package"),
+    pytest.param(_adds({"ninho/financas/__init__.py": "x\n"}), "true", id="financas-package"),
     pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
     pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
     pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
@@ -201,6 +204,7 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     pytest.param(_adds({"tests/__init__.pyi": "x\n"}), "false", id="a-name-that-only-starts-like-the-package-file"),
     pytest.param(_adds({"tests/sub/__init__.py": "x\n"}), "false", id="an-init-deeper"),
     pytest.param(_adds({"ninho/telas/a.js": "x\n"}), "false", id="ninho"),
+    pytest.param(_adds({"ninho/lista/__init__.py": "x\n"}), "false", id="another-ninho-package"),
     pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
     pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
     pytest.param(_adds({f"{WS}X/a.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-workspace"),

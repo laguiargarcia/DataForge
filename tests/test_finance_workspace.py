@@ -14,8 +14,8 @@ SCRIPT = ROOT / "scripts" / "finance_workspace.py"
 
 
 def test_the_folder_is_the_workspace_the_engine_runs_by_its_name():
-    yaml = (ROOT / finance_workspace.FOLDER / "workspace.yaml").read_text(encoding="utf-8")
-    assert f"name: {finance_workspace.NAME}\n" in yaml
+    declared = (ROOT / finance_workspace.FOLDER / "workspace.yaml").read_text(encoding="utf-8")
+    assert f"name: {finance_workspace.NAME}\n" in declared
 
 
 def test_in_a_home_it_is_under_workspaces_by_its_name(tmp_path):

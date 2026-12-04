@@ -167,8 +167,8 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,
    `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens` and `/api/desejos` must answer 401. It
    prints one `<route> <status>` line each.
-6. **A failed smoke test** stops the server, puts `ninho/financas/pipeline` back as it was before the
-   mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
+6. **A failed smoke test** stops the server, puts prod's `workspaces/GetFinance` back as it was before
+   the mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
    rolls back to the release before (`update-prod.ps1 -Rollback`), starts it and runs the smoke test
    again: exit 6. The output says only what was checked: `the release before is back and the ninho
    server answers`, `no ninho task: the server was not checked`, or `prod needs a look` when the

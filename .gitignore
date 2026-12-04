@@ -77,6 +77,11 @@ workspaces/*/data/
 # The house server's data folder (ninho.db, the statement PDFs): in dev it sits at the root of the
 # checkout, beside workspaces/, as in prod (df-qut6.1).
 /ninho-dados/
+# Where the finance workspace's paths that leave it land in a checkout (ninho/financas/pipeline, not prod's
+# workspaces/GetFinance; df-8x0m.23.14.3): the extratos connection (../../ninho-dados) and the backup
+# job's zips (../../../_backups).
+/ninho/ninho-dados/
+/_backups/
 workspaces/*/data/bridge/
 
 # Excel workbooks are never committed (the report is no longer an Excel deliverable).
