@@ -104,6 +104,20 @@ def _wait(what, seconds: float = 30):
     raise AssertionError("waited too long")
 
 
+def _rewrite(casa, text: str) -> None:
+    """Rewrites the config while the script may be reading it. After a REFUSED read the script reads
+    the file again at once (-RestartSeconds 0), and ReadAllLines opens it sharing only reading, so
+    Windows refuses a writer for the instant the script holds it (df-tj26c). A refused open wrote
+    nothing; the next try finds the file free."""
+    def written() -> bool:
+        try:
+            casa["config"].write_text(text, encoding="utf-8")
+        except PermissionError:
+            return False
+        return True
+    _wait(written)
+
+
 def test_the_server_runs_with_the_values_of_the_file_and_its_output_goes_to_the_log(casa):
     casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
     r = _start(casa, server_exit=0)
@@ -155,7 +169,7 @@ def test_a_file_that_goes_wrong_later_is_read_again_instead_of_ending_the_script
         subprocess.run(["taskkill", "/F", "/PID", str(first)], capture_output=True, check=True)
         _wait(lambda: "REFUSED" in casa["log"].read_text(encoding="utf-8"))
         assert script.poll() is None
-        casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
+        _rewrite(casa, GOOD_CONFIG)
         _wait(lambda: len(_runs(casa)) == 2)
     finally:
         script.kill()
