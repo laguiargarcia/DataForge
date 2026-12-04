@@ -126,10 +126,13 @@ max-complexity = 10
 "scripts/**" = ["TID251"]
 "tests/**" = ["TID251", "PLR2004", "ARG", "PLC0415", "S108", "DTZ"]
 # Workspace scripts load functions.py with exec(<path>.read_text(...)) (docs/scripts-conventions.md):
-# its names are invisible to pyflakes.
+# its names are invisible to pyflakes. The finance workspace is ninho/financas/pipeline
+# (scripts/finance_workspace.py); the others live under workspaces/.
 "workspaces/**" = ["TID251", "F821"]
-# A private workspace's own tests (df-rt6w) get the same allowances as tests/ (ruff unions the matches).
+"ninho/financas/pipeline/**" = ["TID251", "F821"]
+# A workspace's own tests (df-rt6w) get the same allowances as tests/ (ruff unions the matches).
 "workspaces/*/tests/**" = ["TID251", "PLR2004", "ARG", "PLC0415", "S108", "DTZ"]
+"ninho/financas/pipeline/tests/**" = ["TID251", "PLR2004", "ARG", "PLC0415", "S108", "DTZ"]
 
 [tool.vulture]
 min_confidence = 60
@@ -147,7 +150,7 @@ ignore_names = ["*Event", "test_*", "pytest_*", "pytestmark", "side_effect", "re
 # hypothesis come from the dev group there (df-bsb2.2.2). So is dataforge.testing, the pytest plugin
 # that tests/conftest.py and each workspace's tests/conftest.py load (df-xkhx.7): it lives in the
 # package because that is the one place both suites import, but no module of the package imports it.
-extend_exclude = ["workspaces/[^/]+/tests/", "dataforge/testing\\.py"]
+extend_exclude = ["workspaces/[^/]+/tests/", "ninho/financas/pipeline/tests/", "dataforge/testing\\.py"]
 
 # Distribution -> import name, spelled out so the answer is the same where the packages are not
 # installed (CI's quality job, the pre-commit environment) as where they are.
@@ -240,7 +243,9 @@ include = ["dataforge*", "ninho*"]
 # ninho/telas is the screen's Node project, not Python: without this, its e2e/ (and a local
 # node_modules/) would be picked up as namespace packages (df-8x0m.23.13.11).
 # ninho/identidade holds the logo and the written visual identity, no Python.
-exclude = ["ninho.telas*", "ninho.identidade*"]
+# ninho/financas/pipeline is the finance workspace: the engine runs its scripts from its folder, and
+# the deploy mirrors that folder into prod's workspaces/GetFinance (scripts/prod/mirror_workspace.py).
+exclude = ["ninho.telas*", "ninho.identidade*", "ninho.financas.pipeline*"]
 
 # The built screen the ninho server hands out; prod installs the wheel and has no checkout.
 [tool.setuptools.package-data]

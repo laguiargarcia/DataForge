@@ -2,14 +2,14 @@
 topic: "landing"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/landing
+  - ninho/financas/pipeline/scripts/landing
 status: pronto
 ---
 
 # landing
 
 The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
-`workspaces/GetFinance/scripts/landing/landing2raw.py`. Paths below are under `workspaces/GetFinance/`.
+`ninho/financas/pipeline/scripts/landing/landing2raw.py`. Paths below are under `ninho/financas/pipeline/`.
 
 ## What it does, and what not
 

@@ -4,8 +4,8 @@ read_when: Adding, renaming or changing a table or column a screen reads; changi
 related_issues: [df-8x0m.23.4, df-8x0m.23.6, df-8x0m.23]
 code:
   - ninho/financas/leitura.py
-  - workspaces/GetFinance/scripts/report/publicadas.py
-  - workspaces/GetFinance/scripts/validation/conferir_publicadas.py
+  - ninho/financas/pipeline/scripts/report/publicadas.py
+  - ninho/financas/pipeline/scripts/validation/conferir_publicadas.py
 status: pronto
 ---
 
@@ -44,7 +44,7 @@ an owner are written like the others: nothing is dropped. The decision is in
 `fact_transaction`, published too (the server reads it whole, `ninho/financas/leitura.py::fatos`), carries it
 from `dim_account`; the declared schema (below, "What crosses") lists `pessoa` as `String` in the twelve of them
 that are published (all but the three `extrato*` and the two investment tables of the lake), in the position the
-pipeline writes it. The helpers are `workspaces/GetFinance/scripts/functions/functions.py::with_owner`,
+pipeline writes it. The helpers are `ninho/financas/pipeline/scripts/functions/functions.py::with_owner`,
 `::account_owners` and, for the investments, `::item_owners`. `dim_investment` stamps the owner
 (`cleansed2curated_investments.py`); `fact_investment_position` and `report_investimentos_holdings` take it from
 `dim_investment` by `holding_uuid`. `fact_investment_position` accumulates (df-0xtw), so each daily run also sets
@@ -77,7 +77,7 @@ rows of a month added up give the number of before, for every column that is a p
 `proxima_fatura` (and the bill items) is each person's first bill with something pending, which can be a
 different month for two people; `patrimonio` is null in a month when that person's position is unknown; and
 the lists are of each person's own last card month. With one owner every table is the one of before, plus
-`pessoa` (`workspaces/GetFinance/tests/test_report_curated_script.py`).
+`pessoa` (`ninho/financas/pipeline/tests/test_report_curated_script.py`).
 
 ## What crosses
 
@@ -85,7 +85,7 @@ the lists are of each person's own last card month. With one owner every table i
   starts as every table the screens and the backend read today (the two lists above). Any other table of the lake is internal and may
   change freely.
 - **A declared schema.** Each published table has its columns and types written in one place, in
-  the finance module: `workspaces/GetFinance/scripts/report/publicadas.py::PUBLICADAS` (df-8x0m.23.45.1),
+  the finance module: `ninho/financas/pipeline/scripts/report/publicadas.py::PUBLICADAS` (df-8x0m.23.45.1),
   which names the list too. `publicadas.conferir(curated)` gives one line per difference (a table
   missing, a column more or less, a type changed); column order does not count. The list:
   `fact_transaction`, `fact_transaction_classified`, `dim_account`, `edicao_aplicada`, `report_saude`,
@@ -181,7 +181,7 @@ the lists are of each person's own last card month. With one owner every table i
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
   (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
 
-The check at the end of each job: `workspaces/GetFinance/tests/test_conferir_publicadas.py` (a column
+The check at the end of each job: `ninho/financas/pipeline/tests/test_conferir_publicadas.py` (a column
 more or less fails the task and the run, naming table and column) and
 `test_job_wiring.py::test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_last_writer`.
 

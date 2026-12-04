@@ -2,18 +2,18 @@
 topic: "Pipeline GetFinance / Pipeline do módulo finanças"
 read_when: "Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers"
 code:
-  - workspaces/GetFinance
+  - ninho/financas/pipeline
 status: pronto
 ---
 
 # Pipeline GetFinance / Pipeline do módulo finanças
 
-The finance pipeline: the jobs of `workspaces/GetFinance` (`finance_daily`, `finance_demo`,
+The finance pipeline: the jobs of `ninho/financas/pipeline` (`finance_daily`, `finance_demo`,
 `extrato`, `reclassificar`, `backup`, each a `jobs/<job>/job.yaml`) and the scripts their tasks
 run. DataForge launches each task as its own Python process (`docs/subsystems/engine.md`); the
 pipeline owns no server and no scheduler. What the data is and how its tests work: the workspace's
-`README.md`. Its own docs: `workspaces/GetFinance/docs/architecture.md` (data flow and layer schemas)
-and `workspaces/GetFinance/docs/commands.md` (how to run jobs and scripts).
+`README.md`. Its own docs: `ninho/financas/pipeline/docs/architecture.md` (data flow and layer schemas)
+and `ninho/financas/pipeline/docs/commands.md` (how to run jobs and scripts).
 
 ## What it does, and what not
 
@@ -37,7 +37,7 @@ and `workspaces/GetFinance/docs/commands.md` (how to run jobs and scripts).
 
 ## Rules and invariants
 
-Paths starting with `scripts/` or `apps/` are relative to `workspaces/GetFinance`; `ninho/` and
+Paths starting with `scripts/` or `apps/` are relative to `ninho/financas/pipeline`; `ninho/` and
 `arquitetura/` are relative to the repo.
 
 - A script is flat, top to bottom, and loads `functions.py` by `exec`; `task.script` is relative
@@ -51,7 +51,7 @@ Paths starting with `scripts/` or `apps/` are relative to `workspaces/GetFinance
 ## How to run and test
 
 `docs/commands.md`, section "GetFinance workspace": `dataforge run GetFinance finance_demo` (synthetic,
-no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tests-getfinance`, and
+no credentials) and `pytest ninho/financas/pipeline -m 'not integration'` (CI `tests-getfinance`, and
 `tests-getfinance-windows`).
 
 ## Known traps
@@ -77,5 +77,5 @@ no credentials) and `pytest workspaces/GetFinance -m 'not integration'` (CI `tes
 
 ## Target
 
-Moves from `workspaces/GetFinance` to `ninho/financas`, and the rules become an importable package
-instead of `sys.path` (df-8x0m.23.14).
+The code is already in its target folder, `ninho/financas/pipeline` (df-8x0m.23.14.3); what is left is the
+rules becoming an importable package instead of `sys.path` (df-8x0m.23.14.4).

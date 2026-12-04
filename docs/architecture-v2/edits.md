@@ -5,7 +5,7 @@ related_issues: [df-8x0m.23.5, df-8x0m.23]
 code:
   - ninho/banco.py
   - ninho/financas
-  - workspaces/GetFinance/scripts/report/edicao.py
+  - ninho/financas/pipeline/scripts/report/edicao.py
 status: pronto
 ---
 
@@ -116,7 +116,7 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   shows as "not applied" to another. A table still in the shape from before people (one number, no
   `pessoa`: on disk between the deploy and the first run after it) counts for everyone, as it did; the
   run replaces it whole.
-- Tests: `workspaces/GetFinance/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
+- Tests: `ninho/financas/pipeline/tests/test_edicao.py` (two "Mercado", versions apart, migration of an
   old schema and its refusal, adoption, the accounts adopted with the edits, the seed of owners),
   `test_classify_script.py` (the same description in two people's categories, one's correction does not
   reach the other, an account nobody owns, one row per person in `edicao_aplicada` replacing the old
@@ -183,7 +183,7 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
   two people it uses nobody's alias and goes on (until df-8x0m.23.6.8.13).
   The server's routes: `GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`
   ([finanças](../caixas/casa.ninho.financasNinho.md); `tests/ninho/test_investimentos.py`).
-- Tests: `workspaces/GetFinance/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the alias before
+- Tests: `ninho/financas/pipeline/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the alias before
   the bank's name, the reconnected holding, two people), `tests/ninho/test_edicoes.py::test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar`.
 
 ## Left to the implementer

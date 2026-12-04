@@ -2,16 +2,16 @@
 topic: "synthetic"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/synthetic
+  - ninho/financas/pipeline/scripts/synthetic
 status: pronto
 ---
 
 # synthetic
 
 The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod:
-`workspaces/GetFinance/scripts/synthetic/generate_synthetic_data.py`. It stands in for
+`ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py`. It stands in for
 [landing](casa.pipeline.landing.md) with no credential and no network. Paths below are under
-`workspaces/GetFinance/`.
+`ninho/financas/pipeline/`.
 
 ## What it does, and what not
 

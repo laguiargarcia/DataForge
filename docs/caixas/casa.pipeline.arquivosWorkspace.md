@@ -2,10 +2,10 @@
 topic: "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/config
-  - workspaces/GetFinance/connections
-  - workspaces/GetFinance/jobs
-  - workspaces/GetFinance/workspace.yaml
+  - ninho/financas/pipeline/config
+  - ninho/financas/pipeline/connections
+  - ninho/financas/pipeline/jobs
+  - ninho/financas/pipeline/workspace.yaml
 status: pronto
 ---
 
@@ -61,4 +61,4 @@ the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backu
 
 ## Target
 
-Moves to `ninho/financas` with the module, registered in DataForge's folder registry (`$DATAFORGE_HOME/workspaces.yaml`, [compat](../subsystems/compat.md)).
+Moves to `ninho/financas` with the module. The code already lives in `ninho/financas/pipeline`, registered as `GetFinance` in the checkout's folder registry (`workspaces.yaml` at the root, [compat](../subsystems/compat.md); df-8x0m.23.14.3); prod has no registry and keeps the folder `workspaces/GetFinance`, which the deploy mirrors it into (docs/architecture-v2/migration-order.md, "Step 5 on prod").

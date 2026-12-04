@@ -2,7 +2,7 @@
 // gravado ainda espera o Aplicar.
 import { type Holding } from './api'
 
-/** O maior apelido que o servidor aceita (APELIDO_MAXIMO em workspaces/GetFinance/scripts/report/edicao.py). */
+/** O maior apelido que o servidor aceita (APELIDO_MAXIMO em ninho/financas/pipeline/scripts/report/edicao.py). */
 export const APELIDO_MAXIMO = 80
 
 /** O nome da linha: o apelido da pessoa, senão o nome publicado, senão um texto fixo. */

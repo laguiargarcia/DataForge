@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts import finance_workspace
 
@@ -13,48 +14,45 @@ SCRIPT = ROOT / "scripts" / "finance_workspace.py"
 
 
 def test_the_folder_is_the_workspace_the_engine_runs_by_its_name():
-    yaml = (ROOT / finance_workspace.FOLDER / "workspace.yaml").read_text(encoding="utf-8")
-    assert f"name: {finance_workspace.NAME}\n" in yaml
+    declared = (ROOT / finance_workspace.FOLDER / "workspace.yaml").read_text(encoding="utf-8")
+    assert f"name: {finance_workspace.NAME}\n" in declared
 
 
 def test_in_a_home_it_is_under_workspaces_by_its_name(tmp_path):
     assert finance_workspace.in_home(tmp_path) == tmp_path / "workspaces" / finance_workspace.NAME
 
 
-MOVED = "ninho/financas/pipeline"
+def test_the_checkout_registers_the_folder_by_that_name():
+    """workspaces.yaml at the root (df-7cyk) is how the engine finds it in a checkout: dev and CI."""
+    registry = yaml.safe_load((ROOT / "workspaces.yaml").read_text(encoding="utf-8"))
+    assert registry == {finance_workspace.NAME: finance_workspace.FOLDER}
+
+
+FOLDER = finance_workspace.FOLDER
 
 
 @pytest.mark.parametrize(("rel", "expected"), [
-    ("workspaces/W/data/x.csv", ("workspaces/W", "data/x.csv")),
-    ("Workspaces/W/Data/x", ("Workspaces/W", "Data/x")),         # case is kept, and does not matter
+    (f"{FOLDER}/data/x.csv", (FOLDER, "data/x.csv")),
+    (f"{FOLDER.upper()}/scripts/a.py", (FOLDER.upper(), "scripts/a.py")),   # case is kept, and does not matter
+    (FOLDER, None), (f"{FOLDER}/", None),                                   # the folder, no path inside
+    (f"{FOLDER}-old/data/x.csv", None), ("ninho/financas/data/x.csv", None),
+    ("workspaces/W/data/x.csv", ("workspaces/W", "data/x.csv")),          # every folder under workspaces/ is one too
+    ("Workspaces/W/Data/x", ("Workspaces/W", "Data/x")),
     ("workspaces/W/x", ("workspaces/W", "x")),
-    ("workspaces/W", None), ("workspaces/W/", None), ("workspaces", None),   # a folder, no path inside
+    ("workspaces/W", None), ("workspaces/W/", None), ("workspaces", None),
     ("tests/workspaces/W/x", None), ("data/x.csv", None), ("", None),
-    (f"{MOVED}/data/x.csv", None),                                 # not the finance workspace's folder today
 ])
 def test_split_names_the_workspace_a_path_is_in(rel, expected):
     assert finance_workspace.split(rel) == expected
 
 
-@pytest.mark.parametrize(("rel", "expected"), [
-    (f"{MOVED}/data/x.csv", (MOVED, "data/x.csv")),
-    (f"{MOVED.upper()}/scripts/a.py", (MOVED.upper(), "scripts/a.py")),
-    (MOVED, None), (f"{MOVED}/", None),
-    (f"{MOVED}-old/data/x.csv", None), ("ninho/financas/data/x.csv", None),
-    ("workspaces/W/data/x.csv", ("workspaces/W", "data/x.csv")),   # every folder under workspaces/ still is one
-])
-def test_split_finds_the_finance_workspace_out_of_workspaces(monkeypatch, rel, expected):
-    monkeypatch.setattr(finance_workspace, "FOLDER", MOVED)
-    assert finance_workspace.split(rel) == expected
-
-
-def test_folders_lists_every_workspace_and_the_finance_one(tmp_path, monkeypatch):
-    for folder in ("workspaces/B", "workspaces/A", MOVED):
+def test_folders_lists_every_workspace_and_the_finance_one(tmp_path):
+    for folder in ("workspaces/B", "workspaces/A"):
         (tmp_path / folder).mkdir(parents=True)
     (tmp_path / "workspaces/notes.md").write_text("", encoding="utf-8")
     assert finance_workspace.folders(tmp_path) == ["workspaces/A", "workspaces/B"]
-    monkeypatch.setattr(finance_workspace, "FOLDER", MOVED)
-    assert finance_workspace.folders(tmp_path) == ["ninho/financas/pipeline", "workspaces/A", "workspaces/B"]
+    (tmp_path / FOLDER).mkdir(parents=True)
+    assert finance_workspace.folders(tmp_path) == sorted([FOLDER, "workspaces/A", "workspaces/B"])
     assert finance_workspace.folders(tmp_path / "workspaces") == []
 
 

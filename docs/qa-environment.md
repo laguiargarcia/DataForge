@@ -11,7 +11,7 @@ exists to validate the GetFinance report workbook against independent bank data.
 doc is a durable pointer so sessions don't lose track of it.
 
 > **Workbook era.** Since 2026-11-09 (df-cns) the Excel workbook is not maintained, and this repo
-> no longer has a synthetic Show workspace: the public workspace is `workspaces/GetFinance`, whose
+> no longer has a synthetic Show workspace: the public workspace is `ninho/financas/pipeline`, whose
 > demo job is `finance_demo` (df-bsb2.2). The QA copy is a frozen setup from 2026-07-01 with one
 > workspace of its own under `DataForge-QA/workspaces/` (still under the old Show name; written
 > `<qa>` below) and its own old copy of the code. Whether to keep this doc is df-toxf.
@@ -57,7 +57,7 @@ Do not run git operations in it.
 At setup (2026-07-01) the QA `workspaces/<qa>/scripts/` were **byte-identical** to the dev
 repo's synthetic Show workspace of that time (verified `diff -rq --exclude=__pycache__`, exit 0).
 Nothing has updated them since: the QA copy runs the ETL of July 2026, not the current
-`workspaces/GetFinance/scripts/`.
+`ninho/financas/pipeline/scripts/`.
 
 ## Workbook & bridge CSVs
 

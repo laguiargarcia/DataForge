@@ -46,7 +46,7 @@ people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.
 - In prod it is `<WIN>\ninho-dados\ninho.db`, outside the workspace (`docs/commands.md, "Updating prod"`).
   Read it there only read-only, or not at all: it cannot be rebuilt.
 - The weekly job `backup` zips it, found as `../../ninho-dados/ninho.db` from the workspace
-  (`workspaces/GetFinance/jobs/backup/job.yaml::tasks.params.ninho`); how it copies it and what a
+  (`ninho/financas/pipeline/jobs/backup/job.yaml::tasks.params.ninho`); how it copies it and what a
   missing file does: [backup](casa.pipeline.backupDados.md). No copy off this disk yet: it waits until v2 is stable (Lucas, 2026-12-01; df-8x0m.19).
 
 ## Who it talks to

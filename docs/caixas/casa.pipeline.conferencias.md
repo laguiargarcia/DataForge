@@ -2,11 +2,11 @@
 topic: "Regras de conferência e extrato"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/report/conferencia_fatura.py
-  - workspaces/GetFinance/scripts/report/conferencia_saldo.py
-  - workspaces/GetFinance/scripts/report/extrato.py
-  - workspaces/GetFinance/scripts/report/lancamentos_suspeitos.py
-  - workspaces/GetFinance/scripts/report/veredito_extrato.py
+  - ninho/financas/pipeline/scripts/report/conferencia_fatura.py
+  - ninho/financas/pipeline/scripts/report/conferencia_saldo.py
+  - ninho/financas/pipeline/scripts/report/extrato.py
+  - ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py
+  - ninho/financas/pipeline/scripts/report/veredito_extrato.py
 status: pronto
 ---
 
@@ -14,7 +14,7 @@ status: pronto
 
 Pure functions (polars, no I/O) that the check tasks of
 [cleansed2curated](casa.pipeline.cleansed2curated.md) load, and that the Finanças backend also
-imports to read an uploaded PDF. Bare file names below are under `workspaces/GetFinance/scripts/report/`; paths with a folder are from the workspace root, unless they start with `workspaces/`. Each
+imports to read an uploaded PDF. Bare file names below are under `ninho/financas/pipeline/scripts/report/`; paths with a folder are from the workspace root, unless they start with `workspaces/`. Each
 module's docstring states its rule in full; read it before changing one.
 
 | Module | Judges | Rule in |

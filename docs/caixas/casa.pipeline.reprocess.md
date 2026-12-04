@@ -2,13 +2,13 @@
 topic: "reprocess"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/reprocess.py
+  - ninho/financas/pipeline/scripts/reprocess.py
 status: pronto
 ---
 
 # reprocess
 
-A manual script, outside every job: `workspaces/GetFinance/scripts/reprocess.py` (df-fmc). It drops
+A manual script, outside every job: `ninho/financas/pipeline/scripts/reprocess.py` (df-fmc). It drops
 a cleansed Delta table and runs its raw2cleansed transform again over all raw partitions, so a new
 column or rule applies to the whole history.
 
@@ -35,7 +35,7 @@ column or rule applies to the whole history.
 ## How to run and test
 
 ```bash
-cd workspaces/GetFinance
+cd ninho/financas/pipeline
 python3 scripts/reprocess.py --source raw --target cleansed --entity all --dry-run
 ```
 

@@ -1,0 +1,4 @@
+# The registry of workspaces (df-7cyk, dataforge/compat.py workspace_registry): name -> folder,
+# relative to DATAFORGE_HOME. It serves a checkout (dev and CI); prod has no registry and keeps the
+# workspace in workspaces/GetFinance, where the deploy mirrors this folder (df-swrcc).
+GetFinance: ninho/financas/pipeline

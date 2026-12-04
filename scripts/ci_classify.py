@@ -25,7 +25,8 @@ prints nothing, and the job's condition runs it too).
 
 `getfinance` (df-n8ac.60.1) is read the same way: false only on a pull_request into the default branch
 whose changed paths touch nothing the GetFinance suite depends on: GETFINANCE_PATHS (the workspace, the engine
-its pipeline runs and its test plugin, the crash sweep helper tests/crash_sweep.py and tests/__init__.py, the lock file, the Python version and the workflow). Then the jobs
+its pipeline runs and its test plugin, the crash sweep helper tests/crash_sweep.py and tests/__init__.py, the __init__.py of each
+package above the workspace's folder, the lock file, the Python version and the workflow). Then the jobs
 tests-getfinance, tests-getfinance-windows and orders-getfinance are skipped. The push to main runs
 tests-getfinance again, on Linux; it never runs orders-getfinance, and on a tested tree it skips
 tests-getfinance-windows, so for GetFinance on Windows this list is the only protection
@@ -39,7 +40,8 @@ workflow). Then the job tests-gui is skipped. The push to main always runs it, o
 
 `smoke` (df-n8ac.60.3) is read the same way: false only on a pull_request into the default branch whose
 changed paths touch nothing the install-like-prod smoke is made of: SMOKE_PATHS (the engine and ninho/, which the
-wheel packs, the screens' Node project in ninho/telas, the build check, scripts/prod/ whole, the lock file, the Python version and the workflow). Then
+wheel packs, the screens' Node project in ninho/telas, the build check, scripts/prod/ whole, the lock file, the Python version and the workflow),
+apart from SMOKE_LEFT_OUT (the finance workspace's folder in ninho/, which the wheel leaves out). Then
 both telas-ninho and windows-smoke are skipped, one output for the two because the smoke packs the
 screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyway, so for the smoke this
 list is the only protection (docs/testing.md). Anything else is true, as for testloop.
@@ -75,9 +77,13 @@ TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
 # (scripts, tests, jobs, config), the engine its pipeline runs (dataforge/, with the test plugin
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
-# environment and the workflow with its actions.
+# __init__.py of each package above the workspace's folder (the children import its scenarios by their
+# dotted name, ninho.financas.pipeline.tests...: df-8x0m.23.14.3), the environment and the workflow
+# with its actions.
+PACKAGES_ABOVE = tuple(f"{folder}/__init__.py" for folder in PurePosixPath(finance_workspace.FOLDER).parents
+                       if folder != PurePosixPath("."))
 GETFINANCE_PATHS = (f"{finance_workspace.FOLDER}/", ENGINE, "tests/crash_sweep.py", "tests/__init__.py",
-                    *ENVIRONMENT, GITHUB)
+                    *PACKAGES_ABOVE, *ENVIRONMENT, GITHUB)
 # What the GUI tests depend on (df-n8ac.60.2), matched like TESTLOOP_PATHS: the engine (dataforge/: the
 # GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*
 # files, the helpers they import (tests/gui_contract.py, tests/live_api.py), the child process one of them
@@ -93,9 +99,12 @@ GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_ap
 # build (scripts/ci_telas_build.py), scripts/prod/ whole (update-prod.ps1 and the two scripts it copies into
 # the release; on a push of a tested tree this list is the smoke's only protection and the tie test cannot see
 # a script update-prod.ps1 copies or reads through $PSScriptRoot, so the folder is held whole), the environment
-# and the workflow. The smoke reads nothing under workspaces/ and no test. The root LICENSE is read by the
+# and the workflow. The smoke reads no workspace and no test. The root LICENSE is read by the
 # wheel build (setuptools packs it into the metadata) and left out on purpose: its text cannot break the install.
 SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/", *ENVIRONMENT, GITHUB)
+# Inside ninho/ but not the smoke's: the finance workspace, which the wheel leaves out
+# ([tool.setuptools.packages.find] exclude) and the deploy mirrors on its own.
+SMOKE_LEFT_OUT = (f"{finance_workspace.FOLDER}/",)
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
@@ -111,12 +120,13 @@ def is_listed(path: str, listed: tuple[str, ...]) -> bool:
     return any(path.startswith(p.removesuffix("*")) if p.endswith(("/", "*")) else path == p for p in listed)
 
 
-def touches(listed: tuple[str, ...], event: str, paths: list[str], base_branch: str, default_branch: str) -> bool:
-    """False only for a PR into the default branch that reads as a non-empty list of paths none of
-    which is under `listed`: the jobs that test what `listed` names are skipped then."""
-    if not (into_default(event, base_branch, default_branch) and paths):
+def touches(listed: tuple[str, ...], into: bool, paths: list[str], left_out: tuple[str, ...] = ()) -> bool:
+    """False only for a PR into the default branch (`into`, into_default) that reads as a non-empty list of
+    paths none of which is under `listed` and outside `left_out`: the jobs that test what `listed` names are
+    skipped then."""
+    if not (into and paths):
         return True
-    return any(is_listed(p, listed) for p in paths)
+    return any(is_listed(p, listed) and not is_listed(p, left_out) for p in paths)
 
 
 def into_default(event: str, base_branch: str, default_branch: str) -> bool:
@@ -171,8 +181,10 @@ def main(argv: list[str] | None = None) -> int:
           f"{len(paths)} changed path(s), {len(code)} not docs"
           + (f" (first: {code[0]})" if code else ""), file=sys.stderr)
     print(f"docs_only={'true' if result else 'false'}")
-    for name, listed in (("testloop", TESTLOOP_PATHS), ("getfinance", GETFINANCE_PATHS), ("gui", GUI_PATHS), ("smoke", SMOKE_PATHS)):
-        answer = touches(listed, args.event, paths, args.base_branch, args.default_branch)
+    into = into_default(args.event, args.base_branch, args.default_branch)
+    for name, listed, left_out in (("testloop", TESTLOOP_PATHS, ()), ("getfinance", GETFINANCE_PATHS, ()),
+                                   ("gui", GUI_PATHS, ()), ("smoke", SMOKE_PATHS, SMOKE_LEFT_OUT)):
+        answer = touches(listed, into, paths, left_out)
         print(f"{name}={'true' if answer else 'false'}")
     return 0
 

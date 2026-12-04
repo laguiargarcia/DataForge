@@ -11,7 +11,7 @@ transversal: true
 ## Structure and the INDEX (df-8x0m.23.39.2)
 
 All project docs live in `docs/`, except the repo's `README.md` and `SECURITY.md` and the docs next
-to the code: a workspace's own docs (`workspaces/<ws>/docs/`; GetFinance: `architecture.md`,
+to the code: a workspace's own docs (`workspaces/<ws>/docs/`; GetFinance, in `ninho/financas/pipeline/docs/`: `architecture.md`,
 `commands.md`) and its `README.md`, and the
 READMEs of `arquitetura/` and `ninho/identidade/`. The INDEX does not route them; other docs link them
 (the [pipeline box doc](caixas/casa.pipeline.md) links the workspace's). `docs/INDEX.md` is the routing manifest, and it is generated:
@@ -167,7 +167,7 @@ next bare `:N` fail, and so does one that is no tracked file but ends like a fil
 are read (`.py`, `.c4`, `.yaml`...): a moved or misspelt file, whose `:N` would else be checked
 against the file cited before it (df-n0leg).
 `python3 scripts/arquitetura/docs.py conferir` checks them in every doc under `docs/` and
-`workspaces/GetFinance/docs/` (not `docs/adr/`, the INDEX or the history), and fails, naming the
+`ninho/financas/pipeline/docs/` (not `docs/adr/`, the INDEX or the history), and fails, naming the
 doc, its line and the citation, when the path names no tracked file or could be several, when a
 bare `:N` follows no cited file, when the range is not one (line 0, or `N-M` with `M` below `N`),
 or when the line is past the file's end. Only the files git tracks count (`git ls-files`), so an

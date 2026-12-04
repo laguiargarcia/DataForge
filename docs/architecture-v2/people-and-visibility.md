@@ -104,7 +104,7 @@ children of df-8x0m.23.6.8.
   `::versao_aplicada`); the rest of the PC app's list in `published-tables.md` follows.
 - **The pipeline, because the dictionary is one per person** (Lucas, 2026-12-01). `classify` picks
   a category with the dictionary, rules and corrections it reads from the edits database
-  (`workspaces/GetFinance/scripts/report/classify.py`, `report/classificacao.py::classificar`): with
+  (`ninho/financas/pipeline/scripts/report/classify.py`, `report/classificacao.py::classificar`): with
   one dictionary per person it must know whose each transaction is *before* it classifies. So a
   mark the pipeline cannot read is not enough, wherever it lives.
 - **The month's aggregates.** `report_saude`, `report_saude_categoria`, `report_cartao`,
@@ -130,7 +130,7 @@ children of df-8x0m.23.6.8.
 ### How accounts arrive today
 
 - One Pluggy application (`CLIENT_ID`/`CLIENT_SECRET`) and a list of connections, `ITEM_IDS`, in
-  the prod-only `.env` (`workspaces/GetFinance/.env.example`;
+  the prod-only `.env` (`ninho/financas/pipeline/.env.example`;
   `scripts/functions/functions.py::ITEMS_ID`). `landing2raw.py` walks each item, its accounts, their
   transactions, bills and the item's investments.
 - `curated.dim_account` (`cleansed2curated/cleansed2curated_accounts.py`) has one row per account:

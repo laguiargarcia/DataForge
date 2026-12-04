@@ -28,7 +28,8 @@ python -m venv .venv
 > # Windows PowerShell: $env:DATAFORGE_HOME = (Get-Location).Path
 > ```
 >
-> The engine resolves workspaces as `$DATAFORGE_HOME/workspaces/<name>`. Without this
+> The engine resolves workspaces as `$DATAFORGE_HOME/workspaces/<name>`, or by the registry
+> `$DATAFORGE_HOME/workspaces.yaml`, which points `GetFinance` at `ninho/financas/pipeline`. Without this
 > variable it looks in the OS data directory (`~/.local/share/DataForge`), not the clone,
 > and the run fails with `Workspace 'GetFinance' not found`.
 
@@ -38,7 +39,7 @@ Run the full pipeline on synthetic data:
 dataforge run GetFinance finance_demo
 ```
 
-This produces curated Delta tables under `workspaces/GetFinance/data/` using
+This produces curated Delta tables under `ninho/financas/pipeline/data/` using
 synthetic data — no bank, no Pluggy, no secrets. To start over, delete that `data/`.
 The workspace's own `README.md` says what the demo runs and how its tests work.
 
@@ -49,12 +50,12 @@ The workspace's own `README.md` says what the demo runs and how its tests work.
 The same workspace has the real daily job, `finance_daily`, which fetches your accounts from a
 real bank via [Pluggy](https://pluggy.ai) (Open Finance Brazil):
 
-1. Delete the demo's `workspaces/GetFinance/data/` first: the real fetch refuses a raw layer the
+1. Delete the demo's `ninho/financas/pipeline/data/` first: the real fetch refuses a raw layer the
    demo wrote, and the demo's editable tables and curated tables are synthetic too.
 2. Copy the example settings and fill in your credentials:
    ```bash
-   cp workspaces/GetFinance/.env.example workspaces/GetFinance/.env
-   # edit workspaces/GetFinance/.env — add CLIENT_ID, CLIENT_SECRET, ITEM_IDS
+   cp ninho/financas/pipeline/.env.example ninho/financas/pipeline/.env
+   # edit ninho/financas/pipeline/.env — add CLIENT_ID, CLIENT_SECRET, ITEM_IDS
    ```
 3. Run the daily job:
    ```bash
@@ -62,7 +63,7 @@ real bank via [Pluggy](https://pluggy.ai) (Open Finance Brazil):
    ```
 
 The `.env`, `data/` and your local config are gitignored, so real credentials and real data
-never leave the machine. Every file a real run needs is in `workspaces/GetFinance/docs/commands.md`
+never leave the machine. Every file a real run needs is in `ninho/financas/pipeline/docs/commands.md`
 ("Configuration").
 
 ---

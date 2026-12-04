@@ -794,7 +794,7 @@
       "title": "Lago"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: sai de workspaces/GetFinance para ninho/financas, e as regras viram um pacote importável no lugar de scripts/report carregado por sys.path",
+      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: as regras viram um pacote importável no lugar de scripts/report carregado por sys.path",
       "id": "casaAlvo.pipelineAlvo",
       "kind": "conteiner",
       "links": [
@@ -805,7 +805,7 @@
       ],
       "metadata": {
         "bead": "df-8x0m.23.14",
-        "codigo": "workspaces/GetFinance"
+        "codigo": "ninho/financas/pipeline"
       },
       "tags": [
         "muda"
@@ -826,10 +826,10 @@
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
-          "workspaces/GetFinance/workspace.yaml",
-          "workspaces/GetFinance/jobs",
-          "workspaces/GetFinance/connections",
-          "workspaces/GetFinance/config"
+          "ninho/financas/pipeline/workspace.yaml",
+          "ninho/financas/pipeline/jobs",
+          "ninho/financas/pipeline/connections",
+          "ninho/financas/pipeline/config"
         ]
       },
       "tags": [
@@ -850,7 +850,7 @@
       ],
       "metadata": {
         "bead": "df-8x0m.19",
-        "codigo": "workspaces/GetFinance/scripts/backup"
+        "codigo": "ninho/financas/pipeline/scripts/backup"
       },
       "tags": [
         "muda"
@@ -869,7 +869,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "tags": [],
       "technology": "Python, polars, deltalake, pypdf",
@@ -887,7 +887,7 @@
       ],
       "metadata": {
         "bead": "df-8x0m.23.10",
-        "codigo": "workspaces/GetFinance/scripts/landing"
+        "codigo": "ninho/financas/pipeline/scripts/landing"
       },
       "tags": [
         "muda"
@@ -907,8 +907,8 @@
       ],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/publicadas.py",
-          "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
+          "ninho/financas/pipeline/scripts/report/publicadas.py",
+          "ninho/financas/pipeline/scripts/validation/conferir_publicadas.py"
         ]
       },
       "tags": [
@@ -930,8 +930,8 @@
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
-          "workspaces/GetFinance/scripts/report/edicao.py",
-          "workspaces/GetFinance/scripts/report/classificacao.py"
+          "ninho/financas/pipeline/scripts/report/edicao.py",
+          "ninho/financas/pipeline/scripts/report/classificacao.py"
         ]
       },
       "tags": [
@@ -953,7 +953,7 @@
       ],
       "metadata": {
         "bead": "df-8x0m.23.14",
-        "codigo": "workspaces/GetFinance/scripts/report"
+        "codigo": "ninho/financas/pipeline/scripts/report"
       },
       "tags": [
         "muda"
@@ -1625,7 +1625,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance"
+        "codigo": "ninho/financas/pipeline"
       },
       "tags": [],
       "technology": "Python, polars, deltalake; um processo por task, lançado pelo DataForge",
@@ -1658,10 +1658,10 @@
       ],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/workspace.yaml",
-          "workspaces/GetFinance/jobs",
-          "workspaces/GetFinance/connections",
-          "workspaces/GetFinance/config"
+          "ninho/financas/pipeline/workspace.yaml",
+          "ninho/financas/pipeline/jobs",
+          "ninho/financas/pipeline/connections",
+          "ninho/financas/pipeline/config"
         ]
       },
       "tags": [],
@@ -1679,7 +1679,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup"
+        "codigo": "ninho/financas/pipeline/scripts/backup"
       },
       "tags": [],
       "technology": "Python",
@@ -1696,7 +1696,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "tags": [],
       "technology": "Python, polars, deltalake, pypdf",
@@ -1714,11 +1714,11 @@
       ],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/extrato.py",
-          "workspaces/GetFinance/scripts/report/conferencia_fatura.py",
-          "workspaces/GetFinance/scripts/report/conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/report/lancamentos_suspeitos.py",
-          "workspaces/GetFinance/scripts/report/veredito_extrato.py"
+          "ninho/financas/pipeline/scripts/report/extrato.py",
+          "ninho/financas/pipeline/scripts/report/conferencia_fatura.py",
+          "ninho/financas/pipeline/scripts/report/conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py",
+          "ninho/financas/pipeline/scripts/report/veredito_extrato.py"
         ]
       },
       "tags": [
@@ -1738,7 +1738,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/functions"
+        "codigo": "ninho/financas/pipeline/scripts/functions"
       },
       "tags": [],
       "technology": "Python, requests, polars, deltalake",
@@ -1755,14 +1755,14 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/landing"
+        "codigo": "ninho/financas/pipeline/scripts/landing"
       },
       "tags": [],
       "technology": "Python",
       "title": "landing"
     },
     {
-      "description": "workspaces/GetFinance/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline",
+      "description": "ninho/financas/pipeline/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline",
       "id": "casaHoje.pipelineHoje.pastaScriptsHoje",
       "kind": "banco",
       "links": [
@@ -1788,8 +1788,8 @@
       ],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/publicadas.py",
-          "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
+          "ninho/financas/pipeline/scripts/report/publicadas.py",
+          "ninho/financas/pipeline/scripts/validation/conferir_publicadas.py"
         ]
       },
       "tags": [],
@@ -1807,7 +1807,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/raw2cleansed"
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
       },
       "tags": [],
       "technology": "Python, polars, deltalake",
@@ -1825,8 +1825,8 @@
       ],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/edicao.py",
-          "workspaces/GetFinance/scripts/report/classificacao.py"
+          "ninho/financas/pipeline/scripts/report/edicao.py",
+          "ninho/financas/pipeline/scripts/report/classificacao.py"
         ]
       },
       "tags": [
@@ -1846,7 +1846,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report"
+        "codigo": "ninho/financas/pipeline/scripts/report"
       },
       "tags": [],
       "technology": "Python, polars, deltalake",
@@ -1863,7 +1863,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/reprocess.py"
+        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
       },
       "tags": [],
       "technology": "Python",
@@ -1880,7 +1880,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/synthetic"
+        "codigo": "ninho/financas/pipeline/scripts/synthetic"
       },
       "tags": [],
       "technology": "Python",
@@ -1897,7 +1897,7 @@
         }
       ],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/validation"
+        "codigo": "ninho/financas/pipeline/scripts/validation"
       },
       "tags": [],
       "technology": "Python",
@@ -2852,7 +2852,7 @@
       "metadata": {
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/backup/job.yaml"
+          "ninho/financas/pipeline/jobs/backup/job.yaml"
         ]
       },
       "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
@@ -2869,10 +2869,10 @@
       "metadata": {
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
-          "workspaces/GetFinance/jobs/reclassificar/job.yaml",
-          "workspaces/GetFinance/jobs/extrato/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml",
+          "ninho/financas/pipeline/jobs/reclassificar/job.yaml",
+          "ninho/financas/pipeline/jobs/extrato/job.yaml"
         ]
       },
       "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
@@ -2889,7 +2889,7 @@
       "metadata": {
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml"
         ]
       },
       "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
@@ -2906,9 +2906,9 @@
       "metadata": {
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
-          "workspaces/GetFinance/jobs/reclassificar/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml",
+          "ninho/financas/pipeline/jobs/reclassificar/job.yaml"
         ]
       },
       "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
@@ -2925,9 +2925,9 @@
       "metadata": {
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
-          "workspaces/GetFinance/jobs/reclassificar/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml",
+          "ninho/financas/pipeline/jobs/reclassificar/job.yaml"
         ]
       },
       "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
@@ -3029,7 +3029,7 @@
       "links": [],
       "metadata": {
         "bead": "df-8x0m.23.14",
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
       "tags": [
@@ -3045,7 +3045,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
       "tags": [],
@@ -3059,7 +3059,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
       "tags": [],
@@ -3075,9 +3075,9 @@
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
@@ -3094,7 +3094,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py"
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
       "tags": [],
@@ -3108,7 +3108,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
       "tags": [],
@@ -3124,10 +3124,10 @@
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
@@ -3145,7 +3145,7 @@
       "links": [],
       "metadata": {
         "bead": "df-8x0m.23.10",
-        "codigo": "workspaces/GetFinance/scripts/landing/landing2raw.py"
+        "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
       "tags": [
@@ -3178,8 +3178,8 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/landing/landing2raw.py",
-          "workspaces/GetFinance/scripts/functions/functions.py"
+          "ninho/financas/pipeline/scripts/landing/landing2raw.py",
+          "ninho/financas/pipeline/scripts/functions/functions.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
@@ -3194,7 +3194,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/publicadas.py"
       },
       "source": "casaAlvo.pipelineAlvo.publicadasAlvo",
       "tags": [],
@@ -3210,8 +3210,8 @@
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py"
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.reportAlvo",
@@ -3229,8 +3229,8 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/report_curated.py"
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/report_curated.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.reportAlvo",
@@ -3247,11 +3247,11 @@
       "metadata": {
         "bead": "df-8x0m.23.14",
         "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py",
-          "workspaces/GetFinance/scripts/report/report_lib.py",
-          "workspaces/GetFinance/scripts/report/cartao_listas.py",
-          "workspaces/GetFinance/scripts/report/saude.py"
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py",
+          "ninho/financas/pipeline/scripts/report/report_lib.py",
+          "ninho/financas/pipeline/scripts/report/cartao_listas.py",
+          "ninho/financas/pipeline/scripts/report/saude.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.reportAlvo",
@@ -4505,7 +4505,7 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/backup/job.yaml"
+          "ninho/financas/pipeline/jobs/backup/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4523,10 +4523,10 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
-          "workspaces/GetFinance/jobs/reclassificar/job.yaml",
-          "workspaces/GetFinance/jobs/extrato/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml",
+          "ninho/financas/pipeline/jobs/reclassificar/job.yaml",
+          "ninho/financas/pipeline/jobs/extrato/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4544,7 +4544,7 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4562,9 +4562,9 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
-          "workspaces/GetFinance/jobs/reclassificar/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml",
+          "ninho/financas/pipeline/jobs/reclassificar/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4582,8 +4582,8 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4601,9 +4601,9 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml",
-          "workspaces/GetFinance/jobs/reclassificar/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml",
+          "ninho/financas/pipeline/jobs/reclassificar/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4621,7 +4621,7 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -4639,8 +4639,8 @@
         "chamada": "processo",
         "codigo": [
           "dataforge/tasks/python_handler.py",
-          "workspaces/GetFinance/jobs/finance_daily/job.yaml",
-          "workspaces/GetFinance/jobs/finance_demo/job.yaml"
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml"
         ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
@@ -5054,7 +5054,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
@@ -5068,7 +5068,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
@@ -5082,7 +5082,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
@@ -5096,7 +5096,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
@@ -5110,7 +5110,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
@@ -5124,7 +5124,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/backup/backup_dados.py"
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
@@ -5139,9 +5139,9 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
@@ -5156,7 +5156,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py"
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
@@ -5170,7 +5170,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
@@ -5184,7 +5184,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
@@ -5198,7 +5198,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py"
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
@@ -5213,11 +5213,11 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py"
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
@@ -5232,7 +5232,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/cleansed2curated"
+        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
@@ -5247,10 +5247,10 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py"
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
@@ -5266,8 +5266,8 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/conferencia_saldo.py",
-          "workspaces/GetFinance/scripts/report/lancamentos_suspeitos.py"
+          "ninho/financas/pipeline/scripts/report/conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.conferenciasHoje",
@@ -5282,7 +5282,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/functions/functions.py"
+        "codigo": "ninho/financas/pipeline/scripts/functions/functions.py"
       },
       "source": "casaHoje.pipelineHoje.functionsHoje",
       "tags": [],
@@ -5296,7 +5296,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/landing/landing2raw.py"
+        "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
       "tags": [],
@@ -5310,7 +5310,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/landing/landing2raw.py"
+        "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
       "tags": [],
@@ -5325,8 +5325,8 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/landing/landing2raw.py",
-          "workspaces/GetFinance/scripts/functions/functions.py"
+          "ninho/financas/pipeline/scripts/landing/landing2raw.py",
+          "ninho/financas/pipeline/scripts/functions/functions.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.landingHoje",
@@ -5341,7 +5341,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/publicadas.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/publicadas.py"
       },
       "source": "casaHoje.pipelineHoje.publicadasHoje",
       "tags": [],
@@ -5355,7 +5355,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/validation/conferir_publicadas.py"
+        "codigo": "ninho/financas/pipeline/scripts/validation/conferir_publicadas.py"
       },
       "source": "casaHoje.pipelineHoje.publicadasHoje",
       "tags": [],
@@ -5369,7 +5369,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/raw2cleansed"
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
@@ -5383,7 +5383,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/raw2cleansed"
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
@@ -5397,7 +5397,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/raw2cleansed/raw2cleansed.py"
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
@@ -5411,7 +5411,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/raw2cleansed/raw2cleansed.py"
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
@@ -5425,7 +5425,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/raw2cleansed"
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
@@ -5439,7 +5439,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
@@ -5453,7 +5453,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/classify.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/classify.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
@@ -5468,8 +5468,8 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/report_curated.py"
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/report_curated.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
@@ -5484,7 +5484,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/classify.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/classify.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
@@ -5498,7 +5498,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
@@ -5513,9 +5513,9 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/report_curated.py",
-          "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py"
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/report_curated.py",
+          "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
@@ -5530,7 +5530,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/report/report_lib.py"
+        "codigo": "ninho/financas/pipeline/scripts/report/report_lib.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
@@ -5545,11 +5545,11 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/report/classify.py",
-          "workspaces/GetFinance/scripts/report/carga_inicial_edicao.py",
-          "workspaces/GetFinance/scripts/report/report_lib.py",
-          "workspaces/GetFinance/scripts/report/cartao_listas.py",
-          "workspaces/GetFinance/scripts/report/saude.py"
+          "ninho/financas/pipeline/scripts/report/classify.py",
+          "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py",
+          "ninho/financas/pipeline/scripts/report/report_lib.py",
+          "ninho/financas/pipeline/scripts/report/cartao_listas.py",
+          "ninho/financas/pipeline/scripts/report/saude.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
@@ -5564,7 +5564,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/reprocess.py"
+        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
       },
       "source": "casaHoje.pipelineHoje.reprocessHoje",
       "tags": [],
@@ -5578,7 +5578,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/reprocess.py"
+        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
       },
       "source": "casaHoje.pipelineHoje.reprocessHoje",
       "tags": [],
@@ -5594,8 +5594,8 @@
       "metadata": {
         "chamada": "processo",
         "codigo": [
-          "workspaces/GetFinance/scripts/reprocess.py",
-          "workspaces/GetFinance/scripts/functions/functions.py"
+          "ninho/financas/pipeline/scripts/reprocess.py",
+          "ninho/financas/pipeline/scripts/functions/functions.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.reprocessHoje",
@@ -5610,7 +5610,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/synthetic/generate_synthetic_data.py"
+        "codigo": "ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py"
       },
       "source": "casaHoje.pipelineHoje.syntheticHoje",
       "tags": [],
@@ -5624,7 +5624,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/synthetic/generate_synthetic_data.py"
+        "codigo": "ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py"
       },
       "source": "casaHoje.pipelineHoje.syntheticHoje",
       "tags": [],
@@ -5639,9 +5639,9 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/validation/clear_findings.py",
-          "workspaces/GetFinance/scripts/validation/data_warnings.py",
-          "workspaces/GetFinance/scripts/validation/alert_warnings.py"
+          "ninho/financas/pipeline/scripts/validation/clear_findings.py",
+          "ninho/financas/pipeline/scripts/validation/data_warnings.py",
+          "ninho/financas/pipeline/scripts/validation/alert_warnings.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.validationHoje",
@@ -5657,10 +5657,10 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "workspaces/GetFinance/scripts/validation/clear_findings.py",
-          "workspaces/GetFinance/scripts/validation/data_warnings.py",
-          "workspaces/GetFinance/scripts/validation/alert_warnings.py",
-          "workspaces/GetFinance/scripts/validation/alert_failure.py"
+          "ninho/financas/pipeline/scripts/validation/clear_findings.py",
+          "ninho/financas/pipeline/scripts/validation/data_warnings.py",
+          "ninho/financas/pipeline/scripts/validation/alert_warnings.py",
+          "ninho/financas/pipeline/scripts/validation/alert_failure.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.validationHoje",
@@ -6109,7 +6109,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "workspaces/GetFinance/scripts/reprocess.py"
+        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
       },
       "source": "donoHoje",
       "tags": [],

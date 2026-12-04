@@ -77,6 +77,11 @@ workspaces/*/data/
 # The house server's data folder (ninho.db, the statement PDFs): in dev it sits at the root of the
 # checkout, beside workspaces/, as in prod (df-qut6.1).
 /ninho-dados/
+# Where the finance workspace's paths that leave it land in a checkout (ninho/financas/pipeline, not prod's
+# workspaces/GetFinance; df-8x0m.23.14.3): the extratos connection (../../ninho-dados) and the backup
+# job's zips (../../../_backups).
+/ninho/ninho-dados/
+/_backups/
 workspaces/*/data/bridge/
 
 # Excel workbooks are never committed (the report is no longer an Excel deliverable).
@@ -84,6 +89,7 @@ workspaces/*/data/bridge/
 
 # Machine-specific schedules — each environment arms its own triggers; never shared
 workspaces/*/triggers/
+ninho/financas/pipeline/triggers/
 
 # Report scratch (regenerated; never shared)
 workspaces/*/report/aux/
@@ -92,15 +98,16 @@ workspaces/*/report/aux/backups/
 # REAL workspaces — present on disk for the owner's daily work, NEVER published.
 workspaces/GetFinance-Dev/
 
-# GetFinance's code is public; its prod checkout also holds the owner's real data and settings,
-# which stay out of git. (.env, *.db, *.xlsx, *.parquet and data/ are ignored everywhere above.)
-workspaces/GetFinance/.env.*
-!workspaces/GetFinance/.env.example
-workspaces/GetFinance/report/
-workspaces/GetFinance/**/*.xlsm
+# GetFinance's code is public (ninho/financas/pipeline); its prod folder also holds the owner's real
+# data and settings, which stay out of git. (.env, *.db, *.xlsx, *.parquet and data/ are ignored
+# everywhere above.)
+ninho/financas/pipeline/.env.*
+!ninho/financas/pipeline/.env.example
+ninho/financas/pipeline/report/
+ninho/financas/pipeline/**/*.xlsm
 # GetFinance's own docs are shipped, except the ones that hold real values and names.
-workspaces/GetFinance/docs/archive/
-workspaces/GetFinance/docs/workbook.md
+ninho/financas/pipeline/docs/archive/
+ninho/financas/pipeline/docs/workbook.md
 
 # Frontend tooling artefacts
 node_modules/

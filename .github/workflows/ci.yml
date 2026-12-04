@@ -41,7 +41,8 @@ jobs:
     # getfinance (df-n8ac.60.1): 'false' only on a PR into the default branch whose changed paths touch
     # nothing the GetFinance suite depends on (ci_classify.py, GETFINANCE_PATHS: the workspace, dataforge/,
     # tests/crash_sweep.py, which a workspace test loads by path, and tests/__init__.py, which its children
-    # import from the repo root, the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
+    # import from the repo root, ninho/__init__.py and ninho/financas/__init__.py, which run when they import the
+    # workspace's scenarios, the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
     # orders-getfinance are skipped, and the gates tests and tests-windows accept exactly those skips.
     # The same fail-safe as testloop: a failed or cancelled classify, an empty or any other value runs
     # them; a push and a manual run say 'true' (the push to main runs tests-getfinance again, on Linux only).
@@ -265,7 +266,7 @@ jobs:
         with: { name: report-tests-gui, path: report/, if-no-files-found: ignore }
   tests-getfinance:
     # The GetFinance workspace's pipeline tests (df-bsb2.2.2), on fake data. Run from the repo root,
-    # so coverage.xml has the repo-relative paths Sonar reads; pytest takes workspaces/GetFinance/pytest.ini
+    # so coverage.xml has the repo-relative paths Sonar reads; pytest takes ninho/financas/pipeline/pytest.ini
     # (its own `tests` package cannot share a process with the engine's). The `integration` tests read
     # the real data, which only the owner's machine has (GETFINANCE_DATA): they stay out.
     # Skipped on a PR that touches nothing of what it depends on (df-n8ac.60.1, see classify): only when
@@ -285,9 +286,9 @@ jobs:
         env: { COVERAGE_CORE: sysmon }
         run: |
           mkdir -p report
-          uv run --frozen --no-sync python -m pytest workspaces/GetFinance -m 'not integration' -p no:cacheprovider \
+          uv run --frozen --no-sync python -m pytest ninho/financas/pipeline -m 'not integration' -p no:cacheprovider \
             -n auto --randomly-seed=${{ github.run_id }} \
-            --cov=workspaces/GetFinance/scripts --cov-branch --cov-report= 2>&1 | tee report/tests-getfinance.txt
+            --cov=ninho/financas/pipeline/scripts --cov-branch --cov-report= 2>&1 | tee report/tests-getfinance.txt
       - name: Name the coverage data after the job
         if: always()
         run: if [ -f .coverage ]; then mv .coverage .coverage.getfinance; fi
@@ -560,7 +561,7 @@ jobs:
         env: { PYTHONIOENCODING: utf-8 }
         run: |
           mkdir -p report
-          uv run --frozen --no-sync python -m pytest workspaces/GetFinance -m 'not integration' -p no:cacheprovider \
+          uv run --frozen --no-sync python -m pytest ninho/financas/pipeline -m 'not integration' -p no:cacheprovider \
             -n auto --randomly-seed=${{ github.run_id }} 2>&1 | tee report/tests-getfinance-windows.txt
       - uses: actions/upload-artifact@v7
         if: always()
@@ -664,7 +665,7 @@ jobs:
           for ORDER in 1 2; do
             seed=$(( RUN + ORDER ))
             echo "orders $ORDER GetFinance: --randomly-seed=$seed --hypothesis-profile=explore --hypothesis-seed=$seed" >> "$GITHUB_STEP_SUMMARY"
-            uv run --frozen --no-sync python -m pytest workspaces/GetFinance -m 'not integration' -p no:cacheprovider \
+            uv run --frozen --no-sync python -m pytest ninho/financas/pipeline -m 'not integration' -p no:cacheprovider \
               -n auto --randomly-seed="$seed" --hypothesis-profile=explore --hypothesis-seed="$seed" 2>&1 | tee "report/orders-getfinance-$ORDER.txt" || failed=1
           done
           exit $failed

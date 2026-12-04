@@ -4,11 +4,11 @@ read_when: When working on the GetFinance ETL or Pluggy integration; onboarding 
 last_synced_at: "2026-12-01"
 related_issues: [df-6j6, df-1f1]
 code:
-  - workspaces/GetFinance/config/institutions.yaml
-  - workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py
-  - workspaces/GetFinance/scripts/functions/functions.py
-  - workspaces/GetFinance/scripts/landing/landing2raw.py
-  - workspaces/GetFinance/scripts/raw2cleansed/raw2cleansed_accounts.py
+  - ninho/financas/pipeline/config/institutions.yaml
+  - ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py
+  - ninho/financas/pipeline/scripts/functions/functions.py
+  - ninho/financas/pipeline/scripts/landing/landing2raw.py
+  - ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_accounts.py
 status: pronto
 ---
 
@@ -22,8 +22,8 @@ UUIDs need no re-mapping on a reconnect (done in df-6j6, §4).
 > prod uses, §8; 2026-06-04) and the official docs. AI agents: Pluggy publishes an LLM-friendly index at
 > <https://docs.pluggy.ai/llms.txt> (every page has a `.md` twin; endpoints are in OpenAPI).
 
-Source of truth in code: `workspaces/GetFinance/scripts/functions/functions.py` (API client)
-and `workspaces/GetFinance/scripts/landing/landing2raw.py` (fetch loop).
+Source of truth in code: `ninho/financas/pipeline/scripts/functions/functions.py` (API client)
+and `ninho/financas/pipeline/scripts/landing/landing2raw.py` (fetch loop).
 
 ---
 
@@ -38,7 +38,7 @@ Two token types, both derived from the dashboard `CLIENT_ID` / `CLIENT_SECRET`:
 
 Every data request sends the API Key in the `X-API-KEY` header. GetFinance caches the
 token for 7200 s (`functions.get_api_token`). The credentials and `ITEM_IDS` (one item id per
-connection) live in the workspace's `.env`: `workspaces/GetFinance/docs/commands.md`, "Configuration".
+connection) live in the workspace's `.env`: `ninho/financas/pipeline/docs/commands.md`, "Configuration".
 
 ---
 
@@ -348,8 +348,8 @@ changelog) reaches GetFinance through that layer, not through a connector of our
 
 ## 9. How GetFinance onboards a new bank today
 
-1. `workspaces/GetFinance/.env` → a new bank appends its `item_id` to `ITEM_IDS`; a reconnect
-   replaces the old item's id with the new one **in the same edit** (the old item is deleted at
+1. The workspace's `.env` (in prod, `workspaces/GetFinance/.env`) → a new bank appends its `item_id`
+   to `ITEM_IDS`; a reconnect replaces the old item's id with the new one **in the same edit** (the old item is deleted at
    Pluggy): a fetch that brings the old and the new item together keeps their accounts apart for
    good (end of §4, df-plnmm). No other config needs an edit: accounts, bills, balances, transactions
    and holdings continue under the new ids. Corrections made by hand on transactions of the old

@@ -2,14 +2,14 @@
 topic: "cleansed2curated"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/cleansed2curated
+  - ninho/financas/pipeline/scripts/cleansed2curated
 status: pronto
 ---
 
 # cleansed2curated
 
 The tasks that build the curated layer (Delta) of `finance_daily` and `finance_demo`: dimensions,
-facts and the checks. Paths below are under `workspaces/GetFinance/`; the task order and every data
+facts and the checks. Paths below are under `ninho/financas/pipeline/`; the task order and every data
 dependency are commented in `jobs/finance_daily/job.yaml::tasks`.
 
 Each task names its script (under `scripts/cleansed2curated/`) in the job's `tasks`, which is

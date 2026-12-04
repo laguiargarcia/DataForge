@@ -2,13 +2,13 @@
 topic: "Pasta dos scripts (scripts/)"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts
+  - ninho/financas/pipeline/scripts
 status: pronto
 ---
 
 # Pasta dos scripts (scripts/)
 
-`workspaces/GetFinance/scripts` seen as files, not as running code. The code of each `.py` belongs
+`ninho/financas/pipeline/scripts` seen as files, not as running code. The code of each `.py` belongs
 to the pipeline's components (see [Pipeline](casa.pipeline.md)); this box is the folder DataForge
 looks at.
 

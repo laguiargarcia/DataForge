@@ -1,5 +1,5 @@
 // Componentes do contêiner Pipeline GetFinance no HOJE (df-8x0m.23.47.6): uma camada de
-// workspaces/GetFinance/scripts por componente, as bibliotecas que elas carregam, o reprocess manual e
+// ninho/financas/pipeline/scripts por componente, as bibliotecas que elas carregam, o reprocess manual e
 // a sobra de bin/.
 //
 // Decisões (as razões estão nas notas do bead):
@@ -19,7 +19,7 @@ model {
       description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/landing']
+        codigo ['ninho/financas/pipeline/scripts/landing']
       }
     }
     syntheticHoje = componente 'synthetic' {
@@ -27,7 +27,7 @@ model {
       description 'Task fetch do finance_demo, que roda só no dev e no CI, nunca na prod: gera dados sintéticos no formato do Pluggy e grava no raw, sem credencial'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/synthetic']
+        codigo ['ninho/financas/pipeline/scripts/synthetic']
       }
     }
     raw2cleansedHoje = componente 'raw2cleansed' {
@@ -35,7 +35,7 @@ model {
       description 'Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/'
       technology 'Python, polars, deltalake'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/raw2cleansed']
+        codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
       }
     }
     cleansed2curatedHoje = componente 'cleansed2curated' {
@@ -43,7 +43,7 @@ model {
       description 'Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/'
       technology 'Python, polars, deltalake, pypdf'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/cleansed2curated']
+        codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
       }
     }
     reportHoje = componente 'report' {
@@ -51,7 +51,7 @@ model {
       description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude)'
       technology 'Python, polars, deltalake'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/report']
+        codigo ['ninho/financas/pipeline/scripts/report']
       }
     }
     conferenciasHoje = componente 'Regras de conferência e extrato' {
@@ -61,11 +61,11 @@ model {
       technology 'Python, polars'
       metadata {
         codigo [
-          'workspaces/GetFinance/scripts/report/extrato.py',
-          'workspaces/GetFinance/scripts/report/conferencia_fatura.py',
-          'workspaces/GetFinance/scripts/report/conferencia_saldo.py',
-          'workspaces/GetFinance/scripts/report/lancamentos_suspeitos.py',
-          'workspaces/GetFinance/scripts/report/veredito_extrato.py'
+          'ninho/financas/pipeline/scripts/report/extrato.py',
+          'ninho/financas/pipeline/scripts/report/conferencia_fatura.py',
+          'ninho/financas/pipeline/scripts/report/conferencia_saldo.py',
+          'ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py',
+          'ninho/financas/pipeline/scripts/report/veredito_extrato.py'
         ]
       }
     }
@@ -76,8 +76,8 @@ model {
       technology 'Python, SQLite'
       metadata {
         codigo [
-          'workspaces/GetFinance/scripts/report/edicao.py',
-          'workspaces/GetFinance/scripts/report/classificacao.py'
+          'ninho/financas/pipeline/scripts/report/edicao.py',
+          'ninho/financas/pipeline/scripts/report/classificacao.py'
         ]
       }
     }
@@ -86,7 +86,7 @@ model {
       description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem'
       technology 'Python, polars, deltalake'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/report/publicadas.py', 'workspaces/GetFinance/scripts/validation/conferir_publicadas.py']
+        codigo ['ninho/financas/pipeline/scripts/report/publicadas.py', 'ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
       }
     }
     backupDadosHoje = componente 'backup' {
@@ -94,7 +94,7 @@ model {
       description 'Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/backup']
+        codigo ['ninho/financas/pipeline/scripts/backup']
       }
     }
     validationHoje = componente 'validation' {
@@ -102,7 +102,7 @@ model {
       description 'Task clear_findings: no começo da rodada, esvazia a pasta dos achados, para que só fiquem os das validações que rodaram. Task data_warnings: lê os achados suspeitos que as validações da rodada gravaram e sai 1 quando há algum. Task alert_failure: no fim de toda rodada, grava no mesmo arquivo o aviso da rodada que falhou (as tasks que falharam, que o motor diz em DATAFORGE_FAILED_TASKS) ou o limpa quando nada falhou, e então registra em data/avisos/ultima_rodada_boa.json quando essa rodada boa terminou. Task alert_warnings: grava esses achados como avisos pendentes em data/avisos/pendentes.jsonl (uma linha por checagem e regra, com contagem e dia, sem valor do dado) e assume a falha: a rodada termina success com o aviso gravado, e failed se o arquivo não pôde ser gravado'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/validation']
+        codigo ['ninho/financas/pipeline/scripts/validation']
       }
     }
     functionsHoje = componente 'functions' {
@@ -110,7 +110,7 @@ model {
       description 'Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta, regras de validação e o subprocesso do reprocess'
       technology 'Python, requests, polars, deltalake'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/functions']
+        codigo ['ninho/financas/pipeline/scripts/functions']
       }
     }
     reprocessHoje = componente 'reprocess' {
@@ -118,7 +118,7 @@ model {
       description 'Script manual, fora dos jobs: apaga uma tabela do cleansed e roda de novo a transformação dela sobre todo o raw'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/reprocess.py']
+        codigo ['ninho/financas/pipeline/scripts/reprocess.py']
       }
     }
     arquivosWorkspaceHoje = banco 'Arquivos do workspace: workspace.yaml, jobs, conexões e config' {
@@ -127,10 +127,10 @@ model {
       technology 'YAML e CSV'
       metadata {
         codigo [
-          'workspaces/GetFinance/workspace.yaml',
-          'workspaces/GetFinance/jobs',
-          'workspaces/GetFinance/connections',
-          'workspaces/GetFinance/config'
+          'ninho/financas/pipeline/workspace.yaml',
+          'ninho/financas/pipeline/jobs',
+          'ninho/financas/pipeline/connections',
+          'ninho/financas/pipeline/config'
         ]
       }
     }
@@ -139,7 +139,7 @@ model {
     // já que a API também tem seta aos arquivos do workspace, filho dele (df-8x0m.23.47.18).
     pastaScriptsHoje = banco 'Pasta dos scripts (scripts/)' {
       link ../docs/caixas/casa.pipeline.pastaScripts.md 'doc'
-      description 'workspaces/GetFinance/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline'
+      description 'ninho/financas/pipeline/scripts vista como arquivos, não como código que roda: a API do DataForge lista os .py dela para o editor de job e confere que o script de cada task existe. O código de cada .py é dos componentes do pipeline'
       technology 'Pasta de arquivos .py'
     }
     achadosHoje = banco 'Achados das validações' {
@@ -153,13 +153,13 @@ model {
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.landingHoje 'Lança a task fetch (finance_daily)' {
     metadata {
       chamada 'processo'
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_daily/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_daily/job.yaml']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.syntheticHoje 'Lança a task fetch do finance_demo (só dev e CI)' {
     metadata {
       chamada 'processo'
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_demo/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_demo/job.yaml']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.raw2cleansedHoje 'Lança as tasks transform*' {
@@ -167,8 +167,8 @@ model {
       chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
-        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
-        'workspaces/GetFinance/jobs/finance_demo/job.yaml'
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml'
       ]
     }
   }
@@ -177,10 +177,10 @@ model {
       chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
-        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
-        'workspaces/GetFinance/jobs/finance_demo/job.yaml',
-        'workspaces/GetFinance/jobs/reclassificar/job.yaml',
-        'workspaces/GetFinance/jobs/extrato/job.yaml'
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
+        'ninho/financas/pipeline/jobs/reclassificar/job.yaml',
+        'ninho/financas/pipeline/jobs/extrato/job.yaml'
       ]
     }
   }
@@ -189,16 +189,16 @@ model {
       chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
-        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
-        'workspaces/GetFinance/jobs/finance_demo/job.yaml',
-        'workspaces/GetFinance/jobs/reclassificar/job.yaml'
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
+        'ninho/financas/pipeline/jobs/reclassificar/job.yaml'
       ]
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.backupDadosHoje 'Lança a task backup' {
     metadata {
       chamada 'processo'
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/backup/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/backup/job.yaml']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje.publicadasHoje 'Lança a conferência ao fim de cada job que escreve uma tabela publicada' {
@@ -206,9 +206,9 @@ model {
       chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
-        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
-        'workspaces/GetFinance/jobs/finance_demo/job.yaml',
-        'workspaces/GetFinance/jobs/reclassificar/job.yaml'
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
+        'ninho/financas/pipeline/jobs/reclassificar/job.yaml'
       ]
     }
   }
@@ -217,8 +217,8 @@ model {
       chamada 'processo'
       codigo [
         'dataforge/tasks/python_handler.py',
-        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
-        'workspaces/GetFinance/jobs/finance_demo/job.yaml'
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml'
       ]
     }
   }
@@ -226,102 +226,102 @@ model {
   // Quem carrega functions por exec.
   casaHoje.pipelineHoje.landingHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: cliente Pluggy, gravação do raw' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/landing/landing2raw.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
     }
   }
   casaHoje.pipelineHoje.syntheticHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: gravação do raw' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/synthetic/generate_synthetic_data.py']
+      codigo ['ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py']
     }
   }
   casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: leitura do raw, Delta, validação' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/raw2cleansed']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: leitura do raw, Delta, validação' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: Delta, validação, conexões' {
     metadata {
       codigo [
-        'workspaces/GetFinance/scripts/report/classify.py',
-        'workspaces/GetFinance/scripts/report/report_curated.py',
-        'workspaces/GetFinance/scripts/report/carga_inicial_edicao.py'
+        'ninho/financas/pipeline/scripts/report/classify.py',
+        'ninho/financas/pipeline/scripts/report/report_curated.py',
+        'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py'
       ]
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaHoje.pipelineHoje.publicadasHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/validation/conferir_publicadas.py']
+      codigo ['ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
     }
   }
   casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: limpeza e leitura dos achados e gravação dos avisos pendentes' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/validation/clear_findings.py', 'workspaces/GetFinance/scripts/validation/data_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_failure.py']
+      codigo ['ninho/financas/pipeline/scripts/validation/clear_findings.py', 'ninho/financas/pipeline/scripts/validation/data_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_failure.py']
     }
   }
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: Delta e o subprocesso da transformação' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/reprocess.py']
+      codigo ['ninho/financas/pipeline/scripts/reprocess.py']
     }
   }
 
   // Imports das regras (sys.path.insert para scripts/report).
   casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa conferencia_fatura' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/raw2cleansed/raw2cleansed.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa extrato e as conferências' {
     metadata {
       codigo [
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py'
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py'
       ]
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa classificacao e edicao' {
     metadata {
       codigo [
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py',
-        'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py'
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py',
+        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py'
       ]
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa classificacao e edicao' {
     metadata {
       codigo [
-        'workspaces/GetFinance/scripts/report/classify.py',
-        'workspaces/GetFinance/scripts/report/carga_inicial_edicao.py',
-        'workspaces/GetFinance/scripts/report/report_lib.py',
-        'workspaces/GetFinance/scripts/report/cartao_listas.py',
-        'workspaces/GetFinance/scripts/report/saude.py'
+        'ninho/financas/pipeline/scripts/report/classify.py',
+        'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py',
+        'ninho/financas/pipeline/scripts/report/report_lib.py',
+        'ninho/financas/pipeline/scripts/report/cartao_listas.py',
+        'ninho/financas/pipeline/scripts/report/saude.py'
       ]
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.publicadasHoje 'Importa o esquema declarado de report_investimentos_holdings' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/report_lib.py']
+      codigo ['ninho/financas/pipeline/scripts/report/report_lib.py']
     }
   }
   casaHoje.pipelineHoje.conferenciasHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa classificacao' {
     metadata {
       codigo [
-        'workspaces/GetFinance/scripts/report/conferencia_saldo.py',
-        'workspaces/GetFinance/scripts/report/lancamentos_suspeitos.py'
+        'ninho/financas/pipeline/scripts/report/conferencia_saldo.py',
+        'ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py'
       ]
     }
   }
@@ -329,13 +329,13 @@ model {
   // Processos lançados.
   donoHoje -> casaHoje.pipelineHoje.reprocessHoje 'Roda à mão para refazer tabelas do cleansed (scripts/reprocess.py)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/reprocess.py']
+      codigo ['ninho/financas/pipeline/scripts/reprocess.py']
     }
   }
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.raw2cleansedHoje 'Roda a transformação como processo Python (run_transform_subprocess)' {
     metadata {
       chamada 'processo'
-      codigo ['workspaces/GetFinance/scripts/reprocess.py', 'workspaces/GetFinance/scripts/functions/functions.py']
+      codigo ['ninho/financas/pipeline/scripts/reprocess.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
     }
   }
 
@@ -345,107 +345,107 @@ model {
   // Seta única do par pipeline -> Pluggy: o título dela é o rótulo das vistas de contexto e de contêineres (README, Regras do desenho, 5).
   casaHoje.pipelineHoje.landingHoje -> pluggyHoje 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/landing/landing2raw.py', 'workspaces/GetFinance/scripts/functions/functions.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
     }
   }
   casaHoje.pipelineHoje.landingHoje -> casaHoje.lagoHoje 'Grava a partição do dia no raw (parquet)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/landing/landing2raw.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
     }
   }
   casaHoje.pipelineHoje.syntheticHoje -> casaHoje.lagoHoje 'Grava o raw sintético (parquet; finance_demo, só dev e CI)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/synthetic/generate_synthetic_data.py']
+      codigo ['ninho/financas/pipeline/scripts/synthetic/generate_synthetic_data.py']
     }
   }
   casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.lagoHoje 'Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/raw2cleansed']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.lagoHoje 'Lê raw, cleansed e curated, grava o curated (Delta)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.edicaoHoje 'Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.extratosHoje 'Lê os PDFs (task extrato)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py']
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.lagoHoje 'Lê e regrava o curated (Delta)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/classify.py', 'workspaces/GetFinance/scripts/report/report_curated.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/report_curated.py']
     }
   }
   casaHoje.pipelineHoje.reportHoje -[leitura]-> casaHoje.edicaoHoje 'Lê categorias, regras e correções (classify)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/classify.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py']
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje 'A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/carga_inicial_edicao.py']
+      codigo ['ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
     }
   }
   casaHoje.pipelineHoje.reprocessHoje -> casaHoje.lagoHoje 'Conta e apaga a tabela do cleansed (Delta)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/reprocess.py']
+      codigo ['ninho/financas/pipeline/scripts/reprocess.py']
     }
   }
   casaHoje.pipelineHoje.publicadasHoje -[leitura]-> casaHoje.lagoHoje 'Compara as tabelas publicadas com o esquema declarado' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
+      codigo ['ninho/financas/pipeline/scripts/report/publicadas.py']
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw e cleansed.holding_identities' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.edicaoHoje 'Copia pela API de backup do SQLite' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.bancoNinhoHoje 'Copia no job backup (semanal), pela API de backup do SQLite' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.extratosHoje 'Copia os PDFs' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.backupHoje 'Grava o zip semanal (job backup) e apaga os mais velhos' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.achadosHoje 'Grava os achados (validate)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/raw2cleansed']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.achadosHoje 'Grava os achados (validate)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.achadosHoje 'Grava os achados (validate)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/classify.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py']
     }
   }
   casaHoje.pipelineHoje.validationHoje -> casaHoje.pipelineHoje.achadosHoje 'Esvazia a pasta no começo da rodada (clear_findings) e lê os achados (read_findings)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/validation/clear_findings.py', 'workspaces/GetFinance/scripts/validation/data_warnings.py', 'workspaces/GetFinance/scripts/validation/alert_warnings.py']
+      codigo ['ninho/financas/pipeline/scripts/validation/clear_findings.py', 'ninho/financas/pipeline/scripts/validation/data_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_warnings.py']
     }
   }
 
@@ -453,22 +453,22 @@ model {
   // os dados por ele), o config/ pelas camadas que o usam. Quem lê de fora tem a seta no arquivo dele.
   casaHoje.pipelineHoje.functionsHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê as conexões do connections.yaml e acha por ele a raiz do workspace' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/functions/functions.py']
+      codigo ['ninho/financas/pipeline/scripts/functions/functions.py']
     }
   }
   casaHoje.pipelineHoje.raw2cleansedHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê o mapa de estabelecimentos (config/merchant_normalization.yaml)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/raw2cleansed/raw2cleansed.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
     }
   }
   casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê as instituições do config/' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py']
     }
   }
   casaHoje.pipelineHoje.reportHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'A semente lê os CSV do config/edicao (só no finance_demo)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/carga_inicial_edicao.py']
+      codigo ['ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
     }
   }
 }

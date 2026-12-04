@@ -152,7 +152,7 @@ docs/adr/ is frozen (df-883u): all six are history; their rules in force moved t
 | docs/adr/0001-adr-decision-layer-superpowers-execution-layer.md | History | Background only: how the ADR layer was adopted in 2026-06 |
 | docs/adr/0002-lean-solo-dev-environment.md | History | Background only: why graph tools, GSD, claude-mem and /sync were retired |
 | docs/adr/0003-graphify-local-structure.md | History | Background only: the local graphify structure report at SessionStart, superseded 2026-11-03 |
-| docs/adr/0004-automated-test-system.md | History | Background only: why the test system is built as it is; the rules are in docs/testing.md and, for data checks, workspaces/GetFinance/docs/architecture.md |
+| docs/adr/0004-automated-test-system.md | History | Background only: why the test system is built as it is; the rules are in docs/testing.md and, for data checks, ninho/financas/pipeline/docs/architecture.md |
 | docs/adr/0005-dev-on-linux-disk-windows-is-prod.md | History | Background only: why dev moved to the Linux disk and the migration; the rules are in CLAUDE.md (Where to work) and docs/commands.md |
 | docs/adr/0006-architecture-v2-four-pieces.md | History | Background only: why the four pieces; the rules are in docs/architecture-v2/README.md |
 

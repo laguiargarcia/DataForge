@@ -24,7 +24,7 @@ contract does not name.
 
 GetFinance is ninho's finance module, in three parts: the pipeline (jobs DataForge runs), a
 package with the business rules and the routes of its screens. In the target all three live in
-`ninho/financas`; today the pipeline is still `workspaces/GetFinance`.
+`ninho/financas`; the pipeline already does, in `ninho/financas/pipeline` (df-8x0m.23.14.3).
 
 - **Who writes what.** The app database: the server only; the pipeline reads the finance edits as
   input. The lake: the pipeline only; the server reads the published tables. Run history and
@@ -128,7 +128,7 @@ way as the first phone test. What it added, for `operations.md` (df-8x0m.23.9):
 
 - **Where the app database lives.** `NINHO_BANCO` = `<WIN>\ninho-dados\ninho.db`: a folder beside
   `workspaces/` and `.venv-prod`, which no deploy writes, mirrors or deletes. Nothing backed it up then;
-  since df-8x0m.23.20.11 the weekly `backup` job zips it (`workspaces/GetFinance/jobs/backup/job.yaml::tasks.params.ninho`),
+  since df-8x0m.23.20.11 the weekly `backup` job zips it (`ninho/financas/pipeline/jobs/backup/job.yaml::tasks.params.ninho`),
   still on the same disk (it stays there until v2 is stable: `operations.md`, df-8x0m.19).
 - **A deploy has to stop the ninho server first.** It runs from `.venv-prod`, so `update-prod`
   refuses with "prod is busy"; `dataforge stop` does not know it. It was stopped by process id and

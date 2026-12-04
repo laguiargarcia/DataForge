@@ -89,11 +89,11 @@ model {
     pipelineAlvo = conteiner 'Pipeline do módulo finanças' {
       #muda
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: sai de workspaces/GetFinance para ninho/financas, e as regras viram um pacote importável no lugar de scripts/report carregado por sys.path'
+      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: as regras viram um pacote importável no lugar de scripts/report carregado por sys.path'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
         bead 'df-8x0m.23.14'
-        codigo ['workspaces/GetFinance']
+        codigo ['ninho/financas/pipeline']
       }
     }
     historicoAlvo = banco 'Histórico e agendas' {

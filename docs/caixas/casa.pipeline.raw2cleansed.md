@@ -2,15 +2,15 @@
 topic: "raw2cleansed"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/raw2cleansed
+  - ninho/financas/pipeline/scripts/raw2cleansed
 status: pronto
 ---
 
 # raw2cleansed
 
 The `transform*` tasks of `finance_daily` and `finance_demo`: raw (parquet, all partitions) →
-cleansed (Delta). Paths below are under `workspaces/GetFinance/scripts/raw2cleansed/`;
-a path that starts with `scripts/` or `jobs/` is under `workspaces/GetFinance/`.
+cleansed (Delta). Paths below are under `ninho/financas/pipeline/scripts/raw2cleansed/`;
+a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/`.
 
 | Task | Script | Writes `cleansed.` | How |
 | --- | --- | --- | --- |

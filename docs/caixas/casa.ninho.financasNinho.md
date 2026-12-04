@@ -157,7 +157,7 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
   person refuses with 409 ([edits.md](../architecture-v2/edits.md), "Edits per person").
 - ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
   `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls the workspace's `edicao.abrir`
-  (`workspaces/GetFinance/scripts/report/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
+  (`ninho/financas/pipeline/scripts/report/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
   opposite of `ninho.db`, whose folder the server never creates ([ninho.db](casa.bancoNinho.md)).
 - `ninho/banco.py` opens the finance edits file, not the app database; that is
   `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).

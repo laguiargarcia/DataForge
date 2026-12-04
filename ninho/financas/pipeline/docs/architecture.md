@@ -54,16 +54,16 @@ all records). `transactions` and `bills` carry an injected `accountId` and `acco
 `investments` an injected `itemId`, and every record `ingested_at`
 (`landing/landing2raw.py::all_transactions`, `::all_bills`, `::all_investments`, `::ingested_at`).
 No types, no dedup. An entity with no records that day writes no partition
-(`landing/landing2raw.py:65-76`; [landing](../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
+(`landing/landing2raw.py:65-76`; [landing](../../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
 when the connected Pluggy items expose no investment data.
 
 How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun that
-merges into the day's file by id (df-fs58), are in [landing](../../../docs/caixas/casa.pipeline.landing.md);
+merges into the day's file by id (df-fs58), are in [landing](../../../../docs/caixas/casa.pipeline.landing.md);
 the Pluggy answers that raise and the bounded pagination, in the
-[Pluggy doc](../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write and its
-Windows failure, in [functions](../../../docs/caixas/casa.pipeline.functions.md). Its temp file
+[Pluggy doc](../../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write and its
+Windows failure, in [functions](../../../../docs/caixas/casa.pipeline.functions.md). Its temp file
 (`scripts/functions/functions.py::RAW_PARTITION_TEMP`) matches no reader glob, the backup skips it
-([backup](../../../docs/caixas/casa.pipeline.backupDados.md)) and the next write of that partition
+([backup](../../../../docs/caixas/casa.pipeline.backupDados.md)) and the next write of that partition
 overwrites a leftover.
 
 ### cleansed — Delta tables
@@ -174,7 +174,7 @@ writes `dim_investment` and cleansed's `holding_identities`,
   (the comment over `fact_balance_snapshot.py::df`; the write at `fact_balance_snapshot.py:122`).
 - `fact_investment_position` — the one curated table that accumulates, by `(holding_uuid, snapshot_date)`;
   its `pessoa` is the holding's owner in `dim_investment`, set each run on the snapshots of past days too;
-  why losing the table loses that history, and that no code rebuilds it from raw: [cleansed2curated](../../../docs/caixas/casa.pipeline.cleansed2curated.md),
+  why losing the table loses that history, and that no code rebuilds it from raw: [cleansed2curated](../../../../docs/caixas/casa.pipeline.cleansed2curated.md),
   "Rules and invariants" (df-0xtw).
 - `fact_card_statement` — one row per card statement from `cleansed.bills`, re-issued twins dropped
   (`kept_bill_ids`, df-hog). Full overwrite.
@@ -195,7 +195,7 @@ only in the main checkout (gitignored).
 
 ### curated — `conferencia_saldo` (built by `cleansed2curated_conferencia_saldo.py`)
 The rule (which transactions count, their instant, the five `estado` values) is the docstring of
-`scripts/report/conferencia_saldo.py` ([conferencias](../../../docs/caixas/casa.pipeline.conferencias.md)).
+`scripts/report/conferencia_saldo.py` ([conferencias](../../../../docs/caixas/casa.pipeline.conferencias.md)).
 One row per (BANK account, consecutive snapshot pair):
 ```
 account_uuid, de, ate (updatedAt, UTC), coletado_em (day the `ate` snapshot first arrived),
@@ -313,7 +313,7 @@ is later (`::FACT_DATE_COLUMNS`, `::_data_driven_end`). There is no fixed end ye
 
 Since 2026-11-09 (DataForge df-cns) the report logic runs in the ETL: the `classify` and `report`
 tasks, what they read and write and the jobs they run in are in
-[report](../../../docs/caixas/casa.pipeline.report.md). The ninho finance module (`ninho/financas`) reads their tables (`curated.fact_transaction_classified`,
+[report](../../../../docs/caixas/casa.pipeline.report.md). The ninho finance module (`ninho/financas`) reads their tables (`curated.fact_transaction_classified`,
 `curated.edicao_aplicada`, `curated.report_*`) and edits the
 categories, rules and per-transaction corrections in `data/edicao.db` and asks the engine for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
@@ -383,7 +383,7 @@ failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `ver
 `reclassificar`, a linear chain, it only says why.
 A suspicious finding does not fail the run: `alert_warnings` takes the failure of `data_warnings`
 over once the notice is written, and fails the run if it cannot write it (DataForge df-vlfl, df-hsey).
-The notices file and each task's retry: [validation](../../../docs/caixas/casa.pipeline.validation.md).
+The notices file and each task's retry: [validation](../../../../docs/caixas/casa.pipeline.validation.md).
 The job-level `retry:` of `finance_daily` does not reach its tasks (DataForge df-a16k):
 a task without its own gets the engine default, 3 attempts 30 s apart. `alert_failure`, the last
 task, leaves the notice of a failed run in `data/avisos/pendentes.jsonl` (the tasks that failed and the
@@ -402,8 +402,8 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
 ## Conventions & Gotchas
 
 - `scripts/functions/functions.py` is loaded by `exec()` at the top of each script, not imported as a
-  module; what that implies: [functions](../../../docs/caixas/casa.pipeline.functions.md). Every value
-  reaches raw as text and is typed in cleansed ([landing](../../../docs/caixas/casa.pipeline.landing.md)).
+  module; what that implies: [functions](../../../../docs/caixas/casa.pipeline.functions.md). Every value
+  reaches raw as text and is typed in cleansed ([landing](../../../../docs/caixas/casa.pipeline.landing.md)).
 - The pipeline's artifacts live under `data/` (gitignored).
 - DataForge's databases: which file holds the task rows (`execucoes`) and the run rows (`job_runs`) of
   `dataforge run`, `scheduled-run`, the API and `jobs run`, and which one `execucoes` reads, is
