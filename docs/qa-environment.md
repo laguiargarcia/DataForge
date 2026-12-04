@@ -80,7 +80,8 @@ Nothing has updated them since: the QA copy runs the ETL of July 2026, not the c
 
 `Relatorio_Financeiro.xlsx` is a **binary** file — grepping it yields nothing useful. To read
 sheet values / measures, use the **excel-com MCP** tooling (sbroenne `mcp-excel.exe`,
-registered in this repo's `.mcp.json`). Excel must have the file **closed** first (excel-com
+registered in this repo's `.mcp.json`; off by default through `disabledMcpjsonServers` in
+`.claude/settings.json`, turn it on with `/mcp` for the session). Excel must have the file **closed** first (excel-com
 opens it exclusively). Do not save/modify the QA workbook during inspection — keep the QA repo
 pristine.
 
