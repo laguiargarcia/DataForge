@@ -53,7 +53,9 @@ of a medium or large bead of partial uncertainty or more). The file is the truth
 contract for about half of the sessions (arm B); arm A gets the contract as it is. Without the
 file every session gets the contract as it is.
 
-**Running now: none.** `roteiro-v0` was stopped on 2026-11-17, before it had data. `roteiro-v1`
+**Running now: `enxuto`** (df-aopj1, since 2026-12-03): arm B gets the rule `enxuto`, which points
+to `.claude/skills/enxuto` (Ponytail's prompt adapted to DataForge; df-modzl). Expected, stop and
+decision: claudemain's `pesquisa/experimentos/2026-12-03-enxuto.md`. `roteiro-v0` was stopped on 2026-11-17, before it had data. `roteiro-v1`
 (df-q9xl) was stopped on 2026-12-03 without adopting its route (df-ulau3): its arm B had a `vol:2`
 bead implemented by a subagent and a `vol:3` bead split, and cost more tokens, left more defects
 after closing and did not cut Lucas's messages per hour (note in claudemain's
