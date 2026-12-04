@@ -2,7 +2,7 @@
 topic: "functions"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/functions
+  - ninho/financas/pipeline/scripts/functions
 status: pronto
 ---
 
@@ -35,7 +35,7 @@ It does not hold business rules of classification or edits: those are [regras](c
 
 ## How to run and test
 
-`pytest workspaces/GetFinance/tests/test_validation.py test_pluggy_client.py test_functions_delta.py
+`pytest ninho/financas/pipeline/tests/test_validation.py test_pluggy_client.py test_functions_delta.py
 test_list_transactions_cursor.py test_latest_by_key.py` (paths under the workspace's `tests/`).
 
 ## Known traps

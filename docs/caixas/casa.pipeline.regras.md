@@ -2,8 +2,8 @@
 topic: "Regras de edição e classificação"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pipelineAlvo.regrasAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/report/classificacao.py
-  - workspaces/GetFinance/scripts/report/edicao.py
+  - ninho/financas/pipeline/scripts/report/classificacao.py
+  - ninho/financas/pipeline/scripts/report/edicao.py
 status: pronto
 ---
 
@@ -52,8 +52,8 @@ Two flat modules in `scripts/report`, loaded by `sys.path`:
 
 ## How to run and test
 
-`pytest workspaces/GetFinance/tests/test_edicao.py workspaces/GetFinance/tests/test_classificacao.py
-workspaces/GetFinance/tests/test_classificacao_propriedades.py`; ninho's side: `tests/ninho/test_edicoes.py`.
+`pytest ninho/financas/pipeline/tests/test_edicao.py ninho/financas/pipeline/tests/test_classificacao.py
+ninho/financas/pipeline/tests/test_classificacao_propriedades.py`; ninho's side: `tests/ninho/test_edicoes.py`.
 
 ## Known traps
 

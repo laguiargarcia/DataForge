@@ -37,14 +37,15 @@ Change one with `uv add` / `uv lock --upgrade-package <name>`, then `uv sync`; `
 what the lock does not list. Renovate opens the upgrade PRs, weekly, with automerge (`.github/renovate.json5`, df-n8ac.27),
 except for the quality gate's tools (moved by hand) and for a new Python (`.python-version`): that PR
 opens only after Lucas ticks it in the Dependency Dashboard issue, and a person merges it (df-n8ac.31).
-`DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves under
+`DATAFORGE_HOME` for dev is the worktree you work in: a workspace resolves through the registry
+`$DATAFORGE_HOME/workspaces.yaml` (`GetFinance` is `ninho/financas/pipeline`) or under
 `$DATAFORGE_HOME/workspaces/<name>`, so with the clone as home `dataforge run` runs the main
 checkout's scripts, not your change. The clone (`~/src/DataForge`) is right only for work outside a
 worktree. Never point it at the Windows folder.
 
 ### GetFinance workspace (df-bsb2.2)
 
-`workspaces/GetFinance` is versioned in this repo and changes like any other file: in a DataForge
+`ninho/financas/pipeline` is versioned in this repo and changes like any other file: in a DataForge
 worktree, a branch and a PR. Its `README.md` says what its data is, how the demo and the real job
 differ and how its tests work.
 
@@ -52,12 +53,12 @@ differ and how its tests work.
 # From a worktree, with its venv and DATAFORGE_HOME set to the worktree:
 dataforge run GetFinance finance_demo                 # the whole pipeline on synthetic data, no .env (~6 s)
 dataforge run GetFinance finance_daily                # the real job: Pluggy fetch, needs a .env (prod)
-pytest workspaces/GetFinance -m 'not integration'     # the workspace's pipeline tests, fake data (CI job tests-getfinance)
-GETFINANCE_DATA=<win>/workspaces/GetFinance/data pytest workspaces/GetFinance -m integration   # real data, read-only
+pytest ninho/financas/pipeline -m 'not integration'     # the workspace's pipeline tests, fake data (CI job tests-getfinance)
+GETFINANCE_DATA=<win>/workspaces/GetFinance/data pytest ninho/financas/pipeline -m integration   # real data, read-only
 GETFINANCE_DATA=<win>/workspaces/GetFinance/data git commit -m '... (<issue>)'                 # the guard checks real values
 ```
 
-The demo writes `workspaces/GetFinance/data/` of the checkout it runs in (gitignored); delete it to
+The demo writes `ninho/financas/pipeline/data/` of the checkout it runs in (gitignored); delete it to
 start over. Its fetch refuses a `data/raw/` it did not write, and the real fetch refuses one the demo
 wrote (`data/raw/SYNTHETIC`). The workspace's tests run in their own pytest process (its
 `pytest.ini`; its `tests` package cannot share one with the engine's), so `pytest tests` does not
@@ -67,7 +68,7 @@ One leak guard covers the whole repo, the workspace included: `scripts/leakguard
 CI job `leak-scan`). It is the command; its parts are `scripts/leakguard_checkout.py`,
 `leakguard_patterns.py`, `leakguard_values.py` and `leakguard_files.py`, each a mutation target in
 `testloop.toml` with its tests in `tests/test_leakguard_<part>.py` (df-n8ac.36). It reads the real values from `GETFINANCE_DATA`, `.leakguard-workspaces` or the
-main checkout's `workspaces/GetFinance/data/`, and fails outside CI when it finds none: then set
+main checkout's `ninho/financas/pipeline/data/`, and fails outside CI when it finds none: then set
 `GETFINANCE_DATA` on the command, never `LEAKGUARD_NO_REAL_DATA` on this machine (that waiver is for
 someone with no real data at all). The workspace's own README, section "Leak guard", has the detail.
 
@@ -86,8 +87,8 @@ state stays `running` and the retry task tries again. A failed `npm run build` (
 before anything changes in prod, and is not tried again (the same commit fails the same way): read
 `$PROD_TMP/df-deploy.log`, fix, merge or run `scripts/prod/deploy.sh` by hand. It stops the ninho
 server, runs `scripts/prod/update-prod.ps1` (keeps every release for `-Rollback`), then
-`scripts/prod/mirror_workspace.py` copies `workspaces/GetFinance` of the same commit over prod's
-(df-bsb2.2.6.2), and last starts the server again and runs its smoke test ("The deploy stops and
+`scripts/prod/mirror_workspace.py` copies `ninho/financas/pipeline` of the same commit over prod's
+`workspaces/GetFinance` (df-bsb2.2.6.2, df-8x0m.23.14.3), and last starts the server again and runs its smoke test ("The deploy stops and
 starts the ninho server" below). The mirror:
 
 - it writes every file of the commit and deletes the files it wrote before that the commit dropped
@@ -166,7 +167,7 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,
    `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens` and `/api/desejos` must answer 401. It
    prints one `<route> <status>` line each.
-6. **A failed smoke test** stops the server, puts `workspaces/GetFinance` back as it was before the
+6. **A failed smoke test** stops the server, puts `ninho/financas/pipeline` back as it was before the
    mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
    rolls back to the release before (`update-prod.ps1 -Rollback`), starts it and runs the smoke test
    again: exit 6. The output says only what was checked: `the release before is back and the ninho
@@ -580,7 +581,9 @@ By hand, on a workspace of your own:
 dataforge run GetFinance finance_demo
 export NINHO_BANCO=<a folder that exists>/ninho.db
 python -m ninho pessoas criar <name> --modulos financas,lista          # asks the password twice
-NINHO_WORKSPACE=$DATAFORGE_HOME/workspaces/GetFinance uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100
+# the workspace is not <home>/workspaces/<folder> in a checkout, so the apply needs the engine's home
+NINHO_WORKSPACE=$DATAFORGE_HOME/ninho/financas/pipeline NINHO_DATAFORGE_HOME=$DATAFORGE_HOME \
+  uvicorn ninho.servidor.app:app --host 127.0.0.1 --port 8100
 curl -c ninho.cookies -H 'Content-Type: application/json' -d '{"nome": "<name>", "senha": "<password>"}' \
   http://127.0.0.1:8100/api/entrar                                    # 204 and the session cookie, kept in the file; 401 for a wrong login
 curl -b ninho.cookies http://127.0.0.1:8100/api/eu                     # {"id", "nome", "modulos"}: who is logged in

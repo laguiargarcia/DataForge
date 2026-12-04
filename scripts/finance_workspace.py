@@ -2,7 +2,8 @@
 moving its folder changes FOLDER here and nothing in them.
 
 FOLDER is its folder in a checkout, relative to the root (POSIX form, as git names paths). NAME is the
-name the engine runs it by (`dataforge run GetFinance <job>`); it does not change with the folder.
+name the engine runs it by (`dataforge run GetFinance <job>`); it does not change with the folder: the
+checkout's registry of workspaces (workspaces.yaml at the root, df-7cyk) maps NAME to FOLDER.
 Every folder under workspaces/ is a workspace too: split(rel) says which workspace a path is in, and
 folders(repo) lists them, for the rules that treat a workspace's files apart (the leak guard, the
 quality gate, the test loop; df-8x0m.23.14.12).
@@ -23,7 +24,7 @@ import argparse
 from pathlib import Path
 
 NAME = "GetFinance"
-FOLDER = "workspaces/GetFinance"
+FOLDER = "ninho/financas/pipeline"
 WORKSPACES = "workspaces"
 
 

@@ -253,7 +253,7 @@ model {
       technology 'YAML e CSV'
       metadata {
         bead 'df-8x0m.23.14'
-        codigo ['workspaces/GetFinance/workspace.yaml', 'workspaces/GetFinance/jobs', 'workspaces/GetFinance/connections', 'workspaces/GetFinance/config']
+        codigo ['ninho/financas/pipeline/workspace.yaml', 'ninho/financas/pipeline/jobs', 'ninho/financas/pipeline/connections', 'ninho/financas/pipeline/config']
       }
     }
     backupDadosAlvo = componente 'backup' {
@@ -263,7 +263,7 @@ model {
       technology 'Python'
       metadata {
         bead 'df-8x0m.19'
-        codigo ['workspaces/GetFinance/scripts/backup']
+        codigo ['ninho/financas/pipeline/scripts/backup']
       }
     }
     cleansed2curatedAlvo = componente 'cleansed2curated' {
@@ -271,7 +271,7 @@ model {
       description 'Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/'
       technology 'Python, polars, deltalake, pypdf'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/cleansed2curated']
+        codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
       }
     }
     landingAlvo = componente 'landing' {
@@ -281,7 +281,7 @@ model {
       technology 'Python'
       metadata {
         bead 'df-8x0m.23.10'
-        codigo ['workspaces/GetFinance/scripts/landing']
+        codigo ['ninho/financas/pipeline/scripts/landing']
       }
     }
     regrasAlvo = componente 'Regras de edição e classificação' {
@@ -291,7 +291,7 @@ model {
       technology 'Python, SQLite'
       metadata {
         bead 'df-8x0m.23.14'
-        codigo ['workspaces/GetFinance/scripts/report/edicao.py', 'workspaces/GetFinance/scripts/report/classificacao.py']
+        codigo ['ninho/financas/pipeline/scripts/report/edicao.py', 'ninho/financas/pipeline/scripts/report/classificacao.py']
       }
     }
     reportAlvo = componente 'report' {
@@ -301,7 +301,7 @@ model {
       technology 'Python, polars, deltalake'
       metadata {
         bead 'df-8x0m.23.14'
-        codigo ['workspaces/GetFinance/scripts/report']
+        codigo ['ninho/financas/pipeline/scripts/report']
       }
     }
     publicadasAlvo = componente 'Tabelas publicadas' {
@@ -310,7 +310,7 @@ model {
       description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem'
       technology 'Python'
       metadata {
-        codigo ['workspaces/GetFinance/scripts/report/publicadas.py', 'workspaces/GetFinance/scripts/validation/conferir_publicadas.py']
+        codigo ['ninho/financas/pipeline/scripts/report/publicadas.py', 'ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
       }
     }
   }
@@ -388,22 +388,22 @@ model {
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.backupDadosAlvo 'Lança a task backup' {
     metadata {
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/backup/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/backup/job.yaml']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.cleansed2curatedAlvo 'Lança as tasks das dimensões, fatos e conferências' {
     metadata {
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_daily/job.yaml', 'workspaces/GetFinance/jobs/finance_demo/job.yaml', 'workspaces/GetFinance/jobs/reclassificar/job.yaml', 'workspaces/GetFinance/jobs/extrato/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_daily/job.yaml', 'ninho/financas/pipeline/jobs/finance_demo/job.yaml', 'ninho/financas/pipeline/jobs/reclassificar/job.yaml', 'ninho/financas/pipeline/jobs/extrato/job.yaml']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.landingAlvo 'Lança a task fetch (finance_daily)' {
     metadata {
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_daily/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_daily/job.yaml']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.reportAlvo 'Lança as tasks classify e report (a semente, só no finance_demo)' {
     metadata {
-      codigo ['dataforge/tasks/python_handler.py', 'workspaces/GetFinance/jobs/finance_daily/job.yaml', 'workspaces/GetFinance/jobs/finance_demo/job.yaml', 'workspaces/GetFinance/jobs/reclassificar/job.yaml']
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_daily/job.yaml', 'ninho/financas/pipeline/jobs/finance_demo/job.yaml', 'ninho/financas/pipeline/jobs/reclassificar/job.yaml']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo 'Lança o script de cada task python como processo, com o .env do job' {
@@ -430,9 +430,9 @@ model {
     metadata {
       codigo [
         'dataforge/tasks/python_handler.py',
-        'workspaces/GetFinance/jobs/finance_daily/job.yaml',
-        'workspaces/GetFinance/jobs/finance_demo/job.yaml',
-        'workspaces/GetFinance/jobs/reclassificar/job.yaml'
+        'ninho/financas/pipeline/jobs/finance_daily/job.yaml',
+        'ninho/financas/pipeline/jobs/finance_demo/job.yaml',
+        'ninho/financas/pipeline/jobs/reclassificar/job.yaml'
       ]
     }
   }
@@ -671,77 +671,77 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.extratosAlvo 'Copia os PDFs' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw e cleansed.holding_identities' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.extratosAlvo 'Lê os PDFs (task extrato)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)' {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.lagoAlvo 'Lê raw, cleansed e curated, grava o curated (Delta)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e edicao' {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_accounts.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_investments.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {
     #muda
     metadata {
       bead 'df-8x0m.23.10'
-      codigo ['workspaces/GetFinance/scripts/landing/landing2raw.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/landing/landing2raw.py', 'workspaces/GetFinance/scripts/functions/functions.py']
+      codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras e correções (classify); a semente das edições sai do pipeline' {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/report/classify.py', 'workspaces/GetFinance/scripts/report/carga_inicial_edicao.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.lagoAlvo 'Lê e regrava o curated (Delta)' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/classify.py', 'workspaces/GetFinance/scripts/report/report_curated.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/report_curated.py']
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e edicao' {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['workspaces/GetFinance/scripts/report/classify.py', 'workspaces/GetFinance/scripts/report/carga_inicial_edicao.py', 'workspaces/GetFinance/scripts/report/report_lib.py', 'workspaces/GetFinance/scripts/report/cartao_listas.py', 'workspaces/GetFinance/scripts/report/saude.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py', 'ninho/financas/pipeline/scripts/report/report_lib.py', 'ninho/financas/pipeline/scripts/report/cartao_listas.py', 'ninho/financas/pipeline/scripts/report/saude.py']
     }
   }
   casaAlvo.pipelineAlvo.publicadasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Compara as tabelas publicadas com o esquema declarado' {
     metadata {
-      codigo ['workspaces/GetFinance/scripts/report/publicadas.py']
+      codigo ['ninho/financas/pipeline/scripts/report/publicadas.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> outrasFontesAlvo 'Busca dados' {

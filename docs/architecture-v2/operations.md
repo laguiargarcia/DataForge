@@ -52,18 +52,18 @@ Built with each part:
   nothing and exits with its own code (df-8x0m.23.67).
 - The smoke test itself runs at the end of every deploy (df-8x0m.23.67).
 - A data warning leaves a notice the finance route returns and the screen shows: the pipeline writes it
-  (`workspaces/GetFinance/tests/test_validation.py::test_alert_warnings_writes_one_notice_per_finding`), the
+  (`ninho/financas/pipeline/tests/test_validation.py::test_alert_warnings_writes_one_notice_per_finding`), the
   route returns it (`tests/ninho/test_avisos.py::test_a_pending_notice_comes_with_its_check_count_and_date`,
   `::test_after_a_good_run_there_is_no_notice`) and the screen shows it at the top (`ninho/telas/e2e/tela.spec.ts`,
   "o aviso do pipeline fica no topo…"; df-hsey, df-8x0m.23.68).
 - A run that never starts does not pass in silence: a good run records when it ended
-  (`workspaces/GetFinance/tests/test_validation.py::test_a_run_where_nothing_failed_records_when_it_ended`,
+  (`ninho/financas/pipeline/tests/test_validation.py::test_a_run_where_nothing_failed_records_when_it_ended`,
   `::test_a_failed_run_keeps_the_last_good_run`), the route returns that instant
   (`tests/ninho/test_avisos.py::test_the_route_returns_when_the_last_good_run_ended`) and the screen warns once it
   is 30 hours old (`ninho/telas/src/financas/avisosLogica.test.ts`, "idadeDoDado"; `ninho/telas/e2e/tela.spec.ts`,
   "sem rodada boa há mais de um dia…"; df-8x0m.23.69, df-8x0m.23.72).
 - A failed run leaves a notice naming the tasks that failed and the next good run clears it
-  (`workspaces/GetFinance/tests/test_job_wiring.py::test_a_failed_run_leaves_one_notice_and_the_next_good_run_clears_it`,
+  (`ninho/financas/pipeline/tests/test_job_wiring.py::test_a_failed_run_leaves_one_notice_and_the_next_good_run_clears_it`,
   the real engine and the real script; df-ahua.3.2); the route hands out its `tasks` and the screen says
   "A rodada de 16/06 falhou: …" (`tests/ninho/test_avisos.py`, `ninho/telas/src/financas/avisosLogica.test.ts`).
 

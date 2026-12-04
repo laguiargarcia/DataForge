@@ -74,6 +74,8 @@ Lab: /srv/lab-workspace             # or absolute
 ```
 
 - No file (the usual case) means nothing is registered; every name is `workspaces/<name>`.
+- This repository's checkout, the dev and CI home, has one: `workspaces.yaml` at its root registers
+  `GetFinance` as `ninho/financas/pipeline` (df-8x0m.23.14.3). Prod has none (df-swrcc).
 - The name follows `valid_name`; the folder must hold a `workspace.yaml`. A registered folder that is
   missing is an invalid request (`dataforge run` exits 2 and records no run); the workspace list
   skips it with a warning.

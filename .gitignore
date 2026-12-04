@@ -84,6 +84,7 @@ workspaces/*/data/bridge/
 
 # Machine-specific schedules — each environment arms its own triggers; never shared
 workspaces/*/triggers/
+ninho/financas/pipeline/triggers/
 
 # Report scratch (regenerated; never shared)
 workspaces/*/report/aux/
@@ -92,15 +93,16 @@ workspaces/*/report/aux/backups/
 # REAL workspaces — present on disk for the owner's daily work, NEVER published.
 workspaces/GetFinance-Dev/
 
-# GetFinance's code is public; its prod checkout also holds the owner's real data and settings,
-# which stay out of git. (.env, *.db, *.xlsx, *.parquet and data/ are ignored everywhere above.)
-workspaces/GetFinance/.env.*
-!workspaces/GetFinance/.env.example
-workspaces/GetFinance/report/
-workspaces/GetFinance/**/*.xlsm
+# GetFinance's code is public (ninho/financas/pipeline); its prod folder also holds the owner's real
+# data and settings, which stay out of git. (.env, *.db, *.xlsx, *.parquet and data/ are ignored
+# everywhere above.)
+ninho/financas/pipeline/.env.*
+!ninho/financas/pipeline/.env.example
+ninho/financas/pipeline/report/
+ninho/financas/pipeline/**/*.xlsm
 # GetFinance's own docs are shipped, except the ones that hold real values and names.
-workspaces/GetFinance/docs/archive/
-workspaces/GetFinance/docs/workbook.md
+ninho/financas/pipeline/docs/archive/
+ninho/financas/pipeline/docs/workbook.md
 
 # Frontend tooling artefacts
 node_modules/

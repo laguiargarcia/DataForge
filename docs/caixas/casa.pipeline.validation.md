@@ -2,7 +2,7 @@
 topic: "validation"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/validation
+  - ninho/financas/pipeline/scripts/validation
 status: pronto
 ---
 
@@ -10,11 +10,11 @@ status: pronto
 
 `clear_findings` at the start of `finance_daily` and `finance_demo`, which empties
 [achados](casa.pipeline.achados.md) before any check writes there
-(`workspaces/GetFinance/scripts/validation/clear_findings.py`, df-k98z), and three tasks at their end: `data_warnings`
-(`workspaces/GetFinance/scripts/validation/data_warnings.py`, decided in ADR 0004, df-ahua.3),
+(`ninho/financas/pipeline/scripts/validation/clear_findings.py`, df-k98z), and three tasks at their end: `data_warnings`
+(`ninho/financas/pipeline/scripts/validation/data_warnings.py`, decided in ADR 0004, df-ahua.3),
 `alert_warnings`, the file channel of the warnings
-(`workspaces/GetFinance/scripts/validation/alert_warnings.py`, df-hsey), and `alert_failure`, the
-file channel of the failed run (`workspaces/GetFinance/scripts/validation/alert_failure.py`,
+(`ninho/financas/pipeline/scripts/validation/alert_warnings.py`, df-hsey), and `alert_failure`, the
+file channel of the failed run (`ninho/financas/pipeline/scripts/validation/alert_failure.py`,
 df-ahua.3.2). The checks
 themselves are not here: they are the `validate()` calls inside each writing script
 (`scripts/functions/functions.py::validate`), which leave their suspicious findings in
@@ -45,7 +45,7 @@ published tables' schema at the end of each job that writes one: it is the box
 ## The pending notices file
 
 `data/avisos/pendentes.jsonl` of the workspace: the `avisos` connection
-(`workspaces/GetFinance/connections/connections.yaml::connections.avisos`) plus
+(`ninho/financas/pipeline/connections/connections.yaml::connections.avisos`) plus
 `functions.py::PENDING_NOTICES_FILE`. `data/` is gitignored and no deploy touches it: the file
 exists only where a job ran. UTF-8, one JSON object per line, no line when nothing is pending:
 

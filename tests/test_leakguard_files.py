@@ -70,7 +70,7 @@ def test_this_repos_gitignore_keeps_out_what_the_guard_blocks(tmp_path):
         assert not rel.startswith(leakguard_files.BLOCK_PREFIXES), rel
 
 
-@pytest.mark.parametrize("rel", ["workspaces/GetFinance/data/raw/x.csv", "workspaces/GetFinance/report/r.txt",
+@pytest.mark.parametrize("rel", ["workspaces/W/data/raw/x.csv", "workspaces/W/report/r.txt",
                                  "workspaces/W/docs/archive/old.md", "workspaces/W/docs/workbook.md",
                                  "workspaces/W/.env", "workspaces/W/config/.env.local", ".env",
                                  "a.parquet", "tests/fixtures/e.db", "w.xlsx", "deep/dir/book.XLSM",
@@ -89,7 +89,7 @@ def test_private_files_are_blocked_without_reading_them(repo, capsys, rel):
                         "artifact or gitignored)"]
 
 
-@pytest.mark.parametrize("rel", ["workspaces/GetFinance/.env.example", "workspaces/W/scripts/report/edicao.py",
+@pytest.mark.parametrize("rel", ["workspaces/W/.env.example", "workspaces/W/scripts/report/edicao.py",
                                  "workspaces/W/docs/data.md", "workspaces/W/config/institutions.yaml",
                                  "workspaces/W/tests/data_mutator.py", "workspaces/W/scripts/data/x.py",
                                  "data/x.csv", "report/quality.txt",
@@ -187,42 +187,36 @@ def test_inside_a_workspace_only_a_path_under_workspaces_has_an_inside():
     assert leakguard_files._inside_workspace("Workspaces/W/Data/x") == "data/x"
 
 
-# ---------------------------------------------------------------------------- the finance workspace moved
-# Out of workspaces/ (df-8x0m.23.14.3 moves it), its folder is still a workspace (df-8x0m.23.14.12).
-MOVED = "ninho/financas/pipeline"
-
-
-@pytest.fixture
-def moved(monkeypatch):
-    monkeypatch.setattr(leakguard_files.finance_workspace, "FOLDER", MOVED)
-    return MOVED
+# ---------------------------------------------------------------------------- the finance workspace
+# Out of workspaces/ (ninho/financas/pipeline), its folder is still a workspace (df-8x0m.23.14.12).
+FINANCE = leakguard_files.finance_workspace.FOLDER
 
 
 @pytest.mark.parametrize("inside", ["data/raw/x.csv", "Data/x.csv", "report/r.txt", ".env", "docs/archive/a.md",
                                     "docs/workbook.md", "backup.zip", "docs/tela.png"])
-def test_the_moved_finance_workspace_keeps_its_private_paths(repo, capsys, moved, inside):
-    rel = f"{moved}/{inside}"
+def test_the_finance_workspace_keeps_its_private_paths(repo, capsys, inside):
+    rel = f"{FINANCE}/{inside}"
     assert run(capsys, rel)[2] == [f"PRIVATE: {rel} is a {leakguard_files.PRIVATE_FILE}"]
 
 
-def test_a_binary_file_inside_the_moved_finance_workspace_is_private(repo, capsys, tmp_path, moved):
-    (tmp_path / moved).mkdir(parents=True)
-    (tmp_path / moved / "dados.bak").write_bytes(b"SQLite format 3\x00rows")
-    assert run(capsys, f"{moved}/dados.bak")[2] == [
-        f"PRIVATE: {moved}/dados.bak is a {leakguard_files.BINARY_IN_WORKSPACE}"]
+def test_a_binary_file_inside_the_finance_workspace_is_private(repo, capsys, tmp_path):
+    (tmp_path / FINANCE).mkdir(parents=True)
+    (tmp_path / FINANCE / "dados.bak").write_bytes(b"SQLite format 3\x00rows")
+    assert run(capsys, f"{FINANCE}/dados.bak")[2] == [
+        f"PRIVATE: {FINANCE}/dados.bak is a {leakguard_files.BINARY_IN_WORKSPACE}"]
 
 
-@pytest.mark.parametrize("rel", [f"{MOVED}-old/data/x.csv", "ninho/financas/data/x.csv", "ninho/data/x.csv"])
-def test_beside_the_moved_finance_workspace_a_data_folder_is_read(repo, capsys, moved, rel):
+@pytest.mark.parametrize("rel", [f"{FINANCE}-old/data/x.csv", "ninho/financas/data/x.csv", "ninho/data/x.csv"])
+def test_beside_the_finance_workspace_a_data_folder_is_read(repo, capsys, rel):
     """Only the workspace's own folder is one: a sibling or a parent's data/ is checked by its content."""
     assert run(capsys, repo(rel, f"x = '{CPF}'\n"))[2] == [f"CPF: {rel}:1 -> '52…' (11 chars)"]
 
 
-def test_with_the_finance_workspace_moved_every_folder_under_workspaces_stays_a_workspace(repo, capsys, moved):
+def test_beside_the_finance_workspace_every_folder_under_workspaces_stays_a_workspace(repo, capsys):
     assert run(capsys, "workspaces/W/data/x.csv")[2] == [
         f"PRIVATE: workspaces/W/data/x.csv is a {leakguard_files.PRIVATE_FILE}"]
-    assert leakguard_files._inside_workspace(f"{moved}/Data/x") == "data/x"
-    assert leakguard_files._inside_workspace(moved) is None
+    assert leakguard_files._inside_workspace(f"{FINANCE}/Data/x") == "data/x"
+    assert leakguard_files._inside_workspace(FINANCE) is None
 
 
 def test_an_archive_in_a_nested_folder_outside_a_workspace_is_read(repo, capsys, tmp_path):

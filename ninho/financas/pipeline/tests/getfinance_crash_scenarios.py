@@ -1,6 +1,6 @@
 """Scenarios the GetFinance crash sweep runs in a child process (tests/test_crash_sweep_getfinance.py,
 df-xkhx.2). Kept out of the test module so the child does not import pytest. The child imports this
-module as workspaces.GetFinance.tests.getfinance_crash_scenarios (the repo root is its cwd, where
+module as ninho.financas.pipeline.tests.getfinance_crash_scenarios (the repo root is its cwd, where
 `tests` is the engine's package), so the imports below are relative or by path."""
 import sqlite3
 import sys

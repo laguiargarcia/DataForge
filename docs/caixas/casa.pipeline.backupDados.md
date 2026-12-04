@@ -2,7 +2,7 @@
 topic: "backup"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlvo.pipelineAlvo.backupDadosAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/backup
+  - ninho/financas/pipeline/scripts/backup
 status: pronto
 ---
 
@@ -46,7 +46,7 @@ cannot be rebuilt.
 ## How to run and test
 
 `dataforge run GetFinance backup` (job comment, `jobs/backup/job.yaml`). Tests:
-`pytest workspaces/GetFinance/tests/test_backup.py`.
+`pytest ninho/financas/pipeline/tests/test_backup.py`.
 
 ## Known traps
 

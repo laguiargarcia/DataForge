@@ -8,7 +8,8 @@ related_issues: []
 # Commands
 
 GetFinance is a DataForge workspace: the `dataforge` CLI comes from a DataForge venv, with
-`DATAFORGE_HOME` set to the DataForge folder whose `workspaces/GetFinance` is this checkout. Where
+`DATAFORGE_HOME` set to a DataForge checkout, whose `workspaces.yaml` registers `ninho/financas/pipeline`
+as `GetFinance`, or to prod's folder, where the workspace is `workspaces/GetFinance`. Where
 development and prod live is in the README ("Where it lives"). A change is made in a DataForge
 worktree like any other; how to run the tests and commit with `GETFINANCE_DATA`: DataForge's
 `docs/commands.md`, section "GetFinance workspace".
@@ -96,7 +97,8 @@ dataforge jobs list -w GetFinance
 dataforge execucoes list -w GetFinance    # task rows of `jobs run` only: it reads data/dataforge.db
 dataforge execucoes logs <id> -w GetFinance
 # the task rows of `dataforge run`, scheduled-run and the app (which file: "Configuration", above):
-# --db "sqlite:///$DATAFORGE_HOME/workspaces/GetFinance/dataforge.db" (a SQLAlchemy URL, not a bare path)
+# --db "sqlite:///<the workspace folder>/dataforge.db" (a SQLAlchemy URL, not a bare path; the folder is
+# $DATAFORGE_HOME/ninho/financas/pipeline in a checkout, $DATAFORGE_HOME/workspaces/GetFinance in prod)
 ```
 
 ## Run individual scripts

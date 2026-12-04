@@ -2,10 +2,10 @@
 topic: "Extratos em PDF"
 read_when: "Working on the C4 box casaHoje.extratosHoje or casaAlvo.extratosAlvo, or the code it covers"
 code:
-  - workspaces/GetFinance/connections/connections.yaml
+  - ninho/financas/pipeline/connections/connections.yaml
   - ninho/financas/extratos.py
-  - workspaces/GetFinance/scripts/cleansed2curated/cleansed2curated_extrato.py
-  - workspaces/GetFinance/scripts/backup/backup_dados.py
+  - ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py
+  - ninho/financas/pipeline/scripts/backup/backup_dados.py
 status: pronto
 ---
 
@@ -54,7 +54,7 @@ every later run of `extrato` and `finance_daily`.
 ## How to run and test
 
 - Upload through the ninho Finanças screen; then `dataforge run GetFinance extrato` reads the folder.
-- Tests: `tests/ninho/test_extratos.py`, `workspaces/GetFinance/tests/test_extrato.py`,
+- Tests: `tests/ninho/test_extratos.py`, `ninho/financas/pipeline/tests/test_extrato.py`,
   `test_veredito_extrato.py`.
 
 ## Known traps

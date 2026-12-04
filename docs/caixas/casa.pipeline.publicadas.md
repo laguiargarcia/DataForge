@@ -2,8 +2,8 @@
 topic: "Tabelas publicadas"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.publicadasHoje or casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/report/publicadas.py
-  - workspaces/GetFinance/scripts/validation/conferir_publicadas.py
+  - ninho/financas/pipeline/scripts/report/publicadas.py
+  - ninho/financas/pipeline/scripts/validation/conferir_publicadas.py
 status: pronto
 ---
 
@@ -19,7 +19,7 @@ second, df-8x0m.23.45.2.
 
 ## What it does, and what not
 
-- `workspaces/GetFinance/scripts/report/publicadas.py::PUBLICADAS`: table name to `{column: type}`.
+- `ninho/financas/pipeline/scripts/report/publicadas.py::PUBLICADAS`: table name to `{column: type}`.
   It started as every curated table `ninho/financas/leitura.py` reads (published-tables.md, "What
   crosses"). `report_lib.py` takes the schema of `report_investimentos_holdings` from it.
 - `publicadas.py::conferir`: given a `curated` folder and, optionally, the tables to check (all of
@@ -29,7 +29,7 @@ second, df-8x0m.23.45.2.
   cut in the middle) or has a file that cannot be read (locked or refused by the system): its own
   line, and the other tables are still compared. Column order does not
   count; a table outside the list is not looked at.
-- `workspaces/GetFinance/scripts/validation/conferir_publicadas.py`, the task `conferir_publicadas`:
+- `ninho/financas/pipeline/scripts/validation/conferir_publicadas.py`, the task `conferir_publicadas`:
   prints each line of `conferir` over the `curated` connection and exits 1 when there is any, so the
   run ends `failed` through `job_failed` and `alert_failure` leaves the failed run's notice. Its
   param `tabelas` (comma-separated, each one in the list, or the task refuses) limits it to the tables
@@ -54,7 +54,7 @@ the same change).
 
 ## How to run and test
 
-`pytest workspaces/GetFinance/tests/test_publicadas.py` (each kind of difference, for every published
+`pytest ninho/financas/pipeline/tests/test_publicadas.py` (each kind of difference, for every published
 table); `test_conferir_publicadas.py` (the task: its exit, its lines, `tabelas`, and a run with a
 column less ending `failed` with the notice); `test_job_wiring.py::test_each_job_that_writes_a_published_table_checks_exactly_those_after_the_last_writer`
 (which jobs run the task, after which writers, on which tables);

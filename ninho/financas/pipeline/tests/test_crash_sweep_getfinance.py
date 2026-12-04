@@ -20,12 +20,13 @@ import polars as pl
 from tests import _delta_util, getfinance_crash_scenarios as scenarios
 from tests.test_raw2cleansed import _seed_raw, _txn, BANK_AND_CARD, STATUS
 
-_HELPER = _delta_util.ROOT.parents[1] / "tests" / "crash_sweep.py"
+_HELPER = _delta_util.ROOT.parents[2] / "tests" / "crash_sweep.py"
 _spec = importlib.util.spec_from_file_location("dataforge_crash_sweep", _HELPER)
 crash_sweep = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(crash_sweep)
 
-_SCENARIOS = "workspaces.GetFinance.tests.getfinance_crash_scenarios"
+# The child imports the scenarios by their dotted path from the repo root, its cwd.
+_SCENARIOS = ".".join(Path(scenarios.__file__).resolve().relative_to(_HELPER.parents[1]).with_suffix("").parts)
 
 
 # ---------------------------------------------------------------- cleansed.transactions (Delta MERGE)

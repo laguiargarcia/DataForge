@@ -29,7 +29,7 @@ status: pronto
     engine in `dataforge/engine.py::run_status`).
   - `message`: e-mail, SMS, WhatsApp; see [tasks-message.md](../subsystems/tasks-message.md). No job
     of today uses it: the notices of `finance_daily` go to a file, by scripts of the workspace
-    ([validation](casa.pipeline.validation.md); `workspaces/GetFinance/tests/test_job_wiring.py::test_no_task_sends_a_message_out_of_the_house`).
+    ([validation](casa.pipeline.validation.md); `ninho/financas/pipeline/tests/test_job_wiring.py::test_no_task_sends_a_message_out_of_the_house`).
 - It does not order tasks or decide skips: that is the [engine](../subsystems/engine.md).
 
 ## Rules and invariants

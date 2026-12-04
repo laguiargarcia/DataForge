@@ -2,8 +2,8 @@
 topic: "Zips do backup"
 read_when: "Working on the C4 box casaHoje.backupHoje or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/backup/backup_dados.py
-  - workspaces/GetFinance/jobs/backup
+  - ninho/financas/pipeline/scripts/backup/backup_dados.py
+  - ninho/financas/pipeline/jobs/backup
 status: pronto
 ---
 
@@ -34,7 +34,7 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 
 - Weekly by its trigger, a prod-only file under `triggers/` (Sunday, CLAUDE.md); by hand before touching raw:
   `dataforge run GetFinance backup` (`jobs/backup/job.yaml`).
-- Tests: `workspaces/GetFinance/tests/test_backup.py`.
+- Tests: `ninho/financas/pipeline/tests/test_backup.py`.
 
 ## Known traps
 

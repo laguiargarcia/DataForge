@@ -34,7 +34,7 @@ model {
       description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o ninho importa, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
-        codigo ['workspaces/GetFinance']
+        codigo ['ninho/financas/pipeline']
       }
     }
     ninhoHoje = conteiner 'Servidor ninho' {

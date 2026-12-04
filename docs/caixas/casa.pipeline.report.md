@@ -2,14 +2,14 @@
 topic: "report"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers"
 code:
-  - workspaces/GetFinance/scripts/report
+  - ninho/financas/pipeline/scripts/report
 status: pronto
 ---
 
 # report
 
 The `classify` and `report` tasks (in `finance_daily`, `finance_demo` and `reclassificar`) and the
-demo's seed `seed_edicao`. Paths below are under `workspaces/GetFinance/scripts/report/`. The folder
+demo's seed `seed_edicao`. Paths below are under `ninho/financas/pipeline/scripts/report/`. The folder
 holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`, `edicao.py`) and
 [conferencias](casa.pipeline.conferencias.md) (the check rules).
 

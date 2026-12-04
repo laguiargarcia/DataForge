@@ -63,7 +63,8 @@ DIRECT_DELTA_READS = {"read_delta", "scan_delta"}
 # The house server reads only the tables the pipeline publishes (docs/architecture-v2/published-tables.md).
 # In ninho/ the lake is read only inside leitura._ler, and every call of _ler names its table by a constant of
 # its module whose value is a key of PUBLICADAS, in the curated layer (DF006). The list is read from the
-# pipeline's file with ast: the gate imports no workspace code.
+# pipeline's file with ast: the gate imports no workspace code. The finance workspace's folder sits in ninho/
+# but is the pipeline, the lake's writer, so the rule leaves it out.
 NINHO = "ninho/"
 LAKE_READ_HOME = ("ninho/financas/leitura.py", "_ler")
 LAKE_READERS = {"read_delta", "scan_delta", "read_parquet", "scan_parquet", "DeltaTable"}
@@ -277,17 +278,22 @@ def project_rules(files: list[str]) -> list[Finding]:
     DF003 an app backend reading Delta without dataforge.delta_pool; DF006 ninho reading a lake table outside
     the published list. (DF004 needs the whole workspace: orphan_scripts, in the full gate.)"""
     found = []
-    published = published_tables() if any(rel.startswith(NINHO) for rel in files) else set()
+    published = published_tables() if any(_house_server(rel) for rel in files) else set()
     for rel in files:
         tokens = _tokens(rel)
         sqlite_allowed = rel in SQLITE_URL_HOMES or rel.startswith(TESTS)
         backend = APP_BACKEND.fullmatch(rel) is not None
         here = [f for tok in tokens if (f := _token_rule(rel, tok, sqlite_allowed, backend)) is not None]
-        if rel.startswith(NINHO):
+        if _house_server(rel):
             here += lake_reads(rel, published)
         suppressed = _suppressed(tokens)
         found += [f for f in here if f.code not in suppressed.get(f.line, set())]
     return found
+
+
+def _house_server(rel: str) -> bool:
+    """A file of ninho/ outside the finance workspace's folder: where DF006 looks."""
+    return rel.startswith(NINHO) and finance_workspace.split(rel) is None
 
 
 def _suppressed(tokens: list[tokenize.TokenInfo]) -> dict[int, set[str]]:
