@@ -1,7 +1,7 @@
 ---
 topic: Migration order (the steps from today's code to v2, with prod working after each one)
 read_when: Choosing which v2 bead to start next, asking whether a change may go to prod before another one, planning the move of the GetFinance workspace into ninho, or asking how a step is undone
-related_issues: [df-8x0m.23.11, df-8x0m.23.14, df-8x0m.23.19, df-8x0m.23.61, df-8x0m.23.66, df-8x0m.23]
+related_issues: [df-8x0m.23.11, df-8x0m.23.14, df-swrcc, df-8x0m.23.19, df-8x0m.23.61, df-8x0m.23.66, df-8x0m.23]
 code: []
 status: pronto
 ---
@@ -30,6 +30,21 @@ when its beads are closed with that check.
 Step 4 does not wait for step 3: it only has to be done before step 5, which waits for both.
 Steps 1 and 2 run at the same time. Step 5 is last because it is the only one that moves the real data and the paths the
 scheduled triggers use.
+
+## Step 5 on prod (df-swrcc)
+
+Prod's workspace is one folder that holds two things: the code, which each deploy mirrors from the
+repository, and prod's own files, all found by a path relative to that folder (the lake and the
+edits under `data/`, `triggers/`, the workspace's run history, `.env`). "The code moves with the
+data where it is" needs them told apart, and it is done in two parts (Lucas, 2026-12-03):
+
+| Part | What changes on prod | How it is undone | Beads |
+| --- | --- | --- | --- |
+| **A, with the code move** | Nothing moves: prod's workspace stays one folder in the same place, and the deploy mirrors the code from the repository's new folder into it. The Task Scheduler calls the job by the workspace's name, which stays `GetFinance`. The registry of step 4 serves dev and CI (a versioned `workspaces.yaml` that points the name at the new folder); prod needs no entry. | `git revert` and a deploy. | df-8x0m.23.14.2, df-8x0m.23.14.3 |
+| **C, after the edits moved** | Code on one side, prod's own files on the other: the engine, the pipeline and ninho find the lake, the triggers, the run history and `.env` by configuration, not by a path relative to the code. Where the lake lives is answered here (df-iatsx). | Written by its plan, before any real file moves. | df-8x0m.23.14.13 (the plan, which splits it) |
+
+Not done: moving prod's whole folder to a new address (it moves the real data and separates
+nothing).
 
 **Outside the order** (they do not block a step and no step blocks them): the calendar
 (df-8x0m.23.21), which does not touch finances; and every other open bead under df-8x0m.23 that this
@@ -70,3 +85,6 @@ Lucas, 2026-12-01:
   decido na hora. eu vou ver o que tem la e decidir"). df-8x0m.23.61 asks him.
 - **What may run beside the migration** ("ok"): the calendar may; the second source, the phone
   without a network, the Android phone and the backup off the disk wait until step 5 is done.
+
+Lucas, 2026-12-03 (df-swrcc): **step 5 on prod in two parts**, A now and C later as separate steps
+("ok, vamos seguir assim"); the table is in "Step 5 on prod".
