@@ -17,8 +17,8 @@ detached process and answers at once one JSON object with its run id (exit 2 on 
 exit 1, with state `failed`, when the run process never started); `dataforge run-state <run id>
 [--wait] [--timeout s]` answers the run's state as JSON (exit 2 for an unknown id, 4 when
 `--timeout` runs out). By default a run waits in a per-workspace queue (a file lock) when another
-run holds the workspace; with `--if-busy refuse` it is refused at once (exit 3, "As built: refused"), and finds the workspace only under `$DATAFORGE_HOME/workspaces/<name>` (a
-folder with a `workspace.yaml`). A job that does not exist ends in a traceback and leaves a
+run holds the workspace; with `--if-busy refuse` it is refused at once (exit 3, "As built: refused"), and finds the workspace in the folder the registry names for it, else under
+`$DATAFORGE_HOME/workspaces/<name>` (a folder with a `workspace.yaml`; "As built: registry"). A job that does not exist ends in a traceback and leaves a
 `pending` row until the next reconcile fails it as interrupted, a misleading reason (the row
 records its owner process, `dataforge/db.py::JobRunORM.owner_process`; `dataforge/orphans.py::reconcile`; df-8x0m.23.16). The OS scheduler calls
 `dataforge scheduled-run <workspace> <trigger>`, which runs the trigger's jobs the same way.
@@ -113,7 +113,12 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   `test_execucao_cujo_processo_morreu_termina_como_falha_ao_perguntar_o_estado`,
   `test_processo_que_nunca_assume_a_execucao_vira_falha_com_motivo`.
 - invalid request leaves no unfinished run: `test_pedido_invalido_sai_com_2_e_nao_deixa_execucao_no_historico`,
-  `test_job_com_yaml_invalido_e_pedido_invalido`, `test_estado_de_um_id_desconhecido_sai_com_2`.
+  `test_job_com_yaml_invalido_e_pedido_invalido`, `test_estado_de_um_id_desconhecido_sai_com_2`,
+  `test_pasta_registrada_ausente_sai_com_2_e_nao_deixa_execucao_inacabada` (df-7cyk).
+- a registered workspace runs, an unregistered one is `workspaces/<name>` (df-7cyk):
+  `test_workspace_registrado_em_outra_pasta_roda_e_o_scheduled_run_o_acha`,
+  `test_workspace_nao_registrado_e_achado_em_workspaces`; the rule for every name:
+  `tests/test_compat_properties.py::test_a_registered_name_is_its_registry_folder_and_any_other_name_the_default`.
 - busy workspace, the two outcomes: waits (`test_com_o_workspace_ocupado_o_pedido_espera_na_fila_e_o_estado_diz`)
   and refused with `--if-busy refuse` (`test_com_a_opcao_e_o_workspace_ocupado_o_pedido_e_recusado_dizendo_quem_ocupa`,
   `test_run_em_primeiro_plano_com_a_opcao_e_o_workspace_ocupado_sai_com_3_e_nao_roda`,
@@ -126,9 +131,8 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   (import-linter, run by the quality gate) already refuses an import either way; it was built with
   the ninho package (df-8x0m.23.13.2), before df-8x0m.23.14.
 
-Left for later: the registry of workspace folders (a workspace registered in another folder; today
-only `workspaces/<name>` exists, and ninho takes the engine's home as two folders above its
-workspace), and a contract test that a task sees
+Left for later: ninho takes the engine's home as two folders above its workspace, which stops being
+true once its workspace is registered elsewhere (df-8x0m.23.14), and a contract test that a task sees
 its `params` and `env_file` values (today only the engine's general tests and `finance_demo` touch
 them, not this contract's test).
 
@@ -156,7 +160,7 @@ after they are chosen they are the contract, and the test pins them.
 - `run-state --wait [--timeout N]` answers once, when the run has ended (exit 4 when the time runs
   out first). Lucas chose it on 2026-11-24: starting the CLI costs about 1 s on Windows prod, so a
   caller follows a run with one process instead of one per question (df-8x0m.23.17).
-- Not built yet: the registry of workspace folders.
+- The registry of workspace folders came later: "As built: registry".
 
 ## As built: refused (df-8x0m.23.56, 2026-12-01)
 
@@ -182,6 +186,22 @@ after they are chosen they are the contract, and the test pins them.
   done when a run with the option starts) and it is not the job's last status.
 - `refused` is one of `run_states.RUN_END_STATES`, the one list of the states after which a run is over (the
   run stream, the GUI and the API read it).
+
+## As built: registry (df-7cyk, 2026-12-03)
+
+- The registry is the file `$DATAFORGE_HOME/workspaces.yaml`, a YAML mapping of workspace name to
+  folder (relative to the home, or absolute). No file means nothing registered. There is no command:
+  registering is editing the file; how, and what a broken file does: `docs/subsystems/compat.md`,
+  "Registering a workspace outside `workspaces/`".
+- `dataforge.compat.resolve_workspace` reads it before the default, so every command that takes a
+  workspace name (`run`, `run --detach`, `scheduled-run`, the triggers' `workspace:`, the API) finds a
+  registered workspace with no change of its own. A registered name wins over `workspaces/<name>`,
+  with a warning.
+- A registered folder that is missing or has no `workspace.yaml` is an invalid request: exit 2, no
+  row in the run history.
+- The run lock of a registered workspace is `<home>/locks/<registered name>.lock`; its task rows
+  stay in `<its folder>/dataforge.db`. A workspace's name is its registered name everywhere the
+  engine used the folder's name (the workspace list, `schedule-sync`, a message task's variables).
 
 ## Decision
 

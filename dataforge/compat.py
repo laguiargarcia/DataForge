@@ -5,12 +5,18 @@ import sys
 from pathlib import Path
 from typing import Optional
 import platformdirs
+import yaml
 from sqlalchemy.engine import URL
+
+from . import yamlio
 
 # fullmatch, not ^...$: '$' also matches before a trailing newline, so 'Prod\n' passed (df-utq8).
 _VALID_NAME = re.compile(r"[A-Za-z0-9_-]+")
 
 logger = logging.getLogger(__name__)
+
+# $DATAFORGE_HOME/workspaces.yaml: workspace name -> folder, for a workspace outside workspaces/ (df-7cyk).
+REGISTRY_FILE = "workspaces.yaml"
 
 ALLOWED_HOSTS_ENV = "DATAFORGE_ALLOWED_HOSTS"
 PORT_ENV = "DATAFORGE_PORT"
@@ -76,15 +82,20 @@ def logs_dir() -> Path:
 def run_lock_path(workspace_dir: Path) -> Path:
     """Return the per-workspace run-lock file, creating its ``locks/`` directory.
 
-    The lock lives in the ``locks/`` folder of the home that holds this workspace
-    (``<home>/workspaces/<ws>`` -> ``<home>/locks/<ws>.lock``), which is ``locks_dir()``
-    for every real workspace. Deriving it from the workspace path, not from
+    A registered workspace (see ``workspace_registry``) locks ``locks_dir()/<registered name>.lock``,
+    wherever its folder is. Any other lock lives in the ``locks/`` folder of the home that holds
+    the workspace (``<home>/workspaces/<ws>`` -> ``<home>/locks/<ws>.lock``), which is
+    ``locks_dir()`` for every real workspace. Deriving it from the workspace path, not from
     $DATAFORGE_HOME, keeps a workspace outside the configured home (a test's tmp dir)
     from writing locks into that home.
     """
-    folder = Path(workspace_dir).resolve().parent.parent / "locks"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder / f"{Path(workspace_dir).name}.lock"
+    folder = Path(workspace_dir).resolve()
+    registered = _registered_name(folder)
+    if registered is not None:
+        return locks_dir() / f"{registered}.lock"
+    locks = folder.parent.parent / "locks"
+    locks.mkdir(parents=True, exist_ok=True)
+    return locks / f"{folder.name}.lock"
 
 
 def db_url(path: Path) -> str:
@@ -112,16 +123,62 @@ def resolve_db(db: Optional[str], workspace_path: Path) -> str:
     return db_url(data_dir / "dataforge.db")
 
 
+def workspace_registry() -> dict[str, Path]:
+    """
+    Return the registered workspaces: name -> absolute folder, read from
+    data_dir() / workspaces.yaml (a YAML mapping such as ``Finance: ../projects/finance``).
+
+    A relative folder is taken from the home; no file means no registered workspace. A file that
+    is not such a mapping, an invalid name, or two names for one folder raise ValueError naming
+    the file: every name lookup goes through here, so a broken registry is refused, never half read.
+    """
+    home = data_dir()
+    path = home / REGISTRY_FILE
+    if not path.is_file():
+        return {}
+    try:
+        entries = yamlio.load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Workspace registry {path} is not valid YAML: {exc}") from exc
+    if entries is None:
+        return {}
+    if not isinstance(entries, dict):
+        raise ValueError(f"Workspace registry {path} must map each workspace name to a folder.")  # noqa: TRY004 -- resolve_workspace callers read ValueError as an invalid request (exit 2)
+    registry: dict[str, Path] = {}
+    for name, folder in entries.items():
+        if not valid_name(name) or not isinstance(folder, str) or not folder.strip():
+            raise ValueError(
+                f"Workspace registry {path}: entry {name!r} must be a valid workspace name mapped to a folder."
+            )
+        registry[name] = (home / Path(folder).expanduser()).resolve()   # an absolute folder ignores home
+    if len(set(registry.values())) < len(registry):
+        raise ValueError(f"Workspace registry {path} gives one folder two names.")
+    return registry
+
+
+def _registered_name(folder: Path) -> Optional[str]:
+    """The registered name of this resolved folder, or None when the registry does not list it."""
+    return next((name for name, path in workspace_registry().items() if path == folder), None)
+
+
+def workspace_name(workspace_dir: Path) -> str:
+    """The name DataForge knows a workspace folder by: its registered name, else the folder's name."""
+    return _registered_name(Path(workspace_dir).resolve()) or Path(workspace_dir).name
+
+
 def resolve_workspace(name: Optional[str]) -> Path:
     """
     Resolve a workspace name to its filesystem path.
 
     Priority:
-      1. If name is given: data_dir() / workspaces / <name>
-      2. If name is None: check CWD contains workspace.yaml (backward-compat)
+      1. If name is registered (workspace_registry): the registered folder, which must hold a
+         workspace.yaml; it wins over data_dir() / workspaces / <name>, with a warning
+      2. If name is given: data_dir() / workspaces / <name>
+      3. If name is None: check CWD contains workspace.yaml (backward-compat)
 
     Raises:
-        ValueError: if name is None and CWD has no workspace.yaml
+        ValueError: if the name is invalid or not found, its registered folder has no
+            workspace.yaml, or name is None and CWD has no workspace.yaml
     """
     base = data_dir()
     if name is not None:
@@ -130,6 +187,16 @@ def resolve_workspace(name: Optional[str]) -> Path:
                 f"Invalid workspace name '{name}': only alphanumerics, hyphens, and underscores are allowed."
             )
         path = base / "workspaces" / name
+        registered = workspace_registry().get(name)
+        if registered is not None:
+            if not (registered / "workspace.yaml").exists():
+                raise ValueError(
+                    f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
+                    "which has no workspace.yaml."
+                )
+            if (path / "workspace.yaml").exists():
+                logger.warning("workspace %s: registered at %s, so %s is not used", name, registered, path)
+            return registered
         if not (path / "workspace.yaml").exists():
             raise ValueError(f"Workspace '{name}' not found in {base / 'workspaces'}.")
         return path
@@ -144,22 +211,29 @@ def resolve_workspace(name: Optional[str]) -> Path:
 
 def list_workspaces() -> list[Path]:
     """
-    Return all workspace directories found under data_dir() / workspaces/.
+    Return every workspace directory, sorted by workspace name: the registered ones
+    (workspace_registry) and the folders under data_dir() / workspaces/ whose name is not registered.
 
     A valid workspace directory contains a workspace.yaml file and has a name resolve_workspace
-    accepts; a folder with any other name is skipped with a warning (df-ahua.23.6).
-    Returns an empty list if the workspaces/ directory does not exist.
+    accepts; a folder with any other name (df-ahua.23.6), or a registered folder with no
+    workspace.yaml, is skipped with a warning.
+    Returns an empty list when nothing is registered and the workspaces/ directory does not exist.
     """
+    registry = workspace_registry()
+    found: dict[str, Path] = {}
+    for name, folder in registry.items():
+        if (folder / "workspace.yaml").exists():
+            found[name] = folder
+        else:
+            logger.warning("workspace %s: registered folder %s has no workspace.yaml — skipped", name, folder)
     workspaces_dir = data_dir() / "workspaces"
-    if not workspaces_dir.is_dir():
-        return []
-    found: list[Path] = []
-    for d in sorted(p.parent for p in workspaces_dir.glob("*/workspace.yaml")):
-        if not valid_name(d.name):
-            logger.warning("workspace %s: folder name must match [A-Za-z0-9_-]+ — skipped", d)
-            continue
-        found.append(d)
-    return found
+    if workspaces_dir.is_dir():
+        for d in (p.parent for p in workspaces_dir.glob("*/workspace.yaml")):
+            if not valid_name(d.name):
+                logger.warning("workspace %s: folder name must match [A-Za-z0-9_-]+ — skipped", d)
+            elif d.name not in registry:
+                found[d.name] = d
+    return [found[name] for name in sorted(found)]
 
 
 def allowed_hosts() -> set[str] | None:

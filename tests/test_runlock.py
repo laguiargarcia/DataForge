@@ -54,6 +54,23 @@ def test_mesmo_workspace_nunca_sobrepoe(ws, tmp_path):
     assert first[1] <= second[0]
 
 
+def test_workspace_registrado_fora_do_home_trava_pelo_nome_registrado(dataforge_home, tmp_path):
+    """A workspace registered in another folder (df-7cyk) is still one at a time across processes,
+    and its lock is <home>/locks/<registered name>.lock, not a locks/ two folders above its folder."""
+    folder = tmp_path / "projetos" / "financas"
+    folder.mkdir(parents=True)
+    (dataforge_home / "workspaces.yaml").write_text(f"reg: {folder.as_posix()}\n", encoding="utf-8")
+    outs = [tmp_path / "a.txt", tmp_path / "b.txt"]
+    procs = [_spawn(folder, o, 1.0) for o in outs]
+    for p in procs:
+        assert p.wait(timeout=30) == 0
+    first, second = sorted(_interval(o) for o in outs)
+    assert first[1] <= second[0]
+    assert run_lock_path(folder) == dataforge_home / "locks" / "reg.lock"
+    assert (dataforge_home / "locks" / "reg.lock").exists()
+    assert not (tmp_path / "locks").exists()
+
+
 def test_workspaces_diferentes_rodam_juntos(dataforge_home, tmp_path):
     ws1 = dataforge_home / "workspaces" / "ws_a"
     ws2 = dataforge_home / "workspaces" / "ws_b"

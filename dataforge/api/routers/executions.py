@@ -11,14 +11,14 @@ from sqlalchemy.orm import Session
 
 from dataforge.db import ExecucaoORM, JobRunORM, init_db
 from dataforge.run_states import RUN_END_STATES
-from dataforge.compat import data_dir, db_url, global_db_url
+from dataforge.compat import db_url, global_db_url, resolve_workspace
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
 def _workspace_db_url(workspace_name: str) -> str:
-    return db_url(data_dir() / "workspaces" / workspace_name / "dataforge.db")
+    return db_url(resolve_workspace(workspace_name) / "dataforge.db")
 
 
 def _serialize_dt(dt: datetime | None) -> str | None:

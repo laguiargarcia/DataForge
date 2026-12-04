@@ -22,7 +22,7 @@ from dataforge import instance
 from dataforge.run_states import REFUSED
 from dataforge.compat import (
     ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
-    list_workspaces, valid_name,
+    list_workspaces, valid_name, workspace_name,
 )
 from dataforge.cron import CRON_FIELDS, shift_cron
 from dataforge.dag import topological_levels
@@ -980,9 +980,9 @@ def schedule_sync():
     triggered = _jobs_run_by_triggers(workspaces)
     registered = 0
     for ws_dir in workspaces:
+        name = workspace_name(ws_dir)
         for job in load_jobs(ws_dir):
-            if job.schedule and _sync_job_schedule(ws_dir.name, job,
-                                                   triggered.get((ws_dir.name, job.name), [])):
+            if job.schedule and _sync_job_schedule(name, job, triggered.get((name, job.name), [])):
                 registered += 1
 
     rprint(f"\n{registered} task(s) registered in Windows Task Scheduler.")
@@ -996,7 +996,7 @@ def _jobs_run_by_triggers(workspaces: list) -> dict[tuple[str, str], list[str]]:
         for trigger in load_triggers(ws_dir):
             for entry in trigger.jobs:
                 triggered.setdefault((entry.workspace, entry.job), []).append(
-                    f"{ws_dir.name}/{trigger.name}")
+                    f"{workspace_name(ws_dir)}/{trigger.name}")
     return triggered
 
 
@@ -1095,7 +1095,7 @@ def jobs_list(
         raise typer.Exit(1)
     jobs = load_jobs(workspace_path)
 
-    table = Table(title=f"Jobs — {workspace_path.name}")
+    table = Table(title=f"Jobs — {workspace_name(workspace_path)}")
     table.add_column("Job", style="cyan")
     table.add_column("Tasks")
     table.add_column("Retry")

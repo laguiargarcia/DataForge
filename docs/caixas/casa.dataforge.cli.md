@@ -82,4 +82,4 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | CLI → GUI, segundo plano, instância, compat | none; Python import |
 | motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
 
-Target: finds a workspace by the folder registry (df-7cyk), scheduler code moves out (df-2kia).
+Target: scheduler code moves out (df-2kia). A workspace name resolves through the folder registry, `$DATAFORGE_HOME/workspaces.yaml` (df-7cyk, [compat](../subsystems/compat.md)).

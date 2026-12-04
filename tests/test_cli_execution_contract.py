@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import time
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy.orm import Session
@@ -29,15 +30,28 @@ CLI = [sys.executable, "-m", "dataforge.cli"]
 
 
 def _workspace(home, monkeypatch, script="print('ok')\n"):
-    ws = home / "workspaces" / "ws"
+    ws = _build(home / "workspaces" / "ws", script)
+    monkeypatch.setenv("DATAFORGE_HOME", str(home))
+    return ws
+
+
+def _build(ws, script="print('ok')\n"):
     for d in ("jobs/j", "scripts", "logs"):
         (ws / d).mkdir(parents=True)
     (ws / "workspace.yaml").write_text("name: ws\n")
     (ws / "scripts" / "t.py").write_text(script)
     (ws / "jobs" / "j" / "job.yaml").write_text(
         "name: j\ntasks:\n  - name: t\n    retry: {attempts: 1, delay_seconds: 0}\n    script: t.py\n")
-    monkeypatch.setenv("DATAFORGE_HOME", str(home))
     return ws
+
+
+def _registered(tmp_path, monkeypatch, folder):
+    """A home whose registry (df-7cyk) names workspace 'fin' at ../projetos/fin; returns the home."""
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "workspaces.yaml").write_text(f"fin: {folder}\n")
+    monkeypatch.setenv("DATAFORGE_HOME", str(home))
+    return home
 
 
 def _json(result):
@@ -101,6 +115,50 @@ def test_pedido_invalido_sai_com_2_e_nao_deixa_execucao_no_historico(tmp_path, m
     assert result.exit_code == run_request.EXIT_INVALID_REQUEST == 2
     assert set(_json(result)) == {"error"}
     assert not (tmp_path / "dataforge.db").exists() or _rows() == []
+
+
+def test_workspace_registrado_em_outra_pasta_roda_e_o_scheduled_run_o_acha(tmp_path, monkeypatch):
+    """The contract's Check (engine-interface.md): a workspace registered in another folder runs."""
+    folder = _build(tmp_path / "projetos" / "fin")
+    (folder / "triggers").mkdir()
+    (folder / "triggers" / "daily.yaml").write_text(
+        "name: daily\ncron: '0 9 * * *'\nenabled: true\njobs:\n  - {workspace: fin, job: j, params: {}}\n")
+    home = _registered(tmp_path, monkeypatch, "../projetos/fin")
+    asked = subprocess.run([*CLI, "run", "fin", "j", "--detach"], capture_output=True, text=True, timeout=60, check=False)
+    assert asked.returncode == 0, asked.stderr
+    answer = json.loads(asked.stdout)
+    assert (answer["workspace"], answer["job"]) == ("fin", "j")
+    assert _wait_end(answer["run_id"])["state"] == "success"
+    with patch("httpx.post"):
+        scheduled = runner.invoke(app, ["scheduled-run", "fin", "daily"])
+    assert scheduled.exit_code == 0, scheduled.output
+    assert [status for _, status in _rows()] == ["success", "success"]
+    assert (folder / "dataforge.db").is_file()        # the run's tasks are stored with the workspace
+    assert (home / "locks" / "fin.lock").exists()     # and its lock in the home, by its registered name
+    assert not (home / "workspaces").exists()
+
+
+def test_workspace_nao_registrado_e_achado_em_workspaces(tmp_path, monkeypatch):
+    """With a registry naming another workspace, one that is not registered is workspaces/<name>."""
+    _build(tmp_path / "projetos" / "fin")
+    home = _registered(tmp_path, monkeypatch, "../projetos/fin")
+    _workspace(home, monkeypatch)
+    result = runner.invoke(app, ["run", "ws", "j"])
+    assert result.exit_code == 0, result.output
+    assert [status for _, status in _rows()] == ["success"]
+    assert (home / "workspaces" / "ws" / "dataforge.db").is_file()
+
+
+@pytest.mark.parametrize("detach", [True, False])
+def test_pasta_registrada_ausente_sai_com_2_e_nao_deixa_execucao_inacabada(tmp_path, monkeypatch, detach):
+    """A registered folder that is missing is an invalid request: exit 2 and nothing in the history."""
+    _registered(tmp_path, monkeypatch, "../projetos/sumiu")
+    result = runner.invoke(app, ["run", "fin", "j", *(["--detach"] if detach else [])])
+    assert result.exit_code == run_request.EXIT_INVALID_REQUEST
+    assert "fin" in " ".join(result.output.split())
+    if detach:
+        assert set(_json(result)) == {"error"}
+    assert _rows() == []
 
 
 def test_job_com_yaml_invalido_e_pedido_invalido(tmp_path, monkeypatch):
