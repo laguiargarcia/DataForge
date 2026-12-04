@@ -1,5 +1,5 @@
 """The leak guard's real values: where they come from (GETFINANCE_DATA, .leakguard-workspaces, the main
-checkout's workspaces/GetFinance/data/), how they are read (raw parquet, edicao.db, .env) and how they
+checkout's finance workspace's data/), how they are read (raw parquet, edicao.db, .env) and how they
 are found in a text. Part of scripts/leakguard.py (df-n8ac.36), whose docstring describes the whole
 guard. Only the stdlib at import: polars is imported where raw parquet is read.
 
@@ -27,14 +27,13 @@ from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from scripts import leakguard_checkout, leakguard_patterns
+from scripts import finance_workspace, leakguard_checkout, leakguard_patterns
 
 # The real data's workspaces: one directory per line, gitignored like .leakguard-local.
 LISTED_WORKSPACES_FILE = ".leakguard-workspaces"
 DATA_VARIABLE = "GETFINANCE_DATA"   # a workspace's data/ directory, set on the command
 # Declared, never assumed: whoever has no real data at all (another contributor) sets it to 1.
 NO_DATA_VARIABLE = "LEAKGUARD_NO_REAL_DATA"
-REAL_WORKSPACE = "GetFinance"   # the workspace whose data/ is real, read from the main checkout unnamed
 SYNTHETIC_MARKER = "SYNTHETIC"   # in data/raw/: written by the demo's generate_synthetic_data.py
 EDICAO_DB = "edicao.db"   # in data/: the edits database, real categories and rules
 # In the attribution files (NAME_EXEMPT_PATHS), a real value read from an owner column is let through.
@@ -348,11 +347,11 @@ def _named_workspace():
 
 
 def _found_workspaces():
-    """[(workspace, how it is named)] for the main checkout's workspaces/GetFinance/ when its data/
+    """[(workspace, how it is named)] for the main checkout's finance workspace when its data/
     holds raw/ or edicao.db: the real data where the pipeline writes it, read with nothing named.
     Not when raw/ holds the demo's SYNTHETIC marker (its generator writes only into a raw/ of its own):
     made-up values read as real would flag the generator itself. Other workspaces are synthetic."""
-    ws = leakguard_checkout.MAIN_ROOT / "workspaces" / REAL_WORKSPACE
+    ws = leakguard_checkout.MAIN_ROOT / finance_workspace.FOLDER
     data = ws / "data"
     if (data / "raw" / SYNTHETIC_MARKER).is_file():
         return []
@@ -372,7 +371,7 @@ def _no_data_waiver():
 
 
 NO_SOURCE = (f"REAL-VALUES: no real values to check against: neither {DATA_VARIABLE}, {LISTED_WORKSPACES_FILE} "
-             f"nor a workspaces/{REAL_WORKSPACE}/data/ of the main checkout names any. Outside CI the guard needs "
+             f"nor a {finance_workspace.FOLDER}/data/ of the main checkout names any. Outside CI the guard needs "
              "the real "
              f"data: set {DATA_VARIABLE}=<workspace>/data on the command ({DATA_VARIABLE}=<workspace>/data git "
              f"commit ...); with no real data at all, declare it with {NO_DATA_VARIABLE}=1")

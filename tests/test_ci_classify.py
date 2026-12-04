@@ -10,8 +10,10 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from dataforge import yamlio
+from scripts import finance_workspace
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "ci_classify.py"
+WS = finance_workspace.FOLDER
 needs_git = pytest.mark.skipif(shutil.which("git") is None, reason="builds a throwaway git repo")
 # What the base branch holds before each PR.
 BASE = {"README.md": "x\n", "docs/a.md": "a\n", "dataforge/m.py": "x = 1\n", "scripts/tool.py": "y = 1\n"}
@@ -75,9 +77,9 @@ def _adds(files: dict[str, str]):
     # scripts/ and tests/ hold code and what tests read: a .md there may be a test's input.
     pytest.param(_adds({"scripts/tool/notes.md": "p\n"}), "false", id="md-under-scripts"),
     pytest.param(_adds({"tests/fixture.md": "p\n"}), "false", id="md-under-tests"),
-    pytest.param(_adds({"workspaces/GetFinance/tests/notes.md": "p\n"}), "false", id="md-under-a-nested-tests"),
+    pytest.param(_adds({f"{WS}/tests/notes.md": "p\n"}), "false", id="md-under-a-nested-tests"),
     pytest.param(_adds({"dataforge/deploy/notes.md": "p\n"}), "false", id="md-in-the-installed-package"),   # df-n8ac.69
-    pytest.param(_adds({"workspaces/GetFinance/README.md": "p\n"}), "true", id="md-in-a-workspace"),
+    pytest.param(_adds({f"{WS}/README.md": "p\n"}), "true", id="md-in-a-workspace"),
     pytest.param(lambda repo: (repo / "docs" / "tool.md").symlink_to("../scripts/tool.py"), "false", id="a-link-in-docs-to-code",
                  marks=pytest.mark.skipif(sys.platform == "win32", reason="making a symbolic link needs a privilege on Windows")),
     pytest.param(_adds({"docs/a.md": "b\n", "dataforge/m.py": "x = 2\n"}), "false", id="docs-and-a-py"),
@@ -177,9 +179,9 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
 
 @needs_git
 @pytest.mark.parametrize(("change", "expected"), [
-    pytest.param(_adds({"workspaces/GetFinance/scripts/a.py": "x\n"}), "true", id="workspace-script"),
-    pytest.param(_adds({"workspaces/GetFinance/tests/test_a.py": "x\n"}), "true", id="workspace-test"),
-    pytest.param(_adds({"workspaces/GetFinance/jobs/j.yaml": "x\n"}), "true", id="workspace-job"),
+    pytest.param(_adds({f"{WS}/scripts/a.py": "x\n"}), "true", id="workspace-script"),
+    pytest.param(_adds({f"{WS}/tests/test_a.py": "x\n"}), "true", id="workspace-test"),
+    pytest.param(_adds({f"{WS}/jobs/j.yaml": "x\n"}), "true", id="workspace-job"),
     pytest.param(_adds({"dataforge/m.py": "x = 2\n"}), "true", id="engine"),
     pytest.param(_adds({"dataforge/testing.py": "x\n"}), "true", id="test-plugin"),
     pytest.param(_adds({"tests/crash_sweep.py": "x\n"}), "true", id="crash-sweep-helper"),
@@ -201,7 +203,7 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     pytest.param(_adds({"ninho/telas/a.js": "x\n"}), "false", id="ninho"),
     pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
     pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
-    pytest.param(_adds({"workspaces/GetFinanceX/a.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-workspace"),
+    pytest.param(_adds({f"{WS}X/a.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-workspace"),
     pytest.param(_adds({"dataforge.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-engine"),
     pytest.param(_adds({".githubx/a": "x\n"}), "false", id="a-name-that-only-starts-like-github"),
     pytest.param(_adds({"sub/uv.lock": "x\n"}), "false", id="the-same-name-deeper"),
@@ -333,7 +335,7 @@ def _tracked(root: Path, *pathspecs: str) -> list[str]:
 def _leaves_the_workspace(root: Path) -> set[str]:
     """The repo paths, relative to the repo root, that the workspace's tracked Python files reach
     above their own folder, plus the repo's own packages they import."""
-    return _reached_from(root, _tracked(root, "workspaces/GetFinance"), root / "workspaces" / "GetFinance", ("dataforge", "ninho"))
+    return _reached_from(root, _tracked(root, WS), root / WS, ("dataforge", "ninho"))
 
 
 @needs_git
@@ -381,7 +383,7 @@ GUI_CHANGES = [
     pytest.param(_adds({"tests/live_api_gate.py": "x\n"}), "false", id="a-name-that-only-starts-like-a-helper"),
     pytest.param(_adds({"tests/sub/conftest.py": "x\n"}), "false", id="a-conftest-deeper"),
     pytest.param(_adds({"scripts/other.py": "x\n"}), "false", id="a-script"),
-    pytest.param(_adds({"workspaces/GetFinance/a.py": "x\n"}), "false", id="the-workspace"),
+    pytest.param(_adds({f"{WS}/a.py": "x\n"}), "false", id="the-workspace"),
     pytest.param(_adds({"ninho/telas/a.js": "x\n"}), "false", id="ninho"),
     pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
     pytest.param(_adds({"dataforge.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-engine"),
@@ -445,7 +447,7 @@ SMOKE_CHANGES = [
     pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
     pytest.param(_adds({".github/workflows/ci.yml": "x\n"}), "true", id="ci-yml"),
     pytest.param(_adds({".github/actions/qt-libs/action.yml": "x\n"}), "true", id="an-action"),
-    pytest.param(_adds({"docs/a.md": "b\n", "workspaces/GetFinance/a.py": "z = 2\n", "ninho/a.py": "x = 2\n"}), "true", id="one-listed-among-others"),
+    pytest.param(_adds({"docs/a.md": "b\n", f"{WS}/a.py": "z = 2\n", "ninho/a.py": "x = 2\n"}), "true", id="one-listed-among-others"),
     pytest.param(lambda repo: (repo / "dataforge" / "m.py").unlink(), "true", id="a-deleted-engine-file"),
     pytest.param(lambda repo: ((repo / "ninho").mkdir(exist_ok=True), _git(repo, "mv", "scripts/tool.py", "ninho/tool.py")), "true", id="renamed-into-ninho"),
     pytest.param(lambda repo: _git(repo, "mv", "dataforge/m.py", "scripts/m.py"), "true", id="renamed-out-of-the-engine"),
@@ -454,7 +456,7 @@ SMOKE_CHANGES = [
     pytest.param(_adds({"scripts/other.py": "x\n"}), "false", id="a-script"),
     pytest.param(_adds({"tests/test_a.py": "x\n"}), "false", id="a-test"),
     pytest.param(_adds({"tests/conftest.py": "x\n"}), "false", id="the-conftest"),
-    pytest.param(_adds({"workspaces/GetFinance/a.py": "x\n"}), "false", id="the-workspace"),
+    pytest.param(_adds({f"{WS}/a.py": "x\n"}), "false", id="the-workspace"),
     pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
     pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
     pytest.param(_adds({"ninho.py": "x\n"}), "false", id="a-name-that-only-starts-like-ninho"),

@@ -30,7 +30,7 @@ must exist), and when a file under docs/caixas/ is linked by no `doc` or `doc ex
 fails the same way when its address is not ../docs/<path>.md or its doc is missing or has an
 incomplete front matter, but its code: need not cover the box.
 
-`conferir` also checks the line citations of every doc under docs/ and workspaces/GetFinance/docs/
+`conferir` also checks the line citations of every doc under docs/ and the finance workspace's docs/
 (not docs/adr/, frozen, nor docs/INDEX.md, generated, nor the HISTORIA docs): each `path:N` and
 `path:N-M`, and each bare `:N` or `:N-M`, which belongs to the last file cited before it in the same
 doc (by a citation, or by a tracked file named alone in backticks; a name alone that could be
@@ -118,8 +118,9 @@ from collections import defaultdict
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: arquitetura.modelo
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: arquitetura.modelo, finance_workspace
 
+import finance_workspace
 from arquitetura import modelo
 
 REPO = modelo.REPO
@@ -137,7 +138,6 @@ _LINK = re.compile(rf"\s*link\s+\S+\s+'{TITULO}'\s*")
 # The history docs: gitignored, only in the main checkout (indice_docs.py leaves them out of the INDEX too)
 HISTORIA = ("docs/superpowers", "docs/phases", "docs/gsd-workflow.md", "docs/workbook-handoff.md")
 SEM_CITACOES = ("docs/adr", "docs/INDEX.md")  # frozen and generated: their citations are not checked
-GETFINANCE = "workspaces/GetFinance"
 _ARQUIVO = r"(?:[\w.-]+/)*[\w.-]*\.[A-Za-z]\w*"  # a path that ends in a file extension, or a dotfile
 _PARTE = r"[A-Za-z_](?:\w|-(?=\w))*"  # a name: a dash inside it, never a trailing one nor the one of ->
 _SIMBOLO = rf"{_PARTE}(?:\.{_PARTE})*(?:->{_PARTE}(?:\.{_PARTE})*)?"  # name, a.b.c, or an arrow a.b->c.d
@@ -334,8 +334,9 @@ def _sob(path: str, prefixos: tuple[str, ...]) -> bool:
 
 
 def _docs_com_citacoes(raiz: Path) -> list[str]:
-    """docs/**/*.md and workspaces/GetFinance/docs/**/*.md, without the ADRs, the INDEX and the history."""
-    found = [f.relative_to(raiz).as_posix() for base in ("docs", f"{GETFINANCE}/docs")
+    """docs/**/*.md and the finance workspace's docs/**/*.md (scripts/finance_workspace.py), without the
+    ADRs, the INDEX and the history."""
+    found = [f.relative_to(raiz).as_posix() for base in ("docs", f"{finance_workspace.FOLDER}/docs")
              if (raiz / base).is_dir() for f in (raiz / base).rglob("*.md")]
     return sorted(p for p in found if not _sob(p, HISTORIA + SEM_CITACOES))
 
@@ -361,7 +362,8 @@ def _resolver(path: str, doc: str, code: list[str], arquivos: set[str]) -> list[
         return [path]
     bases = [c.strip("/") for c in code if _dentro_do_repo(c)]
     perto: dict[int, set[str]] = defaultdict(set)
-    for base in bases + ([GETFINANCE] if doc.startswith(GETFINANCE + "/") else []):
+    ws = finance_workspace.FOLDER
+    for base in bases + ([ws] if doc.startswith(ws + "/") else []):
         parts = PurePosixPath(base).parts
         for n in range(len(parts), 0, -1):
             if (candidate := "/".join(parts[:n]) + "/" + path) in arquivos:

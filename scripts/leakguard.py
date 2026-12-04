@@ -30,7 +30,7 @@ audits every version of every file, every commit message and every path ever com
    (leakguard_values says how each kind is found and what it lets through on purpose). The
    data comes from GETFINANCE_DATA (a workspace's data/ directory), from each workspace listed in
    the gitignored .leakguard-workspaces at the main checkout's root, and from the main checkout's
-   workspaces/GetFinance/data/ when it holds raw/ or edicao.db and is not the demo's synthetic data
+   finance workspace's data/ (scripts/finance_workspace.py) when it holds raw/ or edicao.db and is not the demo's synthetic data
    (raw/SYNTHETIC); all of these also from a worktree.
    A source that names no data, or yields no value, fails the check. With no source at all the
    check fails too, and says what to set, except in CI (no real data there by design) and where

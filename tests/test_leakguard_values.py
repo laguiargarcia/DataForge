@@ -11,7 +11,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from scripts import leakguard_checkout, leakguard_patterns, leakguard_values
+from scripts import finance_workspace, leakguard_checkout, leakguard_patterns, leakguard_values
 from tests import leakguard_fixtures
 from tests.leakguard_fixtures import (
     AMOUNT, CARD_FINAL, NO_SOURCE, NUMBER, NUMBER_BARE, OWNER, PIX_NAME, PIX_SHOPS, RECEIVER, SECRET, TRANSFER,
@@ -366,18 +366,18 @@ def test_the_waiver_does_not_skip_a_named_source(repo, capsys, workspace, monkey
 
 def test_the_getfinance_data_directory_of_the_main_checkout_is_found_without_being_named(repo, capsys, tmp_path,
                                                                                         monkeypatch):
-    """B2: the real data where the pipeline writes it (workspaces/GetFinance/data/) is read with no
+    """B2: the real data where the pipeline writes it (the finance workspace's data/) is read with no
     variable and no listing, as both old guards did."""
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
-    make_workspace(tmp_path / "workspaces" / "GetFinance")
+    ws = make_workspace(tmp_path / finance_workspace.FOLDER)
     code, _, failures = run(capsys, repo("a.py", f"x = '{NUMBER_BARE}'\n"))
     assert code == 1
-    assert failures == [f"REAL: a.py:1 -> '98…' ({len(NUMBER)} chars, raw.accounts.number from GetFinance)"]
+    assert failures == [f"REAL: a.py:1 -> '98…' ({len(NUMBER)} chars, raw.accounts.number from {ws.name})"]
 
 
 def test_a_getfinance_data_directory_with_only_edicao_is_found(repo, capsys, tmp_path, monkeypatch):
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
-    data = tmp_path / "workspaces" / "GetFinance" / "data"
+    data = tmp_path / finance_workspace.FOLDER / "data"
     data.mkdir(parents=True)
     conn = sqlite3.connect(data / "edicao.db")
     conn.execute("CREATE TABLE mapeamento (padrao TEXT)")
@@ -385,7 +385,7 @@ def test_a_getfinance_data_directory_with_only_edicao_is_found(repo, capsys, tmp
     conn.commit()
     conn.close()
     assert run(capsys, repo("a.py", "y = 'mercado do bairro'\n"))[2] == [
-        "REAL: a.py:1 -> 'me…' (17 chars, edicao.mapeamento from GetFinance)"]
+        f"REAL: a.py:1 -> 'me…' (17 chars, edicao.mapeamento from {data.parent.name})"]
 
 
 @pytest.mark.parametrize("layout", ["synthetic", "other workspace", "no raw or edicao"])
@@ -395,20 +395,20 @@ def test_synthetic_data_or_another_workspace_is_not_a_source(repo, capsys, tmp_p
     are not. Without another source, the run still needs the waiver."""
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
     if layout == "synthetic":
-        ws = make_workspace(tmp_path / "workspaces" / "GetFinance")
+        ws = make_workspace(tmp_path / finance_workspace.FOLDER)
         (ws / "data" / "raw" / "SYNTHETIC").write_text("written by the generator\n", encoding="utf-8")
     elif layout == "other workspace":
         make_workspace(tmp_path / "workspaces" / "MyBank")
     else:
-        (tmp_path / "workspaces" / "GetFinance" / "data" / "curated").mkdir(parents=True)
+        (tmp_path / finance_workspace.FOLDER / "data" / "curated").mkdir(parents=True)
     assert run(capsys, repo("a.py", f"x = '{NUMBER_BARE}'\n"))[2] == [NO_SOURCE]
 
 
 def test_a_found_data_directory_that_yields_nothing_fails_closed(repo, capsys, tmp_path):
-    (tmp_path / "workspaces" / "GetFinance" / "data" / "raw").mkdir(parents=True)
+    (tmp_path / finance_workspace.FOLDER / "data" / "raw").mkdir(parents=True)
     code, _, failures = run(capsys, repo("a.py", "x = 1\n"))
     assert code == 1
-    assert failures == [f"REAL-VALUES: {tmp_path / 'workspaces' / 'GetFinance'} (found in the main checkout) "
+    assert failures == [f"REAL-VALUES: {tmp_path / finance_workspace.FOLDER} (found in the main checkout) "
                         "yields no real value (no data/raw, data/edicao.db or .env there); nothing was checked "
                         "against it"]
 

@@ -24,8 +24,9 @@ import argparse
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: arquitetura.*
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # scripts/: arquitetura.*, finance_workspace
 
+import finance_workspace
 from arquitetura import docs, modelo
 
 REPO = modelo.REPO
@@ -43,7 +44,8 @@ ADRS = {
     "docs/adr/0003-graphify-local-structure.md":
         ("History", "Background only: the local graphify structure report at SessionStart, superseded 2026-11-03"),
     "docs/adr/0004-automated-test-system.md":
-        ("History", "Background only: why the test system is built as it is; the rules are in docs/testing.md and, for data checks, workspaces/GetFinance/docs/architecture.md"),
+        ("History", "Background only: why the test system is built as it is; the rules are in docs/testing.md and, "
+         f"for data checks, {finance_workspace.FOLDER}/docs/architecture.md"),
     "docs/adr/0005-dev-on-linux-disk-windows-is-prod.md":
         ("History", "Background only: why dev moved to the Linux disk and the migration; the rules are in "
          "CLAUDE.md (Where to work) and docs/commands.md"),

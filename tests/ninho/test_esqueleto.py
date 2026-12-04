@@ -24,6 +24,7 @@ from ninho.financas import leitura, regras
 from ninho.servidor import app as servidor
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
+from scripts import finance_workspace
 from tests.ninho.conftest import ANA, BETO
 
 ESQUELETO = Path(__file__).resolve().parents[2] / "scripts" / "dev" / "esqueleto.py"
@@ -106,7 +107,7 @@ def test_o_login_do_esqueleto_nao_chega_ao_finance_demo_nem_ao_servidor(tmp_path
 
 def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
     base, home, processo, log = esqueleto
-    workspace = home / "workspaces" / "GetFinance"
+    workspace = finance_workspace.in_home(home)
     with httpx.Client(base_url=base, timeout=120) as http:
         assert http.get("/api/financas/edicoes").status_code == 401   # nobody in without a session
         assert http.post("/api/entrar", json={"nome": ANA[0], "senha": "senha-errada"}).status_code == 401

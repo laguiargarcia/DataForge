@@ -27,7 +27,7 @@ min_score = 0.9777
 [targets."scripts/leakguard.py"]
 # The command prints what loading the real values found and failed: tests/test_leakguard_values.py runs it.
 tests = ["tests/test_leakguard.py", "tests/test_leakguard_values.py"]
-copy = ["scripts/leakguard*.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
+copy = ["scripts/leakguard*.py", "scripts/finance_workspace.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # Its tests start polars' thread pool (tests/leakguard_fixtures.py writes parquet), which a mutant forked
 # from mutmut's main process waits for until the timeout (df-kmx0): mutants fork from a server that only
 # collects. The same for every part of the guard below.
@@ -37,7 +37,7 @@ min_score = 1.0
 
 [targets."scripts/leakguard_checkout.py"]
 tests = ["tests/test_leakguard_checkout.py"]
-copy = ["scripts/leakguard*.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
+copy = ["scripts/leakguard*.py", "scripts/finance_workspace.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 process_isolation = "forkserver"
 # 34 mutants, 5 survivors, all in _main_checkout:
 #   check=None / False / dropped: a failed `git rev-parse` prints nothing on stdout, so `common` is empty
@@ -48,7 +48,7 @@ min_score = 0.8529
 [targets."scripts/leakguard_patterns.py"]
 # tests/test_leakguard_values.py reads .leakguard-local through _load_owner_name_patterns.
 tests = ["tests/test_leakguard_patterns.py", "tests/test_leakguard_properties.py", "tests/test_leakguard_values.py"]
-copy = ["scripts/leakguard*.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
+copy = ["scripts/leakguard*.py", "scripts/finance_workspace.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 process_isolation = "forkserver"
 # 155 mutants, 5 survivors:
 #   _check_digits_hold zip strict=True / None / False / dropped: every caller passes digits whose length
@@ -60,7 +60,7 @@ min_score = 0.9677
 
 [targets."scripts/leakguard_values.py"]
 tests = ["tests/test_leakguard_values.py", "tests/test_leakguard_properties.py"]
-copy = ["scripts/leakguard*.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
+copy = ["scripts/leakguard*.py", "scripts/finance_workspace.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 process_isolation = "forkserver"
 # 459 mutants, 6 survivors on a laptop (df-88xr):
 #   _edicao_values lower-case or upper-case SQL: SQLite keywords and names are case-insensitive.
@@ -75,7 +75,7 @@ min_score = 0.9869
 # check_text and check_files join the patterns and the real values into findings: every leak guard test
 # file reaches them (uv.lock, LICENSE and a masked path's findings are tested beside their part).
 tests = ["tests/test_leakguard*.py"]
-copy = [".gitignore", "scripts/leakguard*.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
+copy = [".gitignore", "scripts/leakguard*.py", "scripts/finance_workspace.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 process_isolation = "forkserver"
 # 449 mutants, 67 s of mutate on a laptop when it was 351, about three times that in a CI job: two jobs.
 shards = 2

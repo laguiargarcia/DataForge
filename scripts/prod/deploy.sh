@@ -12,7 +12,7 @@
 # commit refuses while a job runs; scripts/prod/ninho-task.ps1 -Stop stops the ninho server through
 # its task (df-8x0m.23.67); update-prod.ps1 moves the venv to the release's Python when it changed,
 # installs, runs `pip check` and `dataforge --help`, and records the release;
-# scripts/prod/mirror_workspace.py copies workspaces/GetFinance of that same commit over prod's,
+# scripts/prod/mirror_workspace.py copies the finance workspace of that same commit over prod's,
 # leaving prod's own files (data/, .env, triggers/, local settings) alone (df-bsb2.2.6.2); last,
 # ninho-task.ps1 -Start starts the server again and -Smoke checks it answers (/ 200, /api/eu and one
 # route of each module 401). Without the task (not registered yet, disabled, or another venv's) the
@@ -113,6 +113,9 @@ fi
 rm -rf "$work"
 mkdir -p "$work/src"
 git -C "$top" archive "$sha" | tar -x -C "$work/src"
+# The finance workspace in the commit and in prod, as scripts/finance_workspace.py of the commit says.
+ws_src="$work/src/$(python3 "$work/src/scripts/finance_workspace.py")"
+ws_prod=$(python3 "$work/src/scripts/finance_workspace.py" --in-home "$PROD_HOME")
 # The ninho screens of the commit are built here, so the wheel carries them and not the versioned
 # dist (df-n8ac.56.1). The build runs in a folder on the Linux disk, not under $PROD_TMP (a Windows
 # drive: a node_modules there is slow and would stay in the work folders); ninho/ goes whole because
@@ -214,7 +217,7 @@ roll_back() {   # says only what it checked
     local back=1
     stop_server || echo "deploy: the ninho server did not stop for the rollback" >&2
     if [[ $mirrored == 1 ]]; then
-        python3 "$work/src/scripts/prod/mirror_workspace.py" --undo "$PROD_HOME/workspaces/GetFinance" \
+        python3 "$work/src/scripts/prod/mirror_workspace.py" --undo "$ws_prod" \
             "$work/workspace-backup" || { back=0; echo "deploy: the workspace did not go back; prod needs a look" >&2; }
     fi
     update_prod -Rollback || { back=0; echo "deploy: the rollback failed too; prod needs a look" >&2; }
@@ -274,8 +277,7 @@ if [[ $rc == 0 ]]; then
     update_prod "${args[@]}" || rc=$?
 fi
 if [[ $rc == 0 ]]; then
-    python3 "$work/src/scripts/prod/mirror_workspace.py" "$work/src/workspaces/GetFinance" \
-        "$PROD_HOME/workspaces/GetFinance" "$work/workspace-backup" || rc=$?
+    python3 "$work/src/scripts/prod/mirror_workspace.py" "$ws_src" "$ws_prod" "$work/workspace-backup" || rc=$?
     [[ $rc != 0 ]] || mirrored=1
 fi
 if [[ $rc == 0 ]] && ! start_server; then
