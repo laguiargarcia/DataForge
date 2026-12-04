@@ -87,6 +87,18 @@ def test_a_workspace_with_its_own_pytest_ini_runs_in_its_own_process_and_its_rep
     assert ws_env["COVERAGE_FILE"] != fake["calls"][0][1]["COVERAGE_FILE"]
 
 
+def test_the_workspace_out_of_workspaces_is_a_suite_too(fake, monkeypatch):
+    """df-8x0m.23.14.12: one workspace's folder (FOLDER of the tools' workspace module) need not be under workspaces/."""
+    monkeypatch.setattr(diffcover_cmd.workspaces, "FOLDER", "produto/pipeline")
+    for folder in ("produto/pipeline", "workspaces/W"):
+        (fake["config"].repo / folder).mkdir(parents=True)
+        (fake["config"].repo / folder / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    assert [name for name, *_ in diffcover_cmd.suites(fake["config"])] == [
+        "engine", "produto/pipeline", "workspaces/W"]
+    _, args, source = diffcover_cmd.suites(fake["config"])[1]
+    assert (args[0], source) == ("produto/pipeline", "produto/pipeline/scripts")
+
+
 def test_a_failing_workspace_suite_names_the_workspace(fake, monkeypatch):
     ws = fake["config"].repo / "workspaces" / "W"
     ws.mkdir(parents=True)

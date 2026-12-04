@@ -15,10 +15,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
+
+import finance_workspace as workspaces  # where the workspaces are: every folder under workspaces/, and the finance one
 from common import Config, ToolError
 
 ENGINE_TESTS = ["tests", "-m", "not integration", "--ignore-glob=tests/test_gui_*", "-q"]
-WORKSPACE_INI = "workspaces/*/pytest.ini"
+WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (workspaces.folders): it has its own suite
 BELOW = "Coverage is below"  # diff-cover's message when --fail-under is not met; any other exit 1 is an error
 
 
@@ -31,11 +34,9 @@ def _run(cmd: list[str], config: Config, env: dict[str, str]) -> subprocess.Comp
 
 def suites(config: Config) -> list[tuple[str, list[str], str]]:
     """(name, pytest arguments, coverage source) of each suite: the engine's, then each workspace's."""
-    found = [("engine", ENGINE_TESTS, "dataforge")]
-    for ini in sorted(config.repo.glob(WORKSPACE_INI)):
-        ws = ini.parent.relative_to(config.repo).as_posix()
-        found.append((ws, [ws, "-m", "not integration", "-q"], f"{ws}/scripts"))
-    return found
+    return [("engine", ENGINE_TESTS, "dataforge")] + [
+        (ws, [ws, "-m", "not integration", "-q"], f"{ws}/scripts")
+        for ws in workspaces.folders(config.repo) if (config.repo / ws / WORKSPACE_INI).is_file()]
 
 
 def main(config: Config, compare_branch: str) -> int:

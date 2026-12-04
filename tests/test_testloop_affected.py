@@ -375,6 +375,35 @@ def test_a_change_in_a_workspace_picks_the_targets_that_reach_it(ws_repo, change
     assert picked(ws_repo, changed) == expected
 
 
+# The one workspace whose folder is not under workspaces/ (FOLDER of the tools' workspace module) is
+# followed the same (df-8x0m.23.14.12).
+MOVED = "produto/pipeline"
+
+
+@pytest.fixture
+def moved_repo(tmp_path, monkeypatch):
+    monkeypatch.setattr(affected.workspaces, "FOLDER", MOVED)
+    for rel, text in WS_FILES.items():
+        moved = rel.replace(WS, MOVED)
+        (tmp_path / moved).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / moved).write_text(text.replace(WS, MOVED), encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize("changed, expected", [
+    ([RULES], [LIB, RULES]),
+    ([f"{WS}/tests/helper.py"], [LIB]),
+    ([f"{WS}/scripts/report/sibling.py"], [LIB]),
+    ([f"{WS}/shared.py"], [LIB]),
+    ([f"{WS}/tests/conftest.py"], [LIB, RULES]),
+    (["dataforge/db.py"], [LIB, RULES]),
+    ([f"{WS}/scripts/report/unused.py"], []),
+])
+def test_a_change_in_the_workspace_out_of_workspaces_picks_the_targets_that_reach_it(moved_repo, changed, expected):
+    moved = [rel.replace(WS, MOVED) for rel in changed]
+    assert picked(moved_repo, moved) == [rel.replace(WS, MOVED) for rel in expected]
+
+
 # ---------------------------------------------------------------- packing by measured cost (df-n8ac.39)
 
 def item(module, shard=1, shards=1):
