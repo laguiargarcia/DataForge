@@ -69,7 +69,7 @@ for it. The registry is the file `$DATAFORGE_HOME/workspaces.yaml`, a YAML mappi
 to folder; there is no command, registering is editing this file:
 
 ```yaml
-Finance: ../projects/finance        # relative to $DATAFORGE_HOME
+Reports: ../projects/reports        # relative to $DATAFORGE_HOME
 Lab: /srv/lab-workspace             # or absolute
 ```
 

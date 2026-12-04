@@ -126,7 +126,7 @@ def resolve_db(db: Optional[str], workspace_path: Path) -> str:
 def workspace_registry() -> dict[str, Path]:
     """
     Return the registered workspaces: name -> absolute folder, read from
-    data_dir() / workspaces.yaml (a YAML mapping such as ``Finance: ../projects/finance``).
+    data_dir() / workspaces.yaml (a YAML mapping such as ``Reports: ../projects/reports``).
 
     A relative folder is taken from the home; no file means no registered workspace. A file that
     is not such a mapping, an invalid name, or two names for one folder raise ValueError naming
@@ -211,7 +211,8 @@ def resolve_workspace(name: Optional[str]) -> Path:
 
 def list_workspaces() -> list[Path]:
     """
-    Return every workspace directory, sorted by workspace name: the registered ones
+    Return every workspace directory, sorted by workspace name as text (code point order, so
+    'B' before 'a' on every platform, unlike Path order on Windows): the registered ones
     (workspace_registry) and the folders under data_dir() / workspaces/ whose name is not registered.
 
     A valid workspace directory contains a workspace.yaml file and has a name resolve_workspace
