@@ -27,10 +27,9 @@ is in [agendador](agendador.md).
   (`::gui`) and `stop` (`::stop`).
 - **Scheduler.** `register-triggers` registers each trigger in the OS scheduler (Task Scheduler,
   launchd or crontab); `schedule-sync` registers each job's `schedule:`, unless a trigger lists the job, in Windows Task Scheduler
-  only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`, `::_windows_action_line`; its
-  logon: [architecture.md](../architecture.md), "OS scheduler registration"); on plain Linux it fails with a traceback (df-ilh5). The registration functions are private here and the triggers
-  API imports them (`dataforge/api/routers/triggers.py:10-14`); df-2kia moves them to
-  [Agendamento](casa.dataforge.agendamento.md).
+  only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`, `dataforge/scheduling.py::_windows_action_line`; its
+  logon: [architecture.md](../architecture.md), "OS scheduler registration"); on plain Linux it fails with a traceback (df-ilh5). Both commands
+  register through [Agendamento](casa.dataforge.agendamento.md), which the triggers API also calls.
 - **Admin.** `validate`, `init`, `jobs list|run`, and `execucoes list|logs`.
 - It does not hold run logic: the engine runs, the CLI records the run row and reports.
 
@@ -74,12 +73,12 @@ pytest tests/test_cli.py tests/test_cli_execution_contract.py tests/test_cli_val
 | --- | --- |
 | ninho (financasNinho) → CLI: `run --detach`, `run-state --wait` | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | dono → CLI (administers) | none |
-| API → CLI (registers the trigger through the CLI's function, df-2kia) | none; Python import |
 | bin → CLI (`dataforge jobs run finance_daily`, unused leftover, df-o0cc) | none; process |
 | agendador → CLI: `scheduled-run`; CLI → agendador: register-triggers | none in `docs/architecture-v2/` |
 | CLI → API: `serve`; `stop` and the scheduled-run notice over HTTP | [api](../subsystems/api.md) |
 | CLI → motor, definição, histórico, banco | [engine](../subsystems/engine.md), [db](../subsystems/db.md) |
+| CLI → Agendamento (register-triggers, schedule-sync) | none; Python import |
 | CLI → GUI, segundo plano, instância, compat | none; Python import |
 | motor, segundo plano, instância → CLI (detached `run-requested`, `gui`, `background`) | none; process |
 
-Target: scheduler code moves out (df-2kia). A workspace name resolves through the folder registry, `$DATAFORGE_HOME/workspaces.yaml` (df-7cyk, [compat](../subsystems/compat.md)).
+A workspace name resolves through the folder registry, `$DATAFORGE_HOME/workspaces.yaml` (df-7cyk, [compat](../subsystems/compat.md)).

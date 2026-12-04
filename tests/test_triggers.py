@@ -214,12 +214,12 @@ def test_scheduled_run_daemon_notify_failure_swallowed(dataforge_home, workspace
 
 def test_register_crontab_trigger():
     """_register_crontab writes a crontab line with DataForge marker."""
-    from dataforge.cli import _register_crontab
+    from dataforge.scheduling import _register_crontab
 
     existing_cron = "0 5 * * * /some/existing/command\n"
     cmd = "DATAFORGE_HOME=/home/user dataforge scheduled-run myws mytrigger"
 
-    with patch("dataforge.cli.subprocess.run") as mock_run:
+    with patch("dataforge.scheduling.subprocess.run") as mock_run:
         # First call: crontab -l returns existing content
         mock_run.return_value = MagicMock(returncode=0, stdout=existing_cron, stderr="")
         _register_crontab("myws", "mytrigger", "0 6 * * *", cmd)
@@ -236,10 +236,10 @@ def test_register_crontab_trigger():
 
 def test_register_crontab_empty():
     """crontab -l returncode != 0 → treated as empty, no exception, new crontab written."""
-    from dataforge.cli import _register_crontab
+    from dataforge.scheduling import _register_crontab
 
     cmd = "DATAFORGE_HOME=/home/user dataforge scheduled-run ws1 t1"
-    with patch("dataforge.cli.subprocess.run") as mock_run:
+    with patch("dataforge.scheduling.subprocess.run") as mock_run:
         # First call: crontab -l returns non-zero (empty crontab)
         empty_result = MagicMock(returncode=1, stdout="", stderr="no crontab for user")
         written = MagicMock(returncode=0)
@@ -254,7 +254,7 @@ def test_register_crontab_empty():
 
 def test_deregister_then_register():
     """Deregister removes only the matching marker line; register re-adds exactly one."""
-    from dataforge.cli import _register_crontab, _deregister_crontab
+    from dataforge.scheduling import _register_crontab, _deregister_crontab
 
     marker_line = "0 6 * * * dataforge scheduled-run myws t1  # DataForge:myws:t1"
     existing = f"0 5 * * * /other/cmd\n{marker_line}\n"
@@ -262,7 +262,7 @@ def test_deregister_then_register():
 
     # Deregister: remove marker line
     written_after_deregister = []
-    with patch("dataforge.cli.subprocess.run") as mock_run:
+    with patch("dataforge.scheduling.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout=existing, stderr="")
         _deregister_crontab("myws", "t1")
         deregister_input = mock_run.call_args_list[1][1]["input"]
@@ -271,7 +271,7 @@ def test_deregister_then_register():
 
     # Register: add marker line back to clean crontab
     clean = "0 5 * * * /other/cmd\n"
-    with patch("dataforge.cli.subprocess.run") as mock_run:
+    with patch("dataforge.scheduling.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout=clean, stderr="")
         _register_crontab("myws", "t1", "0 6 * * *", cmd)
         register_input = mock_run.call_args_list[1][1]["input"]
@@ -281,12 +281,12 @@ def test_deregister_then_register():
 
 def test_register_launchd_trigger(tmp_path):
     """_register_launchd writes plist with DATAFORGE_HOME and calls launchctl."""
-    from dataforge.cli import _register_launchd
+    from dataforge.scheduling import _register_launchd
 
     launchagents_dir = tmp_path / "Library" / "LaunchAgents"
     launchagents_dir.mkdir(parents=True)
 
-    with patch("dataforge.cli.subprocess.run") as mock_run, \
+    with patch("dataforge.scheduling.subprocess.run") as mock_run, \
          patch("pathlib.Path.home", return_value=tmp_path):
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         _register_launchd("myws", "mytrigger", "0 6 * * *", "dataforge", "/home/user")
@@ -309,9 +309,9 @@ def _launchd_interval(tmp_path, cron):
     """Register *cron* with launchd (subprocess and home mocked) and return the parsed
     StartCalendarInterval of the plist it wrote."""
     import plistlib
-    from dataforge.cli import _register_launchd
+    from dataforge.scheduling import _register_launchd
 
-    with patch("dataforge.cli.subprocess.run") as mock_run, \
+    with patch("dataforge.scheduling.subprocess.run") as mock_run, \
          patch("pathlib.Path.home", return_value=tmp_path):
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         _register_launchd("myws", "t1", cron, "dataforge", "/home/user")
@@ -345,9 +345,9 @@ def test_register_launchd_keeps_every_cron_field(tmp_path, cron, expected):
 def test_register_launchd_rejects_what_the_plist_cannot_express(tmp_path, cron):
     """A cron the plist cannot represent raises before anything is written or loaded, instead of
     silently dropping the field and firing more often than asked (df-vo3x.1)."""
-    from dataforge.cli import _register_launchd
+    from dataforge.scheduling import _register_launchd
 
-    with patch("dataforge.cli.subprocess.run") as mock_run, \
+    with patch("dataforge.scheduling.subprocess.run") as mock_run, \
          patch("pathlib.Path.home", return_value=tmp_path), \
          pytest.raises(ValueError, match="cron"):
         _register_launchd("myws", "t1", cron, "dataforge", "/home/user")
@@ -357,10 +357,10 @@ def test_register_launchd_rejects_what_the_plist_cannot_express(tmp_path, cron):
 
 def test_register_windows_trigger():
     """_register_windows_trigger uses correct task name and argument list (no shell=True)."""
-    from dataforge.cli import _register_windows_trigger
+    from dataforge.scheduling import _register_windows_trigger
 
-    with patch("dataforge.cli.subprocess.run") as mock_run, \
-         patch("dataforge.cli._is_wsl", return_value=False):
+    with patch("dataforge.scheduling.subprocess.run") as mock_run, \
+         patch("dataforge.scheduling._is_wsl", return_value=False):
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         _register_windows_trigger("myws", "mytrigger", "0 6 * * *", "dataforge", "C:\\DataForge")
 
@@ -381,10 +381,10 @@ def test_register_windows_trigger():
 
 def test_register_windows_task_battery_flags():
     """_register_windows_task settings tolerate battery power (df-413)."""
-    from dataforge.cli import _register_windows_task
+    from dataforge.scheduling import _register_windows_task
 
-    with patch("dataforge.cli.subprocess.run") as mock_run, \
-         patch("dataforge.cli._is_wsl", return_value=False):
+    with patch("dataforge.scheduling.subprocess.run") as mock_run, \
+         patch("dataforge.scheduling._is_wsl", return_value=False):
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         _register_windows_task("myws", "myjob", "0 6 * * *")
 
@@ -395,9 +395,9 @@ def test_register_windows_task_battery_flags():
 
 def test_deregister_windows_trigger_splits_taskname_and_path():
     """Unregister must split leaf name from folder, else it silently no-ops (df-413)."""
-    from dataforge.cli import _deregister_windows_trigger
+    from dataforge.scheduling import _deregister_windows_trigger
 
-    with patch("dataforge.cli.subprocess.run") as mock_run:
+    with patch("dataforge.scheduling.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stderr="")
         _deregister_windows_trigger("myws", "mytrigger")
 
@@ -414,9 +414,9 @@ def test_deregister_windows_trigger_splits_taskname_and_path():
 
 def test_ensure_history_already_enabled_no_op():
     """Operational log already enabled → no enable attempt, no warning."""
-    from dataforge.cli import _ensure_task_scheduler_history
+    from dataforge.scheduling import _ensure_task_scheduler_history
 
-    with patch("dataforge.cli.subprocess.run") as mock_run:
+    with patch("dataforge.scheduling.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout="enabled: true", stderr="")
         warning = _ensure_task_scheduler_history()
 
@@ -426,11 +426,11 @@ def test_ensure_history_already_enabled_no_op():
 
 def test_ensure_history_enable_succeeds_no_warning():
     """Log disabled but enable succeeds (elevated) → no warning."""
-    from dataforge.cli import _ensure_task_scheduler_history
+    from dataforge.scheduling import _ensure_task_scheduler_history
 
     gl = MagicMock(returncode=0, stdout="enabled: false", stderr="")
     sl = MagicMock(returncode=0, stdout="", stderr="")
-    with patch("dataforge.cli.subprocess.run", side_effect=[gl, sl]):
+    with patch("dataforge.scheduling.subprocess.run", side_effect=[gl, sl]):
         warning = _ensure_task_scheduler_history()
 
     assert warning is None
@@ -438,12 +438,12 @@ def test_ensure_history_enable_succeeds_no_warning():
 
 def test_ensure_history_elevation_prompt_succeeds_no_warning():
     """Direct enable fails but the UAC elevation prompt is approved → no warning."""
-    from dataforge.cli import _ensure_task_scheduler_history
+    from dataforge.scheduling import _ensure_task_scheduler_history
 
     gl = MagicMock(returncode=0, stdout="enabled: false", stderr="")
     sl = MagicMock(returncode=1, stdout="", stderr="Access is denied.")
     elevated = MagicMock(returncode=0, stdout="", stderr="")
-    with patch("dataforge.cli.subprocess.run", side_effect=[gl, sl, elevated]) as mock_run:
+    with patch("dataforge.scheduling.subprocess.run", side_effect=[gl, sl, elevated]) as mock_run:
         warning = _ensure_task_scheduler_history()
 
     assert warning is None
@@ -455,12 +455,12 @@ def test_ensure_history_elevation_prompt_succeeds_no_warning():
 
 def test_ensure_history_elevation_declined_returns_actionable_warning():
     """Log disabled, direct enable fails, and elevation is declined → warning."""
-    from dataforge.cli import _ensure_task_scheduler_history
+    from dataforge.scheduling import _ensure_task_scheduler_history
 
     gl = MagicMock(returncode=0, stdout="enabled: false", stderr="")
     sl = MagicMock(returncode=1, stdout="", stderr="Access is denied.")
     elevated = MagicMock(returncode=1, stdout="", stderr="")  # user cancelled UAC
-    with patch("dataforge.cli.subprocess.run", side_effect=[gl, sl, elevated]):
+    with patch("dataforge.scheduling.subprocess.run", side_effect=[gl, sl, elevated]):
         warning = _ensure_task_scheduler_history()
 
     assert warning is not None
@@ -470,12 +470,12 @@ def test_ensure_history_elevation_declined_returns_actionable_warning():
 
 def test_platform_register_trigger_returns_history_warning():
     """On Windows, _platform_register_trigger surfaces the history-enable warning."""
-    from dataforge.cli import _platform_register_trigger
+    from dataforge.scheduling import _platform_register_trigger
 
-    with patch("dataforge.cli.platform.system", return_value="Windows"), \
-         patch("dataforge.cli._is_wsl", return_value=False), \
-         patch("dataforge.cli._register_windows_trigger", return_value=None), \
-         patch("dataforge.cli._ensure_task_scheduler_history", return_value="WARN-XYZ"):
+    with patch("dataforge.scheduling.platform.system", return_value="Windows"), \
+         patch("dataforge.scheduling._is_wsl", return_value=False), \
+         patch("dataforge.scheduling._register_windows_trigger", return_value=None), \
+         patch("dataforge.scheduling._ensure_task_scheduler_history", return_value="WARN-XYZ"):
         result = _platform_register_trigger("ws", "trig", "0 6 * * *")
 
     assert result == "WARN-XYZ"
@@ -483,11 +483,11 @@ def test_platform_register_trigger_returns_history_warning():
 
 def test_platform_register_trigger_linux_returns_none():
     """Non-Windows platforms produce no history warning."""
-    from dataforge.cli import _platform_register_trigger
+    from dataforge.scheduling import _platform_register_trigger
 
-    with patch("dataforge.cli.platform.system", return_value="Linux"), \
-         patch("dataforge.cli._is_wsl", return_value=False), \
-         patch("dataforge.cli._register_crontab"):
+    with patch("dataforge.scheduling.platform.system", return_value="Linux"), \
+         patch("dataforge.scheduling._is_wsl", return_value=False), \
+         patch("dataforge.scheduling._register_crontab"):
         result = _platform_register_trigger("ws", "trig", "0 6 * * *")
 
     assert result is None
@@ -760,8 +760,8 @@ _PLATFORMS = {
 def on_platform(monkeypatch):
     def _set(key):
         system, wsl = _PLATFORMS[key]
-        monkeypatch.setattr("dataforge.cli.platform.system", lambda: system)
-        monkeypatch.setattr("dataforge.cli._is_wsl", lambda: wsl)
+        monkeypatch.setattr("dataforge.scheduling.platform.system", lambda: system)
+        monkeypatch.setattr("dataforge.scheduling._is_wsl", lambda: wsl)
     return _set
 
 
@@ -785,7 +785,7 @@ _ACCEPTED = [
 @pytest.mark.parametrize(("platform_key", "cron"), _REJECTED)
 def test_platform_check_cron_rejects_what_the_os_scheduler_cannot_run(on_platform, platform_key,
                                                                       cron):
-    from dataforge.cli import _platform_check_cron
+    from dataforge.scheduling import _platform_check_cron
     on_platform(platform_key)
     with pytest.raises(ValueError):
         _platform_check_cron(cron)
@@ -793,7 +793,7 @@ def test_platform_check_cron_rejects_what_the_os_scheduler_cannot_run(on_platfor
 
 @pytest.mark.parametrize(("platform_key", "cron"), _ACCEPTED)
 def test_platform_check_cron_accepts_what_the_os_scheduler_runs(on_platform, platform_key, cron):
-    from dataforge.cli import _platform_check_cron
+    from dataforge.scheduling import _platform_check_cron
     on_platform(platform_key)
     _platform_check_cron(cron)
 
@@ -911,7 +911,7 @@ def test_an_unexpected_error_while_registering_is_not_hidden(test_client, worksp
 def test_utc_cron_to_local_moves_a_day_list_across_midnight(monkeypatch):
     """Registration shifts the stored UTC cron to local time, days included (df-vo3x.5)."""
     from datetime import datetime, timedelta, timezone
-    import dataforge.cli as cli
+    import dataforge.scheduling as scheduling
 
     class _Now:   # datetime.now() whose .astimezone() is UTC-3 whatever the machine's zone
         def astimezone(self):
@@ -922,6 +922,6 @@ def test_utc_cron_to_local_moves_a_day_list_across_midnight(monkeypatch):
         def now():
             return _Now()
 
-    monkeypatch.setattr(cli, "datetime", _BRT)
-    assert cli._utc_cron_to_local("0 1 * * 2,4") == "0 22 * * 1,3"
-    assert cli._utc_cron_to_local("0 1 * * TUE-SAT") == "0 22 * * 1,2,3,4,5"
+    monkeypatch.setattr(scheduling, "datetime", _BRT)
+    assert scheduling._utc_cron_to_local("0 1 * * 2,4") == "0 22 * * 1,3"
+    assert scheduling._utc_cron_to_local("0 1 * * TUE-SAT") == "0 22 * * 1,2,3,4,5"

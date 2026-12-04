@@ -54,7 +54,7 @@ Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
 
 In prod the jobs run from Windows scheduled tasks, NOT cron. Each trigger in `triggers/` becomes one
 task, `\DataForge\GetFinance\trigger\<trigger>`, whose action runs the prod venv's
-`dataforge.exe scheduled-run -- GetFinance <trigger>` (`dataforge/cli.py::_register_windows_trigger`) with `DATAFORGE_HOME` set to the DataForge folder.
+`dataforge.exe scheduled-run -- GetFinance <trigger>` (`dataforge/scheduling.py::_register_windows_trigger`) with `DATAFORGE_HOME` set to the DataForge folder.
 `scheduled-run GetFinance daily` runs the `daily` trigger, that is the `finance_daily` job.
 
 The triggers are prod's own files (`triggers/` is gitignored and the deploy never touches it). They are

@@ -22,6 +22,8 @@ task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 
 - `cli.py`: the Typer app (`dataforge`); `--workspace` is optional, and without it the workspace
   is found as `resolve_workspace` says ([compat](subsystems/compat.md)).
+- `scheduling.py`: registers triggers and job schedules in the OS scheduler, for the CLI and the
+  API ([Agendamento](caixas/casa.dataforge.agendamento.md)).
 - `models.py`: `Task`, `Job`, `Workspace`, `RetryConfig`, `Connection`, `DependencyEdge`, the
   trigger models. A `Task` without `type:` infers it from exactly one of `script:` (python) or
   `job:`; with `type:` (an `error` or `message` task, for instance) neither is needed
@@ -44,7 +46,7 @@ task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 
 ## OS scheduler registration (df-18s6, df-muzy)
 
-`dataforge/cli.py` turns a trigger into an OS task (`_platform_register_trigger`; callers: the
+`dataforge/scheduling.py` turns a trigger into an OS task (`_platform_register_trigger`; callers: the
 triggers API, `dataforge register-triggers`), and `dataforge schedule-sync` turns each job's
 `schedule:` into one (`_register_windows_task`), with the same logon and settings but no UTC shift
 (how each cron reaches local time: [Agendamento](caixas/casa.dataforge.agendamento.md)).

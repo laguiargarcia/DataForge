@@ -24,19 +24,19 @@ SAFE = "daily_run-2"
 
 def _sinks():
     """Every function that turns a workspace/trigger/job name into an OS scheduler command."""
-    from dataforge import cli
+    from dataforge import scheduling
     return {
-        "register_windows_trigger": lambda ws, n: cli._register_windows_trigger(
+        "register_windows_trigger": lambda ws, n: scheduling._register_windows_trigger(
             ws, n, "0 9 * * *", "dataforge", "C:\\DataForge"),
-        "deregister_windows_trigger": lambda ws, n: cli._deregister_windows_trigger(ws, n),
-        "register_windows_task": lambda ws, n: cli._register_windows_task(ws, n, "0 9 * * *"),
-        "register_crontab": lambda ws, n: cli._register_crontab(ws, n, "0 9 * * *", "true"),
-        "deregister_crontab": lambda ws, n: cli._deregister_crontab(ws, n),
-        "register_launchd": lambda ws, n: cli._register_launchd(
+        "deregister_windows_trigger": lambda ws, n: scheduling._deregister_windows_trigger(ws, n),
+        "register_windows_task": lambda ws, n: scheduling._register_windows_task(ws, n, "0 9 * * *"),
+        "register_crontab": lambda ws, n: scheduling._register_crontab(ws, n, "0 9 * * *", "true"),
+        "deregister_crontab": lambda ws, n: scheduling._deregister_crontab(ws, n),
+        "register_launchd": lambda ws, n: scheduling._register_launchd(
             ws, n, "0 9 * * *", "dataforge", "/home/x"),
-        "deregister_launchd": lambda ws, n: cli._deregister_launchd(ws, n),
-        "platform_register_trigger": lambda ws, n: cli._platform_register_trigger(ws, n, "0 9 * * *"),
-        "platform_deregister_trigger": lambda ws, n: cli._platform_deregister_trigger(ws, n),
+        "deregister_launchd": lambda ws, n: scheduling._deregister_launchd(ws, n),
+        "platform_register_trigger": lambda ws, n: scheduling._platform_register_trigger(ws, n, "0 9 * * *"),
+        "platform_deregister_trigger": lambda ws, n: scheduling._platform_deregister_trigger(ws, n),
     }
 
 
@@ -45,9 +45,9 @@ def _sinks():
 @pytest.mark.parametrize("which", ["workspace", "name"])
 def test_no_scheduler_command_is_built_from_an_unsafe_name(sink, bad, which, tmp_path):
     ws, name = (bad, SAFE) if which == "workspace" else (SAFE, bad)
-    with patch("dataforge.cli.subprocess.run") as run, \
-         patch("dataforge.cli._is_wsl", return_value=False), \
-         patch("dataforge.cli.Path.home", return_value=tmp_path):
+    with patch("dataforge.scheduling.subprocess.run") as run, \
+         patch("dataforge.scheduling._is_wsl", return_value=False), \
+         patch("dataforge.scheduling.Path.home", return_value=tmp_path):
         run.return_value = MagicMock(returncode=0, stderr="", stdout="")
         build = _sinks()[sink]
         with pytest.raises(ValueError, match="OS scheduler"):
@@ -57,8 +57,8 @@ def test_no_scheduler_command_is_built_from_an_unsafe_name(sink, bad, which, tmp
 
 
 def test_a_safe_name_still_reaches_the_scheduler():
-    from dataforge.cli import _register_windows_trigger
-    with patch("dataforge.cli.subprocess.run") as run, patch("dataforge.cli._is_wsl", return_value=False):
+    from dataforge.scheduling import _register_windows_trigger
+    with patch("dataforge.scheduling.subprocess.run") as run, patch("dataforge.scheduling._is_wsl", return_value=False):
         run.return_value = MagicMock(returncode=0, stderr="")
         _register_windows_trigger("Prod", SAFE, "0 9 * * *", "dataforge", "C:\\DataForge")
     assert f"DataForge\\Prod\\trigger\\{SAFE}" in run.call_args[0][0][-1]
@@ -111,7 +111,7 @@ def test_schedule_sync_skips_a_job_with_an_unsafe_name_and_registers_the_rest(mo
     monkeypatch.setattr("dataforge.compat.list_workspaces", lambda: [tmp_path / "Prod"])
     monkeypatch.setattr("dataforge.parser.load_jobs", lambda _ws: jobs)
     monkeypatch.setattr(cli, "_upsert_and_get_enabled", lambda *a: True)
-    with patch("dataforge.cli.subprocess.run") as run, patch("dataforge.cli._is_wsl", return_value=False):
+    with patch("dataforge.scheduling.subprocess.run") as run, patch("dataforge.scheduling._is_wsl", return_value=False):
         run.return_value = MagicMock(returncode=0, stderr="")
         cli.schedule_sync()
     scripts = [c.args[0][-1] for c in run.call_args_list]

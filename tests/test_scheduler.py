@@ -3,7 +3,8 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 from typer.testing import CliRunner
 
-from dataforge.cli import app, _cron_to_ps_trigger
+from dataforge.cli import app
+from dataforge.scheduling import _cron_to_ps_trigger
 
 runner = CliRunner()
 
@@ -198,7 +199,7 @@ def test_schedule_sync_registers_task_windows_native(tmp_path, monkeypatch):
     )
     mock_proc = MagicMock(returncode=0, stderr="")
 
-    with patch("dataforge.cli._is_wsl", return_value=False), \
+    with patch("dataforge.scheduling._is_wsl", return_value=False), \
          patch("dataforge.compat.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
          patch("dataforge.parser.load_jobs", return_value=[job_with_schedule]), \
          patch("subprocess.run", return_value=mock_proc) as mock_sub:
@@ -274,7 +275,7 @@ def test_schedule_sync_refuses_a_job_that_a_trigger_already_runs(tmp_path, trigg
 
 def test_register_windows_task_sets_battery_flags(tmp_path, monkeypatch):
     """_register_windows_task must not inherit battery-blocking defaults (df-413)."""
-    from dataforge.cli import _register_windows_task
+    from dataforge.scheduling import _register_windows_task
 
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     mock_proc = MagicMock(returncode=0, stderr="")
@@ -288,7 +289,7 @@ def test_register_windows_task_sets_battery_flags(tmp_path, monkeypatch):
 
 def test_register_windows_trigger_sets_battery_flags(tmp_path, monkeypatch):
     """_register_windows_trigger must not inherit battery-blocking defaults (df-413)."""
-    from dataforge.cli import _register_windows_trigger
+    from dataforge.scheduling import _register_windows_trigger
 
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     mock_proc = MagicMock(returncode=0, stderr="")

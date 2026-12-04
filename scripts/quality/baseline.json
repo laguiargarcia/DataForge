@@ -20,10 +20,9 @@
   },
   "dataforge/cli.py": {
     "B904": 6,
-    "BLE001": 4,
+    "BLE001": 3,
     "PLC0415": 28,
-    "PLW1510": 8,
-    "S110": 2,
+    "S110": 1,
     "TID251": 3
   },
   "dataforge/gui/main_window.py": {

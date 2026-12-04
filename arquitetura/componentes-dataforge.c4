@@ -6,7 +6,7 @@ model {
     cliHoje = componente 'CLI' {
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
       link ../docs/architecture-v2/engine-interface.md 'doc extra'
-      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync); registra cada trigger no agendador do sistema'
+      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync)'
       technology 'Python, Typer'
       metadata {
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
@@ -91,6 +91,14 @@ model {
         codigo ['dataforge/instance.py', 'dataforge/presence.py']
       }
     }
+    agendamentoHoje = componente 'Agendamento' {
+      link ../docs/caixas/casa.dataforge.agendamento.md 'doc'
+      description 'O registro de cada trigger e de cada agenda de job como tarefa no agendador do sistema (Task Scheduler, launchd ou crontab), num módulo próprio que a CLI e a API usam'
+      technology 'Python'
+      metadata {
+        codigo ['dataforge/scheduling.py']
+      }
+    }
     testesHoje = componente 'Plugin de testes' {
       link ../docs/testing.md 'doc'
       description 'Plugin do pytest que os testes do motor e os de um workspace carregam; não roda em prod'
@@ -115,9 +123,9 @@ model {
   // O ninho pede o job pela CLI: a seta sai do componente Finanças dele (componentes-ninho.c4).
 
   // Do DataForge para fora.
-  casaHoje.dataforgeHoje.cliHoje -> agendadorHoje 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
+  casaHoje.dataforgeHoje.agendamentoHoje -> agendadorHoje 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
     metadata {
-      codigo ['dataforge/cli.py']
+      codigo ['dataforge/scheduling.py']
     }
   }
   casaHoje.dataforgeHoje.tasksHoje -> casaHoje.pipelineHoje 'Lança o script de cada task python como processo, com o .env do job' {
@@ -230,7 +238,7 @@ model {
       codigo ['dataforge/cli.py']
     }
   }
-  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Carrega workspace, jobs, triggers e conexões; converte o cron' {
+  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Carrega workspace, jobs, triggers e conexões' {
     metadata {
       codigo ['dataforge/cli.py']
     }
@@ -260,6 +268,16 @@ model {
       codigo ['dataforge/cli.py']
     }
   }
+  casaHoje.dataforgeHoje.agendamentoHoje -> casaHoje.dataforgeHoje.definicaoHoje 'Converte o cron de UTC para a hora local' {
+    metadata {
+      codigo ['dataforge/scheduling.py']
+    }
+  }
+  casaHoje.dataforgeHoje.agendamentoHoje -> casaHoje.dataforgeHoje.compatHoje 'Pasta do DataForge e nomes válidos' {
+    metadata {
+      codigo ['dataforge/scheduling.py']
+    }
+  }
 
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.motorHoje 'Roda o job pedido pela rota' {
     metadata {
@@ -276,9 +294,14 @@ model {
       codigo ['dataforge/api/__init__.py', 'dataforge/api/routers/executions.py', 'dataforge/api/routers/jobs.py', 'dataforge/api/routers/workspaces.py']
     }
   }
-  casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.cliHoje 'Registra o trigger no agendador pela função da CLI' {
+  casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.agendamentoHoje 'Registra e remove o trigger que a rota grava' {
     metadata {
       codigo ['dataforge/api/routers/triggers.py']
+    }
+  }
+  casaHoje.dataforgeHoje.cliHoje -> casaHoje.dataforgeHoje.agendamentoHoje 'Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)' {
+    metadata {
+      codigo ['dataforge/cli.py']
     }
   }
   casaHoje.dataforgeHoje.apiHoje -> casaHoje.dataforgeHoje.instanciaHoje 'O /health, o registro das janelas, a conta dos jobs do servidor e o pedido de desligamento' {

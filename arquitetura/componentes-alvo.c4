@@ -30,14 +30,12 @@ model {
         codigo ['dataforge/api']
       }
     }
-    cliAlvo = componente 'CLI (interface pública)' {
-      #muda
+    cliAlvo = componente 'CLI' {
       link ../docs/caixas/casa.dataforge.cli.md 'doc'
       link ../docs/architecture-v2/engine-interface.md 'doc extra'
-      description 'O comando dataforge (Typer). A interface pública que o produto usa: run --detach e run-state --wait; scheduled-run, que o agendador do sistema chama; register-triggers; e os comandos de administração. Muda: o registro no agendador vai para o Agendamento (df-2kia)'
+      description 'O comando dataforge (Typer): run, run --detach, run-state, scheduled-run, serve, background, gui, stop, register-triggers, entre outros (jobs, execucoes, validate, init, schedule-sync)'
       technology 'Python, Typer'
       metadata {
-        bead 'df-2kia'
         codigo ['dataforge/cli.py', 'dataforge/__main__.py']
       }
     }
@@ -112,12 +110,11 @@ model {
       }
     }
     agendamentoAlvo = componente 'Agendamento' {
-      #novo
       link ../docs/caixas/casa.dataforge.agendamento.md 'doc'
-      description 'O registro de cada trigger como tarefa no agendador do sistema, num módulo próprio que a CLI e a API usam; hoje são funções privadas de dataforge/cli.py, que a API importa (df-2kia)'
+      description 'O registro de cada trigger e de cada agenda de job como tarefa no agendador do sistema (Task Scheduler, launchd ou crontab), num módulo próprio que a CLI e a API usam'
       technology 'Python'
       metadata {
-        bead 'df-2kia'
+        codigo ['dataforge/scheduling.py']
       }
     }
   }
@@ -319,20 +316,6 @@ model {
   }
 
   // Setas que saem de: DataForge.
-  casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Registra o trigger no agendador pela função da CLI' {
-    #sai
-    metadata {
-      bead 'df-2kia'
-      codigo ['dataforge/api/routers/triggers.py']
-    }
-  }
-  casaAlvo.dataforgeAlvo.cliAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
-    #sai
-    metadata {
-      bead 'df-2kia'
-      codigo ['dataforge/cli.py']
-    }
-  }
   casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.compatAlvo 'Caminhos, banco e porta' {
     metadata {
       codigo ['dataforge/cli.py']
@@ -428,22 +411,19 @@ model {
       codigo ['dataforge/tasks/python_handler.py']
     }
   }
-  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo 'Registra e remove cada trigger (register-triggers)' {
-    #novo
+  casaAlvo.dataforgeAlvo.cliAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo 'Registra os triggers (register-triggers) e as agendas dos jobs (schedule-sync); acha o comando do DataForge que lança o run destacado (run --detach)' {
     metadata {
-      bead 'df-2kia'
+      codigo ['dataforge/cli.py']
     }
   }
   casaAlvo.dataforgeAlvo.apiAlvo -> casaAlvo.dataforgeAlvo.agendamentoAlvo 'Registra e remove o trigger que a rota grava' {
-    #novo
     metadata {
-      bead 'df-2kia'
+      codigo ['dataforge/api/routers/triggers.py']
     }
   }
   casaAlvo.dataforgeAlvo.agendamentoAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)' {
-    #novo
     metadata {
-      bead 'df-2kia'
+      codigo ['dataforge/scheduling.py']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.publicadasAlvo 'Lança a conferência ao fim de cada job que escreve uma tabela publicada' {
