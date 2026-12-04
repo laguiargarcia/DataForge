@@ -158,7 +158,8 @@ def test_ending_the_script_ends_the_server(casa):
     assert "WARNING" not in casa["log"].read_text(encoding="utf-8")
 
 
-def test_a_file_that_goes_wrong_later_is_read_again_instead_of_ending_the_script(casa):
+@pytest.mark.parametrize("vez", range(15))
+def test_a_file_that_goes_wrong_later_is_read_again_instead_of_ending_the_script(casa, vez):
     casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
     script = subprocess.Popen(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PROD / "start-ninho.ps1"),
@@ -326,3 +327,26 @@ def test_the_smoke_test_fails_when_nothing_answers(servidor):
     r = _powershell(PROD / "ninho-task.ps1", "-Smoke", "-BaseUrl", url.rsplit(":", 1)[0] + ":1", "-TimeoutSeconds", "2")
     assert r.returncode == 1, r.stdout + r.stderr
     assert "/ 0" in r.stdout.splitlines()
+
+
+def test_temp_probe_df_tj26c_plain_write_collides(casa):
+    casa["config"].write_text(GOOD_CONFIG, encoding="utf-8")
+    script = subprocess.Popen(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(PROD / "start-ninho.ps1"),
+         *_start_args(casa, 2)], env=_env(casa, "stay"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    refused = 0
+    try:
+        [first] = _wait(lambda: [line["pid"] for line in _lines(casa) if "pid" in line])
+        casa["config"].write_text("NINHO_WORKSPACE=C:\\x\n", encoding="utf-8")
+        subprocess.run(["taskkill", "/F", "/PID", str(first)], capture_output=True, check=True)
+        _wait(lambda: "REFUSED" in casa["log"].read_text(encoding="utf-8"))
+        for _ in range(300):
+            try:
+                casa["config"].write_text("NINHO_WORKSPACE=C:\\x\n", encoding="utf-8")
+            except PermissionError:
+                refused += 1
+    finally:
+        script.kill()
+        script.wait()
+    print(f"PROBE df-tj26c: {refused}/300 writes refused")
+    assert refused > 0
