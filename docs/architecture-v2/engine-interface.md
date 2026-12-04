@@ -131,8 +131,14 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   (import-linter, run by the quality gate) already refuses an import either way; it was built with
   the ninho package (df-8x0m.23.13.2), before df-8x0m.23.14.
 
-Left for later: ninho takes the engine's home as two folders above its workspace, which stops being
-true once its workspace is registered elsewhere (df-8x0m.23.14), and a contract test that a task sees
+- a product whose workspace is registered outside `workspaces/`: ninho takes the engine's home from
+  `NINHO_DATAFORGE_HOME` and asks by the name the workspace's `workspace.yaml` gives; unset, the
+  home is two folders above the workspace and the name its folder's
+  (`ninho/financas/aplicar.py::_motor`,
+  `tests/ninho/test_aplicar.py::test_com_o_home_do_motor_configurado_aplica_um_workspace_registrado_fora_de_workspaces`;
+  df-8x0m.23.14.1).
+
+Left for later: a contract test that a task sees
 its `params` and `env_file` values (today only the engine's general tests and `finance_demo` touch
 them, not this contract's test).
 

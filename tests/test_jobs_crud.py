@@ -410,7 +410,7 @@ def _write_script(workspace_dir: Path, rel: str) -> None:
 def test_scripts_lists_nested_sorted(test_client, workspace_dir):
     """Scripts are nested under layer folders; the endpoint recurses and emits BARE
     (relative-to-scripts/) POSIX paths, sorted — matching the task.script convention."""
-    _write_script(workspace_dir, "scripts/cleansed2curated/fact_fatura_mes.py")
+    _write_script(workspace_dir, "scripts/cleansed2curated/fact_sales_month.py")
     _write_script(workspace_dir, "scripts/raw2cleansed/transactions.py")
     _write_script(workspace_dir, "scripts/top_level.py")
     resp = test_client.get("/api/workspaces/test_ws/scripts")
@@ -418,7 +418,7 @@ def test_scripts_lists_nested_sorted(test_client, workspace_dir):
     scripts = resp.json()["scripts"]
     assert scripts == sorted(scripts)  # sorted
     # BARE paths (relative to scripts/), never the 'scripts/' prefix.
-    assert "cleansed2curated/fact_fatura_mes.py" in scripts
+    assert "cleansed2curated/fact_sales_month.py" in scripts
     assert "raw2cleansed/transactions.py" in scripts
     assert "top_level.py" in scripts
     assert not any(s.startswith("scripts/") for s in scripts)

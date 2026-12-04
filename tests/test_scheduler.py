@@ -312,14 +312,14 @@ def test_get_schedule_returns_data(test_client, dataforge_home):
     engine = init_db(make_db_url(dataforge_home / "dataforge.db"))
     with Session(engine) as session:
         session.add(ScheduleORM(
-            id="test_ws:finance_daily",
+            id="test_ws:sales_daily",
             workspace="test_ws",
-            job="finance_daily",
+            job="sales_daily",
             cron="0 6 * * *",
         ))
         session.commit()
 
-    resp = test_client.get("/api/workspaces/test_ws/jobs/finance_daily/schedule")
+    resp = test_client.get("/api/workspaces/test_ws/jobs/sales_daily/schedule")
     assert resp.status_code == 200
     data = resp.json()
     assert data["cron"] == "0 6 * * *"
