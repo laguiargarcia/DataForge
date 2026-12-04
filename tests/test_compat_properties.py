@@ -399,7 +399,7 @@ def test_a_registered_name_wins_over_its_folder_under_workspaces_with_a_warning(
     registered = (tmp_path / "workspaces" / "fin").resolve()
     assert resolve_workspace("fin") == registered
     assert [r.getMessage() for r in caplog.records] == [
-        f"workspace fin: registered at {registered}, so {tmp_path / 'home' / 'workspaces' / 'fin'} is not used"]
+        f"registered workspace folder {registered} is used, not the one of the same name under workspaces/"]
 
 
 def test_an_unregistered_folder_keeps_its_folder_name(tmp_path, monkeypatch):

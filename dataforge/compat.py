@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 # $DATAFORGE_HOME/workspaces.yaml: workspace name -> folder, for a workspace outside workspaces/ (df-7cyk).
 REGISTRY_FILE = "workspaces.yaml"
+# The file whose presence makes a folder a workspace.
+WORKSPACE_FILE = "workspace.yaml"
 
 ALLOWED_HOSTS_ENV = "DATAFORGE_ALLOWED_HOSTS"
 PORT_ENV = "DATAFORGE_PORT"
@@ -189,20 +191,21 @@ def resolve_workspace(name: Optional[str]) -> Path:
         path = base / "workspaces" / name
         registered = workspace_registry().get(name)
         if registered is not None:
-            if not (registered / "workspace.yaml").exists():
+            if not (registered / WORKSPACE_FILE).exists():
                 raise ValueError(
                     f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
                     "which has no workspace.yaml."
                 )
-            if (path / "workspace.yaml").exists():
-                logger.warning("workspace %s: registered at %s, so %s is not used", name, registered, path)
+            if (path / WORKSPACE_FILE).exists():
+                # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
+                logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
             return registered
-        if not (path / "workspace.yaml").exists():
+        if not (path / WORKSPACE_FILE).exists():
             raise ValueError(f"Workspace '{name}' not found in {base / 'workspaces'}.")
         return path
     # CWD fallback — backward-compatible with existing behavior
     cwd = Path.cwd()
-    if (cwd / "workspace.yaml").exists():
+    if (cwd / WORKSPACE_FILE).exists():
         return cwd
     raise ValueError(
         "Não está em um workspace. Use --workspace <nome> ou entre no diretório do workspace."
@@ -223,13 +226,13 @@ def list_workspaces() -> list[Path]:
     registry = workspace_registry()
     found: dict[str, Path] = {}
     for name, folder in registry.items():
-        if (folder / "workspace.yaml").exists():
+        if (folder / WORKSPACE_FILE).exists():
             found[name] = folder
         else:
             logger.warning("workspace %s: registered folder %s has no workspace.yaml — skipped", name, folder)
     workspaces_dir = data_dir() / "workspaces"
     if workspaces_dir.is_dir():
-        for d in (p.parent for p in workspaces_dir.glob("*/workspace.yaml")):
+        for d in (p.parent for p in workspaces_dir.glob(f"*/{WORKSPACE_FILE}")):
             if not valid_name(d.name):
                 logger.warning("workspace %s: folder name must match [A-Za-z0-9_-]+ — skipped", d)
             elif d.name not in registry:
