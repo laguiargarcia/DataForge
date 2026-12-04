@@ -33,7 +33,7 @@ def test_failure_alert_e2e(smtp_cls, tmp_path, db_url, dataforge_home, global_en
         },
         retry=RetryConfig(attempts=1, delay_seconds=0),
     )
-    job = Job(name="getfinance_daily", tasks=[t1, notify], env_file=".env",
+    job = Job(name="sales_daily", tasks=[t1, notify], env_file=".env",
               retry=RetryConfig(attempts=1, delay_seconds=0))
 
     run_id = "e2e-1"

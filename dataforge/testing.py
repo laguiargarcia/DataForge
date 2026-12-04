@@ -85,7 +85,7 @@ def sqlite_without_fsync():
 
     A commit then hands the pages to the operating system without waiting for the disk. A test's
     database lives in a temp folder and never has to survive a power cut, and on the Windows runner
-    that wait was 18 ms per commit: 40 of the 48 s of tests/ninho/test_login.py. What a test reads
+    that wait was 18 ms per commit: 40 of the 48 s of one test file of logins. What a test reads
     back is the same; only a crash of the machine could tell the difference.
 
     It reaches ``sqlite3.connect`` and ``sqlite3.dbapi2.connect``, the name SQLAlchemy's engines

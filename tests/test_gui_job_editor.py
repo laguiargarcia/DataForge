@@ -450,9 +450,9 @@ def test_scripts_reply_populates_script_combo():
     scripts_reply = next(r for r in created if r._url.endswith("/scripts"))
     # /scripts returns BARE paths (relative to scripts/); the combo deals in bare end-to-end.
     _fire(scripts_reply, 200, json.dumps(
-        {"scripts": ["a.py", "cleansed2curated/fact_fatura_mes.py"]}).encode())
+        {"scripts": ["a.py", "cleansed2curated/fact_sales_month.py"]}).encode())
     items = [panel._t_script_combo.itemText(i) for i in range(panel._t_script_combo.count())]
-    assert "cleansed2curated/fact_fatura_mes.py" in items
+    assert "cleansed2curated/fact_sales_month.py" in items
     assert "a.py" in items
     panel.close()
 

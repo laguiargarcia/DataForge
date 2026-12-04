@@ -32,13 +32,13 @@ def test_list_workspaces_returns_200(test_client, dataforge_home):
 
 def test_list_workspaces_names_a_registered_workspace_by_its_registered_name(test_client, dataforge_home, tmp_path):
     """A workspace registered in another folder (df-7cyk) is listed by the name the API takes back."""
-    folder = tmp_path / "projetos" / "financas"
+    folder = tmp_path / "projetos" / "vendas"
     folder.mkdir(parents=True)
-    (folder / "workspace.yaml").write_text("name: financas\n")
-    (dataforge_home / compat.REGISTRY_FILE).write_text(f"fin: {folder.as_posix()}\n")
+    (folder / "workspace.yaml").write_text("name: vendas\n")
+    (dataforge_home / compat.REGISTRY_FILE).write_text(f"reg: {folder.as_posix()}\n")
     response = test_client.get("/api/workspaces")
     assert response.status_code == 200
-    assert [w["name"] for w in response.json()] == ["fin"]
+    assert [w["name"] for w in response.json()] == ["reg"]
 
 
 def test_list_workspaces_includes_jobs(test_client, dataforge_home):
