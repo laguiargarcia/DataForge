@@ -269,16 +269,6 @@ model {
         codigo ['workspaces/GetFinance/scripts/backup']
       }
     }
-    binAlvo = componente 'bin' {
-      #sai
-      link ../docs/caixas/casa.pipeline.bin.md 'doc'
-      description 'Sobra do repositório antigo, sem mudança desde que o workspace entrou no repo: ativa um .venv que a prod não tem (lá é .venv-prod) e ninguém roda; apagar ou consertar é df-o0cc'
-      technology 'Bash, PowerShell'
-      metadata {
-        bead 'df-o0cc'
-        codigo ['workspaces/GetFinance/bin']
-      }
-    }
     cleansed2curatedAlvo = componente 'cleansed2curated' {
       link ../docs/caixas/casa.pipeline.cleansed2curated.md 'doc'
       description 'Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/'
@@ -712,13 +702,6 @@ model {
   casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.lagoAlvo 'Copia o raw e cleansed.holding_identities' {
     metadata {
       codigo ['workspaces/GetFinance/scripts/backup/backup_dados.py']
-    }
-  }
-  casaAlvo.pipelineAlvo.binAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Sobra sem uso (df-o0cc): dataforge jobs run finance_daily' {
-    #sai
-    metadata {
-      bead 'df-o0cc'
-      codigo ['workspaces/GetFinance/bin/run.sh', 'workspaces/GetFinance/bin/run.ps1']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.extratosAlvo 'Lê os PDFs (task extrato)' {

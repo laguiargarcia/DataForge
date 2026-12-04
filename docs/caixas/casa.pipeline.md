@@ -33,7 +33,7 @@ and `workspaces/GetFinance/docs/commands.md` (how to run jobs and scripts).
 | task scripts | [landing](casa.pipeline.landing.md), [synthetic](casa.pipeline.synthetic.md), [raw2cleansed](casa.pipeline.raw2cleansed.md), [cleansed2curated](casa.pipeline.cleansed2curated.md), [report](casa.pipeline.report.md), [validation](casa.pipeline.validation.md), [reprocess](casa.pipeline.reprocess.md), [backup](casa.pipeline.backupDados.md) |
 | shared code | [functions](casa.pipeline.functions.md), [regras](casa.pipeline.regras.md), [conferencias](casa.pipeline.conferencias.md) |
 | published tables (the list, its schema and the check at the end of each job that writes one) | [publicadas](casa.pipeline.publicadas.md) |
-| files | [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), [pastaScripts](casa.pipeline.pastaScripts.md), [achados](casa.pipeline.achados.md), [bin](casa.pipeline.bin.md) |
+| files | [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md), [pastaScripts](casa.pipeline.pastaScripts.md), [achados](casa.pipeline.achados.md) |
 
 ## Rules and invariants
 

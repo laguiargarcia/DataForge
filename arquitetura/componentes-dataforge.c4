@@ -413,10 +413,8 @@ views {
     exclude * -> casaHoje.dataforgeHoje.compatHoje
     // Os arquivos do workspace que Definição, Compat e API leem (componentes-pipeline.c4); as leituras do
     // ninho estão nas vistas dele.
-    // Com um filho do pipeline na vista, o LikeC4 1.61.1 não desenha a seta do bin à CLI no contêiner:
-    // o bin entra por nome.
     // A pasta dos scripts, que a API lista, também.
-    include casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaHoje.pipelineHoje.binHoje, casaHoje.pipelineHoje.pastaScriptsHoje
+    include casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaHoje.pipelineHoje.pastaScriptsHoje
     exclude
       casaHoje.ninhoHoje.* -> casaHoje.pipelineHoje.arquivosWorkspaceHoje
   }

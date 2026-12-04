@@ -864,26 +864,6 @@
       "title": "backup"
     },
     {
-      "description": "Sobra do repositório antigo, sem mudança desde que o workspace entrou no repo: ativa um .venv que a prod não tem (lá é .venv-prod) e ninguém roda; apagar ou consertar é df-o0cc",
-      "id": "casaAlvo.pipelineAlvo.binAlvo",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.pipeline.bin.md"
-        }
-      ],
-      "metadata": {
-        "bead": "df-o0cc",
-        "codigo": "workspaces/GetFinance/bin"
-      },
-      "tags": [
-        "sai"
-      ],
-      "technology": "Bash, PowerShell",
-      "title": "bin"
-    },
-    {
       "description": "Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/",
       "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
       "kind": "componente",
@@ -1692,23 +1672,6 @@
       "tags": [],
       "technology": "Python",
       "title": "backup"
-    },
-    {
-      "description": "Sobra do repositório antigo, sem mudança desde que o workspace entrou no repo: ativa um .venv que a prod não tem (lá é .venv-prod) e ninguém roda; apagar ou consertar é df-o0cc",
-      "id": "casaHoje.pipelineHoje.binHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.pipeline.bin.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "workspaces/GetFinance/bin"
-      },
-      "tags": [],
-      "technology": "Bash, PowerShell",
-      "title": "bin"
     },
     {
       "description": "Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/",
@@ -3131,26 +3094,6 @@
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Copia o raw e cleansed.holding_identities"
-    },
-    {
-      "description": null,
-      "id": "casaAlvo.pipelineAlvo.binAlvo -> casaAlvo.dataforgeAlvo.cliAlvo: Sobra sem uso (df-o0cc): dataforge jobs run finance_daily",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "bead": "df-o0cc",
-        "codigo": [
-          "workspaces/GetFinance/bin/run.sh",
-          "workspaces/GetFinance/bin/run.ps1"
-        ]
-      },
-      "source": "casaAlvo.pipelineAlvo.binAlvo",
-      "tags": [
-        "sai"
-      ],
-      "target": "casaAlvo.dataforgeAlvo.cliAlvo",
-      "technology": null,
-      "title": "Sobra sem uso (df-o0cc): dataforge jobs run finance_daily"
     },
     {
       "description": null,
@@ -5174,24 +5117,6 @@
       "target": "casaHoje.pipelineHoje.functionsHoje",
       "technology": null,
       "title": "Carrega por exec: conexões"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.pipelineHoje.binHoje -> casaHoje.dataforgeHoje.cliHoje: Sobra sem uso (df-o0cc): dataforge jobs run finance_daily",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "cli",
-        "codigo": [
-          "workspaces/GetFinance/bin/run.sh",
-          "workspaces/GetFinance/bin/run.ps1"
-        ]
-      },
-      "source": "casaHoje.pipelineHoje.binHoje",
-      "tags": [],
-      "target": "casaHoje.dataforgeHoje.cliHoje",
-      "technology": null,
-      "title": "Sobra sem uso (df-o0cc): dataforge jobs run finance_daily"
     },
     {
       "description": null,
