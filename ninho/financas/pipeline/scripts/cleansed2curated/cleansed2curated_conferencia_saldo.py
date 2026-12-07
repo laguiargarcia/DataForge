@@ -1,6 +1,6 @@
 # cleansed2curated_conferencia_saldo.py — task `conferencia_saldo` (df-z4fh.1): a conferência pelo saldo.
 # Flat, top-to-bottom. Lê raw/accounts e raw/transactions (todas as partições, só leitura) e
-# cleansed.transactions, e as divergências explicadas do data/edicao.db (df-y26v); grava
+# cleansed.transactions, e as divergências explicadas das edições, onde estiverem (`onde`: o banco do app ou data/edicao.db; df-y26v); grava
 # curated.conferencia_saldo (inteira), uma linha por conta BANK e intervalo entre dois snapshots. Só mede: não
 # altera lançamento nenhum. A regra está em ninho/financas/conferencias/conferencia_saldo.py. Roda no finance_daily e no
 # reclassificar (o Aplicar do app, depois de marcar um intervalo como explicado).
@@ -12,7 +12,7 @@ import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.conferencia_saldo import EM_ABERTO, ESTADOS, NAO_FECHA, TOLERANCIA, aplicar_explicacoes, conferencia_saldo
-from ninho.financas.regras.edicao import abrir_leitura, ler_explicacoes, retrato
+from ninho.financas.regras.edicao import abrir_leitura, ler_explicacoes, onde, retrato
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # raw (accounts and transactions, every partition)
@@ -39,7 +39,7 @@ conferencia = with_owner(
           on="account_id", how="left"),
     account_owners(dim_account),
 )
-conn = abrir_leitura(_connection_root("edicao"))
+conn = abrir_leitura(onde(_connection_root("banco_app"), _connection_root("edicao")))
 try:
     with retrato(conn):
         explicacoes = {pessoa: ler_explicacoes(conn, pessoa)

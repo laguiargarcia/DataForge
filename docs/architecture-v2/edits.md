@@ -1,7 +1,7 @@
 ---
 topic: Edits contract (the app database, how the pipeline reads what people edited, where the business rules live)
 read_when: Changing where finance edits are stored, how a pipeline script reads them, the "apply" flow, or where classification and editing rules are imported from
-related_issues: [df-8x0m.23.5, df-8x0m.23]
+related_issues: [df-8x0m.23.5, df-8x0m.23, df-8x0m.23.14.10]
 code:
   - ninho/banco.py
   - ninho/financas
@@ -59,7 +59,7 @@ unless said otherwise:
   "apply" route, `tests/ninho/test_aplicar.py::test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_aparece`;
   with the server as a process over HTTP, `tests/ninho/test_esqueleto.py`.
 - only the server writes, and never into a folder that is not a workspace:
-  `test_pasta_que_nao_e_um_workspace_nao_ganha_banco`, `test_o_banco_do_app_e_o_arquivo_da_conexao_edicao_do_workspace`.
+  `test_pasta_que_nao_e_um_workspace_nao_ganha_banco`, `test_sem_edicoes_no_banco_do_app_elas_sao_o_arquivo_da_conexao_edicao_do_workspace`.
 
 Left for later: the `sys.path` rule of the quality gate (df-8x0m.23.14.5; the rules themselves are the
 package `ninho.financas.regras` since df-8x0m.23.14.4); the seed
@@ -218,6 +218,33 @@ How today's `edicao.db` is carried over, and how that is undone:
 - Still written by the pipeline, against this plan: the seed of categories and rules
   (`carga_inicial_edicao`, a task of `finance_demo`). Today's Finanças backend also still writes the
   same file. Tests: `tests/ninho/test_edicoes.py`.
+
+## Where the edits are (df-8x0m.23.14.10.1, 2026-12-07)
+
+The first half of moving the edits into the app database of the house (`NINHO_BANCO`); the command
+that moves them is df-8x0m.23.14.10.2, and its way back is in
+[migration-order.md](migration-order.md), "The data sub-step: the way back".
+
+- The data says where the edits are, not the release installed: `edicao.py::onde(banco_app, antigo)`
+  answers the app database when that file holds the edits tables (the mark is the table `versao`),
+  and `data/edicao.db` otherwise. It only reads and creates neither file. So the code reaches prod
+  before the data moves and nothing changes there, and taking the tables out of the app database
+  sends everyone back to `data/edicao.db`.
+- Everyone who opens the edits asks it. The pipeline scripts (`classify`, `dim_accounts`, the
+  balance check, `dim_investments` and the seed) call it with the two files
+  named by the workspace's connections: `banco_app` (`../../ninho-dados/ninho.db`, outside the
+  workspace like `extratos`) and `edicao`. The server, through `ninho/banco.py::caminho`, which reads the
+  same two connections, so the server and the pipeline cannot name different files. On prod the
+  `banco_app` connection is the file of `NINHO_BANCO`.
+- The table names do not change with the move (the same SQL serves both files); the module's prefix
+  that [server-modules.md](server-modules.md) asks for waits until `data/edicao.db` is gone (df-oh8va).
+- Dev, CI and `finance_demo` stay on `data/edicao.db`: a fresh clone has no edits tables in an app
+  database. They move when `data/edicao.db` goes (df-mqlg5). The `backup` job is unchanged: it zips both files.
+- Tests: `ninho/financas/pipeline/tests/test_edicao.py::test_as_edicoes_estao_no_banco_do_app_so_quando_ele_tem_as_tabelas_delas`,
+  `test_classify_script.py::test_com_as_tabelas_de_edicoes_no_banco_do_app_a_carga_e_a_classificacao_usam_ele`,
+  `tests/ninho/test_edicoes.py::test_com_as_edicoes_no_banco_do_app_a_correcao_e_o_aplicar_passam_por_ele`
+  (one file for the people and the edits, a correction, the apply, and `data/edicao.db` byte for byte
+  as it was) and `::test_todo_script_do_pipeline_que_abre_as_edicoes_pergunta_onde_elas_estao`.
 
 ## Decision
 

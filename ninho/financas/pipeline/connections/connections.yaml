@@ -11,6 +11,12 @@ connections:
   edicao:
     type: sqlite_file
     path: data/edicao.db
+  # The app database of the house server (NINHO_BANCO; <prod>/ninho-dados/ninho.db), outside the
+  # workspace like `extratos`. The finance edits are read from it once it holds their tables, and from
+  # `edicao` until then (ninho.financas.regras.edicao.onde, df-8x0m.23.14.10). No pipeline script writes here.
+  banco_app:
+    type: sqlite_file
+    path: ../../ninho-dados/ninho.db
   # Suspicious findings of the data checks, one JSON file per check (ADR 0004, df-ahua.3); read by
   # scripts/validation/data_warnings.py. Rewritten every run.
   validation:

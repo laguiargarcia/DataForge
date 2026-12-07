@@ -28,6 +28,7 @@ from ninho.financas.regras.edicao import (
     ler_donos,
     ler_explicacoes,
     ler_mapeamento,
+    onde,
     ler_versao,
     ler_versoes,
     leitura_consistente,
@@ -61,6 +62,23 @@ def aberto(tmp_path):
     yield _abrir
     for conexao in conexoes:
         conexao.close()
+
+
+def test_as_edicoes_estao_no_banco_do_app_so_quando_ele_tem_as_tabelas_delas(tmp_path):
+    """df-8x0m.23.14.10.1: the data says where the edits are, and asking creates nothing."""
+    do_app, antigo = tmp_path / "ninho.db", tmp_path / "edicao.db"
+    assert onde(do_app, antigo) == antigo                 # neither exists
+    assert list(tmp_path.iterdir()) == []
+    with closing(sqlite3.connect(do_app)) as conn, conn:   # the app database before the move: other modules' tables only
+        conn.execute("CREATE TABLE lista_itens (id TEXT)")
+    assert onde(do_app, antigo) == antigo
+    abrir(antigo).close()
+    assert onde(do_app, antigo) == antigo
+    abrir(do_app).close()                                  # after the move, with edicao.db still beside it
+    assert onde(do_app, antigo) == do_app
+    with closing(sqlite3.connect(do_app)) as conn, conn:   # after the way back
+        conn.execute("DROP TABLE versao")
+    assert onde(do_app, antigo) == antigo
 
 
 def test_abrir_cria_esquema(aberto):

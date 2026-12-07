@@ -13,7 +13,7 @@ from pathlib import Path
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.edicao import abrir, carga_inicial, dono_ou_provisorio, semear_donos
+from ninho.financas.regras.edicao import abrir, carga_inicial, dono_ou_provisorio, onde, semear_donos
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--dicionario", required=True)
@@ -34,7 +34,7 @@ mapeamento = pl.read_csv(_caminho(args.mapeamento), encoding="utf8", infer_schem
 donos = (pl.read_csv(_caminho(args.donos), encoding="utf8", infer_schema_length=0) if args.donos
          else pl.DataFrame(schema={"account_uuid": pl.String, "pessoa": pl.String}))
 
-with closing(abrir(_connection_root("edicao"))) as conn:   # fecha também quando a carga falha
+with closing(abrir(onde(_connection_root("banco_app"), _connection_root("edicao")))) as conn:   # fecha também quando a carga falha
     n_dic, n_map = carga_inicial(conn, dono_ou_provisorio(conn), dicionario, mapeamento)
     n_donos = semear_donos(conn, dict(donos.select("account_uuid", "pessoa").iter_rows()))
 

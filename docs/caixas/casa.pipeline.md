@@ -23,7 +23,8 @@ and `ninho/financas/pipeline/docs/commands.md` (how to run jobs and scripts).
 
 - Writes the lake (raw, cleansed, curated, paths in `connections/connections.yaml::connections`); it is
   the only writer of it (the target box says so, `arquitetura/alvo.c4`).
-- Reads the app's edits from `data/edicao.db` and never writes it from the ETL: it opens it with
+- Reads the app's edits where they are (the app database once it holds them, `data/edicao.db` until
+  then: `ninho/financas/regras/edicao.py::onde`) and never writes them from the ETL: it opens the file with
   `edicao.abrir_leitura` (`ninho/financas/regras/edicao.py::abrir_leitura`; contract `docs/architecture-v2/edits.md`).
   The exception is the `finance_demo` seed (`scripts/report/carga_inicial_edicao.py`).
 - Does not schedule itself: the triggers live only in prod, outside git (see

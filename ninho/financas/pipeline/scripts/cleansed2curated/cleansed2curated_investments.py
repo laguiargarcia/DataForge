@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.edicao import VariasPessoas, abrir_leitura, ler_apelidos, leitura_consistente
+from ninho.financas.regras.edicao import VariasPessoas, abrir_leitura, ler_apelidos, leitura_consistente, onde
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -109,7 +109,7 @@ upsert_delta_table(
 # of two people nobody's alias is used: the task says so and goes on, and the run ends well (classify
 # works per person since df-8x0m.23.6.8.5), with each holding under its bank's name.
 try:
-    with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
+    with closing(abrir_leitura(onde(_connection_root("banco_app"), _connection_root("edicao")))) as conn, leitura_consistente(conn) as pessoa:
         apelidos = ler_apelidos(conn, pessoa)
 except VariasPessoas as recusa:
     print(f"dim_investment: no alias of the edits database is used ({recusa})")

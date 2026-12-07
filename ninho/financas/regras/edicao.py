@@ -27,7 +27,7 @@ outras: sobe a versão dela, faz dela dona de edições e passa na adoção; só
 """
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -142,6 +142,10 @@ def _criar(conn: sqlite3.Connection) -> None:
         conn.execute(tabela)
 
 
+def _tem_tabela(conn: sqlite3.Connection, tabela: str) -> bool:
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (tabela,)).fetchone() is not None
+
+
 def _tem_pessoa(conn: sqlite3.Connection, tabela: str) -> bool:
     """Se a tabela já é a de depois das pessoas (a tabela que falta não é nem antiga nem nova)."""
     return any(coluna[1] == "pessoa" for coluna in conn.execute(f"PRAGMA table_info({tabela})"))
@@ -246,6 +250,18 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
     # absolute(), não resolve(): resolve() troca uma unidade mapeada pelo caminho de rede, e o SQLite
     # recusa um URI com servidor.
     return sqlite3.connect(f"{caminho.absolute().as_uri()}?mode=ro", uri=True)
+
+
+def onde(banco_app: Path, antigo: Path) -> Path:
+    """O arquivo onde as edições estão (df-8x0m.23.14.10): o banco do app do ninho quando ele já tem as
+    tabelas de edições, o `antigo` (data/edicao.db) até lá. Quem decide é o dado, não a versão instalada
+    (docs/architecture-v2/migration-order.md, "The data sub-step: the way back"): o código novo chega à
+    prod antes da migração, e a volta tira as tabelas do banco do app. Só lê, e não cria nenhum dos dois."""
+    banco_app = Path(banco_app)
+    if not banco_app.is_file():
+        return Path(antigo)
+    with closing(abrir_leitura(banco_app)) as conn:
+        return banco_app if _tem_tabela(conn, T_VERSAO) else Path(antigo)
 
 
 class VariasPessoas(Recusa):
@@ -571,7 +587,7 @@ def apagar_apelido(conn: sqlite3.Connection, pessoa: str | None, holding_uuid: s
 def ler_donos(conn: sqlite3.Connection) -> dict[str, str]:
     """account_uuid -> pessoa, de toda conta que tem dono. Vazio também num banco que ainda não tem a
     tabela (o ETL só lê e não a cria: ela nasce na primeira abertura de escrita do servidor)."""
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (T_DONOS,)).fetchone() is None:
+    if not _tem_tabela(conn, T_DONOS):
         return {}
     return dict(conn.execute(f"SELECT account_uuid, pessoa FROM {T_DONOS} ORDER BY account_uuid"))  # noqa: S608 -- tabela é constante do módulo
 
