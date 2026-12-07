@@ -77,7 +77,7 @@ def _semear(tmp_path, tabelas, donos):
     for tabela, df in (tabelas | {"dim_account": _dim_account(donos)}).items():
         seed(tmp_path, "curated", tabela, df)
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         semear_donos(conn, {conta: dono for conta, dono in donos.items() if dono is not None})
 
 

@@ -208,6 +208,7 @@ def test_com_o_home_do_motor_configurado_aplica_um_workspace_registrado_fora_de_
     fora = tmp_path / "fora" / "outra-pasta"
     fora.parent.mkdir()
     workspace.rename(fora)
+    (home / "ninho-dados").rename(fora.parents[1] / "ninho-dados")   # the banco_app connection is relative to the workspace
     (fora / "workspace.yaml").write_text('name: Registrado\nversion: "1.0"\n', encoding="utf-8")
     (home / "workspaces.yaml").write_text(f"Registrado: {fora.as_posix()}\n", encoding="utf-8")
     monkeypatch.setenv("NINHO_WORKSPACE", str(fora))

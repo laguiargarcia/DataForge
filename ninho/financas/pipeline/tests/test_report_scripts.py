@@ -61,7 +61,7 @@ def _preparar(tmp_path, so_banco=False, carregar=True):
     for t, df in tabelas.items():
         seed(tmp_path, "curated", t, df)
     if carregar:
-        with closing(abrir(tmp_path / "edicao")) as conn:
+        with closing(abrir(tmp_path / "banco_app")) as conn:
             carga_inicial(conn, "p-ana", *_dic_rules())
             # every account is p-ana's, as prod has one owner (classify uses the edits of each account's owner)
             semear_donos(conn, dict.fromkeys(tabelas["fact_transaction"]["account_uuid"].unique().to_list(), "p-ana"))
@@ -97,7 +97,7 @@ def test_classify_aplica_correcao_e_grava_versao(tmp_path):
         ~pl.col("netting_applied").fill_null(False) & pl.col("cash_flag").fill_null(False)
         & pl.col("etl_tag").ne_missing("investment") & (pl.col("amount_signed") < 0)
     )["id"][0]
-    conn = abrir(tmp_path / "edicao")
+    conn = abrir(tmp_path / "banco_app")
     with conn:
         conn.execute("INSERT INTO correcoes VALUES ('p-ana', ?, 'Investimentos'),"
                      " ('p-ana', 'id-que-nao-existe', 'Investimentos')", (alvo,))

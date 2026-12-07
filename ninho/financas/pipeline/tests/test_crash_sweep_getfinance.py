@@ -5,7 +5,7 @@ from scratch, so a process that dies in the middle must not leave it wrong.
   there). raw2cleansed.py is killed before and after each Delta commit; then the next run of the same
   script, on the same raw, must end with the table the uncrashed run wrote. That is the promise of a
   daily job that may die any day: the next day's run puts the table right (raw2cleansed.py, "Accumulate").
-- edicao.db: the owner's edits. edicao.py promises that each write validates, writes and bumps the
+- the edits tables: the owner's edits. edicao.py promises that each write validates, writes and bumps the
   version in one transaction. A kill at each statement of a rename must leave either the whole edit
   with the version bumped, or nothing.
 
@@ -74,7 +74,7 @@ def test_a_raw2cleansed_killed_at_any_delta_commit_is_put_right_by_the_next_run(
     assert {s.point for s in steps} == {"polars.DataFrame.write_delta", "deltalake.table.TableMerger.execute"}
 
 
-# ---------------------------------------------------------------- edicao.db, in SQLite
+# ---------------------------------------------------------------- the edits, in SQLite
 
 _SQL = crash_sweep.WritePoints([f"{_SCENARIOS}.Conn.execute"], after=(f"{_SCENARIOS}.Conn.execute",))
 _BEFORE = {"categorias": ["Mercado"], "mapeamento": ["Mercado"], "correcoes": ["Mercado"], "versao": 0}
@@ -83,9 +83,9 @@ _AFTER = {"categorias": ["Supermercado"], "mapeamento": ["Supermercado"], "corre
 
 
 def _edicao_with_a_category(root: Path, name: str) -> Path:
-    """An edicao.db where the subcategory Mercado has a rule and a correction pointing to it."""
+    """An edits database where the subcategory Mercado has a rule and a correction pointing to it."""
     workdir = root / name
-    conn = scenarios.edicao.abrir(workdir / scenarios.EDICAO_DB)
+    conn = scenarios.edicao.abrir(workdir / scenarios.EDICOES_DB)
     with conn:
         conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Mercado', 'Alimentação', 'Essencial')")
         conn.execute("INSERT INTO mapeamento VALUES ('p-ana', 'padaria ficticia', 'Mercado')")
@@ -95,7 +95,7 @@ def _edicao_with_a_category(root: Path, name: str) -> Path:
 
 
 def _edicao_state(workdir: Path) -> dict:
-    conn = scenarios.edicao.abrir(workdir / scenarios.EDICAO_DB)
+    conn = scenarios.edicao.abrir(workdir / scenarios.EDICOES_DB)
     try:
         state = {t: [s for (s,) in conn.execute(f"SELECT subcategoria FROM {t} ORDER BY rowid")]  # noqa: S608 -- table names are the constants above
                  for t in ("categorias", "mapeamento", "correcoes")}

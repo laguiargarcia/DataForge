@@ -1,5 +1,5 @@
 # tests/test_backup.py — scripts/backup/backup_dados.py (df-sgyf): zips what cannot be
-# rebuilt (raw + edicao.db + the bank statement PDFs, df-z4fh.5 + cleansed.holding_identities,
+# rebuilt (raw + the house app database, which holds the finance edits + the bank statement PDFs, df-z4fh.5 + cleansed.holding_identities,
 # df-jppv.9) into a dated file outside the repo and keeps the newest N.
 # Runs the real script in this process (so coverage counts it, df-qwta) against a throwaway workspace
 # under tmp_path: _workspace_root is that workspace, so connections.yaml and --destino resolve there
@@ -13,7 +13,6 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from ninho.financas.regras import edicao
 from tests import _delta_util
 from tests._delta_util import SCRIPTS, compile_script, exec_functions
 from tests.test_cleansed2curated_investments import (
@@ -26,14 +25,13 @@ _SCRIPT = SCRIPTS / "backup" / "backup_dados.py"
 _CODE = compile_script(_SCRIPT)
 
 
-def _workspace(tmp_path: Path, with_edicao: bool = True) -> Path:
+def _workspace(tmp_path: Path, with_app_db: bool = True) -> Path:
     ws = tmp_path / "ws"
     (ws / "connections").mkdir(parents=True)
     (ws / "connections" / "connections.yaml").write_text(
         "connections:\n"
         "  raw: {type: parquet_dir, path: data/raw/}\n"
         "  cleansed: {type: delta_dir, path: data/cleansed/}\n"
-        "  edicao: {type: sqlite_file, path: data/edicao.db}\n"
         "  banco_app: {type: sqlite_file, path: ../ninho-dados/ninho.db}\n"
         "  extratos: {type: pdf_dir, path: data/extratos/}\n",
         encoding="utf-8",
@@ -41,8 +39,9 @@ def _workspace(tmp_path: Path, with_edicao: bool = True) -> Path:
     part = ws / "data" / "raw" / "transactions" / "ingestion_date=2026-11-01"
     part.mkdir(parents=True)
     (part / "data.parquet").write_bytes(b"raw-bytes")
-    if with_edicao:
-        conn = sqlite3.connect(ws / "data" / "edicao.db")
+    if with_app_db:
+        (tmp_path / "ninho-dados").mkdir()
+        conn = sqlite3.connect(tmp_path / "ninho-dados" / "ninho.db")
         conn.execute("CREATE TABLE categorias (subcategoria TEXT)")
         conn.execute("INSERT INTO categorias VALUES ('mercado')")
         conn.commit()
@@ -64,15 +63,15 @@ def _run(ws: Path, destino: str, manter: int, *mais: str) -> int:
     return 0
 
 
-def test_zip_holds_raw_and_a_readable_copy_of_edicao(tmp_path):
+def test_zip_holds_raw_and_a_readable_copy_of_the_app_database_with_the_edits(tmp_path):
     ws = _workspace(tmp_path)
     assert _run(ws, "../backups", 3) == 0
     zips = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     assert len(zips) == 1
     with zipfile.ZipFile(zips[0]) as z:
         assert z.read("raw/transactions/ingestion_date=2026-11-01/data.parquet") == b"raw-bytes"
-        z.extract("edicao.db", tmp_path / "restored")
-    conn = sqlite3.connect(tmp_path / "restored" / "edicao.db")
+        z.extract("ninho.db", tmp_path / "restored")
+    conn = sqlite3.connect(tmp_path / "restored" / "ninho.db")
     assert conn.execute("SELECT subcategoria FROM categorias").fetchall() == [("mercado",)]
     conn.close()
 
@@ -85,7 +84,7 @@ def test_a_leftover_partition_temp_file_is_not_backed_up(tmp_path):
     assert _run(ws, "../backups", 3) == 0
     (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     with zipfile.ZipFile(zipped) as z:
-        assert sorted(z.namelist()) == ["edicao.db", "raw/transactions/ingestion_date=2026-11-01/data.parquet"]
+        assert sorted(z.namelist()) == ["ninho.db", "raw/transactions/ingestion_date=2026-11-01/data.parquet"]
 
 
 def test_the_statement_pdfs_go_into_the_zip(tmp_path, capsys):
@@ -105,7 +104,7 @@ def test_the_statement_pdfs_go_into_the_zip(tmp_path, capsys):
 
 def test_the_statement_pdfs_beside_the_house_app_database_go_into_the_zip(tmp_path, capsys):
     """df-qut6.1: the statement folder is the house server's, outside the workspace; the connection path is
-    relative to the workspace, like --ninho, and the zip keeps them under extratos/."""
+    relative to the workspace, like the app database's, and the zip keeps them under extratos/."""
     ws = _workspace(tmp_path)
     conexoes = ws / "connections" / "connections.yaml"
     conexoes.write_text(conexoes.read_text(encoding="utf-8").replace("path: data/extratos/", "path: ../ninho-dados/extratos/"),
@@ -140,7 +139,7 @@ def test_a_missing_statement_folder_is_no_error(tmp_path, capsys):
 def test_the_house_app_database_goes_into_the_zip_as_a_readable_copy(tmp_path, capsys):
     """df-8x0m.23.20.11: ninho.db lives outside the workspace and has no rebuild; it is the file of the
     banco_app connection (df-our8y)."""
-    ws = _workspace(tmp_path)
+    ws = _workspace(tmp_path, with_app_db=False)
     (tmp_path / "ninho-dados").mkdir()
     conn = sqlite3.connect(tmp_path / "ninho-dados" / "ninho.db")
     conn.execute("PRAGMA journal_mode=WAL")   # the last writes are in the -wal file, which a copy of the file alone would miss
@@ -149,24 +148,13 @@ def test_the_house_app_database_goes_into_the_zip_as_a_readable_copy(tmp_path, c
     conn.commit()
     assert _run(ws, "../backups", 3) == 0   # with the writer still connected
     conn.close()
-    assert "+ ninho.db, as edições em edicao.db," in capsys.readouterr().out
+    assert "+ ninho.db + " in capsys.readouterr().out
     (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     with zipfile.ZipFile(zipped) as z:
-        assert "edicao.db" in z.namelist()
         z.extract("ninho.db", tmp_path / "restored")
     restored = sqlite3.connect(tmp_path / "restored" / "ninho.db")
     assert restored.execute("SELECT texto FROM lista_itens").fetchall() == [("leite",)]
     restored.close()
-
-
-def test_without_the_house_app_database_the_zip_goes_without_it_and_says_so(tmp_path, capsys):
-    ws = _workspace(tmp_path)
-    assert _run(ws, "../backups", 3) == 0
-    assert "+ sem ninho.db, as edições em edicao.db," in capsys.readouterr().out
-    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
-    with zipfile.ZipFile(zipped) as z:
-        assert "ninho.db" not in z.namelist()
-    assert not (tmp_path / "ninho-dados").exists()   # the backup only reads it
 
 
 def test_the_house_app_database_of_prod_has_one_name_the_connection():
@@ -176,54 +164,6 @@ def test_the_house_app_database_of_prod_has_one_name_the_connection():
     assert set(job["tasks"][0]["params"]) == {"destino", "manter"}
     conexoes = yaml.safe_load((SCRIPTS.parent / "connections" / "connections.yaml").read_text(encoding="utf-8"))
     assert conexoes["connections"]["banco_app"]["path"] == "../../ninho-dados/ninho.db"
-
-
-def _app_database_with_the_edits(tmp_path: Path) -> Path:
-    """The app database after the edits moved into it (df-8x0m.23.14.10): it holds their tables."""
-    (tmp_path / "ninho-dados").mkdir()
-    do_app = tmp_path / "ninho-dados" / "ninho.db"
-    edicao.abrir(do_app).close()
-    return do_app
-
-
-def test_with_the_edits_in_the_app_database_the_zip_holds_them_and_says_where_they_are(tmp_path, capsys):
-    ws = _workspace(tmp_path)
-    _app_database_with_the_edits(tmp_path)
-    assert _run(ws, "../backups", 3) == 0
-    assert "+ edicao.db + " in (saida := capsys.readouterr().out)
-    assert "+ ninho.db, as edições em ninho.db," in saida
-    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
-    with zipfile.ZipFile(zipped) as z:
-        z.extract("ninho.db", tmp_path / "restored")
-    restored = sqlite3.connect(tmp_path / "restored" / "ninho.db")
-    assert restored.execute("SELECT count(*) FROM versao").fetchone() == (0,)
-    restored.close()
-
-
-def test_with_the_edits_in_the_app_database_a_missing_edicao_is_no_error(tmp_path, capsys):
-    """After data/edicao.db is gone (df-mqlg5) the backup still runs: what it needs is the file the
-    edits are in."""
-    ws = _workspace(tmp_path, with_edicao=False)
-    _app_database_with_the_edits(tmp_path)
-    assert _run(ws, "../backups", 3) == 0
-    assert "+ sem edicao.db + " in capsys.readouterr().out
-    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
-    with zipfile.ZipFile(zipped) as z:
-        assert "ninho.db" in z.namelist()
-        assert "edicao.db" not in z.namelist()
-    assert not (ws / "data" / "edicao.db").exists()
-
-
-def test_an_app_database_without_the_edits_does_not_stand_in_for_a_missing_edicao(tmp_path):
-    ws = _workspace(tmp_path, with_edicao=False)
-    (tmp_path / "ninho-dados").mkdir()
-    conn = sqlite3.connect(tmp_path / "ninho-dados" / "ninho.db")
-    conn.execute("CREATE TABLE lista_itens (texto TEXT)")
-    conn.commit()
-    conn.close()
-    assert _run(ws, "../backups", 3) != 0
-    assert not list((tmp_path / "backups").glob("getfinance-*"))
-    assert not (ws / "data" / "edicao.db").exists()
 
 
 def test_destination_is_relative_to_the_workspace_not_the_cwd(tmp_path, monkeypatch):
@@ -244,10 +184,10 @@ def test_keeps_only_the_newest_n(tmp_path):
     assert not list((tmp_path / "backups").glob("*.parcial"))
 
 
-def test_missing_edicao_fails_and_creates_nothing(tmp_path):
-    ws = _workspace(tmp_path, with_edicao=False)
+def test_a_missing_app_database_fails_and_creates_nothing(tmp_path):
+    ws = _workspace(tmp_path, with_app_db=False)
     assert _run(ws, "../backups", 3) != 0
-    assert not (ws / "data" / "edicao.db").exists()   # sqlite must not create an empty one
+    assert not (tmp_path / "ninho-dados").exists()   # sqlite must not create an empty one; the backup only reads
     assert not list((tmp_path / "backups").glob("getfinance-*"))
 
 
@@ -266,7 +206,7 @@ def test_missing_raw_fails_and_creates_nothing(tmp_path):
 
 def test_a_zip_that_fails_its_check_is_removed_and_nothing_is_kept(tmp_path, monkeypatch):
     ws = _workspace(tmp_path)
-    monkeypatch.setattr(zipfile.ZipFile, "testzip", lambda self: "edicao.db")
+    monkeypatch.setattr(zipfile.ZipFile, "testzip", lambda self: "ninho.db")
     assert _run(ws, "../backups", 3) != 0
     assert list((tmp_path / "backups").iterdir()) == []   # neither the final zip nor the .parcial
 
@@ -296,7 +236,7 @@ def test_the_holding_identities_go_into_the_zip_and_a_restore_keeps_every_holdin
     assert before["inv-a"] == "apelidado-a"
 
     assert _run(ws, "../backups", 3) == 0
-    assert "+ holding_identities +" in capsys.readouterr().out
+    assert "+ holding_identities," in capsys.readouterr().out
     shutil.rmtree(lake / "cleansed" / "holding_identities")
     shutil.rmtree(lake / "curated" / "dim_investment")
     assert _dim_investments(ws)["inv-a"] != "apelidado-a"   # what a lost table costs
@@ -316,7 +256,7 @@ def test_a_lake_without_the_holding_identities_is_backed_up_as_before(tmp_path, 
     """A lake from before df-jppv.1 has no cleansed.holding_identities: the zip goes without it and says so."""
     ws = _workspace(tmp_path)
     assert _run(ws, "../backups", 3) == 0
-    assert "+ sem holding_identities +" in capsys.readouterr().out
+    assert "+ sem holding_identities," in capsys.readouterr().out
     (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     with zipfile.ZipFile(zipped) as z:
-        assert sorted(z.namelist()) == ["edicao.db", "raw/transactions/ingestion_date=2026-11-01/data.parquet"]
+        assert sorted(z.namelist()) == ["ninho.db", "raw/transactions/ingestion_date=2026-11-01/data.parquet"]

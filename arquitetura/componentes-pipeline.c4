@@ -315,13 +315,6 @@ model {
       codigo ['ninho/financas/relatorio/report_lib.py']
     }
   }
-  casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa edicao: pergunta em que banco as edições estão' {
-    metadata {
-      codigo [
-        'ninho/financas/pipeline/scripts/backup/backup_dados.py'
-      ]
-    }
-  }
   casaHoje.pipelineHoje.conferenciasHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa classificacao' {
     metadata {
       codigo [
@@ -409,11 +402,6 @@ model {
     }
   }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.lagoHoje 'Copia o raw e cleansed.holding_identities' {
-    metadata {
-      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
-    }
-  }
-  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.edicaoHoje 'Copia pela API de backup do SQLite' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }

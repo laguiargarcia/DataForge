@@ -13,11 +13,11 @@ cannot be rebuilt.
 
 ## What it does, and what not
 
-- Zips `data/raw`, a copy of `data/edicao.db`, the `extratos` connection's folder, `ninho-dados/extratos` (the PDFs, df-z4fh.5), the
+- Zips `data/raw`, a copy of ninho's `ninho.db` (people, list, wishes and the finance edits;
+  df-8x0m.23.20.11), found by the `banco_app` connection, the one name the readers of the edits use
+  too (df-our8y, df-mqlg5.1), the `extratos` connection's folder, `ninho-dados/extratos` (the PDFs, df-z4fh.5), and the
   Delta folder `data/cleansed/holding_identities` (the identity of each holding, which raw does not
-  rebuild: [cleansed2curated](casa.pipeline.cleansed2curated.md); df-jppv.9) and, when the
-  file exists, ninho's `ninho.db` (df-8x0m.23.20.11), found by the `banco_app` connection, the one
-  name the readers of the edits use too (df-our8y).
+  rebuild: [cleansed2curated](casa.pipeline.cleansed2curated.md); df-jppv.9).
 - Leaves out the rest of cleansed (rebuilt from raw) and curated (the header comment of
   `scripts/backup/backup_dados.py`). The one curated table that accumulates and no job rebuilds is
   in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (df-0xtw; zip it
@@ -27,13 +27,11 @@ cannot be rebuilt.
 
 ## Rules and invariants
 
-- SQLite files are copied with the SQLite backup API from a read-only connection, not a file copy, so
-  a copy is consistent while the app writes (`scripts/backup/backup_dados.py::bancos`).
-- Fails, creating nothing, if raw or the file the edits are in is missing: `ninho.db` once it holds the
-  edits tables, `edicao.db` until then (`ninho/financas/regras/edicao.py::onde`; the output says which,
-  `as edições em ...`). The other of the two goes into the zip when it exists. A missing statements folder,
-  `holding_identities` (a lake from before df-jppv.1) or a `ninho.db` that does not hold the edits is no error: the output says
-  `sem holding_identities` or `sem ninho.db`, and a missing statements folder shows as 0 extratos.
+- The database is copied with the SQLite backup API from a read-only connection, not a file copy, so
+  the copy is consistent while the app writes (`scripts/backup/backup_dados.py::origem`).
+- Fails, creating nothing, if raw or `ninho.db` is missing (df-mqlg5.1: the edits are in it). A missing
+  statements folder or `holding_identities` (a lake from before df-jppv.1) is no error: the output says
+  `sem holding_identities`, and a missing statements folder shows as 0 extratos.
 - `holding_identities` goes into the zip as a copy of its files, not through a Delta read: the
   table only grows by MERGE in `finance_daily`, which does not run at the weekly backup's hour
   (`scripts/backup/backup_dados.py::arquivos_identidades`).

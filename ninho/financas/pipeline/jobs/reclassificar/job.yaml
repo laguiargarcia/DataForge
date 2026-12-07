@@ -46,7 +46,7 @@ tasks:
     depends_on: [dim_investments]
 
   # A conferência pelo saldo e os suspeitos (df-y26v): o Aplicar também leva à tela Conferência um intervalo
-  # marcado como explicado no edicao.db. Leem raw e cleansed só para ler; não chamam o Pluggy.
+  # marcado como explicado nas edições (banco do app). Leem raw e cleansed só para ler; não chamam o Pluggy.
   - name: conferencia_saldo
     script: cleansed2curated/cleansed2curated_conferencia_saldo.py
     params:

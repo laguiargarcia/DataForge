@@ -15,7 +15,7 @@ the data, and protected nothing that cannot be rebuilt.
 `scripts/synthetic/generate_synthetic_data.py`, which writes six months of fabricated Pluggy
 payloads (fixed seed and date, so every run is the same) instead of calling Pluggy. It needs no
 `.env`. Its versioned input is `config/edicao/*.csv` (the categories and rules, seeded into
-`data/edicao.db` by the task `seed_edicao` when it is empty, and `donos.csv`, which gives both synthetic
+the app database, `../../ninho-dados/ninho.db`, by the task `seed_edicao` when it is empty, and `donos.csv`, which gives both synthetic
 accounts to the placeholder owner `provisorio`, the seeded dictionary's, while no account has an owner:
 `classify` uses the dictionary of each account's owner); the synthetic holdings get derived
 identities and keep their own names (no alias is seeded). From a DataForge venv, with `DATAFORGE_HOME` set to the DataForge
@@ -34,8 +34,8 @@ The demo and the real data never share a `data/raw/`:
   file `data/raw/SYNTHETIC`), and otherwise exits 1 before writing anything. Every demo task that
   writes waits for `fetch`, so on a checkout with real data the demo writes nothing and ends failed.
 - The real fetch (`landing/landing2raw.py`) refuses a `data/raw/` that holds `SYNTHETIC`, before any
-  Pluggy call. **To go from the demo to real data, delete `data/` first**: the demo's
-  `data/edicao.db` and curated tables are synthetic too.
+  Pluggy call. **To go from the demo to real data, delete `data/` and the demo's `../../ninho-dados/ninho.db` first**: the demo's
+  edits and curated tables are synthetic too.
 
 `tests/test_finance_demo.py` keeps every other task equal to `finance_daily`'s (the intended
 differences are that the demo's `calendar` waits for `fetch` and its `dim_accounts` for `seed_edicao`):
@@ -45,7 +45,7 @@ change a task in both job files.
 
 The screens over the report tables (Resumo, Conferência, Categorias, Transações, Extratos) are the
 finance module of ninho, the house app (`ninho/financas` for the server, `ninho/telas` for the screen;
-`docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to the edits tables (on prod, in the house app's database since 2026-12-07; in dev and the demo, in `data/edicao.db`: `docs/architecture-v2/edits.md`, "Where the edits are"; the validations live in
+`docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to the edits tables of the house app's database (`docs/architecture-v2/edits.md`, "Where the edits are"; the validations live in
 `ninho/financas/regras/edicao.py`, the one module that writes there); the numbers change only after
 **Aplicar**, which asks the engine for a `reclassificar` run.
 
@@ -67,9 +67,8 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 | Data | Rebuildable? | How |
 |---|---|---|
 | `data/raw/` | **No.** Pluggy only returns a short window of history | Backed up weekly by the `backup` job |
-| The edits (categories, rules and corrections you edit): on prod, tables of `../../ninho-dados/ninho.db` below; `data/edicao.db` there is the copy of 2026-12-07, when they moved | **No** | Same backup |
 | `../../ninho-dados/extratos/` (the bank statement PDFs, beside the house app's database; outside the workspace) | **No.** The bank's app exports them | Same backup |
-| `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes and the finance edits; outside the workspace) | **No** | Same backup |
+| `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes and the finance edits, that is, the categories, rules and corrections you edit; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
@@ -78,7 +77,7 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 
 Rules that follow from this table:
 
-- **Never write to `data/raw/`, `data/edicao.db` or `../../ninho-dados/ninho.db` from an experiment, a test or a one-off script.**
+- **Never write to `data/raw/` or `../../ninho-dados/ninho.db` from an experiment, a test or a one-off script.**
   Only `landing/landing2raw.py` writes raw (one partition per UTC day; a same-day rerun merges into it by id, df-fs58), and only the house server or
   `scripts/report/carga_inicial_edicao.py` writes the edits. A change to `landing2raw.py` deserves
   extra care: it is the one script whose bug cannot be undone by a rerun.
@@ -90,13 +89,12 @@ Rules that follow from this table:
 
 ## Backup
 
-`jobs/backup` (trigger `triggers/backup.yaml`, weekly) zips `data/raw/`, a consistent copy of
-`data/edicao.db`, the statement PDFs of `../../ninho-dados/extratos/` (the connection `extratos`), the Delta folder
+`jobs/backup` (trigger `triggers/backup.yaml`, weekly) zips `data/raw/`, the statement PDFs of `../../ninho-dados/extratos/` (the connection `extratos`), the Delta folder
 `data/cleansed/holding_identities/` (where the lake has it) and a consistent copy of the house app's
-database (`../../ninho-dados/ninho.db`, the `banco_app` connection; where it does not exist the zip goes without it) into `../../../_backups/GetFinance/` (relative to the prod workspace, so
+database (`../../ninho-dados/ninho.db`, the `banco_app` connection, with the finance edits in it; the job fails without it) into `../../../_backups/GetFinance/` (relative to the prod workspace, so
 `projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
-`data/raw/`, `edicao.db` over `data/edicao.db`, `extratos/` over `../../ninho-dados/extratos/` and
+`data/raw/`, `extratos/` over `../../ninho-dados/extratos/` and
 `cleansed/holding_identities/` over `data/cleansed/holding_identities/`, then rebuild the rest of cleansed
 with `reprocess.py` (it does not bring back `holding_identities`: without it a holding whose identity
 was given by hand gets a new one, DataForge df-jppv.9). To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
@@ -149,7 +147,7 @@ The report logic:
   (active installments, next-bill items), `ninho/financas/relatorio/report_lib.py` (cartão, investimentos,
   liquidez);
 - task scripts, in `scripts/report/`: `classify.py` → `curated.fact_transaction_classified` and `curated.edicao_aplicada`
-  (the `versao` of `edicao.db` it used); `report_curated.py` →
+  (the `versao` of the edits it used); `report_curated.py` →
   `curated.report_*`, summed per (month, `pessoa`), the rows of accounts nobody owns as `pessoa` null
   (df-8x0m.23.6.8.6). Both run at the end of `finance_daily` and, alone, as the job `reclassificar`
   (no Pluggy), which also rebuilds `curated.conferencia_saldo` and `curated.lancamentos_suspeitos` so an
@@ -159,7 +157,7 @@ The report logic:
 Categories (`categorias`), rules (`mapeamento`), per-transaction corrections (`correcoes`, Pluggy id
 → subcategory; a correction beats every other step, `etl_tag` included) and explained divergences of the
 balance check (`explicacoes`: account, interval end, the `diferenca` at marking, reason) are user data in
-the edits tables (connection `banco_app` on prod, `edicao` in dev), with `versao`, a counter every write bumps. Their content has
+the edits tables (connection `banco_app`), with `versao`, a counter every write bumps. Their content has
 real names: never put it in git, a canvas or a public repo. A correction reaches every report that
 reads categories: `report_saude*`, the classified list, the bill items and the investment flows of
 `report_investimentos` (a row corrected to `Investimentos` counts as applied, one corrected away from

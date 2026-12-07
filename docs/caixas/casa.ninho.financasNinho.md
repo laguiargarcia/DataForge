@@ -100,9 +100,8 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
 - Every write goes through the workspace's `edicao` rules (what a write does there:
   [regras](casa.pipeline.regras.md)); a refusal keeps its reason (`invalido`, `conflito`,
   `ausente`) and the route maps it to 422, 409, 404 (`ninho/financas/rotas.py::_STATUS`, `::_recusada`).
-- The edits file is told by the workspace's `connections.yaml`: the `banco_app` entry (the app
-  database) once that file holds the edits tables, the `edicao` entry until then
-  ([edits](../architecture-v2/edits.md), "Where the edits are"). The same two entries the pipeline
+- The edits file is told by the workspace's `connections.yaml`: the `banco_app` entry, the app
+  database ([edits](../architecture-v2/edits.md), "Where the edits are"). The same entry the pipeline
   reads, so the two can never name different files (`ninho/banco.py::caminho`).
 - Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
   read on a thread that then ends crashes the process later (df-5lk8). `_ler` is the only read of the lake in ninho, each call
@@ -157,12 +156,13 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 - The edits have an owner, the person's id: the routes pass the person logged in and the ids of the people with
   the module, with which the first open migrates a database from before the owners; more than one such
   person refuses with 409 ([edits.md](../architecture-v2/edits.md), "Edits per person").
-- ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
-  `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls the workspace's `edicao.abrir`
-  (`ninho/financas/regras/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
-  opposite of `ninho.db`, whose folder the server never creates ([ninho.db](casa.bancoNinho.md)).
-- `ninho/banco.py` opens the finance edits file, not the app database; that is
-  `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).
+- ninho creates the edits file when it is missing, folder, file and schema, even on a
+  `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls `edicao.abrir`
+  (`ninho/financas/regras/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). In dev or a test whose
+  workspace has no `../../ninho-dados`, that creates the folder outside the workspace; on prod it is the
+  folder of `NINHO_BANCO`, whose absence already answers 503 ([ninho.db](casa.bancoNinho.md)).
+- `ninho/banco.py` opens the file of the workspace's `banco_app` connection, `ninho/servidor/banco.py`
+  the one of `NINHO_BANCO`: the same file on prod, not necessarily in dev ([ninho.db](casa.bancoNinho.md)).
 
 ## Who it talks to
 
@@ -171,7 +171,7 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 | [Núcleo](casa.ninho.servidor.md) → here: answers `/api/financas` for module `financas` | `docs/architecture-v2/server-modules.md` |
 | Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
-| Here → `edicao.db`: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
+| Here → the edits tables of the app database: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
 | Here → the rules and checks the pipeline also imports (`ninho/financas/regras`, `ninho/financas/conferencias`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho`, `ninho/financas/avisos.py::caminho` |
 | Here → the pending notices file: reads it | [operations.md](../architecture-v2/operations.md), "Notice of a failure"; [validation](casa.pipeline.validation.md) |

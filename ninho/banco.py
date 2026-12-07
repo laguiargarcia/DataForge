@@ -2,10 +2,9 @@
 docs/architecture-v2/edits.md).
 
 Here: the finance edits, each with an owner (a person's id). They are in the file the workspace's
-pipeline reads them from, so the pipeline sees an edit without a copy: the app database of the house
-(the ``banco_app`` connection: on prod, the file of ``NINHO_BANCO``) once it holds their tables, and
-``data/edicao.db`` (the ``edicao`` connection) until they are moved there (df-8x0m.23.14.10). The server
-creates the file and its tables on first use; the pipeline opens it read-only.
+pipeline reads them from, so the pipeline sees an edit without a copy: the ``banco_app`` connection of
+the workspace (on prod, the file of ``NINHO_BANCO``; df-mqlg5.1). The server creates the file and
+its tables on first use; the pipeline opens it read-only.
 """
 import sqlite3
 from collections.abc import Iterator
@@ -17,19 +16,12 @@ import yaml
 from ninho.financas.regras import edicao
 
 
-def arquivos(workspace: Path) -> tuple[Path, Path]:
-    """The two files the finance edits may be in, named by the workspace's connections: ``banco_app``
-    (the app database) and ``edicao`` (``data/edicao.db``). The same two entries the pipeline reads,
-    so the server and the pipeline can never name two different files."""
+def caminho(workspace: Path) -> Path:
+    """The file where the finance edits are: the one the workspace's ``banco_app`` connection names,
+    the same entry the pipeline reads, so the server and the pipeline can never name two files."""
     texto = (workspace / "connections" / "connections.yaml").read_text(encoding="utf-8")
     conexoes = yaml.safe_load(texto)["connections"]  # noqa: TID251 -- ninho cannot import dataforge.yamlio; this small file is read once per request
-    return workspace / conexoes["banco_app"]["path"], workspace / conexoes["edicao"]["path"]
-
-
-def caminho(workspace: Path) -> Path:
-    """The file where the finance edits are: the app database once it holds their tables, the
-    ``edicao`` connection until then (``edicao.onde``)."""
-    return edicao.onde(*arquivos(workspace))
+    return workspace / conexoes["banco_app"]["path"]
 
 
 @contextmanager

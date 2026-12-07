@@ -7,7 +7,7 @@ from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.edicao import abrir_leitura, ler_donos, onde
+from ninho.financas.regras.edicao import abrir_leitura, ler_donos
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed
@@ -105,7 +105,7 @@ for a in accounts:
 
 # Whose each account is: the admin's mark in the edits database (contas_donos, read-only;
 # df-8x0m.23.6.8.4). No database or no table yet: nobody owns any account.
-with closing(abrir_leitura(onde(_connection_root("banco_app"), _connection_root("edicao")))) as conn:
+with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
     owners = ler_donos(conn)
 
 # dim_account: account_uuid, pluggy_account_id, name=alias, institution, type, currency, and the

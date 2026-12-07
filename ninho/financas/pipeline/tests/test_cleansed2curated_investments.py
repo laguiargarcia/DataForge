@@ -506,7 +506,7 @@ def test_due_date_carried_to_dim_as_the_brasilia_day(tmp_path):
 
 
 def _give_alias(tmp_path: Path, pessoa: str, holding_uuid: str, apelido: str) -> None:
-    with closing(edicao.abrir(tmp_path / "edicao")) as conn:
+    with closing(edicao.abrir(tmp_path / "banco_app")) as conn:
         edicao.salvar_apelido(conn, pessoa, holding_uuid, apelido)
 
 
