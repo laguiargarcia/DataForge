@@ -79,6 +79,21 @@ def aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connecti
         raise Recusa(recusa.motivo, str(recusa)) from recusa
 
 
+def mudar_de_arquivo(workspace: Path, banco_do_app: Path, volta: bool) -> dict[str, int]:
+    """Moves the edits tables from the workspace's ``data/edicao.db`` into the app database, or back
+    with ``volta``; answers the rows of each table (docs/architecture-v2/edits.md, "Moving the edits").
+    ``banco_do_app`` is the app database of whoever asks: refused when it is not the file the workspace's
+    ``banco_app`` connection names, which is where the server and the pipeline look for the edits."""
+    do_app, antigo = banco.arquivos(workspace)
+    if not (do_app.is_file() and banco_do_app.is_file() and do_app.samefile(banco_do_app)):
+        raise Recusa("conflito", "o banco do app deste comando (--banco ou NINHO_BANCO) não é o arquivo da conexão "
+                                 "banco_app do workspace, onde o servidor e o pipeline procuram as edições")
+    try:
+        return (edicao.trazer_do_banco_do_app if volta else edicao.levar_para_o_banco_do_app)(do_app, antigo)
+    except edicao.Recusa as recusa:
+        raise Recusa(recusa.motivo, str(recusa)) from recusa
+
+
 def gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *args: str | float | None) -> None:
     """One write of the person through the rules module (``funcao`` is its function), with its refusal
     turned into this module's."""

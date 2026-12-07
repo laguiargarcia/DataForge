@@ -118,6 +118,8 @@ _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
 _EDITAVEIS = (*_NOMES[:-1], T_APELIDOS)
 # O que a adoção passa do dono provisório para a pessoa (a versão se soma à parte).
 _ADOTADAS = (*_EDITAVEIS, T_DONOS)
+# Todas as tabelas de edições: o que muda de arquivo entre o data/edicao.db e o banco do app.
+_TODAS = (*_ADOTADAS, T_VERSAO)
 # As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
 _ANTIGAS = {
     T_CATEGORIAS: ("subcategoria", "categoria", "tipo"),
@@ -142,8 +144,9 @@ def _criar(conn: sqlite3.Connection) -> None:
         conn.execute(tabela)
 
 
-def _tem_tabela(conn: sqlite3.Connection, tabela: str) -> bool:
-    return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (tabela,)).fetchone() is not None
+def _tem_tabela(conn: sqlite3.Connection, tabela: str, banco: str = "main") -> bool:
+    achada = conn.execute(f"SELECT 1 FROM {banco}.sqlite_master WHERE type = 'table' AND name = ?", (tabela,))  # noqa: S608 -- banco é nome fixo deste módulo
+    return achada.fetchone() is not None
 
 
 def _tem_pessoa(conn: sqlite3.Connection, tabela: str) -> bool:
@@ -262,6 +265,91 @@ def onde(banco_app: Path, antigo: Path) -> Path:
         return Path(antigo)
     with closing(abrir_leitura(banco_app)) as conn:
         return banco_app if _tem_tabela(conn, T_VERSAO) else Path(antigo)
+
+
+_OUTRO = "outro"   # o nome, na conexão, do segundo arquivo de uma mudança
+
+
+def _copiar(conn: sqlite3.Connection, de: str, para: str) -> dict[str, int]:
+    """As linhas de cada tabela de edições do banco `de` no lugar das do banco `para`, que já tem as
+    tabelas; devolve quantas por tabela. Dentro da transação de quem chama."""
+    linhas = {}
+    for tabela in _TODAS:
+        conn.execute(f"DELETE FROM {para}.{tabela}")  # noqa: S608 -- nomes fixos deste módulo
+        if not _tem_tabela(conn, tabela, de):   # um banco de antes de a tabela existir
+            linhas[tabela] = 0
+            continue
+        colunas = ", ".join(coluna[1] for coluna in conn.execute(f"PRAGMA {para}.table_info({tabela})"))
+        linhas[tabela] = conn.execute(f"INSERT INTO {para}.{tabela} ({colunas}) SELECT {colunas} FROM {de}.{tabela}").rowcount  # noqa: S608 -- nomes fixos deste módulo
+    return linhas
+
+
+def _mudar(principal: Path, outro: str, passo) -> dict[str, int]:
+    """`passo(conn)` numa transação só sobre os dois arquivos: `principal` aberto para escrita e `outro` (um
+    URI) anexado com o nome `_OUTRO`. Tudo ou nada: um erro desfaz, nos dois."""
+    conn = sqlite3.connect(principal.absolute().as_uri(), uri=True, isolation_level=None)
+    try:
+        conn.execute(f"ATTACH DATABASE ? AS {_OUTRO}", (outro,))
+        conn.execute(_ESCRITA)
+        try:
+            linhas = passo(conn)
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+        return linhas
+    finally:
+        conn.close()
+
+
+def _exigir_de_agora(arquivo: Path, o_que: str) -> None:
+    with closing(abrir_leitura(arquivo)) as conn:
+        if _antigo(conn):
+            raise Recusa("conflito", f"{o_que} ainda é de antes das pessoas: o servidor o migra na primeira "
+                                     "abertura (abra a tela de finanças uma vez)")
+
+
+def levar_para_o_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
+    """Copia as tabelas de edições do `antigo` (data/edicao.db) para o banco do app e devolve quantas linhas
+    por tabela (df-8x0m.23.14.10.2; docs/architecture-v2/migration-order.md, "The data sub-step: the way
+    back"). O `antigo` é aberto só para leitura e fica como estava. As tabelas nascem no banco do app na mesma
+    transação da cópia: `onde` só passa a responder o banco do app com as edições já lá. Recusa, sem mudar
+    nada, quando um dos arquivos falta, quando o banco do app já tem as edições (um segundo uso não põe as
+    de antes por cima das novas) ou quando o `antigo` ainda é de antes das pessoas."""
+    banco_app, antigo = Path(banco_app), Path(antigo)
+    for arquivo, nome in ((banco_app, "o banco do app"), (antigo, "o banco de edições do workspace")):
+        if not arquivo.is_file():
+            raise Recusa("ausente", f"{nome} não existe")
+    _exigir_de_agora(antigo, "o banco de edições do workspace")
+
+    def passo(conn: sqlite3.Connection) -> dict[str, int]:
+        if _tem_tabela(conn, T_VERSAO):
+            raise Recusa("conflito", "o banco do app já tem as edições")
+        _criar(conn)
+        return _copiar(conn, _OUTRO, "main")
+
+    return _mudar(banco_app, f"{antigo.absolute().as_uri()}?mode=ro", passo)
+
+
+def trazer_do_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
+    """O caminho de volta de `levar_para_o_banco_do_app`: as tabelas de edições do banco do app, com o que foi
+    editado depois da mudança, ficam no lugar das do `antigo` (criado se faltar) e saem do banco do app, numa
+    transação só; `onde` volta a responder o `antigo`. Devolve quantas linhas por tabela. Recusa, sem mudar
+    nada, quando o banco do app não tem as edições. As outras tabelas do banco do app não são tocadas."""
+    banco_app, antigo = Path(banco_app), Path(antigo)
+    if onde(banco_app, antigo) != banco_app:
+        raise Recusa("ausente", "o banco do app não tem as edições")
+    if antigo.is_file():
+        _exigir_de_agora(antigo, "o banco de edições do workspace")
+
+    def passo(conn: sqlite3.Connection) -> dict[str, int]:
+        _criar(conn)
+        linhas = _copiar(conn, _OUTRO, "main")
+        for tabela in _TODAS:
+            conn.execute(f"DROP TABLE IF EXISTS {_OUTRO}.{tabela}")
+        return linhas
+
+    return _mudar(antigo, banco_app.absolute().as_uri(), passo)
 
 
 class VariasPessoas(Recusa):

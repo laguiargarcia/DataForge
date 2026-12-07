@@ -246,6 +246,32 @@ that moves them is df-8x0m.23.14.10.2, and its way back is in
   (one file for the people and the edits, a correction, the apply, and `data/edicao.db` byte for byte
   as it was) and `::test_todo_script_do_pipeline_que_abre_as_edicoes_pergunta_onde_elas_estao`.
 
+## Moving the edits (df-8x0m.23.14.10.2, 2026-12-07)
+
+`python -m ninho financas migrar-edicoes` (`docs/commands.md`, "ninho house server"); when and in
+which order it is run on prod, and what is checked around it, is
+[migration-order.md](migration-order.md), "The data sub-step: the way back".
+
+- **Forward** (`edicao.py::levar_para_o_banco_do_app`): the seven edits tables of `data/edicao.db`
+  are copied into the app database, each person's version with them. `data/edicao.db` is attached
+  read-only and stays byte for byte as it was. The tables are created in the app database in the
+  same transaction as the copy, so `onde` starts answering the app database only with the edits
+  already there. Refused, with nothing changed: a file that does not exist, an app database that
+  already holds the edits (a second use never puts old edits over new ones), a `data/edicao.db`
+  still from before people (the server migrates that one on its first open).
+- **Back** (`--volta`, `edicao.py::trazer_do_banco_do_app`): the edits tables of the app database,
+  with what was edited after the move, replace those of `data/edicao.db` (created when missing) and
+  are dropped from the app database, in one transaction over the two files; `onde` answers
+  `data/edicao.db` again. The other tables of the app database are not touched. Refused when the
+  app database does not hold the edits. After it the forward direction can run again.
+- The command goes through `ninho/financas/edicoes.py::mudar_de_arquivo`. Its app database (`--banco` or `NINHO_BANCO`) has to be the file the workspace's
+  `banco_app` connection names, where the server and the pipeline look; otherwise the command
+  refuses. On prod they are the same file; in the skeleton and in the tests they are not, unless
+  the test puts the app database there.
+- One transaction over two files is all-or-nothing after a crash only while neither file is in WAL
+  mode (SQLite's rule for attached databases); neither is today.
+- It prints the rows of each table, never a value. Tests: `tests/ninho/test_migrar_edicoes.py`.
+
 ## Decision
 
 Lucas, 2026-11-23 and 24: only the server writes what people type; an edit keeps going through the

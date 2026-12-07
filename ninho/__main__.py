@@ -1,5 +1,5 @@
 """The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|admin|sair|listar>``
-and ``python -m ninho financas contas-sem-dono <nome>``.
+and ``python -m ninho financas <contas-sem-dono <nome>|migrar-edicoes [--volta]>``.
 
 The only way to create a person or change a password (docs/architecture-v2/people-and-visibility.md):
 the password is asked at the prompt, twice, never taken as an argument nor read from a pipe (the
@@ -10,6 +10,10 @@ command refuses when its input is not a terminal). The app database is
 (people-and-visibility.md, "Finances per person"): every published account nobody owns becomes
 <nome>'s. It says how many, never which: an account's id carries real digits. The workspace is
 ``--workspace`` or ``NINHO_WORKSPACE``.
+
+``financas migrar-edicoes`` moves the finance edits from the workspace's ``data/edicao.db`` into the app
+database, and ``--volta`` brings them back (docs/architecture-v2/migration-order.md, "The data sub-step:
+the way back"). It says how many rows of each table, never a value.
 """
 import argparse
 import getpass
@@ -96,6 +100,10 @@ def _parser() -> argparse.ArgumentParser:
                                    help="toda conta publicada que ainda não tem dono passa a ser da pessoa")
     sem_dono.add_argument("nome")
     sem_dono.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE)")
+    migrar = financas.add_parser("migrar-edicoes", parents=[comum],
+                                 help="leva as edições de finanças do data/edicao.db do workspace para o banco do app")
+    migrar.add_argument("--volta", action="store_true", help="traz as edições de volta para o data/edicao.db")
+    migrar.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE)")
     return raiz
 
 
@@ -115,9 +123,18 @@ def _contas_sem_dono(args: argparse.Namespace) -> None:
     print(f"contas que ganharam dono: {marcadas} (de {achada[0]['nome']})" + ("; falta aplicar" if marcadas else ""))
 
 
+def _migrar_edicoes(args: argparse.Namespace) -> None:
+    try:
+        linhas = edicoes.mudar_de_arquivo(_workspace(args.workspace), _arquivo(args.banco), args.volta)
+    except edicoes.Recusa as erro:
+        raise Erro(f"{erro}; nada mudou") from erro
+    destino = "o data/edicao.db do workspace" if args.volta else "o banco do app"
+    print(f"edições em {destino}: " + ", ".join(f"{tabela} {n}" for tabela, n in sorted(linhas.items())))
+
+
 def _executar(args: argparse.Namespace) -> None:
     if args.grupo == "financas":
-        _contas_sem_dono(args)
+        (_migrar_edicoes if args.acao == "migrar-edicoes" else _contas_sem_dono)(args)
         return
     with banco.aberto(_arquivo(args.banco)) as conn:
         if args.acao == "listar":
