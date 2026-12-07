@@ -1,7 +1,7 @@
 ---
 topic: Migration order (the steps from today's code to v2, with prod working after each one)
 read_when: Choosing which v2 bead to start next, asking whether a change may go to prod before another one, planning the move of the GetFinance workspace into ninho, or asking how a step is undone
-related_issues: [df-8x0m.23.11, df-8x0m.23.14, df-swrcc, df-8x0m.23.19, df-8x0m.23.61, df-8x0m.23.66, df-8x0m.23]
+related_issues: [df-8x0m.23.11, df-8x0m.23.14, df-8x0m.23.14.9, df-swrcc, df-8x0m.23.19, df-8x0m.23.61, df-8x0m.23.66, df-8x0m.23]
 code: []
 status: pronto
 ---
@@ -25,7 +25,7 @@ when its beads are closed with that check.
 | **2. Finish finances in ninho** | The finance screens that are missing (Conferência, Extratos; Categorias after the owner's mark is decided); the published tables declared and checked; the notice of a failed or missing run. | The Finanças app of the PC, side by side: both read the same lake and write the same edits. | A screen that is wrong is fixed or hidden; the PC app is still there. | df-8x0m.23.19, df-8x0m.23.6.8, df-8x0m.23.45, df-hsey, df-ahua.3.2, df-8x0m.23.68, df-8x0m.23.69 |
 | **3. Remove what the product no longer uses** | After Lucas says the PC app can go: the app is deleted, then the hosting, the app window, the generic tables route and the Delta pool leave DataForge. | ninho, the daily job, the admin screen. | `git revert` of the removal and a deploy: nothing of the data was touched. The Desktop shortcut of the app, removed by hand, is created again by hand (`dataforge app --atalho`). | df-8x0m.23.61 → df-8x0m.23.64 → df-8x0m.23.62 → df-8x0m.23.63 |
 | **4. Let a workspace live anywhere** | DataForge finds a workspace by a registry of name → folder; the scheduler registration becomes its own module. | Everything: `workspaces/<name>` stays the default. | The registry is empty by default. | df-7cyk, df-2kia |
-| **5. The walls** | `workspaces/GetFinance` becomes `ninho/financas` (pipeline, rules as a package, routes); the finance edits move into the app database; engine and product become two packages with versions; the gate and the CI know the two parts. | The daily job and ninho, at every sub-step: the code moves first with the data where it is (the registry of step 4 points at it), the data moves after, in its own step with a backup before. | The code move: the registry points back at the old folder. The data move is the one sub-step that does not undo cleanly: going back restores the backup taken before it, and an edit made after the move is copied back by hand or lost. df-8x0m.23.14 writes the way back for it, and checks that the scheduled triggers find the workspace through the registry, before any data moves. | df-8x0m.23.14 (which splits it); df-o0cc |
+| **5. The walls** | `workspaces/GetFinance` becomes `ninho/financas` (pipeline, rules as a package, routes); the finance edits move into the app database; engine and product become two packages with versions; the gate and the CI know the two parts. | The daily job and ninho, at every sub-step: the code moves first with the data where it is ("Step 5 on prod", part A), the data moves after, in its own step with a backup before. | The code move: `git revert` and a deploy. The data move is the one sub-step that does not undo cleanly: its way back is "The data sub-step: the way back" below. | df-8x0m.23.14 (which splits it); df-o0cc |
 
 Step 4 does not wait for step 3: it only has to be done before step 5, which waits for both.
 Steps 1 and 2 run at the same time. Step 5 is last because it is the only one that moves the real data and the paths the
@@ -45,6 +45,79 @@ data where it is" needs them told apart, and it is done in two parts (Lucas, 202
 
 Not done: moving prod's whole folder to a new address (it moves the real data and separates
 nothing).
+
+## The data sub-step: the way back (df-8x0m.23.14.9)
+
+What moves is only the finance edits: the tables of `data/edicao.db` of the workspace go into the
+app database (`NINHO_BANCO`; on prod `ninho-dados/ninho.db`). The lake and raw stay where they are
+(part C). The code is df-8x0m.23.14.10; the move on prod is df-8x0m.23.14.11.
+
+**Why it does not undo cleanly.** After the move the edits are typed into the app database, and
+`edicao.db` stops receiving them. The app database also holds the list, the wishes, the people and
+the sessions, which keep changing: putting a backup of it back would undo those too. So the way
+back is never "restore `ninho.db`": it is to carry the edits tables back.
+
+**What the code of df-8x0m.23.14.10 has to give**, so that the way back exists:
+
+1. The migration command copies. It opens `edicao.db` read-only and never changes or deletes it:
+   the file stays in place, as it was at the move, until Lucas says it can go (its own bead). The
+   `backup` job keeps zipping it meanwhile (today the job fails without it).
+2. A merge deploys by itself, so the new code reaches prod before the data moves. Prod has to work
+   in between, with the edits still in `edicao.db`: where the edits are is told by the data (the
+   app database once it holds them, `edicao.db` until then), not by which release is installed.
+   How is left to that bead's plan.
+3. The command has a return direction: it copies the edits tables (with each person's version) from
+   the app database over those of `edicao.db`, in one transaction, and takes them out of the app
+   database, so the code reads `edicao.db` again. The forward direction refuses when the app
+   database already holds edits, so a second use neither duplicates nor puts old edits over new ones.
+
+**The backup taken before** (df-8x0m.23.14.11; a write on the Windows path, so Lucas says ok first):
+
+1. Outside the hours of the scheduled jobs and with no deploy running (`docs/commands.md`, "Running a
+   prod job by hand"), stop the ninho server: nothing is typed from here on.
+2. Run prod's `backup` job. Its zip holds `edicao.db` and `ninho.db`, copied by the SQLite backup
+   API ([backup](../caixas/casa.pipeline.backupDados.md)). Check the new zip: `testzip`,
+   `PRAGMA integrity_check` on both databases, and the row count of each edits table equal to the
+   live file. The run pushes the oldest weekly zip out (it keeps 8).
+3. Write down the row count of each edits table and each person's version (counts only, never a
+   value), in the bead.
+4. Run the migration, compare the counts and the versions, start the server, run `reclassificar`,
+   and ask prod the finance routes (`CLAUDE.md`, "Served by prod").
+
+**Going back**, at any time after the move:
+
+1. Stop the ninho server, outside the hours of the scheduled jobs, and run `backup` again: the zip
+   keeps the state of now, with the edits made after the move.
+2. Run the command's return direction (point 3 above).
+3. Start the server, run `reclassificar`, ask prod the finance routes.
+
+No release has to be undone first (point 2 above); the `git revert` of the code follows as an
+ordinary PR, or not at all.
+
+**An edit made after the move** comes back with the return direction: nothing typed is lost, and
+the list, the wishes and the people are not touched. Last resort, only if the return direction
+cannot run (the app database is damaged): take the edits tables out of the app database, or put
+back the `ninho.db` of the newest zip if the file itself is lost, and the code reads `edicao.db` as
+it was at the move. The edits made after the move are then lost and typed again by hand, and with
+the zip so is what the list and the wishes got since that zip.
+
+**The scheduled triggers find the workspace** (checked read-only on prod, 2026-12-07; the code
+move, df-8x0m.23.14.3, reached prod on 2026-12-04). Prod has no registry: the two tasks of the
+Windows Task Scheduler call the workspace by its name, `scheduled-run -- GetFinance daily` and
+`scheduled-run -- GetFinance backup`, and the engine finds it in the default folder,
+`workspaces/GetFinance`, where the deploy mirrors the code. Prod's `job_runs` after the move (UTC):
+
+| Trigger | Job | Started | Status |
+| --- | --- | --- | --- |
+| `daily` | `finance_daily` | 2026-12-05 09:00 | success |
+| `daily` | `finance_daily` | 2026-12-06 09:00 | success |
+| `backup` | `backup` | 2026-12-06 13:00 | success |
+| `daily` | `finance_daily` | 2026-12-07 09:00 | success |
+| `daily` (by hand, `scheduled-run -- GetFinance daily`) | `finance_daily` | 2026-12-07 20:20 | success, exit 0 |
+
+Both tasks say last result 0 and are `Ready` for the next run. `scheduled-run` prints nothing on
+success: the run row is its output. The data sub-step changes no folder and no name the triggers
+use, so this needs no second check after it; part C does, and its plan says so.
 
 **Outside the order** (they do not block a step and no step blocks them): the calendar
 (df-8x0m.23.21), which does not touch finances; and every other open bead under df-8x0m.23 that this
@@ -88,3 +161,7 @@ Lucas, 2026-12-01:
 
 Lucas, 2026-12-03 (df-swrcc): **step 5 on prod in two parts**, A now and C later as separate steps
 ("ok, vamos seguir assim"); the table is in "Step 5 on prod".
+
+Lucas, 2026-12-07 (df-8x0m.23.14.9): **the way back of the data sub-step**, with the return
+direction in the migration command, and the move on prod may be done after it ("e depois pode fazer
+a migracao"); the section is "The data sub-step: the way back".
