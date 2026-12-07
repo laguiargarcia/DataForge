@@ -461,7 +461,7 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o workspace ir para ninho/financas; falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)",
+      "description": "O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: hoje são dois arquivos SQLite, ninho.db (pessoas, lista, desejos) e o edicao.db do workspace (edições), até o comando migrar-edicoes levar as edições para o ninho.db na prod; falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)",
       "id": "casaAlvo.bancoAppAlvo",
       "kind": "banco",
       "links": [
@@ -472,7 +472,7 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.14",
+          "df-8x0m.23.14.11",
           "df-8x0m.19"
         ]
       },
@@ -2981,7 +2981,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14"
+        "bead": "df-8x0m.23.14.11"
       },
       "source": "casaAlvo.pipelineAlvo",
       "tags": [
@@ -3293,7 +3293,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14"
+        "bead": "df-8x0m.23.14.11"
       },
       "source": "casaAlvo.servidorAlvo",
       "tags": [

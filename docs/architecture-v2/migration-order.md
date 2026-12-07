@@ -81,14 +81,15 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
    live file. The run pushes the oldest weekly zip out (it keeps 8).
 3. Write down the row count of each edits table and each person's version (counts only, never a
    value), in the bead.
-4. Run the migration, compare the counts and the versions, start the server, run `reclassificar`,
+4. Run the migration (`python -m ninho financas migrar-edicoes`, with prod's `.venv-prod`, `NINHO_BANCO`
+   and `NINHO_WORKSPACE`; [edits.md](edits.md), "Moving the edits"), compare the counts and the versions, start the server, run `reclassificar`,
    and ask prod the finance routes (`CLAUDE.md`, "Served by prod").
 
 **Going back**, at any time after the move:
 
 1. Stop the ninho server, outside the hours of the scheduled jobs, and run `backup` again: the zip
    keeps the state of now, with the edits made after the move.
-2. Run the command's return direction (point 3 above).
+2. Run the command's return direction (`python -m ninho financas migrar-edicoes --volta`; point 3 above).
 3. Start the server, run `reclassificar`, ask prod the finance routes.
 
 No release has to be undone first (point 2 above); the `git revert` of the code follows as an
