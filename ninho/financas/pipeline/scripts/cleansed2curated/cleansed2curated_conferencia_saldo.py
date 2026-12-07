@@ -39,7 +39,7 @@ conferencia = with_owner(
           on="account_id", how="left"),
     account_owners(dim_account),
 )
-conn = abrir_leitura(_connection_root("edicao"))
+conn = abrir_leitura(_edits_file())
 try:
     with retrato(conn):
         explicacoes = {pessoa: ler_explicacoes(conn, pessoa)

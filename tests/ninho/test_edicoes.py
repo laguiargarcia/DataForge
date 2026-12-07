@@ -4,6 +4,7 @@ database, read-only, and its next "apply" (the reclassificar job) publishes the 
 import os
 import shutil
 import sqlite3
+from contextlib import closing
 
 import polars as pl
 import pytest
@@ -37,6 +38,31 @@ def test_as_rotas_de_edicao_pedem_a_senha(cliente):
 
 
 def test_uma_correcao_e_gravada_soma_1_na_versao_e_o_aplicar_a_publica(cliente, workspace):
+    _corrigir_e_aplicar(cliente, workspace)
+
+
+def test_com_as_edicoes_no_banco_do_app_a_correcao_e_o_aplicar_passam_por_ele(cliente, workspace, monkeypatch):
+    """df-8x0m.23.14.10.1: once the app database holds the edits tables, the server writes there and the
+    pipeline reads from there; data/edicao.db is not touched again. One file for the people and the edits,
+    as on prod."""
+    antigo = banco.caminho(workspace)
+    do_app = workspace.parents[1] / "ninho-dados" / "ninho.db"
+    do_app.parent.mkdir()
+    shutil.copyfile(os.environ["NINHO_BANCO"], do_app)
+    with closing(sqlite3.connect(antigo)) as origem, banco_do_app.aberto(do_app) as destino:
+        destino.executescript("\n".join(origem.iterdump()))
+    monkeypatch.setenv("NINHO_BANCO", str(do_app))
+    como_estava = antigo.read_bytes()
+    assert banco.caminho(workspace).resolve() == do_app
+
+    _corrigir_e_aplicar(cliente, workspace)
+    assert antigo.read_bytes() == como_estava
+    with banco_do_app.aberto(do_app) as conn:
+        assert conn.execute("SELECT count(*) FROM correcoes").fetchone()[0] == 1
+        assert conn.execute("SELECT count(*) FROM pessoas").fetchone()[0] == 2
+
+
+def _corrigir_e_aplicar(cliente, workspace):
     antes = cliente.get("/api/financas/edicoes", auth=AUTH).json()
     assert antes["pendente"] is False
     assert antes["categorias"]
@@ -146,7 +172,7 @@ def test_pasta_que_nao_e_um_workspace_nao_ganha_banco(cliente, tmp_path, monkeyp
     assert list(vazia.iterdir()) == []
 
 
-def test_o_banco_do_app_e_o_arquivo_da_conexao_edicao_do_workspace(workspace):
+def test_sem_edicoes_no_banco_do_app_elas_sao_o_arquivo_da_conexao_edicao_do_workspace(workspace):
     assert banco.caminho(workspace) == workspace / "data" / "edicao.db"
 
 

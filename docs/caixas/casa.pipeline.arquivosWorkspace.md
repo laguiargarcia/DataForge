@@ -17,7 +17,7 @@ The files that say what the workspace runs and where its data is. No code runs h
 | --- | --- |
 | `workspace.yaml` | name and version (`dataforge/models.py::Workspace`; the old `engine` and `database` fields went in df-kmnai, and a file that still has them loads); its presence is what makes a folder a workspace (`dataforge/compat.py::resolve_workspace`) |
 | `jobs/<job>/job.yaml` | tasks, script, params, `depends_on`, retry, schedule; one folder per job ([the job list](casa.pipeline.md)) |
-| `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`), the pending notices (`avisos`) and the statements (`extratos`) live (`connections/connections.yaml::connections`) |
+| `connections/connections.yaml` | where raw, cleansed, curated, `edicao.db`, the findings (`validation`), the pending notices (`avisos`), the statements (`extratos`) and the app database of the house (`banco_app`, where the edits are read from once it holds them) live (`connections/connections.yaml::connections`) |
 | `config/` | institutions, merchant map, and the `edicao/` CSVs of the demo seed; no file names an investment holding (its identity is the pipeline's, its alias an edit) |
 
 ## What it does not hold

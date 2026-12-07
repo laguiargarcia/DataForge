@@ -27,7 +27,7 @@ fact = read_delta_table(args.source, "fact_transaction")
 # Fecha também quando a leitura falha. Tudo no mesmo retrato do banco, os donos das contas também: a
 # versão que este passo grava como aplicada cobre a marca de dono que ele carimbou (o Aplicar não refaz o
 # fact_transaction, que tem a da rodada diária).
-with closing(abrir_leitura(_connection_root("edicao"))) as conn, retrato(conn):
+with closing(abrir_leitura(_edits_file())) as conn, retrato(conn):
     exigir_categorias(conn)
     fact = with_owner(fact, ler_donos(conn))
     edicoes = {pessoa: (ler_dicionario(conn, pessoa), ler_mapeamento(conn, pessoa), ler_correcoes(conn, pessoa))

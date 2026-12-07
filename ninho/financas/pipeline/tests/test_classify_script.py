@@ -51,6 +51,20 @@ def test_a_carga_inicial_e_a_classificacao_rodam_sobre_lancamentos_inventados(tm
     assert read(tmp_path, "curated", "edicao_aplicada").height == 0
 
 
+def test_com_as_tabelas_de_edicoes_no_banco_do_app_a_carga_e_a_classificacao_usam_ele(tmp_path):
+    """df-8x0m.23.14.10.1: the scripts ask where the edits are; data/edicao.db is not created beside it."""
+    _fact(tmp_path)
+    abrir(tmp_path / "banco_app").close()   # the app database after the move: it holds the edits tables
+
+    run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    assert not (tmp_path / "edicao").exists()
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        assert ler_dicionario(conn, DONO_PROVISORIO).height > 0
+    assert read(tmp_path, "curated", "fact_transaction_classified")["subcategoria"].null_count() == 0
+
+
 def test_classify_carimba_o_dono_que_le_no_banco_de_edicoes_e_conta_sem_dono_fica_nula(tmp_path):
     """df-8x0m.23.6.8.4: o dono vem de contas_donos na mesma leitura da versão aplicada, não do
     fact_transaction (que o Aplicar não refaz); nenhuma linha some por não ter dono."""

@@ -34,7 +34,7 @@ mapeamento = pl.read_csv(_caminho(args.mapeamento), encoding="utf8", infer_schem
 donos = (pl.read_csv(_caminho(args.donos), encoding="utf8", infer_schema_length=0) if args.donos
          else pl.DataFrame(schema={"account_uuid": pl.String, "pessoa": pl.String}))
 
-with closing(abrir(_connection_root("edicao"))) as conn:   # fecha também quando a carga falha
+with closing(abrir(_edits_file())) as conn:   # fecha também quando a carga falha
     n_dic, n_map = carga_inicial(conn, dono_ou_provisorio(conn), dicionario, mapeamento)
     n_donos = semear_donos(conn, dict(donos.select("account_uuid", "pessoa").iter_rows()))
 

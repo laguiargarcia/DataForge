@@ -100,8 +100,10 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
 - Every write goes through the workspace's `edicao` rules (what a write does there:
   [regras](casa.pipeline.regras.md)); a refusal keeps its reason (`invalido`, `conflito`,
   `ausente`) and the route maps it to 422, 409, 404 (`ninho/financas/rotas.py::_STATUS`, `::_recusada`).
-- The edits file is the `edicao` entry of the workspace's `connections.yaml`, the same entry the
-  pipeline reads, so the two can never name different files (`ninho/banco.py::caminho`).
+- The edits file is told by the workspace's `connections.yaml`: the `banco_app` entry (the app
+  database) once that file holds the edits tables, the `edicao` entry until then
+  ([edits](../architecture-v2/edits.md), "Where the edits are"). The same two entries the pipeline
+  reads, so the two can never name different files (`ninho/banco.py::caminho`).
 - Delta reads run on a pool of long-lived threads (`ninho/financas/leitura.py::_POOL`, `::_ler`): on Windows a Delta
   read on a thread that then ends crashes the process later (df-5lk8). `_ler` is the only read of the lake in ninho, each call
   naming a published table by a constant of `leitura.py` (quality-gate rule DF006, df-8x0m.23.45.3).

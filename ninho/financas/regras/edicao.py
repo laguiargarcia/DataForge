@@ -27,7 +27,7 @@ outras: sobe a versão dela, faz dela dona de edições e passa na adoção; só
 """
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -246,6 +246,19 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
     # absolute(), não resolve(): resolve() troca uma unidade mapeada pelo caminho de rede, e o SQLite
     # recusa um URI com servidor.
     return sqlite3.connect(f"{caminho.absolute().as_uri()}?mode=ro", uri=True)
+
+
+def onde(banco_app: Path, antigo: Path) -> Path:
+    """O arquivo onde as edições estão (df-8x0m.23.14.10): o banco do app do ninho quando ele já tem as
+    tabelas de edições, o `antigo` (data/edicao.db) até lá. Quem decide é o dado, não a versão instalada
+    (docs/architecture-v2/migration-order.md, "The data sub-step: the way back"): o código novo chega à
+    prod antes da migração, e a volta tira as tabelas do banco do app. Só lê, e não cria nenhum dos dois."""
+    banco_app = Path(banco_app)
+    if not banco_app.is_file():
+        return Path(antigo)
+    with closing(sqlite3.connect(f"{banco_app.absolute().as_uri()}?mode=ro", uri=True)) as conn:
+        migrado = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (T_VERSAO,)).fetchone()
+    return banco_app if migrado else Path(antigo)
 
 
 class VariasPessoas(Recusa):

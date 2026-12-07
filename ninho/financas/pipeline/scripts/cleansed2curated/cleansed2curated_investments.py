@@ -109,7 +109,7 @@ upsert_delta_table(
 # of two people nobody's alias is used: the task says so and goes on, and the run ends well (classify
 # works per person since df-8x0m.23.6.8.5), with each holding under its bank's name.
 try:
-    with closing(abrir_leitura(_connection_root("edicao"))) as conn, leitura_consistente(conn) as pessoa:
+    with closing(abrir_leitura(_edits_file())) as conn, leitura_consistente(conn) as pessoa:
         apelidos = ler_apelidos(conn, pessoa)
 except VariasPessoas as recusa:
     print(f"dim_investment: no alias of the edits database is used ({recusa})")
