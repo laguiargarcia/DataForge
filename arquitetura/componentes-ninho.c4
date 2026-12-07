@@ -128,10 +128,14 @@ model {
       codigo ['ninho/financas/aplicar.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje 'Carrega edicao (que importa classificacao) do scripts/report do workspace e abre o edicao.db e lê e grava as correções por ele (provisório, df-8x0m.23.14)' {
+  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa o pacote de regras de edição e classificação' {
     metadata {
-      chamada ['carga', 'arquivo']
-      codigo ['ninho/financas/regras.py', 'ninho/banco.py', 'ninho/financas/edicoes.py']
+      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py']
+    }
+  }
+  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa a conferência de saldo e o leitor do extrato' {
+    metadata {
+      codigo ['ninho/financas/edicoes.py', 'ninho/financas/extratos.py']
     }
   }
   casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {

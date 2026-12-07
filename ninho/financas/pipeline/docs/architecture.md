@@ -127,7 +127,7 @@ description VARCHAR, account VARCHAR, ingested_at
   wrote earlier with the foreign value is corrected by the next run's MERGE (the id is still in raw).
 - `accountName` (raw) → `account` (cleansed).
 - `category` carries the raw Pluggy value untranslated (no in-ETL translation — LOCKED decision
-  A10); the category overrides are the `mapeamento` rules of `scripts/report/classificacao.py`.
+  A10); the category overrides are the `mapeamento` rules of `ninho/financas/regras/classificacao.py`.
 
 ### curated — Delta tables (star schema)
 Delta tables at `data/curated/<table>/`, written by the scripts under `scripts/cleansed2curated/`
@@ -149,7 +149,7 @@ writes `dim_investment` and cleansed's `holding_identities`,
 - `dim_calendar` — date dimension (see below). Full overwrite.
 - `dim_counterparty` — one row per counterparty document of `cleansed.transactions` (`dim_counterparty.py:8-9`). Full overwrite.
 - `fact_transaction` — full overwrite each run from cleansed (`cleansed2curated.py:78-80`). An automatic investment or
-  redemption line of a BANK account (`eh_aplicacao_automatica` in `scripts/report/classificacao.py`: the
+  redemption line of a BANK account (`eh_aplicacao_automatica` in `ninho/financas/regras/classificacao.py`: the
   cleansed `description` has `APL APLIC AUT` or `RES APLIC AUT`, not `REND PAGO APLIC AUT`) gets `etl_tag`
   `aplicacao_automatica` before any other rule (DataForge df-7twv.2): it is internal movement between the
   account and its automatic investment, which the balance (the total of both) and the bank statement do not
@@ -195,7 +195,7 @@ only in the main checkout (gitignored).
 
 ### curated — `conferencia_saldo` (built by `cleansed2curated_conferencia_saldo.py`)
 The rule (which transactions count, their instant, the five `estado` values) is the docstring of
-`scripts/report/conferencia_saldo.py` ([conferencias](../../../../docs/caixas/casa.pipeline.conferencias.md)).
+`ninho/financas/conferencias/conferencia_saldo.py` ([conferencias](../../../../docs/caixas/casa.pipeline.conferencias.md)).
 One row per (BANK account, consecutive snapshot pair):
 ```
 account_uuid, de, ate (updatedAt, UTC), coletado_em (day the `ate` snapshot first arrived),
@@ -246,7 +246,7 @@ extrato_arquivos: arquivo, account_uuid, emitido_em, n_lancamentos, n_saldos, li
 ```
 - The layout read, how the account is matched to the PDF header at run time (no account number lives in
   the code), and which file a day takes its entries and balance from when files overlap, are the
-  docstring of `scripts/report/extrato.py`.
+  docstring of `ninho/financas/conferencias/extrato.py`.
 - A bad file (any error reading it: unreadable or encrypted, another layout, an impossible date; or an
   account that matches no BANK account or more than one) is left out; the good ones are written, then the
   task fails naming every bad file and why. The task runs once (`retry: attempts: 1`): a retry would read

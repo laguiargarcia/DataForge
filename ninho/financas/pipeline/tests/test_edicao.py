@@ -1,18 +1,15 @@
 """Banco das tabelas editáveis (df-cns etapa 1, Task 1): categorias + mapeamento em SQLite; correções
 e versão (df-cns.8.1)."""
 import sqlite3
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from pathlib import Path
 
 import polars as pl
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
 
-from edicao import (
+from ninho.financas.regras.edicao import (
     DONO_PROVISORIO,
     Recusa,
     VariasPessoas,
@@ -311,7 +308,7 @@ def test_versao_tem_uma_linha_por_pessoa(aberto):
 # --- divergências explicadas da conferência pelo saldo (df-y26v) ----------------------------------
 
 def test_explicacao_grava_troca_e_desfaz_subindo_a_versao(aberto):
-    from edicao import excluir_explicacao
+    from ninho.financas.regras.edicao import excluir_explicacao
     conn = aberto()
     assert ler_explicacoes(conn, ANA).is_empty()
     salvar_explicacao(conn, ANA, "conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "  seguro antes da coleta ")

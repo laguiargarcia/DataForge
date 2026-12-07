@@ -9,7 +9,7 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
 
-from classificacao import TIPOS_ENTRADA, TIPOS_SAIDA
+from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA
 from saude import GRUPO_ENTRADAS, saude_por_categoria, saude_por_mes
 
 _SCHEMA = {"anomes_key": pl.Int32, "lado": pl.String, "Tipo": pl.String, "categoria": pl.String,

@@ -1,12 +1,10 @@
 import argparse
-import sys
 import polars as pl
 from contextlib import closing
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from edicao import VariasPessoas, abrir_leitura, ler_apelidos, leitura_consistente
+from ninho.financas.regras.edicao import VariasPessoas, abrir_leitura, ler_apelidos, leitura_consistente
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed

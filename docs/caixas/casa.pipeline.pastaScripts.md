@@ -17,8 +17,8 @@ looks at.
 - Holds the task scripts: each `.py` belongs to a component of the pipeline. It runs nothing by
   itself; DataForge's API reads it (below).
 - Holds no data. At run time only Python's `__pycache__` appears, under `scripts/report`, whose
-  modules the tasks, the Finanças backend and ninho import bare (`scripts/report/classify.py` puts
-  its folder on `sys.path` and imports `classificacao` and `edicao`); the API listing skips it and
+  modules the tasks import bare (`scripts/report/report_curated.py` puts
+  its folder on `sys.path` and imports `report_lib`); the API listing skips it and
   git ignores it (`__pycache__/` in `.gitignore`).
 
 ## Who it talks to

@@ -1,6 +1,5 @@
 import json
 import shutil
-import sys
 import tempfile
 from contextlib import closing
 from datetime import date
@@ -12,8 +11,7 @@ from pathlib import Path
 
 from tests import _delta_util
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-import edicao
+from ninho.financas.regras import edicao
 
 
 def _seed_cleansed_investments(tmp_path: Path, rows: list[dict]) -> None:

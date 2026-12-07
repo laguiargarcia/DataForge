@@ -288,7 +288,7 @@ jobs:
           mkdir -p report
           uv run --frozen --no-sync python -m pytest ninho/financas/pipeline -m 'not integration' -p no:cacheprovider \
             -n auto --randomly-seed=${{ github.run_id }} \
-            --cov=ninho/financas/pipeline/scripts --cov-branch --cov-report= 2>&1 | tee report/tests-getfinance.txt
+            --cov=ninho/financas/pipeline/scripts --cov=ninho/financas/regras --cov=ninho/financas/conferencias --cov-branch --cov-report= 2>&1 | tee report/tests-getfinance.txt
       - name: Name the coverage data after the job
         if: always()
         run: if [ -f .coverage ]; then mv .coverage .coverage.getfinance; fi

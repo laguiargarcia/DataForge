@@ -237,10 +237,11 @@ copy = ["scripts/prod/*.py", "tests/__init__.py", "tests/conftest.py"]
 # names of test_property_the_journal_lists_each_change_and_undo_puts_prod_back.
 min_score = 0.9803
 
-# GetFinance's report scripts (df-mbi7). The workspace tests import them by bare name (a sys.path.insert
-# of scripts/report), and its `tests` package is the one copied here, not the engine's. `tests` lists the
-# fast unit tests that reach the module, directly or through a sibling script (cartao_listas imports
-# report_lib; edicao, saude and report_lib import classificacao). Left out: test_report_scripts.py and
+# GetFinance's rules and report scripts (df-mbi7). classificacao is a module of the package
+# ninho.financas.regras (df-8x0m.23.14.4); the workspace tests import report_lib by bare name (a
+# sys.path.insert of scripts/report). The workspace's `tests` package is the one copied here, not the
+# engine's. `tests` lists the fast unit tests that reach the module, directly or through another module
+# (cartao_listas imports report_lib; edicao, saude and report_lib import classificacao). Left out: test_report_scripts.py and
 # test_report_paridade.py (they read a copy of the real data and skip where there is none: CI, the sandbox);
 # test_conferencia_saldo.py,
 # test_lancamentos_suspeitos.py and test_veredito_extrato.py, which exec the pipeline's functions.py and
@@ -248,10 +249,9 @@ min_score = 0.9803
 # 561 timed out, the 900 s budget ran out), and they killed no mutant the others do not.
 # test_classificacao_propriedades.py and test_report_v3_propriedades.py (df-2edm): each example runs polars,
 # and hundreds of examples for every mutant took classificacao.py from 37 s past the 900 s budget.
-[targets."ninho/financas/pipeline/scripts/report/classificacao.py"]
+[targets."ninho/financas/regras/classificacao.py"]
 tests = ["ninho/financas/pipeline/tests/test_classificacao.py", "ninho/financas/pipeline/tests/test_saude.py", "ninho/financas/pipeline/tests/test_edicao.py", "ninho/financas/pipeline/tests/test_cartao_listas.py", "ninho/financas/pipeline/tests/test_report_build.py", "ninho/financas/pipeline/tests/test_report_v3.py"]
-copy = ["dataforge/**/*.py", "ninho/financas/pipeline/tests/__init__.py", "ninho/financas/pipeline/tests/conftest.py", "ninho/financas/pipeline/scripts/report/*.py"]
-bare_import = true
+copy = ["dataforge/**/*.py", "ninho/financas/pipeline/tests/__init__.py", "ninho/financas/pipeline/tests/conftest.py", "ninho/financas/pipeline/scripts/report/*.py", "ninho/__init__.py", "ninho/financas/__init__.py", "ninho/financas/regras/*.py", "ninho/financas/conferencias/*.py"]
 # Its tests start polars' thread pool: a forked mutant would wait on it until the timeout (df-kmx0).
 process_isolation = "forkserver"
 # 561 mutants, 543 killed (37 s). The 18 survivors: row order that no test pins (maintain_order and
@@ -261,7 +261,7 @@ min_score = 0.9679
 
 [targets."ninho/financas/pipeline/scripts/report/report_lib.py"]
 tests = ["ninho/financas/pipeline/tests/test_report_build.py", "ninho/financas/pipeline/tests/test_report_v3.py", "ninho/financas/pipeline/tests/test_saude.py", "ninho/financas/pipeline/tests/test_cartao_listas.py"]
-copy = ["dataforge/**/*.py", "ninho/financas/pipeline/tests/__init__.py", "ninho/financas/pipeline/tests/conftest.py", "ninho/financas/pipeline/scripts/report/*.py"]
+copy = ["dataforge/**/*.py", "ninho/financas/pipeline/tests/__init__.py", "ninho/financas/pipeline/tests/conftest.py", "ninho/financas/pipeline/scripts/report/*.py", "ninho/__init__.py", "ninho/financas/__init__.py", "ninho/financas/regras/*.py"]
 bare_import = true
 process_isolation = "forkserver"
 # 1238 mutants, 1068 killed. 170 survivors, to strengthen in df-xkhx.10: mostly

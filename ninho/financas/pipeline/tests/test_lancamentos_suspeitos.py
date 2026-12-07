@@ -15,7 +15,7 @@ from tests import _delta_util
 
 sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
 
-from conferencia_saldo import FECHA, NAO_FECHA
+from ninho.financas.conferencias.conferencia_saldo import FECHA, NAO_FECHA
 from lancamentos_suspeitos import COLUNAS, MOTIVOS, lancamentos_suspeitos
 
 BANK, OUTRA = "p-bank-1", "p-bank-2"

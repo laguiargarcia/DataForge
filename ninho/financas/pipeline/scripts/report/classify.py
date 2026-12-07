@@ -7,7 +7,6 @@
 # dela que esta classificação usou, que a tela compara com a versão atual para avisar edição ainda não
 # recalculada; df-cns.8).
 import argparse
-import sys
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,9 +14,8 @@ from pathlib import Path
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent))
-from classificacao import SUB_SEM_CATEGORIA, classificar
-from edicao import (abrir_leitura, exigir_categorias, ler_correcoes, ler_dicionario, ler_donos, ler_mapeamento,
+from ninho.financas.regras.classificacao import SUB_SEM_CATEGORIA, classificar
+from ninho.financas.regras.edicao import (abrir_leitura, exigir_categorias, ler_correcoes, ler_dicionario, ler_donos, ler_mapeamento,
                     ler_versoes, retrato)
 
 parser = argparse.ArgumentParser()

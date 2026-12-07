@@ -19,8 +19,8 @@ Só marca: ser suspeito não muda nada no dado nem no relatório (df-z4fh). Fun�
 """
 import polars as pl
 
-from classificacao import eh_aplicacao_automatica
-from conferencia_saldo import instantes
+from ninho.financas.regras.classificacao import eh_aplicacao_automatica
+from ninho.financas.conferencias.conferencia_saldo import instantes
 
 _SUMIU = pl.col("na_janela") & ~pl.col("na_coleta_mais_nova")
 

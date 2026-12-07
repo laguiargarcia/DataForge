@@ -10,8 +10,8 @@ status: pronto
 
 The `classify` and `report` tasks (in `finance_daily`, `finance_demo` and `reclassificar`) and the
 demo's seed `seed_edicao`. Paths below are under `ninho/financas/pipeline/scripts/report/`. The folder
-holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`, `edicao.py`) and
-[conferencias](casa.pipeline.conferencias.md) (the check rules).
+holds part of another box too, [conferencias](casa.pipeline.conferencias.md) (the check rules not yet in its
+package); the [regras](casa.pipeline.regras.md) it imports are the package `ninho/financas/regras`.
 
 | Task | Script | Reads | Writes `curated.` |
 | --- | --- | --- | --- |
@@ -28,7 +28,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
   nobody owns gets nobody's edits (only the pipeline's tags and the side's default). It then records, per
   person, the edits version it used (`classify.py::aplicada`, df-cns.8) so the screen can say "edits not applied
   yet" to that person only ([edits](../architecture-v2/edits.md), "Edits per person").
-  In the same read it takes the owner of each account (`edicao.py::ler_donos`) and stamps it on every row as
+  In the same read it takes the owner of each account (`ninho/financas/regras/edicao.py::ler_donos`) and stamps it on every row as
   `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
   covers the owners it stamped, which an "apply" does not get from `fact_transaction`.
 - `report` derives the app's numbers and lists with `report_lib.py`, `cartao_listas.py` and
@@ -74,7 +74,7 @@ holds two other boxes too: [regras](casa.pipeline.regras.md) (`classificacao.py`
 - The seed resolves relative CSV paths from the workspace root, not the caller's directory
   (`carga_inicial_edicao.py::_caminho`).
 - `classify` fails when `edicao.db` is missing or nobody has a category: `exigir_categorias`
-  raises `RuntimeError` (`edicao.py::exigir_categorias`; a person with no category yet is fine), and `report` and the
+  raises `RuntimeError` (`ninho/financas/regras/edicao.py::exigir_categorias`; a person with no category yet is fine), and `report` and the
   balance check after it are skipped, so the run fails (through `job_failed`,
   `jobs/finance_daily/job.yaml`). The seed never runs in prod, so a prod
   workspace without its `edicao.db` (a new machine, `data/` restored without it) fails every daily run.

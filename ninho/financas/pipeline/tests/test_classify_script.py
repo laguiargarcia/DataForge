@@ -6,7 +6,6 @@ máquina que tem o dado; aqui nada é real: o fact_transaction é montado à mã
 regras são os CSVs de tests/fixtures.
 """
 import sqlite3
-import sys
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,13 +13,12 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from tests._delta_util import SCRIPTS, read, run_script, seed
+from tests._delta_util import read, run_script, seed
 from tests.test_classificacao import _FACT_SCHEMA, ENTRADA, SAIDA, _row
 
-sys.path.insert(0, str(SCRIPTS / "report"))
 
-from classificacao import classificar
-from edicao import (DONO_PROVISORIO, abrir, carga_inicial, ler_correcoes, ler_dicionario, ler_mapeamento,
+from ninho.financas.regras.classificacao import classificar
+from ninho.financas.regras.edicao import (DONO_PROVISORIO, abrir, carga_inicial, ler_correcoes, ler_dicionario, ler_mapeamento,
                     marcar_dono, salvar_correcao)
 
 _FIXTURES = Path(__file__).parent / "fixtures"

@@ -33,7 +33,7 @@ Só lê e mede: nada aqui muda lançamento, fato ou número do relatório (df-z4
 """
 import polars as pl
 
-from conferencia_saldo import instantes
+from ninho.financas.conferencias.conferencia_saldo import instantes
 
 # Dias de diferença aceitos entre o dia do Pluggy (no fuso do banco) e o do extrato. Medido no extrato real
 # (notas da df-z4fh.3): uma compra no débito chega a ser lançada pelo banco 4 dias depois da data do Pluggy;

@@ -34,7 +34,7 @@ an owner are written like the others: nothing is dropped. The decision is in
 
 | Table | Where its `pessoa` comes from |
 | --- | --- |
-| `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `edicao.py::ler_donos`) |
+| `dim_account` | `contas_donos` of the edits database (`cleansed2curated_accounts.py`, through `ninho/financas/regras/edicao.py::ler_donos`) |
 | `fact_transaction_classified` | `contas_donos`, read with the edits version it records as applied (`classify.py`); each row is classified with its owner's edits (df-8x0m.23.6.8.5) |
 | `edicao_aplicada` | one row per person who owns an account or has an edits version (`classify.py::aplicada`; df-8x0m.23.6.8.5) |
 | `conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `extrato_saldos`, `extrato_arquivos` | `dim_account`, by `account_uuid` |

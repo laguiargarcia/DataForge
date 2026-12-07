@@ -46,8 +46,8 @@ router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for t
   that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one of her (for the admin, also nobody's) BANK
   account of `cleansed.accounts`, 409 same bytes under any name, a name already taken or the same period of the same
   account already sent (the texts never say who sent it), 502 (the PDF stays, the text says so) when the engine
-  does not answer. The upload reads the statement with the workspace's own reader, loaded as the other pipeline
-  modules are (`ninho/financas/regras.py::extrato`), and refuses before the folder or any file exists: a PDF the job
+  does not answer. The upload reads the statement with the pipeline's own reader, imported from the package the `extrato`
+  task imports (`ninho/financas/conferencias/extrato.py::ler`), and refuses before the folder or any file exists: a PDF the job
   cannot read would fail every later run of `extrato` and `finance_daily`. The blocking work (reading, writing, the
   engine) runs off the event loop. Who sent each file, its period and its account are a row of
   `financas_extratos_enviados` in the app database (made by the first upload, never by a list), not a mark in the
@@ -140,9 +140,9 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 - When the run that held the workspace ends before the engine can name it (`held_by` null), the
   apply answers 409 "outra execução está rodando" though nothing runs any more; trying again
   starts an apply (df-8x0m.23.57).
-- The rules are loaded from `<workspace>/scripts/report` by `sys.path` and kept per process
-  (`ninho/financas/regras.py::edicao`): a change there needs a server restart. Provisional until the
-  workspace moves to `ninho/financas` (df-8x0m.23.14).
+- The rules and the checks are packages the server imports (`ninho.financas.regras`,
+  `ninho.financas.conferencias`; df-8x0m.23.14.4), the same ones the pipeline's tasks import: a change
+  there reaches the server with the next deploy, as any of its code.
 - The engine's home is `NINHO_DATAFORGE_HOME` when set, and the apply then asks by the name the
   workspace's `workspace.yaml` gives, which must be the name the engine's registry (df-7cyk) holds
   it under; unset, the default layout: the home two folders above the workspace and the name its
@@ -157,7 +157,7 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
   person refuses with 409 ([edits.md](../architecture-v2/edits.md), "Edits per person").
 - ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
   `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls the workspace's `edicao.abrir`
-  (`ninho/financas/pipeline/scripts/report/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
+  (`ninho/financas/regras/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
   opposite of `ninho.db`, whose folder the server never creates ([ninho.db](casa.bancoNinho.md)).
 - `ninho/banco.py` opens the finance edits file, not the app database; that is
   `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).

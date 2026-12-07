@@ -20,7 +20,8 @@ import polars as pl
 import pytest
 
 from ninho import banco as banco_de_edicoes
-from ninho.financas import leitura, regras
+from ninho.financas import leitura
+from ninho.financas.regras import edicao
 from ninho.servidor import app as servidor
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas, sessoes
@@ -251,7 +252,6 @@ def test_o_esqueleto_da_o_demo_a_quem_tem_financas_e_aplica(cliente, workspace, 
 
     modulo.entregar_o_demo(workspace, banco)
 
-    edicao = regras.edicao(workspace)   # before any route, which would adopt by itself
     conn = edicao.abrir_leitura(banco_de_edicoes.caminho(workspace))
     try:
         assert (edicao.dono_unico(conn), set(edicao.ler_donos(conn).values())) == (ana, {ana})

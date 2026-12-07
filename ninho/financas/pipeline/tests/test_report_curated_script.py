@@ -21,7 +21,7 @@ from tests._delta_util import SCRIPTS, read, run_script, seed
 sys.path.insert(0, str(SCRIPTS / "report"))
 
 from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
-from edicao import abrir, semear_donos
+from ninho.financas.regras.edicao import abrir, semear_donos
 from report_lib import cartao_per_month, extend_liquidity_v3, investimentos_per_month, liquidity_per_month
 from saude import saude_por_categoria, saude_por_mes
 

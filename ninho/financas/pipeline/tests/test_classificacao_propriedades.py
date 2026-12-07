@@ -4,17 +4,14 @@ a linha, cada linha roteada sozinha, regra sem diferenciar maiúsculas e o efeit
 Ficam fora dos alvos de mutação do testloop.toml (df-2edm): cada exemplo roda o polars, e centenas de
 exemplos por mutante estouravam o orçamento do alvo (910 s contra 37 s só com os testes de exemplo).
 """
-import sys
 
 import polars as pl
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
 
-from classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra
+from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra
 from tests.test_classificacao import _FACT_SCHEMA, DIC, ENTRADA, SAIDA, _corr, _row, _rules
 
 # Linhas, regras e correções sorteadas de um vocabulário pequeno, para que regra, correção, etl_tag e

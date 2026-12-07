@@ -23,8 +23,8 @@ _CURATED = REAL_DATA / "curated"
 _FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS / "report"))
 
-from classificacao import classificar
-from edicao import abrir, carga_inicial, semear_donos
+from ninho.financas.regras.classificacao import classificar
+from ninho.financas.regras.edicao import abrir, carga_inicial, semear_donos
 from report_lib import investimentos_per_month
 from saude import saude_por_mes
 

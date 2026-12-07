@@ -2,19 +2,17 @@
 # Flat, top-to-bottom. Lê raw/accounts e raw/transactions (todas as partições, só leitura) e
 # cleansed.transactions, e as divergências explicadas do data/edicao.db (df-y26v); grava
 # curated.conferencia_saldo (inteira), uma linha por conta BANK e intervalo entre dois snapshots. Só mede: não
-# altera lançamento nenhum. A regra está em report/conferencia_saldo.py. Roda no finance_daily e no
+# altera lançamento nenhum. A regra está em ninho/financas/conferencias/conferencia_saldo.py. Roda no finance_daily e no
 # reclassificar (o Aplicar do app, depois de marcar um intervalo como explicado).
 import argparse
 import glob as _glob
-import sys
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from conferencia_saldo import EM_ABERTO, ESTADOS, NAO_FECHA, TOLERANCIA, aplicar_explicacoes, conferencia_saldo
-from edicao import abrir_leitura, ler_explicacoes, retrato
+from ninho.financas.conferencias.conferencia_saldo import EM_ABERTO, ESTADOS, NAO_FECHA, TOLERANCIA, aplicar_explicacoes, conferencia_saldo
+from ninho.financas.regras.edicao import abrir_leitura, ler_explicacoes, retrato
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # raw (accounts and transactions, every partition)

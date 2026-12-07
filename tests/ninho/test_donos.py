@@ -7,7 +7,8 @@ import pytest
 
 from ninho import banco as banco_de_edicoes
 from ninho.__main__ import main
-from ninho.financas import leitura, regras
+from ninho.financas import leitura
+from ninho.financas.regras import edicao
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from tests.ninho.conftest import ANA, BETO
@@ -41,7 +42,6 @@ def _contas(cliente) -> list[dict]:
 
 
 def _versao(workspace, pessoa: str) -> int:
-    edicao = regras.edicao(workspace)
     conn = edicao.abrir_leitura(banco_de_edicoes.caminho(workspace))
     try:
         return edicao.ler_versao(conn, pessoa)
@@ -163,7 +163,6 @@ def test_sem_a_tabela_publicada_as_rotas_respondem_503(cliente, workspace, ids):
 
 
 def test_o_pipeline_le_os_donos_e_um_banco_sem_a_tabela_le_vazio(cliente, workspace, ids, tmp_path):
-    edicao = regras.edicao(workspace)
     conta = _contas(cliente)[0]["account_uuid"]
     cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": ids["beto"]}, auth=ANA)
     conn = edicao.abrir_leitura(banco_de_edicoes.caminho(workspace))

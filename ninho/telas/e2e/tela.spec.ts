@@ -1142,7 +1142,7 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
 })
 
-// Um extrato falso no layout que o leitor do pipeline conhece (scripts/report/extrato.py), em PDF feito aqui:
+// Um extrato falso no layout que o leitor do pipeline conhece (ninho/financas/conferencias/extrato.py), em PDF feito aqui:
 // só texto, valores e nomes inventados. A agência e a conta são as da conta BANK do finance_demo.
 function pdfFalso(dias: string[], emitido = '05/06/2026 10:00:00'): Buffer {
   const colunas = 'Data Lançamentos Descrição Valor (R$) Saldo (R$)'

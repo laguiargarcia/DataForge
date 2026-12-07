@@ -10,7 +10,8 @@ import pytest
 
 from ninho import banco
 from ninho.__main__ import main
-from ninho.financas import leitura, regras
+from ninho.financas import leitura
+from ninho.financas.regras import edicao
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from tests.ninho.conftest import AUTH, BETO, WORKSPACE, rodar_job
@@ -63,7 +64,7 @@ def test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar(cliente, workspa
     holding = pl.read_delta(str(dim)).sort("holding_uuid")["holding_uuid"][0]
     eu = _id(cliente, AUTH)
     with banco.aberto(workspace, [eu]) as conn:
-        regras.edicao(workspace).salvar_apelido(conn, eu, holding, "Reserva da casa")
+        edicao.salvar_apelido(conn, eu, holding, "Reserva da casa")
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["pendente"] is True
     antes = pl.read_delta(str(dim))
     assert "Reserva da casa" not in antes["name"].to_list()
@@ -104,7 +105,6 @@ def test_corpo_da_correcao_fora_da_forma_da_422_sem_devolver_o_id(cliente, corpo
 
 
 def test_a_abertura_do_pipeline_nao_consegue_escrever(workspace):
-    edicao = regras.edicao(workspace)
     conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
         assert edicao.ler_versao(conn, None) >= 0
@@ -115,7 +115,6 @@ def test_a_abertura_do_pipeline_nao_consegue_escrever(workspace):
 
 
 def test_a_abertura_do_pipeline_sem_arquivo_le_vazio_e_nao_cria_nada(workspace, tmp_path):
-    edicao = regras.edicao(workspace)
     ausente = tmp_path / "data" / "edicao.db"
     conn = edicao.abrir_leitura(ausente)
     try:
@@ -161,7 +160,7 @@ def _id(cliente, auth) -> str:
 
 
 def _donos(workspace) -> list[str]:
-    conn = regras.edicao(workspace).abrir_leitura(banco.caminho(workspace))
+    conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
         return sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM categorias"))
     finally:
@@ -169,7 +168,7 @@ def _donos(workspace) -> list[str]:
 
 
 def test_as_edicoes_semeadas_sem_dono_passam_para_a_unica_pessoa_com_financas(cliente, workspace):
-    assert _donos(workspace) == [regras.edicao(workspace).DONO_PROVISORIO]
+    assert _donos(workspace) == [edicao.DONO_PROVISORIO]
     assert cliente.get("/api/financas/edicoes", auth=AUTH).json()["categorias"]
     assert _donos(workspace) == [_id(cliente, AUTH)]
 
@@ -178,7 +177,6 @@ def test_no_demo_o_comando_contas_sem_dono_nao_marca_nenhuma_porque_a_abertura_j
     """df-8x0m.23.6.8.14: the demo gives its accounts to the placeholder owner, and the command's own
     opening of the edits adopts them, with the dictionary, for the one person with the finance module,
     whoever the command names; no account is then left without an owner, and it says 0."""
-    edicao = regras.edicao(workspace)
     assert main(["financas", "contas-sem-dono", BETO[0]]) == 0   # NINHO_BANCO and NINHO_WORKSPACE: the fixture's
     assert capsys.readouterr().out == f"contas que ganharam dono: 0 (de {BETO[0]})\n"
     ana = _id(cliente, AUTH)
@@ -209,7 +207,6 @@ def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(clien
     beto = cliente.get("/api/financas/edicoes", auth=BETO).json()
     assert ana["pendente"] is True
     assert (beto["versao"], beto["correcoes"], beto["categorias"]) == (0, [], [])   # a lista de quem chega começa vazia
-    edicao = regras.edicao(workspace)
     with banco.aberto(workspace, [_id(cliente, AUTH), _id(cliente, BETO)]) as conn:
         edicao.salvar_categoria(conn, _id(cliente, AUTH), None, "Mercado", "Alimentação", "Essencial")
         edicao.salvar_categoria(conn, _id(cliente, BETO), None, "Mercado", "Compras", "Essencial")
@@ -273,7 +270,7 @@ def _versao(cliente, auth) -> int:
 
 
 def _regras(workspace, cliente, auth) -> list[tuple[str, str]]:
-    conn = regras.edicao(workspace).abrir_leitura(banco.caminho(workspace))
+    conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
         return conn.execute("SELECT padrao, subcategoria FROM mapeamento WHERE pessoa = ? ORDER BY padrao",
                             (_id(cliente, auth),)).fetchall()
@@ -389,7 +386,7 @@ def test_a_leitura_traz_as_regras_e_os_tipos_da_pessoa_e_nao_as_da_outra(cliente
     ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
     assert ana["regras"]
     assert set(ana["regras"][0]) == {"padrao", "subcategoria"}
-    assert ana["tipos"] == list(regras.edicao(workspace).TIPOS)
+    assert ana["tipos"] == list(edicao.TIPOS)
     assert all({"subcategoria", "categoria", "tipo"} <= set(c) for c in ana["categorias"])
     _dar_financas_ao_beto()
     sub = ana["categorias"][0]

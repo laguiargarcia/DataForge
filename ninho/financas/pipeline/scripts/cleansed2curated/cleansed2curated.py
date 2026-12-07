@@ -1,11 +1,9 @@
 import argparse
-import sys
 import polars as pl
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from classificacao import TAG_APLICACAO_AUTOMATICA, eh_aplicacao_automatica
+from ninho.financas.regras.classificacao import TAG_APLICACAO_AUTOMATICA, eh_aplicacao_automatica
 
 # Pluggy taxonomy code for "Credit card payment" — tags both bill-settlement legs
 # (checking-side debit + card-side payment) identically across any institution.

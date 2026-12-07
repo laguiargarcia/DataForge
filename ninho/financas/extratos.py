@@ -3,7 +3,7 @@
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
 ``extrato`` job reads it as input. The job fails on a PDF it cannot read, and the daily job with it,
 so the upload refuses before the file gets its name in the folder, with the
-workspace's own statement reader (``regras.extrato``, one copy of the rules): the layout must be
+pipeline's own statement reader (``ninho.financas.conferencias.extrato``, one copy of the rules): the layout must be
 known, exactly one BANK account of ``cleansed.accounts`` that the person may send for must match
 (hers, or one nobody owns for the admin; df-8x0m.23.6.8.8), and no earlier upload may hold the same
 period of that account. Another person's account is not even counted: its refusal is the one of an
@@ -29,7 +29,8 @@ from pathlib import Path
 import polars as pl
 from pypdf import PdfReader
 
-from ninho.financas import aplicar, leitura, regras
+from ninho.financas import aplicar, leitura
+from ninho.financas.conferencias import extrato
 
 JOB = "extrato"
 LIMITE = 20 * 1024 * 1024      # bytes: the biggest body an upload may have
@@ -93,7 +94,7 @@ def _conferir_pdf(dados: bytes) -> None:
         raise Recusa("invalido", "o arquivo não é um PDF")
 
 
-def _ler_extrato(modulo, dados: bytes) -> tuple:
+def _ler_extrato(dados: bytes) -> tuple:
     """The statement read from the PDF and its period, or ``Recusa``; the text of a reader's error is not
     sent on (it can carry content of the file)."""
     try:
@@ -102,15 +103,15 @@ def _ler_extrato(modulo, dados: bytes) -> tuple:
         raise Recusa("invalido", "o arquivo não é um PDF legível") from erro
     layout = "o PDF não é um extrato do banco no layout conhecido"
     try:
-        lido = modulo.ler(paginas)
-        return lido, modulo.periodo(lido)
-    except modulo.LayoutDesconhecido as erro:   # its messages carry only dates and fixed texts
+        lido = extrato.ler(paginas)
+        return lido, extrato.periodo(lido)
+    except extrato.LayoutDesconhecido as erro:   # its messages carry only dates and fixed texts
         raise Recusa("invalido", f"{layout}: {erro}") from erro
     except ValueError as erro:   # another ValueError, such as an impossible date
         raise Recusa("invalido", layout) from erro
 
 
-def _conta(workspace: Path, modulo, lido, pessoa: dict) -> str:
+def _conta(workspace: Path, lido, pessoa: dict) -> str:
     """The one account of the statement among the ones <pessoa> may send for: her own, and for the admin
     also the ones nobody owns, by the owner ``dim_account`` gives the account's id. An id ``dim_account`` does not
     have is nobody's to send for, the admin's neither: its owner is unknown, not nobody. Without the owners
@@ -122,7 +123,7 @@ def _conta(workspace: Path, modulo, lido, pessoa: dict) -> str:
     contas = leitura.contas(workspace)
     suas = [conta for conta in ([] if contas is None else contas["id"].to_list())
             if conta in donos and (donos[conta] == pessoa["id"] or (pessoa["admin"] and donos[conta] is None))]
-    ids = [] if contas is None else modulo.contas_do_extrato(lido, contas.filter(pl.col("id").is_in(suas)))
+    ids = [] if contas is None else extrato.contas_do_extrato(lido, contas.filter(pl.col("id").is_in(suas)))
     if len(ids) != 1:
         raise Recusa("invalido", f"a agência e a conta do extrato casam com {len(ids)} contas BANK dos dados "
                                  "(precisa ser 1)")
@@ -144,26 +145,26 @@ def _agencia_e_conta(lido) -> tuple[str, ...]:
     return tuple(re.sub(r"\D", "", parte).lstrip("0") for parte in (lido.agencia, lido.conta))
 
 
-def _mesma_conta(modulo, arquivo: Path, lido) -> bool:
+def _mesma_conta(arquivo: Path, lido) -> bool:
     """Whether the PDF kept in <arquivo> is a statement of the account of <lido>."""
     try:
-        guardado, _ = _ler_extrato(modulo, arquivo.read_bytes())
+        guardado, _ = _ler_extrato(arquivo.read_bytes())
     except Recusa:   # a kept file that no longer reads in today's layout has no account to compare
         return False
     return _agencia_e_conta(guardado) == _agencia_e_conta(lido)
 
 
-def _recusar_mesmo_periodo(conn: sqlite3.Connection, pasta: Path, modulo, lido, conta: str) -> None:
+def _recusar_mesmo_periodo(conn: sqlite3.Connection, pasta: Path, lido, conta: str) -> None:
     """409 when an earlier upload still in the folder holds the same period of the same account: the same
     Pluggy id, or the same agency and account in its PDF, since a reconnection gives the account a new id
     and the row keeps the old one (df-f1uar)."""
     conn.execute(_TABELA)
-    periodo = modulo.periodo(lido)
+    periodo = extrato.periodo(lido)
     linhas = conn.execute("SELECT arquivo, conta_id FROM financas_extratos_enviados WHERE periodo_de = ? "
                           "AND periodo_ate = ?", (periodo[0].isoformat(), periodo[1].isoformat())).fetchall()
     for nome, conta_id in linhas:
         arquivo = pasta / nome
-        if arquivo.is_file() and (conta_id == conta or _mesma_conta(modulo, arquivo, lido)):
+        if arquivo.is_file() and (conta_id == conta or _mesma_conta(arquivo, lido)):
             raise Recusa("conflito", "já há um extrato desta conta guardado para esse período")
 
 
@@ -207,14 +208,13 @@ def guardar(conn: sqlite3.Connection, pasta: Path, workspace: Path, pessoa: dict
     otherwise, before the folder is made or any file written. Blocking: the route runs it off the event loop."""
     conferir_nome(nome)
     _conferir_pdf(dados)
-    modulo = regras.extrato(workspace)
-    lido, periodo = _ler_extrato(modulo, dados)
-    conta = _conta(workspace, modulo, lido, pessoa)
+    lido, periodo = _ler_extrato(dados)
+    conta = _conta(workspace, lido, pessoa)
     resumo = hashlib.sha256(dados).hexdigest()
     enviado = datetime.now(UTC).isoformat()
     with _TRAVA:
         _recusar_igual(pasta, resumo, len(dados))
-        _recusar_mesmo_periodo(conn, pasta, modulo, lido, conta)
+        _recusar_mesmo_periodo(conn, pasta, lido, conta)
         if pasta.is_dir():
             _limpar_parciais(pasta)
         _gravar(conn, pasta, nome, dados, (nome, pessoa["id"], resumo, len(dados), enviado,

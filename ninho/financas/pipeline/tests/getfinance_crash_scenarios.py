@@ -3,14 +3,12 @@ df-xkhx.2). Kept out of the test module so the child does not import pytest. The
 module as ninho.financas.pipeline.tests.getfinance_crash_scenarios (the repo root is its cwd, where
 `tests` is the engine's package), so the imports below are relative or by path."""
 import sqlite3
-import sys
 from pathlib import Path
 
 from . import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))   # edicao imports classificacao by bare name
 
-import edicao  # needs the path above
+from ninho.financas.regras import edicao
 
 EDICAO_DB = "edicao.db"
 

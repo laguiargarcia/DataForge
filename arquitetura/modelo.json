@@ -805,7 +805,11 @@
       ],
       "metadata": {
         "bead": "df-8x0m.23.14",
-        "codigo": "ninho/financas/pipeline"
+        "codigo": [
+          "ninho/financas/pipeline",
+          "ninho/financas/regras",
+          "ninho/financas/conferencias"
+        ]
       },
       "tags": [
         "muda"
@@ -918,7 +922,7 @@
       "title": "Tabelas publicadas"
     },
     {
-      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o ninho também carrega por sys.path. Muda: viram um pacote importável do módulo finanças, que o pipeline e o servidor importam, sem sys.path (df-8x0m.23.14)",
+      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
       "id": "casaAlvo.pipelineAlvo.regrasAlvo",
       "kind": "componente",
       "links": [
@@ -928,14 +932,13 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": [
-          "ninho/financas/pipeline/scripts/report/edicao.py",
-          "ninho/financas/pipeline/scripts/report/classificacao.py"
+          "ninho/financas/regras/__init__.py",
+          "ninho/financas/regras/classificacao.py",
+          "ninho/financas/regras/edicao.py"
         ]
       },
       "tags": [
-        "muda",
         "servidoPelaProd"
       ],
       "technology": "Python, SQLite",
@@ -1615,7 +1618,7 @@
       "title": "Núcleo do servidor"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), a biblioteca de regras em scripts/report (edicao, classificacao, extrato), que o ninho importa, e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config",
+      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), as regras que as tasks importam (os pacotes ninho.financas.regras e ninho.financas.conferencias, que o servidor do ninho também importa, e os módulos soltos de scripts/report), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config",
       "id": "casaHoje.pipelineHoje",
       "kind": "conteiner",
       "links": [
@@ -1625,7 +1628,11 @@
         }
       ],
       "metadata": {
-        "codigo": "ninho/financas/pipeline"
+        "codigo": [
+          "ninho/financas/pipeline",
+          "ninho/financas/regras",
+          "ninho/financas/conferencias"
+        ]
       },
       "tags": [],
       "technology": "Python, polars, deltalake; um processo por task, lançado pelo DataForge",
@@ -1703,7 +1710,7 @@
       "title": "cleansed2curated"
     },
     {
-      "description": "Funções puras de scripts/report que as tasks de conferência carregam: leitura do texto do extrato do banco, conferência de saldo e de fatura, lançamentos suspeitos e veredito do extrato",
+      "description": "Funções puras que as tasks de conferência importam: leitura do texto do extrato do banco, conferência de saldo e de fatura, lançamentos suspeitos e veredito do extrato. A do extrato e a de saldo são o pacote ninho.financas.conferencias, que o servidor também importa; as outras ainda são módulos soltos de scripts/report",
       "id": "casaHoje.pipelineHoje.conferenciasHoje",
       "kind": "componente",
       "links": [
@@ -1714,9 +1721,10 @@
       ],
       "metadata": {
         "codigo": [
-          "ninho/financas/pipeline/scripts/report/extrato.py",
+          "ninho/financas/conferencias/__init__.py",
+          "ninho/financas/conferencias/conferencia_saldo.py",
+          "ninho/financas/conferencias/extrato.py",
           "ninho/financas/pipeline/scripts/report/conferencia_fatura.py",
-          "ninho/financas/pipeline/scripts/report/conferencia_saldo.py",
           "ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py",
           "ninho/financas/pipeline/scripts/report/veredito_extrato.py"
         ]
@@ -1814,7 +1822,7 @@
       "title": "raw2cleansed"
     },
     {
-      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra); módulos soltos que o ninho também carrega por sys.path",
+      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
       "id": "casaHoje.pipelineHoje.regrasHoje",
       "kind": "componente",
       "links": [
@@ -1825,8 +1833,9 @@
       ],
       "metadata": {
         "codigo": [
-          "ninho/financas/pipeline/scripts/report/edicao.py",
-          "ninho/financas/pipeline/scripts/report/classificacao.py"
+          "ninho/financas/regras/__init__.py",
+          "ninho/financas/regras/classificacao.py",
+          "ninho/financas/regras/edicao.py"
         ]
       },
       "tags": [
@@ -3458,13 +3467,15 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
-        "codigo": "ninho/financas/regras.py"
+        "codigo": [
+          "ninho/banco.py",
+          "ninho/financas/donos.py",
+          "ninho/financas/edicoes.py",
+          "ninho/financas/investimentos.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo.regrasAlvo",
       "technology": null,
       "title": "Importa o pacote de regras de edição e classificação"
@@ -4706,16 +4717,12 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje -> casaHoje.pipelineHoje: Importa edicao e classificacao dos scripts (provisório, df-8x0m.23.14); lê o connections.yaml e confere o workspace.yaml",
+      "id": "casaHoje.ninhoHoje -> casaHoje.pipelineHoje: Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml",
       "kind": null,
       "links": [],
       "metadata": {
-        "chamada": [
-          "carga",
-          "arquivo"
-        ],
+        "chamada": "arquivo",
         "codigo": [
-          "ninho/financas/regras.py",
           "ninho/banco.py",
           "ninho/financas/rotas.py"
         ]
@@ -4724,7 +4731,7 @@
       "tags": [],
       "target": "casaHoje.pipelineHoje",
       "technology": null,
-      "title": "Importa edicao e classificacao dos scripts (provisório, df-8x0m.23.14); lê o connections.yaml e confere o workspace.yaml"
+      "title": "Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml"
     },
     {
       "description": null,
@@ -4848,25 +4855,39 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje: Carrega edicao (que importa classificacao) do scripts/report do workspace e abre o edicao.db e lê e grava as correções por ele (provisório, df-8x0m.23.14)",
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa a conferência de saldo e o leitor do extrato",
       "kind": null,
       "links": [],
       "metadata": {
-        "chamada": [
-          "carga",
-          "arquivo"
-        ],
         "codigo": [
-          "ninho/financas/regras.py",
+          "ninho/financas/edicoes.py",
+          "ninho/financas/extratos.py"
+        ]
+      },
+      "source": "casaHoje.ninhoHoje.financasNinhoHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.conferenciasHoje",
+      "technology": null,
+      "title": "Importa a conferência de saldo e o leitor do extrato"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.regrasHoje: Importa o pacote de regras de edição e classificação",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
           "ninho/banco.py",
-          "ninho/financas/edicoes.py"
+          "ninho/financas/donos.py",
+          "ninho/financas/edicoes.py",
+          "ninho/financas/investimentos.py"
         ]
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.regrasHoje",
       "technology": null,
-      "title": "Carrega edicao (que importa classificacao) do scripts/report do workspace e abre o edicao.db e lê e grava as correções por ele (provisório, df-8x0m.23.14)"
+      "title": "Importa o pacote de regras de edição e classificação"
     },
     {
       "description": null,
@@ -5266,7 +5287,7 @@
       "links": [],
       "metadata": {
         "codigo": [
-          "ninho/financas/pipeline/scripts/report/conferencia_saldo.py",
+          "ninho/financas/conferencias/conferencia_saldo.py",
           "ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py"
         ]
       },
