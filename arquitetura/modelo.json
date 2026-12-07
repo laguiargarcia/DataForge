@@ -5171,6 +5171,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao: pergunta em que banco as edições estão",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
+      },
+      "source": "casaHoje.pipelineHoje.backupDadosHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.regrasHoje",
+      "technology": null,
+      "title": "Importa edicao: pergunta em que banco as edições estão"
+    },
+    {
+      "description": null,
       "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje: Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)",
       "kind": "leitura",
       "links": [],

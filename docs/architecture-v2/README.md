@@ -128,7 +128,7 @@ way as the first phone test. What it added, for `operations.md` (df-8x0m.23.9):
 
 - **Where the app database lives.** `NINHO_BANCO` = `<WIN>\ninho-dados\ninho.db`: a folder beside
   `workspaces/` and `.venv-prod`, which no deploy writes, mirrors or deletes. Nothing backed it up then;
-  since df-8x0m.23.20.11 the weekly `backup` job zips it (`ninho/financas/pipeline/jobs/backup/job.yaml::tasks.params.ninho`),
+  since df-8x0m.23.20.11 the weekly `backup` job zips it (the `banco_app` entry of `ninho/financas/pipeline/connections/connections.yaml::connections`),
   still on the same disk (it stays there until v2 is stable: `operations.md`, df-8x0m.19).
 - **A deploy has to stop the ninho server first.** It runs from `.venv-prod`, so `update-prod`
   refuses with "prod is busy"; `dataforge stop` does not know it. It was stopped by process id and

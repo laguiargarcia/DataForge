@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
+from ninho.financas.regras import edicao
 from tests import _delta_util
 from tests._delta_util import SCRIPTS, compile_script, exec_functions
 from tests.test_cleansed2curated_investments import (
@@ -33,6 +34,7 @@ def _workspace(tmp_path: Path, with_edicao: bool = True) -> Path:
         "  raw: {type: parquet_dir, path: data/raw/}\n"
         "  cleansed: {type: delta_dir, path: data/cleansed/}\n"
         "  edicao: {type: sqlite_file, path: data/edicao.db}\n"
+        "  banco_app: {type: sqlite_file, path: ../ninho-dados/ninho.db}\n"
         "  extratos: {type: pdf_dir, path: data/extratos/}\n",
         encoding="utf-8",
     )
@@ -119,13 +121,12 @@ def test_the_statement_pdfs_beside_the_house_app_database_go_into_the_zip(tmp_pa
 
 
 def test_the_statement_folder_of_prod_sits_beside_the_house_app_database():
-    """df-qut6.1: the extratos connection and the backup job's ninho param name the same folder of the house
+    """df-qut6.1: the extratos and banco_app connections name the same folder of the house
     server (<prod>/ninho-dados), so the PDFs the server writes are the ones the pipeline reads and zips."""
     workspace = SCRIPTS.parent
     conexoes = yaml.safe_load((workspace / "connections" / "connections.yaml").read_text(encoding="utf-8"))
-    job = yaml.safe_load((workspace / "jobs" / "backup" / "job.yaml").read_text(encoding="utf-8"))
     extratos = PurePosixPath(conexoes["connections"]["extratos"]["path"])
-    ninho = PurePosixPath(job["tasks"][0]["params"]["ninho"])
+    ninho = PurePosixPath(conexoes["connections"]["banco_app"]["path"])
     assert extratos == ninho.parent / "extratos"
 
 
@@ -137,8 +138,8 @@ def test_a_missing_statement_folder_is_no_error(tmp_path, capsys):
 
 
 def test_the_house_app_database_goes_into_the_zip_as_a_readable_copy(tmp_path, capsys):
-    """df-8x0m.23.20.11: ninho.db lives outside the workspace and has no rebuild; --ninho is relative
-    to the workspace, like --destino."""
+    """df-8x0m.23.20.11: ninho.db lives outside the workspace and has no rebuild; it is the file of the
+    banco_app connection (df-our8y)."""
     ws = _workspace(tmp_path)
     (tmp_path / "ninho-dados").mkdir()
     conn = sqlite3.connect(tmp_path / "ninho-dados" / "ninho.db")
@@ -146,9 +147,9 @@ def test_the_house_app_database_goes_into_the_zip_as_a_readable_copy(tmp_path, c
     conn.execute("CREATE TABLE lista_itens (texto TEXT)")
     conn.execute("INSERT INTO lista_itens VALUES ('leite')")
     conn.commit()
-    assert _run(ws, "../backups", 3, "--ninho", "../ninho-dados/ninho.db") == 0   # with the writer still connected
+    assert _run(ws, "../backups", 3) == 0   # with the writer still connected
     conn.close()
-    assert "+ ninho.db," in capsys.readouterr().out
+    assert "+ ninho.db, as edições em edicao.db," in capsys.readouterr().out
     (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     with zipfile.ZipFile(zipped) as z:
         assert "edicao.db" in z.namelist()
@@ -160,17 +161,69 @@ def test_the_house_app_database_goes_into_the_zip_as_a_readable_copy(tmp_path, c
 
 def test_without_the_house_app_database_the_zip_goes_without_it_and_says_so(tmp_path, capsys):
     ws = _workspace(tmp_path)
-    assert _run(ws, "../backups", 3, "--ninho", "../ninho-dados/ninho.db") == 0
-    assert "+ sem ninho.db," in capsys.readouterr().out
+    assert _run(ws, "../backups", 3) == 0
+    assert "+ sem ninho.db, as edições em edicao.db," in capsys.readouterr().out
     (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
     with zipfile.ZipFile(zipped) as z:
         assert "ninho.db" not in z.namelist()
     assert not (tmp_path / "ninho-dados").exists()   # the backup only reads it
 
 
-def test_the_backup_job_names_the_house_app_database_of_prod():
-    job = (SCRIPTS.parent / "jobs" / "backup" / "job.yaml").read_text(encoding="utf-8")
-    assert "      ninho: ../../ninho-dados/ninho.db\n" in job
+def test_the_house_app_database_of_prod_has_one_name_the_connection():
+    """df-our8y: the job gives no second path to it, so the backup and the readers of the edits cannot
+    drift apart."""
+    job = yaml.safe_load((SCRIPTS.parent / "jobs" / "backup" / "job.yaml").read_text(encoding="utf-8"))
+    assert set(job["tasks"][0]["params"]) == {"destino", "manter"}
+    conexoes = yaml.safe_load((SCRIPTS.parent / "connections" / "connections.yaml").read_text(encoding="utf-8"))
+    assert conexoes["connections"]["banco_app"]["path"] == "../../ninho-dados/ninho.db"
+
+
+def _app_database_with_the_edits(tmp_path: Path) -> Path:
+    """The app database after the edits moved into it (df-8x0m.23.14.10): it holds their tables."""
+    (tmp_path / "ninho-dados").mkdir()
+    do_app = tmp_path / "ninho-dados" / "ninho.db"
+    edicao.abrir(do_app).close()
+    return do_app
+
+
+def test_with_the_edits_in_the_app_database_the_zip_holds_them_and_says_where_they_are(tmp_path, capsys):
+    ws = _workspace(tmp_path)
+    _app_database_with_the_edits(tmp_path)
+    assert _run(ws, "../backups", 3) == 0
+    assert "+ edicao.db + " in (saida := capsys.readouterr().out)
+    assert "+ ninho.db, as edições em ninho.db," in saida
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        z.extract("ninho.db", tmp_path / "restored")
+    restored = sqlite3.connect(tmp_path / "restored" / "ninho.db")
+    assert restored.execute("SELECT count(*) FROM versao").fetchone() == (0,)
+    restored.close()
+
+
+def test_with_the_edits_in_the_app_database_a_missing_edicao_is_no_error(tmp_path, capsys):
+    """After data/edicao.db is gone (df-mqlg5) the backup still runs: what it needs is the file the
+    edits are in."""
+    ws = _workspace(tmp_path, with_edicao=False)
+    _app_database_with_the_edits(tmp_path)
+    assert _run(ws, "../backups", 3) == 0
+    assert "+ sem edicao.db + " in capsys.readouterr().out
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        assert "ninho.db" in z.namelist()
+        assert "edicao.db" not in z.namelist()
+    assert not (ws / "data" / "edicao.db").exists()
+
+
+def test_an_app_database_without_the_edits_does_not_stand_in_for_a_missing_edicao(tmp_path):
+    ws = _workspace(tmp_path, with_edicao=False)
+    (tmp_path / "ninho-dados").mkdir()
+    conn = sqlite3.connect(tmp_path / "ninho-dados" / "ninho.db")
+    conn.execute("CREATE TABLE lista_itens (texto TEXT)")
+    conn.commit()
+    conn.close()
+    assert _run(ws, "../backups", 3) != 0
+    assert not list((tmp_path / "backups").glob("getfinance-*"))
+    assert not (ws / "data" / "edicao.db").exists()
 
 
 def test_destination_is_relative_to_the_workspace_not_the_cwd(tmp_path, monkeypatch):

@@ -16,7 +16,8 @@ cannot be rebuilt.
 - Zips `data/raw`, a copy of `data/edicao.db`, the `extratos` connection's folder, `ninho-dados/extratos` (the PDFs, df-z4fh.5), the
   Delta folder `data/cleansed/holding_identities` (the identity of each holding, which raw does not
   rebuild: [cleansed2curated](casa.pipeline.cleansed2curated.md); df-jppv.9) and, when the
-  file exists, ninho's `ninho.db` (df-8x0m.23.20.11).
+  file exists, ninho's `ninho.db` (df-8x0m.23.20.11), found by the `banco_app` connection, the one
+  name the readers of the edits use too (df-our8y).
 - Leaves out the rest of cleansed (rebuilt from raw) and curated (the header comment of
   `scripts/backup/backup_dados.py`). The one curated table that accumulates and no job rebuilds is
   in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (df-0xtw; zip it
@@ -28,8 +29,10 @@ cannot be rebuilt.
 
 - SQLite files are copied with the SQLite backup API from a read-only connection, not a file copy, so
   a copy is consistent while the app writes (`scripts/backup/backup_dados.py::bancos`).
-- Fails, creating nothing, if raw or `edicao.db` is missing; a missing statements folder,
-  `holding_identities` (a lake from before df-jppv.1) or `ninho.db` is no error: the output says
+- Fails, creating nothing, if raw or the file the edits are in is missing: `ninho.db` once it holds the
+  edits tables, `edicao.db` until then (`ninho/financas/regras/edicao.py::onde`; the output says which,
+  `as edições em ...`). The other of the two goes into the zip when it exists. A missing statements folder,
+  `holding_identities` (a lake from before df-jppv.1) or a `ninho.db` that does not hold the edits is no error: the output says
   `sem holding_identities` or `sem ninho.db`, and a missing statements folder shows as 0 extratos.
 - `holding_identities` goes into the zip as a copy of its files, not through a Delta read: the
   table only grows by MERGE in `finance_daily`, which does not run at the weekly backup's hour
@@ -40,8 +43,8 @@ cannot be rebuilt.
   always complete (`scripts/backup/backup_dados.py::parcial`).
 - Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the newest `--manter`
   (`::antigos`).
-- `--destino` and `--ninho` are relative to the workspace root, not the cwd. The job sets
-  `manter: 8` and the prod paths (`jobs/backup/job.yaml`).
+- `--destino` is relative to the workspace root, not the cwd. The job sets
+  `manter: 8` and the prod path (`jobs/backup/job.yaml`).
 
 ## How to run and test
 
