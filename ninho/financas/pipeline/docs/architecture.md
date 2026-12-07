@@ -108,7 +108,7 @@ description VARCHAR, account VARCHAR, ingested_at
   stays, or leaves by the rule above when it is inside the new window.
 - Copied by Pluggy, proven by the bill (DataForge df-mk25): Pluggy may return a card entry under two ids. On
   the card rows left after the gone ids (so a pair whose first id stopped coming back keeps the second),
-  `copias_pela_fatura` (`scripts/report/conferencia_fatura.py`) groups the entries that are not bill payments
+  `copias_pela_fatura` (`ninho/financas/conferencias/conferencia_fatura.py`) groups the entries that are not bill payments
   by statement (re-issued twins together, the choice of `kept_bill_ids`), amount and type; day and
   description do not count. A closed bill whose entries exceed its total (`estado_lancamentos` `nao_fecha`,
   the same sum as `conferencia_fatura`) loses copies only when exactly one combination of candidates adds up
@@ -225,7 +225,7 @@ transaction_id, account_uuid, date, amount, description, status, motivo,
 primeira_coleta, ultima_coleta, n_coletas (the fetches, days of raw.transactions, the id came in),
 intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval with de < instant <= ate)
 ```
-- The reasons (`motivo`) are the entries of `scripts/report/lancamentos_suspeitos.py::MOTIVOS`, from what
+- The reasons (`motivo`) are the entries of `ninho/financas/conferencias/lancamentos_suspeitos.py::MOTIVOS`, from what
   DataForge df-7twv measured against the balance and the bank statement; what each one reads, and the
   interval's instant, are the module's docstring.
 - The table has no suspicious rule, so it never warns. The task prints the count per reason, never an id or an amount.
@@ -267,14 +267,14 @@ extrato_arquivos: arquivo, account_uuid, emitido_em, n_lancamentos, n_saldos, li
 
 ### curated — `veredito_suspeitos`, `extrato_sem_lancamento` and `acerto_por_motivo` (built by `cleansed2curated_veredito_suspeitos.py`)
 The rule (why every transaction is matched and not only the suspects, the pairing, the period a statement
-covers, the three verdicts) is the docstring of `scripts/report/veredito_extrato.py`.
+covers, the three verdicts) is the docstring of `ninho/financas/conferencias/veredito_extrato.py`.
 ```
 veredito_suspeitos:     transaction_id, account_uuid, date, amount, motivo, veredito, dia_banco (the day of the
                         transaction in the bank's time zone), extrato_dia, extrato_ordem (its statement line)
 extrato_sem_lancamento: arquivo, account_uuid, dia, ordem, descricao, valor (statement lines no transaction matched)
 acerto_por_motivo:      motivo, n, n_no_extrato, n_fora_do_extrato (one row per reason of MOTIVOS, zeros included)
 ```
-- How the tolerance was measured: the comment over `scripts/report/veredito_extrato.py::TOLERANCIA_DIAS`
+- How the tolerance was measured: the comment over `ninho/financas/conferencias/veredito_extrato.py::TOLERANCIA_DIAS`
   (DataForge df-z4fh.3).
 - `acerto_por_motivo` counts the verdicts per reason: the `sem_extrato_no_periodo` ones are
   `n - n_no_extrato - n_fora_do_extrato`.
@@ -287,7 +287,7 @@ acerto_por_motivo:      motivo, n, n_no_extrato, n_fora_do_extrato (one row per 
 
 ### curated — `conferencia_fatura` (built by `cleansed2curated_conferencia_fatura.py`)
 The rule (what a bill payment is, the two checks against each closed bill's total, the states) is the
-docstring of `scripts/report/conferencia_fatura.py`. One row per closed statement of `fact_card_statement`:
+docstring of `ninho/financas/conferencias/conferencia_fatura.py`. One row per closed statement of `fact_card_statement`:
 ```
 account_uuid, statement_id, due_date, total_fatura,
 saldo_anterior, soma_lancamentos, n_lancamentos,
@@ -296,7 +296,7 @@ pago, n_pagamentos, diferenca_pagamento (= total_fatura - pago), estado_pagament
 ```
 - A bill's transactions include those whose `cc_bill_id` is a re-issued twin of the same account and due
   month, the one `fact_card_statement` left out.
-- Why the tolerance is what it is: the comment over `scripts/report/conferencia_fatura.py::TOLERANCIA` (df-acz4).
+- Why the tolerance is what it is: the comment over `ninho/financas/conferencias/conferencia_fatura.py::TOLERANCIA` (df-acz4).
 - It reconciles one row per `fact_card_statement` statement before the write. The same sum decides the card
   copies earlier, in `raw2cleansed` (df-mk25). It has no suspicious rule, so a bill that does not close never warns
   (owner's call; a warning for a new bill is DataForge df-5g8b). The task prints the count per state of each

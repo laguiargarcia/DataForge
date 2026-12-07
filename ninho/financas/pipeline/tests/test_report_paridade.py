@@ -3,24 +3,22 @@
 A paridade linha a linha e mês a mês com o oráculo antigo foi provada na migração (2026-11-09);
 desde então o oráculo importa este código, então ficam só as invariantes B2–B12.
 """
-import sys
 from pathlib import Path
 
 import polars as pl
 import pytest
 
-from tests._delta_util import REAL_DATA, SCRIPTS
+from tests._delta_util import REAL_DATA
 
 _CURATED = REAL_DATA / "curated"
 pytestmark = pytest.mark.integration   # the real curated, read-only; skips where there is none
 _FIXTURES = Path(__file__).parent / "fixtures"
-sys.path.insert(0, str(SCRIPTS / "report"))
 
 from ninho.financas.regras.classificacao import classificar
-from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
-from report_lib import cartao_per_month
+from ninho.financas.relatorio.cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
+from ninho.financas.relatorio.report_lib import cartao_per_month
 from ninho.financas.regras.classificacao import TIPOS_SAIDA
-from saude import GRUPO_ENTRADAS, saude_por_categoria, saude_por_mes
+from ninho.financas.relatorio.saude import GRUPO_ENTRADAS, saude_por_categoria, saude_por_mes
 
 _TOL = 0.01
 

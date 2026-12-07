@@ -141,12 +141,14 @@ Statements hold real names and amounts: never put one in git, a canvas or a publ
 The Excel workbooks under `report/` are **ignored**: not maintained, not deleted. Don't read, refresh
 or edit them for report work. The scripts
 that refreshed them (`export_bridge.py`, `build_report.py`) were removed (DataForge df-wfiu); git keeps them.
-The report logic lives in `scripts/report/`:
+The report logic:
 
-- pure modules: `ninho/financas/regras/classificacao.py` (category routing E3/E3a), `saude.py` (Saúde do mês + breakdown),
-  `cartao_listas.py` (active installments, next-bill items), `report_lib.py` (cartão, investimentos,
-  liquidez), `ninho/financas/regras/edicao.py` (the editable tables);
-- task scripts: `classify.py` → `curated.fact_transaction_classified` and `curated.edicao_aplicada`
+- pure modules, packages of `ninho.financas` beside the workspace: `ninho/financas/regras/classificacao.py`
+  (category routing E3/E3a), `ninho/financas/regras/edicao.py` (the editable tables),
+  `ninho/financas/relatorio/saude.py` (Saúde do mês + breakdown), `ninho/financas/relatorio/cartao_listas.py`
+  (active installments, next-bill items), `ninho/financas/relatorio/report_lib.py` (cartão, investimentos,
+  liquidez);
+- task scripts, in `scripts/report/`: `classify.py` → `curated.fact_transaction_classified` and `curated.edicao_aplicada`
   (the `versao` of `edicao.db` it used); `report_curated.py` →
   `curated.report_*`, summed per (month, `pessoa`), the rows of accounts nobody owns as `pessoa` null
   (df-8x0m.23.6.8.6). Both run at the end of `finance_daily` and, alone, as the job `reclassificar`

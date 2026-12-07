@@ -7,7 +7,6 @@ aplicações, montados à mão. O dicionário e as regras são os CSVs de tests/
 Por pessoa (df-8x0m.23.6.8.6): cada report_* soma por (mês, pessoa). "Antes" é o que o report fazia
 antes disso, as mesmas funções sobre as tabelas inteiras (`_antes`).
 """
-import sys
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -16,14 +15,12 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from tests._delta_util import SCRIPTS, read, run_script, seed
+from tests._delta_util import read, run_script, seed
 
-sys.path.insert(0, str(SCRIPTS / "report"))
-
-from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
+from ninho.financas.relatorio.cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
 from ninho.financas.regras.edicao import abrir, semear_donos
-from report_lib import cartao_per_month, extend_liquidity_v3, investimentos_per_month, liquidity_per_month
-from saude import saude_por_categoria, saude_por_mes
+from ninho.financas.relatorio.report_lib import cartao_per_month, extend_liquidity_v3, investimentos_per_month, liquidity_per_month
+from ninho.financas.relatorio.saude import saude_por_categoria, saude_por_mes
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 _CARGA = ["--dicionario", str(_FIXTURES / "dicionario_v3.csv"), "--mapeamento", str(_FIXTURES / "mapeamento_v3.csv")]

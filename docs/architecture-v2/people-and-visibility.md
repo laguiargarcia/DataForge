@@ -111,8 +111,8 @@ children of df-8x0m.23.6.8.
   mark the pipeline cannot read is not enough, wherever it lives.
 - **The month's aggregates.** `report_saude`, `report_saude_categoria`, `report_cartao`,
   `report_liquidity`, `report_investimentos` are sums per month, and `report_parcelas`,
-  `report_fatura_itens` lists of the last month, over everyone's rows (`report/report_curated.py`, `report/saude.py::saude_por_mes`,
-  `report/report_lib.py`). A route cannot take one person out of a sum: either the pipeline sums
+  `report_fatura_itens` lists of the last month, over everyone's rows (`report/report_curated.py`, `ninho/financas/relatorio/saude.py::saude_por_mes`,
+  `ninho/financas/relatorio/report_lib.py`). A route cannot take one person out of a sum: either the pipeline sums
   per person, or the server recomputes them from the transactions. The pipeline sums per person
   (df-8x0m.23.6.8.6): `pessoa` is in the key of each of them.
 - **Investments have no account.** Positions come per bank connection ("item"):

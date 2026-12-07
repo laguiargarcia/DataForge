@@ -5,19 +5,17 @@
 # Por pessoa (df-8x0m.23.6.8.6): cada tabela soma por (mês, pessoa), um bloco por dono (report_lib.por_pessoa);
 # as linhas de conta sem dono formam o bloco de pessoa nula, fora das somas de qualquer pessoa.
 import argparse
-import sys
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent))
-from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
-from report_lib import (
+from ninho.financas.relatorio.cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
+from ninho.financas.relatorio.report_lib import (
     cartao_per_month, extend_liquidity_v3, investimentos_per_month, investimentos_por_holding, liquidity_per_month,
     por_pessoa,
 )
-from saude import saude_por_categoria, saude_por_mes
+from ninho.financas.relatorio.saude import saude_por_categoria, saude_por_mes
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # curated

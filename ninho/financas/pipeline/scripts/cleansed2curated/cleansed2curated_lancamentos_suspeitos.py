@@ -2,17 +2,15 @@
 # suspeitos. Flat, top-to-bottom. Lê raw/transactions (todas as partições, só leitura), cleansed.transactions
 # e curated.conferencia_saldo; grava curated.lancamentos_suspeitos (inteira), uma linha por (lançamento,
 # motivo). Só marca: não altera lançamento nenhum e não emite achado suspicious. A regra está em
-# report/lancamentos_suspeitos.py.
+# ninho/financas/conferencias/lancamentos_suspeitos.py.
 import argparse
 import glob as _glob
-import sys
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from lancamentos_suspeitos import MOTIVOS, lancamentos_suspeitos
+from ninho.financas.conferencias.lancamentos_suspeitos import MOTIVOS, lancamentos_suspeitos
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # raw (transactions, every partition)

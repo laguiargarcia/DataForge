@@ -42,7 +42,7 @@ jobs:
     # nothing the GetFinance suite depends on (ci_classify.py, GETFINANCE_PATHS: the workspace, dataforge/,
     # tests/crash_sweep.py, which a workspace test loads by path, and tests/__init__.py, which its children
     # import from the repo root, ninho/__init__.py and ninho/financas/__init__.py, which run when they import the
-    # workspace's scenarios, ninho/financas/regras/ and ninho/financas/conferencias/, which its scripts import, the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
+    # workspace's scenarios, the modules of ninho/financas its scripts import (regras/, conferencias/, relatorio/, publicadas/), the lock file, the Python version, .github/); then tests-getfinance, tests-getfinance-windows and
     # orders-getfinance are skipped, and the gates tests and tests-windows accept exactly those skips.
     # The same fail-safe as testloop: a failed or cancelled classify, an empty or any other value runs
     # them; a push and a manual run say 'true' (the push to main runs tests-getfinance again, on Linux only).
@@ -288,7 +288,7 @@ jobs:
           mkdir -p report
           uv run --frozen --no-sync python -m pytest ninho/financas/pipeline -m 'not integration' -p no:cacheprovider \
             -n auto --randomly-seed=${{ github.run_id }} \
-            --cov=ninho/financas/pipeline/scripts --cov=ninho/financas/regras --cov=ninho/financas/conferencias --cov-branch --cov-report= 2>&1 | tee report/tests-getfinance.txt
+            --cov=ninho/financas/pipeline/scripts --cov=ninho/financas/regras --cov=ninho/financas/conferencias --cov=ninho/financas/relatorio --cov=ninho/financas/publicadas --cov-branch --cov-report= 2>&1 | tee report/tests-getfinance.txt
       - name: Name the coverage data after the job
         if: always()
         run: if [ -f .coverage ]; then mv .coverage .coverage.getfinance; fi

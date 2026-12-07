@@ -55,7 +55,7 @@ model {
     financasNinhoHoje = componente 'Finanças' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
         codigo ['ninho/financas', 'ninho/banco.py']

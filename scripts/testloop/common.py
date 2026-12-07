@@ -17,7 +17,6 @@ RESULT_DIR = ".testloop"
 # Windows instead of surviving under Linux's UTF-8 locale. See plugins/testloop_ascii_locale.py.
 PLUGIN_DIR = Path(__file__).resolve().parent / "plugins"
 LOCALE_PLUGIN = "testloop_ascii_locale"
-BARE_IMPORT_PLUGIN = "testloop_bare_imports"
 
 
 class ToolError(Exception):
@@ -53,12 +52,9 @@ def load_config(repo: Path) -> Config:
     )
 
 
-def pytest_args(config: Config, module: str | None = None) -> list[str]:
-    """The arguments every test run of the tool passes to pytest, before the test files. A target with
-    `bare_import = true` also loads the module under its dotted name, for tests that import it by its
-    bare name (df-mbi7)."""
-    bare = ["-p", BARE_IMPORT_PLUGIN, "--bare-import", module] if config.targets.get(module, {}).get("bare_import") else []
-    return [*config.pytest_args, "-p", LOCALE_PLUGIN, *bare, *config.check_args]
+def pytest_args(config: Config) -> list[str]:
+    """The arguments every test run of the tool passes to pytest, before the test files."""
+    return [*config.pytest_args, "-p", LOCALE_PLUGIN, *config.check_args]
 
 
 def test_env(config: Config, **extra: str) -> dict[str, str]:

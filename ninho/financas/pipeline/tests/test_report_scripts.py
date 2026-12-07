@@ -3,7 +3,6 @@
 O curated de entrada é uma cópia do curated real do workspace (skip se não existir); o banco de
 edição é semeado das fixtures. Nada é gravado no workspace.
 """
-import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -21,12 +20,11 @@ if not (SCRIPTS / "report" / "classify.py").exists():
     pytest.skip(f"scripts do report ainda não estão em {SCRIPTS.parent.name}", allow_module_level=True)
 _CURATED = REAL_DATA / "curated"
 _FIXTURES = Path(__file__).parent / "fixtures"
-sys.path.insert(0, str(SCRIPTS / "report"))
 
 from ninho.financas.regras.classificacao import classificar
 from ninho.financas.regras.edicao import abrir, carga_inicial, semear_donos
-from report_lib import investimentos_per_month
-from saude import saude_por_mes
+from ninho.financas.relatorio.report_lib import investimentos_per_month
+from ninho.financas.relatorio.saude import saude_por_mes
 
 # As tabelas do curated que as tasks classify e report leem e não gravam (test_job_wiring confere com os scripts).
 ENTRADAS = ["fact_transaction", "fact_fatura_mes", "fact_balance_snapshot", "fact_investment_position",

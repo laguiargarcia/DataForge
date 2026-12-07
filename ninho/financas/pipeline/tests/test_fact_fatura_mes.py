@@ -1,15 +1,12 @@
 import json
-import sys
 from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-
-from cartao_listas import itens_proxima_fatura
-from report_lib import _proxima_fatura
+from ninho.financas.relatorio.cartao_listas import itens_proxima_fatura
+from ninho.financas.relatorio.report_lib import _proxima_fatura
 
 
 # Mirrors curated.fact_card_statement output schema (fact_card_statement.py).

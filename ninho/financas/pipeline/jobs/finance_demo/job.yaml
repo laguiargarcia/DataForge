@@ -210,7 +210,7 @@ tasks:
       target: curated
     depends_on: [conferencia_saldo]
 
-  # Tabelas publicadas (df-8x0m.23.45.2): compares every published table (scripts/report/publicadas.py)
+  # Tabelas publicadas (df-8x0m.23.45.2): compares every published table (ninho/financas/publicadas/__init__.py)
   # with its declared schema and fails naming each difference; job_failed turns that into a failed run
   # and alert_failure still leaves its notice. After lancamentos_suspeitos, the last writer of a published
   # table (extrato, veredito_suspeitos and conferencia_fatura write none); skipped when it did not

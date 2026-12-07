@@ -1,11 +1,10 @@
 """Conferência do cartão pela fatura (df-acz4): por fatura fechada de curated.fact_card_statement, o total contra
 os lançamentos do cartão dela e contra os pagamentos de fatura lançados perto do vencimento.
 
-A função pura (scripts/report/conferencia_fatura.py) e a task que grava curated.conferencia_fatura.
+A função pura (ninho/financas/conferencias/conferencia_fatura.py) e a task que grava curated.conferencia_fatura.
 Dados falsos: nenhum id, nome ou valor vem do dado real.
 """
 import json
-import sys
 from datetime import date, timedelta
 
 import polars as pl
@@ -14,11 +13,9 @@ from hypothesis import strategies as st
 
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-
-from conferencia_fatura import (A_VENCER, CATEGORIAS_PAGAMENTO, COLUNAS, COPIAS_COLUNAS, FECHA,
-                                HISTORICO_INCOMPLETO, JANELA_PAGAMENTO_DIAS, MAX_COMBINACOES, NAO_FECHA,
-                                POR_FATURA_COLUNAS, SEM_TOTAL, TOLERANCIA, conferencia_fatura, copias_pela_fatura)
+from ninho.financas.conferencias.conferencia_fatura import (A_VENCER, CATEGORIAS_PAGAMENTO, COLUNAS, COPIAS_COLUNAS, FECHA,
+                                                            HISTORICO_INCOMPLETO, JANELA_PAGAMENTO_DIAS, MAX_COMBINACOES, NAO_FECHA,
+                                                            POR_FATURA_COLUNAS, SEM_TOTAL, TOLERANCIA, conferencia_fatura, copias_pela_fatura)
 
 CARTAO, OUTRO = "cartao-0001", "cartao-0002"
 COMPRA, ESTORNO = "09000000", "16030000"

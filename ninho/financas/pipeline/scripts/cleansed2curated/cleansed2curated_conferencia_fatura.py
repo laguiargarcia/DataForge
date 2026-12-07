@@ -1,16 +1,14 @@
 # cleansed2curated_conferencia_fatura.py — task `conferencia_fatura` (df-acz4): a conferência do cartão pela fatura.
 # Flat, top-to-bottom. Lê curated.fact_card_statement e curated.dim_account, e cleansed.bills e
 # cleansed.transactions; grava curated.conferencia_fatura (inteira), uma linha por fatura fechada. Só mede: não
-# altera lançamento nenhum. A regra está em report/conferencia_fatura.py.
+# altera lançamento nenhum. A regra está em ninho/financas/conferencias/conferencia_fatura.py.
 import argparse
-import sys
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from conferencia_fatura import ESTADOS_LANCAMENTOS, ESTADOS_PAGAMENTO, TOLERANCIA, conferencia_fatura
+from ninho.financas.conferencias.conferencia_fatura import ESTADOS_LANCAMENTOS, ESTADOS_PAGAMENTO, TOLERANCIA, conferencia_fatura
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # cleansed (bills and transactions)

@@ -96,7 +96,7 @@ def conferir(curated: Path, tabelas: Iterable[str] = tuple(PUBLICADAS)) -> list[
             diferencas.append(f"{tabela}: a tabela publicada não existe em {curated}")
             continue
         try:
-            no_lago = pl.scan_delta(str(caminho)).collect_schema()
+            no_lago = pl.scan_delta(str(caminho)).collect_schema()  # noqa: DF006, TID251 -- the pipeline's task calls this and not the server
         # A _delta_log with no commit (a write cut in the middle) is a DeltaError; a file of the log that
         # Windows holds locked for an instant, or that this user may not read, an OSError (df-8x0m.23.45.5).
         except (DeltaError, OSError) as erro:

@@ -1,10 +1,9 @@
 """The task at the end of each job that writes a published table (df-8x0m.23.45.2): it fails naming
-table and column when the lake differs from the declared schema (scripts/report/publicadas.py), and
+table and column when the lake differs from the declared schema (ninho/financas/publicadas/__init__.py), and
 the run ends `failed` with the failed run's notice written. How the task is wired in each job:
 test_job_wiring.py."""
 import json
 import shutil
-import sys
 
 import polars as pl
 import pytest
@@ -15,8 +14,7 @@ from dataforge.engine import run_job
 from dataforge.models import Job, RetryConfig, Task
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-from publicadas import PUBLICADAS
+from ninho.financas.publicadas import PUBLICADAS
 
 NO_RETRY = RetryConfig(attempts=1, delay_seconds=0)
 
@@ -102,14 +100,13 @@ def test_uma_tabela_fora_da_lista_em_tabelas_e_recusada(lago, tmp_path):
 # writer, the check, the trip-wire and the failed run's notice) in a scratch workspace.
 def _workspace(tmp_path):
     ws = tmp_path / "ws"
-    for pasta in ("functions", "validation", "report"):
+    for pasta in ("functions", "validation"):
         (ws / "scripts" / pasta).mkdir(parents=True, exist_ok=True)
     (ws / "connections").mkdir()
     (ws / "connections" / "connections.yaml").write_bytes(
         b"connections:\n  curated:\n    type: delta_dir\n    path: data/curated/\n"
         b"  avisos:\n    type: jsonl_dir\n    path: data/avisos/\n")
-    for script in ("functions/functions.py", "validation/conferir_publicadas.py", "validation/alert_failure.py",
-                   "report/publicadas.py"):
+    for script in ("functions/functions.py", "validation/conferir_publicadas.py", "validation/alert_failure.py"):
         (ws / "scripts" / script).write_bytes((_delta_util.SCRIPTS / script).read_bytes())
     (ws / "scripts" / "escreve.py").write_bytes(b"")
     _lago_conforme(ws / "data" / "curated")

@@ -9,7 +9,7 @@ Funções puras: recebem e devolvem DataFrames, sem I/O.
 import polars as pl
 
 from ninho.financas.regras.classificacao import TIPOS_SAIDA
-from report_lib import MESES
+from ninho.financas.relatorio.report_lib import MESES
 
 GRUPO_ENTRADAS = "Entradas"
 # Tipo de saída -> coluna em saude_por_mes, na ordem de TIPOS_SAIDA. O nome do grupo é o Tipo.

@@ -78,10 +78,11 @@ TESTLOOP_PATHS = ("scripts/testloop/", "testloop.toml", "tests/test_testloop*",
 # dataforge/testing.py), the crash sweep helper its test loads by path from the repo's own tests/
 # and the package that helper's children start from (tests/crash_sweep.py, tests/__init__.py), the
 # __init__.py of each package above the workspace's folder (the children import its scenarios by their
-# dotted name, ninho.financas.pipeline.tests...: df-8x0m.23.14.3), the packages of rules and
-# checks of ninho's finance module that the pipeline's scripts import (ninho.financas.regras,
-# ninho.financas.conferencias: df-8x0m.23.14.4), the environment and the workflow with its actions.
-FINANCE_RULES = ("ninho/financas/regras/", "ninho/financas/conferencias/")
+# dotted name, ninho.financas.pipeline.tests...: df-8x0m.23.14.3), the modules of
+# ninho's finance module that the pipeline's scripts import (ninho.financas.regras, .conferencias,
+# .relatorio and .publicadas: df-8x0m.23.14.4), the environment and the workflow with its actions.
+FINANCE_RULES = ("ninho/financas/regras/", "ninho/financas/conferencias/", "ninho/financas/relatorio/",
+                 "ninho/financas/publicadas/")
 PACKAGES_ABOVE = tuple(f"{folder}/__init__.py" for folder in PurePosixPath(finance_workspace.FOLDER).parents
                        if folder != PurePosixPath("."))
 GETFINANCE_PATHS = (f"{finance_workspace.FOLDER}/", *FINANCE_RULES, ENGINE, "tests/crash_sweep.py", "tests/__init__.py",

@@ -2,7 +2,7 @@
 topic: "Tabelas publicadas"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.publicadasHoje or casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers"
 code:
-  - ninho/financas/pipeline/scripts/report/publicadas.py
+  - ninho/financas/publicadas/__init__.py
   - ninho/financas/pipeline/scripts/validation/conferir_publicadas.py
 status: pronto
 ---
@@ -19,10 +19,10 @@ second, df-8x0m.23.45.2.
 
 ## What it does, and what not
 
-- `ninho/financas/pipeline/scripts/report/publicadas.py::PUBLICADAS`: table name to `{column: type}`.
+- `ninho/financas/publicadas/__init__.py::PUBLICADAS`: table name to `{column: type}`.
   It started as every curated table `ninho/financas/leitura.py` reads (published-tables.md, "What
   crosses"). `report_lib.py` takes the schema of `report_investimentos_holdings` from it.
-- `publicadas.py::conferir`: given a `curated` folder and, optionally, the tables to check (all of
+- `ninho/financas/publicadas/__init__.py::conferir`: given a `curated` folder and, optionally, the tables to check (all of
   them when left out; only those are opened), one line per difference, naming the table and
   the column: a published table missing, a column the lake has and the declaration does not, a
   declared column the lake lacks, a type changed, a table whose `_delta_log` has no commit (a write
@@ -40,6 +40,9 @@ second, df-8x0m.23.45.2.
   `extrato` writes no published table (`extrato*`, `veredito_suspeitos`, `extrato_sem_lancamento`,
   `acerto_por_motivo` are internal) and has no check. The task is skipped when a writer before it did
   not succeed: that failure already fails the run.
+- `conferir` reads the schema of each table in the lake, inside `ninho/` and outside `leitura._ler`: the
+  pipeline's task calls it, never the server, so its line suppresses DF006 and TID251 with that reason
+  (df-8x0m.23.14.4).
 - The server side: the quality-gate rule DF006 refuses a ninho read of a table outside the list
   (`docs/quality-gate.md`; it reads the keys of `PUBLICADAS` with `ast`), and
   `tests/ninho/test_publicadas.py` fails when a table of the list is read by no route in the

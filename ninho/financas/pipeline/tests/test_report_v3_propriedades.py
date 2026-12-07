@@ -3,18 +3,15 @@ o último snapshot de cada aplicação.
 
 Fica fora dos alvos de mutação do testloop.toml (df-2edm), como test_classificacao_propriedades.py.
 """
-import sys
 from datetime import date
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
 
 import polars as pl
-from report_lib import investimentos_per_month, investimentos_por_holding
+from ninho.financas.relatorio.report_lib import investimentos_per_month, investimentos_por_holding
 from tests.test_report_v3 import _dim, _inv_fact, _positions
 
 # Valores inteiros: as somas em float saem exatas em qualquer ordem.

@@ -296,11 +296,11 @@ model {
     reportAlvo = componente 'report' {
       #muda
       link ../docs/caixas/casa.pipeline.report.md 'doc'
-      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude). Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)'
+      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)'
       technology 'Python, polars, deltalake'
       metadata {
         bead 'df-8x0m.23.14'
-        codigo ['ninho/financas/pipeline/scripts/report']
+        codigo ['ninho/financas/pipeline/scripts/report', 'ninho/financas/relatorio/__init__.py', 'ninho/financas/relatorio/cartao_listas.py', 'ninho/financas/relatorio/report_lib.py', 'ninho/financas/relatorio/saude.py']
       }
     }
     publicadasAlvo = componente 'Tabelas publicadas' {
@@ -309,7 +309,7 @@ model {
       description 'A lista das tabelas do curated que o pipeline publica para o servidor, com o esquema declarado (colunas e tipos), a função que diz onde o lago difere dele e a task conferir_publicadas, que ao fim de cada job que escreve uma delas (finance_daily, reclassificar, finance_demo) a chama sobre as tabelas que o job refaz e falha a rodada quando diferem'
       technology 'Python'
       metadata {
-        codigo ['ninho/financas/pipeline/scripts/report/publicadas.py', 'ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
+        codigo ['ninho/financas/publicadas/__init__.py', 'ninho/financas/pipeline/scripts/validation/conferir_publicadas.py']
       }
     }
   }
@@ -733,12 +733,12 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
-      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py', 'ninho/financas/pipeline/scripts/report/report_lib.py', 'ninho/financas/pipeline/scripts/report/cartao_listas.py', 'ninho/financas/pipeline/scripts/report/saude.py']
+      codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py', 'ninho/financas/relatorio/report_lib.py', 'ninho/financas/relatorio/cartao_listas.py', 'ninho/financas/relatorio/saude.py']
     }
   }
   casaAlvo.pipelineAlvo.publicadasAlvo -[leitura]-> casaAlvo.lagoAlvo 'Compara as tabelas publicadas com o esquema declarado' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/report/publicadas.py']
+      codigo ['ninho/financas/publicadas/__init__.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> outrasFontesAlvo 'Busca dados' {
