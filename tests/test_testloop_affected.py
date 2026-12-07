@@ -404,6 +404,39 @@ def test_a_change_in_the_workspace_out_of_workspaces_picks_the_targets_that_reac
     assert picked(moved_repo, moved) == [rel.replace(WS, MOVED) for rel in expected]
 
 
+# A workspace's scripts and tests import the product's packages by their dotted names (df-8x0m.23.14.4):
+# a rule of the product is a target of its own, and a dependency of the workspace targets that import it.
+PRODUCT_RULE = "ninho/financas/regras/rule.py"
+PRODUCT_FILES = {
+    "testloop.toml": f'[targets."{PRODUCT_RULE}"]\ntests = ["{WS}/tests/test_rule.py"]\n\n'
+                     f'[targets."{LIB}"]\ntests = ["{WS}/tests/test_lib.py"]\n',
+    "ninho/__init__.py": "",
+    "ninho/financas/__init__.py": "",
+    "ninho/financas/regras/__init__.py": "",
+    PRODUCT_RULE: "",
+    "ninho/financas/regras/other.py": "",
+    f"{WS}/tests/__init__.py": "",
+    f"{WS}/tests/test_rule.py": "from ninho.financas.regras.rule import g\n",
+    f"{WS}/tests/test_lib.py": "from lib import f\n",
+    LIB: "from ninho.financas.regras import rule\n",
+    "ninho/telas/src/tela.ts": "",
+}
+
+
+@pytest.mark.parametrize("changed, expected", [
+    ([PRODUCT_RULE], [PRODUCT_RULE, LIB]),          # the workspace script imports the product's rule
+    (["ninho/financas/__init__.py"], [PRODUCT_RULE, LIB]),   # Python runs it before the rule
+    ([LIB], [LIB]),
+    (["ninho/financas/regras/other.py"], []),
+    (["ninho/telas/src/tela.ts"], []),              # not Python under ninho/: no shared file
+])
+def test_a_change_to_a_product_module_picks_the_workspace_targets_that_import_it(tmp_path, changed, expected):
+    for rel, text in PRODUCT_FILES.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    assert sorted(picked(tmp_path, changed)) == sorted(expected)
+
+
 # ---------------------------------------------------------------- packing by measured cost (df-n8ac.39)
 
 def item(module, shard=1, shards=1):

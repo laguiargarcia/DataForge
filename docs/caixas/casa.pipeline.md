@@ -3,6 +3,8 @@ topic: "Pipeline GetFinance / Pipeline do módulo finanças"
 read_when: "Working on the C4 box casaHoje.pipelineHoje, casaAlvo.pipelineAlvo or the code it covers"
 code:
   - ninho/financas/pipeline
+  - ninho/financas/regras
+  - ninho/financas/conferencias
 status: pronto
 ---
 
@@ -20,7 +22,7 @@ and `ninho/financas/pipeline/docs/commands.md` (how to run jobs and scripts).
 - Writes the lake (raw, cleansed, curated, paths in `connections/connections.yaml::connections`); it is
   the only writer of it (the target box says so, `arquitetura/alvo.c4`).
 - Reads the app's edits from `data/edicao.db` and never writes it from the ETL: it opens it with
-  `edicao.abrir_leitura` (`scripts/report/edicao.py::abrir_leitura`; contract `docs/architecture-v2/edits.md`).
+  `edicao.abrir_leitura` (`ninho/financas/regras/edicao.py::abrir_leitura`; contract `docs/architecture-v2/edits.md`).
   The exception is the `finance_demo` seed (`scripts/report/carga_inicial_edicao.py`).
 - Does not schedule itself: the triggers live only in prod, outside git (see
   [arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)). No `job.yaml` has a `schedule:`, so
@@ -45,8 +47,11 @@ Paths starting with `scripts/` or `apps/` are relative to `ninho/financas/pipeli
 - Data checks run before the write they protect: an `impossible` finding stops the task and
   yesterday's data stays; a `suspicious` one is recorded and the write goes on
   (`scripts/functions/functions.py::IMPOSSIBLE`, `::SUSPICIOUS`; decided in ADR 0004, df-ahua.3).
-- The rule modules in `scripts/report` are loaded by `sys.path`, by the tasks
-  (`scripts/raw2cleansed/raw2cleansed.py`) and ninho (`ninho/financas/regras.py::edicao`).
+- The rules the server also uses are packages beside the workspace, imported by name by the tasks and
+  by ninho: `ninho/financas/regras` (`classificacao`, `edicao`) and `ninho/financas/conferencias`
+  (`conferencia_saldo`, `extrato`). A task runs with the Python that has ninho installed (prod: the
+  wheel in `.venv-prod`). The modules still in `scripts/report` are reached by `sys.path`, by the tasks
+  only (`scripts/raw2cleansed/raw2cleansed.py`), until df-8x0m.23.14.4.2.
 
 ## How to run and test
 
@@ -78,4 +83,4 @@ no credentials) and `pytest ninho/financas/pipeline -m 'not integration'` (CI `t
 ## Target
 
 The code is already in its target folder, `ninho/financas/pipeline` (df-8x0m.23.14.3); what is left is the
-rules becoming an importable package instead of `sys.path` (df-8x0m.23.14.4).
+last modules of `scripts/report` becoming importable packages instead of `sys.path` (df-8x0m.23.14.4.2).

@@ -14,8 +14,8 @@ import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from extrato import COLUNAS as COLUNAS_EXTRATO
-from extrato import COLUNAS_SALDOS
+from ninho.financas.conferencias.extrato import COLUNAS as COLUNAS_EXTRATO
+from ninho.financas.conferencias.extrato import COLUNAS_SALDOS
 from lancamentos_suspeitos import MOTIVOS
 from veredito_extrato import (FORA_DO_EXTRATO, NO_EXTRATO, TOLERANCIA_DIAS, VEREDITOS, acerto_por_motivo, casar,
                               sem_lancamento, vereditos)

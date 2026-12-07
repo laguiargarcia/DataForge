@@ -1,11 +1,10 @@
 """Conferência pelo saldo (df-z4fh.1): por conta BANK e por intervalo entre dois snapshots seguidos de
 raw/accounts, a variação do saldo menos a soma dos lançamentos de cleansed.transactions do intervalo.
 
-A função pura (scripts/report/conferencia_saldo.py) e a task que grava curated.conferencia_saldo.
+A função pura (ninho/financas/conferencias/conferencia_saldo.py) e a task que grava curated.conferencia_saldo.
 Dados falsos: nenhum id, nome ou valor vem do dado real.
 """
 import json
-import sys
 from datetime import date, datetime, timezone
 
 import polars as pl
@@ -15,12 +14,10 @@ from hypothesis import strategies as st
 
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-
-from conferencia_saldo import (EM_ABERTO, ESTADOS, EXPLICADO, FECHA, FECHA_COM_VIZINHO, NAO_FECHA, TOLERANCIA,
-                               aplicar_explicacoes, conferencia_saldo)
-from conferencia_saldo import _estados as estados_da_conta
-from edicao import SCHEMA_EXPLICACOES, abrir, salvar_explicacao
+from ninho.financas.conferencias.conferencia_saldo import (EM_ABERTO, ESTADOS, EXPLICADO, FECHA, FECHA_COM_VIZINHO, NAO_FECHA, TOLERANCIA,
+                                                           aplicar_explicacoes, conferencia_saldo)
+from ninho.financas.conferencias.conferencia_saldo import _estados as estados_da_conta
+from ninho.financas.regras.edicao import SCHEMA_EXPLICACOES, abrir, salvar_explicacao
 
 BANK, OUTRA, CARTAO = "p-bank-1", "p-bank-2", "p-card-1"
 

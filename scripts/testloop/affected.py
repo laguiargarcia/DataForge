@@ -48,8 +48,12 @@ import finance_workspace as workspaces  # where the workspaces are: every folder
 import mutate_cmd
 from common import ToolError, costs_or_empty, load_config, resolve_tests, shard_count
 
-# Packages whose imports are followed: everything else is third party.
-FIRST_PARTY = ("dataforge", "tests")
+# Packages whose imports are followed: everything else is third party. ninho: the pipeline's scripts and
+# tests import the product's packages of rules by their dotted names (df-8x0m.23.14.4).
+FIRST_PARTY = ("dataforge", "ninho", "tests")
+# Where a file the import graph cannot see is a shared file. Not ninho/: its files that are not Python
+# (the screens, the jobs, the docs) are read by no target.
+SHARED_WHEN_INVISIBLE = ("dataforge", "tests")
 # Repo tooling: its modules are followed too (a script split into sibling modules, df-n8ac.36), but a
 # file there that is not Python is no shared file: scripts/ holds many tools no target runs.
 SCRIPTS = "scripts"
@@ -214,7 +218,7 @@ def dependencies(repo: Path, roots: list[str]) -> set[str]:
 
 def _invisible(repo: Path, rel: str) -> bool:
     """A change the import graph cannot see: data files, or Python files that are gone."""
-    if rel.split("/")[0] not in FIRST_PARTY:
+    if rel.split("/")[0] not in SHARED_WHEN_INVISIBLE:
         return False
     return not rel.endswith(".py") or not (repo / rel).is_file()
 

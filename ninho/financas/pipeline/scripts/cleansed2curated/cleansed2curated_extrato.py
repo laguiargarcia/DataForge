@@ -3,7 +3,7 @@
 # (um saldo do dia por linha, com a conferência: saldo anterior + lançamentos - saldo do dia) e
 # curated.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou). Flat, top-to-bottom.
 # Lê os PDFs, cleansed.accounts e curated.dim_account (que dá o dono de cada conta); só grava essas três tabelas (inteiras): não mexe em
-# lançamento do Pluggy nem no relatório, e não emite achado suspicious. A leitura está em report/extrato.py.
+# lançamento do Pluggy nem no relatório, e não emite achado suspicious. A leitura está em ninho/financas/conferencias/extrato.py.
 # - Pasta vazia ou ausente: grava as tabelas vazias.
 # - PDF na pasta e a biblioteca pypdf não instalada: avisa, não mexe nas tabelas (as que já existem ficam como
 #   estão) e não falha (finance_daily segue).
@@ -21,8 +21,7 @@ from pathlib import Path
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from extrato import LANCAMENTOS, SALDOS, contas_do_extrato, juntar, ler
+from ninho.financas.conferencias.extrato import LANCAMENTOS, SALDOS, contas_do_extrato, juntar, ler
 
 try:
     from pypdf import PdfReader

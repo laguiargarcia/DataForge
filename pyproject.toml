@@ -29,7 +29,7 @@ dependencies = [
     # The IANA time zones zoneinfo reads: Windows has none, and polars turns a Datetime with a time
     # zone into a Python datetime with a ZoneInfo (the tables API answered 500 there, df-i4vo).
     "tzdata>=2026.6",
-    # Reads the bank statement PDFs in data/extratos/ (scripts/report/extrato.py; pure Python).
+    # Reads the bank statement PDFs in data/extratos/ (ninho/financas/conferencias/extrato.py; pure Python).
     "pypdf>=7.1",
 ]
 

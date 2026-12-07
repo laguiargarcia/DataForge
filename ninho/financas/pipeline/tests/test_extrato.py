@@ -1,7 +1,7 @@
 """Extrato do banco em PDF (df-z4fh.5): o texto das páginas vira lançamentos e saldos do dia, e a task grava
 curated.extrato, curated.extrato_saldos e curated.extrato_arquivos a partir da pasta da conexão extratos.
 
-A leitura pura (scripts/report/extrato.py) sobre texto no layout do PDF do banco, e a task rodada como
+A leitura pura (ninho/financas/conferencias/extrato.py) sobre texto no layout do PDF do banco, e a task rodada como
 processo num workspace de mentira, com PDFs feitos aqui. Dados falsos: nenhum nome, conta, descrição ou
 valor vem do extrato real.
 """
@@ -24,11 +24,9 @@ import yaml
 from dataforge.tasks.python_handler import OUTPUT_ENCODING
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-
-from extrato import (CABECALHO_COLUNAS, COLUNAS, COLUNAS_SALDOS, LANCAMENTOS, SALDOS, LayoutDesconhecido,
-                     contas_do_extrato, dias_divergentes, guardados, juntar, ler, nome_guardado, periodo,
-                     periodo_do_nome)
+from ninho.financas.conferencias.extrato import (CABECALHO_COLUNAS, COLUNAS, COLUNAS_SALDOS, LANCAMENTOS, SALDOS, LayoutDesconhecido,
+                                                 contas_do_extrato, dias_divergentes, guardados, juntar, ler, nome_guardado, periodo,
+                                                 periodo_do_nome)
 
 BANK = "p-bank-1"
 
@@ -465,7 +463,6 @@ def rodar(capsys, monkeypatch):
     de mentira ou None (o import falha). Devolve o código de saída e o que ela imprimiu, como um processo: um
     SystemExit com texto sai 1 com o texto no stderr."""
     def _rodar(ws, pypdf=pypdf):
-        monkeypatch.setattr(sys, "path", list(sys.path))   # o script põe a pasta report/ no sys.path
         monkeypatch.setitem(sys.modules, "pypdf", pypdf)
         ns = _delta_util.run_script("cleansed2curated", "cleansed2curated_extrato",
                                     ["--source", "extratos", "--target", "curated"], ws / "data")
@@ -481,7 +478,7 @@ def _rodar_processo(ws):
     # Só este roda a task como processo, porque o que ele confere não existe no processo do teste: o
     # ambiente que o engine dá à task na prod (dataforge/tasks/python_handler.py), com PYTHONIOENCODING=utf-8,
     # em que o script imprime em UTF-8 e o engine lê de volta em UTF-8, qualquer que seja o locale.
-    for arquivo in ("cleansed2curated/cleansed2curated_extrato.py", "functions/functions.py", "report/extrato.py"):
+    for arquivo in ("cleansed2curated/cleansed2curated_extrato.py", "functions/functions.py"):
         (ws / "scripts" / arquivo).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(_delta_util.SCRIPTS / arquivo, ws / "scripts" / arquivo)
     (ws / "connections").mkdir()

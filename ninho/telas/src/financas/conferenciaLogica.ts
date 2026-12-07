@@ -36,7 +36,7 @@ export type Intervalo = {
 export type ContaAtual = { conta: string; diferenca: number | null; valor: string; ate: string; rotuloEstado: string }
 export type Conferencia = { avisos: string[]; contas: ContaAtual[]; intervalos: Intervalo[]; semIntervalo: Suspeito[] }
 
-// Os estados do ETL (scripts/report/conferencia_saldo.py): rótulo e se o intervalo fecha. Um estado
+// Os estados do ETL (ninho/financas/conferencias/conferencia_saldo.py): rótulo e se o intervalo fecha. Um estado
 // desconhecido aparece como veio, entre os que não fecham.
 const ESTADOS = new Map([
   ['fecha', { rotulo: 'Fecha', fecha: true, ordem: 2 }],
@@ -56,7 +56,7 @@ const MOTIVOS = new Map([
 ])
 const ORDEM_MOTIVO = [...MOTIVOS.keys()]
 
-// A tolerância com que o pipeline aceita uma marca (scripts/report/conferencia_saldo.py::TOLERANCIA_EXPLICACAO).
+// A tolerância com que o pipeline aceita uma marca (ninho/financas/conferencias/conferencia_saldo.py::TOLERANCIA_EXPLICACAO).
 const TOLERANCIA_DA_MARCA = 0.005
 
 export const SEM_CONFERENCIA = 'A conferência pelo saldo ainda não foi calculada neste workspace.'

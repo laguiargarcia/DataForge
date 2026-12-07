@@ -33,7 +33,7 @@ from pathlib import Path
 
 import polars as pl
 
-from classificacao import TIPOS_ENTRADA, TIPOS_SAIDA
+from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA
 
 # Os Tipos que uma categoria pode ter (df-8uck): um Tipo fora das listas faria a regra não se
 # aplicar a nenhuma linha, sem aviso.

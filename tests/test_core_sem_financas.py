@@ -24,6 +24,7 @@ TOOLING = (
     "test_prod_*.py", "test_update_prod.py",  # the deploy mirrors GetFinance and runs ninho
     "test_quality_gate.py",      # the gate's rules know the workspace's paths
     "test_beads_check.py",       # bead labels and C4 boxes name the product
+    "test_testloop_affected.py",  # the mutation tool follows the imports of the product's package
 )
 
 

@@ -7,7 +7,7 @@ from datetime import timedelta
 
 import polars as pl
 
-from classificacao import SUB_INVESTIMENTOS
+from ninho.financas.regras.classificacao import SUB_INVESTIMENTOS
 from publicadas import PUBLICADAS
 
 MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]

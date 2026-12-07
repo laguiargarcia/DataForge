@@ -5,7 +5,7 @@ related_issues: [df-8x0m.23.5, df-8x0m.23]
 code:
   - ninho/banco.py
   - ninho/financas
-  - ninho/financas/pipeline/scripts/report/edicao.py
+  - ninho/financas/regras/edicao.py
 status: pronto
 ---
 
@@ -15,7 +15,7 @@ A starting plan, not a frozen spec (see `README.md`). Today the finance edits li
 `data/edicao.db` (SQLite): categories, rules that map a text pattern to a category, per-transaction
 corrections, explanations of balance differences, and a version number. The Finanças backend writes
 it; the pipeline scripts (`classify`, the balance check, the backup) open the same file directly;
-the backend imports the rules by adding `scripts/report` to `sys.path`. `classify` and the balance check
+the backend imported the rules by adding `scripts/report` to `sys.path` (until df-8x0m.23.14.4). `classify` and the balance check
 open it read-only (`abrir_leitura`). Only the seed task `carga_inicial_edicao` writes from the
 pipeline: it opens with `abrir`, which creates the file and its tables when missing, and fills
 categories and rules when empty, on every `finance_demo` run; it does not run in prod.
@@ -61,8 +61,8 @@ unless said otherwise:
 - only the server writes, and never into a folder that is not a workspace:
   `test_pasta_que_nao_e_um_workspace_nao_ganha_banco`, `test_o_banco_do_app_e_o_arquivo_da_conexao_edicao_do_workspace`.
 
-Left for later: the `sys.path` rule (the rules are still loaded from the workspace folder,
-`ninho/financas/regras.py`, until the workspace moves into `ninho/financas`, df-8x0m.23.14); the seed
+Left for later: the `sys.path` rule of the quality gate (df-8x0m.23.14.5; the rules themselves are the
+package `ninho.financas.regras` since df-8x0m.23.14.4); the seed
 of categories and rules is still written by the pipeline (`carga_inicial_edicao`) and today's
 Finanças backend still writes the same file, so "one writer" holds only for the corrections.
 
@@ -73,7 +73,7 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
 - Every table carries the owner, `pessoa`, the id of the `pessoas` table of `NINHO_BANCO` (text; no
   foreign key, this file does not know that one): it is in the key of `categorias`, `mapeamento`,
   `correcoes` and `explicacoes`, so two people may each have a "Mercado". `versao` has one row per
-  person, so one person's edit never raises another's. Every read and write function of `edicao.py`
+  person, so one person's edit never raises another's. Every read and write function of `ninho/financas/regras/edicao.py`
   takes the person. A new person's list of categories starts empty.
 - Migration, in the write open only (`edicao.abrir(caminho, financistas)`): a database from before
   the owners is migrated in one transaction (rename, create, copy, drop) and every row goes to the one
@@ -105,7 +105,7 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   still in the old schema reads as before: nobody owns an account there, and the edits read for
   nobody are all of them (everything is of one person). A person with accounts and no category yet
   is not an error (her list starts empty); no category of anyone is (`exigir_categorias`: the seed
-  did not run). The owners, the edits and the versions are one snapshot (`edicao.py::retrato`), so a
+  did not run). The owners, the edits and the versions are one snapshot (`ninho/financas/regras/edicao.py::retrato`), so a
   migration, adoption or edit in between cannot give owners and versions that do not go together.
   `dim_investments` still reads the aliases of the one person with edits (`dono_unico`, until
   df-8x0m.23.6.8.13) and uses nobody's when there are two.
@@ -137,13 +137,13 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   owner; an account without a row is nobody's. It is created by the write open with the other
   tables, but is not part of the migration or the adoption (it was born with people), and owning an
   account does not make a person an owner of edits for `dono_unico`.
-- Setting, changing or clearing an owner is an edit (`edicao.py::marcar_dono`): in one
+- Setting, changing or clearing an owner is an edit (`ninho/financas/regras/edicao.py::marcar_dono`): in one
   `BEGIN IMMEDIATE` transaction it writes the row and adds 1 to the version of the person who gets
   the account and of the one who loses it. Marking the owner an account already has writes nothing.
   Each person's `pendente` compares with her own row of `edicao_aplicada` (above), so whoever got or
   lost an account sees "edits not applied" until the next apply. The pipeline reads the table read-only and stamps each account's owner as the column
   `pessoa` ([published-tables.md](published-tables.md), "The owner of each row"; df-8x0m.23.6.8.4).
-- The pipeline reads it with `edicao.py::ler_donos` (`account_uuid -> pessoa`), which answers empty
+- The pipeline reads it with `ninho/financas/regras/edicao.py::ler_donos` (`account_uuid -> pessoa`), which answers empty
   on a database that does not have the table yet (the read-only open creates nothing). Nothing in
   the pipeline uses it yet: stamping `pessoa` on `dim_account` is df-8x0m.23.6.8.4.
 - Routes, admin only (`ninho/servidor/dependencias.py::exigir_admin`, 403 for anyone else):
@@ -171,11 +171,11 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
   write open with the other tables. It was born with people, so it is not part of the migration of an
   old schema, but it is an edit like the others: a row makes the person an owner of edits
   (`dono_unico`), and the adoption moves the placeholder's rows to her.
-- Giving, changing or removing an alias (`edicao.py::salvar_apelido`, `::apagar_apelido`) adds 1 to the
+- Giving, changing or removing an alias (`ninho/financas/regras/edicao.py::salvar_apelido`, `::apagar_apelido`) adds 1 to the
   version of that person only. Saving the alias the holding already has writes nothing. Refusals:
   an empty alias or one over 80 characters is `invalido`; removing what does not exist is `ausente`.
   Whether the holding exists is for the route to check: this module does not read the lake.
-- The pipeline reads it with `edicao.py::ler_apelidos` (`holding_uuid -> apelido` of one person), which
+- The pipeline reads it with `ninho/financas/regras/edicao.py::ler_apelidos` (`holding_uuid -> apelido` of one person), which
   answers empty on a database that does not have the table yet. The task `dim_investments` reads the
   aliases of the one person who has edits (`cleansed2curated_investments.py::apelidos`, df-jppv.3) and
   writes them as `dim_investment.name`, before the bank's name; it runs in `finance_daily` and in `reclassificar` (after `classify`, which records the version as
@@ -211,10 +211,9 @@ is carried over, and the package's name.
   person's dictionary, rules and corrections; `efeito` is null while that table is not published.
   `PUT` and `DELETE /api/financas/explicacoes` (the account and the end of the interval in the body) mark and unmark a difference as
   explained (the person's own; the refusals are the server's, with the pipeline's states and instant reading
-  loaded by `regras.conferencia`); `GET /api/financas/conferencia` hands them out with the two published tables.
-- The rules have one copy, the workspace's `scripts/report/edicao.py`, which ninho loads from the
-  workspace folder (`ninho/financas/regras.py`). It becomes an importable package when the workspace
-  moves into `ninho/financas` (df-8x0m.23.14).
+  of `ninho/financas/conferencias/conferencia_saldo.py`); `GET /api/financas/conferencia` hands them out with the two published tables.
+- The rules have one copy, the package `ninho.financas.regras` (`ninho/financas/regras/edicao.py`), which
+  the server and the pipeline's tasks import by name (df-8x0m.23.14.4).
 - Still written by the pipeline, against this plan: the seed of categories and rules
   (`carga_inicial_edicao`, a task of `finance_demo`). Today's Finanças backend also still writes the
   same file. Tests: `tests/ninho/test_edicoes.py`.

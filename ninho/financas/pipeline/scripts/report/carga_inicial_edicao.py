@@ -7,15 +7,13 @@
 #   se nenhuma conta tem dono ainda, sem subir versão. O finance_demo dá assim as contas sintéticas ao dono
 #   provisório, o mesmo do dicionário, e o ninho adota os dois juntos (df-8x0m.23.6.8.5).
 import argparse
-import sys
 from contextlib import closing
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent))
-from edicao import abrir, carga_inicial, dono_ou_provisorio, semear_donos
+from ninho.financas.regras.edicao import abrir, carga_inicial, dono_ou_provisorio, semear_donos
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--dicionario", required=True)

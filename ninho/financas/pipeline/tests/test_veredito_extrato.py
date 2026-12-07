@@ -16,8 +16,8 @@ from tests import _delta_util
 
 sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
 
-from extrato import COLUNAS as COLUNAS_EXTRATO
-from extrato import COLUNAS_SALDOS
+from ninho.financas.conferencias.extrato import COLUNAS as COLUNAS_EXTRATO
+from ninho.financas.conferencias.extrato import COLUNAS_SALDOS
 from lancamentos_suspeitos import MOTIVOS
 from veredito_extrato import (COLUNAS_ACERTO, COLUNAS_CASAMENTO, COLUNAS_SEM_LANCAMENTO, FORA_DO_EXTRATO,
                               NO_EXTRATO, SEM_EXTRATO, TOLERANCIA_DIAS, acerto_por_motivo, casar,

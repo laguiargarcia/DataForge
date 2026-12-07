@@ -50,7 +50,7 @@ where to look up the script that writes a table; what each curated table holds:
   (`cleansed2curated_conferencia_saldo.py::explicacoes`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
 - `dim_accounts` reads from it, read-only too, the owner of each account (`contas_donos`, through
-  `scripts/report/edicao.py::ler_donos`; df-8x0m.23.6.8.4) and stamps it as `dim_account.pessoa`, null for an
+  `ninho/financas/regras/edicao.py::ler_donos`; df-8x0m.23.6.8.4) and stamps it as `dim_account.pessoa`, null for an
   account nobody marked: no account is dropped for it. `fact_transaction`, `conferencia_saldo`,
   `lancamentos_suspeitos` and the three `extrato*` tables take `pessoa` from `dim_account` by `account_uuid`
   (`scripts/functions/functions.py::account_owners`, `::with_owner`); the contract is

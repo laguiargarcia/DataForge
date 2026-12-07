@@ -9,14 +9,15 @@ An ``account_uuid`` carries real digits: no message or log of this module holds 
 """
 from pathlib import Path
 
-from ninho.financas import edicoes, leitura, regras
+from ninho.financas import edicoes, leitura
+from ninho.financas.regras import edicao
 
 
 def listar(workspace: Path, financistas: list[str]) -> list[dict]:
     """Every published account with ``pessoa_id``, the id of its owner, or None when nobody was marked."""
     contas = leitura.contas_publicadas(workspace)
     with edicoes.aberto(workspace, financistas) as conn:
-        donos = regras.edicao(workspace).ler_donos(conn)
+        donos = edicao.ler_donos(conn)
     return [{**conta, "pessoa_id": donos.get(conta["account_uuid"])} for conta in contas]
 
 
@@ -26,11 +27,11 @@ def marcar(workspace: Path, financistas: list[str], conta: str, pessoa: str | No
     if conta not in {c["account_uuid"] for c in leitura.contas_publicadas(workspace)}:
         raise edicoes.Recusa("ausente", "essa conta não existe")
     with edicoes.aberto(workspace, financistas) as conn:
-        regras.edicao(workspace).marcar_dono(conn, conta, pessoa)
+        edicao.marcar_dono(conn, conta, pessoa)
 
 
 def marcar_sem_dono(workspace: Path, financistas: list[str], pessoa: str) -> int:
     """The one-time step: every published account nobody owns becomes the person's. How many did."""
     contas = [c["account_uuid"] for c in leitura.contas_publicadas(workspace)]
     with edicoes.aberto(workspace, financistas) as conn:
-        return regras.edicao(workspace).marcar_sem_dono(conn, contas, pessoa)
+        return edicao.marcar_sem_dono(conn, contas, pessoa)

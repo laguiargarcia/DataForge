@@ -17,7 +17,9 @@ from pathlib import Path
 import polars as pl
 
 from ninho import banco
-from ninho.financas import leitura, regras
+from ninho.financas import leitura
+from ninho.financas.conferencias import conferencia_saldo
+from ninho.financas.regras import classificacao, edicao
 
 
 class Recusa(Exception):
@@ -33,7 +35,6 @@ def ler(workspace: Path, pessoa: str, financistas: list[str]) -> dict:
     """What a screen needs to edit: the person's corrections, the categories to choose from, the
     version of her edits and the version of hers the pipeline last applied (``pendente`` when they
     differ: another person's edits never make it true)."""
-    edicao = regras.edicao(workspace)
     with aberto(workspace, financistas) as conn:
         conn.execute("BEGIN")   # one snapshot: a write between the reads would show a version the rows do not match
         try:
@@ -53,7 +54,6 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
     """What the person's rule ``padrao`` (already saved) does to her published transactions: how many
     it matches, wins and is barred from; None while the pipeline has published no transactions. The
     dictionary, rules and corrections are hers too, read in one snapshot."""
-    edicao = regras.edicao(workspace)
     with aberto(workspace, financistas) as conn:
         conn.execute("BEGIN")
         try:
@@ -65,7 +65,7 @@ def efeito_da_regra(workspace: Path, pessoa: str, financistas: list[str], padrao
     fatos = leitura.fatos(workspace, pessoa)
     if fatos is None:
         return None
-    return regras.classificacao(workspace).efeito_da_regra(fatos, dicionario, mapeamento, padrao, correcoes)
+    return classificacao.efeito_da_regra(fatos, dicionario, mapeamento, padrao, correcoes)
 
 
 @contextmanager
@@ -75,7 +75,7 @@ def aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connecti
     try:
         with banco.aberto(workspace, financistas) as conn:
             yield conn
-    except regras.edicao(workspace).Recusa as recusa:
+    except edicao.Recusa as recusa:
         raise Recusa(recusa.motivo, str(recusa)) from recusa
 
 
@@ -83,7 +83,7 @@ def gravar(workspace: Path, financistas: list[str], funcao: str, pessoa: str, *a
     """One write of the person through the rules module (``funcao`` is its function), with its refusal
     turned into this module's."""
     with aberto(workspace, financistas) as conn:
-        getattr(regras.edicao(workspace), funcao)(conn, pessoa, *args)
+        getattr(edicao, funcao)(conn, pessoa, *args)
 
 
 def corrigir(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str, subcategoria: str) -> None:
@@ -122,14 +122,13 @@ def explicacoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[di
     """The explanations of differences the person marked (account, end of the interval as ISO text,
     the difference then, the reason). Another person's are never in it."""
     with aberto(workspace, financistas) as conn:
-        return regras.edicao(workspace).ler_explicacoes(conn, pessoa).to_dicts()
+        return edicao.ler_explicacoes(conn, pessoa).to_dicts()
 
 
-def _instante(workspace: Path, ate: str) -> datetime:
+def _instante(ate: str) -> datetime:
     """The end of an interval as the balance check holds it (UTC), read the way the pipeline reads it,
     or a refusal if the text is not an instant."""
-    conferencia = regras.conferencia(workspace)
-    valor = pl.DataFrame({"ate": [ate]}).select(conferencia._instante("ate"))["ate"][0]  # the pipeline's one reading of an instant, not copied here
+    valor = pl.DataFrame({"ate": [ate]}).select(conferencia_saldo._instante("ate"))["ate"][0]  # the pipeline's one reading of an instant, not copied here
     if valor is None:
         raise Recusa("invalido", "o fim do intervalo não é um instante")
     return valor
@@ -139,16 +138,15 @@ def explicar(workspace: Path, pessoa: str, financistas: list[str], conta: str, a
     """Mark the interval as a difference the person explains, with the difference it has now in the
     published table; only an interval of her accounts that does not close can be explained (another
     person's is "not found", as one that does not exist). Returns the record."""
-    conferencia = regras.conferencia(workspace)
-    instante = _instante(workspace, ate)
+    instante = _instante(ate)
     linha = leitura.intervalo(workspace, conta, instante, pessoa)
     if linha is None:
         raise Recusa("invalido", "intervalo não encontrado na conferência")
-    if linha["estado"] not in (conferencia.NAO_FECHA, conferencia.EM_ABERTO, conferencia.EXPLICADO):
+    if linha["estado"] not in (conferencia_saldo.NAO_FECHA, conferencia_saldo.EM_ABERTO, conferencia_saldo.EXPLICADO):
         raise Recusa("invalido", "esse intervalo já fecha: não há divergência a explicar")
     gravar(workspace, financistas, "salvar_explicacao", pessoa, conta, instante.isoformat(), linha["diferenca"], motivo)
     return {"conta": conta, "ate": instante.isoformat(), "diferenca": linha["diferenca"], "motivo": motivo.strip()}
 
 
 def desfazer_explicacao(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str) -> None:
-    gravar(workspace, financistas, "excluir_explicacao", pessoa, conta, _instante(workspace, ate).isoformat())
+    gravar(workspace, financistas, "excluir_explicacao", pessoa, conta, _instante(ate).isoformat())

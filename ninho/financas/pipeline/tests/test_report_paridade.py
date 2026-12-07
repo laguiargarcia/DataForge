@@ -16,10 +16,10 @@ pytestmark = pytest.mark.integration   # the real curated, read-only; skips wher
 _FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS / "report"))
 
-from classificacao import classificar
+from ninho.financas.regras.classificacao import classificar
 from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
 from report_lib import cartao_per_month
-from classificacao import TIPOS_SAIDA
+from ninho.financas.regras.classificacao import TIPOS_SAIDA
 from saude import GRUPO_ENTRADAS, saude_por_categoria, saude_por_mes
 
 _TOL = 0.01

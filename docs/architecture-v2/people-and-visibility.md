@@ -106,7 +106,7 @@ children of df-8x0m.23.6.8.
   `::versao_aplicada`); the rest of the PC app's list in `published-tables.md` follows.
 - **The pipeline, because the dictionary is one per person** (Lucas, 2026-12-01). `classify` picks
   a category with the dictionary, rules and corrections it reads from the edits database
-  (`ninho/financas/pipeline/scripts/report/classify.py`, `report/classificacao.py::classificar`): with
+  (`ninho/financas/pipeline/scripts/report/classify.py`, `ninho/financas/regras/classificacao.py::classificar`): with
   one dictionary per person it must know whose each transaction is *before* it classifies. So a
   mark the pipeline cannot read is not enough, wherever it lives.
 - **The month's aggregates.** `report_saude`, `report_saude_categoria`, `report_cartao`,
@@ -148,10 +148,10 @@ children of df-8x0m.23.6.8.
 - People: the table `pessoas` of `NINHO_BANCO` (`ninho/servidor/pessoas.py::_TABELA`), id, name,
   modules, the admin mark. The pipeline does not read this file.
 - Edits: `data/edicao.db` of the workspace, written by the server (`ninho/banco.py::aberto`,
-  `ninho/financas/edicoes.py`), read read-only by the pipeline (`report/edicao.py::abrir_leitura`).
+  `ninho/financas/edicoes.py`), read read-only by the pipeline (`ninho/financas/regras/edicao.py::abrir_leitura`).
   Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
   (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per
-  `pessoa`) and `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) (`report/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
+  `pessoa`) and `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) (`ninho/financas/regras/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
   foreign key. A correction is written only on a transaction of the person's own accounts: another
   person's is 404, as one that does not exist (df-8x0m.23.6.8.8).
 

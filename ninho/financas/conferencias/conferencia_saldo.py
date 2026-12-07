@@ -28,7 +28,7 @@ Só mede: nada aqui altera lançamento nenhum (df-z4fh). Funções puras, sem I/
 """
 import polars as pl
 
-from classificacao import eh_aplicacao_automatica
+from ninho.financas.regras.classificacao import eh_aplicacao_automatica
 
 # |diferenca| até aqui fecha. Medido no dado real (notas da df-z4fh.1): de junho a 08/09/2026 um intervalo
 # que fecha erra no máximo 0,11 (rendimento da aplicação automática entre a data e o sync) e um par de

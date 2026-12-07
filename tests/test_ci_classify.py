@@ -189,6 +189,7 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     # The crash sweep's child imports the scenarios by their dotted name, running each package above the folder.
     pytest.param(_adds({"ninho/__init__.py": "x\n"}), "true", id="ninho-package"),
     pytest.param(_adds({"ninho/financas/__init__.py": "x\n"}), "true", id="financas-package"),
+    pytest.param(_adds({"ninho/financas/regras/edicao.py": "x\n"}), "true", id="a-rule-the-pipeline-imports"),
     pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
     pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
     pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),
@@ -208,6 +209,7 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
     pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
     pytest.param(_adds({f"{WS}X/a.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-workspace"),
+    pytest.param(_adds({"ninho/financas/rotas.py": "x\n"}), "false", id="the-finance-routes"),
     pytest.param(_adds({"dataforge.py": "x\n"}), "false", id="a-name-that-only-starts-like-the-engine"),
     pytest.param(_adds({".githubx/a": "x\n"}), "false", id="a-name-that-only-starts-like-github"),
     pytest.param(_adds({"sub/uv.lock": "x\n"}), "false", id="the-same-name-deeper"),
@@ -298,12 +300,18 @@ def _imported(tree: ast.AST) -> list[str]:
 
 
 def _repo_path(root: Path, rel: str, name: str, packages: tuple[str, ...]) -> str | None:
-    """The repo path a module name reaches: a folder of `packages` ("dataforge/"), a file of the
-    root `tests` package ("tests/live_api.py"), or a file beside the importing one (a bare name on
-    sys.path); None for the standard library and the installed packages."""
+    """The repo path a module name reaches: a folder of `packages` ("dataforge/"), for ninho the file
+    of the module ("ninho/financas/regras/edicao.py", or its package's __init__.py), which is read in
+    turn, a file of the root `tests` package ("tests/live_api.py"), or a file beside the importing one
+    (a bare name on sys.path); None for the standard library, the installed packages and a name of
+    ninho that is no module (`from ninho.x import a_function` tries `ninho.x.a_function` too)."""
     parts = name.split(".")
     if parts[0] == "tests" and "tests" in packages:
         return f"tests/{parts[1]}.py" if len(parts) > 1 else "tests/__init__.py"
+    if parts[0] == "ninho" and "ninho" in packages:
+        base = root.joinpath(*parts)
+        found = next((p for p in (base.with_suffix(".py"), base / "__init__.py") if p.is_file()), None)
+        return found and found.relative_to(root).as_posix()
     if parts[0] in packages:
         return f"{parts[0]}/"
     beside = (root / rel).parent / f"{parts[0]}.py"

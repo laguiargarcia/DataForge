@@ -1,4 +1,3 @@
-import sys
 from contextlib import closing
 from pathlib import Path
 
@@ -7,8 +6,7 @@ import yaml
 
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-from edicao import abrir, marcar_dono
+from ninho.financas.regras.edicao import abrir, marcar_dono
 
 # Cleansed accounts now carry number/subtype/transfer_number (D3); the derivation reads them.
 CLEANSED_COLS = {

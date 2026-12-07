@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from ninho.financas import regras
+from ninho.financas.regras import edicao
 
 
 def caminho(workspace: Path) -> Path:
@@ -29,7 +29,7 @@ def aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connecti
     ``financistas`` are the ids of the people who have the finance module: a database still from before
     the edits had owners is migrated here, in one transaction, to the one person of the list, and the
     open is refused (``edicao.Recusa``, nothing changed) when there is not exactly one."""
-    conn = regras.edicao(workspace).abrir(caminho(workspace), financistas)
+    conn = edicao.abrir(caminho(workspace), financistas)
     try:
         yield conn
     finally:

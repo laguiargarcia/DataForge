@@ -7,7 +7,8 @@ as the holding's name.
 """
 from pathlib import Path
 
-from ninho.financas import edicoes, leitura, regras
+from ninho.financas import edicoes, leitura
+from ninho.financas.regras import edicao
 
 
 def listar(workspace: Path, dono: str | None, financistas: list[str]) -> dict:
@@ -18,7 +19,7 @@ def listar(workspace: Path, dono: str | None, financistas: list[str]) -> dict:
     apelidos = {}
     if dono is not None:
         with edicoes.aberto(workspace, financistas) as conn:
-            apelidos = regras.edicao(workspace).ler_apelidos(conn, dono)
+            apelidos = edicao.ler_apelidos(conn, dono)
     return {
         "holdings": [{**h, "apelido": apelidos.get(h["holding_uuid"])} for h in holdings],
         "investido": sum(h["valor"] or 0.0 for h in holdings if h["conta_no_investido"]),

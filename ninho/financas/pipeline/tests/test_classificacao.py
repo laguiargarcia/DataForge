@@ -1,15 +1,11 @@
 """Roteamento E3/E3a (df-cns etapa 1, Task 2) — casos à mão para cada passo e borda (spec §3.1);
 correções por transação e efeito de uma regra (df-cns.8.1)."""
-import sys
 from datetime import date
-from pathlib import Path
 
 import polars as pl
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-
-from classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, eh_aplicacao_automatica
+from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, eh_aplicacao_automatica
 
 DIC = pl.DataFrame(
     [("Groceries", "Alimentação", "Essencial"),

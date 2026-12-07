@@ -46,7 +46,7 @@ change a task in both job files.
 The screens over the report tables (Resumo, Conferência, Categorias, Transações, Extratos) are the
 finance module of ninho, the house app (`ninho/financas` for the server, `ninho/telas` for the screen;
 `docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to `data/edicao.db` (the validations live in
-`scripts/report/edicao.py`, the one module that writes there); the numbers change only after
+`ninho/financas/regras/edicao.py`, the one module that writes there); the numbers change only after
 **Aplicar**, which asks the engine for a `reclassificar` run.
 
 ## Where it lives
@@ -143,9 +143,9 @@ or edit them for report work. The scripts
 that refreshed them (`export_bridge.py`, `build_report.py`) were removed (DataForge df-wfiu); git keeps them.
 The report logic lives in `scripts/report/`:
 
-- pure modules: `classificacao.py` (category routing E3/E3a), `saude.py` (Saúde do mês + breakdown),
+- pure modules: `ninho/financas/regras/classificacao.py` (category routing E3/E3a), `saude.py` (Saúde do mês + breakdown),
   `cartao_listas.py` (active installments, next-bill items), `report_lib.py` (cartão, investimentos,
-  liquidez), `edicao.py` (the editable tables);
+  liquidez), `ninho/financas/regras/edicao.py` (the editable tables);
 - task scripts: `classify.py` → `curated.fact_transaction_classified` and `curated.edicao_aplicada`
   (the `versao` of `edicao.db` it used); `report_curated.py` →
   `curated.report_*`, summed per (month, `pessoa`), the rows of accounts nobody owns as `pessoa` null

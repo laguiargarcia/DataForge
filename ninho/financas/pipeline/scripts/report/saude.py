@@ -8,7 +8,7 @@ Funções puras: recebem e devolvem DataFrames, sem I/O.
 """
 import polars as pl
 
-from classificacao import TIPOS_SAIDA
+from ninho.financas.regras.classificacao import TIPOS_SAIDA
 from report_lib import MESES
 
 GRUPO_ENTRADAS = "Entradas"
