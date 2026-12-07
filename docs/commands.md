@@ -592,7 +592,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/resumo?mes=2026-03'  #
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/edicoes     # corrections, categories, version, pendente
 curl -b ninho.cookies http://127.0.0.1:8100/api/financas/avisos      # what the pipeline left pending (data warnings); empty after a good run
 curl -b ninho.cookies -X PUT -H 'Content-Type: application/json' -d '{"transacao_id": "<transaction id>", "subcategoria": "<one of the categories>"}' \
-  http://127.0.0.1:8100/api/financas/correcoes   # saved in the workspace's edits file (data/edicao.db); the id goes in the body, never in the path
+  http://127.0.0.1:8100/api/financas/correcoes   # saved in the edits tables of the app database (the workspace's banco_app connection); the id goes in the body, never in the path
 curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/financas/aplicar                # "apply": the server asks the engine (`dataforge run ... --detach --if-busy refuse`); answers the run id (of the apply already running, if any, with only `run_id`, `job`, `state`); 409 while another job runs
 curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/aplicar/<run id>?esperar=60'   # the run's state; esperar holds the answer until it ends (up to 60 s)
 curl -b ninho.cookies -H 'Content-Type: application/pdf' --data-binary @extrato.pdf \
@@ -610,7 +610,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `NINHO_BANCO`: the app database of ninho (`docs/architecture-v2/server-modules.md`), a SQLite file
   the server creates with each module's tables on first use; its folder must exist. It holds the
   people who log in, so unset, or its folder missing, every route answers 503, finances included
-  (its edits stay in the workspace's `data/edicao.db`). Only the server and `python -m ninho
+  (its edits are in the file of the workspace's `banco_app` connection, on prod this same file). Only the server and `python -m ninho
   pessoas` write to it. Read on every request, like the others here.
 - **Login, per person, by session** (df-8x0m.23.6.2, df-8x0m.23.31;
   `docs/architecture-v2/people-and-visibility.md`, "The session"): `POST /api/entrar` with the JSON
@@ -747,7 +747,6 @@ python -m ninho pessoas modulos <nome> lista                     # replaces the 
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
 python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
 python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
-python -m ninho financas migrar-edicoes [--volta]                # moves the finance edits from the workspace's data/edicao.db into the app database; --volta brings them back; prints rows per table, never a value (--workspace or NINHO_WORKSPACE). Stop the ninho server first; its database must be the file of the workspace's banco_app connection
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;

@@ -36,7 +36,7 @@ servidor do ninho (ninho/financas) ──► telas de finanças do ninho
 ```
 
 Compute is **Polars + delta-rs** (`deltalake`). No DuckDB; the layers hold no `.db` file (the edits
-live in `data/edicao.db`, see Report).
+live in the app database, see Report).
 
 `raw` is a partitioned Parquet directory (`data/raw/`); `cleansed` and `curated` are Delta table
 directories under `data/cleansed/` and `data/curated/` respectively, one directory per table, so no two
@@ -136,7 +136,7 @@ writes `dim_investment` and cleansed's `holding_identities`,
 `cleansed2curated_investments.py::dim`, `::stored`):
 
 - `dim_account` — one row per stable account identity (`account_uuid`), with its owner `pessoa` (from
-  `contas_donos` of `data/edicao.db`, null for an account nobody marked; df-8x0m.23.6.8.4), which the tables
+  `contas_donos` of the app database, null for an account nobody marked; df-8x0m.23.6.8.4), which the tables
   per transaction or account carry too. Full overwrite.
 - `dim_investment` — one row per stable investment identity (`holding_uuid`), for every cleansed holding:
   the identity an earlier run gave it or, for a new one, a derived one
@@ -202,7 +202,7 @@ account_uuid, de, ate (updatedAt, UTC), coletado_em (day the `ate` snapshot firs
 saldo_de, saldo_ate, variacao_saldo, soma_lancamentos, n_lancamentos,
 diferenca (= variacao_saldo - soma_lancamentos), diferenca_acumulada, estado
 ```
-- An `explicado` interval (table `explicacoes` of `data/edicao.db`, `aplicar_explicacoes`, DataForge
+- An `explicado` interval (table `explicacoes` of the app database, `aplicar_explicacoes`, DataForge
   df-y26v) holds while its `diferenca` is still the one marked, to the centavo: money that moves into the
   interval afterwards breaks it again. Its reason is in the column `explicacao`, null on every other row.
   `diferenca` and `diferenca_acumulada` are always the raw ones.
@@ -315,10 +315,10 @@ Since 2026-11-09 (DataForge df-cns) the report logic runs in the ETL: the `class
 tasks, what they read and write and the jobs they run in are in
 [report](../../../../docs/caixas/casa.pipeline.report.md). The ninho finance module (`ninho/financas`) reads their tables (`curated.fact_transaction_classified`,
 `curated.edicao_aplicada`, `curated.report_*`) and edits the
-categories, rules and per-transaction corrections in `data/edicao.db` and asks the engine for a
+categories, rules and per-transaction corrections in the app database and asks the engine for a
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The
-alias a person gives a holding is in `data/edicao.db` too, and `reclassificar` carries it to
+alias a person gives a holding is in the app database too, and `reclassificar` carries it to
 `curated.dim_investment.name` (the task `dim_investments`, after `classify`; DataForge df-jppv.3). The Excel workbooks under `report/` are ignored
 (history only).
 

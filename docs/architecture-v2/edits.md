@@ -189,13 +189,14 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether
 the pipeline reads it directly or from a copy, the table and column names, and the package's name.
-How today's `edicao.db` is carried over, and how that is undone:
+How the old `edicao.db` was carried over (done on 2026-12-07):
 [migration-order.md](migration-order.md), "The data sub-step: the way back".
 
 ## As built (df-8x0m.23.13.3, 2026-11-24)
 
-- The app database is, for now, the SQLite file of the workspace's `edicao` connection
-  (`data/edicao.db`): the server (`ninho/banco.py`) creates it and its tables; the pipeline opens it
+- The app database was then the SQLite file of the workspace's `edicao` connection
+  (`data/edicao.db`); since df-mqlg5.1 it is the file of the `banco_app` connection ("Where the edits
+  are" below). The server (`ninho/banco.py`) creates it and its tables; the pipeline opens it
   with `edicao.abrir_leitura`, which cannot write (and reads an empty in-memory database when the
   file does not exist yet, creating nothing).
 - Routes of the server: `GET /api/financas/edicoes` (corrections, categories, version, version
@@ -217,69 +218,30 @@ How today's `edicao.db` is carried over, and how that is undone:
 - Still written by the pipeline, against this plan: the seed of categories and rules
   (`carga_inicial_edicao`, a task of `finance_demo`). Tests: `tests/ninho/test_edicoes.py`.
 
-## Where the edits are (df-8x0m.23.14.10.1, 2026-12-07)
+## Where the edits are (df-8x0m.23.14.10, df-mqlg5.1; 2026-12-07)
 
-The first half of moving the edits into the app database of the house (`NINHO_BANCO`); the command
-that moves them is df-8x0m.23.14.10.2, and its way back is in
-[migration-order.md](migration-order.md), "The data sub-step: the way back".
+The finance edits are tables of the app database of the house, in prod, dev, CI and the demo.
 
-- The data says where the edits are, not the release installed: `edicao.py::onde(banco_app, antigo)`
-  answers the app database when that file holds the edits tables (the mark is the table `versao`),
-  and `data/edicao.db` otherwise. It only reads and creates neither file. So the code reaches prod
-  before the data moves and nothing changes there, and taking the tables out of the app database
-  sends everyone back to `data/edicao.db`.
-- Everyone who opens the edits asks it. The pipeline scripts (`classify`, `dim_accounts`, the
-  balance check, `dim_investments` and the seed) call it with the two files
-  named by the workspace's connections: `banco_app` (`../../ninho-dados/ninho.db`, outside the
-  workspace like `extratos`) and `edicao`. The server, through `ninho/banco.py::caminho`, which reads the
-  same two connections, so the server and the pipeline cannot name different files. On prod the
-  `banco_app` connection is the file of `NINHO_BANCO`.
-- The table names do not change with the move (the same SQL serves both files); the module's prefix
-  that [server-modules.md](server-modules.md) asks for waits until `data/edicao.db` is gone (df-oh8va).
-- **Prod's edits are in the app database since 2026-12-07** (df-8x0m.23.14.11); its `data/edicao.db`
-  is the copy of that moment, which nobody writes any more.
-- Dev, CI and `finance_demo` stay on `data/edicao.db`: a fresh clone has no edits tables in an app
-  database. They move when `data/edicao.db` goes (df-mqlg5). The `backup` job zips both files and fails without the one the edits are in (df-our8y).
-- Tests: `ninho/financas/pipeline/tests/test_edicao.py::test_as_edicoes_estao_no_banco_do_app_so_quando_ele_tem_as_tabelas_delas`,
-  `test_classify_script.py::test_com_as_tabelas_de_edicoes_no_banco_do_app_a_carga_e_a_classificacao_usam_ele`,
-  `tests/ninho/test_edicoes.py::test_com_as_edicoes_no_banco_do_app_a_correcao_e_o_aplicar_passam_por_ele`
-  (one file for the people and the edits, a correction, the apply, and `data/edicao.db` byte for byte
-  as it was) and `::test_todo_script_do_pipeline_que_abre_as_edicoes_pergunta_onde_elas_estao`.
-
-## Moving the edits (df-8x0m.23.14.10.2, 2026-12-07)
-
-`python -m ninho financas migrar-edicoes` (`docs/commands.md`, "ninho house server"); when and in
-which order it is run on prod, and what is checked around it, is
-[migration-order.md](migration-order.md), "The data sub-step: the way back".
-
-- **Forward** (`edicao.py::levar_para_o_banco_do_app`): the seven edits tables of `data/edicao.db`
-  are copied into the app database, each person's version with them. `data/edicao.db` is attached
-  read-only and stays byte for byte as it was. The tables are created in the app database in the
-  same transaction as the copy, so `onde` starts answering the app database only with the edits
-  already there. Refused, with nothing changed: a file that does not exist, an app database that
-  already holds the edits (a second use never puts old edits over new ones), a `data/edicao.db`
-  still from before people (the server migrates that one on its first open).
-- **Back** (`--volta`, `edicao.py::trazer_do_banco_do_app`): the edits tables of the app database,
-  with what was edited after the move, replace those of `data/edicao.db` (created when missing) and
-  are dropped from the app database, in one transaction over the two files; `onde` answers
-  `data/edicao.db` again. The other tables of the app database are not touched. Refused when the
-  app database does not hold all seven tables, checked inside the transaction (two runs at once
-  cannot empty `data/edicao.db`: a missing table is never read as "no rows"), and when a person's
-  version in `data/edicao.db` is higher than in the app database: those tables are not the ones the
-  forward took there (a server request that asked `onde` just before a way back creates them again,
-  empty, when it opens the file). After it the forward direction can run again.
-- **The server is stopped while the command runs, in either direction.** A request that asked `onde`
-  before the commit writes to the file the edits just left; nothing in the command can see that.
-  On prod the deploy starts the server by itself, so the run also waits for no deploy to be due
-  (migration-order.md).
-- The command goes through `ninho/financas/edicoes.py::mudar_de_arquivo`. Its app database (`--banco` or `NINHO_BANCO`) has to be the file the workspace's
-  `banco_app` connection names, where the server and the pipeline look; otherwise the command
-  refuses. On prod they are the same file; in the skeleton and in the tests they are not, unless
-  the test puts the app database there.
-- One transaction over two files is all-or-nothing after a crash only while neither file is in WAL
-  mode (SQLite's rule for attached databases); the command refuses when either is.
-- A database error in either file is refused as "um dos dois bancos", with SQLite's own message.
-- It prints the rows of each table, never a value. Tests: `tests/ninho/test_migrar_edicoes.py`.
+- One name for the file: the workspace's `banco_app` connection (`../../ninho-dados/ninho.db`, outside
+  the workspace like `extratos`; on prod, the file of `NINHO_BANCO`). The pipeline scripts (`classify`,
+  `dim_accounts`, the balance check, `dim_investments`, the seed and the backup) open
+  `_connection_root("banco_app")`; the server reads the same entry (`ninho/banco.py::caminho`), so the
+  two cannot name different files.
+- In dev and in the tests the people's database (`NINHO_BANCO`) may be another file than the
+  connection's: the server then keeps people in one and the edits in the other. A fresh clone gets
+  the file from the demo's seed (`ninho/ninho-dados/ninho.db`, gitignored).
+- How it got there: the tables lived in the workspace's `data/edicao.db`; the code first read
+  whichever file held them (`edicao.onde`, df-8x0m.23.14.10.1), a command copied them on prod on
+  2026-12-07 (`python -m ninho financas migrar-edicoes`, df-8x0m.23.14.10.2, run in
+  df-8x0m.23.14.11), and then the choice, the command, its way back and the `edicao` connection
+  were removed (df-mqlg5.1). Going back now means restoring a backup zip
+  ([migration-order.md](migration-order.md)).
+- The table names did not change with the move; the module's prefix that
+  [server-modules.md](server-modules.md) asks for is df-oh8va.
+- Tests: `tests/ninho/test_edicoes.py::test_com_as_pessoas_e_as_edicoes_no_mesmo_arquivo_a_correcao_e_o_aplicar_passam_por_ele`
+  (one file for the people and the edits, as on prod),
+  `::test_todo_script_do_pipeline_que_abre_as_edicoes_as_acha_pela_conexao_banco_app` and
+  `::test_as_edicoes_sao_o_arquivo_da_conexao_banco_app_do_workspace`.
 
 ## Decision
 

@@ -27,7 +27,7 @@ outras: sobe a versão dela, faz dela dona de edições e passa na adoção; só
 """
 import sqlite3
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -118,8 +118,6 @@ _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
 _EDITAVEIS = (*_NOMES[:-1], T_APELIDOS)
 # O que a adoção passa do dono provisório para a pessoa (a versão se soma à parte).
 _ADOTADAS = (*_EDITAVEIS, T_DONOS)
-# Todas as tabelas de edições: o que muda de arquivo entre o data/edicao.db e o banco do app.
-_TODAS = (*_ADOTADAS, T_VERSAO)
 # As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
 _ANTIGAS = {
     T_CATEGORIAS: ("subcategoria", "categoria", "tipo"),
@@ -144,8 +142,8 @@ def _criar(conn: sqlite3.Connection) -> None:
         conn.execute(tabela)
 
 
-def _tem_tabela(conn: sqlite3.Connection, tabela: str, banco: str = "main") -> bool:
-    achada = conn.execute(f"SELECT 1 FROM {banco}.sqlite_master WHERE type = 'table' AND name = ?", (tabela,))  # noqa: S608 -- banco é nome fixo deste módulo
+def _tem_tabela(conn: sqlite3.Connection, tabela: str) -> bool:
+    achada = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (tabela,))
     return achada.fetchone() is not None
 
 
@@ -253,118 +251,6 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
     # absolute(), não resolve(): resolve() troca uma unidade mapeada pelo caminho de rede, e o SQLite
     # recusa um URI com servidor.
     return sqlite3.connect(f"{caminho.absolute().as_uri()}?mode=ro", uri=True)
-
-
-def onde(banco_app: Path, antigo: Path) -> Path:
-    """O arquivo onde as edições estão (df-8x0m.23.14.10): o banco do app do ninho quando ele já tem as
-    tabelas de edições, o `antigo` (data/edicao.db) até lá. Quem decide é o dado, não a versão instalada
-    (docs/architecture-v2/migration-order.md, "The data sub-step: the way back"): o código novo chega à
-    prod antes da migração, e a volta tira as tabelas do banco do app. Só lê, e não cria nenhum dos dois."""
-    banco_app = Path(banco_app)
-    if not banco_app.is_file():
-        return Path(antigo)
-    with closing(abrir_leitura(banco_app)) as conn:
-        return banco_app if _tem_tabela(conn, T_VERSAO) else Path(antigo)
-
-
-_O_ANTIGO = "o banco de edições do workspace"   # como as recusas de uma mudança chamam o data/edicao.db
-_OUTRO = "outro"   # o nome, na conexão, do segundo arquivo de uma mudança
-
-
-def _copiar(conn: sqlite3.Connection, de: str, para: str) -> dict[str, int]:
-    """As linhas de cada tabela de edições do banco `de` no lugar das do banco `para`, que já tem as
-    tabelas; devolve quantas por tabela. Dentro da transação de quem chama."""
-    linhas = {}
-    for tabela in _TODAS:
-        conn.execute(f"DELETE FROM {para}.{tabela}")  # noqa: S608 -- nomes fixos deste módulo
-        if not _tem_tabela(conn, tabela, de):   # um data/edicao.db de antes de a tabela existir (a volta exige as sete)
-            linhas[tabela] = 0
-            continue
-        colunas = ", ".join(coluna[1] for coluna in conn.execute(f"PRAGMA {para}.table_info({tabela})"))
-        linhas[tabela] = conn.execute(f"INSERT INTO {para}.{tabela} ({colunas}) SELECT {colunas} FROM {de}.{tabela}").rowcount  # noqa: S608 -- nomes fixos deste módulo
-    return linhas
-
-
-def _mudar(principal: Path, outro: str, passo) -> dict[str, int]:
-    """`passo(conn)` numa transação só sobre os dois arquivos: `principal` aberto para escrita e `outro` (um
-    URI) anexado com o nome `_OUTRO`. Tudo ou nada: um erro desfaz, nos dois."""
-    conn = sqlite3.connect(principal.absolute().as_uri(), uri=True, isolation_level=None)
-    try:
-        conn.execute(f"ATTACH DATABASE ? AS {_OUTRO}", (outro,))
-        # Com um dos dois em WAL, uma queda no meio do COMMIT pode gravar num arquivo e desfazer no outro.
-        if any(conn.execute(f"PRAGMA {banco}.journal_mode").fetchone()[0].lower() == "wal" for banco in ("main", _OUTRO)):
-            raise Recusa("conflito", "um dos dois bancos está em modo WAL, e aí a mudança não é tudo ou nada")
-        conn.execute(_ESCRITA)
-        try:
-            linhas = passo(conn)
-        except BaseException:
-            if conn.in_transaction:   # o SQLite já desfaz sozinho em alguns erros (disco cheio)
-                conn.execute("ROLLBACK")
-            raise
-        conn.execute("COMMIT")
-        return linhas
-    finally:
-        conn.close()
-
-
-def _exigir_de_agora(arquivo: Path, o_que: str) -> None:
-    with closing(abrir_leitura(arquivo)) as conn:
-        if _antigo(conn):
-            raise Recusa("conflito", f"{o_que} ainda é de antes das pessoas: o servidor o migra na primeira "
-                                     "abertura (abra a tela de finanças uma vez)")
-
-
-def levar_para_o_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
-    """Copia as tabelas de edições do `antigo` (data/edicao.db) para o banco do app e devolve quantas linhas
-    por tabela (df-8x0m.23.14.10.2; docs/architecture-v2/migration-order.md, "The data sub-step: the way
-    back"). O `antigo` é aberto só para leitura e fica como estava. As tabelas nascem no banco do app na mesma
-    transação da cópia: `onde` só passa a responder o banco do app com as edições já lá. Recusa, sem mudar
-    nada, quando um dos arquivos falta, quando o banco do app já tem as edições (um segundo uso não põe as
-    de antes por cima das novas) ou quando o `antigo` ainda é de antes das pessoas."""
-    banco_app, antigo = Path(banco_app), Path(antigo)
-    for arquivo, nome in ((banco_app, "o banco do app"), (antigo, _O_ANTIGO)):
-        if not arquivo.is_file():
-            raise Recusa("ausente", f"{nome} não existe")
-    _exigir_de_agora(antigo, _O_ANTIGO)
-
-    def passo(conn: sqlite3.Connection) -> dict[str, int]:
-        if _tem_tabela(conn, T_VERSAO):
-            raise Recusa("conflito", "o banco do app já tem as edições")
-        _criar(conn)
-        return _copiar(conn, _OUTRO, "main")
-
-    return _mudar(banco_app, f"{antigo.absolute().as_uri()}?mode=ro", passo)
-
-
-def trazer_do_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
-    """O caminho de volta de `levar_para_o_banco_do_app`: as tabelas de edições do banco do app, com o que foi
-    editado depois da mudança, ficam no lugar das do `antigo` (criado se faltar) e saem do banco do app, numa
-    transação só; `onde` volta a responder o `antigo`. Devolve quantas linhas por tabela. Recusa, sem mudar
-    nada, quando o banco do app não tem as sete tabelas (conferido dentro da transação: duas voltas ao mesmo
-    tempo não esvaziam o `antigo`) ou quando a versão de uma pessoa no `antigo` é maior que a do banco do app
-    (as tabelas de lá não são as que a ida levou: alguém as recriou vazias depois de uma volta). As outras
-    tabelas do banco do app não são tocadas."""
-    banco_app, antigo = Path(banco_app), Path(antigo)
-    if not banco_app.is_file():
-        raise Recusa("ausente", "o banco do app não tem as edições")
-    if antigo.is_file():
-        _exigir_de_agora(antigo, _O_ANTIGO)
-
-    def passo(conn: sqlite3.Connection) -> dict[str, int]:
-        if not all(_tem_tabela(conn, tabela, _OUTRO) for tabela in _TODAS):
-            raise Recusa("ausente", "o banco do app não tem as edições")
-        _criar(conn)
-        a_frente = conn.execute(
-            f"SELECT count(*) FROM main.{T_VERSAO} AS a LEFT JOIN {_OUTRO}.{T_VERSAO} AS b USING (pessoa) "  # noqa: S608 -- nomes fixos deste módulo
-            "WHERE a.pessoa != ? AND a.numero > coalesce(b.numero, 0)", (DONO_PROVISORIO,)).fetchone()[0]
-        if a_frente:
-            raise Recusa("conflito", "o banco de edições do workspace tem edições mais novas que as do banco do app")
-        linhas = _copiar(conn, _OUTRO, "main")
-        for tabela in _TODAS:
-            conn.execute(f"DROP TABLE IF EXISTS {_OUTRO}.{tabela}")
-        return linhas
-
-    return _mudar(antigo, banco_app.absolute().as_uri(), passo)
 
 
 class VariasPessoas(Recusa):

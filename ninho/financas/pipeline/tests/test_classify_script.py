@@ -42,7 +42,7 @@ def test_a_carga_inicial_e_a_classificacao_rodam_sobre_lancamentos_inventados(tm
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
     run_script("report", "classify", _ARGV, tmp_path)
 
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         assert ler_dicionario(conn, DONO_PROVISORIO).height > 0
     classificada = read(tmp_path, "curated", "fact_transaction_classified")
     assert sorted(classificada["id"]) == ["1", "2"]   # a linha compensada (netting_applied) não entra
@@ -51,26 +51,12 @@ def test_a_carga_inicial_e_a_classificacao_rodam_sobre_lancamentos_inventados(tm
     assert read(tmp_path, "curated", "edicao_aplicada").height == 0
 
 
-def test_com_as_tabelas_de_edicoes_no_banco_do_app_a_carga_e_a_classificacao_usam_ele(tmp_path):
-    """df-8x0m.23.14.10.1: the scripts ask where the edits are; data/edicao.db is not created beside it."""
-    _fact(tmp_path)
-    abrir(tmp_path / "banco_app").close()   # the app database after the move: it holds the edits tables
-
-    run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
-    run_script("report", "classify", _ARGV, tmp_path)
-
-    assert not (tmp_path / "edicao").exists()
-    with closing(abrir(tmp_path / "banco_app")) as conn:
-        assert ler_dicionario(conn, DONO_PROVISORIO).height > 0
-    assert read(tmp_path, "curated", "fact_transaction_classified")["subcategoria"].null_count() == 0
-
-
 def test_classify_carimba_o_dono_que_le_no_banco_de_edicoes_e_conta_sem_dono_fica_nula(tmp_path):
     """df-8x0m.23.6.8.4: o dono vem de contas_donos na mesma leitura da versão aplicada, não do
     fact_transaction (que o Aplicar não refaz); nenhuma linha some por não ter dono."""
     _fact(tmp_path)
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         marcar_dono(conn, CONTA_MARCADA, "pessoa-ana")
 
     run_script("report", "classify", _ARGV, tmp_path)
@@ -92,10 +78,10 @@ def test_classify_sem_a_carga_inicial_falha_dizendo_o_que_rodar(tmp_path):
 def test_classify_le_um_banco_ainda_no_esquema_antigo_como_antes(tmp_path):
     _fact(tmp_path)
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         dicionario = ler_dicionario(conn, DONO_PROVISORIO)
-    (tmp_path / "edicao").unlink()
-    with closing(sqlite3.connect(tmp_path / "edicao")) as antigo, antigo:
+    (tmp_path / "banco_app").unlink()
+    with closing(sqlite3.connect(tmp_path / "banco_app")) as antigo, antigo:
         antigo.executescript(
             "CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
             "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
@@ -130,7 +116,7 @@ def _duas_pessoas(tmp_path):
          _row("3", SAIDA, "padaria inventada", category="Bakery", account_uuid=CONTA_SEM_DONO),
          _row("4", SAIDA, "posto inventado", account_uuid=CONTA_BETO)],
         schema={**_FACT_SCHEMA, "account_uuid": pl.String}))
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         carga_inicial(conn, ANA, pl.DataFrame([("Mercado", "Alimentação", "Essencial")], schema=_DIC_SCHEMA, orient="row"),
                       pl.DataFrame([("PADARIA", "Mercado")], schema=_MAP_SCHEMA, orient="row"))
         carga_inicial(conn, BETO, pl.DataFrame([("Padaria", "Lazer", "Não Essencial"),
@@ -159,7 +145,7 @@ def test_a_mesma_descricao_cai_na_categoria_de_cada_dono_e_conta_sem_dono_em_nen
 
 def test_a_correcao_de_uma_pessoa_nao_atinge_a_transacao_da_outra(tmp_path):
     _duas_pessoas(tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         salvar_correcao(conn, ANA, "2", "Mercado")    # ana's correction of beto's transaction
         salvar_correcao(conn, BETO, "4", "Carro")     # beto's correction of his own
 
@@ -171,7 +157,7 @@ def test_a_correcao_de_uma_pessoa_nao_atinge_a_transacao_da_outra(tmp_path):
 
 def test_edicao_aplicada_tem_uma_linha_por_pessoa_com_a_versao_de_cada_uma(tmp_path):
     _duas_pessoas(tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         salvar_correcao(conn, BETO, "4", "Carro")
         marcar_dono(conn, CONTA_SEM_DONO, CAIO)   # caio gets an account and loses it: a version, no account
         marcar_dono(conn, CONTA_SEM_DONO, None)
@@ -190,7 +176,7 @@ def test_com_um_dono_so_a_classificacao_e_a_de_antes_das_pessoas(tmp_path):
     with her edits, row for row and in order, plus her id in pessoa."""
     _fact(tmp_path)
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
-    with closing(abrir(tmp_path / "edicao")) as conn:
+    with closing(abrir(tmp_path / "banco_app")) as conn:
         for conta in (CONTA_MARCADA, CONTA_SEM_DONO):
             marcar_dono(conn, conta, DONO_PROVISORIO)
         salvar_correcao(conn, DONO_PROVISORIO, "2", "Groceries")

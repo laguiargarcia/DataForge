@@ -8,12 +8,9 @@ connections:
   curated:
     type: delta_dir
     path: data/curated/
-  edicao:
-    type: sqlite_file
-    path: data/edicao.db
   # The app database of the house server (NINHO_BANCO; <prod>/ninho-dados/ninho.db), outside the
-  # workspace like `extratos`. The finance edits are read from it once it holds their tables, and from
-  # `edicao` until then (ninho.financas.regras.edicao.onde, df-8x0m.23.14.10). No pipeline script writes here; the backup job zips it.
+  # workspace like `extratos`. The finance edits are its tables
+  # (df-mqlg5.1): classify and the dimensions read them; only the demo's seed (carga_inicial_edicao) writes, where the file is the demo's own. The backup job zips it.
   banco_app:
     type: sqlite_file
     path: ../../ninho-dados/ninho.db

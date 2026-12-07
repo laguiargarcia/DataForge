@@ -34,7 +34,7 @@ merchant key: the first rule whose `match` hits the description has its `strip` 
 `MERCHANT_NORM_CONFIG` points at another rules file.
 
 Layer paths live in `connections/connections.yaml`, resolved relative to the workspace root.
-The pipeline's data (raw Parquet, cleansed/curated Delta tables) and its inputs (`edicao.db`, the
+The pipeline's data (raw Parquet, cleansed/curated Delta tables) and its inputs (the edits in the app database, the
 statement PDFs of `extratos/`, which no pipeline script writes: `connections/connections.yaml::connections.extratos`)
 live under `data/` (gitignored). Which file holds DataForge's task rows (`execucoes`) and run rows
 (`job_runs`), and which one `execucoes` reads: `docs/subsystems/db.md`, "Where the rows live"
@@ -46,7 +46,7 @@ live under `data/` (gitignored). Which file holds DataForge's task rows (`execuc
 dataforge run GetFinance finance_daily     # the daily job: Pluggy fetch, all layers, report tables
 dataforge run GetFinance finance_demo      # the same pipeline on synthetic data, no .env (see the README, Demo)
 dataforge run GetFinance reclassificar     # reapply the category rules and the explained divergences to the existing curated (no Pluggy)
-dataforge run GetFinance backup            # zip data/raw, edicao.db, extratos/ and ninho.db (see the README, Backup)
+dataforge run GetFinance backup            # zip data/raw, extratos/ and ninho.db (with the edits) (see the README, Backup)
 ```
 
 Prod runs `scheduled-run` from `.venv-prod` ("Production schedule", below).
@@ -149,5 +149,5 @@ Excel workbooks under `report/` are not maintained (README, "Report logic").
 
 Each cleansed and curated table is its own Delta directory (e.g. `data/cleansed/transactions/`,
 `data/curated/fact_balance_snapshot/`), so tables can be read independently at any time
-(`architecture.md`, "Pipeline Flow"). The SQLite files are elsewhere (`data/edicao.db`, the edits;
+(`architecture.md`, "Pipeline Flow"). The SQLite files are elsewhere (`../../ninho-dados/ninho.db`, the app database with the edits;
 DataForge's `dataforge.db` files, above).

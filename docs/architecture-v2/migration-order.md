@@ -52,7 +52,8 @@ What moves is only the finance edits: the tables of `data/edicao.db` of the work
 app database (`NINHO_BANCO`; on prod `ninho-dados/ninho.db`). The lake and raw stay where they are
 (part C). The code is df-8x0m.23.14.10; the move on prod is df-8x0m.23.14.11, **done on 2026-12-07**:
 the steps below were followed, the seven tables came out row for row equal to `data/edicao.db`, and
-that file stays as it was at the move until Lucas says it can go (df-mqlg5).
+that file stays as it was at the move until it leaves prod (df-mqlg5.4). What follows is the record of
+how it was planned and done; the command it names no longer exists ("Going back" below).
 
 **Why it does not undo cleanly.** After the move the edits are typed into the app database, and
 `edicao.db` stops receiving them. The app database also holds the list, the wishes, the people and
@@ -87,22 +88,14 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
    and `NINHO_WORKSPACE`; [edits.md](edits.md), "Moving the edits"), compare the counts and the versions, start the server, run `reclassificar`,
    and ask prod the finance routes (`CLAUDE.md`, "Served by prod").
 
-**Going back**, at any time after the move:
-
-1. Stop the ninho server, outside the hours of the scheduled jobs, and run `backup` again: the zip
-   keeps the state of now, with the edits made after the move.
-2. Run the command's return direction (`python -m ninho financas migrar-edicoes --volta`; point 3 above).
-3. Start the server, run `reclassificar`, ask prod the finance routes.
-
-No release has to be undone first (point 2 above); the `git revert` of the code follows as an
-ordinary PR, or not at all.
-
-**An edit made after the move** comes back with the return direction: nothing typed is lost, and
-the list, the wishes and the people are not touched. Last resort, only if the return direction
-cannot run (the app database is damaged): take the edits tables out of the app database, or put
-back the `ninho.db` of the newest zip if the file itself is lost, and the code reads `edicao.db` as
-it was at the move. The edits made after the move are then lost and typed again by hand, and with
-the zip so is what the list and the wishes got since that zip.
+**Going back** was, until df-mqlg5.1, the command's return direction (`migrar-edicoes --volta`):
+it carried the edits tables, with what was edited after the move, back into `edicao.db` and took
+them out of the app database. Lucas said on 2026-12-07 that the move had settled (df-mqlg5), so the
+command and the code that read `edicao.db` were removed, and the file leaves prod in df-mqlg5.4.
+What is left as a way back is the backup: the zip taken just before the move holds `edicao.db` as
+it was (the weekly job keeps the 8 newest zips, so that one goes out after 8 more runs), and every
+zip since holds `ninho.db` with the edits in it. Putting a `ninho.db` back also undoes what the
+list, the wishes and the people got since that zip.
 
 **The scheduled triggers find the workspace** (checked read-only on prod, 2026-12-07; the code
 move, df-8x0m.23.14.3, reached prod on 2026-12-04). Prod has no registry: the two tasks of the

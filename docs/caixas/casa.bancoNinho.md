@@ -56,7 +56,7 @@ people ana and beto; `test_pessoas.py` opens its own (`tests/ninho/test_pessoas.
 | --- | --- |
 | Núcleo, lista, desejos → here | `docs/architecture-v2/server-modules.md` (Tables) |
 | CLI de pessoas → here, without the server | `docs/architecture-v2/people-and-visibility.md` |
-| Backup job → here (read) | none written; `backup_dados.py::bancos` |
+| Backup job → here (read) | none written; `backup_dados.py::origem` |
 
 ## Target
 

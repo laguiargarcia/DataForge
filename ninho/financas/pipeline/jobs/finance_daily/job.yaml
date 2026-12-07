@@ -152,7 +152,7 @@ tasks:
     depends_on: [curate, fact_card_statement, dim_counterparty]
 
   # Resumo v3 no ETL (df-cns etapa 1). classify aplica o roteamento de categorias com o dicionário
-  # e o mapeamento do banco de edição (data/edicao.db); report grava os números e listas do Resumo.
+  # e o mapeamento das edições (o banco do app, conexão banco_app); report grava os números e listas do Resumo.
   # As duas também formam o job `reclassificar` (sem Pluggy), que reaplica as regras após uma edição.
   - name: classify
     script: report/classify.py

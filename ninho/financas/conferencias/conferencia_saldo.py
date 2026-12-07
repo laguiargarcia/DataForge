@@ -19,7 +19,7 @@ Cada intervalo tem um `estado`:
 - em_aberto: o intervalo mais novo da conta, quando não fecha sozinho nem com o anterior: o vizinho
   seguinte ainda não existe;
 - explicado: um intervalo nao_fecha ou em_aberto que o dono marcou como divergência explicada (df-y26v, a
-  tabela explicacoes do edicao.db, via aplicar_explicacoes), enquanto a diferença for a da marcação;
+  tabela explicacoes das edições, via aplicar_explicacoes), enquanto a diferença for a da marcação;
 - nao_fecha: o resto.
 A `diferenca` crua fica sempre na linha, e `coletado_em` é o dia em que o snapshot `ate` chegou pela
 primeira vez (a regra do aviso, em functions.py, olha se o snapshot mais novo da conta chegou na rodada).
