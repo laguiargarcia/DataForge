@@ -9,8 +9,6 @@ import polars as pl
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-
-
 from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra
 from tests.test_classificacao import _FACT_SCHEMA, DIC, ENTRADA, SAIDA, _corr, _row, _rules
 

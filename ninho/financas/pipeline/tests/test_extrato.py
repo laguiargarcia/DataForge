@@ -24,10 +24,9 @@ import yaml
 from dataforge.tasks.python_handler import OUTPUT_ENCODING
 from tests import _delta_util
 
-
 from ninho.financas.conferencias.extrato import (CABECALHO_COLUNAS, COLUNAS, COLUNAS_SALDOS, LANCAMENTOS, SALDOS, LayoutDesconhecido,
-                     contas_do_extrato, dias_divergentes, guardados, juntar, ler, nome_guardado, periodo,
-                     periodo_do_nome)
+                                                 contas_do_extrato, dias_divergentes, guardados, juntar, ler, nome_guardado, periodo,
+                                                 periodo_do_nome)
 
 BANK = "p-bank-1"
 

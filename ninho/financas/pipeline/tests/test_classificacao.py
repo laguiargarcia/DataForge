@@ -5,7 +5,6 @@ from datetime import date
 import polars as pl
 import pytest
 
-
 from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, eh_aplicacao_automatica
 
 DIC = pl.DataFrame(

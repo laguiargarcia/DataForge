@@ -251,7 +251,7 @@ min_score = 0.9803
 # and hundreds of examples for every mutant took classificacao.py from 37 s past the 900 s budget.
 [targets."ninho/financas/regras/classificacao.py"]
 tests = ["ninho/financas/pipeline/tests/test_classificacao.py", "ninho/financas/pipeline/tests/test_saude.py", "ninho/financas/pipeline/tests/test_edicao.py", "ninho/financas/pipeline/tests/test_cartao_listas.py", "ninho/financas/pipeline/tests/test_report_build.py", "ninho/financas/pipeline/tests/test_report_v3.py"]
-copy = ["dataforge/**/*.py", "ninho/financas/pipeline/tests/__init__.py", "ninho/financas/pipeline/tests/conftest.py", "ninho/financas/pipeline/scripts/report/*.py", "ninho/__init__.py", "ninho/financas/__init__.py", "ninho/financas/regras/*.py", "ninho/financas/conferencias/*.py"]
+copy = ["dataforge/**/*.py", "ninho/financas/pipeline/tests/__init__.py", "ninho/financas/pipeline/tests/conftest.py", "ninho/financas/pipeline/scripts/report/*.py", "ninho/__init__.py", "ninho/financas/__init__.py", "ninho/financas/regras/*.py"]
 # Its tests start polars' thread pool: a forked mutant would wait on it until the timeout (df-kmx0).
 process_isolation = "forkserver"
 # 561 mutants, 543 killed (37 s). The 18 survivors: row order that no test pins (maintain_order and

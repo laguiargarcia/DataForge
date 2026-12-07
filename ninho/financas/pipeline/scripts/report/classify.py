@@ -16,7 +16,7 @@ import polars as pl
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.regras.classificacao import SUB_SEM_CATEGORIA, classificar
 from ninho.financas.regras.edicao import (abrir_leitura, exigir_categorias, ler_correcoes, ler_dicionario, ler_donos, ler_mapeamento,
-                    ler_versoes, retrato)
+                                          ler_versoes, retrato)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # curated

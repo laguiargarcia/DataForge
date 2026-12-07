@@ -1,14 +1,13 @@
 """Scenarios the GetFinance crash sweep runs in a child process (tests/test_crash_sweep_getfinance.py,
 df-xkhx.2). Kept out of the test module so the child does not import pytest. The child imports this
 module as ninho.financas.pipeline.tests.getfinance_crash_scenarios (the repo root is its cwd, where
-`tests` is the engine's package), so the imports below are relative or by path."""
+`tests` is the engine's package), so the imports of the workspace's own files below are relative or by path."""
 import sqlite3
 from pathlib import Path
 
-from . import _delta_util
-
-
 from ninho.financas.regras import edicao
+
+from . import _delta_util
 
 EDICAO_DB = "edicao.db"
 

@@ -16,10 +16,9 @@ import pytest
 from tests._delta_util import read, run_script, seed
 from tests.test_classificacao import _FACT_SCHEMA, ENTRADA, SAIDA, _row
 
-
 from ninho.financas.regras.classificacao import classificar
 from ninho.financas.regras.edicao import (DONO_PROVISORIO, abrir, carga_inicial, ler_correcoes, ler_dicionario, ler_mapeamento,
-                    marcar_dono, salvar_correcao)
+                                          marcar_dono, salvar_correcao)
 
 _FIXTURES = Path(__file__).parent / "fixtures"
 _CARGA = ["--dicionario", str(_FIXTURES / "dicionario_v3.csv"), "--mapeamento", str(_FIXTURES / "mapeamento_v3.csv")]

@@ -14,9 +14,8 @@ from hypothesis import strategies as st
 
 from tests import _delta_util
 
-
 from ninho.financas.conferencias.conferencia_saldo import (EM_ABERTO, ESTADOS, EXPLICADO, FECHA, FECHA_COM_VIZINHO, NAO_FECHA, TOLERANCIA,
-                               aplicar_explicacoes, conferencia_saldo)
+                                                           aplicar_explicacoes, conferencia_saldo)
 from ninho.financas.conferencias.conferencia_saldo import _estados as estados_da_conta
 from ninho.financas.regras.edicao import SCHEMA_EXPLICACOES, abrir, salvar_explicacao
 

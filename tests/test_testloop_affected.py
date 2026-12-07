@@ -419,6 +419,7 @@ PRODUCT_FILES = {
     f"{WS}/tests/test_rule.py": "from ninho.financas.regras.rule import g\n",
     f"{WS}/tests/test_lib.py": "from lib import f\n",
     LIB: "from ninho.financas.regras import rule\n",
+    "ninho/telas/src/tela.ts": "",
 }
 
 
@@ -427,6 +428,7 @@ PRODUCT_FILES = {
     (["ninho/financas/__init__.py"], [PRODUCT_RULE, LIB]),   # Python runs it before the rule
     ([LIB], [LIB]),
     (["ninho/financas/regras/other.py"], []),
+    (["ninho/telas/src/tela.ts"], []),              # not Python under ninho/: no shared file
 ])
 def test_a_change_to_a_product_module_picks_the_workspace_targets_that_import_it(tmp_path, changed, expected):
     for rel, text in PRODUCT_FILES.items():

@@ -8,7 +8,6 @@ from contextlib import closing
 import polars as pl
 import pytest
 
-
 from ninho.financas.regras.edicao import (
     DONO_PROVISORIO,
     Recusa,
