@@ -4,18 +4,20 @@ here: the routes only translate.
 
 Whose a wish is (``de_quem``) is the id of a person, or None for both. The module never reads the
 people itself: the caller hands it the person calling (``eu``, an id) and the people of the house
-(``casa``, id -> name).
+(``casa``, a ``Casa``).
 
 The surprise gift (df-8x0m.23.23): a person who is not the owner of a wish may mark "vou dar" on it,
 a row of ``desejos_presentes``, at most one per wish. The owner must never find out, so every wish
 leaves this module through ``_vista``, which gives the owner ``presente: None`` whatever the mark,
 and the rules of the mark refuse the owner before they read it: whatever the owner asks, the
-answer is the one it would be with no mark."""
+answer is the one it would be with no mark. The mark of a person who no longer has the module
+counts as no mark: nobody sees it and another person may mark over it (df-8x0m.23.23.6)."""
 import sqlite3
 import unicodedata
 import uuid
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -48,6 +50,13 @@ CREATE TABLE IF NOT EXISTS desejos_presentes (
 # show the mark to the new owner (df-8x0m.23.23.3).
 _LEITURA = ("SELECT d.id, d.titulo, d.de_quem, d.adicionado_por, d.realizado, d.realizado_em, d.criado_em, p.quem "
             "FROM desejos_desejos d LEFT JOIN desejos_presentes p ON p.desejo_id = d.id")
+
+
+@dataclass(frozen=True)
+class Casa:
+    """The people of the house, as the caller hands them."""
+    nomes: Mapping[str, str]       # id -> name, of everyone
+    com_modulo: Collection[str]    # the ids of who has the module ``desejos``
 
 
 class Invalido(ValueError):
@@ -136,26 +145,26 @@ def _anotacoes(conn: sqlite3.Connection, desejo_id: str) -> list[dict]:
     return [{"id": id_, "texto": texto, "link": e_link(texto)} for id_, texto in linhas]
 
 
-def _vista(conn: sqlite3.Connection, linha: tuple, eu: str, casa: Mapping[str, str]) -> dict:
+def _vista(conn: sqlite3.Connection, linha: tuple, eu: str, casa: Casa) -> dict:
     """The one place a wish becomes what <eu> sees, from a row of ``_LEITURA``. The owner always gets
     ``presente: None``, whatever the mark; a wish of both has no mark. Anyone else gets who will give
-    it and whether it is <eu>, or None when nobody marked it."""
+    it and whether it is <eu>, or None when nobody who still has the module marked it."""
     id_, titulo, de_quem, adicionado_por, realizado, realizado_em, criado_em, quem_da = linha
-    sem_presente = de_quem is None or de_quem == eu or quem_da is None
+    sem_presente = de_quem is None or de_quem == eu or quem_da not in casa.com_modulo
     return {"id": id_, "titulo": titulo, "de_quem": de_quem, "adicionado_por": adicionado_por,
             "realizado": bool(realizado), "realizado_em": realizado_em, "criado_em": criado_em,
             "anotacoes": _anotacoes(conn, id_),
-            "presente": None if sem_presente else {"de": casa.get(quem_da, ""), "meu": quem_da == eu}}
+            "presente": None if sem_presente else {"de": casa.nomes.get(quem_da, ""), "meu": quem_da == eu}}
 
 
-def _um(conn: sqlite3.Connection, id_: str, eu: str, casa: Mapping[str, str]) -> dict:
+def _um(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
     linha = conn.execute(f"{_LEITURA} WHERE d.id = ?", (id_,)).fetchone()
     if linha is None:
         raise Ausente(id_)
     return _vista(conn, linha, eu, casa)
 
 
-def listar(conn: sqlite3.Connection, eu: str, casa: Mapping[str, str]) -> list[dict]:
+def listar(conn: sqlite3.Connection, eu: str, casa: Casa) -> list[dict]:
     """Every wish as <eu> sees it: the ones not fulfilled first, newest on top, then the fulfilled
     ones, most recently fulfilled on top; each with its notes in the order they were written. The
     order never looks at the marks."""
@@ -173,11 +182,11 @@ def _inserir_anotacoes(conn: sqlite3.Connection, desejo_id: str, textos: Iterabl
                      (uuid.uuid4().hex, desejo_id, texto, _agora()))
 
 
-def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Mapping[str, str]) -> dict:
+def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa) -> dict:
     """A new wish, not fulfilled, added by <eu>, from <pedido>: ``titulo``, ``de_quem`` (one of the
-    ids of <casa>, or None for both) and, optionally, ``anotacoes`` (texts, kept in that order).
+    ids of <casa.nomes>, or None for both) and, optionally, ``anotacoes`` (texts, kept in that order).
     Titles and notes lose the spaces at their ends."""
-    titulo, dono = _titulo(pedido.get("titulo")), _dono(pedido.get("de_quem"), casa)
+    titulo, dono = _titulo(pedido.get("titulo")), _dono(pedido.get("de_quem"), casa.nomes)
     anotacoes = pedido.get("anotacoes") or []
     if not isinstance(anotacoes, list):
         raise Invalido("anotacoes tem de ser uma lista de textos")
@@ -188,13 +197,13 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     with conn:
         _tabelas(conn)
         conn.execute("INSERT INTO desejos_desejos (id, titulo, de_quem, adicionado_por, criado_em) VALUES (?, ?, ?, ?, ?)",
-                     (id_, titulo, dono, casa.get(eu, ""), _agora()))
+                     (id_, titulo, dono, casa.nomes.get(eu, ""), _agora()))
         _inserir_anotacoes(conn, id_, textos)
     return _um(conn, id_, eu, casa)
 
 
 def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str,
-           casa: Mapping[str, str]) -> dict:
+           casa: Casa) -> dict:
     """Change what <mudancas> gives of a wish: ``titulo``, ``de_quem`` (moving it to another part)
     or ``realizado``. Fulfilling keeps the time (the first one, when it already was); undoing clears it.
     Moving it to another owner deletes its mark: the one who would give it may be the new owner."""
@@ -205,7 +214,7 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
     if "titulo" in mudancas:
         validos["titulo"] = _titulo(mudancas["titulo"])
     if "de_quem" in mudancas:
-        validos["de_quem"] = _dono(mudancas["de_quem"], casa)
+        validos["de_quem"] = _dono(mudancas["de_quem"], casa.nomes)
     if "realizado" in mudancas:
         if not isinstance(mudancas["realizado"], bool):
             raise Invalido("realizado tem de ser verdadeiro ou falso")
@@ -237,7 +246,7 @@ def apagar(conn: sqlite3.Connection, id_: str) -> None:
         raise Ausente(id_)
 
 
-def anotar(conn: sqlite3.Connection, id_: str, texto: str, eu: str, casa: Mapping[str, str]) -> dict:
+def anotar(conn: sqlite3.Connection, id_: str, texto: str, eu: str, casa: Casa) -> dict:
     """Add a note at the end of a wish; answers the wish. The count and the insert are one write
     transaction, so two notes at once cannot pass the limit together."""
     texto = _anotacao(texto)
@@ -273,28 +282,29 @@ def _marcavel(conn: sqlite3.Connection, id_: str, eu: str) -> None:
         raise Invalido("o desejo é seu: o presente-surpresa é de quem vai dar")
 
 
-def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Mapping[str, str]) -> dict:
+def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
     """<eu> will give the wish of another person; answers the wish. Marking again is no change;
-    DeOutraPessoa when someone else already marked it."""
+    DeOutraPessoa when someone else who still has the module already marked it; the mark of someone
+    who lost the module is replaced."""
     _tabelas(conn)
     with _escrita(conn):
         _marcavel(conn, id_, eu)
         marca = conn.execute("SELECT quem FROM desejos_presentes WHERE desejo_id = ?", (id_,)).fetchone()
-        if marca is None:
-            conn.execute("INSERT INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES (?, ?, ?)",
+        if marca is None or marca[0] not in casa.com_modulo:
+            conn.execute("INSERT OR REPLACE INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES (?, ?, ?)",
                          (id_, eu, _agora()))
         elif marca[0] != eu:
             raise DeOutraPessoa("outra pessoa já vai dar este desejo")
     return _um(conn, id_, eu, casa)
 
 
-def desmarcar(conn: sqlite3.Connection, id_: str, eu: str) -> None:
-    """<eu> will not give it after all. Unmarking a wish with no mark is no change; DeOutraPessoa
-    when the mark is someone else's."""
+def desmarcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> None:
+    """<eu> will not give it after all. Unmarking a wish with no mark, or with the mark of someone who
+    lost the module, is no change; DeOutraPessoa when the mark is of someone else who still has it."""
     _tabelas(conn)
     with _escrita(conn):
         _marcavel(conn, id_, eu)
         cursor = conn.execute("DELETE FROM desejos_presentes WHERE desejo_id = ? AND quem = ?", (id_, eu))
-        if cursor.rowcount == 0 and conn.execute("SELECT 1 FROM desejos_presentes WHERE desejo_id = ?",
-                                                 (id_,)).fetchone() is not None:
+        marca = conn.execute("SELECT quem FROM desejos_presentes WHERE desejo_id = ?", (id_,)).fetchone()
+        if cursor.rowcount == 0 and marca is not None and marca[0] in casa.com_modulo:
             raise DeOutraPessoa("só quem marcou desmarca")

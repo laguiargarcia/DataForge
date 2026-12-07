@@ -56,7 +56,9 @@ only a label. This contract replaces it with people.
   server's access log has the line of the giver's `PUT`/`DELETE .../presente`. Whoever operates the
   server machine can read that line if the log is kept; in prod the server runs with a hidden window
   and no log file (accepted, 2026-11-24, df-8x0m.23.23.1). Moving the wish to another owner deletes the mark, so the secret never
-  crosses to someone who may be the giver.
+  crosses to someone who may be the giver. The mark of a person who no longer has the module
+  `desejos` counts as no mark for everyone: nobody sees it and another person marks over it
+  (df-8x0m.23.23.6).
 - **Check.** `tests/ninho/test_desejos.py` builds the same house twice with fixed ids and times,
   once with beto's mark on ana's wish and once without, and asks every route that touches a wish as
   ana: status, content type and bytes, and her list afterwards, must be equal. A change that lets

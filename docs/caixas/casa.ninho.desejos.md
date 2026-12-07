@@ -28,6 +28,9 @@ by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m
   `docs/architecture-v2/people-and-visibility.md`, "The first hidden data: the surprise gift".
 - At most one mark per wish (`desejos_presentes.desejo_id` is the key, `ninho/desejos/desejos.py::_TABELAS`); marking
   a wish someone else marked, or unmarking theirs, is refused (`::marcar`, `::desmarcar`).
+- The mark of a person who no longer has the module `desejos` counts as no mark: nobody sees it,
+  another person marks over it, and it counts again if the person gets the module back first
+  (`desejos.py::Casa`, filled by `ninho/desejos/rotas.py::_casa`).
 - Moving a wish to another owner deletes its mark: the giver may be the new owner (`desejos.py::editar`).
 - The list order never looks at the marks (`desejos.py::listar`).
 - What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
@@ -43,8 +46,6 @@ pytest tests/ninho/test_desejos.py   # fake people ana and beto, tests/ninho/con
 
 ## Known traps
 
-- A "vou dar" mark of a person who lost the module `desejos` stays stuck; only the owner, by moving
-  or deleting the wish, clears it (df-8x0m.23.23.6, open).
 - Any new way a wish leaves the module must go through `_vista`, or it leaks the gift.
 
 ## Who it talks to

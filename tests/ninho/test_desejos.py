@@ -28,7 +28,7 @@ ROTAS = [("GET", "/api/desejos", None, 200),
          ("PUT", "/api/desejos/{desejo}/presente", None, 200),
          ("DELETE", "/api/desejos/{desejo}/presente", None, 204)]
 IDS = [f"{metodo} {caminho}" for metodo, caminho, *_ in ROTAS]
-CASA = {"a": "ana", "b": "beto", "c": "caio"}   # for the rules called without the routes: ids are fixed
+CASA = desejos.Casa({"a": "ana", "b": "beto", "c": "caio"}, {"a", "b", "c"})   # for the rules called without the routes: ids are fixed
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def _pedir(servidor, banco, rota, auth):
             casa = {pessoa["id"]: pessoa["nome"] for pessoa in pessoas.listar(conn)}
             dono = next(id_ for id_, nome in casa.items() if nome == ("ana" if auth == BETO else "beto"))
             desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": dono, "anotacoes": ["capa dura"]},
-                                       dono, casa)
+                                       dono, desejos.Casa(casa, set(casa)))
         caminho = caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"])
     return servidor.request(metodo, caminho, json=corpo, auth=auth)
 
@@ -265,7 +265,7 @@ def test_o_desejo_sobrevive_a_reabrir_o_banco(servidor, banco, ids):
     desejo = _criar(servidor, "violão", ids["beto"], anotacoes=[LINK, "cordas de nylon"], auth=BETO)
     conn = sqlite3.connect(banco)
     try:
-        assert desejos.listar(conn, ids["beto"], {ids["beto"]: "beto"}) == [desejo]
+        assert desejos.listar(conn, ids["beto"], desejos.Casa({ids["beto"]: "beto"}, {ids["beto"]})) == [desejo]
         nomes = {linha[0] for linha in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     finally:
         conn.close()
@@ -446,10 +446,10 @@ def test_so_quem_marcou_desmarca_e_um_presente_por_desejo(banco):
         with pytest.raises(desejos.DeOutraPessoa, match="outra pessoa já vai dar"):
             desejos.marcar(conn, desejo["id"], "c", CASA)
         with pytest.raises(desejos.DeOutraPessoa, match="só quem marcou desmarca"):
-            desejos.desmarcar(conn, desejo["id"], "c")
+            desejos.desmarcar(conn, desejo["id"], "c", CASA)
         assert desejos.listar(conn, "b", CASA)[0]["presente"] == {"de": "beto", "meu": True}
         assert desejos.listar(conn, "a", CASA)[0]["presente"] is None
-        desejos.desmarcar(conn, desejo["id"], "b")
+        desejos.desmarcar(conn, desejo["id"], "b", CASA)
         assert desejos.marcar(conn, desejo["id"], "c", CASA)["presente"] == {"de": "caio", "meu": True}
 
 
@@ -533,6 +533,35 @@ def test_a_marca_de_outra_pessoa_e_409_pelas_rotas(servidor, banco, ids):
         assert (r.status_code, r.json()["detail"]) == (409, mensagem)
     assert _presente(servidor, desejo["id"], caio) == {"de": "beto", "meu": False}
     assert _marcas(banco) == [(desejo["id"], ids["beto"])]
+
+
+def test_a_marca_de_quem_perdeu_o_modulo_deixa_de_valer(servidor, banco, ids):
+    """Beto marks and then loses the module (df-8x0m.23.23.6): caio no longer sees the mark, undoing
+    it is no change, and caio marks over it."""
+    caio = ("caio", "senha-falsa-do-caio")
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.criar(conn, *caio, ("desejos",))
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    assert servidor.put(f"/api/desejos/{desejo['id']}/presente", auth=BETO).status_code == 200
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_modulos(conn, "beto", ["lista"])
+        ids["caio"] = pessoas.listar(conn)[-1]["id"]
+    assert _presente(servidor, desejo["id"], caio) is None
+    assert servidor.delete(f"/api/desejos/{desejo['id']}/presente", auth=caio).status_code == 204
+    assert _marcas(banco) == [(desejo["id"], ids["beto"])]
+    r = servidor.put(f"/api/desejos/{desejo['id']}/presente", auth=caio)
+    assert (r.status_code, r.json()["presente"]) == (200, {"de": "caio", "meu": True})
+    assert _marcas(banco) == [(desejo["id"], ids["caio"])]
+
+
+def test_a_marca_volta_a_valer_com_o_modulo_de_volta(servidor, banco, ids):
+    """Nobody marked over it while beto was out: with the module back, the mark is his again."""
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    assert servidor.put(f"/api/desejos/{desejo['id']}/presente", auth=BETO).status_code == 200
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_modulos(conn, "beto", ["lista"])
+        pessoas.definir_modulos(conn, "beto", ["lista", "desejos"])
+    assert _presente(servidor, desejo["id"], BETO) == {"de": "beto", "meu": True}
 
 
 def test_o_desejo_e_a_marca_saem_numa_leitura_so(banco):
