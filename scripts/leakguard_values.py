@@ -1,10 +1,10 @@
 """The leak guard's real values: where they come from (GETFINANCE_DATA, .leakguard-workspaces, the main
-checkout's finance workspace's data/), how they are read (raw parquet, edicao.db, .env) and how they
+checkout's finance workspace's data/), how they are read (raw parquet, edicao.db and the app database's rules, .env) and how they
 are found in a text. Part of scripts/leakguard.py (df-n8ac.36), whose docstring describes the whole
 guard. Only the stdlib at import: polars is imported where raw parquet is read.
 
 Four kinds of real value, each found its own way (df-88xr):
-- an identifier (RAW_COLUMNS, edicao.db, .env): a number with any separator between its digits, a name
+- an identifier (RAW_COLUMNS, edicao.db, APP_DB, .env): a number with any separator between its digits, a name
   with any whitespace between its words;
 - a description's own words (DESCRIPTION_COLUMNS): what follows the bank's own wording, the name of a
   person or a shop ("Pix enviado <name> 12/03"), with any non-letter between its words;
@@ -36,6 +36,10 @@ DATA_VARIABLE = "GETFINANCE_DATA"   # a workspace's data/ directory, set on the 
 NO_DATA_VARIABLE = "LEAKGUARD_NO_REAL_DATA"
 SYNTHETIC_MARKER = "SYNTHETIC"   # in data/raw/: written by the demo's generate_synthetic_data.py
 EDICAO_DB = "edicao.db"   # in data/: the edits database, real categories and rules
+# From the workspace: the house app database, its `banco_app` connection, where the finance edits are
+# once they are moved (docs/architecture-v2/edits.md, "Where the edits are"; df-e56rc). Both files are
+# read when they are there: a rule in either one is a real value.
+APP_DB = Path("..", "..", "ninho-dados", "ninho.db")
 # In the attribution files (NAME_EXEMPT_PATHS), a real value read from an owner column is let through.
 ATTRIBUTION_SOURCES = (".owner",)
 
@@ -213,14 +217,17 @@ def _card_final_values(columns):
             yield value.strip(), "raw.accounts.number"
 
 
-def _edicao_values(edicao):
-    conn = sqlite3.connect(f"file:{edicao.as_posix()}?mode=ro", uri=True)
+def _rule_patterns(database, origin):
+    """The category rules' patterns of one database; none where it has no rules table (the app database
+    before the edits are moved into it)."""
+    conn = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
     try:
-        rows = conn.execute("SELECT padrao FROM mapeamento").fetchall()
+        moved = conn.execute("select 1 from sqlite_master where type = 'table' and name = 'mapeamento'").fetchone()
+        rows = conn.execute("SELECT padrao FROM mapeamento").fetchall() if moved else []
     finally:
         conn.close()
     for (padrao,) in rows:
-        yield padrao, "edicao.mapeamento"
+        yield padrao, origin
 
 
 def _strip_inline_comment(value):
@@ -250,7 +257,9 @@ def real_values(workspace):
         raw = _raw_columns(workspace / "data" / "raw")
         sources.append(_identifier_values(raw))
     if (workspace / "data" / EDICAO_DB).is_file():
-        sources.append(_edicao_values(workspace / "data" / EDICAO_DB))
+        sources.append(_rule_patterns(workspace / "data" / EDICAO_DB, "edicao.mapeamento"))
+    if (workspace / APP_DB).is_file():
+        sources.append(_rule_patterns((workspace / APP_DB).resolve(), "ninho.mapeamento"))
     if (workspace / ".env").is_file():
         sources.append(_env_values(workspace / ".env"))
     found = {}

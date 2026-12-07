@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from scripts import finance_workspace
+from scripts import finance_workspace, leakguard_values
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "finance_workspace.py"
@@ -67,3 +67,9 @@ def test_the_command_prints_the_folder_in_a_checkout():
 
 def test_the_command_prints_the_folder_in_a_home(tmp_path):
     assert _command("--in-home", str(tmp_path)) == f"{tmp_path / 'workspaces' / finance_workspace.NAME}\n"
+
+
+def test_the_leak_guard_looks_for_the_app_database_where_the_banco_app_connection_names_it():
+    """df-e56rc: the guard reads the rule patterns from the file the pipeline finds the edits in."""
+    conexoes = yaml.safe_load((ROOT / finance_workspace.FOLDER / "connections" / "connections.yaml").read_text(encoding="utf-8"))
+    assert Path(conexoes["connections"]["banco_app"]["path"]) == leakguard_values.APP_DB
