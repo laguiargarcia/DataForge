@@ -1,10 +1,6 @@
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-
 import polars as pl
 from datetime import date
-from report_lib import cartao_per_month, por_pessoa
+from ninho.financas.relatorio.report_lib import cartao_per_month, por_pessoa
 
 
 def _snap(rows):
@@ -110,7 +106,7 @@ def test_cartao_empty_snap_returns_empty_with_schema():
                                 "disponivel_limite", "proxima_fatura", "comprometido_parcelas"}
 
 
-from report_lib import investimentos_per_month
+from ninho.financas.relatorio.report_lib import investimentos_per_month
 
 _INV_FACT_SCHEMA = {"date": pl.Date, "account_type": pl.String, "amount_signed": pl.Float64,
                     "etl_tag": pl.String, "cash_flag": pl.Boolean, "operation_type": pl.String}
@@ -216,7 +212,7 @@ def test_investimentos_empty_inputs():
                                 "rentabilidade"}
 
 
-from report_lib import liquidity_per_month, extend_liquidity_v3
+from ninho.financas.relatorio.report_lib import liquidity_per_month, extend_liquidity_v3
 
 
 def test_liquidity_gains_caixa_saldo():
@@ -363,7 +359,7 @@ def test_without_due_dates_the_position_is_unchanged():
 
 
 # df-jppv.4: the position of today, holding by holding, for the Investimentos screen.
-from report_lib import investimentos_por_holding
+from ninho.financas.relatorio.report_lib import investimentos_por_holding
 
 _DIM_SCHEMA = {"holding_uuid": pl.String, "name": pl.String, "institution": pl.String, "subtype": pl.String,
                "due_date": pl.Date}

@@ -519,7 +519,7 @@ def test_window_is_per_account_and_reads_timestamps_and_dates():
 # (the other side is our own account holder).
 
 # ── df-mk25: a card entry Pluggy returns under two ids, and the bill proves it ───────────────────────────
-# The rule (report/conferencia_fatura.py, copias_pela_fatura) runs on the card after the gone ids left: a copy
+# The rule (ninho/financas/conferencias/conferencia_fatura.py, copias_pela_fatura) runs on the card after the gone ids left: a copy
 # leaves cleansed only when its bill has more entries than its total and removing it closes the bill. Raw keeps
 # both ids, so the copy is judged, removed and said again on every run.
 COPIES_CHECK_FILE = "cleansed.transactions_vs_bills.json"

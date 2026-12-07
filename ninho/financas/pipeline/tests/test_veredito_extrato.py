@@ -1,12 +1,11 @@
 """Veredito do extrato (df-z4fh.3): cada lançamento de cleansed é casado com uma linha do extrato do banco, e
 cada suspeito ganha um veredito (no extrato, fora dele, ou o extrato não cobre o seu dia). Só lê e mede.
 
-A função pura (scripts/report/veredito_extrato.py) e a task que grava curated.veredito_suspeitos,
+A função pura (ninho/financas/conferencias/veredito_extrato.py) e a task que grava curated.veredito_suspeitos,
 curated.extrato_sem_lancamento e curated.acerto_por_motivo. Dados falsos: nenhum id, nome ou valor vem do
 dado real.
 """
 import json
-import sys
 from datetime import date
 
 import polars as pl
@@ -14,14 +13,12 @@ import pytest
 
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-
 from ninho.financas.conferencias.extrato import COLUNAS as COLUNAS_EXTRATO
 from ninho.financas.conferencias.extrato import COLUNAS_SALDOS
-from lancamentos_suspeitos import MOTIVOS
-from veredito_extrato import (COLUNAS_ACERTO, COLUNAS_CASAMENTO, COLUNAS_SEM_LANCAMENTO, FORA_DO_EXTRATO,
-                              NO_EXTRATO, SEM_EXTRATO, TOLERANCIA_DIAS, acerto_por_motivo, casar,
-                              sem_lancamento, vereditos)
+from ninho.financas.conferencias.lancamentos_suspeitos import MOTIVOS
+from ninho.financas.conferencias.veredito_extrato import (COLUNAS_ACERTO, COLUNAS_CASAMENTO, COLUNAS_SEM_LANCAMENTO, FORA_DO_EXTRATO,
+                                                          NO_EXTRATO, SEM_EXTRATO, TOLERANCIA_DIAS, acerto_por_motivo, casar,
+                                                          sem_lancamento, vereditos)
 
 BANK, CARTAO = "p-bank-1", "p-card-1"
 COLETA = "2026-07-01T06:00:00.000Z"

@@ -41,7 +41,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 - **What leaves cleansed** (df-75ol, df-mk25, df-hog): the rule is in the workspace's
   `docs/architecture.md`, "cleansed"; its code is `scripts/functions/functions.py::gone_from_latest_fetch`,
   `::FETCH_REMOVALS_RULES` (an account whose fetch looks incomplete is held),
-  `conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
+  `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
   `scripts/cleansed2curated/fact_card_statement.py` reads too; `cleansed.bills` itself keeps every bill.
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`;
   the comment over the entity map of `scripts/reprocess.py`).

@@ -4,21 +4,19 @@
 # curated.veredito_suspeitos (uma linha por suspeito e motivo), curated.extrato_sem_lancamento (as linhas do
 # extrato sem par) e curated.acerto_por_motivo (inteiras). Sem tabelas de extrato (nenhum PDF lido ainda), todo
 # suspeito fica sem_extrato_no_periodo e a task não falha. Só lê e mede: não altera lançamento, fato nem
-# relatório, e não emite achado suspicious. A regra está em report/veredito_extrato.py.
+# relatório, e não emite achado suspicious. A regra está em ninho/financas/conferencias/veredito_extrato.py.
 import argparse
 import glob as _glob
-import sys
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
 from ninho.financas.conferencias.extrato import COLUNAS as COLUNAS_EXTRATO
 from ninho.financas.conferencias.extrato import COLUNAS_SALDOS
-from lancamentos_suspeitos import MOTIVOS
-from veredito_extrato import (FORA_DO_EXTRATO, NO_EXTRATO, TOLERANCIA_DIAS, VEREDITOS, acerto_por_motivo, casar,
-                              sem_lancamento, vereditos)
+from ninho.financas.conferencias.lancamentos_suspeitos import MOTIVOS
+from ninho.financas.conferencias.veredito_extrato import (FORA_DO_EXTRATO, NO_EXTRATO, TOLERANCIA_DIAS, VEREDITOS, acerto_por_motivo, casar,
+                                                          sem_lancamento, vereditos)
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)   # raw (transactions, every partition)

@@ -2,14 +2,12 @@
 difference between the lake and the declaration. That the synthetic run agrees with it is checked
 where the run already happens: test_finance_demo::test_the_demo_job_runs_to_the_end_on_a_fresh_copy."""
 import shutil
-import sys
 from pathlib import Path
 
 import polars as pl
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-from publicadas import PUBLICADAS, conferir
+from ninho.financas.publicadas import PUBLICADAS, conferir
 
 TABELAS = sorted(PUBLICADAS)
 

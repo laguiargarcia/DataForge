@@ -4,7 +4,7 @@ read_when: Adding, renaming or changing a table or column a screen reads; changi
 related_issues: [df-8x0m.23.4, df-8x0m.23.6, df-8x0m.23]
 code:
   - ninho/financas/leitura.py
-  - ninho/financas/pipeline/scripts/report/publicadas.py
+  - ninho/financas/publicadas/__init__.py
   - ninho/financas/pipeline/scripts/validation/conferir_publicadas.py
 status: pronto
 ---
@@ -67,7 +67,7 @@ Each `report_*` above has `pessoa` in its key (df-8x0m.23.6.8.6): `report_saude`
 `report_liquidity` and `report_investimentos` one row per (`anomes_key`, `pessoa`), `report_saude_categoria`
 one per (`anomes_key`, `grupo`, `categoria`, `pessoa`), and the two lists of the last month one block per
 person. Each person's rows are what the report computed before for everyone, over that person's rows only
-(`scripts/report/report_lib.py::por_pessoa`, called by `report_curated.py`): the Saúde and the bill items over
+(`ninho/financas/relatorio/report_lib.py::por_pessoa`, called by `report_curated.py`): the Saúde and the bill items over
 the rows of `fact_transaction_classified` with her `pessoa`; balances, bills and transactions with the owner
 `dim_account` gives their account (`report_curated.py::donos`, so after an apply they follow the new owner
 even while `fact_transaction` still has the old one); the position with the `pessoa` of
@@ -85,7 +85,7 @@ the lists are of each person's own last card month. With one owner every table i
   starts as every table the screens and the backend read today (the two lists above). Any other table of the lake is internal and may
   change freely.
 - **A declared schema.** Each published table has its columns and types written in one place, in
-  the finance module: `ninho/financas/pipeline/scripts/report/publicadas.py::PUBLICADAS` (df-8x0m.23.45.1),
+  the finance module: `ninho/financas/publicadas/__init__.py::PUBLICADAS` (df-8x0m.23.45.1),
   which names the list too. `publicadas.conferir(curated)` gives one line per difference (a table
   missing, a column more or less, a type changed); column order does not count. The list:
   `fact_transaction`, `fact_transaction_classified`, `dim_account`, `edicao_aplicada`, `report_saude`,

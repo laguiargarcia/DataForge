@@ -7,7 +7,6 @@ The jobs are read from this checkout (_delta_util.ROOT).
 """
 import json
 import re
-import sys
 
 import pytest
 from sqlalchemy.orm import Session
@@ -21,8 +20,7 @@ from dataforge.parser import load_job, load_jobs
 from tests import _delta_util
 from tests.test_report_scripts import ENTRADAS
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-from publicadas import PUBLICADAS
+from ninho.financas.publicadas import PUBLICADAS
 
 WORKSPACE = _delta_util.SCRIPTS.parent
 NO_RETRY = RetryConfig(attempts=1, delay_seconds=0)

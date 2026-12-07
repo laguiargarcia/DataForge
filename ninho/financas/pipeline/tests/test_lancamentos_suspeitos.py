@@ -1,11 +1,10 @@
 """Lançamentos suspeitos (df-z4fh.2): cada lançamento de cleansed.transactions que um motivo marca, com o
 intervalo da conferência pelo saldo em que cai. Só marca: nada muda no dado.
 
-A função pura (scripts/report/lancamentos_suspeitos.py) e a task que grava curated.lancamentos_suspeitos.
+A função pura (ninho/financas/conferencias/lancamentos_suspeitos.py) e a task que grava curated.lancamentos_suspeitos.
 Dados falsos: nenhum id, nome ou valor vem do dado real.
 """
 import json
-import sys
 from datetime import date, datetime, timezone
 
 import polars as pl
@@ -13,10 +12,8 @@ import pytest
 
 from tests import _delta_util
 
-sys.path.insert(0, str(_delta_util.SCRIPTS / "report"))
-
 from ninho.financas.conferencias.conferencia_saldo import FECHA, NAO_FECHA
-from lancamentos_suspeitos import COLUNAS, MOTIVOS, lancamentos_suspeitos
+from ninho.financas.conferencias.lancamentos_suspeitos import COLUNAS, MOTIVOS, lancamentos_suspeitos
 
 BANK, OUTRA = "p-bank-1", "p-bank-2"
 SUMIU, PENDENTE, APLICACAO, UMA_SO = ("sumiu_da_coleta", "pendente_que_sumiu", "aplicacao_automatica",

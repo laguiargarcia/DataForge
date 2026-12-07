@@ -47,7 +47,7 @@ const ESTADOS = new Map([
   ['nao_fecha', { rotulo: 'Não fecha', fecha: false, ordem: 0 }],
 ])
 
-// Os motivos do ETL (scripts/report/lancamentos_suspeitos.py), na ordem de lá.
+// Os motivos do ETL (ninho/financas/conferencias/lancamentos_suspeitos.py), na ordem de lá.
 const MOTIVOS = new Map([
   ['sumiu_da_coleta', 'Sumiu da coleta'],
   ['pendente_que_sumiu', 'Pendente que sumiu'],

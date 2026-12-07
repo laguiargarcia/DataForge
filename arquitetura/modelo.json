@@ -794,7 +794,7 @@
       "title": "Lago"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: as regras viram um pacote importável no lugar de scripts/report carregado por sys.path",
+      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
       "id": "casaAlvo.pipelineAlvo",
       "kind": "conteiner",
       "links": [
@@ -808,7 +808,9 @@
         "codigo": [
           "ninho/financas/pipeline",
           "ninho/financas/regras",
-          "ninho/financas/conferencias"
+          "ninho/financas/conferencias",
+          "ninho/financas/relatorio",
+          "ninho/financas/publicadas"
         ]
       },
       "tags": [
@@ -911,7 +913,7 @@
       ],
       "metadata": {
         "codigo": [
-          "ninho/financas/pipeline/scripts/report/publicadas.py",
+          "ninho/financas/publicadas/__init__.py",
           "ninho/financas/pipeline/scripts/validation/conferir_publicadas.py"
         ]
       },
@@ -945,7 +947,7 @@
       "title": "Regras de edição e classificação"
     },
     {
-      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude). Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
+      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
       "id": "casaAlvo.pipelineAlvo.reportAlvo",
       "kind": "componente",
       "links": [
@@ -956,7 +958,13 @@
       ],
       "metadata": {
         "bead": "df-8x0m.23.14",
-        "codigo": "ninho/financas/pipeline/scripts/report"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/report",
+          "ninho/financas/relatorio/__init__.py",
+          "ninho/financas/relatorio/cartao_listas.py",
+          "ninho/financas/relatorio/report_lib.py",
+          "ninho/financas/relatorio/saude.py"
+        ]
       },
       "tags": [
         "muda"
@@ -1538,7 +1546,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do workspace, que carrega do scripts/report dele (provisório, df-8x0m.23.14), lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica",
       "id": "casaHoje.ninhoHoje.financasNinhoHoje",
       "kind": "componente",
       "links": [
@@ -1618,7 +1626,7 @@
       "title": "Núcleo do servidor"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), as regras que as tasks importam (os pacotes ninho.financas.regras e ninho.financas.conferencias, que o servidor do ninho também importa, e os módulos soltos de scripts/report), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config",
+      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), o que as tasks importam de ninho.financas (os pacotes regras e conferencias, que o servidor do ninho também importa, o pacote relatorio e a lista publicadas), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config",
       "id": "casaHoje.pipelineHoje",
       "kind": "conteiner",
       "links": [
@@ -1631,7 +1639,9 @@
         "codigo": [
           "ninho/financas/pipeline",
           "ninho/financas/regras",
-          "ninho/financas/conferencias"
+          "ninho/financas/conferencias",
+          "ninho/financas/relatorio",
+          "ninho/financas/publicadas"
         ]
       },
       "tags": [],
@@ -1710,7 +1720,7 @@
       "title": "cleansed2curated"
     },
     {
-      "description": "Funções puras que as tasks de conferência importam: leitura do texto do extrato do banco, conferência de saldo e de fatura, lançamentos suspeitos e veredito do extrato. A do extrato e a de saldo são o pacote ninho.financas.conferencias, que o servidor também importa; as outras ainda são módulos soltos de scripts/report",
+      "description": "Funções puras que as tasks de conferência importam: leitura do texto do extrato do banco, conferência de saldo e de fatura, lançamentos suspeitos e veredito do extrato. São o pacote ninho.financas.conferencias; a do extrato e a de saldo o servidor também importa",
       "id": "casaHoje.pipelineHoje.conferenciasHoje",
       "kind": "componente",
       "links": [
@@ -1724,9 +1734,9 @@
           "ninho/financas/conferencias/__init__.py",
           "ninho/financas/conferencias/conferencia_saldo.py",
           "ninho/financas/conferencias/extrato.py",
-          "ninho/financas/pipeline/scripts/report/conferencia_fatura.py",
-          "ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py",
-          "ninho/financas/pipeline/scripts/report/veredito_extrato.py"
+          "ninho/financas/conferencias/conferencia_fatura.py",
+          "ninho/financas/conferencias/lancamentos_suspeitos.py",
+          "ninho/financas/conferencias/veredito_extrato.py"
         ]
       },
       "tags": [
@@ -1796,7 +1806,7 @@
       ],
       "metadata": {
         "codigo": [
-          "ninho/financas/pipeline/scripts/report/publicadas.py",
+          "ninho/financas/publicadas/__init__.py",
           "ninho/financas/pipeline/scripts/validation/conferir_publicadas.py"
         ]
       },
@@ -1845,7 +1855,7 @@
       "title": "Regras de edição e classificação"
     },
     {
-      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude)",
+      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio",
       "id": "casaHoje.pipelineHoje.reportHoje",
       "kind": "componente",
       "links": [
@@ -1855,7 +1865,13 @@
         }
       ],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/report"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/report",
+          "ninho/financas/relatorio/__init__.py",
+          "ninho/financas/relatorio/cartao_listas.py",
+          "ninho/financas/relatorio/report_lib.py",
+          "ninho/financas/relatorio/saude.py"
+        ]
       },
       "tags": [],
       "technology": "Python, polars, deltalake",
@@ -3203,7 +3219,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/report/publicadas.py"
+        "codigo": "ninho/financas/publicadas/__init__.py"
       },
       "source": "casaAlvo.pipelineAlvo.publicadasAlvo",
       "tags": [],
@@ -3258,9 +3274,9 @@
         "codigo": [
           "ninho/financas/pipeline/scripts/report/classify.py",
           "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py",
-          "ninho/financas/pipeline/scripts/report/report_lib.py",
-          "ninho/financas/pipeline/scripts/report/cartao_listas.py",
-          "ninho/financas/pipeline/scripts/report/saude.py"
+          "ninho/financas/relatorio/report_lib.py",
+          "ninho/financas/relatorio/cartao_listas.py",
+          "ninho/financas/relatorio/saude.py"
         ]
       },
       "source": "casaAlvo.pipelineAlvo.reportAlvo",
@@ -5288,7 +5304,7 @@
       "metadata": {
         "codigo": [
           "ninho/financas/conferencias/conferencia_saldo.py",
-          "ninho/financas/pipeline/scripts/report/lancamentos_suspeitos.py"
+          "ninho/financas/conferencias/lancamentos_suspeitos.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.conferenciasHoje",
@@ -5362,7 +5378,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/report/publicadas.py"
+        "codigo": "ninho/financas/publicadas/__init__.py"
       },
       "source": "casaHoje.pipelineHoje.publicadasHoje",
       "tags": [],
@@ -5551,7 +5567,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/report/report_lib.py"
+        "codigo": "ninho/financas/relatorio/report_lib.py"
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
@@ -5568,9 +5584,9 @@
         "codigo": [
           "ninho/financas/pipeline/scripts/report/classify.py",
           "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py",
-          "ninho/financas/pipeline/scripts/report/report_lib.py",
-          "ninho/financas/pipeline/scripts/report/cartao_listas.py",
-          "ninho/financas/pipeline/scripts/report/saude.py"
+          "ninho/financas/relatorio/report_lib.py",
+          "ninho/financas/relatorio/cartao_listas.py",
+          "ninho/financas/relatorio/saude.py"
         ]
       },
       "source": "casaHoje.pipelineHoje.reportHoje",

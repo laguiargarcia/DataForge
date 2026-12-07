@@ -1,21 +1,11 @@
 """Every table the pipeline publishes is read by a route of the server in the synthetic run
 (docs/architecture-v2/published-tables.md, "Check"; df-8x0m.23.45.3): a table of the list no route
 reads is either a route still to write or a table to take off the list."""
-import ast
-
 from ninho.financas import leitura
+from ninho.financas.publicadas import PUBLICADAS
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
-from tests.ninho.conftest import ANA, WORKSPACE
-
-LISTA = WORKSPACE / "scripts" / "report" / "publicadas.py"
-
-
-def _publicadas() -> set[str]:
-    """The keys of PUBLICADAS, read as the quality gate reads them: no workspace code is imported."""
-    arvore = ast.parse(LISTA.read_text(encoding="utf-8"))
-    return next({chave.value for chave in no.value.keys} for no in arvore.body
-                if isinstance(no, ast.Assign) and any(getattr(alvo, "id", None) == "PUBLICADAS" for alvo in no.targets))
+from tests.ninho.conftest import ANA
 
 
 def test_cada_tabela_publicada_e_lida_por_uma_rota(cliente, banco, monkeypatch):
@@ -43,5 +33,5 @@ def test_cada_tabela_publicada_e_lida_por_uma_rota(cliente, banco, monkeypatch):
         cliente.get("/api/admin/contas", auth=ANA),
     ]
     assert [r.status_code for r in respostas] == [200, 200, 200, 201, 200, 200, 200], [r.text for r in respostas]
-    assert sorted(_publicadas() - lidas) == []
-    assert lidas <= _publicadas()
+    assert sorted(set(PUBLICADAS) - lidas) == []
+    assert lidas <= set(PUBLICADAS)

@@ -31,10 +31,10 @@ model {
     }
     pipelineHoje = conteiner 'Pipeline GetFinance' {
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), as regras que as tasks importam (os pacotes ninho.financas.regras e ninho.financas.conferencias, que o servidor do ninho também importa, e os módulos soltos de scripts/report), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
+      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), o que as tasks importam de ninho.financas (os pacotes regras e conferencias, que o servidor do ninho também importa, o pacote relatorio e a lista publicadas), e os arquivos que dizem o que o workspace roda: workspace.yaml, jobs, connections e config'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
-        codigo ['ninho/financas/pipeline', 'ninho/financas/regras', 'ninho/financas/conferencias']
+        codigo ['ninho/financas/pipeline', 'ninho/financas/regras', 'ninho/financas/conferencias', 'ninho/financas/relatorio', 'ninho/financas/publicadas']
       }
     }
     ninhoHoje = conteiner 'Servidor ninho' {

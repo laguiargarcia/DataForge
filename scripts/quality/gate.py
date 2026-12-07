@@ -62,13 +62,13 @@ APP_BACKEND = re.compile(r"workspaces/[^/]+/apps/[^/]+/backend/.+\.py")
 DIRECT_DELTA_READS = {"read_delta", "scan_delta"}
 # The house server reads only the tables the pipeline publishes (docs/architecture-v2/published-tables.md).
 # In ninho/ the lake is read only inside leitura._ler, and every call of _ler names its table by a constant of
-# its module whose value is a key of PUBLICADAS, in the curated layer (DF006). The list is read from the
-# pipeline's file with ast: the gate imports no workspace code. The finance workspace's folder sits in ninho/
+# its module whose value is a key of PUBLICADAS, in the curated layer (DF006). The list is read from its
+# file with ast: the gate imports no product code. The finance workspace's folder sits in ninho/
 # but is the pipeline, the lake's writer, so the rule leaves it out.
 NINHO = "ninho/"
 LAKE_READ_HOME = ("ninho/financas/leitura.py", "_ler")
 LAKE_READERS = {"read_delta", "scan_delta", "read_parquet", "scan_parquet", "DeltaTable"}
-PUBLISHED_LIST = f"{finance_workspace.FOLDER}/scripts/report/publicadas.py"
+PUBLISHED_LIST = "ninho/financas/publicadas/__init__.py"
 PUBLISHED_LAYER = "curated"
 # The project rules a line may suppress with `# noqa: <code> -- why` (the reason is DF001's to demand).
 SUPPRESSIBLE = {"DF006"}
@@ -306,7 +306,7 @@ def _suppressed(tokens: list[tokenize.TokenInfo]) -> dict[int, set[str]]:
 
 
 def published_tables() -> set[str] | str:
-    """The keys of PUBLICADAS in the pipeline's file, read with ast; or why the list cannot be read (the file
+    """The keys of PUBLICADAS in its file, read with ast; or why the list cannot be read (the file
     missing or not parsing, PUBLICADAS missing, not a dict literal, or a key that is not a string literal)."""
     try:
         tree = ast.parse((ROOT / PUBLISHED_LIST).read_text(encoding="utf-8"))

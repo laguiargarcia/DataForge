@@ -35,6 +35,10 @@ failure path too: `with closing(abrir(...)) as conn:`.
 
 Rules:
 - All imports go at the **top of `functions.py`**, never inside functions
+- Code that two scripts share, other than `functions.py`, is a module of a package of `ninho.financas`
+  (`regras`, `conferencias`, `relatorio`, `publicadas`), imported by its dotted name
+  (`from ninho.financas.relatorio.report_lib import ...`). No script puts a folder on `sys.path` and none
+  imports a sibling file by its bare name (df-8x0m.23.14.4)
 - Ask Lucas before adding a heavy dependency not already in `pyproject.toml` (`uv.lock`)
   (CLAUDE.md, Conventions)
 

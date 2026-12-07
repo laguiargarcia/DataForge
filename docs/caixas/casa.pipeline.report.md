@@ -3,15 +3,16 @@ topic: "report"
 read_when: "Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/report
+  - ninho/financas/relatorio
 status: pronto
 ---
 
 # report
 
 The `classify` and `report` tasks (in `finance_daily`, `finance_demo` and `reclassificar`) and the
-demo's seed `seed_edicao`. Paths below are under `ninho/financas/pipeline/scripts/report/`. The folder
-holds part of another box too, [conferencias](casa.pipeline.conferencias.md) (the check rules not yet in its
-package); the [regras](casa.pipeline.regras.md) it imports are the package `ninho/financas/regras`.
+demo's seed `seed_edicao`. Bare file names below are under `ninho/financas/pipeline/scripts/report/`. The
+functions the `report` task calls are the package `ninho/financas/relatorio` (df-8x0m.23.14.4); the
+[regras](casa.pipeline.regras.md) it imports are the package `ninho/financas/regras`.
 
 | Task | Script | Reads | Writes `curated.` |
 | --- | --- | --- | --- |
@@ -31,9 +32,9 @@ package); the [regras](casa.pipeline.regras.md) it imports are the package `ninh
   In the same read it takes the owner of each account (`ninho/financas/regras/edicao.py::ler_donos`) and stamps it on every row as
   `pessoa`, null for an account nobody owns (`classify.py::fact`, df-8x0m.23.6.8.4): the version it records
   covers the owners it stamped, which an "apply" does not get from `fact_transaction`.
-- `report` derives the app's numbers and lists with `report_lib.py`, `cartao_listas.py` and
-  `saude.py`, every table rewritten whole (header of `report_curated.py`), per person: each function runs
-  once per owner on that owner's rows and the result carries `pessoa` (`report_lib.py::por_pessoa`,
+- `report` derives the app's numbers and lists with `ninho/financas/relatorio/report_lib.py`, `ninho/financas/relatorio/cartao_listas.py` and
+  `ninho/financas/relatorio/saude.py`, every table rewritten whole (header of `report_curated.py`), per person: each function runs
+  once per owner on that owner's rows and the result carries `pessoa` (`ninho/financas/relatorio/report_lib.py::por_pessoa`,
   df-8x0m.23.6.8.6); the rows of accounts nobody owns are a block of their own, `pessoa` null. What each
   input's owner is: [published-tables.md](../architecture-v2/published-tables.md), "The month's sums per person".
 - It does not write the edits: `classify` opens `edicao.db` read-only ([regras](casa.pipeline.regras.md)).
@@ -45,7 +46,7 @@ package); the [regras](casa.pipeline.regras.md) it imports are the package `ninh
   subtype, maturity, owner (`pessoa`, from `dim_investment`; null from a dim written before it, df-8x0m.23.6.8.13),
   latest snapshot and value, and `conta_no_investido`, whether it is in the `posicao` of the last
   month that has snapshots. The values of the rows that count add up to that `posicao`: both take the month's rows
-  from `scripts/report/report_lib.py::_posicao_por_mes`, so the list of the Investimentos screen and the Investido
+  from `ninho/financas/relatorio/report_lib.py::_posicao_por_mes`, so the list of the Investimentos screen and the Investido
   cannot disagree (`tests/test_report_v3_propriedades.py::test_the_holdings_that_count_add_up_to_the_investido_of_the_last_month`).
   A holding that stopped arriving before that month, or was redeemed at maturity (df-dsy4), is listed with its last
   value and does not count.

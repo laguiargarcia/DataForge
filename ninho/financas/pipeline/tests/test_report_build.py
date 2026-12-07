@@ -1,10 +1,6 @@
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-
 import polars as pl
 from datetime import date
-from report_lib import liquidity_per_month
+from ninho.financas.relatorio.report_lib import liquidity_per_month
 
 def test_latest_snapshot_per_account_summed():
     # two snapshots same month/account → only the latest counts

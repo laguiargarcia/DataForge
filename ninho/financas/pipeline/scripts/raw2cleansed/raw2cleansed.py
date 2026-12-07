@@ -3,15 +3,13 @@ import ast
 import glob as _glob
 import os
 import re
-import sys
 import yaml
 import polars as pl
 from datetime import date
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "report"))
-from conferencia_fatura import copias_pela_fatura
+from ninho.financas.conferencias.conferencia_fatura import copias_pela_fatura
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are derived ONCE here at the
 # cleansed insert (mirroring the df-pzu counterparty freeze) and carried by cleansed2curated.
@@ -311,7 +309,7 @@ removed = pl.concat([removed, twins])
 # card as the latest fetch shows it, after the gone ids left: so when the first id of a pair stops coming
 # back, the second one is alone and stays, and the purchase is never lost twice. A copy leaves only when its
 # bill has more entries than its total and removing it makes the bill close to the centavo
-# (report/conferencia_fatura.py); a bill where that is not one clear choice keeps everything (a suspicious
+# (ninho/financas/conferencias/conferencia_fatura.py); a bill where that is not one clear choice keeps everything (a suspicious
 # finding). Raw keeps both ids, so the copy is judged again on every run.
 _card = (new_rows.filter(pl.col("account_type") == "CREDIT")
          .join(txn_latest.select("id", "createdAt"), on="id", how="left"))

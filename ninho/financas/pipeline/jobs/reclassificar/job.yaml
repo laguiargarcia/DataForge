@@ -62,7 +62,7 @@ tasks:
     depends_on: [conferencia_saldo]
 
   # Tabelas publicadas (df-8x0m.23.45.2): compares the published tables this job rebuilds with their
-  # declared schema (scripts/report/publicadas.py) and fails naming each difference. Not fact_transaction:
+  # declared schema (ninho/financas/publicadas/__init__.py) and fails naming each difference. Not fact_transaction:
   # this job only sets its owner column (dono_das_contas), a difference there is fixed by finance_daily's next run.
   # Skipped when a task before it did not succeed. Three attempts, 10 s apart, like
   # alert_warnings: a file of a _delta_log that Windows holds locked for an instant reads on the next one (df-8x0m.23.45.5).

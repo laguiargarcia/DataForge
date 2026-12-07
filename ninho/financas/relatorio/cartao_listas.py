@@ -14,7 +14,7 @@ from datetime import date, timedelta
 import polars as pl
 
 from ninho.financas.regras.classificacao import TAG_PAGAMENTO_NO_CARTAO
-from report_lib import _strip_parcela_suffix
+from ninho.financas.relatorio.report_lib import _strip_parcela_suffix
 
 A_VISTA = "à vista"
 

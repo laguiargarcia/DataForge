@@ -1,13 +1,9 @@
 """Parcelamentos ativos e itens da próxima fatura (df-cns etapa 1, Task 4) — PQ cc_parcelas e cc_fatura_itens."""
-import sys
 from datetime import date
-from pathlib import Path
 
 import polars as pl
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-
-from cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
+from ninho.financas.relatorio.cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
 
 _FACT = {"id": pl.String, "date": pl.Date, "account_uuid": pl.String, "account_type": pl.String,
          "description_normalized": pl.String, "amount": pl.Float64, "cc_bill_id": pl.String,

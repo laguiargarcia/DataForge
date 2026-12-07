@@ -1,16 +1,12 @@
 """Saúde do mês e detalhamento por categoria (df-cns etapa 1, Task 3) — Resumo!C6:C11 e R6/U6/X6/AA6."""
 import math
-import sys
-from pathlib import Path
 
 import polars as pl
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts" / "report"))
-
 from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA
-from saude import GRUPO_ENTRADAS, saude_por_categoria, saude_por_mes
+from ninho.financas.relatorio.saude import GRUPO_ENTRADAS, saude_por_categoria, saude_por_mes
 
 _SCHEMA = {"anomes_key": pl.Int32, "lado": pl.String, "Tipo": pl.String, "categoria": pl.String,
            "amount_signed": pl.Float64, "cash_flag": pl.Boolean}

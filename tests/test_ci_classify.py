@@ -190,6 +190,7 @@ def test_a_base_ref_git_cannot_read_fails_and_prints_no_answer(tmp_path, ref):
     pytest.param(_adds({"ninho/__init__.py": "x\n"}), "true", id="ninho-package"),
     pytest.param(_adds({"ninho/financas/__init__.py": "x\n"}), "true", id="financas-package"),
     pytest.param(_adds({"ninho/financas/regras/edicao.py": "x\n"}), "true", id="a-rule-the-pipeline-imports"),
+    pytest.param(_adds({"ninho/financas/publicadas/__init__.py": "x\n"}), "true", id="the-published-list"),
     pytest.param(_adds({"uv.lock": "x\n"}), "true", id="uv-lock"),
     pytest.param(_adds({"pyproject.toml": "x\n"}), "true", id="pyproject"),
     pytest.param(_adds({".python-version": "3.14\n"}), "true", id="python-version"),

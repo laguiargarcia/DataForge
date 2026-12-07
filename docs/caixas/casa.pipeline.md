@@ -5,6 +5,8 @@ code:
   - ninho/financas/pipeline
   - ninho/financas/regras
   - ninho/financas/conferencias
+  - ninho/financas/relatorio
+  - ninho/financas/publicadas
 status: pronto
 ---
 
@@ -49,9 +51,10 @@ Paths starting with `scripts/` or `apps/` are relative to `ninho/financas/pipeli
   (`scripts/functions/functions.py::IMPOSSIBLE`, `::SUSPICIOUS`; decided in ADR 0004, df-ahua.3).
 - The rules the server also uses are packages beside the workspace, imported by name by the tasks and
   by ninho: `ninho/financas/regras` (`classificacao`, `edicao`) and `ninho/financas/conferencias`
-  (`conferencia_saldo`, `extrato`). A task runs with the Python that has ninho installed (prod: the
-  wheel in `.venv-prod`). The modules still in `scripts/report` are reached by `sys.path`, by the tasks
-  only (`scripts/raw2cleansed/raw2cleansed.py`), until df-8x0m.23.14.4.2.
+  (`conferencia_saldo`, `extrato`). The ones only the tasks use are packages there too: the other checks
+  of `ninho/financas/conferencias`, the report library `ninho/financas/relatorio` and the published list
+  `ninho/financas/publicadas` (df-8x0m.23.14.4). No script puts a folder on `sys.path`. A task runs with
+  the Python that has ninho installed (prod: the wheel in `.venv-prod`).
 
 ## How to run and test
 
@@ -82,5 +85,5 @@ no credentials) and `pytest ninho/financas/pipeline -m 'not integration'` (CI `t
 
 ## Target
 
-The code is already in its target folder, `ninho/financas/pipeline` (df-8x0m.23.14.3); what is left is the
-last modules of `scripts/report` becoming importable packages instead of `sys.path` (df-8x0m.23.14.4.2).
+The code is already in its target folder, `ninho/financas/pipeline` (df-8x0m.23.14.3), and the modules its
+scripts share are packages of `ninho.financas`, imported by name (df-8x0m.23.14.4).
