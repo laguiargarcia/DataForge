@@ -45,7 +45,7 @@ change a task in both job files.
 
 The screens over the report tables (Resumo, Conferência, Categorias, Transações, Extratos) are the
 finance module of ninho, the house app (`ninho/financas` for the server, `ninho/telas` for the screen;
-`docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to `data/edicao.db` (the validations live in
+`docs/commands.md`, "ninho"). The PC Finanças app was deleted (DataForge df-8x0m.23.61). Every save goes straight to the edits tables (on prod, in the house app's database since 2026-12-07; in dev and the demo, in `data/edicao.db`: `docs/architecture-v2/edits.md`, "Where the edits are"; the validations live in
 `ninho/financas/regras/edicao.py`, the one module that writes there); the numbers change only after
 **Aplicar**, which asks the engine for a `reclassificar` run.
 
@@ -67,9 +67,9 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 | Data | Rebuildable? | How |
 |---|---|---|
 | `data/raw/` | **No.** Pluggy only returns a short window of history | Backed up weekly by the `backup` job |
-| `data/edicao.db` (categories, rules and corrections you edit) | **No** | Same backup |
+| The edits (categories, rules and corrections you edit): on prod, tables of `../../ninho-dados/ninho.db` below; `data/edicao.db` there is the copy of 2026-12-07, when they moved | **No** | Same backup |
 | `../../ninho-dados/extratos/` (the bank statement PDFs, beside the house app's database; outside the workspace) | **No.** The bank's app exports them | Same backup |
-| `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes; outside the workspace) | **No** | Same backup |
+| `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes and the finance edits; outside the workspace) | **No** | Same backup |
 | `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
@@ -78,9 +78,9 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
 
 Rules that follow from this table:
 
-- **Never write to `data/raw/` or `data/edicao.db` from an experiment, a test or a one-off script.**
+- **Never write to `data/raw/`, `data/edicao.db` or `../../ninho-dados/ninho.db` from an experiment, a test or a one-off script.**
   Only `landing/landing2raw.py` writes raw (one partition per UTC day; a same-day rerun merges into it by id, df-fs58), and only the house server or
-  `scripts/report/carga_inicial_edicao.py` writes `edicao.db`. A change to `landing2raw.py` deserves
+  `scripts/report/carga_inicial_edicao.py` writes the edits. A change to `landing2raw.py` deserves
   extra care: it is the one script whose bug cannot be undone by a rerun.
 - Before a risky change near raw (a migration, a rename), run the backup by hand first:
   `dataforge run GetFinance backup`.
@@ -159,7 +159,7 @@ The report logic:
 Categories (`categorias`), rules (`mapeamento`), per-transaction corrections (`correcoes`, Pluggy id
 → subcategory; a correction beats every other step, `etl_tag` included) and explained divergences of the
 balance check (`explicacoes`: account, interval end, the `diferenca` at marking, reason) are user data in
-`data/edicao.db` (connection `edicao`), with `versao`, a counter every write bumps. Their content has
+the edits tables (connection `banco_app` on prod, `edicao` in dev), with `versao`, a counter every write bumps. Their content has
 real names: never put it in git, a canvas or a public repo. A correction reaches every report that
 reads categories: `report_saude*`, the classified list, the bill items and the investment flows of
 `report_investimentos` (a row corrected to `Investimentos` counts as applied, one corrected away from

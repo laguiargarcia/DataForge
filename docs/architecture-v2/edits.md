@@ -11,11 +11,10 @@ status: pronto
 
 # Edits contract: app database → pipeline
 
-A starting plan, not a frozen spec (see `README.md`). Today the finance edits live in
-`data/edicao.db` (SQLite): categories, rules that map a text pattern to a category, per-transaction
-corrections, explanations of balance differences, and a version number. The Finanças backend writes
-it; the pipeline scripts (`classify`, the balance check, the backup) open the same file directly;
-the backend imported the rules by adding `scripts/report` to `sys.path` (until df-8x0m.23.14.4). `classify` and the balance check
+A starting plan, not a frozen spec (see `README.md`). The finance edits are SQLite tables (in
+which file: "Where the edits are" below): categories, rules that map a text pattern to a category, per-transaction
+corrections, explanations of balance differences, and a version number. The house server writes
+them; the pipeline scripts (`classify`, the balance check, the backup) open the same file directly. `classify` and the balance check
 open it read-only (`abrir_leitura`). Only the seed task `carga_inicial_edicao` writes from the
 pipeline: it opens with `abrir`, which creates the file and its tables when missing, and fills
 categories and rules when empty, on every `finance_demo` run; it does not run in prod.
@@ -63,8 +62,8 @@ unless said otherwise:
 
 Left for later: the `sys.path` rule of the quality gate (df-8x0m.23.14.5; the rules themselves are the
 package `ninho.financas.regras` since df-8x0m.23.14.4); the seed
-of categories and rules is still written by the pipeline (`carga_inicial_edicao`) and today's
-Finanças backend still writes the same file, so "one writer" holds only for the corrections.
+of categories and rules is still written by the pipeline (`carga_inicial_edicao`), so "one writer"
+holds for everything but that seed.
 
 ## Edits per person (df-8x0m.23.6.8.2, 2026-12-02)
 
@@ -80,11 +79,11 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   person who has the finance module. With more than one the open refuses (`Recusa`, "conflito": 409
   on the route) and the file is untouched. The server (`ninho/banco.py::aberto`) passes the ids of
   the people with the module, read from `pessoas` on each request.
-- The Finanças backend of the PC does not know people (until it goes, df-8x0m.23.61): it opens with
+- The pipeline's seed (`carga_inicial_edicao`) does not know people: it opens with
   no list, so a database before the owners is migrated to the placeholder owner `DONO_PROVISORIO`, and
   it writes as the only owner the database has, chosen inside the write's own transaction (`None` as
   the person: `_gravacao`), so a server adoption cannot fall between the choice and the write; with two
-  it refuses with 409. The first server open with a list of exactly one person moves the
+  it refuses (`Recusa`, "conflito"). The first server open with a list of exactly one person moves the
   placeholder's rows to her; the two versions are added (never goes back, and it differs from the
   applied one, since the merged edits are those of neither), so a database that got rows of both
   heals on that open. With more than one person with the module the refusal says the way out that
@@ -216,8 +215,7 @@ How today's `edicao.db` is carried over, and how that is undone:
 - The rules have one copy, the package `ninho.financas.regras` (`ninho/financas/regras/edicao.py`), which
   the server and the pipeline's tasks import by name (df-8x0m.23.14.4).
 - Still written by the pipeline, against this plan: the seed of categories and rules
-  (`carga_inicial_edicao`, a task of `finance_demo`). Today's Finanças backend also still writes the
-  same file. Tests: `tests/ninho/test_edicoes.py`.
+  (`carga_inicial_edicao`, a task of `finance_demo`). Tests: `tests/ninho/test_edicoes.py`.
 
 ## Where the edits are (df-8x0m.23.14.10.1, 2026-12-07)
 
