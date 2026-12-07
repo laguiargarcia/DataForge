@@ -21,7 +21,7 @@ second, df-8x0m.23.45.2.
 
 - `ninho/financas/publicadas/__init__.py::PUBLICADAS`: table name to `{column: type}`.
   It started as every curated table `ninho/financas/leitura.py` reads (published-tables.md, "What
-  crosses"). `report_lib.py` takes the schema of `report_investimentos_holdings` from it.
+  crosses"). `ninho/financas/relatorio/report_lib.py` takes the schema of `report_investimentos_holdings` from it.
 - `ninho/financas/publicadas/__init__.py::conferir`: given a `curated` folder and, optionally, the tables to check (all of
   them when left out; only those are opened), one line per difference, naming the table and
   the column: a published table missing, a column the lake has and the declaration does not, a

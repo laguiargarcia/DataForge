@@ -8,8 +8,6 @@ from datetime import date
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-
-
 import polars as pl
 from ninho.financas.relatorio.report_lib import investimentos_per_month, investimentos_por_holding
 from tests.test_report_v3 import _dim, _inv_fact, _positions

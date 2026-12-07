@@ -16,8 +16,9 @@ looks at.
 
 - Holds the task scripts: each `.py` belongs to a component of the pipeline. It runs nothing by
   itself; DataForge's API reads it (below).
-- Holds no data and no library: what the scripts share they import from the packages of
-  `ninho.financas` (df-8x0m.23.14.4).
+- Holds no data. The one library in it is `scripts/functions/functions.py`, which every task loads by
+  `exec`; the rules and checks the scripts share they import from the packages of `ninho.financas`
+  (df-8x0m.23.14.4).
 
 ## Who it talks to
 

@@ -1,4 +1,3 @@
-
 import polars as pl
 from datetime import date
 from ninho.financas.relatorio.report_lib import cartao_per_month, por_pessoa
@@ -106,6 +105,7 @@ def test_cartao_empty_snap_returns_empty_with_schema():
     assert set(out.columns) == {"anomes_key", "mes_ano", "limite", "saldo_total",
                                 "disponivel_limite", "proxima_fatura", "comprometido_parcelas"}
 
+
 from ninho.financas.relatorio.report_lib import investimentos_per_month
 
 _INV_FACT_SCHEMA = {"date": pl.Date, "account_type": pl.String, "amount_signed": pl.Float64,
@@ -210,6 +210,7 @@ def test_investimentos_empty_inputs():
     assert set(out.columns) == {"anomes_key", "mes_ano", "aplicado", "resgatado",
                                 "rendimento_conta", "liquido", "posicao", "principal",
                                 "rentabilidade"}
+
 
 from ninho.financas.relatorio.report_lib import liquidity_per_month, extend_liquidity_v3
 

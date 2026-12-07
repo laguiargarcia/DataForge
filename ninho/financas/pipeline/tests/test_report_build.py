@@ -1,4 +1,3 @@
-
 import polars as pl
 from datetime import date
 from ninho.financas.relatorio.report_lib import liquidity_per_month
