@@ -189,8 +189,9 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
 ## Left to the implementer
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether
-the pipeline reads it directly or from a copy, the table and column names, how today's `edicao.db`
-is carried over, and the package's name.
+the pipeline reads it directly or from a copy, the table and column names, and the package's name.
+How today's `edicao.db` is carried over, and how that is undone:
+[migration-order.md](migration-order.md), "The data sub-step: the way back".
 
 ## As built (df-8x0m.23.13.3, 2026-11-24)
 
