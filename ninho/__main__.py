@@ -135,7 +135,11 @@ def _migrar_edicoes(args: argparse.Namespace) -> None:
 def _executar(args: argparse.Namespace) -> None:
     if args.grupo == "financas":
         (_migrar_edicoes if args.acao == "migrar-edicoes" else _contas_sem_dono)(args)
-        return
+    else:
+        _executar_pessoas(args)
+
+
+def _executar_pessoas(args: argparse.Namespace) -> None:
     with banco.aberto(_arquivo(args.banco)) as conn:
         if args.acao == "listar":
             todas = pessoas.listar(conn)
