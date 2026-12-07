@@ -1,10 +1,10 @@
 """The leak guard's real values: where they come from (GETFINANCE_DATA, .leakguard-workspaces, the main
-checkout's finance workspace's data/), how they are read (raw parquet, edicao.db, .env) and how they
+checkout's finance workspace's data/), how they are read (raw parquet, edicao.db and the app database's rules, .env) and how they
 are found in a text. Part of scripts/leakguard.py (df-n8ac.36), whose docstring describes the whole
 guard. Only the stdlib at import: polars is imported where raw parquet is read.
 
 Four kinds of real value, each found its own way (df-88xr):
-- an identifier (RAW_COLUMNS, edicao.db, .env): a number with any separator between its digits, a name
+- an identifier (RAW_COLUMNS, edicao.db, APP_DB, .env): a number with any separator between its digits, a name
   with any whitespace between its words;
 - a description's own words (DESCRIPTION_COLUMNS): what follows the bank's own wording, the name of a
   person or a shop ("Pix enviado <name> 12/03"), with any non-letter between its words;
@@ -36,6 +36,10 @@ DATA_VARIABLE = "GETFINANCE_DATA"   # a workspace's data/ directory, set on the 
 NO_DATA_VARIABLE = "LEAKGUARD_NO_REAL_DATA"
 SYNTHETIC_MARKER = "SYNTHETIC"   # in data/raw/: written by the demo's generate_synthetic_data.py
 EDICAO_DB = "edicao.db"   # in data/: the edits database, real categories and rules
+# From the workspace: the house app database, its `banco_app` connection, where the finance edits are
+# once they are moved (docs/architecture-v2/edits.md, "Where the edits are"; df-e56rc). Both files are
+# read when they are there: a rule in either one is a real value.
+APP_DB = Path("..", "..", "ninho-dados", "ninho.db")
 # In the attribution files (NAME_EXEMPT_PATHS), a real value read from an owner column is let through.
 ATTRIBUTION_SOURCES = (".owner",)
 
@@ -223,6 +227,18 @@ def _edicao_values(edicao):
         yield padrao, "edicao.mapeamento"
 
 
+def _app_db_values(app_db):
+    """The rule patterns of the app database; none while it does not hold the edits tables."""
+    conn = sqlite3.connect(f"file:{app_db.as_posix()}?mode=ro", uri=True)
+    try:
+        moved = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mapeamento'").fetchone()
+        rows = conn.execute("SELECT padrao FROM mapeamento").fetchall() if moved else []
+    finally:
+        conn.close()
+    for (padrao,) in rows:
+        yield padrao, "ninho.mapeamento"
+
+
 def _strip_inline_comment(value):
     """`abc # note` -> `abc `: a '#' after whitespace starts a comment (a '#' inside a value stays)."""
     for i in range(1, len(value)):
@@ -251,6 +267,8 @@ def real_values(workspace):
         sources.append(_identifier_values(raw))
     if (workspace / "data" / EDICAO_DB).is_file():
         sources.append(_edicao_values(workspace / "data" / EDICAO_DB))
+    if (workspace / APP_DB).is_file():
+        sources.append(_app_db_values((workspace / APP_DB).resolve()))
     if (workspace / ".env").is_file():
         sources.append(_env_values(workspace / ".env"))
     found = {}

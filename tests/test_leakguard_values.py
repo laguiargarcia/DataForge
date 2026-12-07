@@ -10,6 +10,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+import yaml
 
 from scripts import finance_workspace, leakguard_checkout, leakguard_patterns, leakguard_values
 from tests import leakguard_fixtures
@@ -390,6 +391,44 @@ def test_the_getfinance_data_directory_of_the_main_checkout_is_found_without_bei
     code, _, failures = run(capsys, repo("a.py", f"x = '{NUMBER_BARE}'\n"))
     assert code == 1
     assert failures == [f"REAL: a.py:1 -> '98…' ({len(NUMBER)} chars, raw.accounts.number from {ws.name})"]
+
+
+def _app_db(workspace, *tabelas):
+    """The house app database where the workspace's banco_app connection names it."""
+    arquivo = workspace / leakguard_values.APP_DB
+    arquivo.parent.mkdir(parents=True)
+    conn = sqlite3.connect(arquivo)
+    for tabela in tabelas:
+        conn.execute(tabela)
+    conn.commit()
+    conn.close()
+    return arquivo
+
+
+def test_a_rule_that_exists_only_in_the_app_database_is_a_real_value(tmp_path):
+    """df-e56rc: after the edits move, a rule typed on the screen is only in the app database."""
+    workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
+    antes = leakguard_values.real_values(workspace)
+    arquivo = _app_db(workspace, "CREATE TABLE mapeamento (pessoa TEXT, padrao TEXT, subcategoria TEXT)",
+                      "INSERT INTO mapeamento VALUES ('p1', 'OFICINA DO BAIRRO NOVO', 'carro')")
+    assert arquivo == tmp_path / "prod" / "workspaces" / "ws" / ".." / ".." / "ninho-dados" / "ninho.db"
+
+    values = leakguard_values.real_values(workspace)
+    assert values["oficina do bairro novo"] == "ninho.mapeamento"
+    assert values["padaria do ze"] == "edicao.mapeamento"   # data/edicao.db is still read beside it
+    assert set(values) - set(antes) == {"oficina do bairro novo"}
+
+
+def test_an_app_database_without_the_edits_tables_adds_nothing(tmp_path):
+    workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
+    antes = leakguard_values.real_values(workspace)
+    _app_db(workspace, "CREATE TABLE lista_itens (texto TEXT)", "INSERT INTO lista_itens VALUES ('LEITE DA FAZENDA BOA')")
+    assert leakguard_values.real_values(workspace) == antes
+
+
+def test_the_app_database_path_is_the_banco_app_connection_of_the_finance_workspace():
+    conexoes = yaml.safe_load((Path(__file__).resolve().parent.parent / finance_workspace.FOLDER / "connections" / "connections.yaml").read_text(encoding="utf-8"))
+    assert Path(conexoes["connections"]["banco_app"]["path"]) == leakguard_values.APP_DB
 
 
 def test_a_getfinance_data_directory_with_only_edicao_is_found(repo, capsys, tmp_path, monkeypatch):
