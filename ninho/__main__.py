@@ -128,8 +128,8 @@ def _migrar_edicoes(args: argparse.Namespace) -> None:
         linhas = edicoes.mudar_de_arquivo(_workspace(args.workspace), _arquivo(args.banco), args.volta)
     except edicoes.Recusa as erro:
         raise Erro(f"{erro}; nada mudou") from erro
-    destino = "o data/edicao.db do workspace" if args.volta else "o banco do app"
-    print(f"edições em {destino}: " + ", ".join(f"{tabela} {n}" for tabela, n in sorted(linhas.items())))
+    destino = "no data/edicao.db do workspace" if args.volta else "no banco do app"
+    print(f"edições {destino}: " + ", ".join(f"{tabela} {n}" for tabela, n in sorted(linhas.items())))
 
 
 def _executar(args: argparse.Namespace) -> None:

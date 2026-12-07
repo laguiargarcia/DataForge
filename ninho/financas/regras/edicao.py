@@ -276,7 +276,7 @@ def _copiar(conn: sqlite3.Connection, de: str, para: str) -> dict[str, int]:
     linhas = {}
     for tabela in _TODAS:
         conn.execute(f"DELETE FROM {para}.{tabela}")  # noqa: S608 -- nomes fixos deste módulo
-        if not _tem_tabela(conn, tabela, de):   # um banco de antes de a tabela existir
+        if not _tem_tabela(conn, tabela, de):   # um data/edicao.db de antes de a tabela existir (a volta exige as sete)
             linhas[tabela] = 0
             continue
         colunas = ", ".join(coluna[1] for coluna in conn.execute(f"PRAGMA {para}.table_info({tabela})"))
@@ -290,11 +290,15 @@ def _mudar(principal: Path, outro: str, passo) -> dict[str, int]:
     conn = sqlite3.connect(principal.absolute().as_uri(), uri=True, isolation_level=None)
     try:
         conn.execute(f"ATTACH DATABASE ? AS {_OUTRO}", (outro,))
+        # Com um dos dois em WAL, uma queda no meio do COMMIT pode gravar num arquivo e desfazer no outro.
+        if any(conn.execute(f"PRAGMA {banco}.journal_mode").fetchone()[0].lower() == "wal" for banco in ("main", _OUTRO)):
+            raise Recusa("conflito", "um dos dois bancos está em modo WAL, e aí a mudança não é tudo ou nada")
         conn.execute(_ESCRITA)
         try:
             linhas = passo(conn)
         except BaseException:
-            conn.execute("ROLLBACK")
+            if conn.in_transaction:   # o SQLite já desfaz sozinho em alguns erros (disco cheio)
+                conn.execute("ROLLBACK")
             raise
         conn.execute("COMMIT")
         return linhas
@@ -335,15 +339,25 @@ def trazer_do_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
     """O caminho de volta de `levar_para_o_banco_do_app`: as tabelas de edições do banco do app, com o que foi
     editado depois da mudança, ficam no lugar das do `antigo` (criado se faltar) e saem do banco do app, numa
     transação só; `onde` volta a responder o `antigo`. Devolve quantas linhas por tabela. Recusa, sem mudar
-    nada, quando o banco do app não tem as edições. As outras tabelas do banco do app não são tocadas."""
+    nada, quando o banco do app não tem as sete tabelas (conferido dentro da transação: duas voltas ao mesmo
+    tempo não esvaziam o `antigo`) ou quando a versão de uma pessoa no `antigo` é maior que a do banco do app
+    (as tabelas de lá não são as que a ida levou: alguém as recriou vazias depois de uma volta). As outras
+    tabelas do banco do app não são tocadas."""
     banco_app, antigo = Path(banco_app), Path(antigo)
-    if onde(banco_app, antigo) != banco_app:
+    if not banco_app.is_file():
         raise Recusa("ausente", "o banco do app não tem as edições")
     if antigo.is_file():
         _exigir_de_agora(antigo, "o banco de edições do workspace")
 
     def passo(conn: sqlite3.Connection) -> dict[str, int]:
+        if not all(_tem_tabela(conn, tabela, _OUTRO) for tabela in _TODAS):
+            raise Recusa("ausente", "o banco do app não tem as edições")
         _criar(conn)
+        a_frente = conn.execute(
+            f"SELECT count(*) FROM main.{T_VERSAO} AS a LEFT JOIN {_OUTRO}.{T_VERSAO} AS b USING (pessoa) "  # noqa: S608 -- nomes fixos deste módulo
+            "WHERE a.pessoa != ? AND a.numero > coalesce(b.numero, 0)", (DONO_PROVISORIO,)).fetchone()[0]
+        if a_frente:
+            raise Recusa("conflito", "o banco de edições do workspace tem edições mais novas que as do banco do app")
         linhas = _copiar(conn, _OUTRO, "main")
         for tabela in _TODAS:
             conn.execute(f"DROP TABLE IF EXISTS {_OUTRO}.{tabela}")

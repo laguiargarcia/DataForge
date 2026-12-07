@@ -263,13 +263,22 @@ which order it is run on prod, and what is checked around it, is
   with what was edited after the move, replace those of `data/edicao.db` (created when missing) and
   are dropped from the app database, in one transaction over the two files; `onde` answers
   `data/edicao.db` again. The other tables of the app database are not touched. Refused when the
-  app database does not hold the edits. After it the forward direction can run again.
+  app database does not hold all seven tables, checked inside the transaction (two runs at once
+  cannot empty `data/edicao.db`: a missing table is never read as "no rows"), and when a person's
+  version in `data/edicao.db` is higher than in the app database: those tables are not the ones the
+  forward took there (a server request that asked `onde` just before a way back creates them again,
+  empty, when it opens the file). After it the forward direction can run again.
+- **The server is stopped while the command runs, in either direction.** A request that asked `onde`
+  before the commit writes to the file the edits just left; nothing in the command can see that.
+  On prod the deploy starts the server by itself, so the run also waits for no deploy to be due
+  (migration-order.md).
 - The command goes through `ninho/financas/edicoes.py::mudar_de_arquivo`. Its app database (`--banco` or `NINHO_BANCO`) has to be the file the workspace's
   `banco_app` connection names, where the server and the pipeline look; otherwise the command
   refuses. On prod they are the same file; in the skeleton and in the tests they are not, unless
   the test puts the app database there.
 - One transaction over two files is all-or-nothing after a crash only while neither file is in WAL
-  mode (SQLite's rule for attached databases); neither is today.
+  mode (SQLite's rule for attached databases); the command refuses when either is.
+- A database error in either file is refused as "um dos dois bancos", with SQLite's own message.
 - It prints the rows of each table, never a value. Tests: `tests/ninho/test_migrar_edicoes.py`.
 
 ## Decision

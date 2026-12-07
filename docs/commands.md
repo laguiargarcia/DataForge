@@ -747,7 +747,7 @@ python -m ninho pessoas modulos <nome> lista                     # replaces the 
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
 python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
 python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
-python -m ninho financas migrar-edicoes [--volta]                # moves the finance edits from the workspace's data/edicao.db into the app database; --volta brings them back; prints rows per table, never a value (--workspace or NINHO_WORKSPACE)
+python -m ninho financas migrar-edicoes [--volta]                # moves the finance edits from the workspace's data/edicao.db into the app database; --volta brings them back; prints rows per table, never a value (--workspace or NINHO_WORKSPACE). Stop the ninho server first; its database must be the file of the workspace's banco_app connection
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;
