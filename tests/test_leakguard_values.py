@@ -33,12 +33,12 @@ def test_a_worktree_without_its_main_checkout_fails_the_check(repo, capsys, monk
     assert failures == ["REAL-VALUES: this is a worktree and its main checkout could not be found"]
 
 
-def test_real_values_come_from_raw_edicao_and_env(workspace):
+def test_real_values_come_from_raw_and_env(workspace):
     values = leakguard_values.real_values(workspace)
     for expected, source in [(OWNER.lower(), "raw.accounts.owner"), (NUMBER, "raw.accounts.number"),
                              (TRANSFER, "raw.accounts.bankData"), (RECEIVER.lower(), "raw.transactions.paymentData"),
                              ("txn-uuid-0003-cccc", "raw.transactions.id"), ("7654321", "raw.transactions.paymentData"),
-                             ("padaria do ze", "edicao.mapeamento"), (SECRET, ".env.CLIENT_SECRET"),
+                             (SECRET, ".env.CLIENT_SECRET"),
                              ("item-uuid-0009-zzzz", ".env.ITEM_IDS"), ("client-id-123", ".env.CLIENT_ID")]:
         assert values.get(expected) == source, expected
 
@@ -347,8 +347,8 @@ def test_getfinance_data_that_yields_no_real_value_fails(repo, capsys, tmp_path,
     monkeypatch.setenv("GETFINANCE_DATA", str(empty))
     code, out, failures = run(capsys, repo("a.py", "x = 1\n"))
     assert (code, out) == (1, "")
-    assert failures == [f"REAL-VALUES: GETFINANCE_DATA={empty} yields no real value (no data/raw, data/edicao.db "
-                        "or .env there); nothing was checked against it"]
+    assert failures == [f"REAL-VALUES: GETFINANCE_DATA={empty} yields no real value (no data/raw, app database "
+                        "rules or .env there); nothing was checked against it"]
 
 
 def test_an_empty_getfinance_data_is_unset(repo, capsys, monkeypatch):
@@ -404,18 +404,18 @@ def _app_db(workspace, *tabelas):
     return arquivo
 
 
-def test_a_rule_that_exists_only_in_the_app_database_is_a_real_value(tmp_path):
-    """df-e56rc: after the edits move, a rule typed on the screen is only in the app database."""
+def test_a_rule_of_the_app_database_is_a_real_value(tmp_path):
+    """df-e56rc, df-mqlg5.3: a rule typed on the screen is in the app database, outside the workspace."""
     workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
     antes = leakguard_values.real_values(workspace)
     arquivo = _app_db(workspace, "CREATE TABLE mapeamento (pessoa TEXT, padrao TEXT, subcategoria TEXT)",
-                      "INSERT INTO mapeamento VALUES ('p1', 'OFICINA DO BAIRRO NOVO', 'carro')")
+                      "INSERT INTO mapeamento VALUES ('p1', 'OFICINA DO BAIRRO NOVO', 'carro')",
+                      "INSERT INTO mapeamento VALUES ('p1', 'NETFLIX', 'lazer')")
     assert arquivo == tmp_path / "prod" / "workspaces" / "ws" / ".." / ".." / "ninho-dados" / "ninho.db"
 
     values = leakguard_values.real_values(workspace)
     assert values["oficina do bairro novo"] == "ninho.mapeamento"
-    assert values["padaria do ze"] == "edicao.mapeamento"   # data/edicao.db is still read beside it
-    assert set(values) - set(antes) == {"oficina do bairro novo"}
+    assert set(values) - set(antes) == {"oficina do bairro novo"}   # a short pattern is no real value
 
 
 def test_an_app_database_without_the_edits_tables_adds_nothing(tmp_path):
@@ -425,20 +425,7 @@ def test_an_app_database_without_the_edits_tables_adds_nothing(tmp_path):
     assert leakguard_values.real_values(workspace) == antes
 
 
-def test_a_getfinance_data_directory_with_only_edicao_is_found(repo, capsys, tmp_path, monkeypatch):
-    monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
-    data = tmp_path / finance_workspace.FOLDER / "data"
-    data.mkdir(parents=True)
-    conn = sqlite3.connect(data / "edicao.db")
-    conn.execute("CREATE TABLE mapeamento (padrao TEXT)")
-    conn.execute("INSERT INTO mapeamento VALUES ('MERCADO DO BAIRRO')")
-    conn.commit()
-    conn.close()
-    assert run(capsys, repo("a.py", "y = 'mercado do bairro'\n"))[2] == [
-        f"REAL: a.py:1 -> 'me…' (17 chars, edicao.mapeamento from {data.parent.name})"]
-
-
-@pytest.mark.parametrize("layout", ["synthetic", "other workspace", "no raw or edicao"])
+@pytest.mark.parametrize("layout", ["synthetic", "other workspace", "no raw", "only an app database"])
 def test_synthetic_data_or_another_workspace_is_not_a_source(repo, capsys, tmp_path, monkeypatch, layout):
     """The demo's data (raw/SYNTHETIC, written by its generator) is made up, and another workspace in
     the checkout is not the one whose data is real: reading either as real would flag values that
@@ -450,8 +437,11 @@ def test_synthetic_data_or_another_workspace_is_not_a_source(repo, capsys, tmp_p
     elif layout == "other workspace":
         make_workspace(tmp_path / "workspaces" / "MyBank")
     else:
-        (tmp_path / finance_workspace.FOLDER / "data" / "curated").mkdir(parents=True)
-    assert run(capsys, repo("a.py", f"x = '{NUMBER_BARE}'\n"))[2] == [NO_SOURCE]
+        ws = tmp_path / finance_workspace.FOLDER
+        (ws / "data" / "curated").mkdir(parents=True)
+        if layout == "only an app database":   # the demo's or a dev server's, beside a checkout
+            _app_db(ws, "CREATE TABLE mapeamento (padrao TEXT)", "INSERT INTO mapeamento VALUES ('MERCADO DO BAIRRO')")
+    assert run(capsys, repo("a.py", f"x = '{NUMBER_BARE}' + 'mercado do bairro'\n"))[2] == [NO_SOURCE]
 
 
 def test_a_found_data_directory_that_yields_nothing_fails_closed(repo, capsys, tmp_path):
@@ -459,7 +449,7 @@ def test_a_found_data_directory_that_yields_nothing_fails_closed(repo, capsys, t
     code, _, failures = run(capsys, repo("a.py", "x = 1\n"))
     assert code == 1
     assert failures == [f"REAL-VALUES: {tmp_path / finance_workspace.FOLDER} (found in the main checkout) "
-                        "yields no real value (no data/raw, data/edicao.db or .env there); nothing was checked "
+                        "yields no real value (no data/raw, app database rules or .env there); nothing was checked "
                         "against it"]
 
 
@@ -488,7 +478,7 @@ def test_a_listed_directory_without_data_fails_closed(repo, capsys, tmp_path):
     code, _, failures = run(capsys, repo("a.py", "x = 1\n"))
     assert code == 1
     assert failures == [f"REAL-VALUES: {tmp_path / 'gone'} (listed in .leakguard-workspaces) yields no real value "
-                        "(no data/raw, data/edicao.db or .env there); nothing was checked against it"]
+                        "(no data/raw, app database rules or .env there); nothing was checked against it"]
 
 
 def test_data_that_cannot_be_read_fails_closed_and_does_not_stop_the_others(repo, capsys, tmp_path, workspace):

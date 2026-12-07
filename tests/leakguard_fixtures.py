@@ -9,7 +9,6 @@ own fixtures (`repo = pytest.fixture(leakguard_fixtures.repo)`).
 import json
 import os
 import re
-import sqlite3
 import subprocess
 
 import polars as pl
@@ -123,7 +122,8 @@ def _write_parquet(path, frame):
 
 
 def make_workspace(root, owner=OWNER):
-    """A workspace with made-up "real" data: raw accounts and transactions, edicao.db and .env."""
+    """A workspace with made-up "real" data: raw accounts and transactions and .env. The category rules are
+    outside it, in the app database: a test that wants them writes that file."""
     raw = root / "data" / "raw"
     _write_parquet(raw / "accounts" / "ingestion_date=2026-11-01" / "data.parquet", pl.DataFrame({
         "id": ["acc-uuid-0001-aaaa"], "itemId": ["item-uuid-0002-bbbb"], "number": [NUMBER],
@@ -145,11 +145,6 @@ def make_workspace(root, owner=OWNER):
         "creditCardMetadata": [None, json.dumps({"cardNumber": CARD_FINAL, "billId": "bill-x"}), *[None] * shops],
         "merchant": [None] * (2 + shops),
     }))
-    conn = sqlite3.connect(root / "data" / "edicao.db")
-    conn.execute("CREATE TABLE mapeamento (padrao TEXT, subcategoria TEXT)")
-    conn.executemany("INSERT INTO mapeamento VALUES (?, ?)", [("PADARIA DO ZE", "pao"), ("NETFLIX", "lazer")])
-    conn.commit()
-    conn.close()
     (root / ".env").write_text(f"DB_NAME=x\nCLIENT_ID=client-id-123\nCLIENT_SECRET='{SECRET}'\n"
                                "ITEM_IDS=item-uuid-0002-bbbb, item-uuid-0009-zzzz\n", encoding="utf-8")
     return root

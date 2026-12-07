@@ -1,10 +1,10 @@
 """The leak guard's real values: where they come from (GETFINANCE_DATA, .leakguard-workspaces, the main
-checkout's finance workspace's data/), how they are read (raw parquet, edicao.db and the app database's rules, .env) and how they
+checkout's finance workspace's data/), how they are read (raw parquet, the app database's rules, .env) and how they
 are found in a text. Part of scripts/leakguard.py (df-n8ac.36), whose docstring describes the whole
 guard. Only the stdlib at import: polars is imported where raw parquet is read.
 
 Four kinds of real value, each found its own way (df-88xr):
-- an identifier (RAW_COLUMNS, edicao.db, APP_DB, .env): a number with any separator between its digits, a name
+- an identifier (RAW_COLUMNS, APP_DB, .env): a number with any separator between its digits, a name
   with any whitespace between its words;
 - a description's own words (DESCRIPTION_COLUMNS): what follows the bank's own wording, the name of a
   person or a shop ("Pix enviado <name> 12/03"), with any non-letter between its words;
@@ -35,10 +35,8 @@ DATA_VARIABLE = "GETFINANCE_DATA"   # a workspace's data/ directory, set on the 
 # Declared, never assumed: whoever has no real data at all (another contributor) sets it to 1.
 NO_DATA_VARIABLE = "LEAKGUARD_NO_REAL_DATA"
 SYNTHETIC_MARKER = "SYNTHETIC"   # in data/raw/: written by the demo's generate_synthetic_data.py
-EDICAO_DB = "edicao.db"   # in data/: the edits database, real categories and rules
-# From the workspace: the house app database, its `banco_app` connection, where the finance edits are
-# once they are moved (docs/architecture-v2/edits.md, "Where the edits are"; df-e56rc). Both files are
-# read when they are there: a rule in either one is a real value.
+# From the workspace: the house app database, its `banco_app` connection, where the finance edits are:
+# real categories and rules (docs/architecture-v2/edits.md, "Where the edits are"; df-e56rc, df-mqlg5.3).
 APP_DB = Path("..", "..", "ninho-dados", "ninho.db")
 # In the attribution files (NAME_EXEMPT_PATHS), a real value read from an owner column is let through.
 ATTRIBUTION_SOURCES = (".owner",)
@@ -217,9 +215,9 @@ def _card_final_values(columns):
             yield value.strip(), "raw.accounts.number"
 
 
-def _rule_patterns(database, origin):
-    """The category rules' patterns of one database; none where it has no rules table (the app database
-    before the edits are moved into it)."""
+def _rule_patterns(database):
+    """The category rules' patterns of the app database; none where it has no rules table (nobody
+    opened the finances there yet)."""
     conn = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
     try:
         moved = conn.execute("select 1 from sqlite_master where type = 'table' and name = 'mapeamento'").fetchone()
@@ -227,7 +225,7 @@ def _rule_patterns(database, origin):
     finally:
         conn.close()
     for (padrao,) in rows:
-        yield padrao, origin
+        yield padrao, "ninho.mapeamento"
 
 
 def _strip_inline_comment(value):
@@ -256,10 +254,8 @@ def real_values(workspace):
     if (workspace / "data" / "raw").is_dir():
         raw = _raw_columns(workspace / "data" / "raw")
         sources.append(_identifier_values(raw))
-    if (workspace / "data" / EDICAO_DB).is_file():
-        sources.append(_rule_patterns(workspace / "data" / EDICAO_DB, "edicao.mapeamento"))
     if (workspace / APP_DB).is_file():
-        sources.append(_rule_patterns((workspace / APP_DB).resolve(), "ninho.mapeamento"))
+        sources.append(_rule_patterns((workspace / APP_DB).resolve()))
     if (workspace / ".env").is_file():
         sources.append(_env_values(workspace / ".env"))
     found = {}
@@ -357,14 +353,16 @@ def _named_workspace():
 
 def _found_workspaces():
     """[(workspace, how it is named)] for the main checkout's finance workspace when its data/
-    holds raw/ or edicao.db: the real data where the pipeline writes it, read with nothing named.
+    holds raw/: the real data where the pipeline writes it, read with nothing named. An app database
+    alone does not make it one (df-mqlg5.3): beside a checkout it is the demo's or a dev server's, and
+    real edits are named by GETFINANCE_DATA or the listing.
     Not when raw/ holds the demo's SYNTHETIC marker (its generator writes only into a raw/ of its own):
     made-up values read as real would flag the generator itself. Other workspaces are synthetic."""
     ws = leakguard_checkout.MAIN_ROOT / finance_workspace.FOLDER
     data = ws / "data"
     if (data / "raw" / SYNTHETIC_MARKER).is_file():
         return []
-    if (data / "raw").is_dir() or (data / EDICAO_DB).is_file():
+    if (data / "raw").is_dir():
         return [(ws, f"{ws} (found in the main checkout)")]
     return []
 
@@ -407,7 +405,7 @@ def load_real_values():
             failures.append(f"REAL-VALUES: {how}: its data could not be read ({type(e).__name__}: {e})")
             continue
         if not values:
-            failures.append(f"REAL-VALUES: {how} yields no real value (no data/raw, data/edicao.db or .env "
+            failures.append(f"REAL-VALUES: {how} yields no real value (no data/raw, app database rules or .env "
                             "there); nothing was checked against it")
             continue
         sources.append((ws.name, values))
