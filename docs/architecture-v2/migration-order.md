@@ -50,7 +50,9 @@ nothing).
 
 What moves is only the finance edits: the tables of `data/edicao.db` of the workspace go into the
 app database (`NINHO_BANCO`; on prod `ninho-dados/ninho.db`). The lake and raw stay where they are
-(part C). The code is df-8x0m.23.14.10; the move on prod is df-8x0m.23.14.11.
+(part C). The code is df-8x0m.23.14.10; the move on prod is df-8x0m.23.14.11, **done on 2026-12-07**:
+the steps below were followed, the seven tables came out row for row equal to `data/edicao.db`, and
+that file stays as it was at the move until Lucas says it can go (df-mqlg5).
 
 **Why it does not undo cleanly.** After the move the edits are typed into the app database, and
 `edicao.db` stops receiving them. The app database also holds the list, the wishes, the people and
