@@ -217,26 +217,17 @@ def _card_final_values(columns):
             yield value.strip(), "raw.accounts.number"
 
 
-def _edicao_values(edicao):
-    conn = sqlite3.connect(f"file:{edicao.as_posix()}?mode=ro", uri=True)
+def _rule_patterns(database, origin):
+    """The category rules' patterns of one database; none where it has no rules table (the app database
+    before the edits are moved into it)."""
+    conn = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
     try:
-        rows = conn.execute("SELECT padrao FROM mapeamento").fetchall()
-    finally:
-        conn.close()
-    for (padrao,) in rows:
-        yield padrao, "edicao.mapeamento"
-
-
-def _app_db_values(app_db):
-    """The rule patterns of the app database; none while it does not hold the edits tables."""
-    conn = sqlite3.connect(f"file:{app_db.as_posix()}?mode=ro", uri=True)
-    try:
-        moved = conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'mapeamento'").fetchone()
+        moved = conn.execute("select 1 from sqlite_master where type = 'table' and name = 'mapeamento'").fetchone()
         rows = conn.execute("SELECT padrao FROM mapeamento").fetchall() if moved else []
     finally:
         conn.close()
     for (padrao,) in rows:
-        yield padrao, "ninho.mapeamento"
+        yield padrao, origin
 
 
 def _strip_inline_comment(value):
@@ -266,9 +257,9 @@ def real_values(workspace):
         raw = _raw_columns(workspace / "data" / "raw")
         sources.append(_identifier_values(raw))
     if (workspace / "data" / EDICAO_DB).is_file():
-        sources.append(_edicao_values(workspace / "data" / EDICAO_DB))
+        sources.append(_rule_patterns(workspace / "data" / EDICAO_DB, "edicao.mapeamento"))
     if (workspace / APP_DB).is_file():
-        sources.append(_app_db_values((workspace / APP_DB).resolve()))
+        sources.append(_rule_patterns((workspace / APP_DB).resolve(), "ninho.mapeamento"))
     if (workspace / ".env").is_file():
         sources.append(_env_values(workspace / ".env"))
     found = {}

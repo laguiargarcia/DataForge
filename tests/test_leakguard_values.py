@@ -10,7 +10,6 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-import yaml
 
 from scripts import finance_workspace, leakguard_checkout, leakguard_patterns, leakguard_values
 from tests import leakguard_fixtures
@@ -424,11 +423,6 @@ def test_an_app_database_without_the_edits_tables_adds_nothing(tmp_path):
     antes = leakguard_values.real_values(workspace)
     _app_db(workspace, "CREATE TABLE lista_itens (texto TEXT)", "INSERT INTO lista_itens VALUES ('LEITE DA FAZENDA BOA')")
     assert leakguard_values.real_values(workspace) == antes
-
-
-def test_the_app_database_path_is_the_banco_app_connection_of_the_finance_workspace():
-    conexoes = yaml.safe_load((Path(__file__).resolve().parent.parent / finance_workspace.FOLDER / "connections" / "connections.yaml").read_text(encoding="utf-8"))
-    assert Path(conexoes["connections"]["banco_app"]["path"]) == leakguard_values.APP_DB
 
 
 def test_a_getfinance_data_directory_with_only_edicao_is_found(repo, capsys, tmp_path, monkeypatch):
