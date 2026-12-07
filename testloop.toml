@@ -62,14 +62,14 @@ min_score = 0.9677
 tests = ["tests/test_leakguard_values.py", "tests/test_leakguard_properties.py"]
 copy = ["scripts/leakguard*.py", "scripts/finance_workspace.py", "tests/leakguard_fixtures.py", "dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 process_isolation = "forkserver"
-# 474 mutants, 4 survivors on a laptop (df-88xr, df-e56rc; _raw_columns reading every column is killed since
+# 454 mutants, 4 survivors on a laptop (df-88xr, df-e56rc, df-mqlg5.3; _raw_columns reading every column is killed since
 # df-8x0m.23.14.2):
 #   _rule_patterns lower-case or upper-case SQL of the patterns query: SQLite keywords and names are case-insensitive.
 #   _parse_nested "XX{[XX": a text starting with X is parsed, fails, and is plain text all the same.
 #   _amount_values amount > MIN_AMOUNT: MIN_AMOUNT itself is round (no cents), so it is left out either way.
 # _rule_patterns uri=True dropped / None / False survived on the old CI runner (its SQLite read a
 #   file: URI by default); on PR #130 CI killed them too, 296/301 as on a laptop (df-yy3b).
-min_score = 0.9912
+min_score = 0.9911
 
 [targets."scripts/leakguard_files.py"]
 # check_text and check_files join the patterns and the real values into findings: every leak guard test

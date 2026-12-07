@@ -176,7 +176,7 @@ backup, and any binary file other than the app's fonts and images; anywhere: a `
 e-mails. On the owner's machine it also blocks every **real value** read from the real `data/`
 (Pluggy ids, account numbers, owner and counterparty names, documents; the person or shop named in a
 transaction's description, an amount with cents from 100 up, a card's last four digits next to
-"final", `cardNumber` or `****`), `data/edicao.db` and the house app database of the `banco_app` connection (category rules, in whichever holds them) and the `.env` beside the workspace's `data/`. A
+"final", `cardNumber` or `****`), the house app database of the `banco_app` connection (category rules) and the `.env` beside the workspace's `data/`. A
 round amount, a small one and the bank's own wording ("Pix enviado", "PAGAMENTO RECEBIDO") pass, so
 a test may use those. Examples in code, docs and tests use fake values only (e.g.
 `901/0001/00012345-6`); a real account number in a docstring example reached the public DataForge
@@ -188,8 +188,8 @@ Where the real values come from (any of them; the guard reads them all):
   commit ...`): the `data/` of the workspace with the real data, with `raw/` in it.
 - DataForge's gitignored `.leakguard-workspaces` at the main checkout's root: one workspace
   directory per line.
-- This folder's `data/` in the main checkout, found with nothing set, when it holds `raw/` or
-  `edicao.db` and is not the demo's synthetic data (`data/raw/SYNTHETIC`).
+- This folder's `data/` in the main checkout, found with nothing set, when it holds `raw/`
+  and is not the demo's synthetic data (`data/raw/SYNTHETIC`).
 
 With none of them, the guard **fails** outside CI and says what to set. Whoever has no real data at
 all (another contributor, a fresh clone) declares it with `LEAKGUARD_NO_REAL_DATA=1` on the command

@@ -23,8 +23,8 @@ audits every version of every file, every commit message and every path ever com
    LEAKGUARD_NAME_PATTERNS and the gitignored .leakguard-local. Every file is read, one with a NUL
    byte too.
 3. Real values, on the owner's machine: identifiers, names and documents read from a workspace's
-   data/raw (Pluggy raw), data/edicao.db and the house app database of its banco_app connection
-   (category rules, in whichever holds them: df-e56rc) and .env; and from raw, the names and shops
+   data/raw (Pluggy raw), the house app database of its banco_app connection (category rules:
+   df-e56rc, df-mqlg5.3) and .env; and from raw, the names and shops
    in transaction descriptions, amounts with cents and a card's last four digits (df-88xr). A pattern
    cannot tell a real account number in a docstring example from a fake one (df-k37o); this list
    can. A number matches with any or no separator between its digits, a name with any whitespace
@@ -32,7 +32,7 @@ audits every version of every file, every commit message and every path ever com
    (leakguard_values says how each kind is found and what it lets through on purpose). The
    data comes from GETFINANCE_DATA (a workspace's data/ directory), from each workspace listed in
    the gitignored .leakguard-workspaces at the main checkout's root, and from the main checkout's
-   finance workspace's data/ (scripts/finance_workspace.py) when it holds raw/ or edicao.db and is not the demo's synthetic data
+   finance workspace's data/ (scripts/finance_workspace.py) when it holds raw/ and is not the demo's synthetic data
    (raw/SYNTHETIC); all of these also from a worktree.
    A source that names no data, or yields no value, fails the check. With no source at all the
    check fails too, and says what to set, except in CI (no real data there by design) and where
