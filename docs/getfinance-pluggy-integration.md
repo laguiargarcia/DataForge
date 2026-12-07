@@ -215,8 +215,8 @@ What it does not do:
 - **An account with no bank code is never joined** (an item with no BANK account, or a connector
   that sends only agency/account): two such accounts with the same last 4 digits cannot be told
   from one, so `dim_accounts` fails as above.
-- **A correction made on a transaction of the old id does not follow its twin** (`data/edicao.db`
-  keys corrections by transaction id; df-z9tvs, open): the twin goes back to its automatic category.
+- **A correction made on a transaction of the old id does not follow its twin** (the edits
+  key corrections by transaction id; df-z9tvs, open): the twin goes back to its automatic category.
 - Not checked against Pluggy itself: that a re-created item returns the same day, amount and
   description (nobody has reconnected since the rule exists; a switch of connector may well change
   the descriptions). A transaction that does not match is not a twin. On a bank account a POSTED

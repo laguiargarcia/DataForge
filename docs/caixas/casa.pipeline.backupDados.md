@@ -60,5 +60,5 @@ cannot be rebuilt.
 | --- | --- | --- |
 | DataForge launches the task | `arquitetura/componentes-pipeline.c4::tasksHoje->backupDadosHoje` | `docs/architecture-v2/engine-interface.md` |
 | loads [functions](casa.pipeline.functions.md) by exec (connections) | `arquitetura/componentes-pipeline.c4::backupDadosHoje->functionsHoje` | none |
-| reads lake raw and `cleansed/holding_identities`, `edicao.db`, `ninho.db`, statements | the four `-[leitura]->` arrows of `arquitetura/componentes-pipeline.c4::backupDadosHoje` | none (read-only copies) |
+| reads lake raw and `cleansed/holding_identities`, `ninho.db`, statements | the three `-[leitura]->` arrows of `arquitetura/componentes-pipeline.c4::backupDadosHoje` | none (read-only copies) |
 | writes the [zips](casa.backup.md) and deletes the oldest | `arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje` | none |

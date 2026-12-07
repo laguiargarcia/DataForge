@@ -57,7 +57,7 @@ the path of the app database the backup job zips (the `banco_app` connection, th
 | DataForge compat: finds and lists workspaces through the folder registry (default `workspaces/<name>`) and `workspace.yaml` | `arquitetura/componentes-dataforge.c4::compatHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/engine-interface.md` |
 | DataForge API: checks workspace, job, trigger exist | `arquitetura/componentes-dataforge.c4::apiHoje->arquivosWorkspaceHoje` | `docs/subsystems/api.md` |
 | functions, raw2cleansed, cleansed2curated, report (seed) | `arquitetura/componentes-pipeline.c4::functionsHoje->arquivosWorkspaceHoje` and the three arrows after it | none (same container) |
-| ninho: finds `edicao.db` and the pending notices file; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
+| ninho: finds the app database (the edits) and the pending notices file; checks `NINHO_WORKSPACE` is a workspace | `arquitetura/componentes-ninho.c4::financasNinhoHoje->arquivosWorkspaceHoje` | `docs/architecture-v2/edits.md` |
 
 ## Target
 

@@ -13,8 +13,8 @@ A starting plan, not a frozen spec (see `README.md`). Today ninho has three modu
 folder with its own `APIRouter` that the server mounts behind the check that the person has the
 module: finances (`ninho/financas/rotas.py`, `/api/financas/`, plus `/api/admin/contas` mounted
 behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20) and
-the wish list (`ninho/desejos`, `/api/desejos/`). Finances keeps its edits in the finance
-workspace's `data/edicao.db`, not in tables of the app database. The calendar follows in the same mould (df-8x0m.23.21).
+the wish list (`ninho/desejos`, `/api/desejos/`). Finances keeps its edits in tables of the app
+database too, found by the workspace's `banco_app` connection ([edits.md](edits.md), "Where the edits are"). The calendar follows in the same mould (df-8x0m.23.21).
 
 ## What crosses
 
@@ -32,8 +32,7 @@ database, the people of the house (id and name, for a module that marks data as 
 `people-and-visibility.md`), and the built screen.
 
 The app database of ninho is one SQLite file, named by the environment variable `NINHO_BANCO`. The
-finance edits stay in the workspace's `data/edicao.db` until the workspace moves into
-`ninho/financas` (df-8x0m.23.14); every other module uses `NINHO_BANCO`, and finances keeps there the one
+finance edits are tables of it since 2026-12-07 (their names still without the module's prefix: df-oh8va), and finances also keeps there the
 table of the statement PDFs it was sent (`financas_extratos_enviados`: who sent which file).
 
 Only finances uses the lake and asks the engine for a job. A module that needs neither (the list)

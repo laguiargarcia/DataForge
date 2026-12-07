@@ -87,8 +87,8 @@ servidorAlvo = conteiner 'Servidor da casa (ninho)' {
 }
 ```
 
-Sem marca: já roda em prod como está. O que some de hoje e não fica desenhado no alvo: os bancos
-`edicao.db` e `ninho.db`, que viram o banco do app, e os zips do backup, citados na descrição dele
+Sem marca: já roda em prod como está. O que some de hoje e não fica desenhado no alvo: o banco
+`ninho.db`, que vira o banco do app, e os zips do backup, citados na descrição dele
 (com os beads dele). Os extratos em PDF têm caixa própria no alvo, `extratosAlvo`, a pasta
 `ninho-dados/extratos` ao lado do banco do app (df-8x0m.23.35); a seta do backend que grava o PDF
 some com o backend, e quem grava no alvo é o servidor. A tag vem primeiro no corpo do elemento ou da seta.

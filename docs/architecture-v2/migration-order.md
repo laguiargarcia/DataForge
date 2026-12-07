@@ -52,7 +52,7 @@ What moves is only the finance edits: the tables of `data/edicao.db` of the work
 app database (`NINHO_BANCO`; on prod `ninho-dados/ninho.db`). The lake and raw stay where they are
 (part C). The code is df-8x0m.23.14.10; the move on prod is df-8x0m.23.14.11, **done on 2026-12-07**:
 the steps below were followed, the seven tables came out row for row equal to `data/edicao.db`, and
-that file stays as it was at the move until it leaves prod (df-mqlg5.4). What follows is the record of
+that file was deleted from prod the same day, after the checks in df-mqlg5.4. What follows is the record of
 how it was planned and done; the command it names no longer exists ("Going back" below).
 
 **Why it does not undo cleanly.** After the move the edits are typed into the app database, and
@@ -91,7 +91,7 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
 **Going back** was, until df-mqlg5.1, the command's return direction (`migrar-edicoes --volta`):
 it carried the edits tables, with what was edited after the move, back into `edicao.db` and took
 them out of the app database. Lucas said on 2026-12-07 that the move had settled (df-mqlg5), so the
-command and the code that read `edicao.db` were removed, and the file leaves prod in df-mqlg5.4.
+command and the code that read `edicao.db` were removed, and the file was deleted from prod (df-mqlg5.4).
 What is left as a way back is the backup: the zip taken just before the move holds `edicao.db` as
 it was (the weekly job keeps the 8 newest zips, so that one goes out after 8 more runs), and every
 zip since holds `ninho.db` with the edits in it. Putting a `ninho.db` back also undoes what the

@@ -13,8 +13,7 @@
 //   contêiner ou banco do alvo.c4 (servidorHoje é nucleoAlvo; historicoHoje, historicoRunsAlvo).
 // - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
 //   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
-//   a task extrato e o backup leem. O ninho.db e o edicao.db são o banco do app: as duas cópias do
-//   backup viram uma seta só.
+//   a task extrato e o backup leem. O ninho.db é o banco do app.
 // - O que saiu do DataForge saiu do hoje e do alvo: a hospedagem de apps, a janela do app e o atalho
 //   (df-8x0m.23.62), a rota genérica de tabelas e as leituras Delta (df-8x0m.23.63).
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
@@ -132,7 +131,7 @@ model {
     financasNinhoAlvo = componente 'Finanças' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o banco do app pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
         bead ['df-8x0m.23.14', 'df-8x0m.23.6.8']
@@ -249,7 +248,7 @@ model {
     arquivosWorkspaceAlvo = banco 'Arquivos do workspace: workspace.yaml, jobs, conexões e config' {
       #muda
       link ../docs/caixas/casa.pipeline.arquivosWorkspace.md 'doc'
-      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge'
+      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge'
       technology 'YAML e CSV'
       metadata {
         bead 'df-8x0m.23.14'
@@ -259,7 +258,7 @@ model {
     backupDadosAlvo = componente 'backup' {
       #muda
       link ../docs/caixas/casa.pipeline.backupDados.md 'doc'
-      description 'Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)'
+      description 'Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)'
       technology 'Python'
       metadata {
         bead 'df-8x0m.19'
@@ -287,7 +286,7 @@ model {
     regrasAlvo = componente 'Regras de edição e classificação' {
       #servidoPelaProd
       link ../docs/caixas/casa.pipeline.regras.md 'doc'
-      description 'edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam'
+      description 'edicao (abre as edições no banco do app e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam'
       technology 'Python, SQLite'
       metadata {
         codigo ['ninho/financas/regras/__init__.py', 'ninho/financas/regras/classificacao.py', 'ninho/financas/regras/edicao.py']
@@ -296,7 +295,7 @@ model {
     reportAlvo = componente 'report' {
       #muda
       link ../docs/caixas/casa.pipeline.report.md 'doc'
-      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)'
+      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)'
       technology 'Python, polars, deltalake'
       metadata {
         bead 'df-8x0m.23.14'

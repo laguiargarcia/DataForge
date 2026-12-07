@@ -161,7 +161,7 @@ exists, not that it still does what the doc says.
 A doc may also cite code by line, as `path:N` or `path:N-M` (a dotfile like `.gitignore:3` too; a
 name without an extension, like `Makefile:4`, is not read as a citation). A bare `:N` or `:N-M`
 belongs to the last file cited before it in the same doc: by a citation, or by a name alone in
-backticks that is a file git tracks. A name alone that is no tracked file, like `edicao.db`, does
+backticks that is a file git tracks. A name alone that is no tracked file, like `ninho.db`, does
 not count and leaves the last file as it was; a name alone that could be several files makes the
 next bare `:N` fail, and so does one that is no tracked file but ends like a file whose symbols
 are read (`.py`, `.c4`, `.yaml`...): a moved or misspelt file, whose `:N` would else be checked
