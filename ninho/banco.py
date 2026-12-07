@@ -3,7 +3,7 @@ docs/architecture-v2/edits.md).
 
 Here: the finance edits, each with an owner (a person's id). They are in the file the workspace's
 pipeline reads them from, so the pipeline sees an edit without a copy: the app database of the house
-(the ``banco_app`` connection, the file of ``NINHO_BANCO``) once it holds their tables, and
+(the ``banco_app`` connection: on prod, the file of ``NINHO_BANCO``) once it holds their tables, and
 ``data/edicao.db`` (the ``edicao`` connection) until they are moved there (df-8x0m.23.14.10). The server
 creates the file and its tables on first use; the pipeline opens it read-only.
 """

@@ -15,7 +15,6 @@ import polars as pl
 from pathlib import Path
 from urllib.parse import urlsplit
 from dotenv import load_dotenv
-from ninho.financas.regras.edicao import onde as where_the_edits_are
 
 load_dotenv()
 
@@ -222,12 +221,6 @@ def _connection_config(name: str) -> dict:
 
 def _connection_root(name: str) -> Path:
     return _workspace_root() / _connection_config(name)["path"]
-
-
-def _edits_file() -> Path:
-    # Where the finance edits are (df-8x0m.23.14.10): the app database once it holds them, data/edicao.db
-    # until then. Every script that opens the edits asks here.
-    return where_the_edits_are(_connection_root("banco_app"), _connection_root("edicao"))
 
 
 # The temp file write_parquet_partition writes before moving it onto data.parquet (df-ahua.10.5).

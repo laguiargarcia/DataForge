@@ -164,6 +164,22 @@ def test_os_scripts_do_pipeline_abrem_o_banco_de_edicoes_so_para_leitura(script)
     assert "import abrir," not in fonte
 
 
+SCRIPTS_QUE_ABREM_AS_EDICOES = ["report/classify.py", "report/carga_inicial_edicao.py",
+                                "cleansed2curated/cleansed2curated_accounts.py",
+                                "cleansed2curated/cleansed2curated_conferencia_saldo.py",
+                                "cleansed2curated/cleansed2curated_investments.py"]
+
+
+def test_todo_script_do_pipeline_que_abre_as_edicoes_pergunta_onde_elas_estao():
+    """df-8x0m.23.14.10.1: only the backup, which zips both files, names the old file by itself."""
+    escolha = 'onde(_connection_root("banco_app"), _connection_root("edicao"))'
+    nomeiam = {s.relative_to(WORKSPACE / "scripts").as_posix(): s.read_text(encoding="utf-8")
+               for s in (WORKSPACE / "scripts").rglob("*.py") if '_connection_root("edicao")' in s.read_text(encoding="utf-8")}
+    assert set(nomeiam) == {*SCRIPTS_QUE_ABREM_AS_EDICOES, "backup/backup_dados.py"}
+    for script in SCRIPTS_QUE_ABREM_AS_EDICOES:
+        assert nomeiam[script].count('_connection_root("edicao")') == nomeiam[script].count(escolha) == 1, script
+
+
 def test_pasta_que_nao_e_um_workspace_nao_ganha_banco(cliente, tmp_path, monkeypatch):
     vazia = tmp_path / "vazia"
     vazia.mkdir()

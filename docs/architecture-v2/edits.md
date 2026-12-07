@@ -230,8 +230,8 @@ that moves them is df-8x0m.23.14.10.2, and its way back is in
   and `data/edicao.db` otherwise. It only reads and creates neither file. So the code reaches prod
   before the data moves and nothing changes there, and taking the tables out of the app database
   sends everyone back to `data/edicao.db`.
-- Everyone who opens the edits asks it. The pipeline scripts, through `functions.py::_edits_file`
-  (`classify`, `dim_accounts`, the balance check, `dim_investments` and the seed), with the two files
+- Everyone who opens the edits asks it. The pipeline scripts (`classify`, `dim_accounts`, the
+  balance check, `dim_investments` and the seed) call it with the two files
   named by the workspace's connections: `banco_app` (`../../ninho-dados/ninho.db`, outside the
   workspace like `extratos`) and `edicao`. The server, through `ninho/banco.py::caminho`, which reads the
   same two connections, so the server and the pipeline cannot name different files. On prod the
@@ -244,7 +244,7 @@ that moves them is df-8x0m.23.14.10.2, and its way back is in
   `test_classify_script.py::test_com_as_tabelas_de_edicoes_no_banco_do_app_a_carga_e_a_classificacao_usam_ele`,
   `tests/ninho/test_edicoes.py::test_com_as_edicoes_no_banco_do_app_a_correcao_e_o_aplicar_passam_por_ele`
   (one file for the people and the edits, a correction, the apply, and `data/edicao.db` byte for byte
-  as it was).
+  as it was) and `::test_todo_script_do_pipeline_que_abre_as_edicoes_pergunta_onde_elas_estao`.
 
 ## Decision
 

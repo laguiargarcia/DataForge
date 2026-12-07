@@ -4,7 +4,7 @@ account is, which it mounts for people with the admin mark. Here the calls of th
 are only translated to HTTP.
 
 The routes read the GetFinance workspace named by ``NINHO_WORKSPACE`` (its ``data/curated`` holds
-the published tables) on every request; finances keeps its edits there, not in the app database.
+the published tables) on every request; finances keeps its edits there until they are moved into the app database (``ninho/banco.py``).
 """
 import logging
 import os
