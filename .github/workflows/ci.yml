@@ -111,7 +111,7 @@ jobs:
           # renovate: datasource=github-releases depName=gitleaks/gitleaks extractVersion=^v(?<version>.*)$
           GITLEAKS_VERSION: 8.30.1
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         # Python comes from .python-version and every version from uv.lock (df-n8ac.12): the same
         # environment dev and prod install. Both uv's package cache and the Python download are cached.
         with: { enable-cache: true, cache-python: true }
@@ -125,7 +125,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: uv.lock is the resolution of pyproject.toml
         # Every other step installs with --frozen, which never compares the two. A dependency PR
@@ -162,7 +162,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Qt system libraries (some engine tests import the GUI modules)
         uses: ./.github/actions/qt-libs   # from a cache of the .deb files, no apt-get update (df-n8ac.58)
@@ -242,7 +242,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Qt system libraries
         uses: ./.github/actions/qt-libs   # from a cache of the .deb files, no apt-get update (df-n8ac.58)
@@ -277,7 +277,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install
         run: uv sync --frozen
@@ -391,7 +391,7 @@ jobs:
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
           python3 -S scripts/arquitetura/indice_docs.py conferir 2>&1 | tee "$GITHUB_WORKSPACE/report/arquitetura-indice.txt"
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         # The next step parses every tracked .py with ast: it needs the repo's Python
         # (.python-version), not the runner's python3, which refuses newer syntax.
         with: { enable-cache: true, cache-python: true }
@@ -430,7 +430,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install
         run: uv sync --frozen
@@ -513,7 +513,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true }   # no cache-python: uv uses the runner's Python here, nothing to cache (df-jm78)
       - name: Install
         run: uv sync --frozen
@@ -549,7 +549,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true }   # no cache-python: uv uses the runner's Python here, nothing to cache (df-jm78)
       - name: Install
         run: uv sync --frozen
@@ -621,7 +621,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Qt system libraries
         uses: ./.github/actions/qt-libs   # from a cache of the .deb files, no apt-get update (df-n8ac.58)
@@ -652,7 +652,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install
         run: uv sync --frozen
@@ -697,7 +697,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # blame and new-code detection
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install coverage (the dev group, without the project)
         run: uv sync --frozen --only-group dev
@@ -763,7 +763,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }   # the merge base with the PR's base branch, or the commit before the push
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Costs of the last full run
         uses: actions/cache/restore@v6
@@ -817,7 +817,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install into .venv (testloop.toml runs .venv/bin/python)
         run: uv sync --frozen
@@ -884,7 +884,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         if: env.GATE == 'true'
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         if: env.GATE == 'true'
         with: { enable-cache: true, cache-python: true }
       - uses: actions/download-artifact@v8
@@ -966,7 +966,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install
         run: uv sync --frozen
@@ -991,7 +991,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true }   # no cache-python: uv uses the runner's Python here, nothing to cache (df-jm78)
       - uses: actions/download-artifact@v8
         # dist/ is not versioned: the wheel takes it from the tree (df-n8ac.56.2).
