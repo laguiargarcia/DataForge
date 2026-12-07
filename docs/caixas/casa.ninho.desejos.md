@@ -16,7 +16,7 @@ by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m
 - Serves `/api/desejos` (`ninho/desejos/rotas.py::rotas`; what each route takes and answers:
   `docs/commands.md`, "The wishlist"), with the rules in `ninho/desejos/desejos.py`.
 - Never reads the people itself: the route hands it the caller's id and the people of the house
-  (`desejos.py:5-9`, `rotas.py::_nomes`).
+  (`desejos.py:5-9`, `rotas.py::_casa`).
 - Does not check who calls: mounted behind the login and the module `desejos`
   (`ninho/servidor/app.py:74`).
 
