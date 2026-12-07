@@ -16,14 +16,14 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 
 | Task | Script | Reads | Writes `curated.` |
 | --- | --- | --- | --- |
-| `classify` | `classify.py` | `fact_transaction`, `edicao.db` | `fact_transaction_classified`, `edicao_aplicada` |
+| `classify` | `classify.py` | `fact_transaction`, the edits (`ninho.db`) | `fact_transaction_classified`, `edicao_aplicada` |
 | `report` | `report_curated.py` | seven curated tables (the reads at the top of `report_curated.py`) | the `report_*` tables (`report_curated.py::saidas`) |
-| `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` (`donos.csv`: the owner of each synthetic account) | `edicao.db` |
+| `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` (`donos.csv`: the owner of each synthetic account) | the edits (`ninho.db`) |
 
 ## What it does, and what not
 
 - `classify` routes every live transaction to a category with the dictionary, the rules and the
-  per-transaction corrections of `edicao.db` of the owner of its account (`classify.py::classificada`,
+  per-transaction corrections (the edits) of the owner of its account (`classify.py::classificada`,
   `functions.py::per_owner`; df-8x0m.23.6.8.5): the same description may fall in different categories for
   two people, and one person's correction never reaches another's transaction. A transaction of an account
   nobody owns gets nobody's edits (only the pipeline's tags and the side's default). It then records, per
@@ -37,7 +37,7 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
   once per owner on that owner's rows and the result carries `pessoa` (`ninho/financas/relatorio/report_lib.py::por_pessoa`,
   df-8x0m.23.6.8.6); the rows of accounts nobody owns are a block of their own, `pessoa` null. What each
   input's owner is: [published-tables.md](../architecture-v2/published-tables.md), "The month's sums per person".
-- It does not write the edits: `classify` opens `edicao.db` read-only ([regras](casa.pipeline.regras.md)).
+- It does not write the edits: `classify` opens the edits read-only ([regras](casa.pipeline.regras.md)).
   Only the seed writes, and only to empty tables (header of `carga_inicial_edicao.py`).
 
 ## Rules and invariants
@@ -74,11 +74,11 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
   `tests/test_finance_demo.py` keeps them equal (header of `jobs/finance_demo/job.yaml`).
 - The seed resolves relative CSV paths from the workspace root, not the caller's directory
   (`carga_inicial_edicao.py::_caminho`).
-- `classify` fails when `edicao.db` is missing or nobody has a category: `exigir_categorias`
+- `classify` fails when the app database is missing or nobody has a category: `exigir_categorias`
   raises `RuntimeError` (`ninho/financas/regras/edicao.py::exigir_categorias`; a person with no category yet is fine), and `report` and the
   balance check after it are skipped, so the run fails (through `job_failed`,
   `jobs/finance_daily/job.yaml`). The seed never runs in prod, so a prod
-  workspace without its `edicao.db` (a new machine, `data/` restored without it) fails every daily run.
+  workspace without its `ninho.db` (a new machine, restored without it) fails every daily run.
 
 ## Who it talks to
 
@@ -87,7 +87,7 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 | DataForge tasks → report: launches `classify`, `report`, the seed | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | report → functions: `exec` | [scripts-conventions.md](../scripts-conventions.md) |
 | report → regras: imports `classificacao`, `edicao` | [edits.md](../architecture-v2/edits.md), "The rules" |
-| report → edicao.db: reads (classify), seeds (demo) | [edits.md](../architecture-v2/edits.md) |
+| report → ninho.db: reads (classify), seeds (demo) | [edits.md](../architecture-v2/edits.md) |
 | report → lake: reads and rewrites curated | [published-tables.md](../architecture-v2/published-tables.md) |
 | report → achados: `validate()` in `classify.py` | [achados](casa.pipeline.achados.md) |
 | report → arquivosWorkspace: the seed reads the `config/edicao` CSVs (demo only) | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |

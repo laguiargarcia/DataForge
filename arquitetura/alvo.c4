@@ -57,10 +57,10 @@ model {
     bancoAppAlvo = banco 'Banco do app' {
       #muda #servidoPelaProd
       link ../docs/architecture-v2/edits.md 'doc'
-      description 'O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: na prod as edições moram no ninho.db desde 2026-12-07 (df-8x0m.23.14.11) e nada mais lê o edicao.db do workspace, que sai da prod na df-mqlg5.4; dev, CI e a demo também usam o banco do app (conexão banco_app); falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)'
+      description 'O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: na prod as edições moram no ninho.db desde 2026-12-07 (df-8x0m.23.14.11) e o edicao.db do workspace saiu da prod no mesmo dia (df-mqlg5.4); dev, CI e a demo também usam o banco do app (conexão banco_app); faltam o prefixo financas_ nas tabelas das edições (df-oh8va) e a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)'
       technology 'SQLite'
       metadata {
-        bead ['df-mqlg5', 'df-8x0m.19']
+        bead ['df-oh8va', 'df-8x0m.19']
       }
     }
     extratosAlvo = banco 'Extratos em PDF' {
@@ -127,12 +127,7 @@ model {
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
   casaAlvo.dataforgeAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)'
 
-  casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve (único escritor)' {
-    #muda
-    metadata {
-      bead 'df-mqlg5'
-    }
-  }
+  casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve (único escritor)'
   casaAlvo.servidorAlvo -> casaAlvo.extratosAlvo 'Grava o PDF enviado e lista os guardados'
   casaAlvo.servidorAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas'
   casaAlvo.servidorAlvo -> casaAlvo.dataforgeAlvo 'Pede o job e acompanha pela interface pública (run --detach / run-state --wait)'
@@ -144,12 +139,7 @@ model {
       bead 'df-8x0m.23.10'
     }
   }
-  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as edições como entrada (abrir_leitura); o job backup copia' {
-    #muda
-    metadata {
-      bead 'df-mqlg5'
-    }
-  }
+  casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as edições como entrada (abrir_leitura); o job backup copia'
   casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.extratosAlvo 'O job extrato lê os PDFs como entrada; o job backup copia'
   casaAlvo.pipelineAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)'
   casaAlvo.pipelineAlvo -> outrasFontesAlvo 'Busca dados' {

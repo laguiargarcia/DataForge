@@ -26,6 +26,12 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | --- | --- | --- |
 | docs/caixas/casa.backup.md | Zips do backup | Working on the C4 box casaHoje.backupHoje or the code it covers |
 
+#### Banco do app
+
+| Doc | Boxes | Read when |
+| --- | --- | --- |
+| docs/architecture-v2/edits.md | Banco do app | Changing where finance edits are stored, how a pipeline script reads them, the "apply" flow, or where classification and editing rules are imported from |
+
 #### ninho.db
 
 | Doc | Boxes | Read when |
@@ -51,12 +57,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.dataforge.tasks.md | Tipos de task | When adding a task type, or a python, job, error or message task behaves wrong |
 | docs/subsystems/tasks-message.md | Tipos de task | When configuring an alert, notification, or any `type: message` task |
 | docs/testing.md | Plugin de testes | When writing or debugging tests |
-
-#### edicao.db
-
-| Doc | Boxes | Read when |
-| --- | --- | --- |
-| docs/architecture-v2/edits.md | Banco do app, edicao.db | Changing where finance edits are stored, how a pipeline script reads them, the "apply" flow, or where classification and editing rules are imported from |
 
 #### Extratos em PDF
 

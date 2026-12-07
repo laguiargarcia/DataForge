@@ -77,7 +77,7 @@ per person (df-8x0m.23.6.8.5; `edits.md`, "Edits per person"), and the month's `
 children of df-8x0m.23.6.8.
 
 - **The mark is per account, in the edits database, read by the pipeline.** A table
-  `contas_donos` (`account_uuid -> pessoa_id`) in `data/edicao.db`, written only by the server like
+  `contas_donos` (`account_uuid -> pessoa_id`) among the edits tables of the app database, written only by the server like
   the other edits. The pipeline reads it with the edits, stamps `pessoa` on `dim_account` and from
   there on every published table. Setting or changing an owner is an edit: the version goes up and
   an "apply" publishes it.
@@ -147,7 +147,7 @@ children of df-8x0m.23.6.8.
 
 - People: the table `pessoas` of `NINHO_BANCO` (`ninho/servidor/pessoas.py::_TABELA`), id, name,
   modules, the admin mark. The pipeline does not read this file.
-- Edits: `data/edicao.db` of the workspace, written by the server (`ninho/banco.py::aberto`,
+- Edits: tables of the app database (the workspace's `banco_app` connection), written by the server (`ninho/banco.py::aberto`,
   `ninho/financas/edicoes.py`), read read-only by the pipeline (`ninho/financas/regras/edicao.py::abrir_leitura`).
   Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
   (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per

@@ -4,12 +4,12 @@
 // Decisões (as razões estão nas notas do bead):
 // - ninho/identidade é marca visual (README, PNG, SVG), sem código, e já é do contêiner Telas do ninho:
 //   não entra aqui. ninho/telas também não (df-8x0m.23.47.5).
-// - ninho/banco.py abre o edicao.db pelas regras do workspace e só finanças o usa: fica em finanças, e
+// - ninho/banco.py abre as edições pelas regras do workspace e só finanças o usa: fica em finanças, e
 //   não num componente de banco junto com servidor/banco.py, que abre o ninho.db e fica no núcleo. Um
 //   componente de banco com os dois importaria finanças e seria importado por ela (ciclo).
 // - Seta para fora sai do componente cujo código faz a leitura, a escrita ou a chamada. A CLI de pessoas
 //   roda num processo seu e abre o ninho.db direto, sem o servidor: por isso tem a sua seta para o banco.
-// - Finanças lê no connections.yaml do workspace onde está o edicao.db (ninho/banco.py), e o núcleo
+// - Finanças lê no connections.yaml do workspace onde está o banco do app com as edições (ninho/banco.py), e o núcleo
 //   confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace (ninho/financas/rotas.py):
 //   a seta vai ao banco dos arquivos do workspace, dentro do pipeline (df-8x0m.23.47.14).
 // - A seta que é a única entre o ninho e um contêiner, banco ou pessoa de fora dá o rótulo da aresta da
@@ -55,7 +55,7 @@ model {
     financasNinhoHoje = componente 'Finanças' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
         codigo ['ninho/financas', 'ninho/banco.py']
@@ -120,7 +120,7 @@ model {
       codigo ['ninho/servidor/app.py']
     }
   }
-  // As setas para a CLI do DataForge, o lago e o edicao.db são as únicas dos seus pares: o título de cada
+  // As setas para a CLI do DataForge, o lago e o ninho.db são as únicas dos seus pares: o título de cada
   // uma é o rótulo da vista de contêineres (README, Regras do desenho, 5).
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje 'Pede o job (run --detach) e acompanha (run-state --wait) pela CLI' {
     metadata {
@@ -138,7 +138,7 @@ model {
       codigo ['ninho/financas/edicoes.py', 'ninho/financas/extratos.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {
+  casaHoje.ninhoHoje.financasNinhoHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Lê no connections.yaml onde estão o banco do app (as edições) e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace' {
     metadata {
       codigo ['ninho/banco.py', 'ninho/financas/avisos.py', 'ninho/financas/rotas.py']
     }
@@ -148,7 +148,7 @@ model {
       codigo ['ninho/financas/leitura.py']
     }
   }
-  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje 'Lê e escreve as edições: categorias, regras, correções e explicações' {
+  casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve as edições: categorias, regras, correções e explicações' {
     metadata {
       codigo ['ninho/financas/edicoes.py', 'ninho/banco.py']
     }

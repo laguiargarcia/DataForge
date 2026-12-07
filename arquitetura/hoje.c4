@@ -56,13 +56,7 @@ model {
     bancoNinhoHoje = banco 'ninho.db' {
       #servidoPelaProd
       link ../docs/caixas/casa.bancoNinho.md 'doc'
-      description 'Pessoas, sessões, lista de compras e desejos (fora do repositório; cópia semanal no job backup)'
-      technology 'SQLite'
-    }
-    edicaoHoje = banco 'edicao.db' {
-      #servidoPelaProd
-      link ../docs/architecture-v2/edits.md 'doc'
-      description 'Edições de finanças (data/ do workspace). Escrito em prod pelo ninho (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod'
+      description 'Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod'
       technology 'SQLite'
     }
     extratosHoje = banco 'Extratos em PDF' {
@@ -73,7 +67,7 @@ model {
     }
     backupHoje = banco 'Zips do backup' {
       link ../docs/caixas/casa.backup.md 'doc'
-      description 'Zip semanal de raw, edicao.db, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)'
+      description 'Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)'
       technology 'Pasta de zips, no mesmo disco'
     }
     lagoHoje = banco 'Lago de dados' {
@@ -111,10 +105,10 @@ model {
   casaHoje.dataforgeHoje -> casaHoje.dbDataforgeHoje 'Lê e escreve o histórico de execuções'
 
   casaHoje.pipelineHoje -> casaHoje.lagoHoje 'Grava raw, cleansed e curated; o job backup copia o raw'
-  casaHoje.pipelineHoje -> casaHoje.edicaoHoje 'Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras'
+  casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras'
   casaHoje.pipelineHoje -[leitura]-> casaHoje.extratosHoje 'O job extrato relê; o job backup copia'
 
-  casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos'
+  casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças'
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml' {
     metadata {
       chamada ['arquivo']
@@ -138,12 +132,12 @@ views {
     // pontilhada a seta pipeline -> lago, cujo título já diz que o job backup copia o raw (df-8x0m.23.47.12).
     exclude casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.lagoHoje
     exclude casaHoje.pipelineHoje.publicadasHoje -> casaHoje.lagoHoje
-    // As leituras do edicao.db (classify, conferência de saldo, backup) também: só a semente do finance_demo
+    // As leituras das edições no ninho.db (classify, conferência de saldo, backup) também: só a semente do finance_demo
     // o grava, e o título da seta de contêiner diz as leituras (df-14lf).
     exclude
-      casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje where kind is leitura,
-      casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje,
-      casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.edicaoHoje
+      casaHoje.pipelineHoje.reportHoje -> casaHoje.bancoNinhoHoje where kind is leitura,
+      casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.bancoNinhoHoje,
+      casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.bancoNinhoHoje
     // As leituras dos arquivos e dos scripts do workspace também: o título de cada seta de contêiner já as
     // diz (df-8x0m.23.47.14, df-8x0m.23.47.18).
     exclude

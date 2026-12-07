@@ -46,7 +46,7 @@ where to look up the script that writes a table; what each curated table holds:
   run when their own inputs succeeded (the comment over the data checks in `jobs/finance_daily/job.yaml`).
 - One curated writer at a time, through `depends_on` edges, several only for serialization
   (header comment of `jobs/finance_daily/job.yaml`).
-- `conferencia_saldo` reads the explained differences from `data/edicao.db` read-only
+- `conferencia_saldo` reads the explained differences from the edits (the app database) read-only
   (`cleansed2curated_conferencia_saldo.py::explicacoes`, df-y26v), governed by
   [edits.md](../architecture-v2/edits.md).
 - `dim_accounts` reads from it, read-only too, the owner of each account (`contas_donos`, through
@@ -112,10 +112,10 @@ where to look up the script that writes a table; what each curated table holds:
 | cleansed2curated → conferencias: imports `extrato` and the checks | none (same workspace) |
 | cleansed2curated → regras: imports `classificacao`, `edicao` | [edits.md](../architecture-v2/edits.md), "The rules" |
 | cleansed2curated → lake: reads raw, cleansed, curated; writes curated | [published-tables.md](../architecture-v2/published-tables.md) for the tables a screen reads |
-| cleansed2curated → edicao.db: reads explanations, aliases and the owners of the accounts | [edits.md](../architecture-v2/edits.md) |
+| cleansed2curated → ninho.db: reads explanations, aliases and the owners of the accounts | [edits.md](../architecture-v2/edits.md) |
 | cleansed2curated → extratos: reads the PDFs | none written |
 | cleansed2curated → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | cleansed2curated → arquivosWorkspace: reads institutions and the investments map in `config/` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
 
-The target box (`cleansed2curatedAlvo`) is the same code; the edits reach it from the app database
-of ninho instead of `edicao.db` ([edits.md](../architecture-v2/edits.md)).
+The target box (`cleansed2curatedAlvo`) is the same code, and the edits already reach it from the app database
+of ninho ([edits.md](../architecture-v2/edits.md)).

@@ -83,16 +83,6 @@
       },
       {
         "description": null,
-        "element": "casaHoje.edicaoHoje",
-        "id": "pcCasa.prod.edicaoHoje",
-        "links": [],
-        "metadata": {},
-        "tags": [],
-        "technology": null,
-        "title": "edicao.db"
-      },
-      {
-        "description": null,
         "element": "casaHoje.extratosHoje",
         "id": "pcCasa.prod.extratosHoje",
         "links": [],
@@ -461,7 +451,7 @@
       "title": "Tela da lista de compras"
     },
     {
-      "description": "O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: na prod as edições moram no ninho.db desde 2026-12-07 (df-8x0m.23.14.11) e nada mais lê o edicao.db do workspace, que sai da prod na df-mqlg5.4; dev, CI e a demo também usam o banco do app (conexão banco_app); falta a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)",
+      "description": "O que a pessoa digitou: usuários, lista, desejos, agenda, edições. Não se reconstrói: cópia semanal pelo job backup já em prod. Muda: na prod as edições moram no ninho.db desde 2026-12-07 (df-8x0m.23.14.11) e o edicao.db do workspace saiu da prod no mesmo dia (df-mqlg5.4); dev, CI e a demo também usam o banco do app (conexão banco_app); faltam o prefixo financas_ nas tabelas das edições (df-oh8va) e a cópia fora deste disco. Os extratos em PDF moram numa pasta ao lado (extratosAlvo)",
       "id": "casaAlvo.bancoAppAlvo",
       "kind": "banco",
       "links": [
@@ -472,7 +462,7 @@
       ],
       "metadata": {
         "bead": [
-          "df-mqlg5",
+          "df-oh8va",
           "df-8x0m.19"
         ]
       },
@@ -820,7 +810,7 @@
       "title": "Pipeline do módulo finanças"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge",
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge",
       "id": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "kind": "banco",
       "links": [
@@ -845,7 +835,7 @@
       "title": "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
     },
     {
-      "description": "Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
+      "description": "Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos. Muda: a cópia vai para fora deste disco quando a v2 estiver estável (operations.md, df-8x0m.19)",
       "id": "casaAlvo.pipelineAlvo.backupDadosAlvo",
       "kind": "componente",
       "links": [
@@ -924,7 +914,7 @@
       "title": "Tabelas publicadas"
     },
     {
-      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
+      "description": "edicao (abre as edições no banco do app e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
       "id": "casaAlvo.pipelineAlvo.regrasAlvo",
       "kind": "componente",
       "links": [
@@ -947,7 +937,7 @@
       "title": "Regras de edição e classificação"
     },
     {
-      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
+      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
       "id": "casaAlvo.pipelineAlvo.reportAlvo",
       "kind": "componente",
       "links": [
@@ -1036,7 +1026,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o edicao.db pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o banco do app pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1141,7 +1131,7 @@
       "title": "Sistema da casa"
     },
     {
-      "description": "Zip semanal de raw, edicao.db, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)",
+      "description": "Zip semanal de raw, ninho.db e extratos, fora de qualquer repositório; guarda os 8 mais novos. Ainda no mesmo disco (df-8x0m.19)",
       "id": "casaHoje.backupHoje",
       "kind": "banco",
       "links": [
@@ -1156,7 +1146,7 @@
       "title": "Zips do backup"
     },
     {
-      "description": "Pessoas, sessões, lista de compras e desejos (fora do repositório; cópia semanal no job backup)",
+      "description": "Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
       "id": "casaHoje.bancoNinhoHoje",
       "kind": "banco",
       "links": [
@@ -1459,23 +1449,6 @@
       "title": "dataforge.db"
     },
     {
-      "description": "Edições de finanças (data/ do workspace). Escrito em prod pelo ninho (categorias, regras, correções, explicações); a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias a cada execução, e não roda no edicao.db da prod",
-      "id": "casaHoje.edicaoHoje",
-      "kind": "banco",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/architecture-v2/edits.md"
-        }
-      ],
-      "metadata": {},
-      "tags": [
-        "servidoPelaProd"
-      ],
-      "technology": "SQLite",
-      "title": "edicao.db"
-    },
-    {
       "description": "PDFs do banco, postos à mão na pasta pelo dono ou enviados pela tela de finanças do ninho; não se refazem",
       "id": "casaHoje.extratosHoje",
       "kind": "banco",
@@ -1546,7 +1519,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o edicao.db; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê no connections.yaml do workspace onde está o banco do app com as edições; nele, pelas regras do pacote ninho.financas.regras, lê as categorias, as correções e a versão das edições e grava as correções (cada gravação sobe a versão); compara essa versão com a aplicada no curated para dizer se há edição pendente; e pede ao DataForge (NINHO_DATAFORGE, senão o dataforge do mesmo Python, com o DATAFORGE_HOME dois níveis acima do workspace) o job reclassificar que as aplica",
       "id": "casaHoje.ninhoHoje.financasNinhoHoje",
       "kind": "componente",
       "links": [
@@ -1664,7 +1637,7 @@
       "title": "Achados das validações"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o edicao.db, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente do edicao.db). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as camadas, o ninho e o backend Finanças os leem. Os triggers/ existem só na prod, fora do git",
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). A Definição do workspace, no DataForge, lê e escreve jobs e triggers; o DataForge, as camadas, o ninho e o backend Finanças os leem. Os triggers/ existem só na prod, fora do git",
       "id": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "kind": "banco",
       "links": [
@@ -1686,7 +1659,7 @@
       "title": "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
     },
     {
-      "description": "Task backup do job backup: zip datado de raw, edicao.db, ninho.db e extratos, guarda os mais novos",
+      "description": "Task backup do job backup: zip datado de raw, ninho.db e extratos, guarda os mais novos",
       "id": "casaHoje.pipelineHoje.backupDadosHoje",
       "kind": "componente",
       "links": [
@@ -1832,7 +1805,7 @@
       "title": "raw2cleansed"
     },
     {
-      "description": "edicao (abre o edicao.db e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
+      "description": "edicao (abre as edições no banco do app e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
       "id": "casaHoje.pipelineHoje.regrasHoje",
       "kind": "componente",
       "links": [
@@ -1855,7 +1828,7 @@
       "title": "Regras de edição e classificação"
     },
     {
-      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras do edicao.db a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio",
+      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio",
       "id": "casaHoje.pipelineHoje.reportHoje",
       "kind": "componente",
       "links": [
@@ -2980,13 +2953,9 @@
       "id": "casaAlvo.pipelineAlvo -> casaAlvo.bancoAppAlvo: Lê as edições como entrada (abrir_leitura); o job backup copia",
       "kind": "leitura",
       "links": [],
-      "metadata": {
-        "bead": "df-mqlg5"
-      },
+      "metadata": {},
       "source": "casaAlvo.pipelineAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
       "title": "Lê as edições como entrada (abrir_leitura); o job backup copia"
@@ -3292,13 +3261,9 @@
       "id": "casaAlvo.servidorAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve (único escritor)",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-mqlg5"
-      },
+      "metadata": {},
       "source": "casaAlvo.servidorAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
       "title": "Lê e escreve (único escritor)"
@@ -4721,7 +4686,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos",
+      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -4729,7 +4694,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve: pessoas, sessões, lista, desejos"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças"
     },
     {
       "description": null,
@@ -4779,6 +4744,23 @@
     },
     {
       "description": null,
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve as edições: categorias, regras, correções e explicações",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/edicoes.py",
+          "ninho/banco.py"
+        ]
+      },
+      "source": "casaHoje.ninhoHoje.financasNinhoHoje",
+      "tags": [],
+      "target": "casaHoje.bancoNinhoHoje",
+      "technology": null,
+      "title": "Lê e escreve as edições: categorias, regras, correções e explicações"
+    },
+    {
+      "description": null,
       "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.dataforgeHoje.cliHoje: Pede o job (run --detach) e acompanha (run-state --wait) pela CLI",
       "kind": null,
       "links": [],
@@ -4791,23 +4773,6 @@
       "target": "casaHoje.dataforgeHoje.cliHoje",
       "technology": null,
       "title": "Pede o job (run --detach) e acompanha (run-state --wait) pela CLI"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.edicaoHoje: Lê e escreve as edições: categorias, regras, correções e explicações",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": [
-          "ninho/financas/edicoes.py",
-          "ninho/banco.py"
-        ]
-      },
-      "source": "casaHoje.ninhoHoje.financasNinhoHoje",
-      "tags": [],
-      "target": "casaHoje.edicaoHoje",
-      "technology": null,
-      "title": "Lê e escreve as edições: categorias, regras, correções e explicações"
     },
     {
       "description": null,
@@ -4853,7 +4818,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace",
+      "id": "casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê no connections.yaml onde estão o banco do app (as edições) e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -4867,7 +4832,7 @@
       "tags": [],
       "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
       "technology": null,
-      "title": "Lê no connections.yaml onde estão o edicao.db e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace"
+      "title": "Lê no connections.yaml onde estão o banco do app (as edições) e o arquivo de avisos pendentes do pipeline, e lê esse arquivo; confere pelo workspace.yaml que a pasta do NINHO_WORKSPACE é um workspace"
     },
     {
       "description": null,
@@ -5051,13 +5016,13 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje -> casaHoje.edicaoHoje: Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras",
+      "id": "casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje: Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras",
       "kind": null,
       "links": [],
       "metadata": {},
       "source": "casaHoje.pipelineHoje",
       "tags": [],
-      "target": "casaHoje.edicaoHoje",
+      "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras"
     },
@@ -5157,7 +5122,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.edicaoHoje: Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)",
+      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.bancoNinhoHoje: Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -5169,7 +5134,7 @@
       },
       "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
       "tags": [],
-      "target": "casaHoje.edicaoHoje",
+      "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)"
     },
@@ -5458,7 +5423,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje: A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod",
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.bancoNinhoHoje: A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod",
       "kind": null,
       "links": [],
       "metadata": {
@@ -5466,13 +5431,13 @@
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
-      "target": "casaHoje.edicaoHoje",
+      "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod"
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.edicaoHoje: Lê categorias, regras e correções (classify)",
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.bancoNinhoHoje: Lê categorias, regras e correções (classify)",
       "kind": "leitura",
       "links": [],
       "metadata": {
@@ -5480,7 +5445,7 @@
       },
       "source": "casaHoje.pipelineHoje.reportHoje",
       "tags": [],
-      "target": "casaHoje.edicaoHoje",
+      "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê categorias, regras e correções (classify)"
     },
@@ -6327,11 +6292,11 @@
         {
           "source": "casaHoje.ninhoHoje.financasNinhoHoje",
           "target": "casaHoje.pipelineHoje.arquivosWorkspaceHoje",
-          "title": "Acha o edicao.db no connections.yaml"
+          "title": "Acha o banco do app no connections.yaml"
         },
         {
           "source": "casaHoje.ninhoHoje.financasNinhoHoje",
-          "target": "casaHoje.edicaoHoje",
+          "target": "casaHoje.bancoNinhoHoje",
           "title": "Grava a correção (falta aplicar)"
         },
         {
@@ -6371,7 +6336,7 @@
         },
         {
           "source": "casaHoje.pipelineHoje.reportHoje",
-          "target": "casaHoje.edicaoHoje",
+          "target": "casaHoje.bancoNinhoHoje",
           "title": "Lê categorias, regras e correções"
         },
         {

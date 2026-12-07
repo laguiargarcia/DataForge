@@ -13,7 +13,6 @@ deployment {
       instanceOf casaHoje.pipelineHoje
       instanceOf casaHoje.ninhoHoje
       instanceOf casaHoje.lagoHoje
-      instanceOf casaHoje.edicaoHoje
       instanceOf casaHoje.bancoNinhoHoje
       instanceOf casaHoje.dbDataforgeHoje
       instanceOf casaHoje.extratosHoje
