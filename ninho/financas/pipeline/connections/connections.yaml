@@ -13,7 +13,7 @@ connections:
     path: data/edicao.db
   # The app database of the house server (NINHO_BANCO; <prod>/ninho-dados/ninho.db), outside the
   # workspace like `extratos`. The finance edits are read from it once it holds their tables, and from
-  # `edicao` until then (ninho.financas.regras.edicao.onde, df-8x0m.23.14.10). No pipeline script writes here.
+  # `edicao` until then (ninho.financas.regras.edicao.onde, df-8x0m.23.14.10). No pipeline script writes here; the backup job zips it.
   banco_app:
     type: sqlite_file
     path: ../../ninho-dados/ninho.db
@@ -33,8 +33,8 @@ connections:
   # The bank statement PDFs (df-z4fh.5): the bank only exports PDF. The owner drops them here by hand or
   # uploads them through the ninho finance screen (the house server's POST /api/financas/extratos writes here). Read by the
   # task `extrato`; no pipeline script writes here. No rebuild: the backup job zips it with raw.
-  # A folder of the house server beside its database, outside the workspace like the backup job's
-  # `ninho` param: <prod>/ninho-dados/extratos (df-8x0m.23.35, df-qut6.1).
+  # A folder of the house server beside its database (`banco_app`), outside the workspace:
+  # <prod>/ninho-dados/extratos (df-8x0m.23.35, df-qut6.1).
   extratos:
     type: pdf_dir
     path: ../../ninho-dados/extratos/

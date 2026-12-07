@@ -17,7 +17,7 @@ outside the GetFinance workspace (connection `extratos`, type `pdf_dir`, path `.
 `data/extratos/` in df-qut6.1). It holds the bank's statement PDFs. The bank exports only PDF, and a PDF
 cannot be rebuilt (the comment over `::extratos`, "No rebuild"; df-z4fh.5). The test
 `tests/test_backup.py::test_the_statement_folder_of_prod_sits_beside_the_house_app_database` keeps the
-connection beside the backup job's `ninho` param.
+connection beside the `banco_app` connection.
 
 **In the target** (`casaAlvo.extratosAlvo`): the same folder, written only by the house
 server (the PC Finanças app, the other writer, was deleted in df-8x0m.23.61): `POST` and `GET

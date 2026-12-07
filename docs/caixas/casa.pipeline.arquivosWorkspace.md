@@ -42,7 +42,7 @@ jobs ([agendador](agendador.md)).
 
 `tests/test_job_wiring.py` (with the check of the published tables in each job) and
 `tests/test_finance_daily_dag.py` of the workspace check the jobs;
-the backup job's `ninho` path is pinned by `tests/test_backup.py::test_the_backup_job_names_the_house_app_database_of_prod`.
+the path of the app database the backup job zips (the `banco_app` connection, the job's params give none) is pinned by `tests/test_backup.py::test_the_house_app_database_of_prod_has_one_name_the_connection`.
 
 ## Known traps
 

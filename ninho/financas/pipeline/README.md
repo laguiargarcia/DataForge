@@ -93,7 +93,7 @@ Rules that follow from this table:
 `jobs/backup` (trigger `triggers/backup.yaml`, weekly) zips `data/raw/`, a consistent copy of
 `data/edicao.db`, the statement PDFs of `../../ninho-dados/extratos/` (the connection `extratos`), the Delta folder
 `data/cleansed/holding_identities/` (where the lake has it) and a consistent copy of the house app's
-database (`../../ninho-dados/ninho.db`, the param `ninho`; where it does not exist the zip goes without it) into `../../../_backups/GetFinance/` (relative to the prod workspace, so
+database (`../../ninho-dados/ninho.db`, the `banco_app` connection; where it does not exist the zip goes without it) into `../../../_backups/GetFinance/` (relative to the prod workspace, so
 `projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
 `data/raw/`, `edicao.db` over `data/edicao.db`, `extratos/` over `../../ninho-dados/extratos/` and
