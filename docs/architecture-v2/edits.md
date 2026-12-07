@@ -238,8 +238,10 @@ that moves them is df-8x0m.23.14.10.2, and its way back is in
   `banco_app` connection is the file of `NINHO_BANCO`.
 - The table names do not change with the move (the same SQL serves both files); the module's prefix
   that [server-modules.md](server-modules.md) asks for waits until `data/edicao.db` is gone (df-oh8va).
+- **Prod's edits are in the app database since 2026-12-07** (df-8x0m.23.14.11); its `data/edicao.db`
+  is the copy of that moment, which nobody writes any more.
 - Dev, CI and `finance_demo` stay on `data/edicao.db`: a fresh clone has no edits tables in an app
-  database. They move when `data/edicao.db` goes (df-mqlg5). The `backup` job is unchanged: it zips both files.
+  database. They move when `data/edicao.db` goes (df-mqlg5). The `backup` job zips both files and fails without the one the edits are in (df-our8y).
 - Tests: `ninho/financas/pipeline/tests/test_edicao.py::test_as_edicoes_estao_no_banco_do_app_so_quando_ele_tem_as_tabelas_delas`,
   `test_classify_script.py::test_com_as_tabelas_de_edicoes_no_banco_do_app_a_carga_e_a_classificacao_usam_ele`,
   `tests/ninho/test_edicoes.py::test_com_as_edicoes_no_banco_do_app_a_correcao_e_o_aplicar_passam_por_ele`
