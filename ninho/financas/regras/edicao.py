@@ -267,6 +267,7 @@ def onde(banco_app: Path, antigo: Path) -> Path:
         return banco_app if _tem_tabela(conn, T_VERSAO) else Path(antigo)
 
 
+_O_ANTIGO = "o banco de edições do workspace"   # como as recusas de uma mudança chamam o data/edicao.db
 _OUTRO = "outro"   # o nome, na conexão, do segundo arquivo de uma mudança
 
 
@@ -321,10 +322,10 @@ def levar_para_o_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
     nada, quando um dos arquivos falta, quando o banco do app já tem as edições (um segundo uso não põe as
     de antes por cima das novas) ou quando o `antigo` ainda é de antes das pessoas."""
     banco_app, antigo = Path(banco_app), Path(antigo)
-    for arquivo, nome in ((banco_app, "o banco do app"), (antigo, "o banco de edições do workspace")):
+    for arquivo, nome in ((banco_app, "o banco do app"), (antigo, _O_ANTIGO)):
         if not arquivo.is_file():
             raise Recusa("ausente", f"{nome} não existe")
-    _exigir_de_agora(antigo, "o banco de edições do workspace")
+    _exigir_de_agora(antigo, _O_ANTIGO)
 
     def passo(conn: sqlite3.Connection) -> dict[str, int]:
         if _tem_tabela(conn, T_VERSAO):
@@ -347,7 +348,7 @@ def trazer_do_banco_do_app(banco_app: Path, antigo: Path) -> dict[str, int]:
     if not banco_app.is_file():
         raise Recusa("ausente", "o banco do app não tem as edições")
     if antigo.is_file():
-        _exigir_de_agora(antigo, "o banco de edições do workspace")
+        _exigir_de_agora(antigo, _O_ANTIGO)
 
     def passo(conn: sqlite3.Connection) -> dict[str, int]:
         if not all(_tem_tabela(conn, tabela, _OUTRO) for tabela in _TODAS):
