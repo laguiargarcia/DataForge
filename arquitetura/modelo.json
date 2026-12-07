@@ -5115,20 +5115,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.edicaoHoje: Copia pela API de backup do SQLite",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
-      },
-      "source": "casaHoje.pipelineHoje.backupDadosHoje",
-      "tags": [],
-      "target": "casaHoje.edicaoHoje",
-      "technology": null,
-      "title": "Copia pela API de backup do SQLite"
-    },
-    {
-      "description": null,
       "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.extratosHoje: Copia os PDFs",
       "kind": "leitura",
       "links": [],

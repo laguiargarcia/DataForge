@@ -34,9 +34,9 @@ merchant key: the first rule whose `match` hits the description has its `strip` 
 `MERCHANT_NORM_CONFIG` points at another rules file.
 
 Layer paths live in `connections/connections.yaml`, resolved relative to the workspace root.
-The pipeline's data (raw Parquet, cleansed/curated Delta tables) and its inputs (the edits in the app database, the
-statement PDFs of `extratos/`, which no pipeline script writes: `connections/connections.yaml::connections.extratos`)
-live under `data/` (gitignored). Which file holds DataForge's task rows (`execucoes`) and run rows
+The pipeline's data (raw Parquet, cleansed/curated Delta tables) lives under `data/` (gitignored); its inputs from the
+house app (the edits in the app database and the statement PDFs of `extratos/`, which no pipeline script writes:
+`connections/connections.yaml::connections.extratos`) live outside the workspace, in `../../ninho-dados/`. Which file holds DataForge's task rows (`execucoes`) and run rows
 (`job_runs`), and which one `execucoes` reads: `docs/subsystems/db.md`, "Where the rows live"
 (DataForge df-ahua.16.14); `jobs run` writes no run row (`dataforge/cli.py::jobs_run`).
 

@@ -433,9 +433,9 @@ def test_task_imprime_contagens_e_os_mais_novos_sem_valores(tmp_path, capsys):
 
 
 def test_task_le_as_explicacoes_do_banco_de_edicao(tmp_path):
-    # df-y26v: a marca feita no app (edicao.db) chega à tabela; o aviso da quebra não sai para ela.
+    # df-y26v: a marca feita no app chega à tabela; o aviso da quebra não sai para ela.
     _seed(tmp_path, 40.0, 40.0, dono="p-ana")
-    conn = abrir(tmp_path / "banco_app")   # a conexão edicao do teste é o próprio arquivo
+    conn = abrir(tmp_path / "banco_app")   # a conexão banco_app do teste é o próprio arquivo
     salvar_explicacao(conn, "p-ana", "banco-conta-0001", "2026-06-02T19:00:00+00:00", -20.0, MOTIVO)
     conn.close()
     _run(tmp_path, 4)

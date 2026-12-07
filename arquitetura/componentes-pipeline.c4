@@ -406,11 +406,6 @@ model {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
-  casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.edicaoHoje 'Copia pela API de backup do SQLite' {
-    metadata {
-      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
-    }
-  }
   casaHoje.pipelineHoje.backupDadosHoje -[leitura]-> casaHoje.bancoNinhoHoje 'Copia no job backup (semanal), pela API de backup do SQLite' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']

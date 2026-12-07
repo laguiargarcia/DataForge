@@ -1,8 +1,8 @@
 """edicao.py — as tabelas que o usuário edita (dicionário de categorias, mapeamento, correções por
 transação e divergências da conferência pelo saldo marcadas como explicadas), em SQLite, e a versão delas.
 
-O banco fica em data/ (conexão `edicao` do connections.yaml): é ambiente, nenhum deploy o leva,
-então uma edição nunca é sobrescrita e cada workspace tem as suas. O ETL só lê, por `abrir_leitura`; quem escreve é o
+O banco é o do app da casa (conexão `banco_app` do connections.yaml, fora do workspace): é ambiente, nenhum deploy o leva,
+então uma edição nunca é sobrescrita. O ETL só lê, por `abrir_leitura`; quem escreve é o
 servidor do ninho (e é ele quem migra), a carga inicial (uma vez), pelas funções de escrita no fim deste módulo. Cada uma valida, grava e soma 1 em `versao` numa transação só; uma
 gravação recusada levanta `Recusa` e não muda nada.
 

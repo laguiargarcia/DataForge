@@ -20,9 +20,9 @@ rebuilt.
 | `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py::_TABELA`) |
 | `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py::_TABELAS`) |
 
-- The finance edits are not here yet: they stay in the workspace's `data/edicao.db` until a command
-  moves their tables here, and the server and the pipeline then read them from this file
-  (df-8x0m.23.14.10; `docs/architecture-v2/edits.md`, "Where the edits are").
+- The finance edits are tables of this file too, without the module's prefix yet (df-oh8va); the
+  server and the pipeline find it by the workspace's `banco_app` connection
+  (df-8x0m.23.14.10, df-mqlg5.1; `docs/architecture-v2/edits.md`, "Where the edits are").
 
 ## Rules and invariants
 

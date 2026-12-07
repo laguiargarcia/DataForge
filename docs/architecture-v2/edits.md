@@ -58,7 +58,7 @@ unless said otherwise:
   "apply" route, `tests/ninho/test_aplicar.py::test_aplicar_devolve_um_id_o_andamento_chega_a_sucesso_e_a_categoria_nova_aparece`;
   with the server as a process over HTTP, `tests/ninho/test_esqueleto.py`.
 - only the server writes, and never into a folder that is not a workspace:
-  `test_pasta_que_nao_e_um_workspace_nao_ganha_banco`, `test_sem_edicoes_no_banco_do_app_elas_sao_o_arquivo_da_conexao_edicao_do_workspace`.
+  `test_pasta_que_nao_e_um_workspace_nao_ganha_banco`, `test_as_edicoes_sao_o_arquivo_da_conexao_banco_app_do_workspace`.
 
 Left for later: the `sys.path` rule of the quality gate (df-8x0m.23.14.5; the rules themselves are the
 package `ninho.financas.regras` since df-8x0m.23.14.4); the seed

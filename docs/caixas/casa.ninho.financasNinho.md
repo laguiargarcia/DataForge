@@ -156,12 +156,13 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 - The edits have an owner, the person's id: the routes pass the person logged in and the ids of the people with
   the module, with which the first open migrates a database from before the owners; more than one such
   person refuses with 409 ([edits.md](../architecture-v2/edits.md), "Edits per person").
-- ninho creates `edicao.db` when it is missing, folder, file and schema, even on a
-  `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls the workspace's `edicao.abrir`
-  (`ninho/financas/regras/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). The
-  opposite of `ninho.db`, whose folder the server never creates ([ninho.db](casa.bancoNinho.md)).
-- `ninho/banco.py` opens the finance edits file, not the app database; that is
-  `ninho/servidor/banco.py` ([ninho.db](casa.bancoNinho.md)).
+- ninho creates the edits file when it is missing, folder, file and schema, even on a
+  `GET /api/financas/edicoes`: `ninho/banco.py::aberto` calls `edicao.abrir`
+  (`ninho/financas/regras/edicao.py::abrir`; `ninho/financas/edicoes.py::ler`). In dev or a test whose
+  workspace has no `../../ninho-dados`, that creates the folder outside the workspace; on prod it is the
+  folder of `NINHO_BANCO`, whose absence already answers 503 ([ninho.db](casa.bancoNinho.md)).
+- `ninho/banco.py` opens the file of the workspace's `banco_app` connection, `ninho/servidor/banco.py`
+  the one of `NINHO_BANCO`: the same file on prod, not necessarily in dev ([ninho.db](casa.bancoNinho.md)).
 
 ## Who it talks to
 

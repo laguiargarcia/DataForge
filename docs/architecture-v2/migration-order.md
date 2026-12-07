@@ -85,7 +85,7 @@ back is never "restore `ninho.db`": it is to carry the edits tables back.
 3. Write down the row count of each edits table and each person's version (counts only, never a
    value), in the bead.
 4. Run the migration (`python -m ninho financas migrar-edicoes`, with prod's `.venv-prod`, `NINHO_BANCO`
-   and `NINHO_WORKSPACE`; [edits.md](edits.md), "Moving the edits"), compare the counts and the versions, start the server, run `reclassificar`,
+   and `NINHO_WORKSPACE`), compare the counts and the versions, start the server, run `reclassificar`,
    and ask prod the finance routes (`CLAUDE.md`, "Served by prod").
 
 **Going back** was, until df-mqlg5.1, the command's return direction (`migrar-edicoes --volta`):
