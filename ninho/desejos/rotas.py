@@ -1,6 +1,6 @@
 """The routes of the wishlist under ``/api/desejos``. The server mounts this router behind the login,
-for people who have the module ``desejos``, and hands each route the person calling and the people
-of the house; here the calls of ``desejos`` are only translated to HTTP. Every route that answers a
+for people who have the module ``desejos``, and hands each route the person calling, the people
+of the house and which of them have the module; here the calls of ``desejos`` are only translated to HTTP. Every route that answers a
 wish hands the rules the person calling, so the wish comes back as that person sees it (the owner
 never sees the surprise gift's mark)."""
 import sqlite3
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, StrictBool
 
 from ninho.desejos import desejos
-from ninho.servidor.dependencias import Casa, Pessoa, conexao
+from ninho.servidor.dependencias import Casa, Pessoa, com_modulo, conexao
 
 rotas = APIRouter(prefix="/api/desejos")
 
@@ -41,30 +41,33 @@ def _invalido(erro: desejos.Invalido) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro))
 
 
-def _nomes(casa: list[dict]) -> dict[str, str]:
-    return {pessoa["id"]: pessoa["nome"] for pessoa in casa}
+def _casa(casa: Casa, com_desejos: Annotated[set[str], Depends(com_modulo("desejos"))]) -> desejos.Casa:
+    return desejos.Casa({pessoa["id"]: pessoa["nome"] for pessoa in casa}, com_desejos)
+
+
+DaCasa = Annotated[desejos.Casa, Depends(_casa)]
 
 
 @rotas.get("")
-def listar(conn: Conexao, quem: Pessoa, casa: Casa) -> dict:
+def listar(conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """Every wish with its notes: the ones not fulfilled first (newest on top), then the fulfilled ones."""
-    return {"desejos": desejos.listar(conn, quem["id"], _nomes(casa))}
+    return {"desejos": desejos.listar(conn, quem["id"], casa)}
 
 
 @rotas.post("", status_code=status.HTTP_201_CREATED)
-def adicionar(corpo: NovoDesejo, conn: Conexao, quem: Pessoa, casa: Casa) -> dict:
+def adicionar(corpo: NovoDesejo, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """The new wish, with the name of the person logged in as who added it."""
     try:
-        return desejos.adicionar(conn, corpo.model_dump(), quem["id"], _nomes(casa))
+        return desejos.adicionar(conn, corpo.model_dump(), quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
 
 
 @rotas.patch("/{id_}")
-def editar(id_: str, corpo: Edicao, conn: Conexao, quem: Pessoa, casa: Casa) -> dict:
+def editar(id_: str, corpo: Edicao, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """Change the title, whose it is or whether it is fulfilled; only the fields sent change."""
     try:
-        return desejos.editar(conn, id_, corpo.model_dump(exclude_unset=True), quem["id"], _nomes(casa))
+        return desejos.editar(conn, id_, corpo.model_dump(exclude_unset=True), quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
@@ -80,10 +83,10 @@ def apagar(id_: str, conn: Conexao) -> None:
 
 
 @rotas.post("/{id_}/anotacoes", status_code=status.HTTP_201_CREATED)
-def anotar(id_: str, corpo: NovaAnotacao, conn: Conexao, quem: Pessoa, casa: Casa) -> dict:
+def anotar(id_: str, corpo: NovaAnotacao, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """Add a note at the end of the wish; answers the wish."""
     try:
-        return desejos.anotar(conn, id_, corpo.texto, quem["id"], _nomes(casa))
+        return desejos.anotar(conn, id_, corpo.texto, quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
@@ -99,11 +102,11 @@ def desanotar(id_: str, anotacao_id: str, conn: Conexao) -> None:
 
 
 @rotas.put("/{id_}/presente")
-def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: Casa) -> dict:
+def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """"Vou dar": the person calling will give this wish of another person; answers the wish. The
     owner's own wish and a wish of both are 422, the same whether or not someone marked it."""
     try:
-        return desejos.marcar(conn, id_, quem["id"], _nomes(casa))
+        return desejos.marcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
@@ -113,10 +116,10 @@ def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: Casa) -> dict:
 
 
 @rotas.delete("/{id_}/presente", status_code=status.HTTP_204_NO_CONTENT)
-def desmarcar(id_: str, conn: Conexao, quem: Pessoa) -> None:
+def desmarcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
     """Undo one's own "vou dar"; the owner gets the same 422 as when marking."""
     try:
-        desejos.desmarcar(conn, id_, quem["id"])
+        desejos.desmarcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:

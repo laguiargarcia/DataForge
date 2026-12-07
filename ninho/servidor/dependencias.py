@@ -124,3 +124,14 @@ def pessoas_da_casa(conn: Annotated[sqlite3.Connection, Depends(conexao)]) -> li
 
 
 Casa = Annotated[list[dict], Depends(pessoas_da_casa)]
+
+
+def com_modulo(modulo: str) -> Callable[[sqlite3.Connection], set[str]]:
+    """A dependency that gives the ids of the people who have <modulo>."""
+    if modulo not in pessoas.MODULOS:
+        raise ValueError(f"módulo desconhecido: {modulo}")
+
+    def ids(conn: Annotated[sqlite3.Connection, Depends(conexao)]) -> set[str]:
+        return {pessoa["id"] for pessoa in pessoas.listar(conn) if modulo in pessoa["modulos"]}
+
+    return ids

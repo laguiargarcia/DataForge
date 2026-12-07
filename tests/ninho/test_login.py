@@ -108,7 +108,7 @@ def _pedir(servidor, banco, rota, auth):
         with banco_do_app.aberto(banco) as conn:
             ana = pessoas.achar(conn, "ana")[0]["id"]
             desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": ana, "anotacoes": ["capa dura"]}, ana,
-                                       {ana: "ana"})
+                                       desejos.Casa({ana: "ana"}, {ana}))
             caminho = caminho.format(id=itens.adicionar(conn, "leite", "ana")["id"], desejo=desejo["id"],
                                      anotacao=desejo["anotacoes"][0]["id"])
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
