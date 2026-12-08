@@ -39,13 +39,15 @@ from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA
 # aplicar a nenhuma linha, sem aviso.
 TIPOS = TIPOS_SAIDA + TIPOS_ENTRADA
 
-T_CATEGORIAS = "categorias"
-T_MAPEAMENTO = "mapeamento"
-T_CORRECOES = "correcoes"
-T_EXPLICACOES = "explicacoes"
-T_VERSAO = "versao"
-T_DONOS = "contas_donos"
-T_APELIDOS = "apelidos_investimento"
+# No banco do app cada módulo põe o seu prefixo nas tabelas (server-modules.md, "Tables"; df-oh8va).
+PREFIXO = "financas_"
+T_CATEGORIAS = f"{PREFIXO}categorias"
+T_MAPEAMENTO = f"{PREFIXO}mapeamento"
+T_CORRECOES = f"{PREFIXO}correcoes"
+T_EXPLICACOES = f"{PREFIXO}explicacoes"
+T_VERSAO = f"{PREFIXO}versao"
+T_DONOS = f"{PREFIXO}contas_donos"
+T_APELIDOS = f"{PREFIXO}apelidos_investimento"
 APELIDO_MAXIMO = 80
 
 # Colunas no banco -> colunas no DataFrame (o v3 chama a coluna de "Tipo").
@@ -114,6 +116,7 @@ _TABELAS = (
 )""",
 )
 _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
+_TODAS = (*_NOMES, T_DONOS, T_APELIDOS)
 # As tabelas com as edições de uma pessoa: ter linha numa delas faz dela dona de edições.
 _EDITAVEIS = (*_NOMES[:-1], T_APELIDOS)
 # O que a adoção passa do dono provisório para a pessoa (a versão se soma à parte).
@@ -150,6 +153,22 @@ def _tem_tabela(conn: sqlite3.Connection, tabela: str) -> bool:
 def _tem_pessoa(conn: sqlite3.Connection, tabela: str) -> bool:
     """Se a tabela já é a de depois das pessoas (a tabela que falta não é nem antiga nem nova)."""
     return any(coluna[1] == "pessoa" for coluna in conn.execute(f"PRAGMA table_info({tabela})"))
+
+
+def _sem_prefixo(conn: sqlite3.Connection) -> list[str]:
+    """As tabelas das edições que o banco ainda tem com o nome de antes do prefixo."""
+    return [t for t in _TODAS if _tem_tabela(conn, t.removeprefix(PREFIXO))]
+
+
+def _prefixar(conn: sqlite3.Connection) -> None:
+    """Dá o prefixo do módulo às tabelas que ainda não o têm, numa transação só. Um banco com a mesma
+    tabela nos dois nomes não tem como juntar sem escolher: recusa e fica como estava."""
+    with conn:
+        conn.execute(_ESCRITA)
+        for tabela in _sem_prefixo(conn):
+            if _tem_tabela(conn, tabela):
+                raise Recusa("conflito", f"o banco tem a tabela {tabela} com e sem o prefixo {PREFIXO}")
+            conn.execute(f"ALTER TABLE {tabela.removeprefix(PREFIXO)} RENAME TO {tabela}")
 
 
 def _antigo(conn: sqlite3.Connection) -> bool:
@@ -216,14 +235,16 @@ def _tem_dono(conn: sqlite3.Connection, dono: str) -> bool:
 
 
 def abrir(caminho: Path, financistas: list[str] | None = None) -> sqlite3.Connection:
-    """Abre o banco para escrita, criando o arquivo e o esquema se faltarem, e migra um banco no esquema
-    de antes das pessoas. `financistas`: os ids das pessoas com o módulo finanças, para quem conhece
+    """Abre o banco para escrita, criando o arquivo e o esquema se faltarem, dá o prefixo do módulo às
+    tabelas que ainda não o têm e migra um banco no esquema de antes das pessoas. `financistas`: os ids das pessoas com o módulo finanças, para quem conhece
     pessoas (o servidor do ninho); com ela, as linhas sem dono vão para a única pessoa da lista, e com
-    outro número `Recusa` (o banco fica como estava). Sem ela (a carga inicial), as linhas
+    outro número `Recusa` (as linhas ficam como estavam; o prefixo, já dado, fica). Sem ela (a carga inicial), as linhas
     antigas ficam do dono provisório."""
     Path(caminho).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(caminho)
     try:
+        if _sem_prefixo(conn):   # só então a trava de escrita: uma leitura do servidor não espera por ela
+            _prefixar(conn)
         if _antigo(conn):
             _migrar(conn, _herdeiro(financistas, "o banco de edições ainda é de antes das pessoas"))
         else:
@@ -250,7 +271,12 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
         return conn
     # absolute(), não resolve(): resolve() troca uma unidade mapeada pelo caminho de rede, e o SQLite
     # recusa um URI com servidor.
-    return sqlite3.connect(f"{caminho.absolute().as_uri()}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"{caminho.absolute().as_uri()}?mode=ro", uri=True)
+    if _sem_prefixo(conn):   # ler pelos nomes novos daria "sem edições", em silêncio
+        conn.close()
+        raise RuntimeError(f"as tabelas das edições em {caminho} ainda estão sem o prefixo {PREFIXO}: "
+                           "quem as renomeia é a abertura de escrita (abra as finanças no ninho uma vez)")
+    return conn
 
 
 class VariasPessoas(Recusa):

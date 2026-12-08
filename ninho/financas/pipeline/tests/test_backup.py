@@ -42,8 +42,8 @@ def _workspace(tmp_path: Path, with_app_db: bool = True) -> Path:
     if with_app_db:
         (tmp_path / "ninho-dados").mkdir()
         conn = sqlite3.connect(tmp_path / "ninho-dados" / "ninho.db")
-        conn.execute("CREATE TABLE categorias (subcategoria TEXT)")
-        conn.execute("INSERT INTO categorias VALUES ('mercado')")
+        conn.execute("CREATE TABLE financas_categorias (subcategoria TEXT)")
+        conn.execute("INSERT INTO financas_categorias VALUES ('mercado')")
         conn.commit()
         conn.close()
     return ws
@@ -72,7 +72,7 @@ def test_zip_holds_raw_and_a_readable_copy_of_the_app_database_with_the_edits(tm
         assert z.read("raw/transactions/ingestion_date=2026-11-01/data.parquet") == b"raw-bytes"
         z.extract("ninho.db", tmp_path / "restored")
     conn = sqlite3.connect(tmp_path / "restored" / "ninho.db")
-    assert conn.execute("SELECT subcategoria FROM categorias").fetchall() == [("mercado",)]
+    assert conn.execute("SELECT subcategoria FROM financas_categorias").fetchall() == [("mercado",)]
     conn.close()
 
 

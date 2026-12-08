@@ -83,7 +83,7 @@ def test_carga_inicial_nao_sobrescreve(aberto):
     conn = aberto()
     carga_inicial(conn, ANA, DIC, RULES)
     with conn:
-        conn.execute("UPDATE categorias SET categoria = 'Editada' WHERE subcategoria = 'Groceries'")
+        conn.execute("UPDATE financas_categorias SET categoria = 'Editada' WHERE subcategoria = 'Groceries'")
     assert carga_inicial(conn, ANA, DIC, RULES) == (0, 0)
     dic = ler_dicionario(conn, ANA)
     assert dic.filter(pl.col("subcategoria") == "Groceries")["categoria"].item() == "Editada"
@@ -127,17 +127,17 @@ def test_correcoes_e_versao_vazias_num_banco_novo(aberto):
 
 
 ANTIGO = """
-CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);
-CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);
-CREATE TABLE correcoes (transacao_id TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);
-CREATE TABLE explicacoes (conta TEXT NOT NULL, ate TEXT NOT NULL, diferenca REAL NOT NULL, motivo TEXT NOT NULL,
+CREATE TABLE financas_categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);
+CREATE TABLE financas_mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);
+CREATE TABLE financas_correcoes (transacao_id TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);
+CREATE TABLE financas_explicacoes (conta TEXT NOT NULL, ate TEXT NOT NULL, diferenca REAL NOT NULL, motivo TEXT NOT NULL,
                           PRIMARY KEY (conta, ate));
-CREATE TABLE versao (id INTEGER PRIMARY KEY CHECK (id = 1), numero INTEGER NOT NULL, editado_em TEXT);
-INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial'), ('Salario', 'Salário', 'Salário');
-INSERT INTO mapeamento VALUES ('viacao ficticia', 'Groceries');
-INSERT INTO correcoes VALUES ('tx1', 'Salario');
-INSERT INTO explicacoes VALUES ('conta-ficticia', '2026-05-28T19:00:00+00:00', 9.93, 'seguro');
-INSERT INTO versao VALUES (1, 7, '2026-11-20T12:00:00Z');
+CREATE TABLE financas_versao (id INTEGER PRIMARY KEY CHECK (id = 1), numero INTEGER NOT NULL, editado_em TEXT);
+INSERT INTO financas_categorias VALUES ('Groceries', 'Alimentação', 'Essencial'), ('Salario', 'Salário', 'Salário');
+INSERT INTO financas_mapeamento VALUES ('viacao ficticia', 'Groceries');
+INSERT INTO financas_correcoes VALUES ('tx1', 'Salario');
+INSERT INTO financas_explicacoes VALUES ('conta-ficticia', '2026-05-28T19:00:00+00:00', 9.93, 'seguro');
+INSERT INTO financas_versao VALUES (1, 7, '2026-11-20T12:00:00Z');
 """
 
 
@@ -179,16 +179,16 @@ def test_com_mais_de_uma_pessoa_com_financas_a_migracao_recusa_e_nada_muda(antig
 
 def test_uma_migracao_que_falha_no_meio_nao_deixa_nada_pela_metade(antigo):
     conn = sqlite3.connect(antigo)
-    conn.execute("DROP TABLE explicacoes")
-    conn.execute("CREATE TABLE explicacoes (conta TEXT, ate TEXT, diferenca REAL, motivo TEXT)")
-    conn.execute("INSERT INTO explicacoes VALUES ('c', 'a', NULL, 'm')")   # o esquema novo não aceita nulo
+    conn.execute("DROP TABLE financas_explicacoes")
+    conn.execute("CREATE TABLE financas_explicacoes (conta TEXT, ate TEXT, diferenca REAL, motivo TEXT)")
+    conn.execute("INSERT INTO financas_explicacoes VALUES ('c', 'a', NULL, 'm')")   # o esquema novo não aceita nulo
     conn.commit()
     conn.close()
     with pytest.raises(sqlite3.IntegrityError):
         abrir(antigo, [ANA])
     conn = sqlite3.connect(antigo)
-    assert [c[1] for c in conn.execute("PRAGMA table_info(categorias)")] == ["subcategoria", "categoria", "tipo"]
-    assert conn.execute("SELECT COUNT(*) FROM categorias").fetchone()[0] == 2
+    assert [c[1] for c in conn.execute("PRAGMA table_info(financas_categorias)")] == ["subcategoria", "categoria", "tipo"]
+    assert conn.execute("SELECT COUNT(*) FROM financas_categorias").fetchone()[0] == 2
     conn.close()
 
 
@@ -200,7 +200,7 @@ def test_o_banco_antigo_lido_so_para_leitura_e_de_uma_pessoa_so_como_antes(antig
     assert ler_versao(conn, None) == 7
     conn.close()
     with closing(sqlite3.connect(antigo)) as bruto:   # a leitura não migra
-        assert "pessoa" not in [c[1] for c in bruto.execute("PRAGMA table_info(categorias)")]
+        assert "pessoa" not in [c[1] for c in bruto.execute("PRAGMA table_info(financas_categorias)")]
 
 
 def test_quem_nao_conhece_pessoas_migra_para_o_dono_provisorio_e_o_ninho_o_adota(antigo):
@@ -219,13 +219,13 @@ def test_adotar_com_duas_pessoas_ou_chaves_repetidas_recusa(antigo):
     with pytest.raises(Recusa, match="2 pessoas"):
         abrir(antigo, [ANA, BETO])
     conn = sqlite3.connect(antigo)
-    conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Groceries', 'x', 'y')")
+    conn.execute("INSERT INTO financas_categorias VALUES ('p-ana', 'Groceries', 'x', 'y')")
     conn.commit()
     conn.close()
     with pytest.raises(Recusa, match="mesma chave"):
         abrir(antigo, [ANA])
     conn = abrir_leitura(antigo)
-    assert sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM categorias")) == sorted([DONO_PROVISORIO, ANA])
+    assert sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM financas_categorias")) == sorted([DONO_PROVISORIO, ANA])
     conn.close()
 
 
@@ -276,8 +276,8 @@ def test_dono_unico_recusa_com_edicoes_de_duas_pessoas(aberto):
 def test_ler_correcoes_e_versao(aberto):
     conn = aberto()
     with conn:
-        conn.execute("INSERT INTO correcoes VALUES ('p-ana', 'tx1', 'Groceries')")
-        conn.execute("INSERT INTO versao (pessoa, numero, editado_em) VALUES ('p-ana', 7, '2026-11-20T12:00:00Z')")
+        conn.execute("INSERT INTO financas_correcoes VALUES ('p-ana', 'tx1', 'Groceries')")
+        conn.execute("INSERT INTO financas_versao (pessoa, numero, editado_em) VALUES ('p-ana', 7, '2026-11-20T12:00:00Z')")
     assert ler_correcoes(conn, ANA).rows() == [("tx1", "Groceries")]
     assert ler_versao(conn, ANA) == 7
 
@@ -298,10 +298,10 @@ def test_ler_versoes_no_esquema_antigo_e_a_unica_versao_de_ninguem(antigo):
 
 def test_versao_tem_uma_linha_por_pessoa(aberto):
     conn = aberto()
-    conn.execute("INSERT INTO versao (pessoa, numero) VALUES ('p-ana', 1)")
-    conn.execute("INSERT INTO versao (pessoa, numero) VALUES ('p-beto', 1)")
+    conn.execute("INSERT INTO financas_versao (pessoa, numero) VALUES ('p-ana', 1)")
+    conn.execute("INSERT INTO financas_versao (pessoa, numero) VALUES ('p-beto', 1)")
     with pytest.raises(sqlite3.IntegrityError):
-        conn.execute("INSERT INTO versao (pessoa, numero) VALUES ('p-ana', 2)")
+        conn.execute("INSERT INTO financas_versao (pessoa, numero) VALUES ('p-ana', 2)")
 
 
 # --- divergências explicadas da conferência pelo saldo (df-y26v) ----------------------------------
@@ -332,10 +332,10 @@ def _provisorio_e_ana(caminho):
     """O estado da corrida: quem não conhece pessoas gravou como provisório num banco que o ninho já adotou."""
     conn = abrir(caminho)
     with conn:
-        conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Mercado', 'Alimentação', 'Essencial')")
-        conn.execute("INSERT INTO versao VALUES ('provisorio', 2, '2026-11-20T12:00:00Z')")
-        conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Lazer', 'Lazer', 'Não Essencial')")
-        conn.execute("INSERT INTO versao VALUES ('p-ana', 3, '2026-11-21T12:00:00Z')")
+        conn.execute("INSERT INTO financas_categorias VALUES ('provisorio', 'Mercado', 'Alimentação', 'Essencial')")
+        conn.execute("INSERT INTO financas_versao VALUES ('provisorio', 2, '2026-11-20T12:00:00Z')")
+        conn.execute("INSERT INTO financas_categorias VALUES ('p-ana', 'Lazer', 'Lazer', 'Não Essencial')")
+        conn.execute("INSERT INTO financas_versao VALUES ('p-ana', 3, '2026-11-21T12:00:00Z')")
     conn.close()
 
 
@@ -346,8 +346,8 @@ def test_um_banco_com_linhas_do_provisorio_e_da_pessoa_se_cura_na_abertura_do_ni
     assert sorted(ler_dicionario(conn, ANA)["subcategoria"]) == ["Lazer", "Mercado"]
     assert ler_versao(conn, ANA) == 5   # a soma: nunca volta, e difere da aplicada
     assert dono_unico(conn) == ANA
-    assert conn.execute("SELECT editado_em FROM versao").fetchone()[0] == "2026-11-21T12:00:00Z"
-    assert conn.execute("SELECT COUNT(*) FROM versao").fetchone()[0] == 1
+    assert conn.execute("SELECT editado_em FROM financas_versao").fetchone()[0] == "2026-11-21T12:00:00Z"
+    assert conn.execute("SELECT COUNT(*) FROM financas_versao").fetchone()[0] == 1
     conn.close()
 
 
@@ -360,13 +360,13 @@ def test_quem_nao_conhece_pessoas_grava_como_a_unica_que_o_banco_tem_mesmo_se_o_
     """A pessoa é escolhida dentro da transação: o ninho adota enquanto o escritor espera o bloqueio."""
     caminho = tmp_path / "e.db"
     with closing(abrir(caminho)) as conn, conn:
-        conn.execute("INSERT INTO categorias VALUES ('provisorio', 'Lazer', 'Lazer', 'Não Essencial')")
+        conn.execute("INSERT INTO financas_categorias VALUES ('provisorio', 'Lazer', 'Lazer', 'Não Essencial')")
     adotando = sqlite3.connect(caminho)
     adotando.execute("BEGIN IMMEDIATE")   # o ninho está no meio da adoção
     with ThreadPoolExecutor(1) as pool:
         escrita = pool.submit(_escrever_sem_pessoa, caminho)
         time.sleep(0.3)
-        adotando.execute("UPDATE categorias SET pessoa = 'p-ana'")
+        adotando.execute("UPDATE financas_categorias SET pessoa = 'p-ana'")
         adotando.commit()
         escrita.result(timeout=10)
     adotando.close()
@@ -382,7 +382,7 @@ def test_a_leitura_consistente_segura_a_migracao_ate_acabar(antigo):
     with leitura_consistente(leitura) as pessoa:
         assert pessoa is None
         escritor.execute("BEGIN IMMEDIATE")
-        escritor.execute("ALTER TABLE categorias RENAME TO outra")
+        escritor.execute("ALTER TABLE financas_categorias RENAME TO outra")
         with pytest.raises(sqlite3.OperationalError, match="locked"):
             escritor.commit()
     escritor.rollback()
@@ -398,7 +398,7 @@ def test_o_retrato_segura_a_escrita_ate_acabar(tmp_path):
     with retrato(leitura):
         assert ler_versoes(leitura) == {}
         escritor.execute("BEGIN IMMEDIATE")
-        escritor.execute("INSERT INTO versao VALUES ('p-ana', 1, NULL)")
+        escritor.execute("INSERT INTO financas_versao VALUES ('p-ana', 1, NULL)")
         with pytest.raises(sqlite3.OperationalError, match="locked"):
             escritor.commit()
     escritor.rollback()
@@ -433,9 +433,9 @@ def test_dois_abridores_ao_mesmo_tempo_migram_uma_vez_com_e_sem_a_lista(antigo, 
 def test_um_banco_antigo_so_com_parte_das_tabelas_migra_e_ganha_as_outras(tmp_path):
     caminho = tmp_path / "e.db"
     with closing(sqlite3.connect(caminho)) as antigo, antigo:
-        antigo.executescript("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
-                             "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
-                             "INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial');")
+        antigo.executescript("CREATE TABLE financas_categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
+                             "CREATE TABLE financas_mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+                             "INSERT INTO financas_categorias VALUES ('Groceries', 'Alimentação', 'Essencial');")
     conn = abrir(caminho, [ANA])
     assert ler_dicionario(conn, ANA).height == 1
     assert ler_correcoes(conn, ANA).is_empty()
@@ -656,8 +656,8 @@ def test_o_etl_le_os_donos_e_um_banco_sem_a_tabela_le_vazio(tmp_path):
 def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_donos_na_migracao(tmp_path):
     caminho = tmp_path / "edicao.db"
     with closing(sqlite3.connect(caminho)) as conn, conn:
-        conn.execute("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
-        conn.execute("INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial')")
+        conn.execute("CREATE TABLE financas_categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
+        conn.execute("INSERT INTO financas_categorias VALUES ('Groceries', 'Alimentação', 'Essencial')")
     with closing(abrir(caminho, [ANA])) as conn:
         assert marcar_dono(conn, CONTA_A, ANA) is True
         assert (ler_donos(conn), dono_unico(conn)) == ({CONTA_A: ANA}, ANA)
@@ -751,8 +751,86 @@ def test_o_apelido_de_quem_nao_conhece_pessoas_fica_do_provisorio_e_o_ninho_o_ad
 def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_apelidos_na_migracao(tmp_path):
     caminho = tmp_path / "edicao.db"
     with closing(sqlite3.connect(caminho)) as conn, conn:
-        conn.execute("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
-        conn.execute("INSERT INTO categorias VALUES ('Groceries', 'Alimentação', 'Essencial')")
+        conn.execute("CREATE TABLE financas_categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
+        conn.execute("INSERT INTO financas_categorias VALUES ('Groceries', 'Alimentação', 'Essencial')")
     with closing(abrir(caminho, [ANA])) as conn:
         assert salvar_apelido(conn, ANA, HOLDING_A, "Reserva") is True
         assert (ler_apelidos(conn, ANA), dono_unico(conn)) == ({HOLDING_A: "Reserva"}, ANA)
+
+
+# ---------------------------------------------------------------------------- o prefixo do módulo (df-oh8va)
+_SETE = ["apelidos_investimento", "categorias", "contas_donos", "correcoes", "explicacoes", "mapeamento", "versao"]
+
+
+def _tabelas(caminho):
+    with closing(sqlite3.connect(caminho)) as conn:
+        return sorted(nome for (nome,) in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'"))
+
+
+def _sem_prefixo(caminho, tabelas=_SETE):
+    """Um banco do app de antes do prefixo: as edições de Ana, com os nomes antigos, e a lista de compras."""
+    conn = abrir(caminho)
+    salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
+    salvar_regra(conn, ANA, None, "padaria ficticia", "Mercado")
+    marcar_dono(conn, "conta-1", ANA)
+    salvar_correcao(conn, ANA, "tx1", "Mercado")
+    salvar_explicacao(conn, ANA, "conta-1", "2026-05-28T19:00:00+00:00", 9.93, "seguro")
+    salvar_apelido(conn, ANA, "holding-1", "Reserva")
+    conn.execute("CREATE TABLE lista_itens (texto TEXT)")
+    for tabela in tabelas:
+        conn.execute(f"ALTER TABLE financas_{tabela} RENAME TO {tabela}")
+    conn.commit()
+    conn.close()
+    return caminho
+
+
+def _linhas(caminho, prefixo):
+    with closing(sqlite3.connect(caminho)) as conn:
+        return {t: conn.execute(f"SELECT * FROM {prefixo}{t} ORDER BY 1, 2").fetchall() for t in _SETE}  # noqa: S608 -- nomes da lista acima
+
+
+def test_um_banco_novo_so_tem_tabelas_com_o_prefixo_do_modulo(tmp_path):
+    abrir(tmp_path / "e.db").close()
+    assert _tabelas(tmp_path / "e.db") == [f"financas_{t}" for t in _SETE]
+
+
+def test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha(tmp_path):
+    caminho = _sem_prefixo(tmp_path / "e.db")
+    antes = _linhas(caminho, "")
+    assert all(antes.values())   # uma linha em cada uma das sete
+    abrir(caminho, [ANA]).close()
+    assert _tabelas(caminho) == [*(f"financas_{t}" for t in _SETE), "lista_itens"]
+    assert _linhas(caminho, "financas_") == antes
+
+
+def test_um_banco_de_antes_do_prefixo_e_das_pessoas_ganha_os_dois(tmp_path):
+    """A forma de um backup antigo: renomeia e depois migra, e tudo fica da única pessoa com finanças."""
+    caminho = tmp_path / "e.db"
+    with closing(sqlite3.connect(caminho)) as bruto:
+        bruto.executescript(ANTIGO.replace("financas_", ""))
+    conn = abrir(caminho, [ANA])
+    assert _tabelas(caminho) == [f"financas_{t}" for t in _SETE]
+    assert _tudo(conn, ANA) == ([("Groceries", "Alimentação", "Essencial"), ("Salario", "Salário", "Salário")],
+                                [("viacao ficticia", "Groceries")], [("tx1", "Salario")],
+                                [("conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro")], 7)
+    conn.close()
+
+
+def test_a_mesma_tabela_com_e_sem_o_prefixo_recusa_e_nada_muda(tmp_path):
+    caminho = _sem_prefixo(tmp_path / "e.db")
+    with closing(sqlite3.connect(caminho)) as conn:
+        conn.execute("CREATE TABLE financas_versao (pessoa TEXT)")
+        conn.commit()
+    antes = _tabelas(caminho)
+    with pytest.raises(Recusa, match="financas_versao com e sem o prefixo") as recusa:
+        abrir(caminho, [ANA])
+    assert recusa.value.motivo == "conflito"
+    assert _tabelas(caminho) == antes   # as que vinham antes na ordem não ficaram renomeadas
+
+
+def test_a_leitura_recusa_um_banco_sem_o_prefixo_em_vez_de_ler_vazio(tmp_path):
+    caminho = _sem_prefixo(tmp_path / "e.db", ["apelidos_investimento"])   # basta uma
+    antes = _tabelas(caminho)
+    with pytest.raises(RuntimeError, match="sem o prefixo financas_"):
+        abrir_leitura(caminho)
+    assert _tabelas(caminho) == antes

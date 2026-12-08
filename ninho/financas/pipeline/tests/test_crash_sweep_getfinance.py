@@ -87,9 +87,9 @@ def _edicao_with_a_category(root: Path, name: str) -> Path:
     workdir = root / name
     conn = scenarios.edicao.abrir(workdir / scenarios.EDICOES_DB)
     with conn:
-        conn.execute("INSERT INTO categorias VALUES ('p-ana', 'Mercado', 'Alimentação', 'Essencial')")
-        conn.execute("INSERT INTO mapeamento VALUES ('p-ana', 'padaria ficticia', 'Mercado')")
-        conn.execute("INSERT INTO correcoes VALUES ('p-ana', 't-1', 'Mercado')")
+        conn.execute("INSERT INTO financas_categorias VALUES ('p-ana', 'Mercado', 'Alimentação', 'Essencial')")
+        conn.execute("INSERT INTO financas_mapeamento VALUES ('p-ana', 'padaria ficticia', 'Mercado')")
+        conn.execute("INSERT INTO financas_correcoes VALUES ('p-ana', 't-1', 'Mercado')")
     conn.close()
     return workdir
 
@@ -97,7 +97,7 @@ def _edicao_with_a_category(root: Path, name: str) -> Path:
 def _edicao_state(workdir: Path) -> dict:
     conn = scenarios.edicao.abrir(workdir / scenarios.EDICOES_DB)
     try:
-        state = {t: [s for (s,) in conn.execute(f"SELECT subcategoria FROM {t} ORDER BY rowid")]  # noqa: S608 -- table names are the constants above
+        state = {t: [s for (s,) in conn.execute(f"SELECT subcategoria FROM financas_{t} ORDER BY rowid")]  # noqa: S608 -- table names are the constants above
                  for t in ("categorias", "mapeamento", "correcoes")}
         state["versao"] = scenarios.edicao.ler_versao(conn, "p-ana")
     finally:

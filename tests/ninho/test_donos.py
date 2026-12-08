@@ -23,7 +23,7 @@ def sem_donos(workspace):
     already be hers. These tests mark accounts nobody owns, as prod had before the one-time command;
     the demo as it comes is tested in test_edicoes.py and test_esqueleto.py."""
     with sqlite3.connect(banco_de_edicoes.caminho(workspace)) as conn:
-        conn.execute("DELETE FROM contas_donos")
+        conn.execute("DELETE FROM financas_contas_donos")
     conn.close()
 
 
@@ -118,7 +118,7 @@ def test_banco_de_edicoes_de_antes_das_pessoas_com_dois_financistas_recusa_com_4
     arquivo = banco_de_edicoes.caminho(workspace)
     arquivo.unlink()
     conn = sqlite3.connect(arquivo)
-    conn.execute("CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
+    conn.execute("CREATE TABLE financas_categorias (subcategoria TEXT PRIMARY KEY, categoria TEXT, tipo TEXT)")
     conn.commit()
     conn.close()
     conta = leitura.contas_publicadas(workspace)[0]["account_uuid"]

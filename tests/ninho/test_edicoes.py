@@ -126,7 +126,7 @@ def test_a_abertura_do_pipeline_nao_consegue_escrever(workspace):
     try:
         assert edicao.ler_versao(conn, None) >= 0
         with pytest.raises(sqlite3.OperationalError):
-            conn.execute("INSERT INTO correcoes (transacao_id, subcategoria) VALUES ('x', 'y')")
+            conn.execute("INSERT INTO financas_correcoes (transacao_id, subcategoria) VALUES ('x', 'y')")
     finally:
         conn.close()
 
@@ -137,7 +137,7 @@ def test_a_abertura_do_pipeline_sem_arquivo_le_vazio_e_nao_cria_nada(workspace, 
     try:
         assert edicao.ler_correcoes(conn, None).is_empty()
         with pytest.raises(sqlite3.OperationalError):
-            conn.execute("INSERT INTO correcoes (transacao_id, subcategoria) VALUES ('x', 'y')")
+            conn.execute("INSERT INTO financas_correcoes (transacao_id, subcategoria) VALUES ('x', 'y')")
     finally:
         conn.close()
     assert not ausente.exists()
@@ -193,7 +193,7 @@ def _id(cliente, auth) -> str:
 def _donos(workspace) -> list[str]:
     conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
-        return sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM categorias"))
+        return sorted(d for (d,) in conn.execute("SELECT DISTINCT pessoa FROM financas_categorias"))
     finally:
         conn.close()
 
@@ -303,7 +303,7 @@ def _versao(cliente, auth) -> int:
 def _regras(workspace, cliente, auth) -> list[tuple[str, str]]:
     conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
-        return conn.execute("SELECT padrao, subcategoria FROM mapeamento WHERE pessoa = ? ORDER BY padrao",
+        return conn.execute("SELECT padrao, subcategoria FROM financas_mapeamento WHERE pessoa = ? ORDER BY padrao",
                             (_id(cliente, auth),)).fetchall()
     finally:
         conn.close()

@@ -236,8 +236,20 @@ The finance edits are tables of the app database of the house, in prod, dev, CI 
   df-8x0m.23.14.11), and then the choice, the command, its way back and the `edicao` connection
   were removed (df-mqlg5.1). Going back now means restoring a backup zip
   ([migration-order.md](migration-order.md)).
-- The table names did not change with the move; the module's prefix that
-  [server-modules.md](server-modules.md) asks for is df-oh8va.
+- **In the database every edits table is named `financas_<name>`** (`financas_categorias`,
+  `financas_versao`, ...: `ninho/financas/regras/edicao.py::PREFIXO`, df-oh8va), the module's prefix that
+  [server-modules.md](server-modules.md) asks for. The docs write the short name. A database from
+  before the prefix is renamed by the write open (the server's, the seed's) in one transaction; the
+  same table under both names is refused and nothing changes. Until then the read-only open of the
+  pipeline refuses it (`edicao.py::abrir_leitura`) instead of reading "no edits" in silence; the leak
+  guard reads the rules under either name (`scripts/leakguard_values.py::RULE_TABLES`).
+  **Going back to a release from before the prefix needs the names put back first**
+  (`ALTER TABLE financas_<name> RENAME TO <name>` for the seven, server stopped), or a backup restore:
+  the old code finds no table it knows, creates seven empty ones and serves "no edits" with 200, and
+  the new code then refuses the file with both names until someone merges them by hand. No row is lost. Tests: `ninho/financas/pipeline/tests/test_edicao.py::test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha`,
+  `::test_a_mesma_tabela_com_e_sem_o_prefixo_recusa_e_nada_muda`,
+  `::test_a_leitura_recusa_um_banco_sem_o_prefixo_em_vez_de_ler_vazio`,
+  `::test_um_banco_novo_so_tem_tabelas_com_o_prefixo_do_modulo`.
 - Tests: `tests/ninho/test_edicoes.py::test_com_as_pessoas_e_as_edicoes_no_mesmo_arquivo_a_correcao_e_o_aplicar_passam_por_ele`
   (one file for the people and the edits, as on prod),
   `::test_todo_script_do_pipeline_que_abre_as_edicoes_as_acha_pela_conexao_banco_app` and

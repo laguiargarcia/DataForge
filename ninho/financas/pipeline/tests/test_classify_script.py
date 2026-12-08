@@ -83,12 +83,12 @@ def test_classify_le_um_banco_ainda_no_esquema_antigo_como_antes(tmp_path):
     (tmp_path / "banco_app").unlink()
     with closing(sqlite3.connect(tmp_path / "banco_app")) as antigo, antigo:
         antigo.executescript(
-            "CREATE TABLE categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
-            "CREATE TABLE mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
-            "CREATE TABLE correcoes (transacao_id TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
-            "CREATE TABLE versao (id INTEGER PRIMARY KEY CHECK (id = 1), numero INTEGER NOT NULL, editado_em TEXT);"
-            "INSERT INTO versao VALUES (1, 3, NULL);")
-        antigo.executemany("INSERT INTO categorias VALUES (?, ?, ?)", dicionario.rows())
+            "CREATE TABLE financas_categorias (subcategoria TEXT PRIMARY KEY NOT NULL, categoria TEXT, tipo TEXT);"
+            "CREATE TABLE financas_mapeamento (padrao TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+            "CREATE TABLE financas_correcoes (transacao_id TEXT PRIMARY KEY NOT NULL, subcategoria TEXT NOT NULL);"
+            "CREATE TABLE financas_versao (id INTEGER PRIMARY KEY CHECK (id = 1), numero INTEGER NOT NULL, editado_em TEXT);"
+            "INSERT INTO financas_versao VALUES (1, 3, NULL);")
+        antigo.executemany("INSERT INTO financas_categorias VALUES (?, ?, ?)", dicionario.rows())
 
     run_script("report", "classify", _ARGV, tmp_path)
 

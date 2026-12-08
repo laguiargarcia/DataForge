@@ -8,8 +8,8 @@ status: pronto
 
 # ninho.db
 
-The app database of ninho: one SQLite file named by `NINHO_BANCO`, holding what people typed that
-is not finance (`docs/architecture-v2/server-modules.md`). It is not in the repository and cannot be
+The app database of ninho: one SQLite file named by `NINHO_BANCO`, holding what people typed,
+the finance edits included (`docs/architecture-v2/server-modules.md`). It is not in the repository and cannot be
 rebuilt.
 
 ## What it holds, what it does not
@@ -20,7 +20,7 @@ rebuilt.
 | `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py::_TABELA`) |
 | `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py::_TABELAS`) |
 
-- The finance edits are tables of this file too, without the module's prefix yet (df-oh8va); the
+- The finance edits are tables of this file too, each named `financas_<table>` (df-oh8va); the
   server and the pipeline find it by the workspace's `banco_app` connection
   (df-8x0m.23.14.10, df-mqlg5.1; `docs/architecture-v2/edits.md`, "Where the edits are").
 
