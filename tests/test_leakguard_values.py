@@ -408,14 +408,25 @@ def test_a_rule_of_the_app_database_is_a_real_value(tmp_path):
     """df-e56rc, df-mqlg5.3: a rule typed on the screen is in the app database, outside the workspace."""
     workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
     antes = leakguard_values.real_values(workspace)
-    arquivo = _app_db(workspace, "CREATE TABLE mapeamento (pessoa TEXT, padrao TEXT, subcategoria TEXT)",
-                      "INSERT INTO mapeamento VALUES ('p1', 'OFICINA DO BAIRRO NOVO', 'carro')",
-                      "INSERT INTO mapeamento VALUES ('p1', 'NETFLIX', 'lazer')")
+    arquivo = _app_db(workspace, "CREATE TABLE financas_mapeamento (pessoa TEXT, padrao TEXT, subcategoria TEXT)",
+                      "INSERT INTO financas_mapeamento VALUES ('p1', 'OFICINA DO BAIRRO NOVO', 'carro')",
+                      "INSERT INTO financas_mapeamento VALUES ('p1', 'NETFLIX', 'lazer')")
     assert arquivo == tmp_path / "prod" / "workspaces" / "ws" / ".." / ".." / "ninho-dados" / "ninho.db"
 
     values = leakguard_values.real_values(workspace)
-    assert values["oficina do bairro novo"] == "ninho.mapeamento"
+    assert values["oficina do bairro novo"] == "ninho.financas_mapeamento"
     assert set(values) - set(antes) == {"oficina do bairro novo"}   # a short pattern is no real value
+
+
+def test_a_rules_table_from_before_the_prefix_is_read_too(tmp_path):
+    """df-oh8va: until ninho renames it, the rules are under the old name; reading none would pass in silence."""
+    workspace = make_workspace(tmp_path / "prod" / "workspaces" / "ws")
+    antes = leakguard_values.real_values(workspace)
+    _app_db(workspace, "CREATE TABLE mapeamento (pessoa TEXT, padrao TEXT, subcategoria TEXT)",
+            "INSERT INTO mapeamento VALUES ('p1', 'FARMACIA DA ESQUINA', 'saude')")
+    values = leakguard_values.real_values(workspace)
+    assert values["farmacia da esquina"] == "ninho.mapeamento"
+    assert set(values) - set(antes) == {"farmacia da esquina"}
 
 
 def test_an_app_database_without_the_edits_tables_adds_nothing(tmp_path):
@@ -440,7 +451,7 @@ def test_synthetic_data_or_another_workspace_is_not_a_source(repo, capsys, tmp_p
         ws = tmp_path / finance_workspace.FOLDER
         (ws / "data" / "curated").mkdir(parents=True)
         if layout == "only an app database":   # the demo's or a dev server's, beside a checkout
-            _app_db(ws, "CREATE TABLE mapeamento (padrao TEXT)", "INSERT INTO mapeamento VALUES ('MERCADO DO BAIRRO')")
+            _app_db(ws, "CREATE TABLE financas_mapeamento (padrao TEXT)", "INSERT INTO financas_mapeamento VALUES ('MERCADO DO BAIRRO')")
     assert run(capsys, repo("a.py", f"x = '{NUMBER_BARE}' + 'mercado do bairro'\n"))[2] == [NO_SOURCE]
 
 

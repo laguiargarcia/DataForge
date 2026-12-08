@@ -99,9 +99,9 @@ def test_classify_aplica_correcao_e_grava_versao(tmp_path):
     )["id"][0]
     conn = abrir(tmp_path / "banco_app")
     with conn:
-        conn.execute("INSERT INTO correcoes VALUES ('p-ana', ?, 'Investimentos'),"
+        conn.execute("INSERT INTO financas_correcoes VALUES ('p-ana', ?, 'Investimentos'),"
                      " ('p-ana', 'id-que-nao-existe', 'Investimentos')", (alvo,))
-        conn.execute("INSERT OR REPLACE INTO versao (pessoa, numero) VALUES ('p-ana', 5)")
+        conn.execute("INSERT OR REPLACE INTO financas_versao (pessoa, numero) VALUES ('p-ana', 5)")
     conn.close()
     run_script("report", "classify", _ARGV, tmp_path)
     classificada = read(tmp_path, "curated", "fact_transaction_classified")

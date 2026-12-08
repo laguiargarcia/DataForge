@@ -215,17 +215,24 @@ def _card_final_values(columns):
             yield value.strip(), "raw.accounts.number"
 
 
+# The rules table of the app database: with the finance module's prefix (df-oh8va), or still without it
+# in a database the server has not opened for writing since. The commit that brings the prefix runs
+# against the second, so both are read.
+RULE_TABLES = ("financas_mapeamento", "mapeamento")
+
+
 def _rule_patterns(database):
     """The category rules' patterns of the app database; none where it has no rules table (nobody
     opened the finances there yet)."""
     conn = sqlite3.connect(f"file:{database.as_posix()}?mode=ro", uri=True)
     try:
-        moved = conn.execute("select 1 from sqlite_master where type = 'table' and name = 'mapeamento'").fetchone()
-        rows = conn.execute("SELECT padrao FROM mapeamento").fetchall() if moved else []
+        tables = {name for (name,) in conn.execute("select name from sqlite_master where type = 'table'")}
+        rows = [(padrao, table) for table in RULE_TABLES if table in tables
+                for (padrao,) in conn.execute(f"SELECT padrao FROM {table}")]  # noqa: S608 -- table is one of the two constants above
     finally:
         conn.close()
-    for (padrao,) in rows:
-        yield padrao, "ninho.mapeamento"
+    for padrao, table in rows:
+        yield padrao, f"ninho.{table}"
 
 
 def _strip_inline_comment(value):

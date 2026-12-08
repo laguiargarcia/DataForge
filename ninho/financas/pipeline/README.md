@@ -157,7 +157,7 @@ The report logic:
 Categories (`categorias`), rules (`mapeamento`), per-transaction corrections (`correcoes`, Pluggy id
 → subcategory; a correction beats every other step, `etl_tag` included) and explained divergences of the
 balance check (`explicacoes`: account, interval end, the `diferenca` at marking, reason) are user data in
-the edits tables (connection `banco_app`), with `versao`, a counter every write bumps. Their content has
+the edits tables (connection `banco_app`; in the database each name carries the prefix `financas_`), with `versao`, a counter every write bumps. Their content has
 real names: never put it in git, a canvas or a public repo. A correction reaches every report that
 reads categories: `report_saude*`, the classified list, the bill items and the investment flows of
 `report_investimentos` (a row corrected to `Investimentos` counts as applied, one corrected away from

@@ -15,7 +15,7 @@ and by the ninho server (df-8x0m.23.14.4):
   side; no I/O (its docstring). `ninho/financas/regras/classificacao.py::classificar`, and `::efeito_da_regra`
   for the edit screen's warning.
 - `ninho/financas/regras/edicao.py`: the edited tables in SQLite (categories, rules, corrections, explanations) and their
-  version (its docstring; `ninho/financas/regras/edicao.py::T_CATEGORIAS` and the table names after it).
+  version (its docstring; `ninho/financas/regras/edicao.py::T_CATEGORIAS` and the table names after it, each with the module's prefix `financas_`: `::PREFIXO`, df-oh8va).
 
 ## What it does, and what not
 
@@ -43,7 +43,7 @@ and by the ninho server (df-8x0m.23.14.4):
   for `::dono_unico` and is carried by the adoption (`::_EDITAVEIS`). Saving the alias a holding already has writes
   nothing. The task `dim_investments` reads it into `dim_investment.name` ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
 - The ETL only reads, through `ninho/financas/regras/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
-  [edits.md](../architecture-v2/edits.md)). With no file yet it reads an empty database, which has no
+  [edits.md](../architecture-v2/edits.md)). A file whose tables are still without the prefix is refused, not read as empty (the write open renames them: `::_prefixar`). With no file yet it reads an empty database, which has no
   categories, so `classify` then fails (`::exigir_categorias`; [report](casa.pipeline.report.md)).
 - Each write validates, writes and adds 1 to `versao` in one `BEGIN IMMEDIATE` transaction; a refused
   write raises `Recusa` and changes nothing (`ninho/financas/regras/edicao.py::Recusa`, `::_gravacao`).

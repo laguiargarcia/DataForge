@@ -32,7 +32,7 @@ database, the people of the house (id and name, for a module that marks data as 
 `people-and-visibility.md`), and the built screen.
 
 The app database of ninho is one SQLite file, named by the environment variable `NINHO_BANCO`. The
-finance edits are tables of it since 2026-12-07 (their names still without the module's prefix: df-oh8va), and finances also keeps there the
+finance edits are tables of it since 2026-12-07 (with the module's prefix, `financas_`, since df-oh8va), and finances also keeps there the
 table of the statement PDFs it was sent (`financas_extratos_enviados`: who sent which file).
 
 Only finances uses the lake and asks the engine for a job. A module that needs neither (the list)
