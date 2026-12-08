@@ -238,12 +238,13 @@ def abrir(caminho: Path, financistas: list[str] | None = None) -> sqlite3.Connec
     """Abre o banco para escrita, criando o arquivo e o esquema se faltarem, dá o prefixo do módulo às
     tabelas que ainda não o têm e migra um banco no esquema de antes das pessoas. `financistas`: os ids das pessoas com o módulo finanças, para quem conhece
     pessoas (o servidor do ninho); com ela, as linhas sem dono vão para a única pessoa da lista, e com
-    outro número `Recusa` (o banco fica como estava). Sem ela (a carga inicial), as linhas
+    outro número `Recusa` (as linhas ficam como estavam; o prefixo, já dado, fica). Sem ela (a carga inicial), as linhas
     antigas ficam do dono provisório."""
     Path(caminho).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(caminho)
     try:
-        _prefixar(conn)
+        if _sem_prefixo(conn):   # só então a trava de escrita: uma leitura do servidor não espera por ela
+            _prefixar(conn)
         if _antigo(conn):
             _migrar(conn, _herdeiro(financistas, "o banco de edições ainda é de antes das pessoas"))
         else:

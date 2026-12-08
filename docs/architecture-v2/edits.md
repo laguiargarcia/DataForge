@@ -242,7 +242,11 @@ The finance edits are tables of the app database of the house, in prod, dev, CI 
   before the prefix is renamed by the write open (the server's, the seed's) in one transaction; the
   same table under both names is refused and nothing changes. Until then the read-only open of the
   pipeline refuses it (`edicao.py::abrir_leitura`) instead of reading "no edits" in silence; the leak
-  guard reads the rules under either name (`scripts/leakguard_values.py::RULE_TABLES`). Tests: `ninho/financas/pipeline/tests/test_edicao.py::test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha`,
+  guard reads the rules under either name (`scripts/leakguard_values.py::RULE_TABLES`).
+  **Going back to a release from before the prefix needs the names put back first**
+  (`ALTER TABLE financas_<name> RENAME TO <name>` for the seven, server stopped), or a backup restore:
+  the old code finds no table it knows, creates seven empty ones and serves "no edits" with 200, and
+  the new code then refuses the file with both names until someone merges them by hand. No row is lost. Tests: `ninho/financas/pipeline/tests/test_edicao.py::test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha`,
   `::test_a_mesma_tabela_com_e_sem_o_prefixo_recusa_e_nada_muda`,
   `::test_a_leitura_recusa_um_banco_sem_o_prefixo_em_vez_de_ler_vazio`,
   `::test_um_banco_novo_so_tem_tabelas_com_o_prefixo_do_modulo`.

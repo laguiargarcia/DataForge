@@ -29,7 +29,7 @@ def aberto(workspace: Path, financistas: list[str]) -> Iterator[sqlite3.Connecti
     """A connection of the server to the app database, created with its tables when missing.
     ``financistas`` are the ids of the people who have the finance module: a database still from before
     the edits had owners is migrated here, in one transaction, to the one person of the list, and the
-    open is refused (``edicao.Recusa``, nothing changed) when there is not exactly one."""
+    open is refused (``edicao.Recusa``, no row changed) when there is not exactly one."""
     conn = edicao.abrir(caminho(workspace), financistas)
     try:
         yield conn

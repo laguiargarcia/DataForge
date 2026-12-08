@@ -773,12 +773,20 @@ def _sem_prefixo(caminho, tabelas=_SETE):
     salvar_categoria(conn, ANA, None, "Mercado", "Alimentação", "Essencial")
     salvar_regra(conn, ANA, None, "padaria ficticia", "Mercado")
     marcar_dono(conn, "conta-1", ANA)
+    salvar_correcao(conn, ANA, "tx1", "Mercado")
+    salvar_explicacao(conn, ANA, "conta-1", "2026-05-28T19:00:00+00:00", 9.93, "seguro")
+    salvar_apelido(conn, ANA, "holding-1", "Reserva")
     conn.execute("CREATE TABLE lista_itens (texto TEXT)")
     for tabela in tabelas:
         conn.execute(f"ALTER TABLE financas_{tabela} RENAME TO {tabela}")
     conn.commit()
     conn.close()
     return caminho
+
+
+def _linhas(caminho, prefixo):
+    with closing(sqlite3.connect(caminho)) as conn:
+        return {t: conn.execute(f"SELECT * FROM {prefixo}{t} ORDER BY 1, 2").fetchall() for t in _SETE}  # noqa: S608 -- nomes da lista acima
 
 
 def test_um_banco_novo_so_tem_tabelas_com_o_prefixo_do_modulo(tmp_path):
@@ -788,12 +796,23 @@ def test_um_banco_novo_so_tem_tabelas_com_o_prefixo_do_modulo(tmp_path):
 
 def test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha(tmp_path):
     caminho = _sem_prefixo(tmp_path / "e.db")
-    conn = abrir(caminho, [ANA])
+    antes = _linhas(caminho, "")
+    assert all(antes.values())   # uma linha em cada uma das sete
+    abrir(caminho, [ANA]).close()
     assert _tabelas(caminho) == [*(f"financas_{t}" for t in _SETE), "lista_itens"]
-    assert ler_dicionario(conn, ANA).rows() == [("Mercado", "Alimentação", "Essencial")]
-    assert ler_mapeamento(conn, ANA).rows() == [("padaria ficticia", "Mercado")]
-    assert ler_donos(conn) == {"conta-1": ANA}
-    assert ler_versao(conn, ANA) == 3
+    assert _linhas(caminho, "financas_") == antes
+
+
+def test_um_banco_de_antes_do_prefixo_e_das_pessoas_ganha_os_dois(tmp_path):
+    """A forma de um backup antigo: renomeia e depois migra, e tudo fica da única pessoa com finanças."""
+    caminho = tmp_path / "e.db"
+    with closing(sqlite3.connect(caminho)) as bruto:
+        bruto.executescript(ANTIGO.replace("financas_", ""))
+    conn = abrir(caminho, [ANA])
+    assert _tabelas(caminho) == [f"financas_{t}" for t in _SETE]
+    assert _tudo(conn, ANA) == ([("Groceries", "Alimentação", "Essencial"), ("Salario", "Salário", "Salário")],
+                                [("viacao ficticia", "Groceries")], [("tx1", "Salario")],
+                                [("conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro")], 7)
     conn.close()
 
 

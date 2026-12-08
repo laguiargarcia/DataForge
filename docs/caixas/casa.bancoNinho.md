@@ -8,8 +8,8 @@ status: pronto
 
 # ninho.db
 
-The app database of ninho: one SQLite file named by `NINHO_BANCO`, holding what people typed that
-is not finance (`docs/architecture-v2/server-modules.md`). It is not in the repository and cannot be
+The app database of ninho: one SQLite file named by `NINHO_BANCO`, holding what people typed,
+the finance edits included (`docs/architecture-v2/server-modules.md`). It is not in the repository and cannot be
 rebuilt.
 
 ## What it holds, what it does not
