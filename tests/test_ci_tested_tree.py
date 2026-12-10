@@ -237,6 +237,36 @@ def test_a_skipped_testloop_tools_is_a_tested_tree(tmp_path):
     assert _classify(tmp_path, _merged(tmp_path), {PAGE1: _ok(_page(runs))})[0] == TESTED
 
 
+# A PR that touched only the product (classify's motor=false, df-8x0m.23.14.7): the shards are skipped and
+# tests-ninho ran in their place, on Linux and Windows.
+SHARDS_SKIPPED = {"tests-shard (1/2)": {"conclusion": "skipped"}, "tests-shard (2/2)": {"conclusion": "skipped"},
+                  "tests-gui": {"conclusion": "skipped"}}
+PRODUCT_RUNS = [_check("tests-ninho (ubuntu-latest)", "success"), _check("tests-ninho (windows-latest)", "success")]
+
+
+def test_a_product_only_pr_run_is_a_tested_tree(tmp_path):
+    runs = _checks(SHARDS_SKIPPED) + PRODUCT_RUNS
+    assert _classify(tmp_path, _merged(tmp_path), {PAGE1: _ok(_page(runs))})[0] == TESTED
+
+
+@pytest.mark.parametrize("runs", [
+    pytest.param(_checks(SHARDS_SKIPPED), id="no-tests-ninho"),
+    pytest.param(_checks(SHARDS_SKIPPED) + PRODUCT_RUNS[:1], id="only-the-linux-leg"),
+    pytest.param(_checks(SHARDS_SKIPPED) + [PRODUCT_RUNS[0], _check("tests-ninho (windows-latest)", "failure")],
+                 id="the-windows-leg-failed"),
+    pytest.param(_checks(SHARDS_SKIPPED) + [PRODUCT_RUNS[0], _check("tests-ninho (windows-latest)", "skipped")],
+                 id="the-windows-leg-skipped"),
+    pytest.param(_checks(SHARDS_SKIPPED) + [PRODUCT_RUNS[0], _check("tests-ninho (windows-latest)", "success", 1)],
+                 id="a-leg-in-another-suite"),
+    pytest.param(_checks(SHARDS_SKIPPED) + PRODUCT_RUNS + PRODUCT_RUNS[1:], id="a-leg-twice"),
+    pytest.param(_checks({"tests-shard (2/2)": {"conclusion": "skipped"}}) + PRODUCT_RUNS, id="one-shard-skipped-one-passed"),
+    pytest.param(_checks({**SHARDS_SKIPPED, "tests-shard (2/2)": {"conclusion": "failure"}}) + PRODUCT_RUNS,
+                 id="one-shard-skipped-one-failed"),
+])
+def test_skipped_shards_without_both_product_legs_passed_are_not_a_tested_tree(tmp_path, runs):
+    _not_tested(tmp_path, _merged(tmp_path), {PAGE1: _ok(_page(runs))})
+
+
 def test_a_check_that_failed_on_the_second_page_is_read(tmp_path):
     runs = _checks({"tests-shard (2/2)": {"conclusion": "failure"}})
     runs.sort(key=lambda run: run["name"] == "tests-shard (2/2)")

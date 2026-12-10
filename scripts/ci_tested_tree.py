@@ -17,7 +17,9 @@ and the latest check runs of HEAD^2 (commits/<sha>/check-runs, every page) hold,
 and in ONE check suite (one run of this workflow): MARKER, tests, tests-windows and testloop-tools
 passed (testloop-tools may be skipped, see SKIPPABLE), and every `tests-shard (i/N)`, i = 1..N,
 passed (a docs-only PR's run skips them, df-n8ac.53,
-and tested no code). That run tested this push's very tree, so CI skips the Windows jobs and the
+and tested no code), or every one was skipped and both PRODUCT_JOBS passed: a PR that touched only the
+product (classify's motor=false, df-8x0m.23.14.7) ran its tests there, on Linux and Windows, and the push
+runs the Linux shards again. That run tested this push's very tree, so CI skips the Windows jobs and the
 other jobs that only repeat it (docs/testing.md). Anything else, and anything the script cannot know
 (another event, git failing, `gh` missing, failing or hanging, an answer that is not the JSON
 expected, any exception), is false with exit 0: every job runs. The script calls `gh` itself, as a
@@ -52,6 +54,8 @@ TIMEOUT = 60  # seconds for each git or gh call
 SHA = re.compile(r"[0-9a-f]{40}")
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")
 SHARD = re.compile(r"tests-shard \((\d+)/(\d+)\)")
+# The jobs that run in the shards' place on a PR that touches only the product (df-8x0m.23.14.7).
+PRODUCT_JOBS = ("tests-ninho (ubuntu-latest)", "tests-ninho (windows-latest)")
 
 
 class Unknown(Exception):
@@ -140,9 +144,13 @@ def suite_tested(runs: list[dict]) -> bool:
     counts = {n for _, n, _ in shards}
     if len(counts) != 1 or sorted(i for i, _, _ in shards) != list(range(1, counts.pop() + 1)):
         raise Unknown("the run does not hold one full set of tests-shard jobs")
-    if not all(passed(r) for _, _, r in shards):
-        raise Unknown("a tests-shard did not pass (a docs-only PR's run skips them)")
-    return True
+    if all(passed(r) for _, _, r in shards):
+        return True
+    if all(skipped(r) for _, _, r in shards) and all(
+            [passed(r) for r in same if r.get("name") == name] == [True] for name in PRODUCT_JOBS):
+        return True
+    raise Unknown("a tests-shard did not pass, and its skip was not a product-only PR's "
+                  "(a docs-only PR's run skips them)")
 
 
 def tested_tree(repo: str, cwd: Path) -> bool:

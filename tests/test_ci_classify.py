@@ -550,7 +550,11 @@ MOTOR_CHANGES = [
     pytest.param(_adds({"dataforge/gui/a.py": "x\n"}), "true", id="the-engine"),
     pytest.param(_adds({"ninho/a.py": "x\n", "dataforge/a.py": "y\n"}), "true", id="ninho-and-the-engine"),
     pytest.param(_adds({"ninho/a.py": "x\n", "scripts/a.py": "y\n"}), "true", id="ninho-and-scripts"),
-    pytest.param(_adds({"ninho/a.py": "x\n", "tests/ninho/test_a.py": "y\n"}), "true", id="ninho-and-its-tests-in-tests"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "tests/ninho/test_a.py": "y\n"}), "false", id="ninho-and-its-tests-in-tests"),
+    pytest.param(_adds({"tests/ninho/conftest.py": "x\n"}), "false", id="only-ninho-s-tests"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "tests/conftest.py": "y\n"}), "true", id="ninho-and-the-tests-conftest"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "tests/marca_produto.py": "y\n"}), "true", id="ninho-and-the-mark"),
+    pytest.param(_adds({"tests/ninhox.py": "x\n"}), "true", id="a-name-that-only-starts-like-ninho-s-tests"),
     pytest.param(_adds({"ninho/a.py": "x\n", "pyproject.toml": "y\n"}), "true", id="ninho-and-pyproject"),
     pytest.param(_adds({"ninho/a.py": "x\n", "uv.lock": "y\n"}), "true", id="ninho-and-the-lock"),
     pytest.param(_adds({"ninho/a.py": "x\n", ".github/workflows/ci.yml": "y\n"}), "true", id="ninho-and-the-workflow"),
@@ -567,7 +571,7 @@ MOTOR_CHANGES = [
 @needs_git
 @pytest.mark.parametrize(("change", "expected"), MOTOR_CHANGES)
 def test_motor_is_false_only_when_every_path_is_ninho_or_a_doc(tmp_path, change, expected):
-    """df-8x0m.23.14.7.2: one-way wall (Lucas, 2026-12-10): only a PR that touches nothing but ninho/ and docs skips the engine's jobs."""
+    """df-8x0m.23.14.7.2: one-way wall (decided in the notes of df-8x0m.23.14.7): only a PR that touches nothing but ninho/ and docs skips the engine's jobs."""
     assert _answer(_repo(tmp_path, change), "motor") == expected
 
 

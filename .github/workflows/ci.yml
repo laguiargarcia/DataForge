@@ -54,6 +54,12 @@ jobs:
     # scripts of scripts/prod/ that update-prod.ps1 runs or copies, the environment, .github/). Both jobs
     # run unless classify passed and said exactly 'false', so telas-ninho never skips where the smoke runs;
     # the gates accept the skips only then. A push of a tested tree skips the smoke whatever this says.
+    # motor (df-8x0m.23.14.7): 'false' only on a PR into the default branch whose every changed path is
+    # under ninho/ or tests/ninho/ or a doc (ci_classify.py, PRODUCT); then the engine's jobs (tests-shard,
+    # tests-windows-shard, tests-gui, orders, durations) are skipped and tests-ninho runs the tests marked
+    # `ninho` (tests/marca_produto.py) alone, on Linux and Windows. One-way (the decision in the bead's
+    # notes): a change to dataforge/ says true and runs the product's jobs as before. Same fail-safe: only classify's success
+    # and an exact 'false' skip them, and tests-ninho runs only then.
     runs-on: ubuntu-latest
     timeout-minutes: 10   # a hung gh call must not hold every job that needs classify
     permissions: { contents: read, checks: read }   # checks: the PR run's check runs on the merged head
@@ -63,6 +69,7 @@ jobs:
       getfinance: "${{ steps.paths.outputs.getfinance }}"
       gui: "${{ steps.paths.outputs.gui }}"
       smoke: "${{ steps.paths.outputs.smoke }}"
+      motor: "${{ steps.paths.outputs.motor }}"
       head_tree: "${{ steps.tree.outputs.head_tree }}"
       tested_tree: "${{ steps.tree.outputs.tested_tree }}"
     steps:
@@ -155,7 +162,7 @@ jobs:
   tests-shard:
     name: tests-shard (${{ matrix.shard }}/2)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.motor != 'false')"
     strategy:
       fail-fast: false
       matrix: { shard: [1, 2] }
@@ -204,7 +211,7 @@ jobs:
     # their cache is saved). A merge that finds nothing is not a failure of the job (the `if` wrapper).
     # The save keys are the prefixes the shards restore. Standard library only: runner's python3, no uv.
     needs: [tests-shard, tests-windows-shard, classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.motor != 'false')"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -238,7 +245,7 @@ jobs:
     # classify passed and said gui=false, so a failed classify runs it. Its coverage part is then missing
     # and sonar scans with the other parts.
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.gui != 'false')"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.gui != 'false') && (needs.classify.result != 'success' || needs.classify.outputs.motor != 'false')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -299,6 +306,50 @@ jobs:
         if: always()
         # Read by the report job, which comments on the PR.
         with: { name: report-tests-getfinance, path: report/, if-no-files-found: ignore }
+  tests-ninho:
+    # The tests that read the product (the mark `ninho`, put by the plugin tests/marca_produto.py, loaded only
+    # by -p: tests/ninho/ and every file of tests/ that names a product), alone, on a PR whose classify passed and said motor=false: a change only
+    # to ninho/, tests/ninho/ and docs, on which the engine's jobs are skipped (df-8x0m.23.14.7). Linux with
+    # coverage of ninho/, which sonar merges in place of the shards' part; Windows without, as
+    # tests-windows-shard. Skipped on any other run: there the engine's shards run these tests among the rest.
+    name: tests-ninho (${{ matrix.os }})
+    needs: [classify]
+    if: "!cancelled() && needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.motor == 'false'"
+    strategy:
+      fail-fast: false
+      matrix: { os: [ubuntu-latest, windows-latest] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        # no cache-python on Windows: uv uses the runner's Python there, nothing to cache (df-jm78)
+        with: { enable-cache: true, cache-python: "${{ runner.os == 'Linux' }}" }
+      - name: Qt system libraries (some tests import the GUI modules)
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/qt-libs   # from a cache of the .deb files, no apt-get update (df-n8ac.58)
+      - name: Install
+        run: uv sync --frozen
+      - name: Tests that read the product
+        shell: bash   # pipefail: pytest's exit code survives the tee
+        # Windows: only stdout/stderr become UTF-8, as in tests-windows-shard (df-p0wm).
+        env: { COVERAGE_CORE: sysmon, PYTHONIOENCODING: utf-8, OS: "${{ runner.os }}" }
+        run: |
+          mkdir -p report
+          cov=()
+          if [ "$OS" = Linux ]; then cov=(--cov=ninho --cov-branch --cov-report=); fi
+          uv run --frozen --no-sync python -m pytest tests -p tests.marca_produto -m 'ninho and not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
+            -n auto --randomly-seed=${{ github.run_id }} "${cov[@]}" 2>&1 | tee "report/tests-ninho-$OS.txt"
+      - name: Name the coverage data after the job
+        if: always() && runner.os == 'Linux'
+        run: if [ -f .coverage ]; then mv .coverage .coverage.ninho; fi
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os == 'Linux'
+        with: { name: coverage-part-ninho, path: .coverage.ninho, include-hidden-files: true, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        # Read by the report job, which comments on the PR.
+        with: { name: "report-tests-ninho-${{ runner.os }}", path: report/, if-no-files-found: ignore }
   telas-ninho:
     # The ninho screen (df-8x0m.23.13.5): unit tests and the build, whose page must ask for files the
     # build holds (dist/ is not versioned: df-n8ac.56.2). The Playwright test stays local (it runs finance_demo on a scratch copy and needs a browser).
@@ -456,8 +507,9 @@ jobs:
     # and orders-getfinance may also be skipped when classify passed and said getfinance=false
     # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on. tests-gui may be skipped
     # when classify passed and said gui=false (df-n8ac.60.2), and telas-ninho when it said smoke=false
-    # (df-n8ac.60.3).
-    needs: [tests-shard, tests-gui, tests-getfinance, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
+    # (df-n8ac.60.3). When it said motor=false (df-8x0m.23.14.7) tests-shard, tests-gui and orders may be
+    # skipped and tests-ninho must have passed; on any other run tests-ninho is skipped.
+    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -466,6 +518,7 @@ jobs:
           SHARDS: "${{ needs.tests-shard.result }}"
           GUI: "${{ needs.tests-gui.result }}"
           GETFINANCE: "${{ needs.tests-getfinance.result }}"
+          NINHO: "${{ needs.tests-ninho.result }}"
           TELAS: "${{ needs.telas-ninho.result }}"
           ARQUITETURA: "${{ needs.arquitetura.result }}"
           ORDERS: "${{ needs.orders.result }}"
@@ -478,8 +531,9 @@ jobs:
           GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
           GUI_PATHS: "${{ needs.classify.outputs.gui }}"
           SMOKE_PATHS: "${{ needs.classify.outputs.smoke }}"
+          MOTOR_PATHS: "${{ needs.classify.outputs.motor }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS, motor: $MOTOR_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, tests-ninho: $NINHO, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -497,7 +551,11 @@ jobs:
           gui_untouched() { [ "$GUI_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
           # telas-ninho was skipped because classify (passed, checked above) said smoke=false (df-n8ac.60.3).
           smoke_untouched() { [ "$SMOKE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
-          part "$SHARDS" && { part "$GUI" || gui_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && { again "$TELAS" || smoke_untouched "$TELAS"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && pushed "$ORDERS" || exit 1
+          # An engine part was skipped because classify (passed, checked above) said motor=false (df-8x0m.23.14.7).
+          engine_untouched() { [ "$MOTOR_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          # tests-ninho passed, or was skipped where it does not run: classify said anything but motor=false, or docs-only.
+          ninho() { [ "$1" = "success" ] || { { [ "$MOTOR_PATHS" != "false" ] || [ "$docs" = true ]; } && [ "$1" = "skipped" ]; }; }
+          { part "$SHARDS" || engine_untouched "$SHARDS"; } && { part "$GUI" || gui_untouched "$GUI" || engine_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && ninho "$NINHO" && { again "$TELAS" || smoke_untouched "$TELAS"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && { pushed "$ORDERS" || engine_untouched "$ORDERS"; } || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -505,7 +563,7 @@ jobs:
     # (the sonar job reads the ubuntu run) and no GUI tests.
     name: tests-windows-shard (${{ matrix.shard }}/4)
     needs: [classify]
-    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.motor != 'false')"
     strategy:
       fail-fast: false
       matrix: { shard: [1, 2, 3, 4] }
@@ -573,8 +631,9 @@ jobs:
     # (df-n8ac.53) the shards are skipped and tests-docs must have passed instead, as in `tests`.
     # On a push of a tested tree (df-n8ac.65) the shards may be skipped. The GetFinance tests may also be
     # skipped when classify passed and said getfinance=false (df-n8ac.60.1), and the smoke when it said
-    # smoke=false (df-n8ac.60.3).
-    needs: [tests-windows-shard, tests-getfinance-windows, windows-smoke, classify, tests-docs]
+    # smoke=false (df-n8ac.60.3). The shards may be skipped when it said motor=false (df-8x0m.23.14.7):
+    # tests-ninho runs the product's tests on Windows then and must have passed, as in `tests`.
+    needs: [tests-windows-shard, tests-getfinance-windows, tests-ninho, windows-smoke, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -582,6 +641,7 @@ jobs:
         env:
           SHARDS: "${{ needs.tests-windows-shard.result }}"
           GETFINANCE: "${{ needs.tests-getfinance-windows.result }}"
+          NINHO: "${{ needs.tests-ninho.result }}"
           SMOKE: "${{ needs.windows-smoke.result }}"
           CLASSIFY: "${{ needs.classify.result }}"
           DOCS_ONLY: "${{ needs.classify.outputs.docs_only }}"
@@ -589,8 +649,9 @@ jobs:
           DOCS_TESTS: "${{ needs.tests-docs.result }}"
           GETFINANCE_PATHS: "${{ needs.classify.outputs.getfinance }}"
           SMOKE_PATHS: "${{ needs.classify.outputs.smoke }}"
+          MOTOR_PATHS: "${{ needs.classify.outputs.motor }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, smoke: $SMOKE_PATHS), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, windows-smoke: $SMOKE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, smoke: $SMOKE_PATHS, motor: $MOTOR_PATHS), tests-docs: $DOCS_TESTS, tests-windows-shard: $SHARDS, tests-getfinance-windows: $GETFINANCE, tests-ninho: $NINHO, windows-smoke: $SMOKE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -602,7 +663,11 @@ jobs:
           untouched() { [ "$GETFINANCE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
           # The smoke was skipped because classify (passed, checked above) said smoke=false (df-n8ac.60.3).
           smoke_untouched() { [ "$SMOKE_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
-          part "$SHARDS" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && { part "$SMOKE" || smoke_untouched "$SMOKE"; } || exit 1
+          # The shards were skipped because classify (passed, checked above) said motor=false (df-8x0m.23.14.7).
+          engine_untouched() { [ "$MOTOR_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          # tests-ninho passed, or was skipped where it does not run: classify said anything but motor=false, or docs-only.
+          ninho() { [ "$1" = "success" ] || { { [ "$MOTOR_PATHS" != "false" ] || [ "$docs" = true ]; } && [ "$1" = "skipped" ]; }; }
+          { part "$SHARDS" || engine_untouched "$SHARDS"; } && ninho "$NINHO" && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && { part "$SMOKE" || smoke_untouched "$SMOKE"; } || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   orders:
     # More shuffles of the engine suite on every PR and manual run, in parallel (df-n8ac.14): an
@@ -614,7 +679,7 @@ jobs:
     # --hypothesis-profile=explore --hypothesis-seed=<seed> reproduces them.
     name: orders (${{ matrix.order }}/2)
     needs: [classify]
-    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true'"
+    if: "!cancelled() && github.event_name != 'push' && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.motor != 'false')"
     strategy:
       fail-fast: false
       matrix: { order: [1, 2] }
@@ -679,10 +744,11 @@ jobs:
     # a runner). It runs after them whether they passed or not, and with no part at all it scans
     # without coverage; their own failure fails `tests`. A skipped part leaves no coverage artifact
     # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1; tests-gui likewise, df-n8ac.60.2): the scan goes on with the others.
+    # On a motor=false PR (df-8x0m.23.14.7) the shards leave none and tests-ninho's part measures ninho/, all such a PR changes.
     # A complement to the quality job, not a replacement. Required on main (repo ruleset,
     # df-ahua.1.6): a failed gate fails this check and blocks the merge. Left out of the report
     # job, since the SonarQube Cloud bot comments its own result on the PR.
-    needs: [tests-shard, tests-gui, tests-getfinance, classify]
+    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, classify]
     if: always() && !cancelled() && needs.classify.outputs.docs_only != 'true'
     # One scan of main at a time, in the order the runs reach this job (df-huj7, df-n8ac.55):
     # SonarCloud refuses an analysis of an older commit submitted after a newer one, which failed
@@ -1038,7 +1104,7 @@ jobs:
     if: always() && github.event_name == 'pull_request'
     # mutation-targets: a failed pick leaves mutation skipped, which alone would read as fine.
     # mutation-ok: it writes the mutation gate's report (df-n8ac.32).
-    needs: [leak-scan, quality, tests, tests-getfinance, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, orders-getfinance, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
+    needs: [leak-scan, quality, tests, tests-getfinance, tests-ninho, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, orders-getfinance, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
     runs-on: ubuntu-latest
     # The only job with a write token: it also posts the drawing diff (df-8x0m.23.38), not a job of its own.
     permissions: { contents: read, issues: write, pull-requests: write }
