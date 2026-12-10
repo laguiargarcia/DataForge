@@ -22,7 +22,8 @@ One shopping list shared by everyone in the house (df-8x0m.23.20). It follows th
 
 ## Rules and invariants
 
-- An item's text loses the spaces at its ends, must not be empty and has at most 200 characters
+- An item's text loses the spaces at its ends, must not be empty, has at most 200 characters and
+  no line break, tab, NUL or other control character (an emoji's joiner stays)
   (`ninho/lista/itens.py::LIMITE`, `::adicionar`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
