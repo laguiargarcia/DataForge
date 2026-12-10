@@ -209,7 +209,7 @@ def test_sonar_merges_the_coverage_itself_and_runs_after_the_test_jobs_whatever_
     jobs = _jobs()
     sonar = jobs["sonar"]
     assert "coverage" not in jobs
-    assert sorted(_needs(sonar)) == ["classify", "tests-getfinance", "tests-gui", "tests-shard"]
+    assert sorted(_needs(sonar)) == ["classify", "tests-getfinance", "tests-gui", "tests-ninho", "tests-shard"]
     for failed in (None, *_needs(sonar)):
         names, status = _scenario(jobs, sonar, failed, "pull_request")
         assert _why_skipped(sonar["if"], names, status) is None, failed
@@ -241,7 +241,7 @@ def test_the_durations_are_merged_and_saved_by_a_job_no_required_check_waits_for
     assert "durations" not in _gating_jobs(jobs)
     assert sorted(_needs(job)) == ["classify", "tests-shard", "tests-windows-shard"]
     assert isinstance(job["timeout-minutes"], int)
-    assert job["if"] == "!cancelled() && needs.classify.outputs.docs_only != 'true'"
+    assert job["if"] == "!cancelled() && needs.classify.outputs.docs_only != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.motor != 'false')"
     steps = job["steps"]
     assert not _uses(steps, "astral-sh/setup-uv")
     checkout, = _uses(steps, "actions/checkout")
@@ -337,7 +337,7 @@ SHELLS = {
 # job skipped while targets were picked is held only by the gate, which refuses a target with no mutate
 # result (scripts/testloop/gate_cmd.py, _load). tests-docs runs only on a docs-only PR, where the two
 # gates that need it require it themselves (_docs_checks).
-SKIPPED_OK = {"mutation-ok": {"mutation"}, "tests": {"tests-docs"}, "tests-windows": {"tests-docs"}}
+SKIPPED_OK = {"mutation-ok": {"mutation"}, "tests": {"tests-docs", "tests-ninho"}, "tests-windows": {"tests-docs", "tests-ninho"}}
 # The only continue-on-error a gating job may have, (job, artifact downloaded): why it is safe.
 CONTINUE_OK = {
     ("sonar", "coverage-part-*"): "a part that died early leaves none; its own job fails tests",
@@ -684,11 +684,15 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "smoke": "false", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true", "motor": "true"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "smoke": "false", "motor": "false", "targets": "[]", "matrix": "[]"}
+# The job that runs the product's tests alone, only on a PR whose classify passed and said motor=false
+# (df-8x0m.23.14.7): every other run skips it, as it skips tests-docs.
+PRODUCT_TESTS = "tests-ninho"
 # The jobs a docs-only PR skips; it runs every other one.
 DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
-                "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations"}
+                "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations",
+                PRODUCT_TESTS}
 # classify's whole commands: the event's values come in through env: only, each quoted.
 CLASSIFY_RUN = ('python3 scripts/ci_classify.py --event "$EVENT" ${BASE_REF:+--base-ref "$BASE_REF"}'
                 ' --base-branch "$BASE_BRANCH" --default-branch "$DEFAULT_BRANCH" >> "$GITHUB_OUTPUT"')
@@ -743,10 +747,10 @@ def _docs_checks(jobs: dict) -> list[str]:
     problems = []
     runs = [
         ("a docs-only PR", "pull_request", "success", DOCS_OUTPUTS, DOCS_SKIPPED | {MARKER}, True),
-        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, True),
-        ("a push", "push", "success", NOT_DOCS_OUTPUTS, PUSH_SKIPPED | {DOCS_TESTS, "report", MARKER}, True),
-        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
-        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER}, False),
+        ("a code PR", "pull_request", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER, PRODUCT_TESTS}, True),
+        ("a push", "push", "success", NOT_DOCS_OUTPUTS, PUSH_SKIPPED | {DOCS_TESTS, "report", MARKER, PRODUCT_TESTS}, True),
+        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER, PRODUCT_TESTS}, True),
+        ("a PR whose classify failed", "pull_request", "failure", NOT_DOCS_OUTPUTS, {DOCS_TESTS, MARKER, PRODUCT_TESTS}, False),
     ]
     for label, event, classify, outputs, expected, gates_pass in runs:
         results = _simulate(jobs, event, classify, outputs)
@@ -773,7 +777,7 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true", "motor": "true"}
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
@@ -794,16 +798,16 @@ def _tested_checks(jobs: dict) -> list[str]:
     every job and tested-head-tree too, which a failed classify skips. Each gate passes a tested tree
     only while classify passed and said so, and every part it does not skip passed."""
     problems = []
-    every_push = {DOCS_TESTS, "report", MARKER} | PUSH_SKIPPED
+    every_push = {DOCS_TESTS, "report", MARKER, PRODUCT_TESTS} | PUSH_SKIPPED
     runs = [
         ("a push of a tested tree", "push", "success", TESTED_OUTPUTS, TESTED_SKIPPED | every_push, True),
         ("a push of an untested tree", "push", "success", UNTESTED_PUSH_OUTPUTS, every_push, True),
         ("a push whose classify failed", "push", "failure", TESTED_OUTPUTS, every_push, False),
         ("a push whose classify was cancelled", "push", "cancelled", TESTED_OUTPUTS, every_push, False),
-        ("a PR run of its head's tree", "pull_request", "success", HEAD_TREE_OUTPUTS, {DOCS_TESTS}, True),
-        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER}, True),
+        ("a PR run of its head's tree", "pull_request", "success", HEAD_TREE_OUTPUTS, {DOCS_TESTS, PRODUCT_TESTS}, True),
+        ("a manual run", "workflow_dispatch", "success", NOT_DOCS_OUTPUTS, {DOCS_TESTS, "report", MARKER, PRODUCT_TESTS}, True),
         ("a PR run of its head's tree whose classify failed", "pull_request", "failure", HEAD_TREE_OUTPUTS,
-         {DOCS_TESTS, MARKER}, False),
+         {DOCS_TESTS, MARKER, PRODUCT_TESTS}, False),
     ]
     for label, event, classify, outputs, expected, gates_pass in runs:
         results = _simulate(jobs, event, classify, outputs)
@@ -957,7 +961,7 @@ def _gui_with_getfinance(jobs: dict) -> list[str]:
     for getfinance, expected in (("false", {"tests-gui"} | GETFINANCE_JOBS), ("true", {"tests-gui"})):
         outputs = NOT_DOCS_OUTPUTS | {"gui": "false", "getfinance": getfinance}
         results = _simulate(jobs, "pull_request", "success", outputs)
-        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER}
+        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER, PRODUCT_TESTS}
         if got != expected:
             problems.append(f"a PR with gui false and getfinance {getfinance} skips {sorted(got)}, not {sorted(expected)}")
         problems += [f"{gate} fails on a PR with gui false and getfinance {getfinance}" for gate in GATES
@@ -1029,7 +1033,7 @@ def _smoke_with_the_others(jobs: dict) -> list[str]:
     for others, expected in (("false", {"tests-gui"} | GETFINANCE_JOBS | SMOKE_JOBS), ("true", SMOKE_JOBS)):
         outputs = NOT_DOCS_OUTPUTS | {"smoke": "false", "gui": others, "getfinance": others}
         results = _simulate(jobs, "pull_request", "success", outputs)
-        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER}
+        got = {n for n, r in results.items() if r == "skipped"} - {DOCS_TESTS, MARKER, PRODUCT_TESTS}
         if got != expected:
             problems.append(f"a PR with smoke false and the others {others} skips {sorted(got)}, not {sorted(expected)}")
         problems += [f"{gate} fails on a PR with smoke false and the others {others}" for gate in GATES
@@ -1059,6 +1063,60 @@ def _smoke_gate_refusals(jobs: dict) -> list[str]:
     return problems
 
 
+# The engine's jobs, skipped together when classify says motor=false (df-8x0m.23.14.7); tests-ninho runs then.
+ENGINE_JOBS = {"tests-shard", "tests-windows-shard", "tests-gui", "orders", "durations"}
+
+
+def _motor_checks(jobs: dict) -> list[str]:
+    """df-8x0m.23.14.7: the engine's jobs are skipped, and tests-ninho runs, only when classify passed and
+    said motor=false (a PR that touches only ninho/, tests/ninho/ and docs; a push and a manual run say
+    true, and every job that runs on them runs as before); then nothing else changes and both gates pass.
+    An empty, 'true' or any other value, a failed, cancelled or skipped classify runs the engine's jobs
+    and skips tests-ninho, also with its outputs kept."""
+    problems = []
+    for event in ("pull_request", "push", "workflow_dispatch"):
+        plain = {n for n, r in _simulate(jobs, event, "success", NOT_DOCS_OUTPUTS).items() if r == "skipped"}
+        for classify, value, skips in [
+            ("success", "false", True), ("success", "true", False), ("success", "", False),
+            ("success", '["target"]', False),
+            ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
+        ]:
+            for stale in (False, True):
+                results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"motor": value}, stale)
+                got = {n for n in ENGINE_JOBS | {PRODUCT_TESTS} if results[n] == "skipped"}
+                # A push skips orders whatever classify says (df-n8ac.77).
+                expected = ENGINE_JOBS if skips else {PRODUCT_TESTS} | ({"orders"} if event == "push" else set())
+                if got != expected:
+                    problems.append(f"{sorted(got)} skipped on {event} with classify {classify} and motor {value!r} "
+                                    f"(outputs kept: {stale}), not {sorted(expected)}")
+            results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"motor": value})
+            others = ENGINE_JOBS | {PRODUCT_TESTS}
+            if classify == "success" and {n for n, r in results.items() if r == "skipped"} - others != plain - others:
+                problems.append(f"motor={value!r} changes what else runs on {event}")
+            if classify == "success" and skips:
+                problems += [f"{gate} fails on {event} when motor is false" for gate in GATES
+                             if not _gate_passes(jobs, gate, results, NOT_DOCS_OUTPUTS | {"motor": value}, event)]
+    return problems + _motor_gate_refusals(jobs)
+
+
+def _motor_gate_refusals(jobs: dict) -> list[str]:
+    """Each gate on a motor=false PR refuses the skipped engine parts under any other value of the output,
+    and any part failed, cancelled or (but the engine's) skipped: tests-ninho skipped among them."""
+    problems = []
+    false = NOT_DOCS_OUTPUTS | {"motor": "false"}
+    skipped = _simulate(jobs, "pull_request", "success", false)
+    for gate in GATES:
+        for value in ("true", "", "False", '["target"]'):
+            if _gate_passes(jobs, gate, skipped, NOT_DOCS_OUTPUTS | {"motor": value}, "pull_request"):
+                problems.append(f"{gate} accepts skipped engine parts when classify said motor {value!r}")
+        for need in _needs(jobs[gate]):
+            results = ("failure", "cancelled") if need in ENGINE_JOBS else ("failure", "cancelled", "skipped")
+            if skipped[need] == "success" or need in ENGINE_JOBS:
+                problems += [f"{gate} passes a motor=false PR when {need} is {result}" for result in results
+                             if _gate_passes(jobs, gate, skipped | {need: result}, false, "pull_request")]
+    return problems
+
+
 def _classify_checks(jobs: dict) -> list[str]:
     """df-n8ac.53: classify's docs_only is what scripts/ci_classify.py prints for the event, against
     the PR's base branch, told the base and the default branch (only a PR into the default branch
@@ -1078,6 +1136,7 @@ def _classify_checks(jobs: dict) -> list[str]:
                                               "getfinance": "${{ steps.paths.outputs.getfinance }}",
                                               "gui": "${{ steps.paths.outputs.gui }}",
                                               "smoke": "${{ steps.paths.outputs.smoke }}",
+                                              "motor": "${{ steps.paths.outputs.motor }}",
                                               "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
         "permissions": (classify.get("permissions"), {"contents": "read", "checks": "read"}),
@@ -1224,6 +1283,7 @@ CHECKS = [
     pytest.param(_getfinance_checks, marks=needs_bash, id="getfinance"),
     pytest.param(_gui_checks, marks=needs_bash, id="gui"),
     pytest.param(_smoke_checks, marks=needs_bash, id="smoke"),
+    pytest.param(_motor_checks, marks=needs_bash, id="motor"),
     pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
 ]
@@ -1259,6 +1319,14 @@ def test_tests_docs_runs_the_tests_that_read_the_repo():
     run = _step(jobs, DOCS_TESTS, "Tests that read the docs and the model")["run"]
     assert all(f" {path}" in run for path in DOCS_TEST_FILES)
     assert sorted(CI.parents[2].glob("tests/test_arquitetura_*.py"))
+
+
+
+def test_tests_ninho_loads_the_plugin_that_puts_the_mark_it_selects():
+    """df-8x0m.23.14.7: without -p tests.marca_produto no test carries `ninho` (the conftest does not load
+    it, df-8x0m.23.14.7.1), -m collects nothing and the job fails with pytest's exit 5."""
+    run = _step(_jobs(), PRODUCT_TESTS, "Tests that read the product")["run"]
+    assert "pytest tests -p tests.marca_produto -m 'ninho and not integration'" in run
 
 
 # A line of a test that reaches a real doc: a path built from the repo root (one of these names) that
@@ -1715,7 +1783,7 @@ def test_no_job_runs_apt_get_and_the_qt_jobs_take_the_libraries_from_the_cache()
     jobs = _jobs()
     assert [name for name, job in jobs.items() for step in job["steps"] if "apt-get" in step.get("run", "")] == []
     uses = {name for name, job in jobs.items() for step in job["steps"] if step.get("uses") == "./.github/actions/qt-libs"}
-    assert uses == {"tests-shard", "tests-gui", "orders"}
+    assert uses == {"tests-shard", "tests-gui", "orders", "tests-ninho"}
     action = yamlio.load((CI.parent.parent / "actions" / "qt-libs" / "action.yml").read_text(encoding="utf-8"))
     cache, install = action["runs"]["steps"][1], action["runs"]["steps"][2]
     assert cache["uses"].startswith("actions/cache@")

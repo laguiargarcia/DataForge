@@ -48,9 +48,9 @@ screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyw
 list is the only protection (docs/testing.md). Anything else is true, as for testloop.
 
 `motor` (df-8x0m.23.14.7) is false only on a pull_request into the default branch whose changed paths
-(read the same way) are each under the product's folder (PRODUCT, ninho/, the finance pipeline included)
-or a doc, none of them a symbolic link: the change touches nothing the engine's jobs test. Then CI skips
-the engine's jobs and runs the product's tests on their own. The wall is one-way (Lucas, 2026-12-10): the
+(read the same way) are each under the product's folders (PRODUCT: ninho/, the finance pipeline included,
+and tests/ninho/, ninho's tests, whose conftest reaches no other test) or a doc, none of them a symbolic link: the change touches nothing the engine's jobs test. Then CI skips
+the engine's jobs and runs the product's tests on their own. The wall is one-way (decided in the notes of df-8x0m.23.14.7): the
 product runs on the engine, so a change to dataforge/ still runs the product's jobs; that is the job of
 the other outputs, which this one does not change. Anything else is true, as for testloop.
 
@@ -116,9 +116,9 @@ SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/", *
 # Inside ninho/ but not the smoke's: the finance workspace, which the wheel leaves out
 # ([tool.setuptools.packages.find] exclude) and the deploy mirrors on its own.
 SMOKE_LEFT_OUT = (f"{finance_workspace.FOLDER}/",)
-# The product's folder: a PR that changes only paths under it (or docs) touches nothing the engine's
-# jobs test (df-8x0m.23.14.7).
-PRODUCT = "ninho/"
+# The product's folders: a PR that changes only paths under them (or docs) touches nothing the engine's
+# jobs test (df-8x0m.23.14.7). tests/ninho/ holds ninho's own tests: its conftest reaches no other test.
+PRODUCT = ("ninho/", "tests/ninho/")
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
