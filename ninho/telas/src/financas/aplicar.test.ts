@@ -135,7 +135,8 @@ describe('Aplicador.iniciar', () => {
   it('um segundo toque antes de o pedido responder não pede outra execução', async () => {
     const pedido = adiado<Execucao>()
     const motor = { pedirAplicar: vi.fn(() => pedido.promessa), andamento: vi.fn(async () => exec('success', FIM)) }
-    const { aplicador } = montar(motor)
+    // Com um id guardado, o retomar só pode voltar null pela trava.
+    const { aplicador } = montar(motor, guardaFalsa('r0'))
     const primeiro = aplicador.iniciar()
     expect(aplicador.iniciar()).toBeNull()
     expect(aplicador.retomar()).toBeNull()
@@ -259,6 +260,7 @@ describe('Aplicador.retomar', () => {
     const { aplicador, guarda, vistos } = montar(motor, guardaFalsa('r1'))
     const fim = aplicador.retomar()
     expect(aplicador.iniciar()).toBeNull()
+    expect(aplicador.retomar()).toBeNull()   // o efeito que roda duas vezes (StrictMode) não segue duas
     expect(await fim).toEqual({ tipo: 'acabou', execucao: exec('success', FIM) })
     expect(motor.pedirAplicar).not.toHaveBeenCalled()
     expect(motor.andamento.mock.calls).toEqual([['r1', 0], ['r1', ESPERA]])

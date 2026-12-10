@@ -808,8 +808,9 @@ own, and every `/api/desejos` answer `ana`'s page gets has `presente` null on he
 ```bash
 cd ninho/telas
 npm ci
-npm test           # unit tests (vitest)
-npm run build      # type-check + build dist/ (served by the ninho server; not versioned)
+npm test           # unit tests (vitest); a *.test.tsx marked `@vitest-environment jsdom` renders components
+npm run build      # type-check (src/ for the browser, tsconfig.node.json for e2e/ and the configs) + build dist/
+                   # (served by the ninho server; not versioned)
 npm run test:e2e   # builds, then Playwright at iPhone size against a ninho server on a scratch copy
                    # of the workspace after finance_demo (scripts/dev/esqueleto.py), on a free port it
                    # picks itself, so two sessions can run it at once (`NINHO_E2E_PORTA=<port>` fixes one)
