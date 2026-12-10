@@ -637,14 +637,16 @@ def test_private_files_looks_inside_a_workspace_that_is_its_own_repo(tmp_path, m
 # ---------------------------------------------------------------------------- deptry
 
 
-def _fake_deptry(monkeypatch, issues, returncode=1):
-    """Replace the deptry run: write `issues` where --json-output points, return `returncode`."""
+def _fake_deptry(monkeypatch, issues, returncode=1, product=()):
+    """Replace the deptry runs: write `issues` (the root's run) or `product` (the run in ninho/) where
+    --json-output points, return `returncode`."""
     import subprocess
     calls = []
 
-    def run(cmd):
-        calls.append(cmd)
-        Path(cmd[cmd.index("--json-output") + 1]).write_text(json.dumps(issues), encoding="utf-8")
+    def run(cmd, cwd=None):
+        calls.append((cmd, cwd))
+        found = list(product) if cwd == gate.ROOT / "ninho" else issues
+        Path(cmd[cmd.index("--json-output") + 1]).write_text(json.dumps(found), encoding="utf-8")
         return subprocess.CompletedProcess(cmd, returncode, "", "deptry broke")
 
     monkeypatch.setattr(gate, "_run", run)
@@ -664,7 +666,23 @@ def test_deptry_issues_become_findings(monkeypatch):
         ("pyproject.toml", "deptry:DEP002", 0),
     ]
     assert gate.count(found) == {"scripts/x.py": {"deptry:DEP001": 1}, "pyproject.toml": {"deptry:DEP002": 1}}
-    assert calls[0][calls[0].index("--known-first-party") + 1] == "x"
+    cmd = calls[0][0]
+    assert cmd[cmd.index("--known-first-party") + 1] == "x"
+
+
+def test_deptry_runs_once_per_manifest_and_the_product_findings_carry_its_folder(monkeypatch):
+    calls = _fake_deptry(monkeypatch, [], product=[
+        {"error": {"code": "DEP001", "message": "'nope' imported but missing from the dependency definitions"},
+         "module": "nope", "location": {"file": "servidor/app.py", "line": 7, "column": 1}},
+        {"error": {"code": "DEP002", "message": "'unused' defined as a dependency but not used in the codebase"},
+         "module": "unused", "location": {"file": "pyproject.toml", "line": None, "column": None}},
+    ])
+    found = gate.dependencies([])
+    assert [cwd for _, cwd in calls] == [gate.ROOT, gate.ROOT / "ninho"]
+    assert [(f.file, f.code, f.line) for f in found] == [
+        ("ninho/servidor/app.py", "deptry:DEP001", 7),
+        ("ninho/pyproject.toml", "deptry:DEP002", 0),
+    ]
 
 
 def test_deptry_clean_tree_gives_no_findings(monkeypatch):
@@ -712,9 +730,12 @@ def test_real_deptry_reports_an_undeclared_import_and_nothing_on_a_clean_tree(tm
     """End to end with the pinned deptry (the `quality` group in pyproject.toml, in every `uv sync`
     venv); skipped only where deptry is missing, and the mocked ones above stand."""
     pytest.importorskip("deptry")
-    _write(tmp_path / "pyproject.toml", '[project]\nname = "t"\nversion = "0"\ndependencies = []\n')
+    _write(tmp_path / "pyproject.toml", '[project]\nname = "t"\nversion = "0"\ndependencies = []\n'
+                                        '[tool.deptry]\nextend_exclude = ["ninho/"]\n')
     _write(tmp_path / "scripts" / "a.py", "import json\nimport b\n")   # stdlib and a sibling: fine
     _write(tmp_path / "scripts" / "b.py")
+    _write(tmp_path / "ninho" / "pyproject.toml", '[project]\nname = "n"\nversion = "0"\ndependencies = []\n')
+    _write(tmp_path / "ninho" / "servidor.py", "import json\n")
     monkeypatch.setattr(gate, "ROOT", tmp_path)
     clean = ["scripts/a.py", "scripts/b.py"]
     assert gate.dependencies(clean) == []
@@ -722,6 +743,10 @@ def test_real_deptry_reports_an_undeclared_import_and_nothing_on_a_clean_tree(tm
     _write(tmp_path / "scripts" / "c.py", "import undeclared_pkg_df\n")
     found = gate.dependencies([*clean, "scripts/c.py"])
     assert gate.count(found) == {"scripts/c.py": {"deptry:DEP001": 1}}
+
+    _write(tmp_path / "ninho" / "servidor.py", "import json\nimport undeclared_pkg_df\n")
+    found = gate.dependencies([*clean, "scripts/c.py"])
+    assert gate.count(found)["ninho/servidor.py"] == {"deptry:DEP001": 1}
 
 
 # ---------------------------------------------------------------- a private workspace's own tests (df-rt6w)
@@ -791,3 +816,10 @@ def test_vulture_sees_the_finance_workspace_as_one_workspace(monkeypatch):
     found = gate.collect_full([], private)
     assert sorted(f.file for f in found) == [f"{FINANCE}/scripts/a.py", "workspaces/Priv/scripts/b.py"]
     assert seen == [[], [f"{FINANCE}/scripts/a.py", f"{FINANCE}/tests/test_a.py"], ["workspaces/Priv/scripts/b.py"]]
+
+
+def test_the_root_manifest_leaves_ninho_to_its_own_deptry_run():
+    """Each folder of gate.MANIFESTS but the root has its own deptry run: the root's must skip it."""
+    import tomllib
+    excluded = tomllib.loads(gate.PYPROJECT.read_text(encoding="utf-8"))["tool"]["deptry"]["extend_exclude"]
+    assert [f + "/" for f in gate.MANIFESTS if f] == [e for e in excluded if e.rstrip("/") in gate.MANIFESTS]

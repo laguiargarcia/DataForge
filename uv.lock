@@ -6,6 +6,12 @@ requires-python = ">=3.14"
 exclude-newer = "0001-01-01T00:00:00Z" # This has no effect and is included for backwards compatibility when using relative exclude-newer values.
 exclude-newer-span = "P3D"
 
+[manifest]
+members = [
+    "dataforge",
+    "ninho",
+]
+
 [[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
@@ -480,28 +486,22 @@ wheels = [
 
 [[package]]
 name = "dataforge"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "." }
 default-groups = ["dev", "quality"]
 dependencies = [
     { name = "croniter" },
-    { name = "deltalake" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "platformdirs" },
-    { name = "polars" },
     { name = "pydantic" },
-    { name = "pypdf" },
     { name = "pyside6" },
-    { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "requests" },
     { name = "rich" },
     { name = "shiboken6" },
     { name = "sqlalchemy" },
     { name = "twilio" },
     { name = "typer" },
-    { name = "tzdata" },
     { name = "uvicorn", extra = ["standard"] },
 ]
 
@@ -511,6 +511,8 @@ dev = [
     { name = "httpx2" },
     { name = "hypothesis" },
     { name = "mutmut" },
+    { name = "ninho" },
+    { name = "polars" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -528,23 +530,17 @@ quality = [
 [package.metadata]
 requires-dist = [
     { name = "croniter", specifier = ">=2.0" },
-    { name = "deltalake", specifier = ">=0.18" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "platformdirs", specifier = ">=4.0" },
-    { name = "polars", specifier = ">=1.0" },
     { name = "pydantic", specifier = ">=2.0" },
-    { name = "pypdf", specifier = ">=7.1" },
     { name = "pyside6", specifier = ">=6.7" },
-    { name = "python-dotenv", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "requests", specifier = ">=2.31" },
     { name = "rich", specifier = ">=13.0" },
     { name = "shiboken6" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "twilio", specifier = ">=8" },
     { name = "typer", specifier = ">=0.12" },
-    { name = "tzdata", specifier = ">=2026.6" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.29" },
 ]
 
@@ -554,6 +550,8 @@ dev = [
     { name = "httpx2", specifier = ">=2.16.0" },
     { name = "hypothesis", specifier = ">=6.170.14" },
     { name = "mutmut", specifier = ">=3.8.1" },
+    { name = "ninho", editable = "ninho" },
+    { name = "polars", specifier = ">=1.0" },
     { name = "pre-commit", specifier = ">=4.7.0" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
@@ -1301,6 +1299,39 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0f/46/2b92ba15645575501fced5c930bd61afbf0dcf5878fcd53615d20f8b838d/mutmut-3.8.1.tar.gz", hash = "sha256:9fb7cfc23caabff22a938e33b8d34317f5fa79b1deab82642cd5e014f3f400aa", size = 87451, upload-time = "2026-10-28T07:54:39.055Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/18/0d/1885a8307b845e5b44ddf568939900819653e0168356ab94ed670b0e7ed0/mutmut-3.8.1-py3-none-any.whl", hash = "sha256:e424d72c0557b6a52a721d9b71e2d18eb9590af746db0bbad50b71e8d4d8ed78", size = 82376, upload-time = "2026-10-28T07:54:36.982Z" },
+]
+
+[[package]]
+name = "ninho"
+version = "0.1.0"
+source = { editable = "ninho" }
+dependencies = [
+    { name = "deltalake" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "polars" },
+    { name = "pydantic" },
+    { name = "pypdf" },
+    { name = "python-dotenv" },
+    { name = "pyyaml" },
+    { name = "requests" },
+    { name = "tzdata" },
+    { name = "uvicorn", extra = ["standard"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "deltalake", specifier = ">=0.18" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "httpx", specifier = ">=0.27" },
+    { name = "polars", specifier = ">=1.0" },
+    { name = "pydantic", specifier = ">=2.0" },
+    { name = "pypdf", specifier = ">=7.1" },
+    { name = "python-dotenv", specifier = ">=1.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "requests", specifier = ">=2.31" },
+    { name = "tzdata", specifier = ">=2026.6" },
+    { name = "uvicorn", extras = ["standard"], specifier = ">=0.29" },
 ]
 
 [[package]]

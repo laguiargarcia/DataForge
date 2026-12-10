@@ -31,8 +31,9 @@ scripts/dev/new-worktree.sh <issue> <branch> [<base>]  # base defaults to origin
 git worktree remove .worktrees/<issue> && git branch -D <branch>
 ```
 
-A uv venv has no `pip`. Dependencies live in `pyproject.toml` (runtime, and the `dev` and `quality`
-groups) and are pinned in `uv.lock`, the one list of versions dev, CI and prod install (df-n8ac.12).
+A uv venv has no `pip`. Dependencies live in `pyproject.toml` (the engine's runtime, and the `dev`
+and `quality` groups) and `ninho/pyproject.toml` (the product's runtime), two packages of one uv
+workspace (df-8x0m.23.14.8), and are pinned in `uv.lock`, the one list of versions dev, CI and prod install (df-n8ac.12).
 Change one with `uv add` / `uv lock --upgrade-package <name>`, then `uv sync`; `uv sync` also removes
 what the lock does not list. Renovate opens the upgrade PRs, weekly, with automerge (`.github/renovate.json5`, df-n8ac.27),
 except for the quality gate's tools (moved by hand) and for a new Python (`.python-version`): that PR
@@ -80,7 +81,7 @@ post-merge hook runs it after a fast-forward of main in the main checkout (paths
 `~/.config/dataforge/prod.env`; read its header); the deploy workflow and a Windows task make that
 fast-forward to a commit whose CI is green ("The automatic deploy" below). It builds the ninho screens of HEAD
 (`npm ci` and `npm run build` in `ninho/telas` of the exported tree; `node` and `npm` must be on the PATH of
-`bash -l` in WSL, `NPM` overrides the command), then the wheel, which carries that build (df-n8ac.56.1). The build runs in a copy of `ninho/` in a temp folder on
+`bash -l` in WSL, `NPM` overrides the command), then the two wheels (`uv build --all-packages`: `dataforge`, the engine, and `ninho`, the product, which carries that build; df-n8ac.56.1, df-8x0m.23.14.8). The build runs in a copy of `ninho/` in a temp folder on
 the Linux disk (`npm ci --ignore-scripts`, then `npm run build`), and only its `dist` replaces the exported one. A failed
 `npm ci` (network, registry) or a missing node or npm ends the deploy like a failed `uv build`: nothing changed, the
 state stays `running` and the retry task tries again. A failed `npm run build` (a type error) exits 9, also
@@ -205,7 +206,7 @@ installed and it was started again; 8 `update-prod -Check` itself failed, nothin
 again later; 129, 130, 143 killed by HUP, INT, TERM (the server started
 again); anything else, a failed step (rolled back) or a failed `ninho-task -Stop` (nothing changed).
 
-Each deploy works in its own folder, `$PROD_TMP/df-deploy-<sha>` (the wheel, the constraints, the
+Each deploy works in its own folder, `$PROD_TMP/df-deploy-<sha>` (the wheels, the constraints, the
 workspace's backup). A deploy that went through removes the old ones and keeps its own and those
 `current.json` and `previous.json` of `.venv-prod\dataforge-releases` still name, which a
 `-Rollback` reads (df-o8hd); a deploy that did not go through removes none.
@@ -324,8 +325,9 @@ when it has ended. Two runs of `auto-deploy.sh` at once (the workflow and the ta
 the second finds `$PROD_TMP/df-auto-deploy.lock` held and does nothing.
 
 By hand, the deploy is `scripts/prod/deploy.sh` in the main checkout, never `update-prod.ps1` on its
-own (df-cj2f): deploy.sh builds the ninho screens and the wheel of one commit, exports that same
-commit's `uv.lock` as the pip constraints (`uv export`), passes its `.python-version` as `-Python`,
+own (df-cj2f): deploy.sh builds the ninho screens and the wheels of one commit, exports that same
+commit's `uv.lock` as the pip constraints (`uv export --all-packages --no-emit-workspace`: the pins of
+both packages, and no `-e ./ninho` line, which pip refuses in a constraints file), passes its `.python-version` as `-Python`,
 and mirrors its workspace. Run by hand with any other constraints, update-prod installs what they
 say: an old constraints file left in the releases folder downgraded ten packages of prod on
 2026-11-18. A new dependency of a workspace reaches prod the same way: merge it, and the deploy of
@@ -364,8 +366,8 @@ To see who holds prod:
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in
 `<win>/logs/background.log` as a `Started server process` with no `Shutting down` before it.
 
-(`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) The script installs a wheel and builds none:
-the wheel is deploy.sh's, with the ninho screens built into it (df-n8ac.56.6).
+(`<win>`/`<c-tmp>`: the Windows folder and a temp folder on C: as WSL sees them; `<WIN>`/`<C-TMP>`: the same as Windows paths.) The script installs wheels and builds none:
+they are deploy.sh's, with the ninho screens built into the ninho one (df-n8ac.56.6).
 
 ## Running a prod job by hand (df-9m6m)
 

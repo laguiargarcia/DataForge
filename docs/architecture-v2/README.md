@@ -42,10 +42,13 @@ package with the business rules and the routes of its screens. In the target all
 - **One public repository, with walls** (the target; df-8x0m.23.14 builds it). A wall is four
   parts: (1) engine and product in separate folders, each with its own package and version;
   (2) a quality-gate rule that the product uses only the engine's public interface; (3) CI runs
-  only the jobs of the part that changed; (4) the engine never imports the product. Today only the
-  import-linter contracts in `pyproject.toml` exist (run by the quality gate): `dataforge` and
-  `ninho` do not import each other, and the ninho modules do not import one another; there is one
-  package (`dataforge` in `[project]`). With the walls, the product could move to its own
+  only the jobs of the part that changed; (4) the engine never imports the product. Today (1) `dataforge`
+  (the root `pyproject.toml`) and `ninho` (`ninho/pyproject.toml`, in the package's own folder) are
+  two packages with their own version, two wheels from one `uv.lock` (df-8x0m.23.14.8); (2) the
+  gate's rule DF007 (df-8x0m.23.14.5); (3) a PR that touches only the product skips the engine's
+  jobs, while one that touches the engine still runs the product's, which runs on it
+  (df-8x0m.23.14.7); (4) the import-linter contracts in `pyproject.toml` (run by the quality gate):
+  `dataforge` and `ninho` do not import each other, and the ninho modules do not import one another. With the walls, the product could move to its own
   repository later. Data, names, local config and keys stay out of the repository.
 - **Also decided by Lucas (2026-11-23):** Excel leaves every design, the screens are the only
   report; prod stays on native Windows and the Task Scheduler fires the jobs (WSL cannot be counted
@@ -111,7 +114,7 @@ a month, corrected a category and applied, and all three worked. What it took, f
   tailnet name, tailnet only, proxied to the loopback port. The server never listens on the network,
   so the Windows firewall asks nothing. Serve has to be enabled once for the tailnet, by the account
   owner, on a link the command prints.
-- **What the wheel must carry.** Prod installs a wheel and has no checkout: the built screen
+- **What the ninho wheel must carry.** Prod installs the wheels and has no checkout: the built screen
   (`ninho/telas/dist`) had to become package data (df-8x0m.23.13.11); it is no longer versioned, so each
   wheel build (deploy, `windows-smoke`) builds it first (df-n8ac.56).
 - **What operations still has to answer.** The server was started by hand and does not survive a

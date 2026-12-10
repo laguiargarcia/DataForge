@@ -41,8 +41,8 @@ workflow). Then the job tests-gui is skipped. The push to main always runs it, o
 
 `smoke` (df-n8ac.60.3) is read the same way: false only on a pull_request into the default branch whose
 changed paths touch nothing the install-like-prod smoke is made of: SMOKE_PATHS (the engine and ninho/, which the
-wheel packs, the screens' Node project in ninho/telas, the build check, scripts/prod/ whole, the lock file, the Python version and the workflow),
-apart from SMOKE_LEFT_OUT (the finance workspace's folder in ninho/, which the wheel leaves out). Then
+wheels pack, the screens' Node project in ninho/telas, the build check, scripts/prod/ whole, the lock file, the Python version and the workflow),
+apart from SMOKE_LEFT_OUT (the finance workspace's folder in ninho/, which the ninho wheel leaves out). Then
 both telas-ninho and windows-smoke are skipped, one output for the two because the smoke packs the
 screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyway, so for the smoke this
 list is the only protection (docs/testing.md). Anything else is true, as for testloop.
@@ -105,7 +105,7 @@ GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_ap
              *ENVIRONMENT, GITHUB)
 # What the telas-ninho job and the install-like-prod smoke are made of (df-n8ac.60.3), matched like
 # TESTLOOP_PATHS; one list for both, because the smoke packs the artifact telas-ninho builds and so runs
-# only when it ran: the engine and ninho/ (the wheel packs both: [tool.setuptools.packages.find]; ninho/telas
+# only when it ran: the engine and ninho/ (the two wheels: pyproject.toml and ninho/pyproject.toml; ninho/telas
 # is the Node project the job tests and builds, and reads ninho/identidade/ for the logo), the check of the
 # build (scripts/ci_telas_build.py), scripts/prod/ whole (update-prod.ps1 and the two scripts it copies into
 # the release; on a push of a tested tree this list is the smoke's only protection and the tie test cannot see
@@ -113,8 +113,8 @@ GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_ap
 # and the workflow. The smoke reads no workspace and no test. The root LICENSE is read by the
 # wheel build (setuptools packs it into the metadata) and left out on purpose: its text cannot break the install.
 SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/", *ENVIRONMENT, GITHUB)
-# Inside ninho/ but not the smoke's: the finance workspace, which the wheel leaves out
-# ([tool.setuptools.packages.find] exclude) and the deploy mirrors on its own.
+# Inside ninho/ but not the smoke's: the finance workspace, which the ninho wheel leaves out
+# ([tool.setuptools.packages.find] exclude of ninho/pyproject.toml) and the deploy mirrors on its own.
 SMOKE_LEFT_OUT = (f"{finance_workspace.FOLDER}/",)
 # The product's folders: a PR that changes only paths under them (or docs) touches nothing the engine's
 # jobs test (df-8x0m.23.14.7). tests/ninho/ holds ninho's own tests: its conftest reaches no other test.

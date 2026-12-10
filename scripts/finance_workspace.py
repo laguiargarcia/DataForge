@@ -12,7 +12,7 @@ prod's home, the folder the deploy mirrors it into, and the scratch homes of the
 scripts/dev/esqueleto.py.
 
 The files that cannot read this name the folder themselves: workspaces.yaml (the registry),
-pyproject.toml (the wheel's exclude, ruff and deptry), .gitignore, .github/workflows/ci.yml,
+pyproject.toml (ruff), ninho/pyproject.toml (the wheel's exclude and deptry), .gitignore, .github/workflows/ci.yml,
 sonar-project.properties, testloop.toml, a comment of .pre-commit-config.yaml, and the docs and
 arquitetura/*.c4 that cite its files.
 

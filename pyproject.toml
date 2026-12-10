@@ -4,15 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dataforge"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.14"
 dependencies = [
     "platformdirs>=4.0",
     "pydantic>=2.0",
     "pyyaml>=6.0",
     "sqlalchemy>=2.0",
-    "polars>=1.0",
-    "deltalake>=0.18",
     "typer>=0.12",
     "rich>=13.0",
     "fastapi>=0.115",
@@ -23,14 +21,6 @@ dependencies = [
     "shiboken6",
     "croniter>=2.0",
     "twilio>=8",
-    # Imported by workspace scripts (scripts/functions/functions.py): the Pluggy HTTP calls and .env.
-    "requests>=2.31",
-    "python-dotenv>=1.0",
-    # The IANA time zones zoneinfo reads: Windows has none, and polars turns a Datetime with a time
-    # zone into a Python datetime with a ZoneInfo (the tables API answered 500 there, df-i4vo).
-    "tzdata>=2026.6",
-    # Reads the bank statement PDFs in data/extratos/ (ninho/financas/conferencias/extrato.py; pure Python).
-    "pypdf>=7.1",
 ]
 
 # Everything else the repo's tooling needs: tests, the test loop (scripts/testloop/) and coverage. One
@@ -50,6 +40,11 @@ dev = [
     "pre-commit>=4.7.0",
     "pytest-xdist>=3.8",
     "pytest-split>=0.10",
+    # The leak guard reads the real data's Parquet files (scripts/leakguard_values.py).
+    "polars>=1.0",
+    # The product, installed editable beside the engine: the tests, the gate and the dev server
+    # import both (the workspace below).
+    "ninho",
 ]
 # The quality gate's tools (scripts/quality/gate.py), pinned exactly: the baseline counts their
 # findings, so a new version would move it. The gate refuses to run with other versions installed,
@@ -60,6 +55,14 @@ quality = [
     "import-linter==2.16",
     "deptry==0.25.1",
 ]
+
+# Two packages, one lock: the engine (this file) and the product (ninho/pyproject.toml).
+# `uv build --all-packages` builds a wheel for each (df-8x0m.23.14.8).
+[tool.uv.workspace]
+members = ["ninho"]
+
+[tool.uv.sources]
+ninho = { workspace = true }
 
 [tool.uv]
 required-version = ">=0.11.11"
@@ -150,19 +153,19 @@ ignore_names = ["*Event", "test_*", "pytest_*", "pytestmark", "side_effect", "re
 # hypothesis come from the dev group there (df-bsb2.2.2). So is dataforge.testing, the pytest plugin
 # that tests/conftest.py and each workspace's tests/conftest.py load (df-xkhx.7): it lives in the
 # package because that is the one place both suites import, but no module of the package imports it.
-extend_exclude = ["workspaces/[^/]+/tests/", "ninho/financas/pipeline/tests/", "dataforge/testing\\.py"]
+# ninho/ is the product: its own manifest (ninho/pyproject.toml) and its own deptry run.
+extend_exclude = ["workspaces/[^/]+/tests/", "ninho/", "dataforge/testing\\.py"]
 
 # Distribution -> import name, spelled out so the answer is the same where the packages are not
 # installed (CI's quality job, the pre-commit environment) as where they are.
 [tool.deptry.package_module_name_map]
 pyyaml = "yaml"
-python-dotenv = "dotenv"
 PySide6 = "PySide6"
 
 [tool.deptry.per_rule_ignores]
-# polars loads deltalake at run time for scan_delta / write_delta, and zoneinfo
-# loads tzdata when the system has no time zone database; no file imports either by name.
-DEP002 = ["deltalake", "tzdata"]
+# The leak guard (scripts/leakguard_values.py) is the repo's tooling, not the engine: it runs in the
+# dev venv, where polars comes with the dev group, and deptry reads scripts/ as published code.
+DEP004 = ["polars"]
 
 [tool.importlinter]
 root_packages = ["dataforge", "ninho"]
@@ -238,18 +241,9 @@ relative_files = true
 # workspace's tests/_delta_util.py), so no test can cover it.
 exclude_also = ['^exec\(\(Path\(__file__\).*"functions\.py"\)\.read_text']
 
+# The engine only: the product is the package of ninho/pyproject.toml (df-8x0m.23.14.8).
 [tool.setuptools.packages.find]
-include = ["dataforge*", "ninho*"]
-# ninho/telas is the screen's Node project, not Python: without this, its e2e/ (and a local
-# node_modules/) would be picked up as namespace packages (df-8x0m.23.13.11).
-# ninho/identidade holds the logo and the written visual identity, no Python.
-# ninho/financas/pipeline is the finance workspace: the engine runs its scripts from its folder, and
-# the deploy mirrors that folder into prod's workspaces/GetFinance (scripts/prod/mirror_workspace.py).
-exclude = ["ninho.telas*", "ninho.identidade*", "ninho.financas.pipeline*"]
-
-# The built screen the ninho server hands out; prod installs the wheel and has no checkout.
-[tool.setuptools.package-data]
-ninho = ["telas/dist/**"]
+include = ["dataforge*"]
 
 [project.scripts]
 dataforge = "dataforge.cli:app"
