@@ -15,7 +15,8 @@ _SEM_PERMISSAO = 403
 
 
 class ErroGoogle(Exception):
-    """Google answered with an error: the status and the message of its body."""
+    """A call to Google failed: an error status with the message of its body, an answer that is not
+    what was expected, or no answer at all (``status`` 0). The only exception this module raises."""
 
     def __init__(self, status: int, mensagem: str):
         self.status = status
@@ -32,22 +33,30 @@ def url_de_autorizacao(client_id: str, redirect: str, estado: str) -> str:
 
 
 def _mensagem(resposta: httpx.Response) -> str:
+    """What Google said went wrong; a body that is not its JSON error (a proxy's HTML page) is left
+    out, and the status text stands in."""
     try:
         corpo = resposta.json()
     except ValueError:
-        return resposta.text or resposta.reason_phrase
+        return resposta.reason_phrase
     erro = corpo.get("error") if isinstance(corpo, dict) else None
     if isinstance(erro, dict):
-        return erro.get("message") or str(erro)
+        return erro.get("message") or resposta.reason_phrase
     if erro:
         detalhe = corpo.get("error_description")
         return f"{erro}: {detalhe}" if detalhe else str(erro)
-    return resposta.text
+    return resposta.reason_phrase
 
 
 def _checar(resposta: httpx.Response) -> dict:
     if resposta.is_success:
-        return resposta.json()
+        try:
+            corpo = resposta.json()
+        except ValueError:
+            corpo = None
+        if not isinstance(corpo, dict):
+            raise ErroGoogle(resposta.status_code, "a resposta não é o JSON esperado")
+        return corpo
     mensagem = _mensagem(resposta)
     if resposta.status_code == _SEM_PERMISSAO:
         mensagem += " (confira se a Google Calendar API está ativada no projeto do Google Cloud)"
@@ -55,30 +64,35 @@ def _checar(resposta: httpx.Response) -> dict:
 
 
 def _pedir(cliente: httpx.Client | None, metodo: str, url: str, **args) -> dict:
-    if cliente is not None:
-        return _checar(cliente.request(metodo, url, timeout=_TIMEOUT, **args))
-    with httpx.Client(timeout=_TIMEOUT) as novo:
-        return _checar(novo.request(metodo, url, **args))
+    try:
+        if cliente is not None:
+            return _checar(cliente.request(metodo, url, timeout=_TIMEOUT, **args))
+        with httpx.Client(timeout=_TIMEOUT) as novo:
+            return _checar(novo.request(metodo, url, **args))
+    except httpx.HTTPError as erro:
+        raise ErroGoogle(0, f"sem resposta ({type(erro).__name__})") from erro
 
 
-def _token(cliente: httpx.Client | None, dados: dict) -> dict:
-    return _pedir(cliente, "POST", _TOKEN, data=dados)
+def _token(cliente: httpx.Client | None, campo: str, dados: dict) -> str:
+    """One field of the answer of the token endpoint, which must come."""
+    valor = _pedir(cliente, "POST", _TOKEN, data=dados).get(campo)
+    if not valor:
+        raise ErroGoogle(200, f"o Google não mandou o {campo}")
+    return valor
 
 
 def trocar_codigo(client_id: str, client_secret: str, codigo: str, redirect: str,
                   cliente: httpx.Client | None = None) -> str:
     """Swap the authorization code for the refresh token."""
-    corpo = _token(cliente, {"grant_type": "authorization_code", "code": codigo, "client_id": client_id,
-                             "client_secret": client_secret, "redirect_uri": redirect})
-    if not corpo.get("refresh_token"):
-        raise ErroGoogle(200, "o Google não mandou o refresh token; autorize de novo com a tela de consentimento")
-    return corpo["refresh_token"]
+    return _token(cliente, "refresh_token", {"grant_type": "authorization_code", "code": codigo,
+                                             "client_id": client_id, "client_secret": client_secret,
+                                             "redirect_uri": redirect})
 
 
 def acesso(client_id: str, client_secret: str, refresh_token: str, cliente: httpx.Client | None = None) -> str:
     """A fresh access token from the refresh token."""
-    return _token(cliente, {"grant_type": "refresh_token", "refresh_token": refresh_token,
-                            "client_id": client_id, "client_secret": client_secret})["access_token"]
+    return _token(cliente, "access_token", {"grant_type": "refresh_token", "refresh_token": refresh_token,
+                                            "client_id": client_id, "client_secret": client_secret})
 
 
 def _paginas(cliente: httpx.Client | None, token: str, caminho: str, parametros: dict):

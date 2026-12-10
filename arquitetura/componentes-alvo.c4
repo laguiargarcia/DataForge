@@ -166,12 +166,13 @@ model {
       }
     }
     agendaAlvo = componente 'Agenda' {
-      #novo #servidoPelaProd
+      #muda #servidoPelaProd
       link ../docs/caixas/casa.servidor.agenda.md 'doc'
-      description 'Rotas /api/agenda e os eventos comuns aos dois, em tabelas do banco do app com o prefixo do módulo, no molde da lista; dentro do app, sem Google'
-      technology 'Python, FastAPI, SQLite'
+      description 'Rotas /api/agenda: só leitura dos eventos das agendas do Google dos dois, juntos e marcados como de uma pessoa ou em conjunto; o Google é o dono dos eventos, e o banco do app guarda, em tabelas com o prefixo do módulo, a autorização de cada pessoa, as agendas que entram e uma cópia dos eventos'
+      technology 'Python, FastAPI, httpx, SQLite'
       metadata {
         bead 'df-8x0m.23.21'
+        codigo ['ninho/agenda']
       }
     }
   }

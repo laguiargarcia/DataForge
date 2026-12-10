@@ -14,6 +14,8 @@ def _cliente(responder):
     pedidos = []
 
     def tratar(pedido: httpx.Request) -> httpx.Response:
+        assert str(pedido.url) not in {str(p.url) for p in pedidos}, "o mesmo pedido foi feito duas vezes"
+        assert pedido.extensions["timeout"]["read"] == google._TIMEOUT
         pedidos.append(pedido)
         return responder(pedido)
 
@@ -45,7 +47,7 @@ def test_trocar_codigo_devolve_o_refresh_token():
 
 def test_trocar_codigo_sem_refresh_token_falha():
     cliente, _ = _cliente(_json({"access_token": "a"}))
-    with pytest.raises(google.ErroGoogle, match="refresh token"):
+    with pytest.raises(google.ErroGoogle, match="refresh_token"):
         google.trocar_codigo(ID, SEGREDO, "c", REDIRECT, cliente)
 
 
@@ -66,6 +68,8 @@ def test_agendas_junta_todas_as_paginas_e_manda_o_acesso():
         {"id": "b@example.test", "nome": "", "papel": "reader"}]
     assert len(pedidos) == 2
     assert pedidos[0].url.path == "/calendar/v3/users/me/calendarList"
+    assert [p.url.params.get("pageToken") for p in pedidos] == [None, "p2"]
+    assert pedidos[0].url.params["maxResults"] == "250"
     assert pedidos[0].headers["authorization"] == "Bearer acesso-falso"
 
 
@@ -86,8 +90,9 @@ def test_eventos_normaliza_pagina_filtra_cancelados_e_codifica_o_id():
         {"id": "e3", "titulo": "", "inicio": "2026-12-15", "fim": "2026-12-16", "dia_inteiro": True, "local": ""}]
     assert pedidos[0].url.raw_path.startswith(b"/calendar/v3/calendars/fam%23x%40group.example.test/events?")
     q = pedidos[0].url.params
-    assert (q["singleEvents"], q["orderBy"], q["timeMin"], q["timeMax"]) == (
-        "true", "startTime", "2026-12-03T00:00:00Z", "2027-03-10T00:00:00Z")
+    assert (q["singleEvents"], q["orderBy"], q["timeMin"], q["timeMax"], q["maxResults"]) == (
+        "true", "startTime", "2026-12-03T00:00:00Z", "2027-03-10T00:00:00Z", "250")
+    assert [p.url.params.get("pageToken") for p in pedidos] == [None, "p2"]
 
 
 def test_erro_do_google_traz_o_status_e_a_mensagem():
@@ -114,10 +119,40 @@ def test_erro_do_endpoint_de_token_e_do_corpo_oauth():
         google.acesso(ID, SEGREDO, "r", cliente)
 
 
-def test_corpo_que_nao_e_json_vira_a_mensagem():
-    cliente, _ = _cliente(lambda _p: httpx.Response(502, text="Bad Gateway"))
-    with pytest.raises(google.ErroGoogle, match="Bad Gateway"):
+def test_erro_com_corpo_que_nao_e_json_leva_o_texto_do_status_e_nao_o_corpo():
+    cliente, _ = _cliente(lambda _p: httpx.Response(502, text="<html>pagina-do-proxy</html>"))
+    with pytest.raises(google.ErroGoogle) as erro:
         google.agendas("t", cliente)
+    assert erro.value.status == 502
+    assert "Bad Gateway" in str(erro.value)
+    assert "pagina-do-proxy" not in str(erro.value)
+
+
+@pytest.mark.parametrize("resposta", [
+    httpx.Response(200, text="<html>portal</html>"),
+    httpx.Response(200, json=["lista", "no", "lugar", "do", "objeto"]),
+])
+def test_sucesso_com_corpo_inesperado_e_erro_do_google(resposta):
+    cliente, _ = _cliente(lambda _p: resposta)
+    with pytest.raises(google.ErroGoogle, match="JSON esperado"):
+        google.agendas("t", cliente)
+
+
+def test_acesso_sem_access_token_e_erro_do_google():
+    cliente, _ = _cliente(_json({}))
+    with pytest.raises(google.ErroGoogle, match="access_token"):
+        google.acesso(ID, SEGREDO, "refresh-falso", cliente)
+
+
+def test_rede_que_falha_e_erro_do_google_com_status_zero():
+    def cair(pedido):
+        raise httpx.ConnectTimeout("sem rede", request=pedido)
+
+    cliente, _ = _cliente(cair)
+    with pytest.raises(google.ErroGoogle) as erro:
+        google.eventos("t", "x", "a", "b", cliente)
+    assert erro.value.status == 0
+    assert "ConnectTimeout" in str(erro.value)
 
 
 def test_sem_cliente_a_chamada_leva_timeout(monkeypatch):

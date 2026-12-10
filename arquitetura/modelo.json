@@ -984,7 +984,7 @@
       "title": "Servidor da casa (ninho)"
     },
     {
-      "description": "Rotas /api/agenda e os eventos comuns aos dois, em tabelas do banco do app com o prefixo do módulo, no molde da lista; dentro do app, sem Google",
+      "description": "Rotas /api/agenda: só leitura dos eventos das agendas do Google dos dois, juntos e marcados como de uma pessoa ou em conjunto; o Google é o dono dos eventos, e o banco do app guarda, em tabelas com o prefixo do módulo, a autorização de cada pessoa, as agendas que entram e uma cópia dos eventos",
       "id": "casaAlvo.servidorAlvo.agendaAlvo",
       "kind": "componente",
       "links": [
@@ -994,13 +994,14 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.21"
+        "bead": "df-8x0m.23.21",
+        "codigo": "ninho/agenda"
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
-      "technology": "Python, FastAPI, SQLite",
+      "technology": "Python, FastAPI, httpx, SQLite",
       "title": "Agenda"
     },
     {
@@ -1495,6 +1496,23 @@
       "tags": [],
       "technology": "Python, FastAPI",
       "title": "Servidor ninho"
+    },
+    {
+      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; ainda sem rota e sem tabela (df-8x0m.23.21)",
+      "id": "casaHoje.ninhoHoje.agendaHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.servidor.agenda.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/agenda"
+      },
+      "tags": [],
+      "technology": "Python, httpx",
+      "title": "Agenda"
     },
     {
       "description": "Rotas /api/desejos e as regras dos desejos, das anotações (um endereço http ou https inteiro é link) e do presente surpresa, que o dono do desejo nunca vê, nas tabelas desejos_* do ninho.db, criadas no primeiro uso",
