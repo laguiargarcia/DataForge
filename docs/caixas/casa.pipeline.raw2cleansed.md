@@ -1,6 +1,6 @@
 ---
 topic: "raw2cleansed"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje, casaAlvo.pipelineAlvo.raw2cleansedAlvo or the code it covers"
 code:
   - ninho/financas/pipeline/scripts/raw2cleansed
 status: pronto
