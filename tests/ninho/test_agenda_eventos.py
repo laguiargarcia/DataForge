@@ -132,12 +132,14 @@ def test_uma_fonte_que_falhou_espera_os_cinco_minutos_como_as_outras(conn, g):
     g.agendas[A1] = google.ErroGoogle(0, "sem resposta (ConnectTimeout)")
     g.sem_acesso.add("cliente-beto")
     eventos.atualizar(conn, AGORA)
-    pedidos = (len(g.tokens), len(g.janelas))
+    tokens, janelas = len(g.tokens), len(g.janelas)
     for segundos in (1, 60, 300):
         eventos.atualizar(conn, AGORA + timedelta(seconds=segundos))
-    assert (len(g.tokens), len(g.janelas)) == pedidos
+    assert len(g.tokens) == tokens
+    assert len(g.janelas) == janelas
     eventos.atualizar(conn, AGORA + timedelta(seconds=301))
-    assert (len(g.tokens), len(g.janelas)) == (2 * pedidos[0], 2 * pedidos[1])
+    assert len(g.tokens) == 2 * tokens
+    assert len(g.janelas) == 2 * janelas
 
 
 def test_uma_falha_que_comecou_antes_nao_cobre_uma_copia_mais_nova(conn, g):
@@ -179,8 +181,9 @@ def test_a_troca_de_uma_fonte_e_uma_transacao_so(conn, g):
     g.agendas[A1] = [_evento("e1")]
     eventos.atualizar(conn, AGORA)
     g.agendas[A1] = [_evento("novo"), {"id": "quebrado"}]   # the second one cannot be stored
+    depois = AGORA + timedelta(minutes=10)
     with pytest.raises(KeyError):
-        eventos.atualizar(conn, AGORA + timedelta(minutes=10))
+        eventos.atualizar(conn, depois)
     assert [r[0] for r in _linhas(conn, A1)] == ["e1"]
     assert conn.execute("SELECT copiado_em FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone()[0] == AGORA.isoformat()
 
