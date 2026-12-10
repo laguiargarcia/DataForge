@@ -205,6 +205,10 @@ after they are chosen they are the contract, and the test pins them.
   with a warning.
 - A registered folder that is missing or has no `workspace.yaml` is an invalid request: exit 2, no
   row in the run history.
+- An entry may also be `{folder: <folder>, state: <folder>}`: the code in one folder, the workspace's
+  own files (triggers, run history, env file, the data its connections name) in the other, which no
+  deploy writes (df-8x0m.23.14.13). `dataforge.compat.workspace_state` gives it; without `state` it
+  is the workspace folder.
 - The run lock of a registered workspace is `<home>/locks/<registered name>.lock`; its task rows
   stay in `<its folder>/dataforge.db`. A workspace's name is its registered name everywhere the
   engine used the folder's name (the workspace list, `schedule-sync`, a message task's variables).

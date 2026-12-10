@@ -46,6 +46,8 @@ Public API (the only sanctioned interface for path/URL work):
   name), never `path.name`
 - `workspace_registry() -> dict[str, Path]` / `workspace_name(path) -> str` — the registry below
   (`dataforge/compat.py::workspace_registry`, `::workspace_name`)
+- `workspace_state(path) -> Path` — the workspace's state folder: the `state` of its registry entry,
+  else the workspace folder itself (`::workspace_state`; below, "The state folder")
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
   `run_lock_path(workspace_dir)` is `locks_dir()/<registered name>.lock` for a registered workspace,
   else `<home of that workspace>/locks/<ws>.lock`, taken from the workspace's path, which is
@@ -71,6 +73,9 @@ to folder; there is no command, registering is editing this file:
 ```yaml
 Reports: ../projects/reports        # relative to $DATAFORGE_HOME
 Lab: /srv/lab-workspace             # or absolute
+Finance:                            # code and state in two folders (below)
+  folder: workspaces/Finance
+  state: data/finance
 ```
 
 - No file (the usual case) means nothing is registered; every name is `workspaces/<name>`.
@@ -81,11 +86,23 @@ Lab: /srv/lab-workspace             # or absolute
   skips it with a warning.
 - A registered name wins over a folder `workspaces/<name>` of the same name, with a warning: moving a
   workspace out and back is one line of this file.
-- A file that is not such a mapping, an invalid name, a folder that is not text, or two names for one
-  folder make every lookup fail with a `ValueError` naming the file, never a half-read registry.
+- A file that is not such a mapping, an invalid name, a folder that is not text, an entry with a key
+  other than `folder` and `state` (or a `state` without `folder`), or two names for one folder or one
+  state folder make every lookup fail with a `ValueError` naming the file, never a half-read registry.
+- An entry that names the folder `workspaces/<name>` itself warns nothing: it is how a workspace that
+  stays where it is gets a state folder.
 - Everything else keeps using the name: `run`, `scheduled-run`, the triggers' `workspace:`, the API
   and the run history. The run lock of a registered workspace is `locks/<name>.lock` in the home;
   its own `dataforge.db` (task rows) stays in its folder.
+
+### The state folder (df-8x0m.23.14.13)
+
+A workspace's folder holds its code (`workspace.yaml`, jobs, scripts, connections), which a deploy may
+overwrite; its state folder holds what is its own and no deploy writes. The `{folder, state}` form of
+an entry splits them; without `state` (the short form, or no entry) the state folder is the workspace
+folder, so nothing changes. `workspace_state(path)` gives it. What the engine reads from the state
+folder (the triggers, the workspace's `dataforge.db`, the env file, the relative paths of the
+connections) is df-8x0m.23.14.13.3; until it is done, only this lookup exists.
 
 ## Component diagram
 
