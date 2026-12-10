@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -96,3 +97,69 @@ def test_message_handler_missing_recipient_raises_clear_error(tmp_path, dataforg
     with Session(eng) as s:
         row = s.query(ExecucaoORM).filter_by(task="notify").one()
         assert "recipient" in (row.output or "").lower()
+
+
+def _delete_execucao_rows(url: str) -> None:
+    with Session(init_db(url)) as s:
+        s.query(ExecucaoORM).delete()
+        s.commit()
+
+
+def _notify_job(env_file: str) -> tuple[Task, Job]:
+    task = Task(
+        name="notify", type="message",
+        params={
+            "channels": ["email"],
+            "recipients": {"email": "ops@example.com"},
+            "subject": "x", "body": "y",
+        },
+        retry=RetryConfig(attempts=1, delay_seconds=0),
+    )
+    job = Job(name="j", tasks=[task], env_file=env_file,
+              retry=RetryConfig(attempts=1, delay_seconds=0))
+    return task, job
+
+
+def test_message_handler_returns_success_when_its_row_is_gone(
+        tmp_path, dataforge_home, caplog):
+    """df-ahua.9.4: the row deleted during a delivery that worked -> rc 0, logged."""
+    env_file = _write_env(tmp_path)
+    url = make_db_url(tmp_path / "dataforge.db")
+    init_db(url)
+    init_db(make_db_url(dataforge_home / "dataforge.db"))
+    task, job = _notify_job(env_file)
+
+    def deliver(*args, **kwargs):
+        _delete_execucao_rows(url)
+
+    with patch("dataforge.tasks.message.handler.deliver_all", side_effect=deliver), \
+            caplog.at_level(logging.ERROR, logger="dataforge.tasks.message.handler"):
+        rc = MessageHandler().run(task, job, tmp_path, url, run_id="r1")
+
+    assert rc == 0
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "not found during update" in errors[0].getMessage()
+
+
+def test_message_handler_returns_failure_when_its_row_is_gone(
+        tmp_path, dataforge_home, caplog):
+    """df-ahua.9.4: the row deleted during a delivery that raised -> rc 1, logged."""
+    env_file = _write_env(tmp_path)
+    url = make_db_url(tmp_path / "dataforge.db")
+    init_db(url)
+    init_db(make_db_url(dataforge_home / "dataforge.db"))
+    task, job = _notify_job(env_file)
+
+    def deliver(*args, **kwargs):
+        _delete_execucao_rows(url)
+        raise RuntimeError("SMTP refused")
+
+    with patch("dataforge.tasks.message.handler.deliver_all", side_effect=deliver), \
+            caplog.at_level(logging.ERROR, logger="dataforge.tasks.message.handler"):
+        rc = MessageHandler().run(task, job, tmp_path, url, run_id="r1")
+
+    assert rc == 1
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert "not found during update" in errors[0].getMessage()

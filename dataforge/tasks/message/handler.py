@@ -1,6 +1,8 @@
+import logging
 from datetime import datetime
 from pathlib import Path
 
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from ...compat import global_db_url, workspace_name
@@ -51,6 +53,23 @@ def _run_summary(run_id: str | None, fallback_started: datetime) -> tuple[dateti
         if not run:
             return fallback_started, "manual"
         return (run.started_at or fallback_started), (run.trigger or "manual")
+
+
+def _record_result(db_engine: Engine, row_id: int, started_at: datetime,
+                   status: str, output: str) -> None:
+    """Writes the task's result on its execucoes row; a row gone by now is logged, not raised
+    (df-ahua.9.4), as python_handler does."""
+    fim = utcnow()
+    with Session(db_engine) as s:
+        row = s.get(ExecucaoORM, row_id)
+        if row is None:
+            logging.getLogger(__name__).error("ExecucaoORM row %s not found during update", row_id)
+            return
+        row.status = status
+        row.fim = fim
+        row.duracao_segundos = (fim - started_at).total_seconds()
+        row.output = output
+        s.commit()
 
 
 class MessageHandler:
@@ -116,22 +135,9 @@ class MessageHandler:
 
             deliver_all(targets, subject=subject, body=body, env=env)
 
-            fim = utcnow()
-            with Session(db_engine) as s:
-                row = s.get(ExecucaoORM, row_id)
-                row.status = "success"
-                row.fim = fim
-                row.duracao_segundos = (fim - started_at).total_seconds()
-                row.output = f"sent via: {', '.join(channels)}"
-                s.commit()
+            _record_result(db_engine, row_id, started_at, "success",
+                           f"sent via: {', '.join(channels)}")
             return 0
         except Exception as e:
-            fim = utcnow()
-            with Session(db_engine) as s:
-                row = s.get(ExecucaoORM, row_id)
-                row.status = "failed"
-                row.fim = fim
-                row.duracao_segundos = (fim - started_at).total_seconds()
-                row.output = f"{type(e).__name__}: {e}"
-                s.commit()
+            _record_result(db_engine, row_id, started_at, "failed", f"{type(e).__name__}: {e}")
             return 1
