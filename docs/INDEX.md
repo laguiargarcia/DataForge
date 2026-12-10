@@ -97,7 +97,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.pipeline.landing.md | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
 | docs/caixas/casa.pipeline.pastaScripts.md | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers |
 | docs/caixas/casa.pipeline.publicadas.md | Tabelas publicadas | Working on the C4 box casaHoje.pipelineHoje.publicadasHoje or casaAlvo.pipelineAlvo.publicadasAlvo or the code it covers |
-| docs/caixas/casa.pipeline.raw2cleansed.md | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje or the code it covers |
+| docs/caixas/casa.pipeline.raw2cleansed.md | raw2cleansed | Working on the C4 box casaHoje.pipelineHoje.raw2cleansedHoje, casaAlvo.pipelineAlvo.raw2cleansedAlvo or the code it covers |
 | docs/caixas/casa.pipeline.regras.md | Regras de edição e classificação | Working on the C4 box casaHoje.pipelineHoje.regrasHoje, casaAlvo.pipelineAlvo.regrasAlvo or the code it covers |
 | docs/caixas/casa.pipeline.report.md | report | Working on the C4 box casaHoje.pipelineHoje.reportHoje, casaAlvo.pipelineAlvo.reportAlvo or the code it covers |
 | docs/caixas/casa.pipeline.reprocess.md | reprocess | Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers |

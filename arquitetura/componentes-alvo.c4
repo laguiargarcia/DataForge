@@ -266,6 +266,15 @@ model {
         codigo ['ninho/financas/pipeline/scripts/backup']
       }
     }
+    // Segue no alvo como hoje: o cleansed continua refeito do raw (docs/architecture-v2/README.md, Lake).
+    raw2cleansedAlvo = componente 'raw2cleansed' {
+      link ../docs/caixas/casa.pipeline.raw2cleansed.md 'doc'
+      description 'Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/'
+      technology 'Python, polars, deltalake'
+      metadata {
+        codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
+      }
+    }
     cleansed2curatedAlvo = componente 'cleansed2curated' {
       link ../docs/caixas/casa.pipeline.cleansed2curated.md 'doc'
       description 'Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/'
@@ -407,6 +416,11 @@ model {
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.landingAlvo 'Lança a task fetch (finance_daily)' {
     metadata {
       codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_daily/job.yaml']
+    }
+  }
+  casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.raw2cleansedAlvo 'Lança as tasks transform*' {
+    metadata {
+      codigo ['dataforge/tasks/python_handler.py', 'ninho/financas/pipeline/jobs/finance_daily/job.yaml', 'ninho/financas/pipeline/jobs/finance_demo/job.yaml']
     }
   }
   casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.reportAlvo 'Lança as tasks classify e report (a semente, só no finance_demo)' {
@@ -745,6 +759,21 @@ model {
   casaAlvo.pipelineAlvo.landingAlvo -> pluggyAlvo 'Busca contas, transações, faturas e investimentos (task fetch do finance_daily)' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -[leitura]-> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo 'Lê o mapa de estabelecimentos (config/merchant_normalization.yaml)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.lagoAlvo 'Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
+    }
+  }
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa conferencia_fatura' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras e correções (classify); a semente das edições sai do pipeline' {

@@ -937,6 +937,23 @@
       "title": "Tabelas publicadas"
     },
     {
+      "description": "Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/",
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.raw2cleansed.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
+      },
+      "tags": [],
+      "technology": "Python, polars, deltalake",
+      "title": "raw2cleansed"
+    },
+    {
       "description": "edicao (abre as edições no banco do app e lê e grava categorias, regras, correções e explicações) e classificacao (classifica pela regra): o pacote ninho.financas.regras, que as tasks do pipeline e o servidor importam",
       "id": "casaAlvo.pipelineAlvo.regrasAlvo",
       "kind": "componente",
@@ -2962,6 +2979,24 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.raw2cleansedAlvo: Lança as tasks transform*",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "dataforge/tasks/python_handler.py",
+          "ninho/financas/pipeline/jobs/finance_daily/job.yaml",
+          "ninho/financas/pipeline/jobs/finance_demo/job.yaml"
+        ]
+      },
+      "source": "casaAlvo.dataforgeAlvo.tasksAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "technology": null,
+      "title": "Lança as tasks transform*"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo -> casaAlvo.pipelineAlvo.reportAlvo: Lança as tasks classify e report (a semente, só no finance_demo)",
       "kind": null,
       "links": [],
@@ -3277,6 +3312,48 @@
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Compara as tabelas publicadas com o esquema declarado"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.lagoAlvo: Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.lagoAlvo",
+      "technology": null,
+      "title": "Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo: Lê o mapa de estabelecimentos (config/merchant_normalization.yaml)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
+      "technology": null,
+      "title": "Lê o mapa de estabelecimentos (config/merchant_normalization.yaml)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa conferencia_fatura",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "technology": null,
+      "title": "Importa conferencia_fatura"
     },
     {
       "description": null,
