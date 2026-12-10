@@ -193,7 +193,8 @@ def test_a_failing_reconciliation_is_logged_and_changes_nothing(monkeypatch, cap
     monkeypatch.setattr(orphans, "reconcile", boom)
     with caplog.at_level(logging.ERROR, logger="dataforge.orphans"):
         assert reconcile_or_log("w") == []
-    assert "Reconciling orphaned runs failed" in caplog.text
+    assert [r.getMessage() for r in caplog.records] == [
+        "Reconciling orphaned runs failed; their rows stay as they were"]
 
 
 def test_reconcile_or_log_returns_what_reconcile_failed(monkeypatch):
@@ -274,7 +275,8 @@ def test_reconcile_judges_runs_and_task_rows_from_the_one_owner_it_read(workspac
     from this test process instead (another host: unknown, so alive) both rows would stay."""
     me = Owner("linux", "elsewhere", "pid:[1]", "boot-now", 10, "5")
     rebooted = dataclasses.replace(me, boot="boot-before", pid=11).dumps()
-    monkeypatch.setattr("dataforge.orphans.current_owner", lambda: me)
+    readings = []
+    monkeypatch.setattr("dataforge.orphans.current_owner", lambda: readings.append(me) or me)
     _add(workspace_dir / "dataforge.db",
          ExecucaoORM(job="j", task="t", status="running", inicio=T0, run_id="r", owner_process=rebooted))
     _add(dataforge_home / "dataforge.db",
@@ -283,5 +285,6 @@ def test_reconcile_judges_runs_and_task_rows_from_the_one_owner_it_read(workspac
 
     assert reconcile() == ["r"]
 
+    assert len(readings) == 1   # once, handed to the task rows too
     assert _runs(dataforge_home) == {"r": ("failed", T0, REASON)}
     assert _tasks(workspace_dir / "dataforge.db")["t"][0] == "failed"

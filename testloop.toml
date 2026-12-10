@@ -216,9 +216,9 @@ min_score = 0.8897
 [targets."dataforge/orphans.py"]
 tests = ["tests/test_orphans*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py", "tests/process_owners.py"]
-# 3 survivors. Equivalent: `me` dropped or None in reconcile's call of reconcile_task_rows (2; it then
-# asks current_owner() itself, the same function). Declined: the wording of the failure log line.
-min_score = 0.9647
+# No survivors: a test counts that reconcile reads current_owner() once and hands it to the task rows,
+# and the failure log line is checked word for word (df-8x0m.23.14.13.3).
+min_score = 1.0
 
 [targets."dataforge/tasks/__init__.py"]
 tests = ["tests/test_tasks_registry*.py"]
