@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from ..compat import WORKSPACE_STATE_ENV, workspace_state
 from ..db import ExecucaoORM, init_db, utcnow
 from ..models import Job, Task
 from . import get_handler
@@ -82,8 +83,9 @@ class PythonHandler:
 
         env = os.environ.copy()
         if job.env_file:
-            env.update(_load_env_file(workspace_dir / job.env_file))
+            env.update(_load_env_file(workspace_state(workspace_dir) / job.env_file))
         env[FAILED_TASKS_ENV] = failed_tasks   # after the env file: the engine's word, not the workspace's
+        env[WORKSPACE_STATE_ENV] = str(workspace_state(workspace_dir))   # so is where the workspace's own files live
         env["PYTHONIOENCODING"] = OUTPUT_ENCODING   # so is the encoding the engine reads the output in
 
         args = [sys.executable, str(script_path)]

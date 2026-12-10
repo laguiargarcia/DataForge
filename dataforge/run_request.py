@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import instance
-from .compat import data_dir, db_url, global_db_url, logs_dir, resolve_workspace
+from .compat import data_dir, db_url, global_db_url, logs_dir, resolve_workspace, workspace_db
 from .db import ExecucaoORM, JobRunORM, ScheduleORM, init_db, utcnow
 from .engine import run_job
 from .orphans import reconcile_or_log
@@ -199,7 +199,7 @@ def execute_requested(workspace: str, job: str, run_id: str, if_busy: str = IF_B
     try:
         workspace_path, loaded = load_request(workspace, job)
         run_job(
-            loaded, workspace_path, db_url(workspace_path / DB_FILE), run_id,
+            loaded, workspace_path, db_url(workspace_db(workspace_path)), run_id,
             on_running=lambda: _started(workspace, job, run_id, if_busy),
             on_wait=lambda: _set_reason(run_id, WAITING),
             wait=if_busy != IF_BUSY_REFUSE,
@@ -218,7 +218,7 @@ def execute_requested(workspace: str, job: str, run_id: str, if_busy: str = IF_B
 def _failure(workspace: str, run_id: str) -> tuple[str | None, str | None]:
     """The first failed task of the run and the end of what it printed."""
     try:
-        ws_db = resolve_workspace(workspace) / DB_FILE
+        ws_db = workspace_db(resolve_workspace(workspace))
     except ValueError:
         return None, None
     if not Path(ws_db).is_file():

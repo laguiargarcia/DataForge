@@ -925,3 +925,27 @@ def test_utc_cron_to_local_moves_a_day_list_across_midnight(monkeypatch):
     monkeypatch.setattr(scheduling, "datetime", _BRT)
     assert scheduling._utc_cron_to_local("0 1 * * 2,4") == "0 22 * * 1,3"
     assert scheduling._utc_cron_to_local("0 1 * * TUE-SAT") == "0 22 * * 1,2,3,4,5"
+
+
+def test_with_a_state_folder_the_api_keeps_triggers_and_run_history_there(
+        test_client, dataforge_home, workspace_dir, simple_job_dir):
+    """df-8x0m.23.14.13.3: create, update and list a trigger, run a job and read its output through
+    the API; everything the workspace owns lands in the state folder, none in its code folder."""
+    (dataforge_home / "workspaces.yaml").write_text("test_ws: {folder: workspaces/test_ws, state: estado}\n")
+    state = dataforge_home / "estado"
+    state.mkdir()
+    payload = {"name": "nightly", "cron": "0 2 * * *", "enabled": False, "jobs": []}
+    assert test_client.post("/api/workspaces/test_ws/triggers", json=payload).status_code == 201
+    assert test_client.put("/api/workspaces/test_ws/triggers/nightly", json=payload).status_code == 200
+    assert [t["name"] for t in test_client.get("/api/workspaces/test_ws/triggers").json()] == ["nightly"]
+    assert (state / "triggers" / "nightly.yaml").is_file()
+
+    answer = test_client.post("/api/workspaces/test_ws/jobs/test_job/run")
+    assert answer.status_code == 202
+    run_id = answer.json()["execution_id"]
+    output = test_client.get(f"/api/executions/{run_id}/output")
+    assert output.status_code == 200
+    assert "hello" in output.text
+    assert (state / "dataforge.db").is_file()
+    assert not (workspace_dir / "triggers").exists()
+    assert not (workspace_dir / "dataforge.db").exists()

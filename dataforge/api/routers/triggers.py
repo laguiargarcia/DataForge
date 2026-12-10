@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 
 from dataforge.models import TriggerModel
 from dataforge.parser import delete_trigger, load_triggers, save_trigger
-from dataforge.compat import resolve_workspace, valid_name
+from dataforge.compat import resolve_workspace, triggers_dir, valid_name
 from dataforge.scheduling import (
     _platform_check_cron,
     _platform_deregister_trigger,
@@ -134,7 +134,7 @@ def update_trigger(ws: str, name: str, trigger: TriggerModel):
         workspace_dir = resolve_workspace(ws)
     except ValueError:
         raise HTTPException(status_code=404, detail=f"Workspace '{ws}' not found")
-    if not (workspace_dir / "triggers" / f"{name}.yaml").exists():
+    if not (triggers_dir(workspace_dir) / f"{name}.yaml").exists():
         raise HTTPException(status_code=404, detail=f"Trigger '{name}' not found")
     _deregister_os_trigger(ws, name)
     save_trigger(workspace_dir, trigger)

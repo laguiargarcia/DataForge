@@ -28,7 +28,8 @@ con = sqlite3.connect(db)
 rows = con.execute("select status, fim, run_id from execucoes").fetchall()
 con.close()
 print(json.dumps({"argv": sys.argv[1:], "rows": rows, "shared": os.environ.get("SHARED"),
-                  "only_os": os.environ.get("ONLY_OS"), "only_file": os.environ.get("ONLY_FILE")}))
+                  "only_os": os.environ.get("ONLY_OS"), "only_file": os.environ.get("ONLY_FILE"),
+                  "state": os.environ.get("DATAFORGE_WORKSPACE_STATE")}))
 """
 
 
@@ -77,6 +78,7 @@ def test_a_script_gets_its_params_and_environment_and_its_row_succeeds(tmp_path,
     assert seen["argv"] == ["--db", db, "--date", "2026-01-01", "--n", "3", "--flag", "True"]
     assert seen["rows"] == [["running", None, "r1"]]
     assert (seen["shared"], seen["only_os"], seen["only_file"]) == ("from the file", "os", "file")
+    assert seen["state"] == str(tmp_path)   # no registry: the state folder is the workspace's
     assert (row.job, row.task, row.status, row.run_id) == ("nightly", "step", "success", "r1")
     assert before <= row.inicio <= row.fim
     assert row.duracao_segundos == (row.fim - row.inicio).total_seconds()
@@ -238,3 +240,15 @@ def test_with_nothing_failed_or_outside_a_run_the_variable_is_empty(tmp_path, mo
     (tmp_path / "secrets.env").write_bytes(b"DATAFORGE_FAILED_TASKS=from_the_file\n")
     earlier = [("nightly", "ok", "success", "r1"), ("nightly", "loose", "failed", None)]
     assert _told(tmp_path, earlier, run_id=run_id, env_file="secrets.env") == repr("")
+
+
+def test_the_state_folder_variable_is_the_engines_word_over_the_caller_and_the_env_file(tmp_path, monkeypatch):
+    """DATAFORGE_WORKSPACE_STATE (df-8x0m.23.14.13.3) is set after the env file, like
+    DATAFORGE_FAILED_TASKS: a value of the caller or of the env file never reaches the script."""
+    monkeypatch.setenv("DATAFORGE_WORKSPACE_STATE", "from_the_caller")
+    (tmp_path / "secrets.env").write_bytes(b"DATAFORGE_WORKSPACE_STATE=from_the_file\n")
+    _plant_script(tmp_path, "s.py", "import os\nprint(os.environ['DATAFORGE_WORKSPACE_STATE'])\n")
+    rc, url = _run(tmp_path, "s.py", {}, env_file="secrets.env")
+    assert rc == 0
+    [row] = _rows(url)
+    assert row.output == f"{tmp_path}\n"

@@ -69,7 +69,8 @@ tasks of the sub-job it runs (a script inside a sub-job sees only that sub-job's
 what failed without reading the engine's database. And the engine sets `PYTHONIOENCODING=utf-8`,
 also over the caller's and the `env_file`'s, and reads the script's output in UTF-8 (a byte that is
 not UTF-8 reads as `�`): in the locale's code page, cp1252 on Windows, a print of a character outside
-it would kill the task (df-bo6p; `tests/test_python_handler.py`).
+it would kill the task (df-bo6p; `tests/test_python_handler.py`). And it sets `DATAFORGE_WORKSPACE_STATE`, over the same,
+to the workspace's state folder, where the `env_file` is read from too (df-8x0m.23.14.13.3).
 
 ## Owners
 
@@ -208,10 +209,10 @@ after they are chosen they are the contract, and the test pins them.
 - An entry may also be `{folder: <folder>, state: <folder>}`: the code in one folder, the workspace's
   own files (triggers, run history, env file, the data its connections name) in the other, which no
   deploy writes (df-8x0m.23.14.13). `dataforge.compat.workspace_state` gives it; without `state` it
-  is the workspace folder. As built so far only that lookup exists: the engine still reads the
-  triggers, the run history and the env file from the workspace folder until df-8x0m.23.14.13.3.
+  is the workspace folder. The engine reads the triggers, the run history and the env file from it
+  and gives a python task its path in `DATAFORGE_WORKSPACE_STATE` (df-8x0m.23.14.13.3).
 - The run lock of a registered workspace is `<home>/locks/<registered name>.lock`; its task rows
-  stay in `<its folder>/dataforge.db`. A workspace's name is its registered name everywhere the
+  stay in `<its state folder>/dataforge.db`. A workspace's name is its registered name everywhere the
   engine used the folder's name (the workspace list, `schedule-sync`, a message task's variables).
 
 ## Decision

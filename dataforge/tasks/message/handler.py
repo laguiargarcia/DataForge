@@ -5,7 +5,7 @@ from pathlib import Path
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
-from ...compat import global_db_url, workspace_name
+from ...compat import global_db_url, workspace_name, workspace_state
 from ...db import ExecucaoORM, JobRunORM, init_db, utcnow
 from ...models import Job, Task
 from .channels import get_channel
@@ -111,7 +111,7 @@ class MessageHandler:
 
             env: dict[str, str] = {}
             if job.env_file:
-                env.update(_load_env_file(workspace_dir / job.env_file))
+                env.update(_load_env_file(workspace_state(workspace_dir) / job.env_file))
 
             run_started, trigger = _run_summary(run_id, started_at)
             task_results = _collect_task_results(

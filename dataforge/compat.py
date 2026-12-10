@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 REGISTRY_FILE = "workspaces.yaml"
 # The file whose presence makes a folder a workspace.
 WORKSPACE_FILE = "workspace.yaml"
+# A workspace's own run history (its task rows), in its state folder (workspace_db).
+WORKSPACE_DB_FILE = "dataforge.db"
+# The variable a python task finds its workspace's state folder in (df-8x0m.23.14.13.3).
+WORKSPACE_STATE_ENV = "DATAFORGE_WORKSPACE_STATE"
 
 ALLOWED_HOSTS_ENV = "DATAFORGE_ALLOWED_HOSTS"
 PORT_ENV = "DATAFORGE_PORT"
@@ -116,13 +120,13 @@ def resolve_db(db: Optional[str], workspace_path: Path) -> str:
     Resolve a SQLite URL for a given optional db name and workspace path.
 
     Uses provided db URL if given, otherwise constructs a forward-slash
-    SQLite URL from workspace_path / "data" / "dataforge.db".
+    SQLite URL from workspace_local_db(workspace_path), creating its folder.
     """
     if db:
         return db
-    data_dir = workspace_path / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    return db_url(data_dir / "dataforge.db")
+    path = workspace_local_db(workspace_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return db_url(path)
 
 
 def _registry_entries() -> dict[str, tuple[Path, Path]]:
@@ -191,9 +195,28 @@ def workspace_state(workspace_dir: Path) -> Path:
     The state folder of a workspace: where the files that are the workspace's own and no deploy
     writes live (its triggers, its run history, its env file and the relative paths of its
     connections). It is the ``state`` of the folder's registry entry, else the folder itself.
+
+    ``workspace_dir`` is the folder as ``resolve_workspace`` gives it (a registered one is already
+    resolved). It is compared as given, never resolved on disk: it may come from a name in a request
+    (Sonar S6549).
     """
-    folder = Path(workspace_dir).resolve()
+    folder = Path(workspace_dir)
     return next((state for f, state in _registry_entries().values() if f == folder), folder)
+
+
+def workspace_db(workspace_dir: Path) -> Path:
+    """The workspace's run history (its task rows): ``dataforge.db`` in its state folder."""
+    return workspace_state(workspace_dir) / WORKSPACE_DB_FILE
+
+
+def workspace_local_db(workspace_dir: Path) -> Path:
+    """The workspace's second run history, of ``jobs run`` and ``execucoes``: ``data/dataforge.db`` in its state folder."""
+    return workspace_state(workspace_dir) / "data" / WORKSPACE_DB_FILE
+
+
+def triggers_dir(workspace_dir: Path) -> Path:
+    """The folder of the workspace's triggers (``<name>.yaml``): ``triggers/`` in its state folder."""
+    return workspace_state(workspace_dir) / "triggers"
 
 
 def _registered_name(folder: Path) -> Optional[str]:
@@ -204,6 +227,28 @@ def _registered_name(folder: Path) -> Optional[str]:
 def workspace_name(workspace_dir: Path) -> str:
     """The name DataForge knows a workspace folder by: its registered name, else the folder's name."""
     return _registered_name(Path(workspace_dir).resolve()) or Path(workspace_dir).name
+
+
+def _registered_folder(base: Path, name: str, registered: Path, state: Path) -> Path:
+    """The folder of a registered workspace, once its workspace.yaml and its state folder are there."""
+    if not (registered / WORKSPACE_FILE).exists():
+        raise ValueError(
+            f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
+            "which has no workspace.yaml."
+        )
+    if not state.is_dir():
+        # Never created here: a mistyped state folder would start an empty history and lake.
+        raise ValueError(
+            f"Workspace '{name}' is registered in {base / REGISTRY_FILE} with the state folder {state}, "
+            "which does not exist."
+        )
+    # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
+    # on the requested name (Sonar S6549): only the home is resolved.
+    default = base.resolve() / "workspaces" / name
+    if registered != default and (default / WORKSPACE_FILE).exists():
+        # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
+        logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
+    return registered
 
 
 def resolve_workspace(name: Optional[str]) -> Path:
@@ -218,7 +263,8 @@ def resolve_workspace(name: Optional[str]) -> Path:
 
     Raises:
         ValueError: if the name is invalid or not found, its registered folder has no
-            workspace.yaml, or name is None and CWD has no workspace.yaml
+            workspace.yaml, its registered state folder does not exist, or name is None and CWD
+            has no workspace.yaml
     """
     base = data_dir()
     if name is not None:
@@ -227,19 +273,9 @@ def resolve_workspace(name: Optional[str]) -> Path:
                 f"Invalid workspace name '{name}': only alphanumerics, hyphens, and underscores are allowed."
             )
         path = base / "workspaces" / name
-        registered = workspace_registry().get(name)
-        if registered is not None:
-            if not (registered / WORKSPACE_FILE).exists():
-                raise ValueError(
-                    f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
-                    "which has no workspace.yaml."
-                )
-            # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
-            # on the requested name (Sonar S6549): only the home is resolved.
-            if registered != base.resolve() / "workspaces" / name and (path / WORKSPACE_FILE).exists():
-                # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
-                logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
-            return registered
+        entry = _registry_entries().get(name)
+        if entry is not None:
+            return _registered_folder(base, name, *entry)
         if not (path / WORKSPACE_FILE).exists():
             raise ValueError(f"Workspace '{name}' not found in {base / 'workspaces'}.")
         return path
@@ -263,13 +299,15 @@ def list_workspaces() -> list[Path]:
     workspace.yaml, is skipped with a warning.
     Returns an empty list when nothing is registered and the workspaces/ directory does not exist.
     """
-    registry = workspace_registry()
+    registry = _registry_entries()
     found: dict[str, Path] = {}
-    for name, folder in registry.items():
-        if (folder / WORKSPACE_FILE).exists():
-            found[name] = folder
-        else:
+    for name, (folder, state) in registry.items():
+        if not (folder / WORKSPACE_FILE).exists():
             logger.warning("workspace %s: registered folder %s has no workspace.yaml — skipped", name, folder)
+        elif not state.is_dir():
+            logger.warning("workspace %s: registered state folder %s does not exist — skipped", name, state)
+        else:
+            found[name] = folder
     workspaces_dir = data_dir() / "workspaces"
     if workspaces_dir.is_dir():
         for d in (p.parent for p in workspaces_dir.glob(f"*/{WORKSPACE_FILE}")):
@@ -330,8 +368,3 @@ def force_offscreen_without_display() -> None:
 def global_db_url() -> str:
     """Return the SQLite URL for the global DataForge database."""
     return db_url(data_dir() / "dataforge.db")
-
-
-def curated_dir(workspace_path: Path) -> Path:
-    """Return <workspace>/data/curated. Does not create it."""
-    return workspace_path / "data" / "curated"

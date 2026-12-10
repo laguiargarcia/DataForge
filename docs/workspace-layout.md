@@ -35,7 +35,7 @@ How `--workspace <name>`, or no name, finds the workspace: `resolve_workspace` i
 
 ```yaml
 name: finance_daily
-env_file: .env          # optional: loaded into subprocess env
+env_file: .env          # optional: loaded into subprocess env; relative to the state folder
 schedule: "0 6 * * *"  # optional; only `dataforge schedule-sync` reads it, as local time, and skips a job a trigger lists
 parameters:             # optional: declared job parameters, listed by the API (JobParameter)
   - name: mes
@@ -70,6 +70,11 @@ tasks:
 ```
 
 ## Trigger YAML — `triggers/<name>.yaml`
+
+`triggers/`, the workspace's `dataforge.db` and the job's `env_file` live in the workspace's state
+folder: the workspace folder itself, unless the registry gives the workspace a `state` folder
+(`docs/subsystems/compat.md`, "The state folder"). A python task gets that folder's path in
+`DATAFORGE_WORKSPACE_STATE`.
 
 A trigger says when jobs run (`dataforge/models.py::TriggerModel`, read by `dataforge/parser.py::load_trigger`):
 
