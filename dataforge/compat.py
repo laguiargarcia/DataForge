@@ -125,14 +125,16 @@ def resolve_db(db: Optional[str], workspace_path: Path) -> str:
     return db_url(data_dir / "dataforge.db")
 
 
-def workspace_registry() -> dict[str, Path]:
+def _registry_entries() -> dict[str, tuple[Path, Path]]:
     """
-    Return the registered workspaces: name -> absolute folder, read from
-    data_dir() / workspaces.yaml (a YAML mapping such as ``Reports: ../projects/reports``).
+    Return the registered workspaces: name -> (absolute folder, absolute state folder), read from
+    data_dir() / workspaces.yaml. An entry is either a folder (``Reports: ../projects/reports``) or a
+    mapping ``{folder: <folder>, state: <folder>}``; without ``state`` the state folder is the folder.
 
     A relative folder is taken from the home; no file means no registered workspace. A file that
-    is not such a mapping, an invalid name, or two names for one folder raise ValueError naming
-    the file: every name lookup goes through here, so a broken registry is refused, never half read.
+    is not such a mapping, an invalid name, an entry with another key, two names for one folder
+    or one state folder, or a state folder that is another name's folder raise ValueError naming the file: every name lookup goes through here, so a
+    broken registry is refused, never half read.
     """
     home = data_dir()
     path = home / REGISTRY_FILE
@@ -146,16 +148,52 @@ def workspace_registry() -> dict[str, Path]:
         return {}
     if not isinstance(entries, dict):
         raise ValueError(f"Workspace registry {path} must map each workspace name to a folder.")  # noqa: TRY004 -- resolve_workspace callers read ValueError as an invalid request (exit 2)
-    registry: dict[str, Path] = {}
-    for name, folder in entries.items():
-        if not valid_name(name) or not isinstance(folder, str) or not folder.strip():
+    registry: dict[str, tuple[Path, Path]] = {}
+    for name, entry in entries.items():
+        folders = _entry_folders(entry) if valid_name(name) else None
+        if folders is None:
             raise ValueError(
-                f"Workspace registry {path}: entry {name!r} must be a valid workspace name mapped to a folder."
+                f"Workspace registry {path}: entry {name!r} must be a valid workspace name mapped to a folder "
+                "or to {folder: <folder>, state: <folder>}."
             )
-        registry[name] = (home / Path(folder).expanduser()).resolve()   # an absolute folder ignores home
-    if len(set(registry.values())) < len(registry):
-        raise ValueError(f"Workspace registry {path} gives one folder two names.")
+        folder, state = ((home / Path(f).expanduser()).resolve() for f in folders)   # an absolute folder ignores home
+        registry[name] = (folder, state)
+    for i, kind in enumerate(("folder", "state folder")):
+        if len({folders[i] for folders in registry.values()}) < len(registry):
+            raise ValueError(f"Workspace registry {path} gives one {kind} two names.")
+    if any(state == other for name, (_, state) in registry.items()
+           for other_name, (other, _) in registry.items() if other_name != name):
+        # Another workspace's folder is code a deploy overwrites: never a state folder.
+        raise ValueError(f"Workspace registry {path} gives a state folder that is another workspace's folder.")
     return registry
+
+
+def _entry_folders(entry: object) -> Optional[tuple[str, str]]:
+    """The (folder, state folder) texts of one registry entry, or None when it is not a valid entry."""
+    if isinstance(entry, dict):
+        if not set(entry) <= {"folder", "state"}:
+            return None
+        folder, state = entry.get("folder"), entry.get("state", entry.get("folder"))
+    else:
+        folder = state = entry
+    if not all(isinstance(f, str) and f.strip() for f in (folder, state)):
+        return None
+    return folder, state
+
+
+def workspace_registry() -> dict[str, Path]:
+    """Return the registered workspaces: name -> absolute folder (see ``_registry_entries``)."""
+    return {name: folder for name, (folder, _) in _registry_entries().items()}
+
+
+def workspace_state(workspace_dir: Path) -> Path:
+    """
+    The state folder of a workspace: where the files that are the workspace's own and no deploy
+    writes live (its triggers, its run history, its env file and the relative paths of its
+    connections). It is the ``state`` of the folder's registry entry, else the folder itself.
+    """
+    folder = Path(workspace_dir).resolve()
+    return next((state for f, state in _registry_entries().values() if f == folder), folder)
 
 
 def _registered_name(folder: Path) -> Optional[str]:
@@ -196,7 +234,9 @@ def resolve_workspace(name: Optional[str]) -> Path:
                     f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
                     "which has no workspace.yaml."
                 )
-            if (path / WORKSPACE_FILE).exists():
+            # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
+            # on the requested name (Sonar S6549): only the home is resolved.
+            if registered != base.resolve() / "workspaces" / name and (path / WORKSPACE_FILE).exists():
                 # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
                 logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
             return registered

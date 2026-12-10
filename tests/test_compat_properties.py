@@ -14,6 +14,7 @@ from dataforge import compat, yamlio
 from dataforge.compat import (
     DEFAULT_API_PORT, REGISTRY_FILE, allowed_hosts, api_port, curated_dir, data_dir, db_url, global_db_url,
     list_workspaces, resolve_db, resolve_workspace, valid_name, workspace_name, workspace_registry,
+    workspace_state,
 )
 from dataforge.db import init_db
 
@@ -382,6 +383,13 @@ def test_a_registered_folder_that_is_missing_is_an_invalid_name_and_is_not_liste
     "fin: ''\n",
     "fin: ../x\nfin2: ../x/\n",       # two names for one folder
     "fin: [\n",                      # not YAML
+    "fin: {folder: ../x, other: ../y}\n",               # a key the registry does not know
+    "fin: {state: ../y}\n",                             # a state folder with no folder
+    "fin: {folder: ../x, state: ''}\n",
+    "fin: {folder: ../a, state: ../s}\nfin2: {folder: ../b, state: ../s/}\n",   # two names for one state folder
+    "fin: {folder: ../a, state: ../s}\nfin2: ../s\n",  # fin2's state folder is its folder, fin's state folder
+    "fin: {folder: ../a, state: ../b}\nfin2: {folder: ../b, state: ../c}\n",   # fin's state is fin2's code
+    "fin: {folder: ../a, state: ../b}\nfin2: {folder: ../b, state: ../a}\n",   # the two swapped
 ])
 def test_a_broken_registry_is_refused_naming_its_file(tmp_path, monkeypatch, text):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
@@ -400,6 +408,39 @@ def test_a_registered_name_wins_over_its_folder_under_workspaces_with_a_warning(
     assert resolve_workspace("fin") == registered
     assert [r.getMessage() for r in caplog.records] == [
         f"registered workspace folder {registered} is used, not the one of the same name under workspaces/"]
+
+
+@given(st.booleans(), st.booleans())
+@example(True, False)
+def test_the_state_folder_is_the_registered_one_else_the_workspace_folder(with_state, relative):
+    """A {folder, state} entry resolves the name to its folder and gives that folder the state folder;
+    the short form and an unregistered folder are their own state folder, as before the state existed."""
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d).resolve()
+        home = root / "home"
+        _plant(home, ["avulso"], [True])
+        folder, state = root / "codigo" / "fin", root / "dados" / "fin"
+        folder.mkdir(parents=True)
+        (folder / "workspace.yaml").write_bytes(b"name: fin\n")
+        text = {True: "../codigo/fin", False: folder.as_posix()}[relative]
+        entry = {"folder": text, "state": "../dados/fin" if relative else state.as_posix()} if with_state else text
+        _registry(home, yamlio.dump({"fin": entry}))
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("DATAFORGE_HOME", str(home))
+            assert resolve_workspace("fin") == folder
+            assert workspace_name(folder) == "fin"
+            assert workspace_state(folder) == (state if with_state else folder)
+            assert workspace_state(home / "workspaces" / "avulso") == home / "workspaces" / "avulso"
+
+
+def test_a_registry_entry_for_the_folder_under_workspaces_warns_nothing(tmp_path, monkeypatch, caplog):
+    """Prod registers its workspace where it already is, only to give it a state folder: no warning."""
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _plant(tmp_path, ["fin"], [True])
+    _registry(tmp_path, "fin: {folder: workspaces/fin, state: dados/fin}\n")
+    assert resolve_workspace("fin") == (tmp_path / "workspaces" / "fin").resolve()
+    assert workspace_state(tmp_path / "workspaces" / "fin") == (tmp_path / "dados" / "fin").resolve()
+    assert caplog.records == []
 
 
 def test_an_unregistered_folder_keeps_its_folder_name(tmp_path, monkeypatch):
