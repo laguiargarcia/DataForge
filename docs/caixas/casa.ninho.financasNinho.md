@@ -13,7 +13,12 @@ The finance module of ninho: reads the tables the GetFinance pipeline publishes,
 corrections of one transaction's category, and asks the engine to apply them. Its routes are the
 router `ninho/financas/rotas.py` (`/api/financas`, and `/api/admin/contas` for the admin), which the
 [núcleo](casa.ninho.servidor.md) mounts behind the login and the module check; it reads `NINHO_WORKSPACE` and answers
-503 when that folder has no `workspace.yaml` (`rotas.py::_workspace`).
+503 when that folder has no `workspace.yaml` (`rotas.py::_workspace`). The lake, the notices and the
+edits are found in the workspace's state folder, `NINHO_FINANCAS_ESTADO` or, unset, the workspace
+itself: `connections.yaml` is read from the workspace and its paths joined to the state folder
+(`ninho/financas/pastas.py`, df-8x0m.23.14.13.5). With the variable set, the finance routes answer 503
+when that folder is missing or its `banco_app` is not the file of `NINHO_BANCO`, so a state folder at
+another depth never gets an empty edits database (`rotas.py::_confere_estado`).
 
 ## What it does, and what not
 

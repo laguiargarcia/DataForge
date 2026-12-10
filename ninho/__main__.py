@@ -10,7 +10,7 @@ command refuses when its input is not a terminal). The app database is
 ``financas contas-sem-dono <nome>`` is the one-time step of the owners of the accounts
 (people-and-visibility.md, "Finances per person"): every published account nobody owns becomes
 <nome>'s. It says how many, never which: an account's id carries real digits. The workspace is
-``--workspace`` or ``NINHO_WORKSPACE``.
+``--workspace`` or ``NINHO_WORKSPACE``; its lake is in ``NINHO_FINANCAS_ESTADO`` when set (``ninho.financas.pastas``).
 
 ``agenda`` authorizes a person's Google account and marks which calendars enter ninho and whose each
 one is (docs/caixas/casa.servidor.agenda.md). It never prints a secret, a code or a token.
@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from ninho.agenda import contas, google
-from ninho.financas import donos, edicoes, leitura
+from ninho.financas import donos, edicoes, leitura, pastas
 from ninho.servidor import banco, pessoas
 
 
@@ -101,7 +101,7 @@ def _parser() -> argparse.ArgumentParser:
     sem_dono = financas.add_parser("contas-sem-dono", parents=[comum],
                                    help="toda conta publicada que ainda não tem dono passa a ser da pessoa")
     sem_dono.add_argument("nome")
-    sem_dono.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE)")
+    sem_dono.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE; o lago fica em NINHO_FINANCAS_ESTADO, se definida)")
     agenda = grupos.add_parser("agenda", help="as agendas do Google").add_subparsers(dest="acao", required=True)
     autorizar = agenda.add_parser("autorizar", parents=[comum], help="autoriza a conta do Google da pessoa (só leitura)")
     autorizar.add_argument("nome")
@@ -119,7 +119,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def _contas_sem_dono(args: argparse.Namespace) -> None:
     workspace = _workspace(args.workspace)
-    with banco.aberto(_arquivo(args.banco)) as conn:
+    arquivo = _arquivo(args.banco)
+    if motivo := pastas.recusa(workspace, arquivo):
+        raise Erro(f"{motivo}; nada mudou")
+    with banco.aberto(arquivo) as conn:
         achada = pessoas.achar(conn, args.nome)
         if achada is None:
             raise pessoas.Ausente(args.nome.strip())

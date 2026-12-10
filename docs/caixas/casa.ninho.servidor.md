@@ -34,7 +34,9 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`;
   `ninho/servidor/banco.py::caminho`, `ninho/servidor/dependencias.py::conexao`); the server never
   creates the folder ([ninho.db](casa.bancoNinho.md)). `NINHO_WORKSPACE` must hold a
-  `workspace.yaml`, or the finance routes answer 503 (`ninho/financas/rotas.py::_workspace`).
+  `workspace.yaml`, or the finance routes answer 503 (`ninho/financas/rotas.py::_workspace`); with
+  `NINHO_FINANCAS_ESTADO` set, also when its `banco_app` is not the file of `NINHO_BANCO`
+  ([finanças](casa.ninho.financasNinho.md)).
 - No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a login (`ninho/servidor/app.py::app`).
 
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
