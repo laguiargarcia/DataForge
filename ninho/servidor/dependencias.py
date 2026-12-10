@@ -28,12 +28,19 @@ _log = logging.getLogger("ninho")
 
 
 def conexao() -> Iterator[sqlite3.Connection]:
-    """A connection to the app database for one request; 503 when ``NINHO_BANCO`` is not usable."""
+    """A connection to the app database for one request; 503 when ``NINHO_BANCO`` is not usable: not
+    set, a folder, or a file that is not SQLite (read here, before any route touches it)."""
     try:
         arquivo = banco.caminho()
     except banco.SemBanco as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
     with banco.aberto(arquivo) as conn:
+        try:
+            conn.execute("PRAGMA schema_version")
+        except sqlite3.OperationalError:
+            raise
+        except sqlite3.DatabaseError as erro:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "NINHO_BANCO não é um banco SQLite") from erro
         yield conn
 
 
