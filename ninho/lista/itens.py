@@ -1,6 +1,7 @@
 """The rules of the list: validate and save its items in the table ``lista_itens`` of the app
 database, created on first use. No FastAPI here: the routes only translate."""
 import sqlite3
+import unicodedata
 import uuid
 from datetime import UTC, datetime
 
@@ -19,7 +20,7 @@ _COLUNAS = "id, texto, comprado, adicionado_por, criado_em, comprado_em"
 
 
 class Invalido(ValueError):
-    """The text of an item is empty or too long."""
+    """The text of an item is empty, too long, or has a control character."""
 
 
 class Ausente(LookupError):
@@ -58,12 +59,15 @@ def listar(conn: sqlite3.Connection) -> list[dict]:
 
 
 def adicionar(conn: sqlite3.Connection, texto: str, adicionado_por: str) -> dict:
-    """A new item, not bought; the text loses the spaces at its ends."""
+    """A new item, not bought; the text loses the spaces at its ends. A line break, tab, NUL or other
+    control character is refused (format characters such as the joiner of an emoji stay)."""
     texto = texto.strip()
     if not texto:
         raise Invalido("o item não pode ser vazio")
     if len(texto) > LIMITE:
         raise Invalido(f"o item passa de {LIMITE} caracteres")
+    if any(unicodedata.category(c) == "Cc" or unicodedata.category(c) in ("Zl", "Zp") for c in texto):
+        raise Invalido("o item não pode ter quebra de linha, tab nem outro caractere de controle")
     id_ = uuid.uuid4().hex
     with conn:
         _tabela(conn)

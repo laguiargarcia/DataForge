@@ -1,7 +1,7 @@
-"""The app database: everything a person typed. Only the house server writes to it (ADR 0006,
-docs/architecture-v2/edits.md).
+"""The finance edits in the app database (ADR 0006, docs/architecture-v2/edits.md); the server's own
+connection to that database, which every module uses, is ``ninho.servidor.banco``.
 
-Here: the finance edits, each with an owner (a person's id). They are in the file the workspace's
+Each edit has an owner (a person's id). The edits are in the file the workspace's
 pipeline reads them from, so the pipeline sees an edit without a copy: the ``banco_app`` connection of
 the workspace (on prod, the file of ``NINHO_BANCO``; df-mqlg5.1). The server creates the file and
 its tables on first use; the pipeline opens it read-only.

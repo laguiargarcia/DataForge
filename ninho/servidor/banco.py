@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 class SemBanco(Exception):
-    """``NINHO_BANCO`` is not set, or its folder does not exist."""
+    """``NINHO_BANCO`` is not set, names a folder, or its folder does not exist."""
 
 
 def caminho() -> Path:
@@ -23,6 +23,8 @@ def caminho() -> Path:
         raise SemBanco("NINHO_BANCO não definida")
     if not Path(arquivo).parent.is_dir():
         raise SemBanco("a pasta de NINHO_BANCO não existe")
+    if Path(arquivo).is_dir():
+        raise SemBanco("NINHO_BANCO aponta para uma pasta, não para um arquivo")
     return Path(arquivo)
 
 

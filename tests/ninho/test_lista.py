@@ -86,11 +86,15 @@ def test_sem_texto_e_422(lista):
     assert lista.post("/api/lista/itens", json={}, auth=AUTH).status_code == 422
 
 
-def test_a_ordem_poe_os_que_faltam_primeiro_mais_novos_em_cima(lista):
+def test_a_ordem_poe_os_que_faltam_primeiro_mais_novos_em_cima(lista, monkeypatch):
+    """Bought in the opposite order they were added, so an order by when they were added fails.
+    The clock is a counter: on Windows two calls in a row can read the same time."""
+    relogio = iter(f"2026-01-01T00:00:{s:02d}+00:00" for s in range(60))
+    monkeypatch.setattr(itens, "_agora", lambda: next(relogio))
     pao, leite, _ovos = (_adicionar(lista, t) for t in ("pão", "leite", "ovos"))
-    lista.patch(f"/api/lista/itens/{pao['id']}", json={"comprado": True}, auth=AUTH)
     lista.patch(f"/api/lista/itens/{leite['id']}", json={"comprado": True}, auth=AUTH)
-    assert _textos(lista) == [("ovos", False), ("leite", True), ("pão", True)]
+    lista.patch(f"/api/lista/itens/{pao['id']}", json={"comprado": True}, auth=AUTH)
+    assert _textos(lista) == [("ovos", False), ("pão", True), ("leite", True)]
 
 
 def test_marcar_e_desmarcar_comprado(lista):
@@ -157,3 +161,28 @@ def test_nome_com_acento_entra_e_fica_no_item(lista, banco, digitado):
     r = lista.post("/api/lista/itens", json={"texto": "pão"}, auth=(digitado, senha))
     assert r.status_code == 201, r.text
     assert r.json()["adicionado_por"] == "José"
+
+
+@pytest.mark.parametrize("texto", ["pão\nleite", "pão\x00", "pão\tleite", "pão\u2028leite", "pão\x85leite"])
+def test_item_com_caractere_de_controle_e_422(lista, texto):
+    assert lista.post("/api/lista/itens", json={"texto": texto}, auth=AUTH).status_code == 422
+    assert _textos(lista) == []
+
+
+def test_emoji_com_juntador_fica(lista):
+    familia = "\U0001F468\u200D\U0001F469\u200D\U0001F467"
+    assert _adicionar(lista, f"presente {familia}")["texto"] == f"presente {familia}"
+
+
+@pytest.mark.parametrize("qual", ["pasta", "nao_sqlite"])
+def test_ninho_banco_inutil_e_503_em_toda_rota(lista, banco, tmp_path, monkeypatch, qual):
+    """A folder or a file that is not SQLite: 503 on every route, the login's own included."""
+    alvo = tmp_path / qual
+    if qual == "pasta":
+        alvo.mkdir()
+    else:
+        alvo.write_bytes(b"isto nao e um banco SQLite, so texto comprido o bastante" * 4)
+    monkeypatch.setenv("NINHO_BANCO", str(alvo))
+    for metodo, caminho, corpo in ROTAS:
+        assert lista.request(metodo, caminho, json=corpo, auth=AUTH).status_code == 503
+    assert lista.get("/api/eu", auth=AUTH).status_code == 503
