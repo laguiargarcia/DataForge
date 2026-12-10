@@ -132,8 +132,8 @@ def _registry_entries() -> dict[str, tuple[Path, Path]]:
     mapping ``{folder: <folder>, state: <folder>}``; without ``state`` the state folder is the folder.
 
     A relative folder is taken from the home; no file means no registered workspace. A file that
-    is not such a mapping, an invalid name, an entry with another key, or two names for one folder
-    or one state folder raise ValueError naming the file: every name lookup goes through here, so a
+    is not such a mapping, an invalid name, an entry with another key, two names for one folder
+    or one state folder, or a state folder that is another name's folder raise ValueError naming the file: every name lookup goes through here, so a
     broken registry is refused, never half read.
     """
     home = data_dir()
@@ -161,6 +161,10 @@ def _registry_entries() -> dict[str, tuple[Path, Path]]:
     for i, kind in enumerate(("folder", "state folder")):
         if len({folders[i] for folders in registry.values()}) < len(registry):
             raise ValueError(f"Workspace registry {path} gives one {kind} two names.")
+    if any(state == other for name, (_, state) in registry.items()
+           for other_name, (other, _) in registry.items() if other_name != name):
+        # Another workspace's folder is code a deploy overwrites: never a state folder.
+        raise ValueError(f"Workspace registry {path} gives a state folder that is another workspace's folder.")
     return registry
 
 

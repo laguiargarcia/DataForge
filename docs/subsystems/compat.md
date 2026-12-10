@@ -88,7 +88,7 @@ Finance:                            # code and state in two folders (below)
   workspace out and back is one line of this file.
 - A file that is not such a mapping, an invalid name, a folder that is not text, an entry with a key
   other than `folder` and `state` (or a `state` without `folder`), or two names for one folder or one
-  state folder make every lookup fail with a `ValueError` naming the file, never a half-read registry.
+  state folder, or a state folder that is another name's folder (code a deploy overwrites) make every lookup fail with a `ValueError` naming the file, never a half-read registry.
 - An entry that names the folder `workspaces/<name>` itself warns nothing: it is how a workspace that
   stays where it is gets a state folder.
 - Everything else keeps using the name: `run`, `scheduled-run`, the triggers' `workspace:`, the API

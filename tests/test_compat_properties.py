@@ -388,6 +388,8 @@ def test_a_registered_folder_that_is_missing_is_an_invalid_name_and_is_not_liste
     "fin: {folder: ../x, state: ''}\n",
     "fin: {folder: ../a, state: ../s}\nfin2: {folder: ../b, state: ../s/}\n",   # two names for one state folder
     "fin: {folder: ../a, state: ../s}\nfin2: ../s\n",  # fin2's state folder is its folder, fin's state folder
+    "fin: {folder: ../a, state: ../b}\nfin2: {folder: ../b, state: ../c}\n",   # fin's state is fin2's code
+    "fin: {folder: ../a, state: ../b}\nfin2: {folder: ../b, state: ../a}\n",   # the two swapped
 ])
 def test_a_broken_registry_is_refused_naming_its_file(tmp_path, monkeypatch, text):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))

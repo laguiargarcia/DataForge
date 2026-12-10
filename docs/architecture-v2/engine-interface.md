@@ -208,7 +208,8 @@ after they are chosen they are the contract, and the test pins them.
 - An entry may also be `{folder: <folder>, state: <folder>}`: the code in one folder, the workspace's
   own files (triggers, run history, env file, the data its connections name) in the other, which no
   deploy writes (df-8x0m.23.14.13). `dataforge.compat.workspace_state` gives it; without `state` it
-  is the workspace folder.
+  is the workspace folder. As built so far only that lookup exists: the engine still reads the
+  triggers, the run history and the env file from the workspace folder until df-8x0m.23.14.13.3.
 - The run lock of a registered workspace is `<home>/locks/<registered name>.lock`; its task rows
   stay in `<its folder>/dataforge.db`. A workspace's name is its registered name everywhere the
   engine used the folder's name (the workspace list, `schedule-sync`, a message task's variables).
