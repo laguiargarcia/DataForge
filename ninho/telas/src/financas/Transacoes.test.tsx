@@ -63,7 +63,8 @@ describe('Transacoes: o aplicar', () => {
       [ANDAMENTO]: () => execucao.promessa,
     })
     const aoAplicar = mostrar()
-    fireEvent.click(await screen.findByRole('button', { name: 'Aplicar' }))
+    expect(await screen.findByText('Há edições não aplicadas')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }))
 
     // Em curso: só a faixa de andamento, com o id guardado para a página recarregada retomar.
     await vi.waitFor(() => expect(andamento()?.textContent).toBe('Aplicando: na fila…'))
