@@ -22,7 +22,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from .compat import data_dir, db_url, list_workspaces, resolve_workspace, workspace_db, workspace_state
+from .compat import data_dir, db_url, list_workspaces, resolve_workspace, workspace_db, workspace_local_db
 from .db import ExecucaoORM, JobRunORM, init_db
 from .liveness import Owner, current_owner, owner_is_gone, parse_owner
 
@@ -36,8 +36,7 @@ logger = logging.getLogger(__name__)
 
 def _task_stores(workspace_dir: Path) -> list[Path]:
     """The workspace's run-history databases that exist (never creates one)."""
-    state = workspace_state(workspace_dir)
-    paths = [state / _DB_FILE, state / "data" / _DB_FILE]
+    paths = [workspace_db(workspace_dir), workspace_local_db(workspace_dir)]
     return [p for p in paths if p.is_file()]
 
 
