@@ -1097,7 +1097,7 @@
       "title": "Núcleo do servidor"
     },
     {
-      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono",
+      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram",
       "id": "casaAlvo.servidorAlvo.pessoasCliAlvo",
       "kind": "componente",
       "links": [
@@ -1498,7 +1498,7 @@
       "title": "Servidor ninho"
     },
     {
-      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; ainda sem rota e sem tabela (df-8x0m.23.21)",
+      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); ainda sem rota (df-8x0m.23.21)",
       "id": "casaHoje.ninhoHoje.agendaHoje",
       "kind": "componente",
       "links": [
@@ -1575,7 +1575,7 @@
       "title": "Lista de compras"
     },
     {
-      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono",
+      "description": "python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram",
       "id": "casaHoje.ninhoHoje.pessoasCliHoje",
       "kind": "componente",
       "links": [
@@ -3337,19 +3337,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve os eventos",
+      "id": "casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.bancoAppAlvo: Lê e escreve as contas do Google, as agendas marcadas e os eventos",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.21"
+        "bead": "df-8x0m.23.21",
+        "codigo": "ninho/agenda/contas.py"
       },
       "source": "casaAlvo.servidorAlvo.agendaAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Lê e escreve os eventos"
+      "title": "Lê e escreve as contas do Google, as agendas marcadas e os eventos"
     },
     {
       "description": null,
@@ -3621,6 +3622,20 @@
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
       "title": "Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/__main__.py"
+      },
+      "source": "casaAlvo.servidorAlvo.pessoasCliAlvo",
+      "tags": [],
+      "target": "casaAlvo.servidorAlvo.agendaAlvo",
+      "technology": null,
+      "title": "Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)"
     },
     {
       "description": null,
@@ -4731,6 +4746,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.ninhoHoje.agendaHoje -> casaHoje.bancoNinhoHoje: Lê e escreve as contas do Google e as agendas marcadas",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/agenda/contas.py"
+      },
+      "source": "casaHoje.ninhoHoje.agendaHoje",
+      "tags": [],
+      "target": "casaHoje.bancoNinhoHoje",
+      "technology": null,
+      "title": "Lê e escreve as contas do Google e as agendas marcadas"
+    },
+    {
+      "description": null,
       "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os desejos, as anotações e os presentes",
       "kind": null,
       "links": [],
@@ -4926,6 +4955,20 @@
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.agendaHoje: Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/__main__.py"
+      },
+      "source": "casaHoje.ninhoHoje.pessoasCliHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.agendaHoje",
+      "technology": null,
+      "title": "Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)"
     },
     {
       "description": null,

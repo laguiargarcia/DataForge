@@ -28,7 +28,7 @@ model {
     }
     pessoasCliHoje = componente 'CLI de pessoas' {
       link ../docs/architecture-v2/people-and-visibility.md 'doc'
-      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono'
+      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
       technology 'Python, argparse'
       metadata {
         codigo ['ninho/__main__.py']
@@ -54,7 +54,7 @@ model {
     }
     agendaHoje = componente 'Agenda' {
       link ../docs/caixas/casa.servidor.agenda.md 'doc'
-      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; ainda sem rota e sem tabela (df-8x0m.23.21)'
+      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); ainda sem rota (df-8x0m.23.21)'
       technology 'Python, httpx'
       metadata {
         codigo ['ninho/agenda']
@@ -103,6 +103,11 @@ model {
     }
   }
   casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)' {
+    metadata {
+      codigo ['ninho/__main__.py']
+    }
+  }
+  casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.agendaHoje 'Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)' {
     metadata {
       codigo ['ninho/__main__.py']
     }
@@ -179,6 +184,11 @@ model {
   casaHoje.ninhoHoje.listaHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os itens da lista' {
     metadata {
       codigo ['ninho/lista/itens.py']
+    }
+  }
+  casaHoje.ninhoHoje.agendaHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve as contas do Google e as agendas marcadas' {
+    metadata {
+      codigo ['ninho/agenda/contas.py']
     }
   }
   casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os desejos, as anotações e os presentes' {
