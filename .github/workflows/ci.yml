@@ -1079,7 +1079,7 @@ jobs:
           uv export --quiet --frozen --no-default-groups --no-emit-project --no-hashes --output-file "$work/constraints.txt"
           uv venv --no-project --seed --python $python "$work/venv"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/prod/update-prod.ps1 `
-            -VenvPath "$work/venv" -DataForgeHome $work -Wheel (Get-Item "$work/dataforge-*.whl").FullName `
+            -VenvPath "$work/venv" -DataForgeHome $work -Wheel ((Get-Item "$work/*.whl").FullName -join ",") `
             -Constraints "$work/constraints.txt" -Python $python
           # The installed package carries the ninho screen (df-8x0m.23.13.11): run from another
           # folder, so `ninho` is the install and not the checkout.

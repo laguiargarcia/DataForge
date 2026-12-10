@@ -1,7 +1,7 @@
 <#
 Update or roll back a NON-editable DataForge install in a Windows venv (df-qryy).
 
-  update-prod.ps1 -VenvPath <venv> -Wheel <dataforge-*.whl>
+  update-prod.ps1 -VenvPath <venv> -Wheel <wheel>[,<wheel>...]
   update-prod.ps1 -VenvPath <venv> -Rollback
   update-prod.ps1 -VenvPath <venv> -Check
 
@@ -24,8 +24,10 @@ What it does:
      runs is never killed (df-8x0m.23.67).
      Exit 4: a Python move failed and the old venv is back, nothing changed either.
   2. Records what is installed now (pip freeze, source of the dataforge distribution).
-  3. Installs the wheel non-editable, then lets pip add whatever dependency is missing,
-     together with the -Requirements files, in one resolve under the same -Constraints.
+  3. Installs the wheels non-editable (every wheel of the build: dataforge, and the product's when it
+     is a package of its own, df-8x0m.23.14.8), then lets pip add whatever dependency is missing,
+     together with the -Requirements files, in one resolve under the same -Constraints. Each
+     distribution installed must come from its wheel (sha256).
   4. Keeps every installed wheel under <StateDir>\releases, with current.json and
      previous.json naming the active release and the one -Rollback returns to. While an install
      is under way attempt.json names the release it replaces: an install that fails leaves
@@ -43,9 +45,12 @@ Limits, by design of the engine today:
     a job the scheduler starts DURING the install is not blocked. Run it away from the schedule.
   - A process killed mid-run leaves its job_runs row 'running' forever. When the row is known
     to be stale, pass -IgnoreRunRows; the process check still applies.
-  - The wheel version is always 0.1.0, so a release is identified by the wheel's sha256, never
-    by the version. The wheel comes from scripts/prod/deploy.sh, which builds the ninho screens
-    into it; this script builds none (df-n8ac.56.6).
+  - A release is identified by its wheels' sha256, never by a version: the wheel's own when there
+    is one (as before df-8x0m.23.14.8.1), and with several the sha256 of their sorted sha256s. The
+    wheels come from scripts/prod/deploy.sh, which builds the ninho screens into them; this script
+    builds none (df-n8ac.56.6).
+  - -Rollback reinstalls the wheels of the release it returns to; a distribution that release did
+    not have stays installed (with the files the reinstalled wheels write over).
   - Dependencies are not pinned in pyproject.toml. pip keeps an installed dependency that still
     satisfies the range; pass -Constraints <file> to pin them. -Rollback restores the versions
     the release had (its pip freeze) but does not uninstall packages added later.
@@ -55,7 +60,7 @@ Windows PowerShell 5.1 compatible. Text is ASCII on purpose: 5.1 reads a BOM-les
 [CmdletBinding(DefaultParameterSetName = "Wheel")]
 param(
     [Parameter(Mandatory = $true)][string]$VenvPath,
-    [Parameter(ParameterSetName = "Wheel", Mandatory = $true)][string]$Wheel,
+    [Parameter(ParameterSetName = "Wheel", Mandatory = $true)][string[]]$Wheel,
     [Parameter(ParameterSetName = "Rollback", Mandatory = $true)][switch]$Rollback,
     [Parameter(ParameterSetName = "Check", Mandatory = $true)][switch]$Check,
     [string]$DataForgeHome = $env:DATAFORGE_HOME,
@@ -101,13 +106,13 @@ function Write-Json([string]$Path, $Value) {
     [System.IO.File]::WriteAllText($Path, ($Value | ConvertTo-Json -Depth 5), $utf8)
 }
 
-function Get-InstalledSource {
-    # Where the installed dataforge distribution came from, read from its direct_url.json.
+function Get-InstalledSource([string]$Name = "dataforge") {
+    # Where the installed distribution <Name> came from, read from its direct_url.json.
     $code = @'
 import json, sys
 from importlib import metadata
 try:
-    dist = metadata.distribution('dataforge')
+    dist = metadata.distribution(sys.argv[1])
 except metadata.PackageNotFoundError:
     print(json.dumps({'kind': 'none'}))
     sys.exit(0)
@@ -121,7 +126,7 @@ print(json.dumps({
     'sha256': info.get('archive_info', {}).get('hashes', {}).get('sha256'),
 }))
 '@
-    $out = @(Get-NativeLines "read installed dataforge" { & $py -P -c $code })
+    $out = @(Get-NativeLines "read installed $Name" { & $py -P -c $code $Name })
     return ($out -join "`n") | ConvertFrom-Json
 }
 
@@ -228,23 +233,38 @@ function Save-Freeze([string]$Path) {
     [System.IO.File]::WriteAllLines($Path, [string[]]$lines, $utf8)
 }
 
-function Install-Wheel([string]$WheelPath) {
+function Install-Wheels([string[]]$Paths) {
     $extra = @()
     if ($Constraints) { $extra = @("-c", (Resolve-Path -LiteralPath $Constraints).Path) }
     foreach ($req in $Requirements) { $extra += @("-r", (Resolve-Path -LiteralPath $req).Path) }
-    # The version never changes, so pip would keep the installed copy without --force-reinstall.
-    Invoke-Native "pip install (dataforge only)" {
-        & $py -P -m pip install --disable-pip-version-check --force-reinstall --no-deps $WheelPath
+    # A version may stay the same, so pip would keep the installed copy without --force-reinstall.
+    Invoke-Native "pip install (the release's wheels only)" {
+        & $py -P -m pip install --disable-pip-version-check --force-reinstall --no-deps @Paths
     }
     Invoke-Native "pip install (dependencies and -Requirements)" {
-        & $py -P -m pip install --disable-pip-version-check @extra $WheelPath
+        & $py -P -m pip install --disable-pip-version-check @extra @Paths
     }
 }
 
+function Get-ReleaseSha([string[]]$Shas) {
+    # One wheel keeps the id it always had; several get one sha256 of their sorted sha256s.
+    if ($Shas.Count -eq 1) { return $Shas[0] }
+    $text = [System.Text.Encoding]::ASCII.GetBytes((($Shas | Sort-Object) -join "`n"))
+    $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($text)
+    return (($hash | ForEach-Object { $_.ToString("x2") }) -join "")
+}
+
+function Get-ReleaseWheels($Release) {
+    # A release recorded before df-8x0m.23.14.8.1 names one wheel, in the field `wheel`.
+    if ($Release.wheels) { return @($Release.wheels) }
+    return @($Release.wheel)
+}
+
 function Restore-Freeze([string]$FreezePath) {
-    # The dataforge line (a file URL or "-e ...") is installed separately, never from the freeze.
+    # The release's own distributions (a file URL, or "-e ...") are installed from their wheels or
+    # source, never from the freeze.
     $deps = @([System.IO.File]::ReadAllLines($FreezePath, $utf8) |
-            Where-Object { $_ -and $_ -notmatch "^(-e |dataforge[ =@])" })
+            Where-Object { $_ -and $_ -notmatch "^(-e |dataforge[ =@]|\S+ @ file:)" })
     $tmp = Join-Path $env:TEMP ("dataforge-freeze-" + $stamp + ".txt")
     [System.IO.File]::WriteAllLines($tmp, [string[]]$deps, $utf8)
     try { Invoke-Native "pip install (dependencies of the release)" { & $py -P -m pip install --disable-pip-version-check -r $tmp } }
@@ -316,8 +336,9 @@ if ($Rollback) {
     if ($target.kind -eq "editable") {
         Invoke-Native "pip install -e" { & $py -P -m pip install --disable-pip-version-check --no-deps -e $target.source }
     } else {
-        Invoke-Native "pip install (dataforge only)" {
-            & $py -P -m pip install --disable-pip-version-check --force-reinstall --no-deps $target.wheel
+        $targetWheels = Get-ReleaseWheels $target
+        Invoke-Native "pip install (the release's wheels only)" {
+            & $py -P -m pip install --disable-pip-version-check --force-reinstall --no-deps @targetWheels
         }
     }
     Restore-Freeze $target.freeze
@@ -370,23 +391,34 @@ try {
     Save-Freeze $freezeBefore
     Write-Host "Installed now: $($before.kind) $($before.version) $($before.url)"
 
-    $src = (Resolve-Path -LiteralPath $Wheel).Path
-    Copy-Item -LiteralPath $src -Destination $releaseDir
-    $wheelPath = Join-Path $releaseDir (Split-Path $src -Leaf)
-    $sha = (Get-FileHash -LiteralPath $wheelPath -Algorithm SHA256).Hash.ToLower()
+    # -File hands "a.whl,b.whl" over as one string: it is split here (a wheel's name holds no comma).
+    $wheelPaths = @()
+    $shas = @()
+    foreach ($given in @($Wheel | ForEach-Object { $_ -split "," } | Where-Object { $_ })) {
+        $src = (Resolve-Path -LiteralPath $given).Path
+        Copy-Item -LiteralPath $src -Destination $releaseDir
+        $wheelPaths += Join-Path $releaseDir (Split-Path $src -Leaf)
+        $shas += (Get-FileHash -LiteralPath $wheelPaths[-1] -Algorithm SHA256).Hash.ToLower()
+    }
+    $sha = Get-ReleaseSha $shas
 
     if (-not $previous -and $before.kind -eq "editable") {
         $source = ([System.Uri]$before.url).LocalPath
         $previous = [ordered]@{
-            id = "editable"; kind = "editable"; source = $source; wheel = $null; commit = $null
+            id = "editable"; kind = "editable"; source = $source; wheels = @(); commit = $null
             sha256 = $null; ref = $null; freeze = $freezeBefore; installed_at = $null
         }
         Write-Json $attemptFile $previous
     }
 
-    Install-Wheel $wheelPath
-    $after = Assert-Installed $false
-    if ($after.sha256 -ne $sha) { throw "installed wheel sha256 $($after.sha256) differs from $sha" }
+    Install-Wheels $wheelPaths
+    Assert-Installed $false | Out-Null
+    for ($i = 0; $i -lt $wheelPaths.Count; $i++) {
+        # A wheel's file name starts with its distribution's name (PEP 427).
+        $name = (Split-Path $wheelPaths[$i] -Leaf).Split("-")[0]
+        $got = (Get-InstalledSource $name).sha256
+        if ($got -ne $shas[$i]) { throw "installed $name sha256 $got differs from its wheel's $($shas[$i])" }
+    }
     $freezeAfter = Join-Path $releaseDir "freeze.txt"
     Save-Freeze $freezeAfter
     $keptScripts = Join-Path $releaseDir "ninho-servidor"
@@ -394,7 +426,7 @@ try {
 
     $id = "sha256-" + $sha.Substring(0, 12)
     $current = [ordered]@{
-        id = $id; kind = "wheel"; source = $null; wheel = $wheelPath; commit = $null
+        id = $id; kind = "wheel"; source = $null; wheels = $wheelPaths; commit = $null
         sha256 = $sha; ref = $null; freeze = $freezeAfter; installed_at = (Get-Date).ToString("s")
         constraints = $(if ($Constraints) { (Resolve-Path -LiteralPath $Constraints).Path } else { $null })
         requirements = @($Requirements | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })

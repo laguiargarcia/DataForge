@@ -176,6 +176,14 @@ anything by hand for a deploy; the server is down for about a minute. In order:
    the server the same way; a refusal or a failed Python move (3, 4, 5) starts it on the release
    that was there.
 
+A release is every wheel of one build (df-8x0m.23.14.8.1): deploy.sh passes them all as one
+comma-joined `-Wheel` (`-File` hands it over as one string, which update-prod.ps1 splits), and each
+installed distribution must carry its wheel's sha256. `current.json` names them in `wheels` (a
+release recorded before names one, in `wheel`, and `-Rollback` reads either). The release id is
+`sha256-` and the first 12 digits of the wheel's sha256, or with several wheels of the sha256 of
+their sorted sha256s. `-Rollback` reinstalls every wheel of the release it returns to; a
+distribution that release did not have stays installed.
+
 Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
 (`.venv-prod\dataforge-releases\releases\<stamp>\ninho-servidor`, named `ninho_scripts` in
 `current.json`), and `-Rollback` puts that copy back in `<win>\ninho-servidor\`. A release recorded
