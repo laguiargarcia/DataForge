@@ -4030,6 +4030,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.dataforgeHoje.definicaoHoje -> casaHoje.dataforgeHoje.compatHoje: Pasta dos gatilhos do workspace (na pasta de estado)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "dataforge/parser.py"
+      },
+      "source": "casaHoje.dataforgeHoje.definicaoHoje",
+      "tags": [],
+      "target": "casaHoje.dataforgeHoje.compatHoje",
+      "technology": null,
+      "title": "Pasta dos gatilhos do workspace (na pasta de estado)"
+    },
+    {
+      "description": null,
       "id": "casaHoje.dataforgeHoje.definicaoHoje -> casaHoje.pipelineHoje.arquivosWorkspaceHoje: Lê workspace.yaml e conexões; lê e escreve jobs e triggers",
       "kind": null,
       "links": [],
@@ -4409,17 +4423,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje.tasksHoje -> casaHoje.dataforgeHoje.compatHoje: URL do banco global",
+      "id": "casaHoje.dataforgeHoje.tasksHoje -> casaHoje.dataforgeHoje.compatHoje: URL do banco global e pasta de estado do workspace",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "dataforge/tasks/message/handler.py"
+        "codigo": [
+          "dataforge/tasks/message/handler.py",
+          "dataforge/tasks/python_handler.py"
+        ]
       },
       "source": "casaHoje.dataforgeHoje.tasksHoje",
       "tags": [],
       "target": "casaHoje.dataforgeHoje.compatHoje",
       "technology": null,
-      "title": "URL do banco global"
+      "title": "URL do banco global e pasta de estado do workspace"
     },
     {
       "description": null,

@@ -151,6 +151,11 @@ model {
       codigo ['dataforge/compat.py']
     }
   }
+  casaHoje.dataforgeHoje.definicaoHoje -> casaHoje.dataforgeHoje.compatHoje 'Pasta dos gatilhos do workspace (na pasta de estado)' {
+    metadata {
+      codigo ['dataforge/parser.py']
+    }
+  }
   casaHoje.dataforgeHoje.apiHoje -[leitura]-> casaHoje.pipelineHoje.arquivosWorkspaceHoje 'Confere que o workspace, o job e o trigger pedidos existem' {
     metadata {
       codigo ['dataforge/api/routers/stream.py', 'dataforge/api/routers/jobs.py', 'dataforge/api/routers/triggers.py']
@@ -393,9 +398,9 @@ model {
       codigo ['dataforge/tasks/python_handler.py', 'dataforge/tasks/error_handler.py', 'dataforge/tasks/message/handler.py']
     }
   }
-  casaHoje.dataforgeHoje.tasksHoje -> casaHoje.dataforgeHoje.compatHoje 'URL do banco global' {
+  casaHoje.dataforgeHoje.tasksHoje -> casaHoje.dataforgeHoje.compatHoje 'URL do banco global e pasta de estado do workspace' {
     metadata {
-      codigo ['dataforge/tasks/message/handler.py']
+      codigo ['dataforge/tasks/message/handler.py', 'dataforge/tasks/python_handler.py']
     }
   }
 
