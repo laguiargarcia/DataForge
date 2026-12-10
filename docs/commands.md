@@ -180,9 +180,12 @@ A release is every wheel of one build (df-8x0m.23.14.8.1): deploy.sh passes them
 comma-joined `-Wheel` (`-File` hands it over as one string, which update-prod.ps1 splits), and each
 installed distribution must carry its wheel's sha256. `current.json` names them in `wheels` (a
 release recorded before names one, in `wheel`, and `-Rollback` reads either). The release id is
-`sha256-` and the first 12 digits of the wheel's sha256, or with several wheels of the sha256 of
-their sorted sha256s. `-Rollback` reinstalls every wheel of the release it returns to; a
-distribution that release did not have stays installed.
+`sha256-` and the first 12 digits of the wheel's sha256; with several wheels, the first 12 digits
+of the sha256 of their sorted sha256s. Before installing, an update or a `-Rollback` uninstalls
+every distribution installed from a local file (the deploy's own wheels; dependencies come from
+the index): pip installs in its own order, and the old dataforge wheel, which held `ninho/`, would
+take the ninho wheel's files with it when uninstalled after it. So a rollback to a release without
+a package also removes that package.
 
 Each release keeps a copy of `start-ninho.ps1` and `register-ninho-task.ps1`
 (`.venv-prod\dataforge-releases\releases\<stamp>\ninho-servidor`, named `ninho_scripts` in

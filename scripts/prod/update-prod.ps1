@@ -49,8 +49,11 @@ Limits, by design of the engine today:
     is one (as before df-8x0m.23.14.8.1), and with several the sha256 of their sorted sha256s. The
     wheels come from scripts/prod/deploy.sh, which builds the ninho screens into them; this script
     builds none (df-n8ac.56.6).
-  - -Rollback reinstalls the wheels of the release it returns to; a distribution that release did
-    not have stays installed (with the files the reinstalled wheels write over).
+  - Before any install, an update or a -Rollback uninstalls every distribution the venv got from a
+    local file (the deploy's own wheels, or an editable source; dependencies come from the index).
+    Two wheels may share files across releases (dataforge 0.1.0 held ninho/, which the ninho wheel
+    holds after df-8x0m.23.14.8), and pip, which installs in its own order, would delete what one
+    just wrote while uninstalling the other. So a release never keeps a distribution of another.
   - Dependencies are not pinned in pyproject.toml. pip keeps an installed dependency that still
     satisfies the range; pass -Constraints <file> to pin them. -Rollback restores the versions
     the release had (its pip freeze) but does not uninstall packages added later.
@@ -246,6 +249,23 @@ function Install-Wheels([string[]]$Paths) {
     }
 }
 
+function Remove-LocalDistributions {
+    # The distributions installed from a local file or folder (direct_url.json with a file: URL).
+    $code = @'
+import json
+from importlib import metadata
+for dist in metadata.distributions():
+    raw = dist.read_text('direct_url.json')
+    if raw and json.loads(raw).get('url', '').startswith('file:'):
+        print(dist.metadata['Name'])
+'@
+    $names = @(Get-NativeLines "read the distributions installed from a file" { & $py -P -c $code })
+    if ($names.Count -eq 0) { return }
+    Invoke-Native "pip uninstall ($($names -join ', '))" {
+        & $py -P -m pip uninstall --disable-pip-version-check -y @names
+    }
+}
+
 function Get-ReleaseSha([string[]]$Shas) {
     # One wheel keeps the id it always had; several get one sha256 of their sorted sha256s.
     if ($Shas.Count -eq 1) { return $Shas[0] }
@@ -333,10 +353,13 @@ if ($Rollback) {
     if (-not $target) { throw "nothing to roll back to: $previousFile does not exist" }
     $current = Read-Json $currentFile
     Write-Host "Rolling back to $($target.id) ($($target.kind), installed $($target.installed_at))"
+    Remove-LocalDistributions
     if ($target.kind -eq "editable") {
         Invoke-Native "pip install -e" { & $py -P -m pip install --disable-pip-version-check --no-deps -e $target.source }
     } else {
-        $targetWheels = Get-ReleaseWheels $target
+        # @(): a function returns a one-element array unwrapped, and a string splats one character
+        # per argument.
+        $targetWheels = @(Get-ReleaseWheels $target)
         Invoke-Native "pip install (the release's wheels only)" {
             & $py -P -m pip install --disable-pip-version-check --force-reinstall --no-deps @targetWheels
         }
@@ -411,6 +434,7 @@ try {
         Write-Json $attemptFile $previous
     }
 
+    Remove-LocalDistributions
     Install-Wheels $wheelPaths
     Assert-Installed $false | Out-Null
     for ($i = 0; $i -lt $wheelPaths.Count; $i++) {

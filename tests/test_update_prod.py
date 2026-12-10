@@ -234,13 +234,18 @@ def test_only_the_ninho_task_running_from_the_venv_refuses_the_update(prod, ninh
     assert _ps(f"(Get-ScheduledTask {NINHO_TASK}).State").stdout.strip() == "Running"
 
 
-def _wheel(folder: Path, release: str, help_exit: int = 0, name: str = "dataforge") -> Path:
-    """A wheel of <name> with no dependency, so pip installs it offline. The dataforge one has the
-    command `dataforge`, whose --help exits with <help_exit>: update-prod runs it after the install,
-    when the venv has already changed."""
+def _wheel(folder: Path, release: str, help_exit: int = 0, name: str = "dataforge",
+           packages: tuple[str, ...] = ()) -> Path:
+    """A wheel of <name> with no dependency, so pip installs it offline, holding the package <name> and
+    <packages> (as dataforge 0.1.0 held ninho). The dataforge one has the command `dataforge`, whose
+    --help exits with <help_exit>: update-prod runs it after the install, when the venv has already
+    changed."""
     info = f"{name}-0.1.0.dist-info"
     files = {
-        f"{name}/__init__.py": f"RELEASE = {release!r}\n\n\ndef main():\n    raise SystemExit({help_exit})\n",
+        f"{package}/__init__.py": f"RELEASE = {release!r}\n\n\ndef main():\n    raise SystemExit({help_exit})\n"
+        for package in (name, *packages)
+    }
+    files |= {
         f"{info}/METADATA": f"Metadata-Version: 2.1\nName: {name}\nVersion: 0.1.0\n",
         f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
     }
@@ -301,6 +306,29 @@ def test_a_release_of_two_wheels_installs_both_and_a_rollback_returns_both(venv)
     r = _run(venv, "-Rollback")
     assert r.returncode == 0, r.stdout + r.stderr
     assert (_installed(venv), _installed(venv, "ninho")) == ("one", "one")
+
+
+def _has(venv: Path, distribution: str) -> bool:
+    return subprocess.run(
+        [str(venv / "Scripts" / "python.exe"), "-P", "-c", f"from importlib import metadata; metadata.distribution({distribution!r})"],
+        capture_output=True, check=False).returncode == 0
+
+
+def test_the_split_into_two_wheels_keeps_ninho_and_a_rollback_across_it_removes_the_ninho_package(venv):
+    """dataforge 0.1.0 held ninho/; the ninho wheel holds it after the split (df-8x0m.23.14.8). pip installs
+    ninho before dataforge, so uninstalling the old dataforge after it would delete ninho's files: the
+    update uninstalls the release in place first. A rollback to the old release removes the ninho package,
+    whose files the old dataforge wheel writes again."""
+    r = _run(venv, "-Wheel", str(_wheel(venv.parent / "old", "old", packages=("ninho",))))
+    assert r.returncode == 0, r.stdout + r.stderr
+    pair = [_wheel(venv.parent / "split", "split", name=name) for name in ("dataforge", "ninho")]
+    r = _run(venv, "-Wheel", ",".join(map(str, pair)))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (_installed(venv), _installed(venv, "ninho")) == ("split", "split")
+
+    r = _run(venv, "-Rollback")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (_installed(venv), _installed(venv, "ninho"), _has(venv, "ninho")) == ("old", "old", False)
 
 
 def test_one_wheel_keeps_its_id_and_a_release_recorded_with_one_wheel_field_rolls_back(venv):
