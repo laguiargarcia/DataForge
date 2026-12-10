@@ -22,9 +22,20 @@ function vigiar(page: Page, baseURL: string) {
   page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
 }
 
+// A lista é uma só no servidor do teste: cada caso começa com ela vazia, também depois de um caso
+// que caiu no meio e deixou itens nela.
+async function esvaziarLista(contexto: BrowserContext) {
+  const r = await contexto.request.get('api/lista/itens')
+  expect(r.status()).toBe(200)
+  for (const { id } of (await r.json()).itens as { id: string }[]) {
+    expect((await contexto.request.delete(`api/lista/itens/${id}`)).status()).toBe(204)
+  }
+}
+
 test.beforeEach(async ({ page, baseURL }) => {
   problemas = []
   await entrar(page.context(), login)
+  await esvaziarLista(page.context())
   vigiar(page, baseURL!)
 })
 
@@ -731,6 +742,73 @@ test('na Lista, uma releitura que falha mantém os itens e um toque não volta a
   await expect(page.getByRole('alert')).toHaveCount(0)
   // O 503 de propósito aparece no console do navegador; só ele é esperado.
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 503'))
+})
+
+test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa devolve o texto, desmarcar volta o item e duas adições seguram a tela', async ({ page }) => {
+  // A primeira leitura demora ("Carregando…", anunciado) e falha: o estado de erro com "Tentar de novo".
+  let soltarLeitura!: () => void
+  const leituraSolta = new Promise<void>(ok => { soltarLeitura = ok })
+  await page.route('**/api/lista/itens', async r => {
+    if (r.request().method() !== 'GET') return r.fallback()
+    await leituraSolta
+    await r.fulfill(recusa(503, 'sem rede'))
+  })
+  await page.goto('?tela=lista')
+  const itens = page.getByRole('region', { name: 'Itens da lista' })
+  await expect(itens.getByRole('status')).toHaveText('Carregando…')
+  soltarLeitura()
+  await expect(itens).toContainText('Não foi possível carregar a lista: sem rede')
+  await page.unrouteAll()
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await expect(itens).toContainText('A lista está vazia.')
+
+  // O servidor recusa o item: o aviso diz por quê e o texto volta ao campo, para corrigir.
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await page.route('**/api/lista/itens', r => (r.request().method() === 'POST'
+    ? r.fulfill(recusa(422, 'o item não pode ter quebra de linha'))
+    : r.fallback()))
+  await campo.fill('queijo minas')
+  await campo.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('o item não pode ter quebra de linha')
+  await expect(campo).toHaveValue('queijo minas')
+  await page.unrouteAll()
+  await campo.press('Enter')
+  const aComprar = page.getByRole('list', { name: 'A comprar' })
+  const queijo = page.getByRole('checkbox', { name: 'queijo minas' })
+  await expect(aComprar.getByRole('checkbox', { name: 'queijo minas' })).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // Marcar e desmarcar: o item volta para "A comprar", sem a marca.
+  await queijo.click()
+  const comprados = page.getByRole('list', { name: 'Comprados' })
+  await expect(comprados.getByRole('checkbox', { name: 'queijo minas' })).toBeChecked()
+  await queijo.click()
+  await expect(aComprar.getByRole('checkbox', { name: 'queijo minas' })).not.toBeChecked()
+  await expect(comprados).toHaveCount(0)
+
+  // Duas adições no caminho: a tela fica ocupada até a última voltar, não só a primeira.
+  const soltas: (() => void)[] = []
+  await page.route('**/api/lista/itens', async r => {
+    if (r.request().method() !== 'POST') return r.fallback()
+    await new Promise<void>(ok => soltas.push(ok))
+    await r.fallback()
+  })
+  for (const texto of ['pão de forma', 'manteiga']) {
+    await campo.fill(texto)
+    await campo.press('Enter')
+  }
+  await expect.poll(() => soltas.length).toBe(2)
+  await expect(queijo).toBeDisabled()
+  soltas[0]()
+  await expect(page.getByRole('checkbox', { name: 'pão de forma' })).toBeVisible()
+  await page.waitForTimeout(300)   // a primeira já voltou e foi relida
+  await expect(queijo).toBeDisabled({ timeout: 0 })
+  soltas[1]()
+  await expect(page.getByRole('checkbox', { name: 'manteiga' })).toBeVisible()
+  await expect(queijo).toBeEnabled()
+  await page.unrouteAll()
+  // O 503 e o 422 de propósito aparecem no console do navegador; só eles são esperados.
+  problemas = problemas.filter(p => !/^console: Failed to load resource: the server responded with a status of (503|422)/.test(p))
 })
 
 test('corrige a categoria de uma transação, aplica e vê a categoria nova', async ({ page }) => {

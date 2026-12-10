@@ -13,7 +13,8 @@ export const mensagem = (e: unknown) => (e instanceof Error ? e.message : String
  * de uma releitura que falha ("Não foi possível reler <oQue>: ..."). */
 export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string) {
   const [carga, setCarga] = useState<Carga<T>>({ fase: 'carregando' })
-  const [ocupado, setOcupado] = useState(false)
+  // Quantas mudanças ainda estão no caminho: a tela fica ocupada até a última voltar, não só a primeira.
+  const [pendentes, setPendentes] = useState(0)
   const [falha, setFalha] = useState<string | null>(null)
   // Só a leitura mais recente vale: uma resposta atrasada não apaga outra mais nova nem uma mudança
   // feita depois que ela foi pedida (alterar também conta).
@@ -59,7 +60,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // falha e a releitura também: aí a tela volta ao que mostrava antes do toque, em vez de ficar com
   // uma mudança que não aconteceu (df-8x0m.23.22.7).
   const alterar = useCallback((acao: () => Promise<unknown>, antes?: (valor: T) => T) => {
-    setOcupado(true)
+    setPendentes(n => n + 1)
     setFalha(null)
     ++ultima.current   // uma leitura pedida antes do toque e respondida depois não desfaz a mudança
     let anterior: Carga<T> | null = null
@@ -75,11 +76,11 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
         setFalha(mensagem(e))
         if (await reler(true) && anterior) setCarga(anterior)
       })
-      .finally(() => setOcupado(false))
+      .finally(() => setPendentes(n => n - 1))
   }, [reler])
 
   /** A primeira carga falhou: volta a "Carregando…" e lê de novo. */
   const tentar = useCallback(() => { setCarga({ fase: 'carregando' }); reler() }, [reler])
 
-  return { carga, ocupado, falha, reler, alterar, tentar }
+  return { carga, ocupado: pendentes > 0, falha, reler, alterar, tentar }
 }

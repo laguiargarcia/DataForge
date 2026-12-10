@@ -50,7 +50,8 @@ export function Lista({ aberta }: Props) {
     const novo = texto.trim()
     if (!novo) return
     // O campo limpa na hora e fica com o foco (também pelo botão, que se desabilita com o campo vazio)
-    // para o próximo item; se o servidor recusar, o texto volta.
+    // para o próximo item; se o servidor recusar, o texto volta. Adicionar não espera outra mudança
+    // terminar (não olha `ocupado`): quem vai ditando a compra põe um item atrás do outro.
     campo.current?.focus()
     setTexto('')
     alterar(() => adicionar(novo).catch((e: unknown) => {
@@ -85,7 +86,7 @@ export function Lista({ aberta }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
-          {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+          {carga.fase === 'carregando' && <p role="status" className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0 break-words">Não foi possível carregar a lista: {carga.mensagem}</p>
