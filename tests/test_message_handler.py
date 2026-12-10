@@ -99,10 +99,12 @@ def test_message_handler_missing_recipient_raises_clear_error(tmp_path, dataforg
         assert "recipient" in (row.output or "").lower()
 
 
-def _delete_execucao_rows(url: str) -> None:
+def _delete_execucao_rows(url: str) -> list[int]:
     with Session(init_db(url)) as s:
+        ids = [r.id for r in s.query(ExecucaoORM)]
         s.query(ExecucaoORM).delete()
         s.commit()
+    return ids
 
 
 def _notify_job(env_file: str) -> tuple[Task, Job]:
@@ -129,8 +131,10 @@ def test_message_handler_returns_success_when_its_row_is_gone(
     init_db(make_db_url(dataforge_home / "dataforge.db"))
     task, job = _notify_job(env_file)
 
+    deleted: list[int] = []
+
     def deliver(*args, **kwargs):
-        _delete_execucao_rows(url)
+        deleted.extend(_delete_execucao_rows(url))
 
     with patch("dataforge.tasks.message.handler.deliver_all", side_effect=deliver), \
             caplog.at_level(logging.ERROR, logger="dataforge.tasks.message.handler"):
@@ -139,7 +143,8 @@ def test_message_handler_returns_success_when_its_row_is_gone(
     assert rc == 0
     errors = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert len(errors) == 1
-    assert "not found during update" in errors[0].getMessage()
+    assert errors[0].name == "dataforge.tasks.message.handler"
+    assert errors[0].getMessage() == f"ExecucaoORM row {deleted[0]} not found during update"
 
 
 def test_message_handler_returns_failure_when_its_row_is_gone(
@@ -151,8 +156,10 @@ def test_message_handler_returns_failure_when_its_row_is_gone(
     init_db(make_db_url(dataforge_home / "dataforge.db"))
     task, job = _notify_job(env_file)
 
+    deleted: list[int] = []
+
     def deliver(*args, **kwargs):
-        _delete_execucao_rows(url)
+        deleted.extend(_delete_execucao_rows(url))
         raise RuntimeError("SMTP refused")
 
     with patch("dataforge.tasks.message.handler.deliver_all", side_effect=deliver), \
@@ -162,4 +169,5 @@ def test_message_handler_returns_failure_when_its_row_is_gone(
     assert rc == 1
     errors = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert len(errors) == 1
-    assert "not found during update" in errors[0].getMessage()
+    assert errors[0].name == "dataforge.tasks.message.handler"
+    assert errors[0].getMessage() == f"ExecucaoORM row {deleted[0]} not found during update"
