@@ -54,7 +54,7 @@ model {
     }
     agendaHoje = componente 'Agenda' {
       link ../docs/caixas/casa.servidor.agenda.md 'doc'
-      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); ainda sem rota (df-8x0m.23.21)'
+      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); ainda sem rota (df-8x0m.23.21)'
       technology 'Python, httpx'
       metadata {
         codigo ['ninho/agenda']
@@ -186,9 +186,9 @@ model {
       codigo ['ninho/lista/itens.py']
     }
   }
-  casaHoje.ninhoHoje.agendaHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve as contas do Google e as agendas marcadas' {
+  casaHoje.ninhoHoje.agendaHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve as contas do Google, as agendas marcadas e a cópia dos eventos' {
     metadata {
-      codigo ['ninho/agenda/contas.py']
+      codigo ['ninho/agenda/contas.py', 'ninho/agenda/eventos.py']
     }
   }
   casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve os desejos, as anotações e os presentes' {
