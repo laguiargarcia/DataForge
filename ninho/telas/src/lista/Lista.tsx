@@ -86,7 +86,7 @@ export function Lista({ aberta }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
-          {carga.fase === 'carregando' && <p role="status" className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+          {carga.fase === 'carregando' && <output className="block rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</output>}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0 break-words">Não foi possível carregar a lista: {carga.mensagem}</p>
