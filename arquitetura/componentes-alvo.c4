@@ -149,7 +149,7 @@ model {
     }
     pessoasCliAlvo = componente 'CLI de pessoas' {
       link ../docs/architecture-v2/people-and-visibility.md 'doc'
-      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono'
+      description 'python -m ninho pessoas criar, senha, modulos, sair e listar, rodado no PC do servidor: a senha só é pedida no terminal, duas vezes; abre o ninho.db direto (--banco ou NINHO_BANCO), sem passar pelo servidor; python -m ninho financas contas-sem-dono dá a uma pessoa toda conta publicada que ainda não tem dono; python -m ninho agenda autoriza a conta do Google de uma pessoa e marca as agendas que entram'
       technology 'Python, argparse'
       metadata {
         codigo ['ninho/__main__.py']
@@ -499,6 +499,11 @@ model {
       codigo ['ninho/__main__.py']
     }
   }
+  casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Autoriza a conta do Google de uma pessoa e marca as agendas que entram (agenda autorizar, agendas, marcar, desmarcar, contas)' {
+    metadata {
+      codigo ['ninho/__main__.py']
+    }
+  }
   casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Usa as regras de pessoas e a abertura do ninho.db (pessoas, banco)' {
     metadata {
       codigo ['ninho/__main__.py']
@@ -541,10 +546,11 @@ model {
       bead 'df-8x0m.23.21'
     }
   }
-  casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os eventos' {
-    #novo
+  casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as contas do Google, as agendas marcadas e os eventos' {
+    #muda
     metadata {
       bead 'df-8x0m.23.21'
+      codigo ['ninho/agenda/contas.py']
     }
   }
 
