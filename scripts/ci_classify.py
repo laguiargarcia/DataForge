@@ -91,10 +91,9 @@ GETFINANCE_PATHS = (f"{finance_workspace.FOLDER}/", *FINANCE_RULES, ENGINE, "tes
 # GUI, the API the live tests serve and the test plugin dataforge/testing.py), the twelve tests/test_gui_*
 # files, the helpers they import (tests/gui_contract.py, tests/live_api.py), the child process one of them
 # starts by path (tests/gc_guard_scenario.py), the conftest and package they run under (tests/conftest.py,
-# tests/__init__.py) and the plugin that conftest loads (tests/marca_produto.py, df-8x0m.23.14.7.1), the
-# environment and the workflow with its actions (the qt-libs one among them).
+# tests/__init__.py), the environment and the workflow with its actions (the qt-libs one among them).
 GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_api.py",
-             "tests/gc_guard_scenario.py", "tests/conftest.py", "tests/__init__.py", "tests/marca_produto.py",
+             "tests/gc_guard_scenario.py", "tests/conftest.py", "tests/__init__.py",
              *ENVIRONMENT, GITHUB)
 # What the telas-ninho job and the install-like-prod smoke are made of (df-n8ac.60.3), matched like
 # TESTLOOP_PATHS; one list for both, because the smoke packs the artifact telas-ninho builds and so runs

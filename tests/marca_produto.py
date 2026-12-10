@@ -2,9 +2,13 @@
 
 Every test of tests/ninho/ and of each file whose text names a product (NAMES_THE_PRODUCT, the same words
 test_core_sem_financas.py refuses in the engine's own tests) carries it; no file writes it. On a PR that
-touches only ninho/, CI skips the engine's jobs and runs these alone (df-8x0m.23.14.7). It marks too much
-rather than too little; what a file reads without naming it is not seen. A plugin of its own, loaded by
-tests/conftest.py, so the engine's conftest names no product.
+touches only ninho/, CI skips the engine's jobs and runs these alone (df-8x0m.23.14.7):
+
+    pytest tests -p tests.marca_produto -m 'ninho and not integration'
+
+It marks too much rather than too little; what a file reads without naming it is not seen. Loaded only by
+`-p`, never by tests/conftest.py: the engine's conftest names no product, and the mutation sandbox, which
+copies the conftest, needs nothing more.
 """
 import re
 from pathlib import Path
