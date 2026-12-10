@@ -116,7 +116,7 @@ git -C "$top" archive "$sha" | tar -x -C "$work/src"
 # The finance workspace in the commit and in prod, as scripts/finance_workspace.py of the commit says.
 ws_src="$work/src/$(python3 "$work/src/scripts/finance_workspace.py")"
 ws_prod=$(python3 "$work/src/scripts/finance_workspace.py" --in-home "$PROD_HOME")
-# The ninho screens of the commit are built here, so the wheel carries them and not the versioned
+# The ninho screens of the commit are built here, so the ninho wheel carries them and not the versioned
 # dist (df-n8ac.56.1). The build runs in a folder on the Linux disk, not under $PROD_TMP (a Windows
 # drive: a node_modules there is slow and would stay in the work folders); ninho/ goes whole because
 # the screens import ../../identidade. Only dist comes back into the exported tree. Nothing has
@@ -142,8 +142,10 @@ fi
 rm -rf "$work/src/ninho/telas/dist"
 cp -a "$buildtmp/ninho/telas/dist" "$work/src/ninho/telas/dist"
 rm -rf "$buildtmp"
-"$uv" build --quiet --wheel --out-dir "$work" "$work/src"
-"$uv" export --quiet --frozen --project "$work/src" --no-default-groups --no-emit-project --no-hashes \
+# Two wheels, the engine's and the product's (df-8x0m.23.14.8), and the pins of both; --no-emit-workspace:
+# the members are the wheels, and pip refuses "-e ./ninho" in a constraint.
+"$uv" build --quiet --all-packages --wheel --out-dir "$work" "$work/src"
+"$uv" export --quiet --frozen --project "$work/src" --all-packages --no-default-groups --no-emit-workspace --no-hashes \
     --output-file "$work/constraints.txt"
 # Every wheel of the build goes in one release (df-8x0m.23.14.8.1): -File hands update-prod.ps1 a
 # comma-joined list as one string, which it splits.

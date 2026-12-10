@@ -54,7 +54,7 @@ Paths starting with `scripts/` or `apps/` are relative to `ninho/financas/pipeli
   (`conferencia_saldo`, `extrato`). The ones only the tasks use are packages there too: the other checks
   of `ninho/financas/conferencias`, the report library `ninho/financas/relatorio` and the published list
   `ninho/financas/publicadas` (df-8x0m.23.14.4). No script puts a folder on `sys.path`. A task runs with
-  the Python that has ninho installed (prod: the wheel in `.venv-prod`).
+  the Python that has ninho installed (prod: the ninho wheel in `.venv-prod`).
 
 ## How to run and test
 

@@ -5,6 +5,8 @@ __pycache__/
 *.pyo
 dist/
 *.egg-info/
+# setuptools' build folder of the ninho package, whose project is its own folder (ninho/pyproject.toml)
+ninho/build/
 
 # Test / coverage
 .pytest_cache/

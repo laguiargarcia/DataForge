@@ -1076,8 +1076,10 @@ jobs:
           "[install]`nonly-binary = :all:`nno-binary = pyyaml" | Set-Content -LiteralPath $env:PIP_CONFIG_FILE
           $work = Join-Path $env:RUNNER_TEMP "prod-install"
           $python = (Get-Content .python-version).Trim()
-          uv build --quiet --wheel --out-dir $work .
-          uv export --quiet --frozen --no-default-groups --no-emit-project --no-hashes --output-file "$work/constraints.txt"
+          # Two wheels, the engine's and the product's (df-8x0m.23.14.8), and the pins of both;
+          # --no-emit-workspace: the members are the wheels, and pip refuses "-e ./ninho" in a constraint.
+          uv build --quiet --all-packages --wheel --out-dir $work .
+          uv export --quiet --frozen --all-packages --no-default-groups --no-emit-workspace --no-hashes --output-file "$work/constraints.txt"
           uv venv --no-project --seed --python $python "$work/venv"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/prod/update-prod.ps1 `
             -VenvPath "$work/venv" -DataForgeHome $work -Wheel ((Get-Item "$work/*.whl").FullName -join ",") `
@@ -1088,6 +1090,16 @@ jobs:
           & "$work/venv/Scripts/python.exe" -c "from ninho.servidor.app import TELAS; assert (TELAS / 'index.html').is_file() and any((TELAS / 'assets').iterdir()), TELAS"
           # The wheel carries the page's files and both icons, not just some file (df-n8ac.56.2).
           & "$work/venv/Scripts/python.exe" "$env:GITHUB_WORKSPACE/scripts/ci_telas_build.py" --installed
+          # Two distributions: ninho/ belongs to the ninho package, none of it to dataforge's.
+          & "$work/venv/Scripts/python.exe" -c "from importlib import metadata as m; assert not [f for f in m.files('dataforge') if f.parts[0] == 'ninho'], 'dataforge carries ninho/'; assert any(f.parts[0] == 'ninho' for f in m.files('ninho')), m.files('ninho')"
+          # The installed server starts and answers like prod's after a deploy (ninho-task.ps1 -Smoke).
+          $env:NINHO_BANCO = "$work/ninho.db"
+          $server = Start-Process -PassThru -NoNewWindow -FilePath "$work/venv/Scripts/python.exe" `
+            -ArgumentList "-m", "uvicorn", "ninho.servidor.app:app", "--host", "127.0.0.1", "--port", "8123"
+          try {
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:GITHUB_WORKSPACE/scripts/prod/ninho-task.ps1" `
+              -Smoke -BaseUrl http://127.0.0.1:8123 -TimeoutSeconds 60
+          } finally { Stop-Process -Id $server.Id -Force }
           Pop-Location
           # update-prod leaves the ninho server's scripts in the home and registers no task (df-8x0m.23.66).
           foreach ($name in "start-ninho.ps1", "register-ninho-task.ps1") {

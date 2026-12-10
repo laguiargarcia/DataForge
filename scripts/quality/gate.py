@@ -53,6 +53,8 @@ PYPROJECT = ROOT / PYPROJECT_NAME
 PRIVATE_ROOTS = (finance_workspace.WORKSPACES, finance_workspace.FOLDER, "tests")
 SKIP_PARTS = {"node_modules", ".venv", "venv", "__pycache__"}
 TESTS = "tests/"
+# The folders with a manifest of their own: the engine's (the root) and the product's.
+MANIFESTS = ("", "ninho")
 # Only compat may spell a SQLite URL (docs/subsystems/compat.md); this file names it to find it.
 SQLITE_URL_HOMES = {"dataforge/compat.py", Path(__file__).resolve().relative_to(ROOT).as_posix()}
 # A workspace app's backend is a long-lived server: it reads Delta through dataforge.delta_pool, because
@@ -187,8 +189,8 @@ def _check_tool_versions() -> None:
         )
 
 
-def _run(cmd: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, check=False, encoding="utf-8")
+def _run(cmd: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=cwd or ROOT, capture_output=True, check=False, encoding="utf-8")
 
 
 def ruff(files: list[str]) -> list[Finding]:
@@ -253,20 +255,26 @@ def _sibling_modules(files: list[str]) -> list[str]:
 
 def dependencies(public: list[str]) -> list[Finding]:
     """Manifest drift (deptry): DEP001 imported but not declared, DEP002 declared but not imported,
-    DEP003 imported but only a transitive dependency. Config and exceptions: [tool.deptry]."""
-    with tempfile.TemporaryDirectory(prefix="quality-gate-") as tmp:
-        out = Path(tmp) / "deptry.json"
-        cmd = [sys.executable, "-m", "deptry", ".", "--no-ansi", "--json-output", str(out)]
-        for name in _sibling_modules(public):
-            cmd += ["--known-first-party", name]
-        r = _run(cmd)
-        if r.returncode not in (0, 1) or not out.is_file():  # 1: issues found
-            sys.exit(f"quality gate: deptry failed\n{r.stdout}{r.stderr}")
-        issues = json.loads(out.read_text(encoding="utf-8"))
-    return [
-        Finding(Path(d["location"]["file"]).as_posix(), "deptry:" + d["error"]["code"], d["location"].get("line") or 0, d["error"]["message"])
-        for d in issues
-    ]
+    DEP003 imported but only a transitive dependency. Config and exceptions: [tool.deptry] of each
+    manifest, the engine's at the root and the product's in ninho/ (df-8x0m.23.14.8), each run from
+    its own folder; the root's excludes ninho/."""
+    found = []
+    for folder in MANIFESTS:
+        with tempfile.TemporaryDirectory(prefix="quality-gate-") as tmp:
+            out = Path(tmp) / "deptry.json"
+            cmd = [sys.executable, "-m", "deptry", ".", "--no-ansi", "--json-output", str(out)]
+            for name in _sibling_modules(public):
+                cmd += ["--known-first-party", name]
+            r = _run(cmd, ROOT / folder)
+            if r.returncode not in (0, 1) or not out.is_file():  # 1: issues found
+                sys.exit(f"quality gate: deptry failed in {folder or '.'}/\n{r.stdout}{r.stderr}")
+            issues = json.loads(out.read_text(encoding="utf-8"))
+        found += [
+            Finding((Path(folder) / d["location"]["file"]).as_posix(), "deptry:" + d["error"]["code"],
+                    d["location"].get("line") or 0, d["error"]["message"])
+            for d in issues
+        ]
+    return found
 
 
 def _tokens(rel: str) -> list[tokenize.TokenInfo]:
@@ -720,8 +728,9 @@ def _report_rises(rises: list[tuple[str, str, int, int]], findings: list[Finding
         "\nFix them. If one is a deliberate exception, suppress it on its line with a reason, e.g."
         "\n  # noqa: PLC0415 -- lazy import keeps CLI startup fast"
         "\nFor dead code that a framework calls, add the name to [tool.vulture] in pyproject.toml."
-        "\nFor a dependency finding (deptry:DEP...), fix the dependencies in pyproject.toml, or declare the"
-        "\nexception in [tool.deptry] with a comment saying why."
+        "\nFor a dependency finding (deptry:DEP...), fix the dependencies in the manifest of its folder"
+        "\n(pyproject.toml, or ninho/pyproject.toml for a file of ninho/), or declare the exception in its"
+        "\n[tool.deptry] with a comment saying why."
     )
 
 
