@@ -4,13 +4,12 @@ The finance product and ninho live outside the engine (docs/architecture-v2/READ
 "Dependencies"), so any file of the package, Python or not, and any test of the engine that names
 one is a rule, a default or a fixture that exists for that product only.
 """
-import re
 from fnmatch import fnmatch
 from pathlib import Path
 
 import dataforge
+from tests.marca_produto import NAMES_THE_PRODUCT as PRODUCT
 
-PRODUCT = re.compile(rb"pluggy|getfinance|ninho|financ|fatura|fact_transaction", re.I)
 TESTS = Path(__file__).parent
 
 # Tests of the repo's tooling, which knows the product by name to do its job.
@@ -25,6 +24,7 @@ TOOLING = (
     "test_quality_gate.py",      # the gate's rules know the workspace's paths
     "test_beads_check.py",       # bead labels and C4 boxes name the product
     "test_testloop_affected.py",  # the mutation tool follows the imports of the product's package
+    "marca_produto.py", "test_marca_produto.py",  # the mark of the tests that name the product
 )
 
 
