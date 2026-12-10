@@ -12,7 +12,7 @@ from sqlalchemy.engine import make_url
 
 from dataforge import compat, yamlio
 from dataforge.compat import (
-    DEFAULT_API_PORT, REGISTRY_FILE, allowed_hosts, api_port, curated_dir, data_dir, db_url, global_db_url,
+    DEFAULT_API_PORT, REGISTRY_FILE, allowed_hosts, api_port, data_dir, db_url, global_db_url,
     list_workspaces, resolve_db, resolve_workspace, valid_name, workspace_name, workspace_registry,
     workspace_state,
 )
@@ -421,6 +421,7 @@ def test_the_state_folder_is_the_registered_one_else_the_workspace_folder(with_s
         _plant(home, ["avulso"], [True])
         folder, state = root / "codigo" / "fin", root / "dados" / "fin"
         folder.mkdir(parents=True)
+        state.mkdir(parents=True)
         (folder / "workspace.yaml").write_bytes(b"name: fin\n")
         text = {True: "../codigo/fin", False: folder.as_posix()}[relative]
         entry = {"folder": text, "state": "../dados/fin" if relative else state.as_posix()} if with_state else text
@@ -438,9 +439,26 @@ def test_a_registry_entry_for_the_folder_under_workspaces_warns_nothing(tmp_path
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     _plant(tmp_path, ["fin"], [True])
     _registry(tmp_path, "fin: {folder: workspaces/fin, state: dados/fin}\n")
+    (tmp_path / "dados" / "fin").mkdir(parents=True)
     assert resolve_workspace("fin") == (tmp_path / "workspaces" / "fin").resolve()
     assert workspace_state(tmp_path / "workspaces" / "fin") == (tmp_path / "dados" / "fin").resolve()
     assert caplog.records == []
+
+
+def test_a_registered_state_folder_that_is_missing_is_an_invalid_name_and_is_not_listed(tmp_path, monkeypatch, caplog):
+    """A state folder is never created by a lookup: a mistyped one would start an empty history."""
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _plant(tmp_path, ["fin", "ok"], [True, True])
+    _registry(tmp_path, "fin: {folder: workspaces/fin, state: ../nao/existe}\n")
+    missing = (tmp_path.parent / "nao" / "existe").resolve()
+    with pytest.raises(ValueError) as exc:
+        resolve_workspace("fin")
+    assert str(exc.value) == (f"Workspace 'fin' is registered in {tmp_path / REGISTRY_FILE} with the state folder "
+                              f"{missing}, which does not exist.")
+    assert list_workspaces() == [tmp_path / "workspaces" / "ok"]
+    assert [r.getMessage() for r in caplog.records] == [
+        f"workspace fin: registered state folder {missing} does not exist — skipped"]
+    assert not missing.exists()
 
 
 def test_an_unregistered_folder_keeps_its_folder_name(tmp_path, monkeypatch):
@@ -531,12 +549,3 @@ def test_the_default_port_is_8000(monkeypatch):
     """Without DATAFORGE_PORT the API listens on 8000."""
     monkeypatch.delenv(compat.PORT_ENV, raising=False)
     assert api_port() == DEFAULT_API_PORT == 8000
-
-
-# --- workspace layout -----------------------------------------------------------------------------
-
-def test_curated_folder_follows_the_workspace_layout(tmp_path):
-    """docs/workspace-layout.md: curated tables live in <workspace>/data/curated;
-    asking for the path creates nothing."""
-    assert curated_dir(tmp_path) == tmp_path / "data" / "curated"
-    assert list(tmp_path.iterdir()) == []

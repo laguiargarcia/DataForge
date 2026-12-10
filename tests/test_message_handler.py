@@ -171,3 +171,22 @@ def test_message_handler_returns_failure_when_its_row_is_gone(
     assert len(errors) == 1
     assert errors[0].name == "dataforge.tasks.message.handler"
     assert errors[0].getMessage() == f"ExecucaoORM row {deleted[0]} not found during update"
+
+
+@patch("dataforge.tasks.message.channels.email.smtplib.SMTP_SSL")
+def test_message_handler_reads_the_env_file_of_the_state_folder(smtp_cls, tmp_path, dataforge_home):
+    """df-8x0m.23.14.13.3: with a {folder, state} entry the SMTP settings come from <state>/.env."""
+    smtp_cls.return_value.__enter__.return_value = MagicMock()
+    code, state = dataforge_home / "codigo", dataforge_home / "estado"
+    code.mkdir()
+    state.mkdir()
+    (code / "workspace.yaml").write_text("name: fin\n")
+    (dataforge_home / "workspaces.yaml").write_text("fin: {folder: codigo, state: estado}\n")
+    env_file = _write_env(state)
+    url = make_db_url(state / "dataforge.db")
+    init_db(url)
+    init_db(make_db_url(dataforge_home / "dataforge.db"))
+    task, job = _notify_job(env_file)
+
+    assert MessageHandler().run(task, job, code, url, run_id="r1") == 0
+    smtp_cls.assert_called_once()

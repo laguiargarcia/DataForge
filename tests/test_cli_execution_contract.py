@@ -171,6 +171,23 @@ def test_com_pasta_de_estado_o_motor_le_e_grava_o_que_e_do_workspace_nela_e_nada
     assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if "__pycache__" not in p.parts) == before
 
 
+def test_com_pasta_de_estado_uma_execucao_que_falha_diz_a_tarefa_e_o_motivo(tmp_path, monkeypatch):
+    """The failure is read from the run history in the state folder (run_request._failure)."""
+    _build(tmp_path / "codigo" / "fin", "import sys\nprint('saldo nao fecha')\nsys.exit(1)\n")
+    (tmp_path / "dados" / "fin").mkdir(parents=True)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "workspaces.yaml").write_text("fin: {folder: ../codigo/fin, state: ../dados/fin}\n")
+    monkeypatch.setenv("DATAFORGE_HOME", str(home))
+    asked = subprocess.run([*CLI, "run", "fin", "j", "--detach"], capture_output=True, text=True, timeout=60, check=False)
+    assert asked.returncode in (0, 1), asked.stderr
+    end = _wait_end(json.loads(asked.stdout)["run_id"])
+    assert (end["state"], end["failed_task"]) == ("failed", "t")
+    assert "saldo nao fecha" in end["reason"]
+    assert (tmp_path / "dados" / "fin" / "dataforge.db").is_file()
+    assert not (tmp_path / "codigo" / "fin" / "dataforge.db").exists()
+
+
 def test_workspace_nao_registrado_e_achado_em_workspaces(tmp_path, monkeypatch):
     """With a registry naming another workspace, one that is not registered is workspaces/<name>."""
     _build(tmp_path / "projetos" / "fin")

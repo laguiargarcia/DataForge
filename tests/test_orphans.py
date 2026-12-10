@@ -162,6 +162,23 @@ def test_both_workspace_stores_are_reconciled(workspace_dir, dataforge_home):
     assert _tasks(workspace_dir / "data" / "dataforge.db")["t"][0] == "failed"
 
 
+def test_with_a_state_folder_the_stores_there_are_reconciled(workspace_dir, dataforge_home):
+    """df-8x0m.23.14.13.3: the two task stores and a dead run's last moment are read in the state folder."""
+    (dataforge_home / "workspaces.yaml").write_text("test_ws: {folder: workspaces/test_ws, state: estado}\n")
+    state = dataforge_home / "estado"
+    (state / "data").mkdir(parents=True)
+    later = T0 + timedelta(minutes=5)
+    _add(state / "dataforge.db", _task("t", "running", later, "dead"))
+    _add(state / "data" / "dataforge.db", _task("t", "running", T0, "dead", run_id="local-abc"))
+    _add(dataforge_home / "dataforge.db", _run("r", "running", "dead"))
+
+    assert reconcile() == ["r"]
+    assert _tasks(state / "dataforge.db")["t"][0] == "failed"
+    assert _tasks(state / "data" / "dataforge.db")["t"][0] == "failed"
+    assert _runs(dataforge_home)["r"][1] == later
+    assert not (workspace_dir / "dataforge.db").exists()
+
+
 def test_reconciling_never_creates_a_workspace_database(workspace_dir, dataforge_home):
     reconcile()
     reconcile("test_ws")

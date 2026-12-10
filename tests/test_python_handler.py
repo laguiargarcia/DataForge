@@ -240,3 +240,15 @@ def test_with_nothing_failed_or_outside_a_run_the_variable_is_empty(tmp_path, mo
     (tmp_path / "secrets.env").write_bytes(b"DATAFORGE_FAILED_TASKS=from_the_file\n")
     earlier = [("nightly", "ok", "success", "r1"), ("nightly", "loose", "failed", None)]
     assert _told(tmp_path, earlier, run_id=run_id, env_file="secrets.env") == repr("")
+
+
+def test_the_state_folder_variable_is_the_engines_word_over_the_caller_and_the_env_file(tmp_path, monkeypatch):
+    """DATAFORGE_WORKSPACE_STATE (df-8x0m.23.14.13.3) is set after the env file, like
+    DATAFORGE_FAILED_TASKS: a value of the caller or of the env file never reaches the script."""
+    monkeypatch.setenv("DATAFORGE_WORKSPACE_STATE", "from_the_caller")
+    (tmp_path / "secrets.env").write_bytes(b"DATAFORGE_WORKSPACE_STATE=from_the_file\n")
+    _plant_script(tmp_path, "s.py", "import os\nprint(os.environ['DATAFORGE_WORKSPACE_STATE'])\n")
+    rc, url = _run(tmp_path, "s.py", {}, env_file="secrets.env")
+    assert rc == 0
+    [row] = _rows(url)
+    assert row.output == f"{tmp_path.resolve()}\n"

@@ -33,7 +33,7 @@ Public API (the only sanctioned interface for path/URL work):
 - `data_dir() -> Path` — returns `DATAFORGE_HOME` if set, else `platformdirs.user_data_dir("DataForge")`
   (`dataforge/compat.py::data_dir`: the folder per platform, created on first call)
 - `db_url(path: Path) -> str` — returns `sqlite:///` URL with forward slashes (Windows-safe via `as_posix()`); always pass the full path including the filename (`db_url(data_dir() / "dataforge.db")`)
-- `resolve_db(db, workspace_path) -> str` — returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_path / "data" / "dataforge.db")`, creating `data/` (`::resolve_db`; which commands write another store: [db.md](db.md), "Where the rows live")
+- `resolve_db(db, workspace_path) -> str` — returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_local_db(workspace_path))`, creating its `data/` (`::resolve_db`; which commands write another store: [db.md](db.md), "Where the rows live")
 - `resolve_workspace(name) -> Path` — a registered name (below) gives its registered folder, which
   must hold `workspace.yaml`; any other name gives `data_dir()/workspaces/<name>`. Refused with
   `ValueError` when the name is not valid or the folder has no `workspace.yaml` (the CLI answers
@@ -48,9 +48,10 @@ Public API (the only sanctioned interface for path/URL work):
   (`dataforge/compat.py::workspace_registry`, `::workspace_name`)
 - `workspace_state(path) -> Path` — the workspace's state folder: the `state` of its registry entry,
   else the workspace folder itself (`::workspace_state`; below, "The state folder")
-- `workspace_db(path) -> Path` / `triggers_dir(path) -> Path` — the workspace's run history
-  (`dataforge.db`) and its `triggers/`, both in its state folder (`::workspace_db`, `::triggers_dir`).
-  Never build `<ws> / "dataforge.db"` or `<ws> / "triggers"` inline.
+- `workspace_db(path)` / `workspace_local_db(path)` / `triggers_dir(path)` — the workspace's run
+  history (`dataforge.db`), the one of `jobs run` (`data/dataforge.db`) and its `triggers/`, all in
+  its state folder (`::workspace_db`, `::workspace_local_db`, `::triggers_dir`). Never build
+  `<ws> / "dataforge.db"` or `<ws> / "triggers"` inline.
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
   `run_lock_path(workspace_dir)` is `locks_dir()/<registered name>.lock` for a registered workspace,
   else `<home of that workspace>/locks/<ws>.lock`, taken from the workspace's path, which is
@@ -58,7 +59,6 @@ Public API (the only sanctioned interface for path/URL work):
   `data_dir()/logs` (`background.log`, `gui.log`),
   both created on demand. Never build `data_dir() / "locks"` or `/ "logs"` inline.
 - `global_db_url()` — the URL of `data_dir()/dataforge.db` (`::global_db_url`).
-- `curated_dir(workspace_path)` — `<ws>/data/curated`, not created (`::curated_dir`).
 - `set_data_dir(path)` / `set_api_port(port)` — set `DATAFORGE_HOME` / `DATAFORGE_PORT` for this
   process and its children (`::set_data_dir`, `::set_api_port`).
 - `api_port()`, `allowed_hosts()`, `grace_seconds(default)` — read `DATAFORGE_PORT`,
@@ -84,7 +84,8 @@ Finance:                            # code and state in two folders (below)
 - No file (the usual case) means nothing is registered; every name is `workspaces/<name>`.
 - This repository's checkout, the dev and CI home, has one: `workspaces.yaml` at its root registers
   `GetFinance` as `ninho/financas/pipeline` (df-8x0m.23.14.3). Prod has none (df-swrcc).
-- The name follows `valid_name`; the folder must hold a `workspace.yaml`. A registered folder that is
+- The name follows `valid_name`; the folder must hold a `workspace.yaml` and a registered `state`
+  folder must exist (no lookup creates it). A registered folder or state folder that is
   missing is an invalid request (`dataforge run` exits 2 and records no run); the workspace list
   skips it with a warning.
 - A registered name wins over a folder `workspaces/<name>` of the same name, with a warning: moving a

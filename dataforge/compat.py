@@ -120,13 +120,13 @@ def resolve_db(db: Optional[str], workspace_path: Path) -> str:
     Resolve a SQLite URL for a given optional db name and workspace path.
 
     Uses provided db URL if given, otherwise constructs a forward-slash
-    SQLite URL from <state folder of workspace_path> / "data" / "dataforge.db".
+    SQLite URL from workspace_local_db(workspace_path), creating its folder.
     """
     if db:
         return db
-    data_dir = workspace_state(workspace_path) / "data"
-    data_dir.mkdir(parents=True, exist_ok=True)
-    return db_url(data_dir / "dataforge.db")
+    path = workspace_local_db(workspace_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return db_url(path)
 
 
 def _registry_entries() -> dict[str, tuple[Path, Path]]:
@@ -205,6 +205,11 @@ def workspace_db(workspace_dir: Path) -> Path:
     return workspace_state(workspace_dir) / WORKSPACE_DB_FILE
 
 
+def workspace_local_db(workspace_dir: Path) -> Path:
+    """The workspace's second run history, of ``jobs run`` and ``execucoes``: ``data/dataforge.db`` in its state folder."""
+    return workspace_state(workspace_dir) / "data" / WORKSPACE_DB_FILE
+
+
 def triggers_dir(workspace_dir: Path) -> Path:
     """The folder of the workspace's triggers (``<name>.yaml``): ``triggers/`` in its state folder."""
     return workspace_state(workspace_dir) / "triggers"
@@ -232,7 +237,8 @@ def resolve_workspace(name: Optional[str]) -> Path:
 
     Raises:
         ValueError: if the name is invalid or not found, its registered folder has no
-            workspace.yaml, or name is None and CWD has no workspace.yaml
+            workspace.yaml, its registered state folder does not exist, or name is None and CWD
+            has no workspace.yaml
     """
     base = data_dir()
     if name is not None:
@@ -241,12 +247,18 @@ def resolve_workspace(name: Optional[str]) -> Path:
                 f"Invalid workspace name '{name}': only alphanumerics, hyphens, and underscores are allowed."
             )
         path = base / "workspaces" / name
-        registered = workspace_registry().get(name)
+        registered, state = _registry_entries().get(name, (None, None))
         if registered is not None:
             if not (registered / WORKSPACE_FILE).exists():
                 raise ValueError(
                     f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
                     "which has no workspace.yaml."
+                )
+            if not state.is_dir():
+                # Never created here: a mistyped state folder would start an empty history and lake.
+                raise ValueError(
+                    f"Workspace '{name}' is registered in {base / REGISTRY_FILE} with the state folder {state}, "
+                    "which does not exist."
                 )
             # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
             # on the requested name (Sonar S6549): only the home is resolved.
@@ -277,13 +289,15 @@ def list_workspaces() -> list[Path]:
     workspace.yaml, is skipped with a warning.
     Returns an empty list when nothing is registered and the workspaces/ directory does not exist.
     """
-    registry = workspace_registry()
+    registry = _registry_entries()
     found: dict[str, Path] = {}
-    for name, folder in registry.items():
-        if (folder / WORKSPACE_FILE).exists():
-            found[name] = folder
-        else:
+    for name, (folder, state) in registry.items():
+        if not (folder / WORKSPACE_FILE).exists():
             logger.warning("workspace %s: registered folder %s has no workspace.yaml — skipped", name, folder)
+        elif not state.is_dir():
+            logger.warning("workspace %s: registered state folder %s does not exist — skipped", name, state)
+        else:
+            found[name] = folder
     workspaces_dir = data_dir() / "workspaces"
     if workspaces_dir.is_dir():
         for d in (p.parent for p in workspaces_dir.glob(f"*/{WORKSPACE_FILE}")):
@@ -344,8 +358,3 @@ def force_offscreen_without_display() -> None:
 def global_db_url() -> str:
     """Return the SQLite URL for the global DataForge database."""
     return db_url(data_dir() / "dataforge.db")
-
-
-def curated_dir(workspace_path: Path) -> Path:
-    """Return <workspace>/data/curated. Does not create it."""
-    return workspace_path / "data" / "curated"
