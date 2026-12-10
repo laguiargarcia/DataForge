@@ -30,7 +30,8 @@ is in [agendador](agendador.md).
   only, through `powershell.exe` (`dataforge/cli.py::schedule_sync`, `::_sync_job_schedule`): from WSL it works (the task runs `wsl.exe`, `dataforge/scheduling.py::_windows_action_line`; its
   logon: [architecture.md](../architecture.md), "OS scheduler registration"); on plain Linux it fails with a traceback (df-ilh5). Both commands
   register through [Agendamento](casa.dataforge.agendamento.md), which the triggers API also calls.
-- **Admin.** `validate`, `init`, `jobs list|run`, and `execucoes list|logs`.
+- **Admin.** `validate`, `init`, `jobs list|run`, and `execucoes list|logs`. `--version` answers the
+  installed package's version (`importlib.metadata`, `dataforge/cli.py::_print_version`; df-8x0m.23.14.8.2).
 - It does not hold run logic: the engine runs, the CLI records the run row and reports.
 
 ## Rules and invariants

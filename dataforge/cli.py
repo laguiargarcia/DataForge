@@ -6,6 +6,7 @@ import sys
 import time
 import httpx
 import typer
+from importlib import metadata
 from pathlib import Path
 from typing import Annotated, Optional
 from pydantic import ValidationError
@@ -33,6 +34,21 @@ app.add_typer(jobs_app, name="jobs")
 app.add_typer(execucoes_app, name="execucoes")
 
 console = Console()
+
+
+def _print_version(wanted: bool) -> None:
+    if wanted:
+        print(f"dataforge {metadata.version('dataforge')}")
+        raise typer.Exit()
+
+
+@app.callback()
+def main(
+    version: Annotated[bool, typer.Option("--version", callback=_print_version, is_eager=True,
+                                          help="Mostra a versão instalada do dataforge e sai")] = False,
+) -> None:
+    pass
+
 
 _WORKSPACE_HELP = "Nome do workspace (em workspaces/)"
 _DB_FILE = "dataforge.db"

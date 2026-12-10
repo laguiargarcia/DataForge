@@ -442,6 +442,7 @@ dataforge run-state <run_id> --wait --timeout 30   # gives up after 30 s: answer
 #   state: pending | waiting (queued behind another job of the workspace) | running | success | failed
 #   exit codes: 0 answered, 1 the job failed (run without --detach) or a detached run that never started, 2 invalid request or unknown id, 3 reserved for "busy", 4 `--wait --timeout` ran out (docs/architecture-v2/engine-interface.md)
 
+dataforge --version                      # 'dataforge <version>' from the installed package's metadata (the release prod runs)
 dataforge init <workspace_name>
 dataforge validate --workspace <name>
 dataforge jobs list --workspace <name>
