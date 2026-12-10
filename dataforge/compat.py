@@ -234,7 +234,9 @@ def resolve_workspace(name: Optional[str]) -> Path:
                     f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
                     "which has no workspace.yaml."
                 )
-            if (path / WORKSPACE_FILE).exists() and path.resolve() != registered:
+            # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
+            # on the requested name (Sonar S6549): only the home is resolved.
+            if registered != base.resolve() / "workspaces" / name and (path / WORKSPACE_FILE).exists():
                 # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
                 logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
             return registered
