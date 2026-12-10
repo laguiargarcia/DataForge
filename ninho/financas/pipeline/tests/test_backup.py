@@ -49,10 +49,11 @@ def _workspace(tmp_path: Path, with_app_db: bool = True) -> Path:
     return ws
 
 
-def _run(ws: Path, destino: str, manter: int, *mais: str) -> int:
-    """The script's exit code: 0 when it ran to the end, 1 when it stopped with a SystemExit message."""
+def _run(ws: Path, destino: str, manter: int, *mais: str, code: Path | None = None) -> int:
+    """The script's exit code: 0 when it ran to the end, 1 when it stopped with a SystemExit message.
+    `code` is the workspace folder with connections.yaml when it is not `ws` itself."""
     ns = exec_functions({"__file__": str(_SCRIPT)})
-    ns["_workspace_root"] = lambda: ws
+    ns["_workspace_root"] = lambda: code or ws
     old_argv, sys.argv = sys.argv, ["backup_dados.py", "--destino", destino, "--manter", str(manter), *mais]
     try:
         exec(_CODE, ns)
@@ -173,6 +174,22 @@ def test_destination_is_relative_to_the_workspace_not_the_cwd(tmp_path, monkeypa
     monkeypatch.chdir(elsewhere)
     assert _run(ws, "../backups", 3) == 0
     assert len(list((tmp_path / "backups").glob("getfinance-*.zip"))) == 1
+
+
+def test_with_a_state_folder_the_data_and_the_destination_are_found_there(tmp_path, monkeypatch):
+    """df-8x0m.23.14.13.4: the engine passes the state folder; the code folder only gives connections.yaml
+    and gets nothing written in it."""
+    state = _workspace(tmp_path)
+    code = tmp_path / "codigo"
+    (code / "connections").mkdir(parents=True)
+    shutil.copy(state / "connections" / "connections.yaml", code / "connections" / "connections.yaml")
+    monkeypatch.setenv("DATAFORGE_WORKSPACE_STATE", str(state))
+    assert _run(state, "../backups", 3, code=code) == 0
+    (zipped,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    with zipfile.ZipFile(zipped) as z:
+        assert "raw/transactions/ingestion_date=2026-11-01/data.parquet" in z.namelist()
+    assert sorted(p.relative_to(code).as_posix() for p in code.rglob("*")) == [
+        "connections", "connections/connections.yaml"]
 
 
 def test_keeps_only_the_newest_n(tmp_path):

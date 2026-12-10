@@ -2,7 +2,7 @@ name: backup
 # Zip semanal do que não tem reposição: data/raw (DataForge df-sgyf) + o banco do app com as edições + os extratos em PDF
 # da conexão extratos, ../../ninho-dados/extratos (df-z4fh.5, df-qut6.1). Disparado por
 # triggers/backup.yaml; também roda à mão antes de mexer perto do raw: `dataforge run GetFinance backup`.
-# destino é relativo à raiz do workspace: ../../../_backups/GetFinance = projects/_backups/GetFinance,
+# destino é relativo à pasta de estado (sem ela, à raiz do workspace): ../../../_backups/GetFinance = projects/_backups/GetFinance,
 # fora de qualquer repo, no mesmo disco. O banco do app da casa (df-8x0m.23.20.11) vai no mesmo zip: é o
 # arquivo da conexão banco_app, <prod>/ninho-dados/ninho.db, o mesmo nome que o resto do pipeline usa (df-our8y).
 tasks:
