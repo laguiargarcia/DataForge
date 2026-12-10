@@ -564,7 +564,7 @@ model {
     #muda
     metadata {
       bead 'df-8x0m.23.21'
-      codigo ['ninho/agenda/contas.py']
+      codigo ['ninho/agenda/contas.py', 'ninho/agenda/eventos.py']
     }
   }
 

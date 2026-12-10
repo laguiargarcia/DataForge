@@ -10,8 +10,8 @@ status: pronto
 
 A read-only view of the Google calendars of the two people of the house, joined and marked as one
 person's or shared. **Google Calendar owns the events**: ninho builds no calendar of its own
-(decision df-8x0m.23.21.1). Being built by the children of df-8x0m.23.21; today the Google client
-and the command that authorizes an account and marks the calendars exist.
+(decision df-8x0m.23.21.1). Being built by the children of df-8x0m.23.21; today the Google client,
+the command that authorizes an account and marks the calendars, and the copy of the events exist.
 
 ## What it does, what it does not
 
@@ -34,10 +34,26 @@ and the command that authorizes an account and marks the calendars exist.
   - `marcar <nome> <id_agenda> <pessoa|conjunto>` and `desmarcar <id_agenda>`.
   - `contas`: who authorized and when, no secret and no token.
   - No command prints the secret, the code or a token.
-- Still to come (df-8x0m.23.21): the copy of the events in the app database, the route
-  `GET /api/agenda/eventos` behind a new module `agenda`, and the screen.
-- No sync token and no webhook: the copy will be remade by window when it is older than five
-  minutes.
+- `ninho/agenda/eventos.py`, the copy of the events, in the app database, tables created on first use:
+  `agenda_eventos` (calendar, event id, title, start, end, all-day, place; key calendar + event id)
+  and `agenda_copias` (one row per calendar: when it was copied, when it was last tried and the error
+  of that try).
+  - `atualizar(conn, agora)` (`agora` a timezone-aware UTC datetime) remakes the copy of each marked
+    calendar never tried or last tried, with success or not, more than five minutes ago, with the window from seven
+    days before to ninety days after `agora`. One access token is asked per account per call. The
+    replace of a calendar (old rows out, new rows in, the copy note) is one transaction.
+  - A calendar Google fails on (or whose account has no credentials) keeps its old rows and its
+    old copy time, gets the error text noted and waits the five minutes like any other, so a Google
+    that hangs is not asked again by every request; the other calendars go on. A successful copy clears the error. An unmarked calendar loses its rows on the
+    next call.
+  - `listar(conn, de, ate)` (`AAAA-MM-DD`) returns `{eventos, copiado_em, desatualizada}`: the events
+    that touch those days, each with the `de_quem` of its calendar, `copiado_em` the oldest copy
+    among the calendars (None while one was never copied) and `desatualizada` true when a calendar's
+    last try failed. Days are compared as the first ten characters Google wrote (the end is exclusive: an
+    all-day event's end date and an end at midnight sharp do not touch that day); the order is by the written start text.
+- Still to come (df-8x0m.23.21): the route `GET /api/agenda/eventos` behind a new module `agenda`,
+  and the screen.
+- No sync token and no webhook: the copy is remade by window when it is older than five minutes.
 
 ## Rules it must follow
 
@@ -55,7 +71,7 @@ and the command that authorizes an account and marks the calendars exist.
 
 ## How to run and test
 
-`pytest tests/ninho/test_agenda_google.py tests/ninho/test_agenda_contas.py`: every test answers
+`pytest tests/ninho/test_agenda_google.py tests/ninho/test_agenda_contas.py tests/ninho/test_agenda_eventos.py`: every test answers
 for Google with `httpx.MockTransport` or a fake of its functions, on a temporary database; the
 browser's return is a request to the local server on `127.0.0.1`. None talks to the network.
 
