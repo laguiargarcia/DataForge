@@ -17,9 +17,10 @@ and the latest check runs of HEAD^2 (commits/<sha>/check-runs, every page) hold,
 and in ONE check suite (one run of this workflow): MARKER, tests, tests-windows and testloop-tools
 passed (testloop-tools may be skipped, see SKIPPABLE), and every `tests-shard (i/N)`, i = 1..N,
 passed (a docs-only PR's run skips them, df-n8ac.53,
-and tested no code), or every one was skipped and both PRODUCT_JOBS passed: a PR that touched only the
+and tested no code), or the shards were skipped and both PRODUCT_JOBS passed: a PR that touched only the
 product (classify's motor=false, df-8x0m.23.14.7) ran its tests there, on Linux and Windows, and the push
-runs the Linux shards again. That run tested this push's very tree, so CI skips the Windows jobs and the
+runs the Linux shards again. A matrix job its `if` skips leaves one check run whose name keeps the
+expression (SKIPPED_SHARDS), never one per shard. That run tested this push's very tree, so CI skips the Windows jobs and the
 other jobs that only repeat it (docs/testing.md). Anything else, and anything the script cannot know
 (another event, git failing, `gh` missing, failing or hanging, an answer that is not the JSON
 expected, any exception), is false with exit 0: every job runs. The script calls `gh` itself, as a
@@ -54,6 +55,8 @@ TIMEOUT = 60  # seconds for each git or gh call
 SHA = re.compile(r"[0-9a-f]{40}")
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+")
 SHARD = re.compile(r"tests-shard \((\d+)/(\d+)\)")
+# The one check run of the shards' job when its `if` skipped it: GitHub does not expand the matrix then.
+SKIPPED_SHARDS = re.compile(r"tests-shard \(\$\{\{ matrix\.shard \}\}/\d+\)")
 # The jobs that run in the shards' place on a PR that touches only the product (df-8x0m.23.14.7).
 PRODUCT_JOBS = ("tests-ninho (ubuntu-latest)", "tests-ninho (windows-latest)")
 
@@ -141,16 +144,18 @@ def suite_tested(runs: list[dict]) -> bool:
             raise Unknown(f"{name} did not pass in the run that holds {MARKER}")
     shards = [(SHARD.fullmatch(str(r.get("name"))), r) for r in same]
     shards = [(int(m[1]), int(m[2]), r) for m, r in shards if m]
+    unexpanded = [r for r in same if SKIPPED_SHARDS.fullmatch(str(r.get("name")))]
+    if not shards and len(unexpanded) == 1 and skipped(unexpanded[0]):
+        if all([passed(r) for r in same if r.get("name") == name] == [True] for name in PRODUCT_JOBS):
+            return True
+        raise Unknown("the shards were skipped and tests-ninho did not pass on Linux and Windows "
+                      "(a docs-only PR's run skips them too)")
     counts = {n for _, n, _ in shards}
-    if len(counts) != 1 or sorted(i for i, _, _ in shards) != list(range(1, counts.pop() + 1)):
+    if unexpanded or len(counts) != 1 or sorted(i for i, _, _ in shards) != list(range(1, counts.pop() + 1)):
         raise Unknown("the run does not hold one full set of tests-shard jobs")
-    if all(passed(r) for _, _, r in shards):
-        return True
-    if all(skipped(r) for _, _, r in shards) and all(
-            [passed(r) for r in same if r.get("name") == name] == [True] for name in PRODUCT_JOBS):
-        return True
-    raise Unknown("a tests-shard did not pass, and its skip was not a product-only PR's "
-                  "(a docs-only PR's run skips them)")
+    if not all(passed(r) for _, _, r in shards):
+        raise Unknown("a tests-shard did not pass")
+    return True
 
 
 def tested_tree(repo: str, cwd: Path) -> bool:

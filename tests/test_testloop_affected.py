@@ -91,6 +91,13 @@ def test_shared_or_invisible_changes_run_every_target(repo, changed):
     assert picked(repo, [changed]) == [PLAN, APPLY]
 
 
+@pytest.mark.parametrize("changed", ["tests/ninho/test_gone.py", "tests/ninho/dados/extrato.json", "ninho/telas/App.tsx"])
+def test_a_product_file_the_graph_cannot_see_picks_no_target(repo, changed):
+    """df-8x0m.23.14.7: no target reads tests/ninho/ or ninho/ outside its imports, so a product-only PR
+    that deletes a test or changes its data runs no mutation of the engine."""
+    assert picked(repo, [changed]) == []
+
+
 BASE_TOML = FILES["testloop.toml"]
 
 

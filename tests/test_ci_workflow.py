@@ -1321,7 +1321,6 @@ def test_tests_docs_runs_the_tests_that_read_the_repo():
     assert sorted(CI.parents[2].glob("tests/test_arquitetura_*.py"))
 
 
-
 def test_tests_ninho_loads_the_plugin_that_puts_the_mark_it_selects():
     """df-8x0m.23.14.7: without -p tests.marca_produto no test carries `ninho` (the conftest does not load
     it, df-8x0m.23.14.7.1), -m collects nothing and the job fails with pytest's exit 5."""
