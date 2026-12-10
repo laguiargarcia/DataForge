@@ -41,10 +41,49 @@ data where it is" needs them told apart, and it is done in two parts (Lucas, 202
 | Part | What changes on prod | How it is undone | Beads |
 | --- | --- | --- | --- |
 | **A, with the code move** | Nothing moves: prod's workspace stays one folder in the same place, and the deploy mirrors the code from the repository's new folder into it. The Task Scheduler calls the job by the workspace's name, which stays `GetFinance`. The registry of step 4 serves dev and CI (a versioned `workspaces.yaml` that points the name at the new folder); prod needs no entry. | `git revert` and a deploy. | df-8x0m.23.14.2, df-8x0m.23.14.3 |
-| **C, after the edits moved** | Code on one side, prod's own files on the other: the engine, the pipeline and ninho find the lake, the triggers, the run history and `.env` by configuration, not by a path relative to the code. Where the lake lives is answered here (df-iatsx). | Written by its plan, before any real file moves. | df-8x0m.23.14.13 (the plan, which splits it) |
+| **C, after the edits moved** | Code on one side, prod's own files on the other: the lake, the triggers, the run history and `.env` move to a state folder, `<prod>/ninho-dados/financas`, which no deploy touches; the engine, the pipeline and ninho find it by configuration. The plan is below. | The code: `git revert` and a deploy. The move on prod: rename the folders back and delete the registry entry and the `NINHO_FINANCAS_ESTADO` line. | df-8x0m.23.14.13 (the plan; children .2 to .8) |
 
 Not done: moving prod's whole folder to a new address (it moves the real data and separates
 nothing).
+
+### Part C: the plan (df-8x0m.23.14.13)
+
+**Where prod's files live.** Everything of prod's own goes into one state folder,
+`<prod>/ninho-dados/financas`, with the same relative layout as today: `data/` (`raw`, `cleansed`,
+`curated`, `validation`, `avisos`), `triggers/`, the workspace's `dataforge.db` and `.env`. The lake
+leaves the workspace folder (df-iatsx). `ninho.db` and the statements (`extratos`) stay in
+`<prod>/ninho-dados`. The state folder has to sit at the same depth under `<prod>` as
+`workspaces/GetFinance`: `banco_app`, `extratos` and the backup's destination are relative paths
+(`../../ninho-dados/...`, `../../../_backups/GetFinance`) that then resolve the same from either, so
+`connections.yaml` does not change. Moving the state folder to another level means changing those
+paths.
+
+**How each part finds it.**
+
+- The engine: the registry `workspaces.yaml` takes `{folder, state}` besides the short form (state is
+  the folder when omitted). Triggers, the workspace's run history, `env_file` and the connections'
+  relative paths are found in the state folder, and each task gets it in `DATAFORGE_WORKSPACE_STATE`.
+  The rule is generic: nothing of a product in the engine (df-8x0m.23.14.13.2, .3, and .8, which
+  keeps a path written another way from falling silently on the code folder).
+- The pipeline: its scripts resolve the connections against `DATAFORGE_WORKSPACE_STATE`, and against
+  the workspace root without it, as before (df-8x0m.23.14.13.4).
+- ninho: `NINHO_FINANCAS_ESTADO` (without it, `NINHO_WORKSPACE`) gives the folder of the lake, the
+  alerts and `banco_app`; `NINHO_WORKSPACE` keeps pointing at the code, for `connections.yaml`
+  (df-8x0m.23.14.13.5).
+- A checkout gets the same layout: its `workspaces.yaml` points the state of GetFinance at
+  `ninho-dados/financas` (df-8x0m.23.14.13.6).
+
+**The code on prod.** The deploy keeps mirroring the code into `workspaces/GetFinance`, which then
+holds only code; prod gets a `workspaces.yaml` with `GetFinance: {folder: workspaces/GetFinance,
+state: ninho-dados/financas}`. Triggers are state, editable on prod; jobs and scripts are code, so a
+job edited on prod is lost at the next deploy.
+
+**Order and the way back.** The code first, changing nothing while no one names a state folder (way
+back: `git revert`). Then the move on prod (df-8x0m.23.14.13.7), with Lucas's ok, outside the jobs'
+hours and with the ninho server stopped: the `backup` job with its zip checked, the folders
+**renamed** on the same disk (raw is never copied and deleted), the registry entry and the
+`NINHO_FINANCAS_ESTADO` line written, a `scheduled-run daily` by hand, and the screens' routes
+served by prod. Way back: rename the folders back and delete the entry and the line.
 
 ## The data sub-step: the way back (df-8x0m.23.14.9)
 
@@ -161,3 +200,7 @@ Lucas, 2026-12-03 (df-swrcc): **step 5 on prod in two parts**, A now and C later
 Lucas, 2026-12-07 (df-8x0m.23.14.9): **the way back of the data sub-step**, with the return
 direction in the migration command, and the move on prod may be done after it ("e depois pode fazer
 a migracao"); the section is "The data sub-step: the way back".
+
+Lucas, 2026-12-10 (df-8x0m.23.14.13): **the plan of part C** ("ok, aprovado"), with prod's own
+files in `<prod>/ninho-dados/financas` ("separar o lake me parece ok"); the section is "Part C: the
+plan".
