@@ -47,6 +47,8 @@ def main(
     version: Annotated[bool, typer.Option("--version", callback=_print_version, is_eager=True,
                                           help="Mostra a versão instalada do dataforge e sai")] = False,
 ) -> None:
+    # Empty on purpose: it only holds the global options; --version acts in its own callback, and a
+    # docstring here would replace the app's help text.
     pass
 
 
