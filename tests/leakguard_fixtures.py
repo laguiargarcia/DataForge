@@ -155,6 +155,6 @@ def workspace(tmp_path):
 
 
 NO_SOURCE = ("REAL-VALUES: no real values to check against: neither GETFINANCE_DATA, .leakguard-workspaces "
-             f"nor a {finance_workspace.FOLDER}/data/ of the main checkout names any. Outside CI the guard needs the "
+             f"nor a {finance_workspace.STATE}/data/ of the main checkout names any. Outside CI the guard needs the "
              "real data: set GETFINANCE_DATA=<workspace>/data on the command (GETFINANCE_DATA=<workspace>/data "
              "git commit ...); with no real data at all, declare it with LEAKGUARD_NO_REAL_DATA=1")

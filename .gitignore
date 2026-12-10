@@ -77,13 +77,13 @@ AGENTS.md
 data/
 workspaces/*/data/
 # The house server's data folder (ninho.db, the statement PDFs): in dev it sits at the root of the
-# checkout, beside workspaces/, as in prod (df-qut6.1).
-/ninho-dados/
-# Where the finance workspace's paths that leave it land in a checkout (ninho/financas/pipeline, not prod's
-# workspaces/GetFinance; df-8x0m.23.14.3): the extratos connection (../../ninho-dados) and the backup
-# job's zips (../../../_backups).
-/ninho/ninho-dados/
-/_backups/
+# checkout, beside workspaces/, as in prod (df-qut6.1). Inside it, ninho-dados/financas is GetFinance's
+# state folder (workspaces.yaml, df-8x0m.23.14.13.6): only its .gitkeep is versioned, because the engine
+# refuses a registered state folder that does not exist, and a fresh clone must run finance_demo.
+/ninho-dados/*
+!/ninho-dados/financas/
+/ninho-dados/financas/*
+!/ninho-dados/financas/.gitkeep
 workspaces/*/data/bridge/
 
 # Excel workbooks are never committed (the report is no longer an Excel deliverable).
@@ -91,7 +91,6 @@ workspaces/*/data/bridge/
 
 # Machine-specific schedules — each environment arms its own triggers; never shared
 workspaces/*/triggers/
-ninho/financas/pipeline/triggers/
 
 # Report scratch (regenerated; never shared)
 workspaces/*/report/aux/

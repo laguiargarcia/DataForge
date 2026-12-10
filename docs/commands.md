@@ -59,8 +59,9 @@ GETFINANCE_DATA=<win>/workspaces/GetFinance/data pytest ninho/financas/pipeline 
 GETFINANCE_DATA=<win>/workspaces/GetFinance/data git commit -m '... (<issue>)'                 # the guard checks real values
 ```
 
-The demo writes `ninho/financas/pipeline/data/` of the checkout it runs in (gitignored); delete it to
-start over. Its fetch refuses a `data/raw/` it did not write, and the real fetch refuses one the demo
+The demo writes the workspace's state folder of the checkout it runs in, `ninho-dados/financas/`
+(`workspaces.yaml`; its `data/`, `dataforge.db` and the demo's `ninho-dados/ninho.db`, all gitignored;
+df-8x0m.23.14.13.6); delete `ninho-dados/financas/data/` and `ninho-dados/ninho.db` to start over. Its fetch refuses a `data/raw/` it did not write, and the real fetch refuses one the demo
 wrote (`data/raw/SYNTHETIC`). The workspace's tests run in their own pytest process (its
 `pytest.ini`; its `tests` package cannot share one with the engine's), so `pytest tests` does not
 reach them.
@@ -69,7 +70,7 @@ One leak guard covers the whole repo, the workspace included: `scripts/leakguard
 CI job `leak-scan`). It is the command; its parts are `scripts/leakguard_checkout.py`,
 `leakguard_patterns.py`, `leakguard_values.py` and `leakguard_files.py`, each a mutation target in
 `testloop.toml` with its tests in `tests/test_leakguard_<part>.py` (df-n8ac.36). It reads the real values from `GETFINANCE_DATA`, `.leakguard-workspaces` or the
-main checkout's `ninho/financas/pipeline/data/`, and fails outside CI when it finds none: then set
+main checkout's `ninho-dados/financas/data/` (the finance workspace's state folder), and fails outside CI when it finds none: then set
 `GETFINANCE_DATA` on the command, never `LEAKGUARD_NO_REAL_DATA` on this machine (that waiver is for
 someone with no real data at all). The workspace's own README, section "Leak guard", has the detail.
 
@@ -620,7 +621,10 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   next to the server's interpreter. The server never imports `dataforge` and needs no DataForge
   server up. The engine's home is taken as two folders above `NINHO_WORKSPACE`.
 
-- `NINHO_WORKSPACE`: the workspace folder; the server reads `<it>/data/curated/<table>`.
+- `NINHO_WORKSPACE`: the workspace folder, whose `connections.yaml` the server reads.
+- `NINHO_FINANCAS_ESTADO` (optional): the workspace's state folder; the server reads
+  `<it>/data/curated/<table>`, the notices and the edits there. Unset, the workspace folder. In a
+  checkout it is `ninho-dados/financas` (`workspaces.yaml`).
 - `NINHO_BANCO`: the app database of ninho (`docs/architecture-v2/server-modules.md`), a SQLite file
   the server creates with each module's tables on first use; its folder must exist. It holds the
   people who log in, so unset, or its folder missing, every route answers 503, finances included

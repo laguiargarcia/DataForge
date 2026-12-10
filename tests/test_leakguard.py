@@ -108,8 +108,8 @@ def test_the_command_without_real_data_or_its_waiver_fails_outside_ci(tmp_path, 
 def test_the_command_finds_the_data_directory_of_a_workspace_in_the_checkout(tmp_path, monkeypatch):
     repo = _cli_repo(tmp_path, monkeypatch)
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
-    ws = make_workspace(repo / finance_workspace.FOLDER)
-    (repo / ".gitignore").write_text("workspaces/*/data/\nworkspaces/*/.env\n", encoding="utf-8")
+    ws = make_workspace(repo / finance_workspace.STATE)   # the state folder holds data/ (df-8x0m.23.14.13.6)
+    (repo / ".gitignore").write_text("/ninho-dados/\n", encoding="utf-8")
     (repo / "fixture.py").write_text(f"OWNER = '{OWNER}'\n", encoding="utf-8")
     _git("add", "-A", cwd=repo)
     result = _cli(repo, repo / "scripts" / "leakguard.py", "--all")
