@@ -2,6 +2,7 @@ import pytest
 import yaml
 from pathlib import Path
 from pydantic import ValidationError
+from dataforge.compat import resolve_workspace
 from dataforge.parser import load_workspace, load_job
 from dataforge.models import Job, Task
 
@@ -377,6 +378,8 @@ def test_a_workspace_with_a_state_folder_keeps_its_triggers_there(tmp_path, monk
     (code / "workspace.yaml").write_text("name: fin\n")
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     (tmp_path / "workspaces.yaml").write_text("fin: {folder: codigo, state: estado}\n")
+    state.mkdir()
+    code = resolve_workspace("fin")
     for name in ("a", "b"):
         save_trigger(code, TriggerModel(name=name, cron="0 2 * * *"))
     delete_trigger(code, "a")

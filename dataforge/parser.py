@@ -144,7 +144,7 @@ def load_triggers(workspace_dir: Path) -> list[TriggerModel]:
 
 def save_trigger(workspace_dir: Path, trigger: TriggerModel) -> None:
     folder = triggers_dir(workspace_dir)
-    folder.mkdir(parents=True, exist_ok=True)
+    folder.mkdir(exist_ok=True)   # the state folder exists: resolve_workspace refuses one that does not
     path = folder / f"{trigger.name}.yaml"
     with open(path, "w", encoding="utf-8") as f:
         yamlio.dump(trigger.model_dump(), f, allow_unicode=True)

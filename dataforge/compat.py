@@ -195,8 +195,12 @@ def workspace_state(workspace_dir: Path) -> Path:
     The state folder of a workspace: where the files that are the workspace's own and no deploy
     writes live (its triggers, its run history, its env file and the relative paths of its
     connections). It is the ``state`` of the folder's registry entry, else the folder itself.
+
+    ``workspace_dir`` is the folder as ``resolve_workspace`` gives it (a registered one is already
+    resolved). It is compared as given, never resolved on disk: it may come from a name in a request
+    (Sonar S6549).
     """
-    folder = Path(workspace_dir).resolve()
+    folder = Path(workspace_dir)
     return next((state for f, state in _registry_entries().values() if f == folder), folder)
 
 
@@ -225,6 +229,28 @@ def workspace_name(workspace_dir: Path) -> str:
     return _registered_name(Path(workspace_dir).resolve()) or Path(workspace_dir).name
 
 
+def _registered_folder(base: Path, name: str, registered: Path, state: Path) -> Path:
+    """The folder of a registered workspace, once its workspace.yaml and its state folder are there."""
+    if not (registered / WORKSPACE_FILE).exists():
+        raise ValueError(
+            f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
+            "which has no workspace.yaml."
+        )
+    if not state.is_dir():
+        # Never created here: a mistyped state folder would start an empty history and lake.
+        raise ValueError(
+            f"Workspace '{name}' is registered in {base / REGISTRY_FILE} with the state folder {state}, "
+            "which does not exist."
+        )
+    # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
+    # on the requested name (Sonar S6549): only the home is resolved.
+    default = base.resolve() / "workspaces" / name
+    if registered != default and (default / WORKSPACE_FILE).exists():
+        # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
+        logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
+    return registered
+
+
 def resolve_workspace(name: Optional[str]) -> Path:
     """
     Resolve a workspace name to its filesystem path.
@@ -247,25 +273,9 @@ def resolve_workspace(name: Optional[str]) -> Path:
                 f"Invalid workspace name '{name}': only alphanumerics, hyphens, and underscores are allowed."
             )
         path = base / "workspaces" / name
-        registered, state = _registry_entries().get(name, (None, None))
-        if registered is not None:
-            if not (registered / WORKSPACE_FILE).exists():
-                raise ValueError(
-                    f"Workspace '{name}' is registered in {base / REGISTRY_FILE} at {registered}, "
-                    "which has no workspace.yaml."
-                )
-            if not state.is_dir():
-                # Never created here: a mistyped state folder would start an empty history and lake.
-                raise ValueError(
-                    f"Workspace '{name}' is registered in {base / REGISTRY_FILE} with the state folder {state}, "
-                    "which does not exist."
-                )
-            # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
-            # on the requested name (Sonar S6549): only the home is resolved.
-            if registered != base.resolve() / "workspaces" / name and (path / WORKSPACE_FILE).exists():
-                # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
-                logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
-            return registered
+        entry = _registry_entries().get(name)
+        if entry is not None:
+            return _registered_folder(base, name, *entry)
         if not (path / WORKSPACE_FILE).exists():
             raise ValueError(f"Workspace '{name}' not found in {base / 'workspaces'}.")
         return path

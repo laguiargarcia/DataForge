@@ -13,8 +13,8 @@ from sqlalchemy.engine import make_url
 from dataforge import compat, yamlio
 from dataforge.compat import (
     DEFAULT_API_PORT, REGISTRY_FILE, allowed_hosts, api_port, data_dir, db_url, global_db_url,
-    list_workspaces, resolve_db, resolve_workspace, valid_name, workspace_name, workspace_registry,
-    workspace_state,
+    list_workspaces, resolve_db, resolve_workspace, triggers_dir, valid_name, workspace_db,
+    workspace_local_db, workspace_name, workspace_registry, workspace_state,
 )
 from dataforge.db import init_db
 
@@ -430,8 +430,46 @@ def test_the_state_folder_is_the_registered_one_else_the_workspace_folder(with_s
             mp.setenv("DATAFORGE_HOME", str(home))
             assert resolve_workspace("fin") == folder
             assert workspace_name(folder) == "fin"
-            assert workspace_state(folder) == (state if with_state else folder)
+            assert workspace_state(resolve_workspace("fin")) == (state if with_state else folder)
             assert workspace_state(home / "workspaces" / "avulso") == home / "workspaces" / "avulso"
+
+
+@pytest.mark.parametrize("with_state", [True, False])
+def test_the_workspace_files_live_in_its_state_folder(tmp_path, monkeypatch, with_state):
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _plant(tmp_path, ["fin"], [True])
+    state = (tmp_path / "dados").resolve()
+    state.mkdir()
+    _registry(tmp_path, "fin: {folder: workspaces/fin, state: dados}\n" if with_state else "fin: workspaces/fin\n")
+    code = resolve_workspace("fin")
+    home = state if with_state else code
+    assert (workspace_db(code), workspace_local_db(code), triggers_dir(code)) == (
+        home / "dataforge.db", home / "data" / "dataforge.db", home / "triggers")
+
+
+def test_an_entry_with_a_folder_and_no_state_is_its_own_state_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _plant(tmp_path, ["fin"], [True])
+    _registry(tmp_path, "fin: {folder: workspaces/fin}\n")
+    folder = (tmp_path / "workspaces" / "fin").resolve()
+    assert resolve_workspace("fin") == folder
+    assert workspace_state(folder) == folder
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    ("fin: {folder: ../x, other: ../y}\n",
+     "entry 'fin' must be a valid workspace name mapped to a folder or to {folder: <folder>, state: <folder>}."),
+    ("fin: ../x\nfin2: ../x/\n", "gives one folder two names."),
+    ("fin: {folder: ../a, state: ../s}\nfin2: {folder: ../b, state: ../s/}\n", "gives one state folder two names."),
+    ("fin: {folder: ../a, state: ../b}\nfin2: {folder: ../b, state: ../c}\n",
+     "gives a state folder that is another workspace's folder."),
+])
+def test_a_broken_registry_says_what_is_wrong(tmp_path, monkeypatch, text, says):
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    _registry(tmp_path, text)
+    with pytest.raises(ValueError) as exc:
+        workspace_registry()
+    assert str(exc.value) == f"Workspace registry {tmp_path / REGISTRY_FILE}" + (": " if says.startswith("entry") else " ") + says
 
 
 def test_a_registry_entry_for_the_folder_under_workspaces_warns_nothing(tmp_path, monkeypatch, caplog):
@@ -441,7 +479,7 @@ def test_a_registry_entry_for_the_folder_under_workspaces_warns_nothing(tmp_path
     _registry(tmp_path, "fin: {folder: workspaces/fin, state: dados/fin}\n")
     (tmp_path / "dados" / "fin").mkdir(parents=True)
     assert resolve_workspace("fin") == (tmp_path / "workspaces" / "fin").resolve()
-    assert workspace_state(tmp_path / "workspaces" / "fin") == (tmp_path / "dados" / "fin").resolve()
+    assert workspace_state(resolve_workspace("fin")) == (tmp_path / "dados" / "fin").resolve()
     assert caplog.records == []
 
 

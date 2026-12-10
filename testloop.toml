@@ -117,18 +117,17 @@ min_score = 1.0
 tests = ["tests/test_parser*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # 7 survivors, all equivalent: encoding "UTF-8" for "utf-8" on the six open() calls (one codec), and
-# sort_keys=None, which PyYAML reads as False.
-min_score = 0.9717
+# sort_keys=None, which PyYAML reads as False. 233 of 240: the same 7 out of fewer mutants since the
+# trigger paths come from compat.triggers_dir (df-8x0m.23.14.13.3), so the score went 0.9717 -> 0.9708.
+min_score = 0.9708
 
 [targets."dataforge/compat.py"]
 tests = ["tests/test_compat*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 5 survivors. Equivalent: parents=True/None/omitted on resolve_db's mkdir of <workspace>/data, since
-# every caller passes a workspace that exists (resolve_workspace checked its workspace.yaml).
-# Declined: the wording of the "not in a workspace" message (tests only check it names --workspace).
+# 1 survivor, equivalent: the registry read with encoding "UTF-8" (one codec).
 # No platform-only survivor: the Windows default home is tested by running platformdirs' Windows rule
 # with its folder probe patched.
-min_score = 0.9572
+min_score = 0.9969
 
 [targets."dataforge/db.py"]
 tests = ["tests/test_db*.py"]
@@ -140,10 +139,11 @@ min_score = 1.0
 [targets."dataforge/tasks/python_handler.py"]
 tests = ["tests/test_python_handler*.py", "tests/test_env_file*.py"]
 copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
-# 5 survivors. Equivalent: inicio=utcnow() set to None or left out (the column's default is utcnow,
-# called at the insert a moment later), and the env file read with encoding "UTF-8" (one codec).
+# 6 survivors. Equivalent: inicio=utcnow() set to None or left out (the column's default is utcnow,
+# called at the insert a moment later), the env file read with encoding "UTF-8" (one codec), and
+# order_by(None) on the failed-task rows (SQLite returns them in insert order, which is id order).
 # Declined: the wording of the missing-row log line (2; the test checks it names the row).
-min_score = 0.9489
+min_score = 0.9605
 
 [targets."dataforge/tasks/job_handler.py"]
 tests = ["tests/test_job_handler*.py"]
@@ -174,8 +174,8 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # task's rc is rendered, in {failed_tasks_summary}), and the env file read with encoding "UTF-8" (one
 # codec). Declined: the wording of the success output and of the no-channel
 # error (tests check they name the channels). Mutants that time out (Hypothesis shrinks the failing
-# example) are caught, and the score leaves them out: 213 killed of 223 judged, 10 timeouts.
-min_score = 0.9551
+# example) are caught, and the score leaves them out: 232 killed of 242 judged, 10 timeouts.
+min_score = 0.9586
 # Timeouts come after (tests' seconds + 1) x 15 by default; 3 ends them sooner (df-n8ac.42), and
 # turns 6 slow kills into timeouts, so the score went 219/229 -> 213/223 with the same survivors.
 timeout_multiplier = 3

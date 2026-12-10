@@ -47,7 +47,9 @@ Public API (the only sanctioned interface for path/URL work):
 - `workspace_registry() -> dict[str, Path]` / `workspace_name(path) -> str` — the registry below
   (`dataforge/compat.py::workspace_registry`, `::workspace_name`)
 - `workspace_state(path) -> Path` — the workspace's state folder: the `state` of its registry entry,
-  else the workspace folder itself (`::workspace_state`; below, "The state folder")
+  else the workspace folder itself (`::workspace_state`; below, "The state folder"). It takes the
+  folder as `resolve_workspace` gives it and never resolves it on disk (the name may come from a
+  request: Sonar S6549)
 - `workspace_db(path)` / `workspace_local_db(path)` / `triggers_dir(path)` — the workspace's run
   history (`dataforge.db`), the one of `jobs run` (`data/dataforge.db`) and its `triggers/`, all in
   its state folder (`::workspace_db`, `::workspace_local_db`, `::triggers_dir`). Never build

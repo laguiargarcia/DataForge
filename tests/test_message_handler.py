@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from sqlalchemy.orm import Session
 
-from dataforge.compat import db_url as make_db_url
+from dataforge.compat import db_url as make_db_url, resolve_workspace
 from dataforge.db import ExecucaoORM, init_db
 from dataforge.models import Job, RetryConfig, Task
 from dataforge.tasks.message.handler import MessageHandler
@@ -188,5 +188,5 @@ def test_message_handler_reads_the_env_file_of_the_state_folder(smtp_cls, tmp_pa
     init_db(make_db_url(dataforge_home / "dataforge.db"))
     task, job = _notify_job(env_file)
 
-    assert MessageHandler().run(task, job, code, url, run_id="r1") == 0
+    assert MessageHandler().run(task, job, resolve_workspace("fin"), url, run_id="r1") == 0
     smtp_cls.assert_called_once()

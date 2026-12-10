@@ -78,7 +78,7 @@ def test_a_script_gets_its_params_and_environment_and_its_row_succeeds(tmp_path,
     assert seen["argv"] == ["--db", db, "--date", "2026-01-01", "--n", "3", "--flag", "True"]
     assert seen["rows"] == [["running", None, "r1"]]
     assert (seen["shared"], seen["only_os"], seen["only_file"]) == ("from the file", "os", "file")
-    assert seen["state"] == str(tmp_path.resolve())   # no registry: the state folder is the workspace's
+    assert seen["state"] == str(tmp_path)   # no registry: the state folder is the workspace's
     assert (row.job, row.task, row.status, row.run_id) == ("nightly", "step", "success", "r1")
     assert before <= row.inicio <= row.fim
     assert row.duracao_segundos == (row.fim - row.inicio).total_seconds()
@@ -251,4 +251,4 @@ def test_the_state_folder_variable_is_the_engines_word_over_the_caller_and_the_e
     rc, url = _run(tmp_path, "s.py", {}, env_file="secrets.env")
     assert rc == 0
     [row] = _rows(url)
-    assert row.output == f"{tmp_path.resolve()}\n"
+    assert row.output == f"{tmp_path}\n"
