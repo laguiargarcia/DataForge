@@ -21,6 +21,7 @@ TOOLING = (
     "test_arquitetura_*.py",     # the architecture model names every box, the product's included
     "test_ci_*.py",              # CI has jobs per product (tests-getfinance, telas-ninho)
     "test_prod_*.py", "test_update_prod.py",  # the deploy mirrors GetFinance and runs ninho
+    "test_packages.py",          # the build makes the engine's wheel and the product's
     "test_quality_gate.py",      # the gate's rules know the workspace's paths
     "test_beads_check.py",       # bead labels and C4 boxes name the product
     "test_testloop_affected.py",  # the mutation tool follows the imports of the product's package

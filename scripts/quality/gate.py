@@ -728,8 +728,9 @@ def _report_rises(rises: list[tuple[str, str, int, int]], findings: list[Finding
         "\nFix them. If one is a deliberate exception, suppress it on its line with a reason, e.g."
         "\n  # noqa: PLC0415 -- lazy import keeps CLI startup fast"
         "\nFor dead code that a framework calls, add the name to [tool.vulture] in pyproject.toml."
-        "\nFor a dependency finding (deptry:DEP...), fix the dependencies in pyproject.toml, or declare the"
-        "\nexception in [tool.deptry] with a comment saying why."
+        "\nFor a dependency finding (deptry:DEP...), fix the dependencies in the manifest of its folder"
+        "\n(pyproject.toml, or ninho/pyproject.toml for a file of ninho/), or declare the exception in its"
+        "\n[tool.deptry] with a comment saying why."
     )
 
 

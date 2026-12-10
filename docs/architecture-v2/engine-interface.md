@@ -129,7 +129,9 @@ A contract test in the engine's tests, on a synthetic workspace, with no product
   `tests/ninho/test_esqueleto.py` (the skeleton up as a process, read, correct, apply, read back).
 - the wall: the `independence` contract of `dataforge` and `ninho` in `pyproject.toml`
   (import-linter, run by the quality gate) already refuses an import either way; it was built with
-  the ninho package (df-8x0m.23.13.2), before df-8x0m.23.14.
+  the ninho package (df-8x0m.23.13.2), before df-8x0m.23.14. A `forbidden` contract keeps the engine
+  off the product's own dependencies (polars, deltalake, pypdf, requests, dotenv), which the
+  `dataforge` wheel does not declare (df-8x0m.23.14.8).
 
 - a product whose workspace is registered outside `workspaces/`: ninho takes the engine's home from
   `NINHO_DATAFORGE_HOME` and asks by the name the workspace's `workspace.yaml` gives; unset, the

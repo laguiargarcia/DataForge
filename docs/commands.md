@@ -31,9 +31,9 @@ scripts/dev/new-worktree.sh <issue> <branch> [<base>]  # base defaults to origin
 git worktree remove .worktrees/<issue> && git branch -D <branch>
 ```
 
-A uv venv has no `pip`. Dependencies live in `pyproject.toml` (the engine's runtime, and the `dev`
-and `quality` groups) and `ninho/pyproject.toml` (the product's runtime), two packages of one uv
-workspace (df-8x0m.23.14.8), and are pinned in `uv.lock`, the one list of versions dev, CI and prod install (df-n8ac.12).
+A uv venv has no `pip`. Dependencies live in `pyproject.toml` (the engine's runtime, and the `dev`,
+`quality` and `produto` groups; `produto` installs ninho editable) and `ninho/pyproject.toml` (the
+product's runtime), two packages of one uv workspace (df-8x0m.23.14.8), and are pinned in `uv.lock`, the one list of versions dev, CI and prod install (df-n8ac.12).
 Change one with `uv add` / `uv lock --upgrade-package <name>`, then `uv sync`; `uv sync` also removes
 what the lock does not list. Renovate opens the upgrade PRs, weekly, with automerge (`.github/renovate.json5`, df-n8ac.27),
 except for the quality gate's tools (moved by hand) and for a new Python (`.python-version`): that PR
@@ -81,7 +81,7 @@ post-merge hook runs it after a fast-forward of main in the main checkout (paths
 `~/.config/dataforge/prod.env`; read its header); the deploy workflow and a Windows task make that
 fast-forward to a commit whose CI is green ("The automatic deploy" below). It builds the ninho screens of HEAD
 (`npm ci` and `npm run build` in `ninho/telas` of the exported tree; `node` and `npm` must be on the PATH of
-`bash -l` in WSL, `NPM` overrides the command), then the two wheels (`uv build --all-packages`: `dataforge`, the engine, and `ninho`, the product, which carries that build; df-n8ac.56.1, df-8x0m.23.14.8). The build runs in a copy of `ninho/` in a temp folder on
+`bash -l` in WSL, `NPM` overrides the command), then the two wheels, `dataforge` (the engine) and `ninho` (the product, which carries that build), with `uv build --all-packages --wheel` (df-n8ac.56.1, df-8x0m.23.14.8; without `--wheel` uv goes through an sdist, which cannot hold the ninho package, whose project is its own folder). The build runs in a copy of `ninho/` in a temp folder on
 the Linux disk (`npm ci --ignore-scripts`, then `npm run build`), and only its `dist` replaces the exported one. A failed
 `npm ci` (network, registry) or a missing node or npm ends the deploy like a failed `uv build`: nothing changed, the
 state stays `running` and the retry task tries again. A failed `npm run build` (a type error) exits 9, also
@@ -841,7 +841,7 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   node of `ninho/telas/.node-version` (22, as installed in WSL; Renovate does not move it).
 - CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py` (the page's
   files exist, its icons are the two expected) and uploads the build as artifact `telas-dist`; `windows-smoke`
-  downloads it before `uv build` and checks the wheel's copy with `--installed`. Prod's screens are built on
+  downloads it before `uv build` and checks the ninho wheel's copy with `--installed`. Prod's screens are built on
   Linux too (`deploy.sh`, in WSL). The browser test stays local.
 
 ## Architecture drawings (C4, LikeC4; df-8x0m.23.33)

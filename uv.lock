@@ -488,7 +488,7 @@ wheels = [
 name = "dataforge"
 version = "0.2.0"
 source = { editable = "." }
-default-groups = ["dev", "quality"]
+default-groups = ["dev", "produto", "quality"]
 dependencies = [
     { name = "croniter" },
     { name = "fastapi" },
@@ -511,7 +511,6 @@ dev = [
     { name = "httpx2" },
     { name = "hypothesis" },
     { name = "mutmut" },
-    { name = "ninho" },
     { name = "polars" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -519,6 +518,9 @@ dev = [
     { name = "pytest-randomly" },
     { name = "pytest-split" },
     { name = "pytest-xdist" },
+]
+produto = [
+    { name = "ninho" },
 ]
 quality = [
     { name = "deptry" },
@@ -550,7 +552,6 @@ dev = [
     { name = "httpx2", specifier = ">=2.16.0" },
     { name = "hypothesis", specifier = ">=6.170.14" },
     { name = "mutmut", specifier = ">=3.8.1" },
-    { name = "ninho", editable = "ninho" },
     { name = "polars", specifier = ">=1.0" },
     { name = "pre-commit", specifier = ">=4.7.0" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -559,6 +560,7 @@ dev = [
     { name = "pytest-split", specifier = ">=0.10" },
     { name = "pytest-xdist", specifier = ">=3.8" },
 ]
+produto = [{ name = "ninho", editable = "ninho" }]
 quality = [
     { name = "deptry", specifier = "==0.25.1" },
     { name = "import-linter", specifier = "==2.16" },

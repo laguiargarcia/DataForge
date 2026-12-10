@@ -42,10 +42,10 @@ dev = [
     "pytest-split>=0.10",
     # The leak guard reads the real data's Parquet files (scripts/leakguard_values.py).
     "polars>=1.0",
-    # The product, installed editable beside the engine: the tests, the gate and the dev server
-    # import both (the workspace below).
-    "ninho",
 ]
+# The product, installed editable beside the engine: the tests, the gate and the dev server import
+# both (the workspace below). A group of its own, so `--only-group dev` (sonar's coverage) leaves it out.
+produto = ["ninho"]
 # The quality gate's tools (scripts/quality/gate.py), pinned exactly: the baseline counts their
 # findings, so a new version would move it. The gate refuses to run with other versions installed,
 # and .pre-commit-config.yaml repeats these pins for its own environment.
@@ -71,8 +71,8 @@ required-version = ">=0.11.11"
 # maintenance included, where Renovate's own minimumReleaseAge does not apply. An urgent fix:
 # exclude-newer-package = { <name> = false }, removed once the release is old enough.
 exclude-newer = "3 days"
-# `uv sync` installs both groups; prod and the Windows smoke opt out (--no-default-groups).
-default-groups = ["dev", "quality"]
+# `uv sync` installs the three groups; prod and the Windows smoke opt out (--no-default-groups).
+default-groups = ["dev", "quality", "produto"]
 
 [tool.ruff]
 extend-exclude = ["scripts/testloop/evals"]
@@ -177,6 +177,15 @@ include_external_packages = true
 name = "ninho does not import dataforge, and dataforge does not import ninho"
 type = "independence"
 modules = ["dataforge", "ninho"]
+
+# The engine runs without the product's dependencies (df-8x0m.23.14.8): its wheel does not declare
+# them, so an import of one would fail where only dataforge is installed. deptry cannot see it in dev,
+# where the dev group and ninho bring them.
+[[tool.importlinter.contracts]]
+name = "dataforge does not import the product's own dependencies"
+type = "forbidden"
+source_modules = ["dataforge"]
+forbidden_modules = ["polars", "deltalake", "pypdf", "requests", "dotenv"]
 
 # A module of the ninho server does not import another (docs/architecture-v2/server-modules.md).
 [[tool.importlinter.contracts]]

@@ -58,7 +58,7 @@ ninho/financas/pipeline/tests/test_classificacao_propriedades.py`; ninho's side:
 ## Known traps
 
 - A task is a process of its own: it finds the package only where ninho is installed (the dev venv; in
-  prod the wheel in `.venv-prod`, which the same deploy updates with the workspace's mirror).
+  prod the ninho wheel in `.venv-prod`, which the same deploy updates with the workspace's mirror).
 
 ## Who it talks to
 

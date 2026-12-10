@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -19,8 +20,23 @@ PRODUCT_ONLY = {"polars", "deltalake", "pypdf", "requests", "python-dotenv"}
 NOT_SHIPPED = ("ninho/telas/", "ninho/identidade/", "ninho/financas/pipeline/")
 
 
+def _flags(caller: str, command: str) -> list[str]:
+    """The flags of `uv <command>` in a caller (deploy.sh, ci.yml), without its paths."""
+    text = (REPO / caller).read_text(encoding="utf-8").replace("\\\n", " ")
+    flags = re.search(rf"{command} (--quiet .*?)(?: --out-dir| --output-file)", text).group(1).split()
+    return [f for f in flags if not f.startswith(('"$work', "--project"))]
+
+
+@dataclass(frozen=True)
+class Wheel:
+    names: frozenset[str]
+    metadata: tuple[str, ...]
+
+
 @pytest.fixture(scope="module")
-def wheels(tmp_path_factory) -> dict[str, zipfile.ZipFile]:
+def wheels(tmp_path_factory) -> dict[str, Wheel]:
+    """The wheels of deploy.sh's own build command (without --wheel uv goes through an sdist, which
+    cannot hold the ninho package: its project is its own folder)."""
     src = tmp_path_factory.mktemp("src")
     for name in ("pyproject.toml", "uv.lock"):
         shutil.copy2(REPO / name, src / name)
@@ -33,24 +49,29 @@ def wheels(tmp_path_factory) -> dict[str, zipfile.ZipFile]:
     out = tmp_path_factory.mktemp("wheels")
     uv = shutil.which("uv")
     assert uv, "uv is not on PATH"
-    r = subprocess.run([uv, "build", "--quiet", "--all-packages", "--wheel", "--out-dir", str(out)], cwd=src,
+    r = subprocess.run([uv, "build", *_flags("scripts/prod/deploy.sh", "build"), "--out-dir", str(out), str(src)],
                        capture_output=True, text=True, check=False)
     assert r.returncode == 0, r.stdout + r.stderr
-    return {w.name.split("-")[0]: zipfile.ZipFile(w) for w in out.glob("*.whl")}
+    found = {}
+    for path in out.glob("*.whl"):
+        with zipfile.ZipFile(path) as wheel:
+            names = wheel.namelist()
+            meta = next(n for n in names if n.endswith(".dist-info/METADATA"))
+            found[path.name.split("-")[0]] = Wheel(frozenset(names), tuple(wheel.read(meta).decode().splitlines()))
+    return found
 
 
-def _metadata(wheel: zipfile.ZipFile) -> list[str]:
-    name = next(n for n in wheel.namelist() if n.endswith(".dist-info/METADATA"))
-    return wheel.read(name).decode().splitlines()
+def test_the_smoke_builds_with_the_flags_of_the_deploy():
+    assert _flags(".github/workflows/ci.yml", "build") == _flags("scripts/prod/deploy.sh", "build")
 
 
-def _requires(wheel: zipfile.ZipFile) -> set[str]:
-    reqs = (line.removeprefix("Requires-Dist: ") for line in _metadata(wheel) if line.startswith("Requires-Dist: "))
+def _requires(wheel: Wheel) -> set[str]:
+    reqs = (line.removeprefix("Requires-Dist: ") for line in wheel.metadata if line.startswith("Requires-Dist: "))
     return {re.match(r"[A-Za-z0-9._-]+", r).group().lower() for r in reqs}
 
 
-def _version(wheel: zipfile.ZipFile) -> str:
-    return next(line.removeprefix("Version: ") for line in _metadata(wheel) if line.startswith("Version: "))
+def _version(wheel: Wheel) -> str:
+    return next(line.removeprefix("Version: ") for line in wheel.metadata if line.startswith("Version: "))
 
 
 def test_the_build_gives_one_wheel_for_the_engine_and_one_for_the_product(wheels):
@@ -60,7 +81,7 @@ def test_the_build_gives_one_wheel_for_the_engine_and_one_for_the_product(wheels
 
 
 def test_the_engine_wheel_has_no_product_file_and_no_product_only_dependency(wheels):
-    names = wheels["dataforge"].namelist()
+    names = wheels["dataforge"].names
     assert "dataforge/cli.py" in names
     assert not [n for n in names if n.startswith("ninho/")]
     assert not _requires(wheels["dataforge"]) & PRODUCT_ONLY
@@ -68,9 +89,9 @@ def test_the_engine_wheel_has_no_product_file_and_no_product_only_dependency(whe
 
 
 def test_the_product_wheel_has_its_python_and_the_built_screen_and_nothing_else_of_ninho(wheels):
-    names = set(wheels["ninho"].namelist())
+    names = wheels["ninho"].names
     shipped = {p.relative_to(REPO).as_posix() for p in (REPO / "ninho").rglob("*.py")
-               if not p.relative_to(REPO).as_posix().startswith(NOT_SHIPPED) and "__pycache__" not in p.parts}
+               if not p.relative_to(REPO).as_posix().startswith(NOT_SHIPPED) and not {"__pycache__", "build"} & set(p.parts)}
     assert shipped
     assert shipped <= names
     assert {"ninho/telas/dist/index.html", "ninho/telas/dist/assets/tela.js"} <= names
@@ -85,12 +106,9 @@ def test_the_product_wheel_has_its_python_and_the_built_screen_and_nothing_else_
 def test_the_constraints_the_deploy_and_the_smoke_export_pin_both_packages_dependencies_and_no_member(caller):
     """pip reads constraints.txt with -c: it refuses an editable line ("-e ./ninho"), and a dependency
     of the product left out of it would install unpinned."""
-    text = (REPO / caller).read_text(encoding="utf-8").replace("\\\n", " ")
-    flags = re.search(r"export (--quiet --frozen .*?) --output-file", text).group(1).split()
-    flags = [f for f in flags if not f.startswith(('"$work', "--project"))]
     uv = shutil.which("uv")
     assert uv, "uv is not on PATH"
-    r = subprocess.run([uv, "export", *flags], cwd=REPO, capture_output=True, text=True, check=False)
+    r = subprocess.run([uv, "export", *_flags(caller, "export")], cwd=REPO, capture_output=True, text=True, check=False)
     assert r.returncode == 0, r.stderr
     lines = [line for line in r.stdout.splitlines() if line and not line.startswith(("#", " "))]
     assert not [line for line in lines if line.startswith("-") or "file:" in line]
