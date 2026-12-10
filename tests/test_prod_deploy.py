@@ -34,7 +34,7 @@ _STUBS = {
 echo "uv $*" >> "$STUB_LOG"
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --out-dir) touch "$2/dataforge-0.1.0-py3-none-any.whl"; shift ;;
+    --out-dir) for w in ${STUB_WHEELS:-dataforge-0.1.0-py3-none-any.whl}; do touch "$2/$w"; done; shift ;;
     --output-file) echo "pyyaml==6.0.3" > "$2"; shift ;;
   esac
   shift
@@ -167,6 +167,18 @@ def test_deploys_head_with_the_lock_constraints_and_the_release_python(prod):
     assert "-Requirements" not in call   # every package the workspaces need is in uv.lock
     assert "-Rollback" not in call
     assert (work / "src" / "tracked.txt").is_file()   # the wheel is built from HEAD's tree
+
+
+def test_every_wheel_of_the_build_goes_to_update_prod_as_one_comma_joined_list(prod):
+    """df-8x0m.23.14.8.1: one release with the engine's wheel and the product's; -File passes the list as
+    one string, which update-prod.ps1 splits."""
+    env = {**prod["env"], "STUB_WHEELS": "dataforge-0.2.0-py3-none-any.whl ninho-0.1.0-py3-none-any.whl"}
+    r = _deploy(prod["repo"], env)
+    assert r.returncode == 0, r.stderr
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    work = prod["tmp"] / "ctmp" / f"df-deploy-{sha[:12]}"
+    [call] = _install_calls(prod)
+    assert f"-Wheel W:{work}/dataforge-0.2.0-py3-none-any.whl,W:{work}/ninho-0.1.0-py3-none-any.whl " in call
 
 
 def test_the_ninho_server_is_stopped_before_the_install_and_started_and_checked_after(prod):

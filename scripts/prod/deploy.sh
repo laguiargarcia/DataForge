@@ -7,7 +7,7 @@
 #   scripts/prod/deploy.sh
 #
 # Steps: refuse inside the closed windows (below); the ninho screens of HEAD built (git archive, then
-# npm ci and npm run build in ninho/telas), then its wheel (uv build),
+# npm ci and npm run build in ninho/telas), then its wheels (uv build),
 # uv.lock's runtime versions as pip constraints (uv export); `update-prod.ps1 -Check` of that same
 # commit refuses while a job runs; scripts/prod/ninho-task.ps1 -Stop stops the ninho server through
 # its task (df-8x0m.23.67); update-prod.ps1 moves the venv to the release's Python when it changed,
@@ -145,9 +145,13 @@ rm -rf "$buildtmp"
 "$uv" build --quiet --wheel --out-dir "$work" "$work/src"
 "$uv" export --quiet --frozen --project "$work/src" --no-default-groups --no-emit-project --no-hashes \
     --output-file "$work/constraints.txt"
-wheels=("$work"/dataforge-*.whl)
+# Every wheel of the build goes in one release (df-8x0m.23.14.8.1): -File hands update-prod.ps1 a
+# comma-joined list as one string, which it splits.
+wheels=("$work"/*.whl)
 
 win() { wslpath -w "$1"; }
+given=()
+for wheel in "${wheels[@]}"; do given+=("$(win "$wheel")"); done
 update_prod() {
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(win "$work/src/scripts/prod/update-prod.ps1")" \
         -VenvPath "$(win "$PROD_HOME/.venv-prod")" -DataForgeHome "$(win "$PROD_HOME")" "$@"
@@ -155,7 +159,7 @@ update_prod() {
 ninho() {
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(win "$work/src/scripts/prod/ninho-task.ps1")" "$@"
 }
-args=(-Wheel "$(win "${wheels[0]}")" -Constraints "$(win "$work/constraints.txt")"
+args=(-Wheel "$(IFS=,; echo "${given[*]}")" -Constraints "$(win "$work/constraints.txt")"
       -Python "$(tr -d '[:space:]' < "$work/src/.python-version")")
 
 # The ninho server: task=1 while its task exists, up=1 while this deploy has not stopped it,

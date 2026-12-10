@@ -10,6 +10,7 @@ is elevated, as on the CI runner. Elsewhere it is skipped, so prod's own task is
 also stops and starts that task with scripts/prod/ninho-task.ps1, the way deploy.sh does.
 """
 import ctypes
+import hashlib
 import json
 import os
 import sqlite3
@@ -233,63 +234,157 @@ def test_only_the_ninho_task_running_from_the_venv_refuses_the_update(prod, ninh
     assert _ps(f"(Get-ScheduledTask {NINHO_TASK}).State").stdout.strip() == "Running"
 
 
-def _wheel(folder: Path, release: str, help_exit: int = 0) -> Path:
-    """A dataforge wheel with no dependency, so pip installs it offline. `dataforge --help` exits
-    with <help_exit>: update-prod runs it after the install, when the venv has already changed."""
-    info = "dataforge-0.1.0.dist-info"
+def _wheel(folder: Path, release: str, help_exit: int = 0, name: str = "dataforge",
+           packages: tuple[str, ...] = ()) -> Path:
+    """A wheel of <name> with no dependency, so pip installs it offline, holding the package <name> and
+    <packages> (as dataforge 0.1.0 held ninho). The dataforge one has the command `dataforge`, whose
+    --help exits with <help_exit>: update-prod runs it after the install, when the venv has already
+    changed."""
+    info = f"{name}-0.1.0.dist-info"
     files = {
-        "dataforge/__init__.py": f"RELEASE = {release!r}\n\n\ndef main():\n    raise SystemExit({help_exit})\n",
-        f"{info}/METADATA": "Metadata-Version: 2.1\nName: dataforge\nVersion: 0.1.0\n",
-        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-        f"{info}/entry_points.txt": "[console_scripts]\ndataforge = dataforge:main\n",
+        f"{package}/__init__.py": f"RELEASE = {release!r}\n\n\ndef main():\n    raise SystemExit({help_exit})\n"
+        for package in (name, *packages)
     }
-    files[f"{info}/RECORD"] = "".join(f"{name},,\n" for name in [*files, f"{info}/RECORD"])
-    folder.mkdir()
-    wheel = folder / "dataforge-0.1.0-py3-none-any.whl"
+    files |= {
+        f"{info}/METADATA": f"Metadata-Version: 2.1\nName: {name}\nVersion: 0.1.0\n",
+        f"{info}/WHEEL": "Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+    }
+    if name == "dataforge":
+        files[f"{info}/entry_points.txt"] = "[console_scripts]\ndataforge = dataforge:main\n"
+    files[f"{info}/RECORD"] = "".join(f"{path},,\n" for path in [*files, f"{info}/RECORD"])
+    folder.mkdir(exist_ok=True)
+    wheel = folder / f"{name}-0.1.0-py3-none-any.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
-        for name, text in files.items():
-            archive.writestr(name, text)
+        for path, text in files.items():
+            archive.writestr(path, text)
     return wheel
 
 
-def test_a_rollback_after_an_install_that_failed_returns_to_the_release_it_replaced(tmp_path):
+@pytest.fixture
+def venv(tmp_path):
+    path = tmp_path / ".venv-prod"
+    subprocess.run([sys.executable, "-m", "venv", str(path)], check=True)
+    return path
+
+
+def _run(venv: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
+         "-VenvPath", str(venv), "-DataForgeHome", str(venv.parent), *args],
+        capture_output=True, text=True, errors="replace", check=False)
+
+
+def _installed(venv: Path, name: str = "dataforge") -> str:
+    # -P: without it the repo's own package, in the working directory, is the one imported.
+    return subprocess.run(
+        [str(venv / "Scripts" / "python.exe"), "-P", "-c", f"import {name}; print({name}.RELEASE)"],
+        capture_output=True, text=True, check=True).stdout.strip()
+
+
+def _recorded(venv: Path, name: str) -> dict:
+    return json.loads((venv / "dataforge-releases" / name).read_text(encoding="utf-8"))
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_a_release_of_two_wheels_installs_both_and_a_rollback_returns_both(venv):
+    """df-8x0m.23.14.8.1: the engine's wheel and the product's are one release, given as the comma-joined
+    list deploy.sh passes; its id is the sha256 of the wheels' sorted sha256s."""
+    pairs = {release: [_wheel(venv.parent / release, release, name=name) for name in ("dataforge", "ninho")]
+             for release in ("one", "two")}
+    for release, wheels in pairs.items():
+        r = _run(venv, "-Wheel", ",".join(map(str, wheels)))
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert (_installed(venv), _installed(venv, "ninho")) == (release, release)
+    current = _recorded(venv, "current.json")
+    combined = hashlib.sha256("\n".join(sorted(map(_sha, pairs["two"]))).encode("ascii")).hexdigest()
+    assert current["id"] == "sha256-" + combined[:12]
+    assert [Path(w).name for w in current["wheels"]] == ["dataforge-0.1.0-py3-none-any.whl", "ninho-0.1.0-py3-none-any.whl"]
+
+    r = _run(venv, "-Rollback")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (_installed(venv), _installed(venv, "ninho")) == ("one", "one")
+
+
+def _has(venv: Path, distribution: str) -> bool:
+    return subprocess.run(
+        [str(venv / "Scripts" / "python.exe"), "-P", "-c", f"from importlib import metadata; metadata.distribution({distribution!r})"],
+        capture_output=True, check=False).returncode == 0
+
+
+def test_the_split_into_two_wheels_keeps_ninho_and_a_rollback_across_it_removes_the_ninho_package(venv):
+    """dataforge 0.1.0 held ninho/; the ninho wheel holds it after the split (df-8x0m.23.14.8). pip installs
+    ninho before dataforge, so uninstalling the old dataforge after it would delete ninho's files: the
+    update uninstalls the release in place first. A rollback to the old release removes the ninho package,
+    whose files the old dataforge wheel writes again."""
+    r = _run(venv, "-Wheel", str(_wheel(venv.parent / "old", "old", packages=("ninho",))))
+    assert r.returncode == 0, r.stdout + r.stderr
+    pair = [_wheel(venv.parent / "split", "split", name=name) for name in ("dataforge", "ninho")]
+    r = _run(venv, "-Wheel", ",".join(map(str, pair)))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (_installed(venv), _installed(venv, "ninho")) == ("split", "split")
+
+    r = _run(venv, "-Rollback")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (_installed(venv), _installed(venv, "ninho"), _has(venv, "ninho")) == ("old", "old", False)
+
+
+def test_a_rollback_to_a_release_whose_wheel_is_gone_changes_nothing(venv):
+    """The rollback uninstalls the release in place only once it knows it can install the other."""
+    older = _wheel(venv.parent / "older", "older")
+    for wheel in (older, _wheel(venv.parent / "newer", "newer")):
+        r = _run(venv, "-Wheel", str(wheel))
+        assert r.returncode == 0, r.stdout + r.stderr
+    for path in _recorded(venv, "previous.json")["wheels"]:
+        Path(path).unlink()
+    r = _run(venv, "-Rollback")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "nothing changed" in r.stdout + r.stderr
+    assert _installed(venv) == "newer"
+
+
+def test_one_wheel_keeps_its_id_and_a_release_recorded_with_one_wheel_field_rolls_back(venv):
+    """A release recorded before df-8x0m.23.14.8.1 names its wheel in `wheel`, not `wheels`."""
+    older = _wheel(venv.parent / "older", "older")
+    for wheel in (older, _wheel(venv.parent / "newer", "newer")):
+        r = _run(venv, "-Wheel", str(wheel))
+        assert r.returncode == 0, r.stdout + r.stderr
+    assert _recorded(venv, "previous.json")["id"] == "sha256-" + _sha(older)[:12]
+    old = _recorded(venv, "previous.json")
+    old["wheel"] = old.pop("wheels")[0]
+    (venv / "dataforge-releases" / "previous.json").write_text(json.dumps(old), encoding="utf-8")
+
+    r = _run(venv, "-Rollback")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert _installed(venv) == "older"
+
+
+def test_a_rollback_after_an_install_that_failed_returns_to_the_release_it_replaced(tmp_path, venv):
     """The failed release was never recorded, so previous.json is one release too old (df-p8fn3)."""
-    venv = tmp_path / ".venv-prod"
-    subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
     state = venv / "dataforge-releases"
 
-    def run(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(
-            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SCRIPT),
-             "-VenvPath", str(venv), "-DataForgeHome", str(tmp_path), *args],
-            capture_output=True, text=True, errors="replace", check=False)
-
-    def installed() -> str:
-        # -P: without it the repo's own dataforge, in the working directory, is the one imported.
-        return subprocess.run(
-            [str(venv / "Scripts" / "python.exe"), "-P", "-c", "import dataforge; print(dataforge.RELEASE)"],
-            capture_output=True, text=True, check=True).stdout.strip()
-
     def recorded(name: str) -> str:
-        return json.loads((state / name).read_text(encoding="utf-8"))["id"]
+        return _recorded(venv, name)["id"]
 
     for release in ("older", "before"):
-        r = run("-Wheel", str(_wheel(tmp_path / release, release)))
+        r = _run(venv, "-Wheel", str(_wheel(tmp_path / release, release)))
         assert r.returncode == 0, r.stdout + r.stderr
     ids = {"before": recorded("current.json"), "older": recorded("previous.json")}
 
-    r = run("-Wheel", str(_wheel(tmp_path / "broken", "broken", help_exit=1)))
+    r = _run(venv, "-Wheel", str(_wheel(tmp_path / "broken", "broken", help_exit=1)))
     assert r.returncode == 1, r.stdout + r.stderr
-    assert installed() == "broken"   # the install failed after it changed the venv
+    assert _installed(venv) == "broken"   # the install failed after it changed the venv
     assert recorded("current.json") == ids["before"]
 
-    r = run("-Rollback")
+    r = _run(venv, "-Rollback")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert installed() == "before"
+    assert _installed(venv) == "before"
     assert (recorded("current.json"), recorded("previous.json")) == (ids["before"], ids["older"])
     assert not (state / "attempt.json").exists()
 
-    r = run("-Rollback")   # with no failed install in the way, the release before it
+    r = _run(venv, "-Rollback")   # with no failed install in the way, the release before it
     assert r.returncode == 0, r.stdout + r.stderr
-    assert installed() == "older"
+    assert _installed(venv) == "older"
     assert (recorded("current.json"), recorded("previous.json")) == (ids["older"], ids["before"])
