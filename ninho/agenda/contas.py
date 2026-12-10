@@ -99,7 +99,7 @@ def ler_cliente(arquivo: Path) -> tuple[str, str]:
     """The client id and secret of the JSON Google's console hands out for a Desktop app
     (``{"installed": {...}}``); any other file is refused without echoing what it holds."""
     try:
-        corpo = json.loads(Path(arquivo).read_text(encoding="utf-8"))
+        corpo = json.loads(Path(arquivo).read_text(encoding="utf-8"))   # NOSONAR S8707: the path the operator typed on the server's own command line
     except (OSError, ValueError) as erro:
         raise ErroConta("não consegui ler o arquivo do cliente como JSON") from erro
     instalado = corpo.get("installed") if isinstance(corpo, dict) else None
