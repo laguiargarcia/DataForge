@@ -142,12 +142,18 @@ def suite_tested(runs: list[dict]) -> bool:
         found = [r for r in same if r.get("name") == name]
         if len(found) != 1 or not (passed(found[0]) or (name in SKIPPABLE and skipped(found[0]))):
             raise Unknown(f"{name} did not pass in the run that holds {MARKER}")
+    shards_tested(same)
+    return True
+
+
+def shards_tested(same: list[dict]) -> None:
+    """Every tests-shard of the suite passed, or their job was skipped and both PRODUCT_JOBS passed."""
     shards = [(SHARD.fullmatch(str(r.get("name"))), r) for r in same]
     shards = [(int(m[1]), int(m[2]), r) for m, r in shards if m]
     unexpanded = [r for r in same if SKIPPED_SHARDS.fullmatch(str(r.get("name")))]
     if not shards and len(unexpanded) == 1 and skipped(unexpanded[0]):
         if all([passed(r) for r in same if r.get("name") == name] == [True] for name in PRODUCT_JOBS):
-            return True
+            return
         raise Unknown("the shards were skipped and tests-ninho did not pass on Linux and Windows "
                       "(a docs-only PR's run skips them too)")
     counts = {n for _, n, _ in shards}
@@ -155,7 +161,6 @@ def suite_tested(runs: list[dict]) -> bool:
         raise Unknown("the run does not hold one full set of tests-shard jobs")
     if not all(passed(r) for _, _, r in shards):
         raise Unknown("a tests-shard did not pass")
-    return True
 
 
 def tested_tree(repo: str, cwd: Path) -> bool:
