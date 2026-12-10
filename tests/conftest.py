@@ -11,8 +11,8 @@ from dataforge.db import init_db
 from dataforge.compat import db_url as make_db_url
 
 # The Hypothesis profiles and the fixtures db_url, dataforge_home and global_engine, shared with the
-# workspaces' tests (df-xkhx.7).
-pytest_plugins = ["dataforge.testing"]
+# workspaces' tests (df-xkhx.7); the mark of the tests that read the product (df-8x0m.23.14.7.1).
+pytest_plugins = ["dataforge.testing", "tests.marca_produto"]
 
 
 def pytest_configure(config):
