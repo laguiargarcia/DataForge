@@ -48,6 +48,9 @@ Public API (the only sanctioned interface for path/URL work):
   (`dataforge/compat.py::workspace_registry`, `::workspace_name`)
 - `workspace_state(path) -> Path` — the workspace's state folder: the `state` of its registry entry,
   else the workspace folder itself (`::workspace_state`; below, "The state folder")
+- `workspace_db(path) -> Path` / `triggers_dir(path) -> Path` — the workspace's run history
+  (`dataforge.db`) and its `triggers/`, both in its state folder (`::workspace_db`, `::triggers_dir`).
+  Never build `<ws> / "dataforge.db"` or `<ws> / "triggers"` inline.
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
   `run_lock_path(workspace_dir)` is `locks_dir()/<registered name>.lock` for a registered workspace,
   else `<home of that workspace>/locks/<ws>.lock`, taken from the workspace's path, which is
@@ -100,9 +103,12 @@ Finance:                            # code and state in two folders (below)
 A workspace's folder holds its code (`workspace.yaml`, jobs, scripts, connections), which a deploy may
 overwrite; its state folder holds what is its own and no deploy writes. The `{folder, state}` form of
 an entry splits them; without `state` (the short form, or no entry) the state folder is the workspace
-folder, so nothing changes. `workspace_state(path)` gives it. What the engine reads from the state
-folder (the triggers, the workspace's `dataforge.db`, the env file, the relative paths of the
-connections) is df-8x0m.23.14.13.3; until it is done, only this lookup exists.
+folder, so nothing changes. `workspace_state(path)` gives it. From the state folder the engine reads
+and writes the triggers (`triggers_dir`), the workspace's run history (`workspace_db`; `resolve_db`'s
+`data/` too) and the job's `env_file`, and a python task finds it in `DATAFORGE_WORKSPACE_STATE`
+(`WORKSPACE_STATE_ENV`), so its scripts can resolve the relative paths of their connections against
+it (df-8x0m.23.14.13.3). The code folder is only read: `workspace.yaml`, `jobs/`, `scripts/`,
+`connections/`.
 
 ## Component diagram
 

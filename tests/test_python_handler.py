@@ -28,7 +28,8 @@ con = sqlite3.connect(db)
 rows = con.execute("select status, fim, run_id from execucoes").fetchall()
 con.close()
 print(json.dumps({"argv": sys.argv[1:], "rows": rows, "shared": os.environ.get("SHARED"),
-                  "only_os": os.environ.get("ONLY_OS"), "only_file": os.environ.get("ONLY_FILE")}))
+                  "only_os": os.environ.get("ONLY_OS"), "only_file": os.environ.get("ONLY_FILE"),
+                  "state": os.environ.get("DATAFORGE_WORKSPACE_STATE")}))
 """
 
 
@@ -77,6 +78,7 @@ def test_a_script_gets_its_params_and_environment_and_its_row_succeeds(tmp_path,
     assert seen["argv"] == ["--db", db, "--date", "2026-01-01", "--n", "3", "--flag", "True"]
     assert seen["rows"] == [["running", None, "r1"]]
     assert (seen["shared"], seen["only_os"], seen["only_file"]) == ("from the file", "os", "file")
+    assert seen["state"] == str(tmp_path.resolve())   # no registry: the state folder is the workspace's
     assert (row.job, row.task, row.status, row.run_id) == ("nightly", "step", "success", "r1")
     assert before <= row.inicio <= row.fim
     assert row.duracao_segundos == (row.fim - row.inicio).total_seconds()

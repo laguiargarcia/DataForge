@@ -22,7 +22,7 @@ from dataforge.parser import (
     delete_job,
     is_valid_job_name,
 )
-from dataforge.compat import db_url, resolve_workspace, global_db_url
+from dataforge.compat import db_url, resolve_workspace, global_db_url, workspace_db
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -241,7 +241,7 @@ async def trigger_job(ws: str, job: str, background_tasks: BackgroundTasks):
     run_id = str(uuid.uuid4())
     _db_url = global_db_url()
     global_engine = init_db(_db_url)
-    ws_db_url = db_url(workspace_dir / "dataforge.db")
+    ws_db_url = db_url(workspace_db(workspace_dir))
 
     with Session(global_engine) as session:
         session.add(JobRunORM(

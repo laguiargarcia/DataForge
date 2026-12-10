@@ -53,9 +53,10 @@ with `contextlib.closing` (sqlite3's own `with` only ends the transaction).
 **End states of a run.** `run_states.RUN_END_STATES` (`success`, `failed`, `refused`) is the one list of the `job_runs.status` values after which a run is over; the run stream, the API and the GUI read it. `refused` is a request that never ran (workspace busy, `--if-busy refuse`; [engine-interface](../architecture-v2/engine-interface.md)).
 
 **Where the rows live.** `job_runs` is in the global `<DATAFORGE_HOME>/dataforge.db`. `execucoes` has
-two stores per workspace: `<ws>/dataforge.db` (written by `run`, `scheduled-run` and the API; read
-by the GUI and `/api/executions/...`) and `<ws>/data/dataforge.db` (written by `jobs run`, read by
-`dataforge execucoes list` and `execucoes logs`; df-ahua.16.14). A task's stdout and stderr go to
+two stores per workspace, both in its state folder (`<ws>` itself unless the registry gives a
+`state`: `docs/subsystems/compat.md`): `<state>/dataforge.db` (written by `run`, `scheduled-run` and
+the API; read by the GUI and `/api/executions/...`) and `<state>/data/dataforge.db` (written by
+`jobs run`, read by `dataforge execucoes list` and `execucoes logs`; df-ahua.16.14). A task's stdout and stderr go to
 `execucoes.output` once, when it ends; the column has no size limit.
 
 **Orphaned rows (df-bw7).** A run whose process dies leaves `pending`/`running` rows. They are

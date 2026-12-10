@@ -16,7 +16,7 @@ from dataforge import instance
 from dataforge.run_states import REFUSED
 from dataforge.compat import (
     ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
-    list_workspaces, workspace_name,
+    list_workspaces, workspace_db, workspace_name,
 )
 from dataforge.dag import topological_levels
 from dataforge.runlock import WorkspaceBusy
@@ -397,7 +397,7 @@ def run(
         raise typer.Exit(run_request.EXIT_INVALID_REQUEST) from None
 
     global_db_url = db_url(data_dir() / _DB_FILE)
-    ws_db_url = db_url(workspace_path / _DB_FILE)
+    ws_db_url = db_url(workspace_db(workspace_path))
     global_engine = init_db(global_db_url)
     run_id = str(uuid.uuid4())
     refusable = if_busy == run_request.IF_BUSY_REFUSE  # a refused request stamps nothing: nothing ran
@@ -459,7 +459,7 @@ def scheduled_run(
 
     def _run_one(entry):
         job_ws_path = resolve_workspace(entry.workspace)
-        ws_db_url = db_url(job_ws_path / _DB_FILE)
+        ws_db_url = db_url(workspace_db(job_ws_path))
         run_id = str(uuid.uuid4())
         with Session(global_engine) as session:
             session.add(JobRunORM(

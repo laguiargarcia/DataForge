@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 REGISTRY_FILE = "workspaces.yaml"
 # The file whose presence makes a folder a workspace.
 WORKSPACE_FILE = "workspace.yaml"
+# A workspace's own run history (its task rows), in its state folder (workspace_db).
+WORKSPACE_DB_FILE = "dataforge.db"
+# The variable a python task finds its workspace's state folder in (df-8x0m.23.14.13.3).
+WORKSPACE_STATE_ENV = "DATAFORGE_WORKSPACE_STATE"
 
 ALLOWED_HOSTS_ENV = "DATAFORGE_ALLOWED_HOSTS"
 PORT_ENV = "DATAFORGE_PORT"
@@ -116,11 +120,11 @@ def resolve_db(db: Optional[str], workspace_path: Path) -> str:
     Resolve a SQLite URL for a given optional db name and workspace path.
 
     Uses provided db URL if given, otherwise constructs a forward-slash
-    SQLite URL from workspace_path / "data" / "dataforge.db".
+    SQLite URL from <state folder of workspace_path> / "data" / "dataforge.db".
     """
     if db:
         return db
-    data_dir = workspace_path / "data"
+    data_dir = workspace_state(workspace_path) / "data"
     data_dir.mkdir(parents=True, exist_ok=True)
     return db_url(data_dir / "dataforge.db")
 
@@ -194,6 +198,16 @@ def workspace_state(workspace_dir: Path) -> Path:
     """
     folder = Path(workspace_dir).resolve()
     return next((state for f, state in _registry_entries().values() if f == folder), folder)
+
+
+def workspace_db(workspace_dir: Path) -> Path:
+    """The workspace's run history (its task rows): ``dataforge.db`` in its state folder."""
+    return workspace_state(workspace_dir) / WORKSPACE_DB_FILE
+
+
+def triggers_dir(workspace_dir: Path) -> Path:
+    """The folder of the workspace's triggers (``<name>.yaml``): ``triggers/`` in its state folder."""
+    return workspace_state(workspace_dir) / "triggers"
 
 
 def _registered_name(folder: Path) -> Optional[str]:

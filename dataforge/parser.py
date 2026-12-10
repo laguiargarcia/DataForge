@@ -2,6 +2,7 @@ import re
 import shutil
 from pathlib import Path
 from . import yamlio
+from .compat import triggers_dir
 from .models import (
     Workspace,
     Task,
@@ -125,32 +126,32 @@ def load_jobs(workspace_dir: Path) -> list[Job]:
 
 
 def load_trigger(workspace_dir: Path, trigger_name: str) -> TriggerModel:
-    path = workspace_dir / "triggers" / f"{trigger_name}.yaml"
+    path = triggers_dir(workspace_dir) / f"{trigger_name}.yaml"
     with open(path, encoding="utf-8") as f:
         data = yamlio.load(f)
     return TriggerModel(**data)
 
 
 def load_triggers(workspace_dir: Path) -> list[TriggerModel]:
-    triggers_dir = workspace_dir / "triggers"
-    if not triggers_dir.exists():
+    folder = triggers_dir(workspace_dir)
+    if not folder.exists():
         return []
     result = []
-    for p in sorted(triggers_dir.glob("*.yaml")):
+    for p in sorted(folder.glob("*.yaml")):
         result.append(load_trigger(workspace_dir, p.stem))
     return result
 
 
 def save_trigger(workspace_dir: Path, trigger: TriggerModel) -> None:
-    triggers_dir = workspace_dir / "triggers"
-    triggers_dir.mkdir(exist_ok=True)
-    path = triggers_dir / f"{trigger.name}.yaml"
+    folder = triggers_dir(workspace_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"{trigger.name}.yaml"
     with open(path, "w", encoding="utf-8") as f:
         yamlio.dump(trigger.model_dump(), f, allow_unicode=True)
 
 
 def delete_trigger(workspace_dir: Path, trigger_name: str) -> None:
-    path = workspace_dir / "triggers" / f"{trigger_name}.yaml"
+    path = triggers_dir(workspace_dir) / f"{trigger_name}.yaml"
     path.unlink(missing_ok=True)
 
 

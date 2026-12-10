@@ -138,6 +138,39 @@ def test_workspace_registrado_em_outra_pasta_roda_e_o_scheduled_run_o_acha(tmp_p
     assert not (home / "workspaces").exists()
 
 
+def test_com_pasta_de_estado_o_motor_le_e_grava_o_que_e_do_workspace_nela_e_nada_na_pasta_do_codigo(tmp_path, monkeypatch):
+    """df-8x0m.23.14.13.3: a {folder, state} entry. The trigger, the env file and the run history are
+    the state folder's; the task is told where it is; the code folder only gets read."""
+    seen = tmp_path / "seen.txt"
+    folder = _build(tmp_path / "codigo" / "fin", "import os, pathlib\n"
+                    f"pathlib.Path({str(seen)!r}).write_text(os.environ['DATAFORGE_WORKSPACE_STATE'] + '|' + os.environ['SEGREDO'])\n")
+    (folder / "jobs" / "j" / "job.yaml").write_text(
+        "name: j\nenv_file: .env\ntasks:\n  - name: t\n    retry: {attempts: 1, delay_seconds: 0}\n    script: t.py\n")
+    state = tmp_path / "dados" / "fin"
+    (state / "triggers").mkdir(parents=True)
+    (state / "triggers" / "daily.yaml").write_text(
+        "name: daily\ncron: '0 9 * * *'\nenabled: true\njobs:\n  - {workspace: fin, job: j, params: {}}\n")
+    (state / ".env").write_text("SEGREDO=do-estado\n")
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "workspaces.yaml").write_text("fin: {folder: ../codigo/fin, state: ../dados/fin}\n")
+    monkeypatch.setenv("DATAFORGE_HOME", str(home))
+    before = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*"))
+
+    asked = subprocess.run([*CLI, "run", "fin", "j", "--detach"], capture_output=True, text=True, timeout=60, check=False)
+    assert asked.returncode == 0, asked.stderr
+    assert _wait_end(json.loads(asked.stdout)["run_id"])["state"] == "success"
+    assert seen.read_text() == f"{state.resolve()}|do-estado"
+    seen.unlink()
+    with patch("httpx.post"):
+        scheduled = runner.invoke(app, ["scheduled-run", "fin", "daily"])
+    assert scheduled.exit_code == 0, scheduled.output
+    assert [status for _, status in _rows()] == ["success", "success"]
+    assert seen.read_text() == f"{state.resolve()}|do-estado"
+    assert (state / "dataforge.db").is_file()
+    assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if "__pycache__" not in p.parts) == before
+
+
 def test_workspace_nao_registrado_e_achado_em_workspaces(tmp_path, monkeypatch):
     """With a registry naming another workspace, one that is not registered is workspaces/<name>."""
     _build(tmp_path / "projetos" / "fin")

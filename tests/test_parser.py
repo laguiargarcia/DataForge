@@ -368,6 +368,23 @@ def test_delete_trigger_removes_only_that_file_and_is_idempotent(tmp_path):
     assert [t.name for t in load_triggers(tmp_path)] == ["b"]
 
 
+def test_a_workspace_with_a_state_folder_keeps_its_triggers_there(tmp_path, monkeypatch):
+    """df-8x0m.23.14.13.3: save, load and delete work on <state>/triggers; the code folder gets none."""
+    from dataforge.models import TriggerModel
+    from dataforge.parser import delete_trigger, load_triggers, save_trigger
+    code, state = tmp_path / "codigo", tmp_path / "estado"
+    code.mkdir()
+    (code / "workspace.yaml").write_text("name: fin\n")
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    (tmp_path / "workspaces.yaml").write_text("fin: {folder: codigo, state: estado}\n")
+    for name in ("a", "b"):
+        save_trigger(code, TriggerModel(name=name, cron="0 2 * * *"))
+    delete_trigger(code, "a")
+    assert [t.name for t in load_triggers(code)] == ["b"]
+    assert sorted(p.name for p in (state / "triggers").iterdir()) == ["b.yaml"]
+    assert not (code / "triggers").exists()
+
+
 def test_load_connections_maps_each_name_to_its_connection(tmp_path):
     """connections/connections.yaml becomes {name: Connection}, keeping type and path (UTF-8)."""
     from dataforge.parser import load_connections
