@@ -331,6 +331,20 @@ def test_the_split_into_two_wheels_keeps_ninho_and_a_rollback_across_it_removes_
     assert (_installed(venv), _installed(venv, "ninho"), _has(venv, "ninho")) == ("old", "old", False)
 
 
+def test_a_rollback_to_a_release_whose_wheel_is_gone_changes_nothing(venv):
+    """The rollback uninstalls the release in place only once it knows it can install the other."""
+    older = _wheel(venv.parent / "older", "older")
+    for wheel in (older, _wheel(venv.parent / "newer", "newer")):
+        r = _run(venv, "-Wheel", str(wheel))
+        assert r.returncode == 0, r.stdout + r.stderr
+    for path in _recorded(venv, "previous.json")["wheels"]:
+        Path(path).unlink()
+    r = _run(venv, "-Rollback")
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "nothing changed" in r.stdout + r.stderr
+    assert _installed(venv) == "newer"
+
+
 def test_one_wheel_keeps_its_id_and_a_release_recorded_with_one_wheel_field_rolls_back(venv):
     """A release recorded before df-8x0m.23.14.8.1 names its wheel in `wheel`, not `wheels`."""
     older = _wheel(venv.parent / "older", "older")

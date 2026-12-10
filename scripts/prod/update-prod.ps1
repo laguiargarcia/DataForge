@@ -353,13 +353,16 @@ if ($Rollback) {
     if (-not $target) { throw "nothing to roll back to: $previousFile does not exist" }
     $current = Read-Json $currentFile
     Write-Host "Rolling back to $($target.id) ($($target.kind), installed $($target.installed_at))"
+    # @(): a function returns a one-element array unwrapped, and a string splats one character per
+    # argument. What the rollback installs must exist before anything is uninstalled.
+    $targetWheels = @(if ($target.kind -eq "editable") { $target.source } else { Get-ReleaseWheels $target })
+    foreach ($path in $targetWheels) {
+        if (-not $path -or -not (Test-Path -LiteralPath $path)) { throw "the release $($target.id) lacks $path; nothing changed" }
+    }
     Remove-LocalDistributions
     if ($target.kind -eq "editable") {
         Invoke-Native "pip install -e" { & $py -P -m pip install --disable-pip-version-check --no-deps -e $target.source }
     } else {
-        # @(): a function returns a one-element array unwrapped, and a string splats one character
-        # per argument.
-        $targetWheels = @(Get-ReleaseWheels $target)
         Invoke-Native "pip install (the release's wheels only)" {
             & $py -P -m pip install --disable-pip-version-check --force-reinstall --no-deps @targetWheels
         }
