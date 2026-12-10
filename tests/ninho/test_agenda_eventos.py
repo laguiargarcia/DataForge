@@ -104,9 +104,11 @@ def test_falha_do_token_marca_as_fontes_da_conta_e_guarda_as_linhas_antigas(conn
     eventos.atualizar(conn, AGORA + timedelta(minutes=10))
     assert [r[0] for r in _linhas(conn, A1)] == ["e1"]
     assert [r[0] for r in _linhas(conn, A3)] == ["e3b"]
+    assert g.tokens.count("cliente-ana") == 2   # once in each call, not once per calendar of the account
     for fonte in (A1, A2):
-        assert conn.execute("SELECT copiado_em, erro FROM agenda_copias WHERE fonte = ?", (fonte,)).fetchone() == (
-            AGORA.isoformat(), "Google respondeu 400: invalid_grant")
+        assert conn.execute("SELECT copiado_em, tentado_em, erro FROM agenda_copias WHERE fonte = ?",
+                            (fonte,)).fetchone() == (AGORA.isoformat(), (AGORA + timedelta(minutes=10)).isoformat(),
+                                                     "Google respondeu 400: invalid_grant")
     resultado = eventos.listar(conn, "2026-12-01", "2026-12-31")
     assert resultado["desatualizada"] is True
     assert resultado["copiado_em"] == AGORA.isoformat()
@@ -121,16 +123,37 @@ def test_falha_de_uma_fonte_nao_para_as_outras_e_o_erro_sai_ao_dar_certo(conn, g
     assert conn.execute("SELECT erro FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone()[0].count("desativada")
     assert eventos.listar(conn, "2026-12-01", "2026-12-31")["desatualizada"] is True
     g.agendas[A1] = [_evento("e1")]
-    eventos.atualizar(conn, AGORA + timedelta(seconds=1))   # never copied: tried again at once
+    eventos.atualizar(conn, AGORA + timedelta(minutes=5, seconds=1))
     assert conn.execute("SELECT erro FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone()[0] is None
     assert eventos.listar(conn, "2026-12-01", "2026-12-31")["desatualizada"] is False
+
+
+def test_uma_fonte_que_falhou_espera_os_cinco_minutos_como_as_outras(conn, g):
+    g.agendas[A1] = google.ErroGoogle(0, "sem resposta (ConnectTimeout)")
+    g.sem_acesso.add("cliente-beto")
+    eventos.atualizar(conn, AGORA)
+    pedidos = (len(g.tokens), len(g.janelas))
+    for segundos in (1, 60, 300):
+        eventos.atualizar(conn, AGORA + timedelta(seconds=segundos))
+    assert (len(g.tokens), len(g.janelas)) == pedidos
+    eventos.atualizar(conn, AGORA + timedelta(seconds=301))
+    assert (len(g.tokens), len(g.janelas)) == (2 * pedidos[0], 2 * pedidos[1])
+
+
+def test_uma_falha_que_comecou_antes_nao_cobre_uma_copia_mais_nova(conn, g):
+    g.agendas[A1] = [_evento("e1")]
+    eventos.atualizar(conn, AGORA + timedelta(seconds=1))   # the request that began later ended first
+    eventos._anotar_erro(conn, A1, "Google respondeu 0: sem resposta (ReadTimeout)", AGORA)
+    assert conn.execute("SELECT copiado_em, erro FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone() == (
+        (AGORA + timedelta(seconds=1)).isoformat(), None)
 
 
 def test_fonte_sem_credenciais_e_erro_da_fonte_nao_um_estouro(conn, g):
     conn.execute("DELETE FROM agenda_contas WHERE pessoa = ?", (BETO,))
     g.agendas[A1] = [_evento("e1")]
     eventos.atualizar(conn, AGORA)
-    assert "não autorizou" in conn.execute("SELECT erro FROM agenda_copias WHERE fonte = ?", (A3,)).fetchone()[0]
+    assert conn.execute("SELECT erro FROM agenda_copias WHERE fonte = ?", (A3,)).fetchone()[0] == (
+        "essa pessoa não autorizou a conta do Google")
     assert [r[0] for r in _linhas(conn, A1)] == ["e1"]
 
 
@@ -225,6 +248,16 @@ def test_evento_de_dia_inteiro_tem_fim_exclusivo(conn, g, de, ate, entra):
 def test_evento_com_hora_entra_pelo_dia_do_inicio_ao_dia_do_fim(conn, g, de, ate, entra):
     _com(conn, g, [_evento("h", inicio="2026-12-14T22:00:00-03:00", fim="2026-12-15T02:00:00-03:00")])
     assert (_ids(conn, de, ate) == ["h"]) is entra
+
+
+@pytest.mark.parametrize("inicio, fim, de, entra", [
+    ("2026-12-14T23:00:00-03:00", "2026-12-15T00:00:00-03:00", "2026-12-14", True),
+    ("2026-12-14T23:00:00-03:00", "2026-12-15T00:00:00-03:00", "2026-12-15", False),   # ends at midnight sharp
+    ("2026-12-14T23:00:00-03:00", "2026-12-15T00:00:01-03:00", "2026-12-15", True),
+    ("2026-12-15T00:00:00-03:00", "2026-12-15T00:00:00-03:00", "2026-12-15", True)])   # no length, at midnight
+def test_evento_que_acaba_a_meia_noite_em_ponto_nao_toca_o_dia_seguinte(conn, g, inicio, fim, de, entra):  # noqa: PLR0913 -- one case per column
+    _com(conn, g, [_evento("m", inicio=inicio, fim=fim)])
+    assert (_ids(conn, de, de) == ["m"]) is entra
 
 
 def test_listar_sem_copia_nao_tem_data_e_com_copias_traz_a_mais_antiga(conn, g):
