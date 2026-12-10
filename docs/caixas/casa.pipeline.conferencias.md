@@ -1,6 +1,6 @@
 ---
 topic: "Regras de conferência e extrato"
-read_when: "Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers"
+read_when: "Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje, casaAlvo.pipelineAlvo.conferenciasAlvo or the code it covers"
 code:
   - ninho/financas/conferencias
 status: pronto

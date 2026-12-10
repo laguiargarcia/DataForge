@@ -293,6 +293,15 @@ model {
         codigo ['ninho/financas/regras/__init__.py', 'ninho/financas/regras/classificacao.py', 'ninho/financas/regras/edicao.py']
       }
     }
+    conferenciasAlvo = componente 'Regras de conferência e extrato' {
+      #servidoPelaProd
+      link ../docs/caixas/casa.pipeline.conferencias.md 'doc'
+      description 'Funções puras que as tasks de conferência importam: leitura do texto do extrato do banco, conferência de saldo e de fatura, lançamentos suspeitos e veredito do extrato. São o pacote ninho.financas.conferencias; a do extrato e a de saldo o servidor também importa'
+      technology 'Python, polars'
+      metadata {
+        codigo ['ninho/financas/conferencias/__init__.py', 'ninho/financas/conferencias/conferencia_saldo.py', 'ninho/financas/conferencias/extrato.py', 'ninho/financas/conferencias/conferencia_fatura.py', 'ninho/financas/conferencias/lancamentos_suspeitos.py', 'ninho/financas/conferencias/veredito_extrato.py']
+      }
+    }
     reportAlvo = componente 'report' {
       #muda
       link ../docs/caixas/casa.pipeline.report.md 'doc'
@@ -467,6 +476,11 @@ model {
   casaAlvo.servidorAlvo.financasNinhoAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas' {
     metadata {
       codigo ['ninho/financas/leitura.py']
+    }
+  }
+  casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa a conferência de saldo e o leitor do extrato' {
+    metadata {
+      codigo ['ninho/financas/edicoes.py', 'ninho/financas/extratos.py']
     }
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa o pacote de regras de edição e classificação' {
@@ -704,11 +718,21 @@ model {
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
     }
   }
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa extrato e as conferências' {
+    metadata {
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py']
+    }
+  }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e edicao' {
     #muda
     metadata {
       bead 'df-8x0m.23.14'
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
+    }
+  }
+  casaAlvo.pipelineAlvo.conferenciasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao' {
+    metadata {
+      codigo ['ninho/financas/conferencias/conferencia_saldo.py', 'ninho/financas/conferencias/lancamentos_suspeitos.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {

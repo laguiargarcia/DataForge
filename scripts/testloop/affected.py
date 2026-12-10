@@ -145,11 +145,11 @@ def _imported_names(tree: ast.AST, package: list[str]) -> set[str]:
     return names
 
 
-def _bare_folders(repo: Path, rel: str) -> list[str]:
+def _bare_folders(rel: str) -> list[str]:
     """Folders of the repo where a bare import in `rel` may find a module: a script's own folder (it
     runs with that folder on sys.path), and scripts/ for a test. In a workspace (finance_workspace.split),
-    a script has its own folder and the workspace root (`pythonpath = .`), and a test has the root, its
-    scripts/ and every folder under it (the tests put them on sys.path; df-mbi7)."""
+    a script has its own folder and the workspace root (`pythonpath = .`), and a test has the root only:
+    its tests reach the product's code by dotted name and run the scripts by path (df-8x0m.23.14.4.4)."""
     top = Path(rel).parts[0]
     if top == SCRIPTS:
         return [Path(rel).parent.as_posix()]
@@ -162,9 +162,7 @@ def _bare_folders(repo: Path, rel: str) -> list[str]:
     if inside[0] == SCRIPTS:
         return [Path(rel).parent.as_posix(), root]
     if inside[0] == "tests":
-        scripts = repo / root / SCRIPTS
-        folders = sorted(p.relative_to(repo).as_posix() for p in scripts.glob("**/") if p.is_dir())
-        return [root, *folders]
+        return [root]
     return []
 
 
@@ -188,7 +186,7 @@ def _imports(repo: Path, rel: str) -> set[str]:
         # `import a.b.c` runs a, a.b and a.b.c.
         parts = name.split(".")
         found.update(
-            path for folder in ("", *_bare_folders(repo, rel)) for i in range(1, len(parts) + 1)
+            path for folder in ("", *_bare_folders(rel)) for i in range(1, len(parts) + 1)
             if (path := _module_file(repo, ".".join(parts[:i]), folder)) is not None
         )
     return found

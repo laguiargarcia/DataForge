@@ -869,6 +869,32 @@
       "title": "cleansed2curated"
     },
     {
+      "description": "Funções puras que as tasks de conferência importam: leitura do texto do extrato do banco, conferência de saldo e de fatura, lançamentos suspeitos e veredito do extrato. São o pacote ninho.financas.conferencias; a do extrato e a de saldo o servidor também importa",
+      "id": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.pipeline.conferencias.md"
+        }
+      ],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/conferencias/__init__.py",
+          "ninho/financas/conferencias/conferencia_saldo.py",
+          "ninho/financas/conferencias/extrato.py",
+          "ninho/financas/conferencias/conferencia_fatura.py",
+          "ninho/financas/conferencias/lancamentos_suspeitos.py",
+          "ninho/financas/conferencias/veredito_extrato.py"
+        ]
+      },
+      "tags": [
+        "servidoPelaProd"
+      ],
+      "technology": "Python, polars",
+      "title": "Regras de conferência e extrato"
+    },
+    {
       "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) e uma segunda fonte entra pelo mesmo lugar (df-8x0m.23.10)",
       "id": "casaAlvo.pipelineAlvo.landingAlvo",
       "kind": "componente",
@@ -3127,6 +3153,26 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa extrato e as conferências",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py",
+          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "technology": null,
+      "title": "Importa extrato e as conferências"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa classificacao e edicao",
       "kind": null,
       "links": [],
@@ -3146,6 +3192,23 @@
       "target": "casaAlvo.pipelineAlvo.regrasAlvo",
       "technology": null,
       "title": "Importa classificacao e edicao"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.pipelineAlvo.conferenciasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa classificacao",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/conferencias/conferencia_saldo.py",
+          "ninho/financas/conferencias/lancamentos_suspeitos.py"
+        ]
+      },
+      "source": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.regrasAlvo",
+      "technology": null,
+      "title": "Importa classificacao"
     },
     {
       "description": null,
@@ -3457,6 +3520,23 @@
       "target": "casaAlvo.lagoAlvo",
       "technology": null,
       "title": "Só leitura, pelas tabelas publicadas"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa a conferência de saldo e o leitor do extrato",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/financas/edicoes.py",
+          "ninho/financas/extratos.py"
+        ]
+      },
+      "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
+      "tags": [],
+      "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
+      "technology": null,
+      "title": "Importa a conferência de saldo e o leitor do extrato"
     },
     {
       "description": null,

@@ -331,9 +331,9 @@ def test_a_change_to_a_script_module_picks_the_targets_that_import_it(script_rep
 
 
 # ---------------------------------------------------------------- workspace targets (df-mbi7)
-# A workspace's tests put its scripts folders on sys.path and import them by bare name; its scripts
-# import their siblings bare, or from the workspace root (pythonpath = .); `tests.x` is the workspace's
-# own package; its conftest.py (and what that imports) is loaded for each of its tests.
+# A workspace's scripts import their siblings bare, or from the workspace root (pythonpath = .); its
+# tests import from the root only (`tests.x` is the workspace's own package); its conftest.py (and what
+# that imports) is loaded for each of its tests.
 WS = "workspaces/W"
 ENGINE = "dataforge/plan.py"
 WS_FILES = {
@@ -348,11 +348,10 @@ WS_FILES = {
     f"{WS}/tests/__init__.py": "",
     f"{WS}/tests/conftest.py": "from dataforge.db import init_db\n",
     f"{WS}/tests/helper.py": "",
-    f"{WS}/tests/test_lib.py": "from tests.helper import x\nfrom lib import f\nfrom sibling import s\n",
-    f"{WS}/tests/test_rules.py": "from rules import g\n",
+    f"{WS}/tests/test_lib.py": "from tests.helper import x\n",
+    f"{WS}/tests/test_rules.py": "",
     f"{WS}/scripts/report/lib.py": "from rules import g\nfrom shared import k\n",
     f"{WS}/scripts/report/rules.py": "",
-    f"{WS}/scripts/report/sibling.py": "",
     f"{WS}/scripts/report/unused.py": "",
     f"{WS}/shared.py": "",
 }
@@ -372,7 +371,6 @@ def ws_repo(tmp_path):
     ([LIB], [LIB]),
     ([f"{WS}/tests/test_lib.py"], [LIB]),           # only a test of lib
     ([f"{WS}/tests/helper.py"], [LIB]),             # `from tests.helper`: the workspace's package, not the engine's
-    ([f"{WS}/scripts/report/sibling.py"], [LIB]),   # a test of lib imports a sibling script bare
     ([f"{WS}/shared.py"], [LIB]),                   # a script imports from the workspace root
     ([f"{WS}/tests/conftest.py"], [LIB, RULES]),    # the workspace's conftest: its targets only, not the engine's
     (["dataforge/db.py"], [LIB, RULES]),            # what that conftest imports
@@ -400,7 +398,6 @@ def moved_repo(tmp_path, monkeypatch):
 @pytest.mark.parametrize("changed, expected", [
     ([RULES], [LIB, RULES]),
     ([f"{WS}/tests/helper.py"], [LIB]),
-    ([f"{WS}/scripts/report/sibling.py"], [LIB]),
     ([f"{WS}/shared.py"], [LIB]),
     ([f"{WS}/tests/conftest.py"], [LIB, RULES]),
     (["dataforge/db.py"], [LIB, RULES]),
@@ -424,7 +421,7 @@ PRODUCT_FILES = {
     "ninho/financas/regras/other.py": "",
     f"{WS}/tests/__init__.py": "",
     f"{WS}/tests/test_rule.py": "from ninho.financas.regras.rule import g\n",
-    f"{WS}/tests/test_lib.py": "from lib import f\n",
+    f"{WS}/tests/test_lib.py": "",
     LIB: "from ninho.financas.regras import rule\n",
     "ninho/telas/src/tela.ts": "",
 }
