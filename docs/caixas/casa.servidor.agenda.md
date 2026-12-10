@@ -28,7 +28,7 @@ and the command that authorizes an account and marks the calendars exist.
 - The command `python -m ninho agenda ...` (`--banco` or `NINHO_BANCO`, like `pessoas`):
   - `autorizar <nome> <cliente.json> [--porta N]`: reads the Desktop-app client JSON
     (`{"installed": ...}`), prints the link on a line of its own, waits on
-    `http://localhost:<porta>/` (bound to 127.0.0.1, one callback, `state` checked, five minutes),
+    `http://127.0.0.1:<porta>/` (the address it listens on, one callback, `state` checked, five minutes),
     swaps the code and keeps the person's row; authorizing again replaces it.
   - `agendas <nome>`: id, name, role and mark of each calendar the person's account sees.
   - `marcar <nome> <id_agenda> <pessoa|conjunto>` and `desmarcar <id_agenda>`.

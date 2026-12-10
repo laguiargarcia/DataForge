@@ -2,7 +2,9 @@
 authorization and the command ``python -m ninho agenda``. Google is replaced by fakes; the people,
 ids, secrets and tokens are invented."""
 import json
+import socket
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
@@ -147,7 +149,7 @@ def test_volta_certa_entrega_o_codigo_e_responde_em_texto():
     achado[0][0].join()
     resposta = achado[0][1][0]
     assert codigo == CODIGO
-    assert redirect.startswith("http://localhost:")
+    assert redirect.startswith("http://127.0.0.1:")
     assert resposta.status_code == 200
     assert resposta.headers["content-type"].startswith("text/plain")
     assert "autorizada" in resposta.text
@@ -181,7 +183,27 @@ def test_sem_volta_a_espera_acaba():
 
 def test_porta_ocupada_e_um_erro_claro():
     with HTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler) as ocupado, pytest.raises(contas.ErroConta, match="porta"):
-        contas.esperar_volta(ocupado.server_address[1], "e", lambda redirect: None)
+        contas.esperar_volta(ocupado.server_address[1], "e", lambda redirect: None, espera=0.1)
+
+
+@pytest.mark.parametrize("porta", [70000, -1])
+def test_porta_fora_da_faixa_e_um_erro_claro(porta):
+    with pytest.raises(contas.ErroConta, match="porta"):
+        contas.esperar_volta(porta, "e", lambda redirect: None, espera=0.1)
+
+
+def test_uma_ligacao_muda_nao_segura_a_espera(monkeypatch):
+    monkeypatch.setattr(contas, "MUDA", 0.2)
+    mudas = []
+
+    def ao_pronto(redirect):
+        mudas.append(socket.create_connection(("127.0.0.1", int(redirect.rsplit(":", 1)[1].strip("/")))))
+
+    inicio = time.monotonic()
+    with pytest.raises(contas.ErroConta, match="não voltou a tempo"):
+        contas.esperar_volta(0, "e", ao_pronto, espera=0.1)
+    mudas[0].close()
+    assert time.monotonic() - inicio < contas.ESPERA / 10
 
 
 # --- the command ----------------------------------------------------------------------------
@@ -194,21 +216,25 @@ def test_autorizar_guarda_a_conta_sem_imprimir_segredo_codigo_nem_token(  # noqa
         """The real wait; once the link is printed, the browser comes back with the state in it."""
         def pronto(redirect):
             ao_pronto(redirect)
-            _voltar(f"{redirect}?code={CODIGO}&state={_estado_do_link(capsys.readouterr().out)[0]}")
+            impresso.append(capsys.readouterr().out)
+            voltas.append(_voltar(f"{redirect}?code={CODIGO}&state={_estado_do_link(impresso[0])[0]}"))
         return original(porta, estado, pronto)
 
+    impresso, voltas = [], []
     monkeypatch.setattr(contas, "esperar_volta", esperar)
     assert _agenda(arquivo, "autorizar", "ana", str(json_do_cliente)) == 0
+    voltas[0][0].join()
+    assert voltas[0][1][0].status_code == 200
     saida = capsys.readouterr()
     assert "autorizada" in saida.out
     for valor in (SEGREDO, CODIGO, REFRESH, ACESSO):
-        assert valor not in saida.out + saida.err
+        assert valor not in impresso[0] + saida.out + saida.err
     assert contas.credenciais(conn, ana) == {"client_id": "cliente-falso.apps.exemplo", "client_secret": SEGREDO,
                                              "refresh_token": REFRESH}
     assert google_falso[0][:4] == ("trocar", "cliente-falso.apps.exemplo", SEGREDO, CODIGO)
 
 
-def test_autorizar_com_state_errado_nao_guarda_nada(  # noqa: PLR0913 -- one fixture per thing it checks
+def test_autorizar_com_a_volta_recusada_nao_guarda_nada(  # noqa: PLR0913 -- one fixture per thing it checks
         arquivo, conn, json_do_cliente, google_falso, monkeypatch, capsys):
     monkeypatch.setattr(contas, "esperar_volta",
                         lambda porta, estado, ao_pronto: (_ for _ in ()).throw(contas.ErroConta("link incompleto; nada mudou")))
@@ -232,7 +258,7 @@ def test_autorizar_mostra_o_erro_do_google_sem_gravar(arquivo, conn, json_do_cli
         raise google.ErroGoogle(400, "invalid_grant")
 
     monkeypatch.setattr(google, "trocar_codigo", trocar)
-    monkeypatch.setattr(contas, "esperar_volta", lambda porta, estado, ao_pronto: (CODIGO, "http://localhost:1/"))
+    monkeypatch.setattr(contas, "esperar_volta", lambda porta, estado, ao_pronto: (CODIGO, "http://127.0.0.1:1/"))
     assert _agenda(arquivo, "autorizar", "ana", str(json_do_cliente)) == 1
     assert "invalid_grant" in capsys.readouterr().err
     assert contas.contas(conn) == []

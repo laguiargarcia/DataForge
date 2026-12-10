@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 
 CONJUNTO = "conjunto"
 ESPERA = 300.0   # seconds the command waits for the browser to come back
+MUDA = 5.0       # seconds a connection that opened and sends nothing may hold that wait
 _TABELAS = (
     """CREATE TABLE IF NOT EXISTS agenda_contas (
         pessoa TEXT PRIMARY KEY,
@@ -117,6 +118,8 @@ def _volta(estado: str):
     favicon) are answered 404 and do not count."""
 
     class Volta(BaseHTTPRequestHandler):
+        timeout = MUDA
+
         def do_GET(self):
             consulta = parse_qs(urlsplit(self.path).query)
             if not {"code", "error", "state"} & consulta.keys():
@@ -144,17 +147,23 @@ def _volta(estado: str):
     return Volta
 
 
+class _Servidor(HTTPServer):
+    """Refuses a port already in use: with HTTPServer's address reuse, Windows would bind it anyway
+    and the browser's return could land on the other program."""
+    allow_reuse_address = False
+
+
 def esperar_volta(porta: int, estado: str, ao_pronto, espera: float = ESPERA) -> tuple[str, str]:
     """Listen on 127.0.0.1:<porta> (0 picks a free one), call ``ao_pronto(redirect)`` once it listens
     and serve one callback. Answers ``(codigo, redirect)``; a wrong or missing ``state``, a refusal
     or the wait (<espera> seconds) running out is an ``ErroConta``."""
     try:
-        servidor = HTTPServer(("127.0.0.1", porta), _volta(estado))
-    except OSError as erro:
-        raise ErroConta(f"não consegui abrir a porta {porta} deste computador ({erro.strerror})") from erro
+        servidor = _Servidor(("127.0.0.1", porta), _volta(estado))
+    except (OSError, OverflowError) as erro:
+        raise ErroConta(f"não consegui abrir a porta {porta} deste computador ({erro})") from erro
     with servidor:
         servidor.codigo, servidor.recusada, servidor.timeout = None, False, 1.0
-        redirect = f"http://localhost:{servidor.server_address[1]}/"
+        redirect = f"http://127.0.0.1:{servidor.server_address[1]}/"
         ao_pronto(redirect)
         limite = time.monotonic() + espera
         while servidor.codigo is None and not servidor.recusada and time.monotonic() < limite:
