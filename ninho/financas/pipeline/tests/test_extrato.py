@@ -463,7 +463,7 @@ def rodar(capsys, monkeypatch):
     de mentira ou None (o import falha). Devolve o código de saída e o que ela imprimiu, como um processo: um
     SystemExit com texto sai 1 com o texto no stderr."""
     def _rodar(ws, pypdf=pypdf):
-        monkeypatch.setitem(sys.modules, "pypdf", pypdf)
+        monkeypatch.setitem(sys.modules, "pypdf", pypdf)  # noqa: DF007 -- troca a biblioteca de terceiro e não código do produto
         ns = _delta_util.run_script("cleansed2curated", "cleansed2curated_extrato",
                                     ["--source", "extratos", "--target", "curated"], ws / "data")
         saida = capsys.readouterr()

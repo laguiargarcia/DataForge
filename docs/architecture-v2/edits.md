@@ -43,8 +43,8 @@ categories and rules when empty, on every `finance_demo` run; it does not run in
 - A test that the pipeline opens the edits read-only (a write attempt from a pipeline script fails).
 - A test that one edit, then "apply", changes the published table and brings the two version
   numbers together.
-- A quality-gate rule, still to be written, refuses `sys.path` tricks to reach the rules: they are
-  imported as a package.
+- A quality-gate rule refuses `sys.path` tricks to reach the rules: they are imported as a package
+  (DF007, `docs/quality-gate.md`; df-8x0m.23.14.5).
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Tests in `tests/ninho/test_edicoes.py`
 unless said otherwise:
@@ -59,11 +59,11 @@ unless said otherwise:
   with the server as a process over HTTP, `tests/ninho/test_esqueleto.py`.
 - only the server writes, and never into a folder that is not a workspace:
   `test_pasta_que_nao_e_um_workspace_nao_ganha_banco`, `test_as_edicoes_sao_o_arquivo_da_conexao_banco_app_do_workspace`.
+- no `sys.path` trick reaches the rules (the package `ninho.financas.regras` since df-8x0m.23.14.4):
+  DF007, `tests/test_quality_gate.py::test_the_real_ninho_passes_df007` (df-8x0m.23.14.5).
 
-Left for later: the `sys.path` rule of the quality gate (df-8x0m.23.14.5; the rules themselves are the
-package `ninho.financas.regras` since df-8x0m.23.14.4); the seed
-of categories and rules is still written by the pipeline (`carga_inicial_edicao`), so "one writer"
-holds for everything but that seed.
+Left for later: the seed of categories and rules is still written by the pipeline
+(`carga_inicial_edicao`), so "one writer" holds for everything but that seed.
 
 ## Edits per person (df-8x0m.23.6.8.2, 2026-12-02)
 

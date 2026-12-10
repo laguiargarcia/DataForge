@@ -335,6 +335,37 @@ def test_the_real_ninho_passes_df006():
     assert [f for f in gate.project_rules(files) if f.code == "DF006"] == []
 
 
+def test_ninho_reaches_its_code_as_a_package_never_through_sys_path_or_sys_modules(tmp_path, monkeypatch):
+    """df-8x0m.23.14.5: in ninho/ any sys.path and any change of sys.modules is DF007; reading sys.modules is
+    not, a change of a third-party module takes a noqa with a reason, and outside ninho/ the rule is silent."""
+    source = (
+        "import sys\n"
+        "import sys as s\n"
+        "from sys import path\n"
+        "sys.path.insert(0, 'x')\n"
+        "s.path.append('x')\n"
+        "sys.path = ['x']\n"
+        "sys.modules['ninho.m'] = object()\n"
+        "del sys.modules['ninho.m']\n"
+        "sys.modules.update({})\n"
+        "monkeypatch.setitem(sys.modules, 'ninho.m', None)\n"
+        "patch.dict(sys.modules, values={})\n"
+        "dono = sys.modules['ninho.m']\n"
+        "dono = sys.modules.get('ninho.m')\n"
+        "monkeypatch.setitem(sys.modules, 'pypdf', None)  # noqa: DF007 -- a fake third-party library\n"
+        "monkeypatch.setitem(sys.modules, 'pypdf', None)  # noqa: DF007\n"
+    )
+    found = rules_for(tmp_path, monkeypatch, "ninho/financas/pipeline/tests/test_m.py", source)
+    assert sorted(found) == [("DF001", 15), *[("DF007", n) for n in (3, 4, 5, 6, 7, 8, 9, 10, 11)]]
+    for elsewhere in ("dataforge/m.py", "scripts/m.py", "tests/test_m.py"):
+        assert rules_for(tmp_path, monkeypatch, elsewhere, source) == [("DF001", 15)]
+
+
+def test_the_real_ninho_passes_df007():
+    files = [p.relative_to(REAL_ROOT).as_posix() for p in (REAL_ROOT / "ninho").rglob("*.py")]
+    assert [f for f in gate.project_rules(files) if f.code == "DF007"] == []
+
+
 def tree(tmp_path, monkeypatch, files: dict[str, str]) -> list[str]:
     """Write these files under a fake ROOT and return their paths, as the gate lists them."""
     monkeypatch.setattr(gate, "ROOT", tmp_path)
