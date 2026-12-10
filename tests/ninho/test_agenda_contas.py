@@ -72,10 +72,11 @@ def _estado_do_link(saida):
     return parametros["state"], parametros["redirect_uri"]
 
 
-def _voltar(url):
-    """The browser coming back, from another thread because the command waits for it."""
+def _voltar(*urls):
+    """The browser coming back, from another thread because the command waits for it; several
+    addresses are asked one after the other, each only once the one before was answered."""
     resposta = []
-    thread = threading.Thread(target=lambda: resposta.append(httpx.get(url, timeout=5)))
+    thread = threading.Thread(target=lambda: resposta.extend(httpx.get(url, timeout=5) for url in urls))
     thread.start()
     return thread, resposta
 
@@ -166,13 +167,11 @@ def test_um_pedido_sem_nada_nao_conta_como_a_volta():
     achado = []
 
     def ao_pronto(redirect):
-        achado.append(_voltar(f"{redirect}favicon.ico"))
-        achado.append(_voltar(f"{redirect}?code={CODIGO}&state=e"))
+        achado.append(_voltar(f"{redirect}favicon.ico", f"{redirect}?code={CODIGO}&state=e"))
 
     assert contas.esperar_volta(0, "e", ao_pronto)[0] == CODIGO
-    for thread, _ in achado:
-        thread.join()
-    assert achado[0][1][0].status_code == 404
+    achado[0][0].join()
+    assert [resposta.status_code for resposta in achado[0][1]] == [404, 200]
 
 
 def test_sem_volta_a_espera_acaba():
