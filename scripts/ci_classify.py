@@ -3,7 +3,8 @@
 Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
 library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`,
 `testloop=true` or `testloop=false`, `getfinance=true` or `getfinance=false`, `gui=true` or
-`gui=false` and `smoke=true` or `smoke=false` for $GITHUB_OUTPUT; the reasons go to stderr.
+`gui=false`, `smoke=true` or `smoke=false` and `motor=true` or `motor=false` for $GITHUB_OUTPUT; the
+reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
 --default-branch) and every path it changes, against the merge base with --base-ref, is a doc: under docs/ or arquitetura/, or a *.md file with no scripts/, tests/ or dataforge/ folder
@@ -45,6 +46,13 @@ apart from SMOKE_LEFT_OUT (the finance workspace's folder in ninho/, which the w
 both telas-ninho and windows-smoke are skipped, one output for the two because the smoke packs the
 screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyway, so for the smoke this
 list is the only protection (docs/testing.md). Anything else is true, as for testloop.
+
+`motor` (df-8x0m.23.14.7) is false only on a pull_request into the default branch whose changed paths
+(read the same way) are each under the product's folder (PRODUCT, ninho/, the finance pipeline included)
+or a doc, none of them a symbolic link: the change touches nothing the engine's jobs test. Then CI skips
+the engine's jobs and runs the product's tests on their own. The wall is one-way (Lucas, 2026-12-10): the
+product runs on the engine, so a change to dataforge/ still runs the product's jobs; that is the job of
+the other outputs, which this one does not change. Anything else is true, as for testloop.
 
     python3 scripts/ci_classify.py --event pull_request --base-ref origin/main --base-branch main --default-branch main
     python3 scripts/ci_classify.py --event push
@@ -108,6 +116,9 @@ SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/", *
 # Inside ninho/ but not the smoke's: the finance workspace, which the wheel leaves out
 # ([tool.setuptools.packages.find] exclude) and the deploy mirrors on its own.
 SMOKE_LEFT_OUT = (f"{finance_workspace.FOLDER}/",)
+# The product's folder: a PR that changes only paths under it (or docs) touches nothing the engine's
+# jobs test (df-8x0m.23.14.7).
+PRODUCT = "ninho/"
 # A git ref name, never an option: a leading "-" would make git read it as a flag.
 REF = re.compile(r"[A-Za-z0-9_.][A-Za-z0-9_./-]*")
 
@@ -142,6 +153,14 @@ def not_docs(paths: list[str], links: set[str]) -> list[str]:
 
 def docs_only(event: str, paths: list[str], links: set[str], base_branch: str, default_branch: str) -> bool:
     return into_default(event, base_branch, default_branch) and bool(paths) and not not_docs(paths, links)
+
+
+def touches_engine(into: bool, paths: list[str], links: set[str]) -> bool:
+    """False only for a PR into the default branch (`into`) whose non-empty list of paths has each one under
+    PRODUCT or a doc, none a symbolic link."""
+    if not (into and paths):
+        return True
+    return any(p in links or not p.startswith(PRODUCT) for p in not_docs(paths, links))
 
 
 def changed_paths(repo: Path, base_ref: str) -> tuple[list[str], set[str]]:
@@ -189,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
                                    ("gui", GUI_PATHS, ()), ("smoke", SMOKE_PATHS, SMOKE_LEFT_OUT)):
         answer = touches(listed, into, paths, left_out)
         print(f"{name}={'true' if answer else 'false'}")
+    print(f"motor={'true' if touches_engine(into, paths, links) else 'false'}")
     return 0
 
 

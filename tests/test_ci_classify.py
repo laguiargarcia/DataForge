@@ -101,7 +101,7 @@ def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event)
     repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
     assert _answer(repo, "docs_only", event) == "false"
     proc = _run(repo, "--event", event)
-    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\nsmoke=true\n")
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\nsmoke=true\nmotor=true\n")
 
 
 @needs_git
@@ -540,3 +540,48 @@ def test_the_smoke_paths_cover_what_the_two_jobs_cite():
             "ninho/telas/.node-version", "ninho/telas/package-lock.json"} <= cited, "the reader has lost its sight"
     assert [path for path in sorted(cited)
             if not classifier.is_listed(path, classifier.SMOKE_PATHS) and not classifier.is_listed(path + "/", classifier.SMOKE_PATHS)] == []
+
+
+MOTOR_CHANGES = [
+    pytest.param(_adds({"ninho/servidor/a.py": "x\n"}), "false", id="ninho-server"),
+    pytest.param(_adds({f"{WS}/scripts/a.py": "x\n"}), "false", id="the-finance-pipeline"),
+    pytest.param(_adds({"ninho/telas/src/a.tsx": "x\n"}), "false", id="a-screen"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "docs/a.md": "b\n", "arquitetura/x.c4": "y\n"}), "false", id="ninho-and-docs"),
+    pytest.param(_adds({"dataforge/gui/a.py": "x\n"}), "true", id="the-engine"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "dataforge/a.py": "y\n"}), "true", id="ninho-and-the-engine"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "scripts/a.py": "y\n"}), "true", id="ninho-and-scripts"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "tests/ninho/test_a.py": "y\n"}), "true", id="ninho-and-its-tests-in-tests"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "pyproject.toml": "y\n"}), "true", id="ninho-and-pyproject"),
+    pytest.param(_adds({"ninho/a.py": "x\n", "uv.lock": "y\n"}), "true", id="ninho-and-the-lock"),
+    pytest.param(_adds({"ninho/a.py": "x\n", ".github/workflows/ci.yml": "y\n"}), "true", id="ninho-and-the-workflow"),
+    pytest.param(lambda repo: ((repo / "ninho").mkdir(), _git(repo, "mv", "dataforge/m.py", "ninho/m.py")), "true",
+                 id="renamed-from-the-engine-into-ninho"),
+    pytest.param(lambda repo: ((repo / "ninho").mkdir(), (repo / "ninho" / "link").symlink_to("../dataforge/m.py")),
+                 "true", id="a-symbolic-link-in-ninho"),
+    pytest.param(_adds({"ninho.py": "x\n"}), "true", id="a-name-that-only-starts-like-ninho"),
+    pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "true", id="another-workspace"),
+    pytest.param(lambda repo: None, "true", id="no-changed-file"),
+]
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), MOTOR_CHANGES)
+def test_motor_is_false_only_when_every_path_is_ninho_or_a_doc(tmp_path, change, expected):
+    """df-8x0m.23.14.7.2: one-way wall (Lucas, 2026-12-10): only a PR that touches nothing but ninho/ and docs skips the engine's jobs."""
+    assert _answer(_repo(tmp_path, change), "motor") == expected
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_motor_is_true_on_an_event_that_is_not_a_pull_request(tmp_path, event):
+    assert _answer(_repo(tmp_path, _adds({"ninho/a.py": "x\n"})), "motor", event) == "true"
+
+
+@needs_git
+@pytest.mark.parametrize("branches", [
+    pytest.param(("--base-branch", "feat/a", "--default-branch", "main"), id="into-a-feature-branch"),
+    pytest.param(("--base-branch", "", "--default-branch", ""), id="both-empty"),
+])
+def test_motor_is_true_on_a_pull_request_into_another_branch(tmp_path, branches):
+    repo = _repo(tmp_path, _adds({"ninho/a.py": "x\n"}))
+    assert _answer(repo, "motor", "pull_request", *branches) == "true"
