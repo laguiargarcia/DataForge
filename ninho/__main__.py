@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from ninho.agenda import contas, google
-from ninho.financas import donos, edicoes, leitura
+from ninho.financas import donos, edicoes, leitura, pastas
 from ninho.servidor import banco, pessoas
 
 
@@ -119,7 +119,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def _contas_sem_dono(args: argparse.Namespace) -> None:
     workspace = _workspace(args.workspace)
-    with banco.aberto(_arquivo(args.banco)) as conn:
+    arquivo = _arquivo(args.banco)
+    if motivo := pastas.recusa(workspace, arquivo):
+        raise Erro(f"{motivo}; nada mudou")
+    with banco.aberto(arquivo) as conn:
         achada = pessoas.achar(conn, args.nome)
         if achada is None:
             raise pessoas.Ausente(args.nome.strip())

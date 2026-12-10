@@ -55,20 +55,13 @@ def _workspace() -> Path:
 
 
 def _confere_estado(workspace: Path) -> None:
-    """With a state folder (``NINHO_FINANCAS_ESTADO``), it must exist and its ``banco_app`` must be the
-    file of ``NINHO_BANCO``: a state folder at another depth than the workspace would have the connection
-    name another file, and the server would create an empty edits database there (df-8x0m.23.14.13.5)."""
-    if os.environ.get(pastas.ESTADO) is None:  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
-        return
-    if not pastas.estado(workspace).is_dir():
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"{pastas.ESTADO} não é uma pasta")
+    """503 when the state folder cannot be used (``pastas.recusa``, df-8x0m.23.14.13.5)."""
     try:
-        do_app = banco.caminho().resolve()
+        motivo = pastas.recusa(workspace, banco.caminho())
     except banco.SemBanco as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
-    if pastas.conexao(workspace, "banco_app").resolve() != do_app:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                            f"o banco_app das conexões, na pasta de {pastas.ESTADO}, não é o arquivo de NINHO_BANCO")
+    if motivo:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, motivo)
 
 
 Workspace = Annotated[Path, Depends(_workspace)]

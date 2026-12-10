@@ -6,6 +6,7 @@ import shutil
 import pytest
 
 from ninho import banco as banco_de_edicoes
+from ninho.__main__ import main
 from ninho.financas import avisos, leitura, pastas
 from tests.ninho.conftest import AUTH, IDS, com_ana_e_beto
 
@@ -52,11 +53,20 @@ def test_a_state_folder_at_another_depth_is_refused_and_creates_nothing(cliente,
     raso = workspace.parents[1] / "raso"
     shutil.move(estado, raso)
     monkeypatch.setenv(pastas.ESTADO, str(raso))
-    antes = sorted(tmp_path.rglob("*"))
+    errado = banco_de_edicoes.caminho(workspace).resolve()
+    assert errado.parent.name == "ninho-dados"
+    assert not errado.parent.exists()
     for rota in ROTAS:
         r = cliente.get(rota, auth=AUTH)
         assert (r.status_code, "NINHO_BANCO" in r.json()["detail"]) == (503, True), rota
-    assert sorted(tmp_path.rglob("*")) == antes
+    assert main(["financas", "contas-sem-dono", "ana", "--workspace", str(workspace)]) == 1   # the command too
+    assert not errado.parent.exists()
+
+
+def test_an_empty_variable_is_the_same_as_unset(cliente, workspace, monkeypatch):
+    monkeypatch.setenv(pastas.ESTADO, "")
+    assert pastas.estado(workspace) == workspace
+    assert cliente.get("/api/financas/meses", auth=AUTH).status_code == 200
 
 
 @pytest.mark.parametrize("pasta", ["nao-existe", "arquivo"])
