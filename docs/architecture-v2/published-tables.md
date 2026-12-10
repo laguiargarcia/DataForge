@@ -142,6 +142,8 @@ the lists are of each person's own last card month. With one owner every table i
 
 - The pipeline is the only writer of the lake and owns the published list and its schema.
 - The server only reads. It never writes to the lake and never reads an internal table.
+- Both find the lake in the workspace's state folder: the pipeline in `DATAFORGE_WORKSPACE_STATE`,
+  the server in `NINHO_FINANCAS_ESTADO`; unset, the workspace folder (`ninho/financas/pastas.py`).
 - A schema change is made in the declaration, the pipeline and the server's route in the same change.
 
 ## Check

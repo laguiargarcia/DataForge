@@ -1,7 +1,7 @@
 """Reading the finance tables the pipeline publishes, read-only (docs/architecture-v2/published-tables.md).
 
 The server never writes to the lake and reads only published tables, straight from their Delta files
-under ``<workspace>/data/curated``. Every read goes through ``_ler``, given one of the table constants
+under ``data/curated`` of the workspace's state folder (``ninho.financas.pastas``). Every read goes through ``_ler``, given one of the table constants
 below: the quality gate refuses a table outside the pipeline's published list (rule DF006,
 docs/quality-gate.md). Every read runs on a pool whose threads live as long as the
 process: on Windows a Delta read on a thread that then ends crashes the process tens of reads later
@@ -13,6 +13,8 @@ from datetime import date, datetime
 from pathlib import Path
 
 import polars as pl
+
+from ninho.financas import pastas
 
 TABELA = "fact_transaction_classified"
 # The columns the route hands out, as the pipeline names them: what a screen needs to show a
@@ -144,7 +146,7 @@ def _ler(workspace: Path, tabela: str, consulta, camada: str = "curated") -> pl.
     """The table of the lake, under ``consulta``. The only read of the lake in ninho: the quality gate
     (DF006) refuses a ``tabela`` that is not one of this module's constants naming a published table,
     and a ``camada`` other than curated."""
-    caminho = workspace / "data" / camada / tabela
+    caminho = pastas.estado(workspace) / "data" / camada / tabela
     if not (caminho / "_delta_log").is_dir():
         raise TabelaAusente(str(caminho))
     try:

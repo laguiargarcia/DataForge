@@ -3,7 +3,7 @@ connection to that database, which every module uses, is ``ninho.servidor.banco`
 
 Each edit has an owner (a person's id). The edits are in the file the workspace's
 pipeline reads them from, so the pipeline sees an edit without a copy: the ``banco_app`` connection of
-the workspace (on prod, the file of ``NINHO_BANCO``; df-mqlg5.1). The server creates the file and
+the workspace, relative to its state folder (``ninho.financas.pastas``; on prod, the file of ``NINHO_BANCO``; df-mqlg5.1). The server creates the file and
 its tables on first use; the pipeline opens it read-only.
 """
 import sqlite3
@@ -11,17 +11,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-import yaml
-
+from ninho.financas import pastas
 from ninho.financas.regras import edicao
 
 
 def caminho(workspace: Path) -> Path:
     """The file where the finance edits are: the one the workspace's ``banco_app`` connection names,
     the same entry the pipeline reads, so the server and the pipeline can never name two files."""
-    texto = (workspace / "connections" / "connections.yaml").read_text(encoding="utf-8")
-    conexoes = yaml.safe_load(texto)["connections"]  # noqa: TID251 -- ninho cannot import dataforge.yamlio; this small file is read once per request
-    return workspace / conexoes["banco_app"]["path"]
+    return pastas.conexao(workspace, "banco_app")
 
 
 @contextmanager

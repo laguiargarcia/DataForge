@@ -1,11 +1,14 @@
 """The ninho house server (ADR 0006): ``uvicorn ninho.servidor.app:app``.
 
 Configuration comes from the environment, read on every request:
-- ``NINHO_WORKSPACE``: the GetFinance workspace folder, whose ``data/curated`` holds the published
-  tables (read by the finance routes, ``ninho.financas.rotas``);
+- ``NINHO_WORKSPACE``: the GetFinance workspace folder, whose ``connections.yaml`` the finance routes
+  (``ninho.financas.rotas``) read;
+- ``NINHO_FINANCAS_ESTADO`` (optional): the workspace's state folder, where its lake, notices and edits
+  live when they are kept apart from the code; unset, the workspace folder (``ninho.financas.pastas``).
+  When set, its ``banco_app`` connection must be the file of ``NINHO_BANCO``, or the finance routes answer 503;
 - ``NINHO_BANCO``: the app database, a SQLite file whose folder must exist (``ninho.servidor.banco``).
   Its table ``pessoas`` holds who may log in (``ninho.servidor.pessoas``), so without it every route
-  answers 503. Finances keeps its edits in the workspace, not here.
+  answers 503. Finances keeps its edits in the file of its ``banco_app`` connection.
 
 Login is a session per person (``ninho.servidor.dependencias``): ``POST /api/entrar`` checks a name
 and a password and answers the cookie of a session; ``POST /api/sair`` ends it. Every other ``/api/``

@@ -1,7 +1,7 @@
 """The pending notices of the pipeline, read-only (docs/architecture-v2/operations.md, "Notice of a failure").
 
 The pipeline writes one JSON line per notice in ``pendentes.jsonl`` under the workspace's ``avisos``
-connection and is the only one that writes or clears it (the file and its format:
+connection (relative to its state folder, ``ninho.financas.pastas``) and is the only one that writes or clears it (the file and its format:
 docs/caixas/casa.pipeline.validation.md, "The pending notices file"). The server only reads it, and
 hands out only the fields below, so nothing else a line may carry reaches a screen.
 """
@@ -9,7 +9,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-import yaml
+from ninho.financas import pastas
 
 ARQUIVO = "pendentes.jsonl"
 ULTIMA_BOA = "ultima_rodada_boa.json"   # beside it: when the last run where nothing failed ended
@@ -21,9 +21,7 @@ OBRIGATORIOS = ("kind", "key")
 
 def caminho(workspace: Path, arquivo: str = ARQUIVO) -> Path:
     """A file of the ``avisos`` entry of the workspace's connections, the one the pipeline writes: the notices by default."""
-    texto = (workspace / "connections" / "connections.yaml").read_text(encoding="utf-8")
-    conexoes = yaml.safe_load(texto)  # noqa: TID251 -- ninho cannot import dataforge.yamlio; this small file is read once per request
-    return workspace / conexoes["connections"]["avisos"]["path"] / arquivo
+    return pastas.conexao(workspace, "avisos") / arquivo
 
 
 def _aviso(linha: str) -> dict | None:

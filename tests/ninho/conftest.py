@@ -149,15 +149,20 @@ def custo_baixo(monkeypatch):
     monkeypatch.setattr(pessoas, "_P", 1)
 
 
-@pytest.fixture
-def banco(tmp_path, monkeypatch):
-    """The app database of the test (NINHO_BANCO), with ana and beto in it."""
-    arquivo = tmp_path / "ninho.db"
+def com_ana_e_beto(arquivo: Path) -> Path:
+    """<arquivo> as the app database (created when missing), with ana and beto able to log in."""
     with banco_do_app.aberto(arquivo) as conn:
         for nome, senha in (ANA, BETO):
             criada = pessoas.criar(conn, nome, senha, MODULOS[nome])
             with conn:
                 conn.execute("UPDATE pessoas SET id = ? WHERE id = ?", (IDS[nome], criada["id"]))
+    return arquivo
+
+
+@pytest.fixture
+def banco(tmp_path, monkeypatch):
+    """The app database of the test (NINHO_BANCO), with ana and beto in it."""
+    arquivo = com_ana_e_beto(tmp_path / "ninho.db")
     monkeypatch.setenv("NINHO_BANCO", str(arquivo))
     return arquivo
 

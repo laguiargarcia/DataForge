@@ -3,8 +3,9 @@ people who have the module ``financas``, and ``/api/admin/contas`` (``rotas_admi
 account is, which it mounts for people with the admin mark. Here the calls of the finance modules
 are only translated to HTTP.
 
-The routes read the GetFinance workspace named by ``NINHO_WORKSPACE`` (its ``data/curated`` holds
-the published tables) on every request; finances keeps its edits there until they are moved into the app database (``ninho/banco.py``).
+The routes read the GetFinance workspace named by ``NINHO_WORKSPACE`` on every request; its files of
+prod (``data/curated`` with the published tables, the notices, the edits) are in its state folder,
+``NINHO_FINANCAS_ESTADO`` or the workspace itself (``ninho.financas.pastas``); finances keeps its edits there until they are moved into the app database (``ninho/banco.py``).
 """
 import logging
 import os
@@ -18,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
-from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura
+from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura, pastas
 from ninho.servidor import banco, pessoas
 from ninho.servidor.dependencias import Pessoa, conexao
 
@@ -48,7 +49,26 @@ def _workspace() -> Path:
     if not (Path(pasta) / "workspace.yaml").is_file():
         # A wrong folder must not be answered as "no data", nor get an app database created in it.
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "NINHO_WORKSPACE não é um workspace")
-    return Path(pasta).resolve()
+    workspace = Path(pasta).resolve()
+    _confere_estado(workspace)
+    return workspace
+
+
+def _confere_estado(workspace: Path) -> None:
+    """With a state folder (``NINHO_FINANCAS_ESTADO``), it must exist and its ``banco_app`` must be the
+    file of ``NINHO_BANCO``: a state folder at another depth than the workspace would have the connection
+    name another file, and the server would create an empty edits database there (df-8x0m.23.14.13.5)."""
+    if os.environ.get(pastas.ESTADO) is None:  # noqa: TID251 -- ninho reads its own environment; dataforge.compat is the engine's
+        return
+    if not pastas.estado(workspace).is_dir():
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"{pastas.ESTADO} não é uma pasta")
+    try:
+        do_app = banco.caminho().resolve()
+    except banco.SemBanco as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(erro)) from erro
+    if pastas.conexao(workspace, "banco_app").resolve() != do_app:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            f"o banco_app das conexões, na pasta de {pastas.ESTADO}, não é o arquivo de NINHO_BANCO")
 
 
 Workspace = Annotated[Path, Depends(_workspace)]
