@@ -54,6 +54,10 @@ FIRST_PARTY = ("dataforge", "ninho", "tests")
 # Where a file the import graph cannot see is a shared file. Not ninho/: its files that are not Python
 # (the screens, the jobs, the docs) are read by no target.
 SHARED_WHEN_INVISIBLE = ("dataforge", "tests")
+# Not tests/ninho/ either: ninho's own tests and their data, which no target lists or copies
+# (testloop.toml). A PR that touches only the product deletes or renames them without picking the
+# engine's targets (df-8x0m.23.14.7).
+PRODUCT_TESTS = "tests/ninho/"
 # Repo tooling: its modules are followed too (a script split into sibling modules, df-n8ac.36), but a
 # file there that is not Python is no shared file: scripts/ holds many tools no target runs.
 SCRIPTS = "scripts"
@@ -218,7 +222,7 @@ def dependencies(repo: Path, roots: list[str]) -> set[str]:
 
 def _invisible(repo: Path, rel: str) -> bool:
     """A change the import graph cannot see: data files, or Python files that are gone."""
-    if rel.split("/")[0] not in SHARED_WHEN_INVISIBLE:
+    if rel.split("/")[0] not in SHARED_WHEN_INVISIBLE or rel.startswith(PRODUCT_TESTS):
         return False
     return not rel.endswith(".py") or not (repo / rel).is_file()
 

@@ -332,14 +332,15 @@ jobs:
         run: uv sync --frozen
       - name: Tests that read the product
         shell: bash   # pipefail: pytest's exit code survives the tee
-        # Windows: only stdout/stderr become UTF-8, as in tests-windows-shard (df-p0wm).
-        env: { COVERAGE_CORE: sysmon, PYTHONIOENCODING: utf-8, OS: "${{ runner.os }}" }
+        # Windows: only stdout/stderr become UTF-8, as in tests-windows-shard (df-p0wm). RUNNER_OS comes from
+        # the runner: Windows' own OS variable stays as prod has it.
+        env: { COVERAGE_CORE: sysmon, PYTHONIOENCODING: utf-8 }
         run: |
           mkdir -p report
           cov=()
-          if [ "$OS" = Linux ]; then cov=(--cov=ninho --cov-branch --cov-report=); fi
+          if [ "$RUNNER_OS" = Linux ]; then cov=(--cov=ninho --cov-branch --cov-report=); fi
           uv run --frozen --no-sync python -m pytest tests -p tests.marca_produto -m 'ninho and not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
-            -n auto --randomly-seed=${{ github.run_id }} "${cov[@]}" 2>&1 | tee "report/tests-ninho-$OS.txt"
+            -n auto --randomly-seed=${{ github.run_id }} "${cov[@]}" 2>&1 | tee "report/tests-ninho-$RUNNER_OS.txt"
       - name: Name the coverage data after the job
         if: always() && runner.os == 'Linux'
         run: if [ -f .coverage ]; then mv .coverage .coverage.ninho; fi
