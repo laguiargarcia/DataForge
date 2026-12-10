@@ -196,12 +196,19 @@ def workspace_state(workspace_dir: Path) -> Path:
     writes live (its triggers, its run history, its env file and the relative paths of its
     connections). It is the ``state`` of the folder's registry entry, else the folder itself.
 
-    ``workspace_dir`` is the folder as ``resolve_workspace`` gives it (a registered one is already
-    resolved). It is compared as given, never resolved on disk: it may come from a name in a request
-    (Sonar S6549).
+    The folder is compared as text made absolute and case-normalized (a relative path, ``..`` or
+    the other case on Windows find the same entry), never resolved on disk: it may come from a name
+    in a request (Sonar S6549). A link to a registered folder is not followed and is its own state
+    folder; every caller gets the folder from ``resolve_workspace`` or ``list_workspaces``.
     """
     folder = Path(workspace_dir)
-    return next((state for f, state in _registry_entries().values() if f == folder), folder)
+    key = _path_key(folder)
+    return next((state for f, state in _registry_entries().values() if _path_key(f) == key), folder)
+
+
+def _path_key(path: Path) -> str:
+    """A path as text that compares equal for two spellings of one folder, without touching the disk."""
+    return os.path.normcase(os.path.abspath(path))
 
 
 def workspace_db(workspace_dir: Path) -> Path:

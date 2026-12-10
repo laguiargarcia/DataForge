@@ -1,5 +1,6 @@
 """Rules of dataforge/compat.py, the one place that turns names, DATAFORGE_HOME and paths into
 filesystem paths and database URLs (docs/subsystems/compat.md)."""
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -432,6 +433,32 @@ def test_the_state_folder_is_the_registered_one_else_the_workspace_folder(with_s
             assert workspace_name(folder) == "fin"
             assert workspace_state(resolve_workspace("fin")) == (state if with_state else folder)
             assert workspace_state(home / "workspaces" / "avulso") == home / "workspaces" / "avulso"
+
+
+_SPELLINGS = {
+    "relative": lambda folder: Path(os.path.relpath(folder)),
+    "dot-dot": lambda folder: folder / ".." / folder.name,
+    "other case": lambda folder: Path(str(folder).swapcase()),
+}
+
+
+@given(st.sampled_from(sorted(_SPELLINGS)))
+def test_another_spelling_of_a_registered_folder_finds_its_state_folder(spelling):
+    """Relative, with '..' or (where the OS ignores case) in the other case, the folder still finds its
+    state folder: it never falls silently back to the code folder (df-8x0m.23.14.13.8)."""
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d).resolve()
+        folder, state = root / "codigo" / "fin", root / "dados" / "fin"
+        folder.mkdir(parents=True)
+        state.mkdir(parents=True)
+        (folder / "workspace.yaml").write_bytes(b"name: fin\n")
+        _registry(root, yamlio.dump({"fin": {"folder": folder.as_posix(), "state": state.as_posix()}}))
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setenv("DATAFORGE_HOME", str(root))
+            mp.chdir(root)
+            written = _SPELLINGS[spelling](folder)
+            same_case = os.path.normcase("A") == "A" and spelling == "other case"
+            assert workspace_state(written) == (written if same_case else state)
 
 
 @pytest.mark.parametrize("with_state", [True, False])
