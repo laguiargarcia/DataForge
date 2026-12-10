@@ -132,7 +132,12 @@ model {
   casaAlvo.servidorAlvo -[leitura]-> casaAlvo.lagoAlvo 'Só leitura, pelas tabelas publicadas'
   casaAlvo.servidorAlvo -> casaAlvo.dataforgeAlvo 'Pede o job e acompanha pela interface pública (run --detach / run-state --wait)'
   casaAlvo.dataforgeAlvo -> casaAlvo.historicoAlvo 'Lê e escreve (único escritor)'
-  casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)'
+  casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo 'Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE' {
+    #muda
+    metadata {
+      bead 'df-8x0m.23.14.13'
+    }
+  }
   casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e publicado (único escritor); o job backup copia o raw' {
     #muda
     metadata {
@@ -218,10 +223,10 @@ views {
     // (componentes-alvo.c4; df-8x0m.23.47.12).
     exclude casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.lagoAlvo
     exclude casaAlvo.pipelineAlvo.publicadasAlvo -> casaAlvo.lagoAlvo
-    // Depois das regras de tag: as setas de contêiner sem marca levam a cor de sem marca, não a de
-    // uma seta de componente marcada juntada nelas (componentes-alvo.c4, cabeçalho).
+    // Depois das regras de tag: as setas de contêiner levam a cor da sua marca, não a de uma seta de
+    // componente juntada nelas (componentes-alvo.c4, cabeçalho).
     include casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo with {
-      color gray
+      color amber
     }
     include casaAlvo.dataforgeAlvo -> agendadorAlvo with {
       color gray
