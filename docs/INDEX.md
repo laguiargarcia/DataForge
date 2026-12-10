@@ -92,7 +92,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.pipeline.arquivosWorkspace.md | Arquivos do workspace: workspace.yaml, jobs, conexões e config | Working on the C4 box casaHoje.pipelineHoje.arquivosWorkspaceHoje, casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo or the code it covers |
 | docs/caixas/casa.pipeline.backupDados.md | backup | Working on the C4 box casaHoje.pipelineHoje.backupDadosHoje, casaAlvo.pipelineAlvo.backupDadosAlvo or the code it covers |
 | docs/caixas/casa.pipeline.cleansed2curated.md | cleansed2curated | Working on the C4 box casaHoje.pipelineHoje.cleansed2curatedHoje, casaAlvo.pipelineAlvo.cleansed2curatedAlvo or the code it covers |
-| docs/caixas/casa.pipeline.conferencias.md | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje or the code it covers |
+| docs/caixas/casa.pipeline.conferencias.md | Regras de conferência e extrato | Working on the C4 box casaHoje.pipelineHoje.conferenciasHoje, casaAlvo.pipelineAlvo.conferenciasAlvo or the code it covers |
 | docs/caixas/casa.pipeline.functions.md | functions | Working on the C4 box casaHoje.pipelineHoje.functionsHoje or the code it covers |
 | docs/caixas/casa.pipeline.landing.md | landing | Working on the C4 box casaHoje.pipelineHoje.landingHoje, casaAlvo.pipelineAlvo.landingAlvo or the code it covers |
 | docs/caixas/casa.pipeline.pastaScripts.md | Pasta dos scripts (scripts/) | Working on the C4 box casaHoje.pipelineHoje.pastaScriptsHoje or the code it covers |
