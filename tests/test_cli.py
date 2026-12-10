@@ -11,6 +11,22 @@ from dataforge.cli import app
 runner = CliRunner()
 
 
+
+@pytest.mark.parametrize("version", ["0.1.0", "9.8.7"])
+def test_version_prints_the_installed_distribution_s_version_and_exits_0(monkeypatch, version):
+    """df-8x0m.23.14.8.2: read from the installed metadata, so the prod check sees the wheel it got. Eager:
+    it answers before any command is required."""
+    asked = []
+    monkeypatch.setattr(cli.metadata, "version", lambda name: asked.append(name) or version)
+    result = runner.invoke(app, ["--version"])
+    assert (result.exit_code, result.output, asked) == (0, f"dataforge {version}\n", ["dataforge"])
+
+
+def test_without_version_a_command_is_still_required():
+    result = runner.invoke(app, [])
+    assert result.exit_code == 2
+    assert "Missing command" in result.output
+
 def test_validate_missing_workspace(tmp_path, monkeypatch):
     """validate with no workspace.yaml in CWD and no --workspace flag must exit non-zero."""
     monkeypatch.chdir(tmp_path)
