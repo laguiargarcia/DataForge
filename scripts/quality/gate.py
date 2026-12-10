@@ -70,8 +70,11 @@ LAKE_READ_HOME = ("ninho/financas/leitura.py", "_ler")
 LAKE_READERS = {"read_delta", "scan_delta", "read_parquet", "scan_parquet", "DeltaTable"}
 PUBLISHED_LIST = "ninho/financas/publicadas/__init__.py"
 PUBLISHED_LAYER = "curated"
+# ninho/ imports its own code as a package (docs/architecture-v2/edits.md, "Check"): a file there never names
+# sys.path, and changes sys.modules only with a noqa that says why (DF007). Reading sys.modules is fine.
+SYS_MODULES_WRITES = {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
 # The project rules a line may suppress with `# noqa: <code> -- why` (the reason is DF001's to demand).
-SUPPRESSIBLE = {"DF006"}
+SUPPRESSIBLE = {"DF006", "DF007"}
 NOQA_CODES = re.compile(r"#\s*noqa:\s*(?P<codes>[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+)*)")
 # A workspace script (<workspace>/scripts/**, finance_workspace.split) is alive when a job.yaml runs it or
 # another file of the workspace outside its tests names it: imports it, or spells "<name>.py" in a string (the
@@ -276,7 +279,8 @@ def _tokens(rel: str) -> list[tokenize.TokenInfo]:
 def project_rules(files: list[str]) -> list[Finding]:
     """DF001 suppression without a reason; DF005 a noqa whose reason has a comma; DF002 SQLite URL spelled outside dataforge.compat;
     DF003 an app backend reading Delta without dataforge.delta_pool; DF006 ninho reading a lake table outside
-    the published list. (DF004 needs the whole workspace: orphan_scripts, in the full gate.)"""
+    the published list; DF007 ninho reaching code through sys.path or sys.modules. (DF004 needs the whole
+    workspace: orphan_scripts, in the full gate.)"""
     found = []
     published = published_tables() if any(_house_server(rel) for rel in files) else set()
     for rel in files:
@@ -286,6 +290,8 @@ def project_rules(files: list[str]) -> list[Finding]:
         here = [f for tok in tokens if (f := _token_rule(rel, tok, sqlite_allowed, backend)) is not None]
         if _house_server(rel):
             here += lake_reads(rel, published)
+        if rel.startswith(NINHO):
+            here += import_tricks(rel)
         suppressed = _suppressed(tokens)
         found += [f for f in here if f.code not in suppressed.get(f.line, set())]
     return found
@@ -463,6 +469,40 @@ def lake_reads(rel: str, published: set[str] | str) -> list[Finding]:
                                  "only there, so the gate sees each table it reads"))
         elif name == LAKE_READ_HOME[1] and not isinstance(node, ast.Constant) and id(node) not in called:
             found.append(Finding(rel, "DF006", node.lineno, "_ler used other than called: call it with a table constant"))
+    return found
+
+
+def _changes_modules(up: ast.AST | None) -> bool:
+    """`sys.modules`, whose parent node is ``up``, is a target (`sys.modules[k] = m`, `del sys.modules[k]`), has a method that changes it
+    called on it, or is handed to a call that may change it (`monkeypatch.setitem(sys.modules, ...)`)."""
+    return ((isinstance(up, ast.Subscript) and not isinstance(up.ctx, ast.Load))
+            or (isinstance(up, ast.Attribute) and up.attr in SYS_MODULES_WRITES)
+            or isinstance(up, ast.Call | ast.keyword))
+
+
+def import_tricks(rel: str) -> list[Finding]:
+    """DF007 in a file of ninho/: `sys.path` named at all, `sys.modules` changed, and `from sys import path` or
+    `modules` (a bare name the rule would lose). `import sys as s` counts as sys. Not caught: `sys.modules` bound
+    to another name and changed through it, `importlib` loading a file by its path."""
+    try:
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return []  # ruff reports the syntax error
+    meanings = _meanings(rel, tree)
+    parent = {id(child): node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found = [Finding(rel, "DF007", n.lineno, f"from sys import {a.name}: ninho imports its code as a package")
+             for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "sys"
+             for a in n.names if a.name in {"path", "modules"}]
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
+                and meanings.get(node.value.id, node.value.id) == "sys"):
+            continue
+        if node.attr == "path":
+            found.append(Finding(rel, "DF007", node.lineno, "sys.path in ninho: import the code as a package "
+                                 "(ninho.financas...), never by putting its folder on the path"))
+        elif node.attr == "modules" and _changes_modules(parent.get(id(node))):
+            found.append(Finding(rel, "DF007", node.lineno, "sys.modules changed in ninho: import the real module; "
+                                 "a fake of a third-party library takes '# noqa: DF007 -- why'"))
     return found
 
 
