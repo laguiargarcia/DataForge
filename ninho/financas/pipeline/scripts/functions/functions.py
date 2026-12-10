@@ -219,8 +219,21 @@ def _connection_config(name: str) -> dict:
         return yaml.safe_load(f)["connections"][name]
 
 
+# The engine gives every python task the workspace's state folder (df-8x0m.23.14.13.3): where the data,
+# the notices and the backups live when the registry keeps them apart from the code. Without it the
+# state folder is the workspace itself, as before. connections.yaml is code and stays read from the
+# workspace; its paths join the state folder, which sits at the workspace's depth so ../.. still lands
+# on the same folders (df-8x0m.23.14.13.4).
+WORKSPACE_STATE_ENV = "DATAFORGE_WORKSPACE_STATE"
+
+
+def _state_root() -> Path:
+    state = os.environ.get(WORKSPACE_STATE_ENV)
+    return Path(state) if state else _workspace_root()
+
+
 def _connection_root(name: str) -> Path:
-    return _workspace_root() / _connection_config(name)["path"]
+    return _state_root() / _connection_config(name)["path"]
 
 
 # The temp file write_parquet_partition writes before moving it onto data.parquet (df-ahua.10.5).

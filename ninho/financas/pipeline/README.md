@@ -62,6 +62,16 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
   them); prod's own files are never touched: `data/`, `.env`, `dataforge.db`, `report/`, `triggers/`
   and `deploy/.ledger/`.
 
+## The state folder
+
+The connection paths of `connections/connections.yaml` (the lake, the notices, the app database, the
+statements) and the backup's `destino` are relative to the workspace's **state folder**: the folder the
+engine passes to every python task in `DATAFORGE_WORKSPACE_STATE` (the `state` of the workspace in the
+registry, DataForge df-8x0m.23.14.13.3). Without the variable it is the workspace folder itself, as
+before. `connections.yaml`, `config/` and the scripts are code and are always read from the workspace.
+The state folder must sit at the same depth as the workspace, so `../../ninho-dados/` and
+`../../../_backups/` still name the same folders. The paths below are written from that folder.
+
 ## What is precious and what is not
 
 | Data | Rebuildable? | How |
@@ -91,7 +101,7 @@ Rules that follow from this table:
 
 `jobs/backup` (trigger `triggers/backup.yaml`, weekly) zips `data/raw/`, the statement PDFs of `../../ninho-dados/extratos/` (the connection `extratos`), the Delta folder
 `data/cleansed/holding_identities/` (where the lake has it) and a consistent copy of the house app's
-database (`../../ninho-dados/ninho.db`, the `banco_app` connection, with the finance edits in it; the job fails without it) into `../../../_backups/GetFinance/` (relative to the prod workspace, so
+database (`../../ninho-dados/ninho.db`, the `banco_app` connection, with the finance edits in it; the job fails without it) into `../../../_backups/GetFinance/` (relative to the state folder, so
 `projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
 `data/raw/`, `extratos/` over `../../ninho-dados/extratos/` and

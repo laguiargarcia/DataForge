@@ -5,7 +5,8 @@
 # se reconstrói do raw, menos cleansed.holding_identities (a identidade de cada holding, df-jppv.1), que vai
 # no zip (df-jppv.9); curated é recriado a cada run. A pasta de extratos e a tabela de identidades (lago de
 # antes da df-jppv.1) podem não existir ainda: o zip vai sem elas. Sem raw ou sem o banco do app o job falha.
-# Flat, top-to-bottom. --destino é relativo à raiz do workspace (vale igual no WSL e no Windows).
+# Flat, top-to-bottom. --destino é relativo à pasta de estado do workspace (DATAFORGE_WORKSPACE_STATE; sem ela,
+# a raiz do workspace), como as conexões; vale igual no WSL e no Windows.
 import argparse
 import sqlite3
 import tempfile
@@ -16,7 +17,7 @@ from pathlib import Path
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--destino", required=True)        # pasta dos zips, relativa ao workspace
+parser.add_argument("--destino", required=True)        # pasta dos zips, relativa à pasta de estado
 parser.add_argument("--manter", type=int, required=True)  # quantos zips mais novos ficam
 args = parser.parse_args()
 if args.manter < 1:
@@ -31,7 +32,7 @@ ninho = _connection_root("banco_app").resolve()
 if not ninho.is_file():
     raise SystemExit(f"o banco do app não foi encontrado: {ninho}")   # sqlite3.connect criaria um banco vazio
 
-destino = (_workspace_root() / args.destino).resolve()
+destino = (_state_root() / args.destino).resolve()
 destino.mkdir(parents=True, exist_ok=True)
 nome = f"getfinance-{datetime.now(timezone.utc):%Y-%m-%dT%H%M%S-%fZ}.zip"   # UTC: ordena igual em qualquer máquina
 parcial = destino / f"{nome}.parcial"

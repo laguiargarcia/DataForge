@@ -1,7 +1,9 @@
+import os
 import re
 
 import pytest
 import polars as pl
+import yaml
 from deltalake import DeltaTable
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -17,6 +19,41 @@ def _load_functions(tmp_path):
     _delta_util.exec_functions(ns)
     ns["_connection_root"] = lambda layer: tmp_path / layer  # seam: point layers at tmp
     return ns
+
+
+def _real_roots():
+    """functions.py with its real _workspace_root (this workspace) and connections.yaml: no seam."""
+    return _delta_util.exec_functions({"__file__": str(SCRIPTS / "functions" / "functions.py")})
+
+
+def test_connections_join_the_state_folder_the_engine_passes(tmp_path, monkeypatch):
+    """df-8x0m.23.14.13.4: the lake lives in the state folder; connections.yaml is still read from the code."""
+    monkeypatch.setenv("DATAFORGE_WORKSPACE_STATE", str(tmp_path))
+    ns = _real_roots()
+    assert ns["_connection_root"]("raw") == tmp_path / "data" / "raw"
+    assert ns["_connection_root"]("avisos") == tmp_path / "data" / "avisos"
+    assert ns["_workspace_root"]() == SCRIPTS.parent
+
+
+def test_without_a_state_folder_the_connections_join_the_workspace(monkeypatch):
+    monkeypatch.delenv("DATAFORGE_WORKSPACE_STATE", raising=False)
+    ns = _real_roots()
+    assert ns["_connection_root"]("raw") == SCRIPTS.parent / "data" / "raw"
+
+
+def test_a_state_folder_at_the_workspace_depth_keeps_the_app_database_and_backups_where_they_were(
+        tmp_path, monkeypatch):
+    """The plan's state folder, <home>/ninho-dados/financas, is two levels under <home> like prod's workspace
+    (<prod>/workspaces/GetFinance). The connection paths and the backup's destino are written for that
+    depth; this pins where they land from the state folder, so moving it to another depth shows up here."""
+    home = tmp_path / "home"
+    monkeypatch.setenv("DATAFORGE_WORKSPACE_STATE", str(home / "ninho-dados" / "financas"))
+    ns = _real_roots()
+    assert Path(os.path.normpath(ns["_connection_root"]("banco_app"))) == home / "ninho-dados" / "ninho.db"
+    assert Path(os.path.normpath(ns["_connection_root"]("extratos"))) == home / "ninho-dados" / "extratos"
+    destino = yaml.safe_load((SCRIPTS.parent / "jobs" / "backup" / "job.yaml").read_text(encoding="utf-8"))[
+        "tasks"][0]["params"]["destino"]
+    assert Path(os.path.normpath(ns["_state_root"]() / destino)) == tmp_path / "_backups" / "GetFinance"
 
 
 def test_overwrite_then_read_roundtrip(tmp_path):

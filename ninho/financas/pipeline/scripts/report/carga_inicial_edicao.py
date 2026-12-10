@@ -24,7 +24,8 @@ args = parser.parse_args()
 
 
 def _caminho(arquivo: str) -> Path:
-    # Relativo à raiz do workspace (a task do job roda com o diretório de quem chamou o dataforge).
+    # Relativo à pasta do código do workspace, não à de estado: os CSVs são config versionada (a task
+    # do job roda com o diretório de quem chamou o dataforge).
     p = Path(arquivo)
     return p if p.is_absolute() else _workspace_root() / p
 
