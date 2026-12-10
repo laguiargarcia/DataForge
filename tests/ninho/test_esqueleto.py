@@ -119,7 +119,7 @@ def test_o_esqueleto_le_corrige_aplica_e_mostra_o_resultado(esqueleto):
         http.headers["Cookie"] = f"{sessoes.COOKIE}={entrada.cookies[sessoes.COOKIE]}"
         http.cookies.clear()
         eu = http.get("/api/eu").json()
-        assert (eu["nome"], eu["modulos"]) == (ANA[0], ["financas", "lista", "desejos"])
+        assert (eu["nome"], eu["modulos"]) == (ANA[0], ["financas", "lista", "desejos", "agenda"])
         # The demo's accounts are hers, someone the house knows (df-8x0m.23.6.8.14).
         assert eu["id"] in {p["id"] for p in http.get("/api/pessoas").json()["pessoas"]}
         assert {c["pessoa_id"] for c in http.get("/api/admin/contas").json()["contas"]} == {eu["id"]}

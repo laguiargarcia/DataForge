@@ -29,7 +29,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 ## Rules and invariants
 
 - A module route answers 403 to a person without that module (`ninho/servidor/dependencias.py::exigir`).
-  The modules are `financas`, `lista`, `desejos` (`ninho/servidor/pessoas.py::MODULOS`).
+  The modules are `financas`, `lista`, `desejos`, `agenda` (`ninho/servidor/pessoas.py::MODULOS`).
 - Without `NINHO_BANCO`, or with its folder missing, every `/api/` route answers 503 (the screen
   still opens, `tests/ninho/test_telas.py::test_a_tela_abre_sem_o_banco_do_app`;
   `ninho/servidor/banco.py::caminho`, `ninho/servidor/dependencias.py::conexao`); the server never
@@ -70,7 +70,7 @@ pytest tests/ninho/test_esqueleto.py   # the server end to end on a synthetic ru
 | Arrow (`arquitetura/`) | Contract |
 | --- | --- |
 | Screens → here: `/`, `/api/entrar`, `/api/sair`, `/api/eu`, `/api/pessoas` | `docs/architecture-v2/people-and-visibility.md` |
-| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Finanças](casa.ninho.financasNinho.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
+| Here → [Lista](casa.ninho.lista.md), [Desejos](casa.ninho.desejos.md), [Agenda](casa.servidor.agenda.md), [Finanças](casa.ninho.financasNinho.md): mounts their routers | `docs/architecture-v2/server-modules.md` |
 | Lista → here: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
 | Desejos → here: person of the session, people of the house, who has the module, connection (`ninho/servidor/dependencias.py::com_modulo`) | `docs/architecture-v2/server-modules.md` |
 | Finanças → here: person of the session, connection (`dependencias`), the people with finances (`pessoas`), the app database's folder (`banco`) | `docs/architecture-v2/server-modules.md` |

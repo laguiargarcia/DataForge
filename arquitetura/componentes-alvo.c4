@@ -563,13 +563,13 @@ model {
     }
   }
   casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Inclui o router /api/agenda (só para quem tem o módulo agenda)' {
-    #novo
+    #muda
     metadata {
       bead 'df-8x0m.23.21'
     }
   }
   casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do banco do app (dependencias)' {
-    #novo
+    #muda
     metadata {
       bead 'df-8x0m.23.21'
     }

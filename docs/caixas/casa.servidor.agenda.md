@@ -11,7 +11,8 @@ status: pronto
 A read-only view of the Google calendars of the two people of the house, joined and marked as one
 person's or shared. **Google Calendar owns the events**: ninho builds no calendar of its own
 (decision df-8x0m.23.21.1). Being built by the children of df-8x0m.23.21; today the Google client,
-the command that authorizes an account and marks the calendars, and the copy of the events exist.
+the command that authorizes an account and marks the calendars, the copy of the events and the route
+that serves it exist (the screen is still to come).
 
 ## What it does, what it does not
 
@@ -51,15 +52,35 @@ the command that authorizes an account and marks the calendars, and the copy of 
     among the calendars (None while one was never copied) and `desatualizada` true when a calendar's
     last try failed. Days are compared as the first ten characters Google wrote (the end is exclusive: an
     all-day event's end date and an end at midnight sharp do not touch that day); the order is by the written start text.
-- Still to come (df-8x0m.23.21): the route `GET /api/agenda/eventos` behind a new module `agenda`,
-  and the screen.
+- `ninho/agenda/rotas.py`, the route `GET /api/agenda/eventos?de=AAAA-MM-DD&ate=AAAA-MM-DD`, mounted
+  behind the login and the module `agenda` (403 without it, 401 without a session, 503 without
+  `NINHO_BANCO`). `de` defaults to today and `ate` to thirty days after `de`, today taken in UTC
+  (`datetime.now(UTC).date()`: no time-zone database on prod); a date that is not one, an `ate` before
+  `de` or a window over 400 days is a 422 with a message in Portuguese.
+  - The answer is `{eventos, copiado_em, desatualizada, sem_conta}`: `eventos` and the two keys in the middle are what
+    `listar` returns (each event keeps `fonte`, `id`, `titulo`, `inicio`, `fim`, `dia_inteiro`, `local`
+    and `de_quem`, the id of a person or `conjunto`; the screen has the names from `GET /api/pessoas`).
+    Nothing else: no stored error text, client id, secret or token.
+  - **The route waits for `atualizar` before it answers** (decision of 2026-12-10): the cost is
+    bounded by `tentado_em`, since with Google hanging only the first request in each five minutes
+    waits (up to ~20 s per account or calendar). The handler is a plain `def`, so FastAPI runs it in
+    its thread pool.
+  - With nobody authorized (`contas.contas` empty) the answer is 200 with `eventos: []`,
+    `copiado_em: null`, `desatualizada: false` and `sem_conta: true`, and Google is not called; in
+    every other case `sem_conta` is false.
+  - A `sqlite3.OperationalError` out of `atualizar` (the database locked by another writer for more
+    than five seconds) is not a 500: the route still reads the copy and answers it with
+    `desatualizada: true`.
+  - A person does not have the module because the code knows it: `python -m ninho pessoas modulos <nome>
+    ...,agenda` gives it.
+- Still to come (df-8x0m.23.21): the screen.
 - No sync token and no webhook: the copy is remade by window when it is older than five minutes.
 
 ## Rules it must follow
 
 - The module contract, `docs/architecture-v2/server-modules.md`: one router under `/api/agenda/`,
-  mounted by the server behind the login and a new module `agenda` (which has to join
-  `MODULOS`, `ninho/servidor/pessoas.py::MODULOS`); its own tables, prefix `agenda_`; its screen
+  mounted by the server behind the login and the module `agenda` (in
+  `ninho/servidor/pessoas.py::MODULOS`); its own tables, prefix `agenda_`; its screen
   under `ninho/telas/src/agenda/`, following `ninho/identidade/README.md` (df-mugj).
 - OAuth in Google's Personal mode: only the account that created the Google Cloud project can
   authorize it. So the OAuth client and the refresh token are kept per person, and the other
@@ -71,7 +92,7 @@ the command that authorizes an account and marks the calendars, and the copy of 
 
 ## How to run and test
 
-`pytest tests/ninho/test_agenda_google.py tests/ninho/test_agenda_contas.py tests/ninho/test_agenda_eventos.py`: every test answers
+`pytest tests/ninho/test_agenda_google.py tests/ninho/test_agenda_contas.py tests/ninho/test_agenda_eventos.py tests/ninho/test_agenda.py`: every test answers
 for Google with `httpx.MockTransport` or a fake of its functions, on a temporary database; the
 browser's return is a request to the local server on `127.0.0.1`. None talks to the network.
 

@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 
 from ninho.servidor import sessoes
 
-MODULOS = ("financas", "lista", "desejos")
+MODULOS = ("financas", "lista", "desejos", "agenda")
 LIMITE_NOME = 50
 SENHA_MINIMA = 8   # characters (Lucas, 2026-11-24; df-8x0m.23.6.5)
 

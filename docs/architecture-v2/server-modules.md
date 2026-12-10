@@ -9,12 +9,12 @@ status: pronto
 
 # Server-modules contract: house server ↔ its modules
 
-A starting plan, not a frozen spec (see `README.md`). Today ninho has three modules, and each is a
+A starting plan, not a frozen spec (see `README.md`). Today ninho has four modules, and each is a
 folder with its own `APIRouter` that the server mounts behind the check that the person has the
 module: finances (`ninho/financas/rotas.py`, `/api/financas/`, plus `/api/admin/contas` mounted
-behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20) and
-the wish list (`ninho/desejos`, `/api/desejos/`). Finances keeps its edits in tables of the app
-database too, found by the workspace's `banco_app` connection ([edits.md](edits.md), "Where the edits are"). The calendar follows in the same mould (df-8x0m.23.21).
+behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20),
+the wish list (`ninho/desejos`, `/api/desejos/`) and the agenda (`ninho/agenda`, `/api/agenda/`, df-8x0m.23.21). Finances keeps its edits in tables of the app
+database too, found by the workspace's `banco_app` connection ([edits.md](edits.md), "Where the edits are").
 
 ## What crosses
 
@@ -50,9 +50,9 @@ has no pipeline at all.
 ## Check
 
 - `lint-imports` (`pyproject.toml`): ninho does not import dataforge, and the modules do not import
-  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista` and
-  `ninho.desejos`; each new module joins that list).
-- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`; finances
+  one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`,
+  `ninho.desejos` and `ninho.agenda`; each new module joins that list).
+- Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`, `test_agenda.py`; finances
   in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`), including "401 without a
   session" for every route.
 - The browser test (`ninho/telas/e2e`) opens each module from the bottom bar.

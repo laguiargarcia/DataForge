@@ -1541,7 +1541,7 @@
       "title": "Servidor ninho"
     },
     {
-      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); ainda sem rota (df-8x0m.23.21)",
+      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); e a rota GET /api/agenda/eventos, que espera a atualização da cópia e responde com ela (df-8x0m.23.21)",
       "id": "casaHoje.ninhoHoje.agendaHoje",
       "kind": "componente",
       "links": [
@@ -1553,7 +1553,9 @@
       "metadata": {
         "codigo": "ninho/agenda"
       },
-      "tags": [],
+      "tags": [
+        "servidoPelaProd"
+      ],
       "technology": "Python, httpx",
       "title": "Agenda"
     },
@@ -3509,7 +3511,7 @@
       },
       "source": "casaAlvo.servidorAlvo.agendaAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
@@ -3725,7 +3727,7 @@
       },
       "source": "casaAlvo.servidorAlvo.nucleoAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.servidorAlvo.agendaAlvo",
       "technology": null,
@@ -4944,6 +4946,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.ninhoHoje.agendaHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão e a conexão do ninho.db (dependencias)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/agenda/rotas.py"
+      },
+      "source": "casaHoje.ninhoHoje.agendaHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias)"
+    },
+    {
+      "description": null,
       "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje: Lê e escreve os desejos, as anotações e os presentes",
       "kind": null,
       "links": [],
@@ -5199,6 +5215,20 @@
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê e escreve pessoas e sessões"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.agendaHoje: Inclui o router /api/agenda (só para quem tem o módulo agenda)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/servidor/app.py"
+      },
+      "source": "casaHoje.ninhoHoje.servidorHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.agendaHoje",
+      "technology": null,
+      "title": "Inclui o router /api/agenda (só para quem tem o módulo agenda)"
     },
     {
       "description": null,
