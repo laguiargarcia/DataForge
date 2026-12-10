@@ -52,6 +52,14 @@ model {
         codigo ['ninho/desejos']
       }
     }
+    agendaHoje = componente 'Agenda' {
+      link ../docs/caixas/casa.servidor.agenda.md 'doc'
+      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; ainda sem rota e sem tabela (df-8x0m.23.21)'
+      technology 'Python, httpx'
+      metadata {
+        codigo ['ninho/agenda']
+      }
+    }
     financasNinhoHoje = componente 'Finanças' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'

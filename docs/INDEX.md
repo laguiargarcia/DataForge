@@ -75,6 +75,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
 | docs/architecture-v2/server-modules.md | Servidor ninho, Servidor da casa (ninho) | Adding a module to ninho (list, calendar, a fourth one), moving the finance routes, deciding where a module's tables, routes or screen go, or asking whether list and calendar are built or adopted |
+| docs/caixas/casa.servidor.agenda.md | Agenda | When building or changing the agenda module of ninho (the Google Calendar client, /api/agenda) |
 | docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
 | docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |
 | docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping list's routes (/api/lista) or the rules and table of its items |
@@ -102,12 +103,6 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.pipeline.reprocess.md | reprocess | Working on the C4 box casaHoje.pipelineHoje.reprocessHoje or the code it covers |
 | docs/caixas/casa.pipeline.synthetic.md | synthetic | Working on the C4 box casaHoje.pipelineHoje.syntheticHoje or the code it covers |
 | docs/caixas/casa.pipeline.validation.md | validation | Working on the C4 box casaHoje.pipelineHoje.validationHoje or the code it covers |
-
-#### Servidor da casa (ninho)
-
-| Doc | Boxes | Read when |
-| --- | --- | --- |
-| docs/caixas/casa.servidor.agenda.md | Agenda | When building the agenda module of ninho (/api/agenda), which exists only in the target |
 
 #### Telas do ninho
 
