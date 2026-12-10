@@ -105,6 +105,26 @@ def test_harness_refuses_writes_outside_the_temp_workspace(pluggy, tmp_path):
         never.mkdir(parents=True)
 
 
+FIRST_DATETIME_INSIDE_THE_CLOCK = """
+import datetime
+import polars as pl
+from tests import _fake_pluggy as fp
+with fp.frozen_now(fp.DEFAULT_NOW):
+    pl.Series([datetime.datetime.now(datetime.UTC)])
+print(pl.Series([datetime.datetime(2030, 1, 1)]).dtype)
+"""
+
+
+def test_the_frozen_clock_leaves_polars_reading_real_datetimes():
+    """polars' first datetime conversion in a process happens inside the frozen clock, and a real
+    datetime after it is still a Datetime, not a Date (df-8x0m.23.14.4.5). A fresh process, since
+    polars keeps that class for the life of the process."""
+    out = subprocess.run([sys.executable, "-c", FIRST_DATETIME_INSIDE_THE_CLOCK], cwd=_delta_util.ROOT,
+                         capture_output=True, text=True, timeout=60, check=True,
+                         env={**os.environ, "PYTHONPATH": str(_delta_util.ROOT)})
+    assert out.stdout.strip() == "Datetime(time_unit='us', time_zone=None)"
+
+
 # --- auth ----------------------------------------------------------------------------------
 
 def test_auth_posts_the_env_credentials_once_and_every_get_carries_the_key(pluggy, ws, raw):

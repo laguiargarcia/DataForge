@@ -262,8 +262,13 @@ def install(setattr_, fake, root):
 
 @contextlib.contextmanager
 def frozen_now(instant):
-    """datetime.now() returns `instant` (converted to the zone asked for) inside the block."""
+    """datetime.now() returns `instant` (converted to the zone asked for) inside the block.
+
+    polars keeps the datetime class it meets on its first datetime conversion for the whole
+    process: met inside the block, that is Frozen, and every real datetime after it turns into a
+    date (df-8x0m.23.14.4.5). So polars meets the real class first."""
     real = _datetime.datetime
+    pl.Series([real(2000, 1, 1)])
 
     class Frozen(real):
         @classmethod
