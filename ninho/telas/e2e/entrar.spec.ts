@@ -249,7 +249,7 @@ test('a barra do admin desliza: cada item na sua largura, o ativo sempre à vist
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Painel', 'Sair'])
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Agenda', 'Painel', 'Sair'])
   const lista = barra(page).getByRole('list')
   let rolou = false
   for (const largura of [320, 360, 375, 393, 430]) {
@@ -284,8 +284,6 @@ test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que
   await lista.evaluate(n => { n.scrollLeft = n.scrollWidth })   // um item escondido se alcança rolando
   await expect.poll(() => esmaecido(page)).toEqual({ esquerda: true, direita: false })
   expect(await dentroDaLista(page, ultimo)).toBe(true)
-  await page.setViewportSize({ width: 600, height: 700 })   // a barra tem no máximo 480 px: cabendo tudo, nada esmaece
-  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: false })
 })
 
 test('pelo teclado, o item focado vem à vista com o anel de foco inteiro', async ({ page }) => {
@@ -319,8 +317,10 @@ test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) =
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   const painel = barra(page).getByRole('button', { name: 'Painel', exact: true })
   await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
-  await page.setViewportSize({ width: 568, height: 320 })   // deitado, tudo cabe e a lista volta ao começo
-  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: false })
+  await page.setViewportSize({ width: 568, height: 320 })   // deitado, a lista alarga e o que estava rolado muda
+  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
+  // Em pé de novo, com a lista no começo: sem a barra trazer o ativo, o Painel ficaria além da borda.
+  await barra(page).getByRole('list').evaluate(n => { n.scrollLeft = 0 })
   await page.setViewportSize({ width: 320, height: 568 })
   await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
 })
