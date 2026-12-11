@@ -63,7 +63,8 @@ unless said otherwise:
   DF007, `tests/test_quality_gate.py::test_the_real_ninho_passes_df007` (df-8x0m.23.14.5).
 
 Left for later: the seed of categories and rules is still written by the pipeline
-(`carga_inicial_edicao`), so "one writer" holds for everything but that seed.
+(`carga_inicial_edicao`), so "one writer" holds for everything but that seed; moving it to the
+server is df-8x0m.23.77.
 
 ## Edits per person (df-8x0m.23.6.8.2, 2026-12-02)
 

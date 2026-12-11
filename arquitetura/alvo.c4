@@ -76,23 +76,21 @@ model {
       technology 'Parquet (raw), Delta Lake (cleansed, curated)'
     }
     dataforgeAlvo = conteiner 'DataForge (orquestrador)' {
-      #muda
       link ../docs/architecture.md 'doc'
       link ../docs/architecture-v2/engine-scope.md 'doc extra'
-      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte'
+      description 'Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário'
       technology 'Python'
       metadata {
-        bead 'df-8x0m.23.14'
         codigo ['dataforge']
       }
     }
     pipelineAlvo = conteiner 'Pipeline do módulo finanças' {
       #muda
       link ../docs/caixas/casa.pipeline.md 'doc'
-      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)'
+      description 'As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)'
       technology 'Python, polars, deltalake; um processo por task, lançado pelo DataForge'
       metadata {
-        bead 'df-8x0m.23.14'
+        bead 'df-8x0m.23.77'
         codigo ['ninho/financas/pipeline', 'ninho/financas/regras', 'ninho/financas/conferencias', 'ninho/financas/relatorio', 'ninho/financas/publicadas']
       }
     }
@@ -148,12 +146,7 @@ model {
       bead 'df-8x0m.23.10'
     }
   }
-  casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação' {
-    #muda
-    metadata {
-      bead 'df-8x0m.23.14'
-    }
-  }
+  casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação'
 }
 
 views {
