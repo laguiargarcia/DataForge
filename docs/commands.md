@@ -95,8 +95,8 @@ starts the ninho server" below). The mirror:
 
 - it writes every file of the commit and deletes the files it wrote before that the commit dropped
   (`.mirrored-files` in the prod workspace lists them; without that file nothing is deleted);
-- prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`, `report/`,
-  `triggers/`, `deploy/.ledger/`, `.venv/` and caches; since df-8x0m.23.14.13.7 (2026-12-10) `data/`,
+- prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`,
+  `triggers/` and caches; since df-8x0m.23.14.13.7 (2026-12-10) `data/`,
   `triggers/`, `dataforge.db` and `.env` live in `<win>/ninho-dados/financas`, the state folder of
   prod's own `<win>/workspaces.yaml` (`GetFinance: {folder: workspaces/GetFinance, state:
   ninho-dados/financas}`), which no deploy writes; the list stays as a guard

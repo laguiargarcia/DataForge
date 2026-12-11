@@ -61,8 +61,7 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
   `scripts/prod/deploy.sh`, run after each merge to main, installs the engine and then mirrors this
   workspace of the same commit over prod's (`scripts/prod/mirror_workspace.py`). The mirror writes the
   repo's files and deletes the ones it wrote before and the repo dropped (`.mirrored-files` lists
-  them); prod's own files are never touched: `data/`, `.env`, `dataforge.db`, `report/`, `triggers/`
-  and `deploy/.ledger/`.
+  them); prod's own files are never touched: `data/`, `.env`, `dataforge.db` and `triggers/`.
 
 ## The state folder
 
@@ -85,7 +84,6 @@ The state folder must sit at the same depth as the workspace, so `../../ninho-da
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
 | `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` run; `avisos/ultima_rodada_boa.json` only on a run where nothing failed |
-| `data/bridge/`, `report/` | Yes / ignored | Workbook era, not maintained |
 
 Rules that follow from this table:
 
@@ -148,8 +146,7 @@ Statements hold real names and amounts: never put one in git, a canvas or a publ
 
 ## Report logic and the editable tables (since 2026-11-09, df-cns)
 
-The Excel workbooks under `report/` are **ignored**: not maintained, not deleted. Don't read, refresh
-or edit them for report work. The scripts
+The Excel workbooks of `report/` and their `data/bridge/` CSVs were deleted from prod (DataForge df-qzabd, 2026-12-10). The scripts
 that refreshed them (`export_bridge.py`, `build_report.py`) were removed (DataForge df-wfiu); git keeps them.
 The report logic:
 

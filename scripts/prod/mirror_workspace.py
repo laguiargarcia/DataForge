@@ -29,7 +29,8 @@ from pathlib import Path, PurePosixPath
 
 MANIFEST = ".mirrored-files"
 JOURNAL = ".mirror-journal"
-LOCAL_DIRS = ("data", "report", "triggers", "deploy/.ledger", ".venv", ".git")
+# report/, deploy/.ledger and the workspace .venv of the workbook and old-deploy era were deleted from prod (df-qzabd).
+LOCAL_DIRS = ("data", "triggers", ".git")
 LOCAL_FILES = (".env", "dataforge.db", MANIFEST)
 CACHE_DIRS = ("__pycache__", ".pytest_cache", "node_modules")
 

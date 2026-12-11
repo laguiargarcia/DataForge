@@ -143,7 +143,7 @@ Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cl
 "dim_calendar".
 
 The report is the finance module of ninho, which reads the `curated.report_*` tables. The
-Excel workbooks under `report/` are not maintained (README, "Report logic").
+Excel workbooks are gone (README, "Report logic").
 
 ## Delta table layout
 
