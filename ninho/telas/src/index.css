@@ -44,3 +44,19 @@
   /* 16px ou mais: abaixo disso o Safari do iPhone dá zoom na página ao tocar no campo. */
   select { font-size: 16px; }
 }
+
+@layer components {
+  /* A lista deslizante da barra de módulos: sem a barra de rolagem, e esmaecida (a máscara) só na borda
+     que esconde itens (data-esquerda / data-direita, de App.tsx::ListaDeslizante). Uma lista que rola
+     corta o que passa dela: o anel de foco dos itens fica por dentro. */
+  .barra-deslizante {
+    --fade-esquerda: 0px; --fade-direita: 0px;
+    scrollbar-width: none; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-esquerda), #000 calc(100% - var(--fade-direita)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-esquerda), #000 calc(100% - var(--fade-direita)), transparent 100%);
+  }
+  .barra-deslizante::-webkit-scrollbar { display: none; }
+  .barra-deslizante button:focus-visible { outline-offset: -2px; }
+  .barra-deslizante[data-esquerda='true'] { --fade-esquerda: 28px; }
+  .barra-deslizante[data-direita='true'] { --fade-direita: 28px; }
+}

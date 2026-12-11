@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Painel } from './admin/Painel'
 import { Desejos } from './desejos/Desejos'
 import { Entrar } from './Entrar'
@@ -29,10 +29,6 @@ const MODULOS: Modulo[] = [
 ]
 
 const telaPedida = () => new URLSearchParams(location.search).get('tela')
-/** O tamanho da pílula de um item da barra, pela largura do item (100cqw): a folga dos lados é 6 % dela
- * (até 16 px) e a letra o que sobra dividido pela largura do rótulo mais largo, "Compras", que mede 4,4
- * vezes o tamanho da letra em Quicksand 600 no Chromium; 4,6 deixa margem para outro motor de fonte. */
-const PILULA = 'px-[min(16px,6cqw)] py-1.5 text-[length:min(16px,calc(86cqw/4.6))]'
 /** Quanto (ms) o "Sair?" espera pelo segundo toque antes de voltar a "Sair". */
 const PRAZO_SAIR = 4000
 
@@ -48,6 +44,87 @@ function Aviso({ texto, botao }: Readonly<{ texto: string; botao?: { rotulo: str
         )}
       </div>
     </main>
+  )
+}
+
+/** Quanto (px) um item fica longe da borda da lista ao ser trazido à vista: livre do esmaecido (index.css). */
+const FOLGA = 32
+
+/** Rola a lista, e só ela (nunca a página), até o item aparecer inteiro e fora do esmaecido. */
+function trazer(lista: HTMLElement, item: Element, suave: boolean) {
+  const fora = lista.getBoundingClientRect(), dentro = item.getBoundingClientRect()
+  const inicio = dentro.left - fora.left + lista.scrollLeft
+  const minimo = inicio + dentro.width + FOLGA - lista.clientWidth   // abaixo disto o fim do item some
+  const maximo = inicio - FOLGA                                      // acima disto o começo some
+  const alvo = Math.min(Math.max(lista.scrollLeft, minimo), maximo)
+  const movimento = suave && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto'
+  if (Math.abs(alvo - lista.scrollLeft) > 1) lista.scrollTo({ left: alvo, behavior: movimento })
+}
+
+/** Quais bordas da lista têm itens escondidos: só nelas o esmaecido aparece. Quando a largura muda (girar
+ * o aparelho), mede de novo e traz o item ativo de volta à vista. */
+function useBordas(lista: RefObject<HTMLUListElement | null>, itens: number) {
+  const [bordas, setBordas] = useState({ esquerda: false, direita: false })
+  const medir = useCallback(() => {
+    const el = lista.current
+    if (!el) return
+    const esquerda = el.scrollLeft > 1
+    const direita = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+    setBordas(b => (b.esquerda === esquerda && b.direita === direita ? b : { esquerda, direita }))
+  }, [lista])
+  useEffect(() => {
+    const el = lista.current
+    if (!el) return
+    const observador = new ResizeObserver(() => {
+      const ativo = el.querySelector('[aria-current]')
+      if (ativo) trazer(el, ativo, false)
+      medir()
+    })
+    observador.observe(el)
+    return () => observador.disconnect()
+  }, [lista, medir, itens])
+  return { bordas, medir }
+}
+
+/** Os módulos da barra: cada item tem pelo menos a largura natural e a letra de 16 px. Cabendo, dividem a
+ * largura que sobra, como sempre; quando não cabem, a lista rola de lado, esmaecida nas bordas que escondem
+ * itens, e a cada tela aberta, ou item focado pelo teclado, rola até ele aparecer inteiro (sem animação
+ * para quem pede menos movimento). */
+function ListaDeslizante({ modulos, tela, aoEscolher }: Readonly<{ modulos: Modulo[]; tela: string | null; aoEscolher: (id: string) => void }>) {
+  const lista = useRef<HTMLUListElement>(null)
+  const { bordas, medir } = useBordas(lista, modulos.length)
+  useEffect(() => {
+    const ativo = lista.current?.querySelector('[aria-current]')
+    if (lista.current && ativo) trazer(lista.current, ativo, true)
+  }, [tela])
+  return (
+    <ul ref={lista} onScroll={medir} data-esquerda={bordas.esquerda} data-direita={bordas.direita}
+      className="barra-deslizante m-0 p-0 list-none flex-1 min-w-0 flex overflow-x-auto">
+      {modulos.map(({ id, rotulo }) => (
+        <li key={id} className="flex-[1_0_auto]">
+          <button type="button" aria-current={id === tela ? 'page' : undefined} onClick={() => aoEscolher(id)}
+            onFocus={e => lista.current && trazer(lista.current, e.currentTarget, true)}
+            className={`w-full h-14 px-1 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
+            {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. */}
+            <span className={`px-4 py-1.5 text-[16px] rounded-[999px] whitespace-nowrap ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** O Sair fica fora da rolagem, sempre à vista na ponta direita. */
+function BotaoSair({ saindo, aoTocar }: Readonly<{ saindo: boolean; aoTocar: () => void }>) {
+  return (
+    <div className="shrink-0">
+      <button type="button" onClick={aoTocar}
+        className={`h-14 px-3 min-[360px]:px-4 flex items-center justify-center text-[14px] font-semibold ${saindo ? 'text-alerta' : 'text-secundario'}`}>
+        {saindo ? 'Sair?' : 'Sair'}
+      </button>
+      {/* Para quem ouve a tela: o que o "Sair?" quer dizer. */}
+      <span aria-live="polite" className="sr-only">{saindo ? 'Toque em Sair de novo para confirmar.' : ''}</span>
+    </div>
   )
 }
 
@@ -123,27 +200,10 @@ export function App() {
       </div>
       <nav aria-label="Módulos"
         className="fixed bottom-0 inset-x-0 z-20 bg-cartao border-t border-linha pb-[env(safe-area-inset-bottom)]">
-        <ul className="m-0 p-0 list-none max-w-[480px] mx-auto flex">
-          {modulos.map(({ id, rotulo }) => (
-            <li key={id} className="flex-1 min-w-0 @container">
-              <button type="button" aria-current={id === tela ? 'page' : undefined} onClick={() => setEscolhida(id)}
-                className={`w-full h-14 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
-                {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. A pílula e
-                    a letra se medem pela largura do item (cqw), não da tela: com poucos itens ficam em 16 px; com
-                    muitos num iPhone estreito, encolhem juntas para o rótulo mais longo caber no item. */}
-                <span className={`${PILULA} rounded-[999px] whitespace-nowrap ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
-              </button>
-            </li>
-          ))}
-          <li>
-            <button type="button" onClick={tocarSair}
-              className={`h-14 px-3 min-[360px]:px-4 flex items-center justify-center text-[14px] font-semibold ${saindo ? 'text-alerta' : 'text-secundario'}`}>
-              {saindo ? 'Sair?' : 'Sair'}
-            </button>
-            {/* Para quem ouve a tela: o que o "Sair?" quer dizer. */}
-            <span aria-live="polite" className="sr-only">{saindo ? 'Toque em Sair de novo para confirmar.' : ''}</span>
-          </li>
-        </ul>
+        <div className="max-w-[480px] mx-auto flex">
+          <ListaDeslizante modulos={modulos} tela={tela} aoEscolher={setEscolhida} />
+          <BotaoSair saindo={saindo} aoTocar={tocarSair} />
+        </div>
       </nav>
     </>
   )
