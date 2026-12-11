@@ -54,16 +54,23 @@ status: pronto
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
-- Each bar item sizes its pill and label by its own width (container units), not the screen's: with
-  few items they stay at 16 px, with the admin's five on a narrow iPhone they shrink together so
-  the widest label, "Compras", fits its item (`src/App.tsx::PILULA`).
+- The bottom bar slides (df-8x0m.23.76). Each module item keeps its natural width and a fixed 16 px
+  label; nothing shrinks to fit. The older design shrank the label by container units so the admin's
+  five items fit a 320 px iPhone, and the label fell under its 12 px floor once the agenda made it six
+  (10 px at 320, 12 at 375): the floor no longer applies, because the size never changes. When the
+  items do not fit, the list of modules scrolls sideways by touch, with its scrollbar hidden and a
+  fade (a mask, `src/index.css::.barra-deslizante`) on each edge that hides items, only on that edge.
+  Sair stays fixed at the right end, outside the scrolling part, with its two taps and its screen-reader
+  text. On every change of screen the bar scrolls (smoothly, unless the person asks for reduced motion)
+  until the active item is fully visible, clear of the fade (`src/App.tsx::ListaDeslizante`,
+  `::BotaoSair`, `::useBordas`).
 
 ## How to run and test
 
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` and
 `src/admin/api.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
 nobody else sees the panel),
-`e2e/entrar.spec.ts` (login, Sair, session ended on the server, 320 px bar), the bar tests of
+`e2e/entrar.spec.ts` (login, Sair, session ended on the server, the sliding bar at the iPhone widths), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…" and "quem só tem a lista vê a barra…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
 
