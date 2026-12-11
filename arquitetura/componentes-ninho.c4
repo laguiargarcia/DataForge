@@ -1,5 +1,5 @@
 // Componentes do contêiner Servidor ninho no HOJE (df-8x0m.23.47.4): o núcleo do servidor, a CLI de
-// pessoas e os três módulos (lista, desejos, finanças), que é como ninho/ se divide em pacotes.
+// pessoas e os quatro módulos (lista, desejos, finanças, agenda), que é como ninho/ se divide em pacotes.
 //
 // Decisões (as razões estão nas notas do bead):
 // - ninho/identidade é marca visual (README, PNG, SVG), sem código, e já é do contêiner Telas do ninho:
@@ -20,7 +20,7 @@ model {
     servidorHoje = componente 'Núcleo do servidor' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/__init__.py', 'ninho/servidor']
@@ -53,8 +53,9 @@ model {
       }
     }
     agendaHoje = componente 'Agenda' {
+      #servidoPelaProd
       link ../docs/caixas/casa.servidor.agenda.md 'doc'
-      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); ainda sem rota (df-8x0m.23.21)'
+      description 'O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); e a rota GET /api/agenda/eventos, que espera a atualização da cópia e responde com ela (df-8x0m.23.21)'
       technology 'Python, httpx'
       metadata {
         codigo ['ninho/agenda']
@@ -75,6 +76,16 @@ model {
   casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.listaHoje 'Inclui o router /api/lista (só para quem tem o módulo lista)' {
     metadata {
       codigo ['ninho/servidor/app.py']
+    }
+  }
+  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.agendaHoje 'Inclui o router /api/agenda (só para quem tem o módulo agenda)' {
+    metadata {
+      codigo ['ninho/servidor/app.py']
+    }
+  }
+  casaHoje.ninhoHoje.agendaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias)' {
+    metadata {
+      codigo ['ninho/agenda/rotas.py']
     }
   }
   casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.desejosHoje 'Inclui o router /api/desejos (só para quem tem o módulo desejos)' {

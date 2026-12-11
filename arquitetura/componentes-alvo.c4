@@ -158,7 +158,7 @@ model {
     nucleoAlvo = componente 'Núcleo do servidor' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO. Muda: o router da agenda entra (df-8x0m.23.21)'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         bead ['df-8x0m.23.21', 'df-8x0m.23.14']
@@ -563,13 +563,13 @@ model {
     }
   }
   casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Inclui o router /api/agenda (só para quem tem o módulo agenda)' {
-    #novo
+    #muda
     metadata {
       bead 'df-8x0m.23.21'
     }
   }
   casaAlvo.servidorAlvo.agendaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do banco do app (dependencias)' {
-    #novo
+    #muda
     metadata {
       bead 'df-8x0m.23.21'
     }

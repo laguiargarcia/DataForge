@@ -1113,7 +1113,7 @@
       "title": "Lista de compras"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO. Muda: o router da agenda entra (df-8x0m.23.21)",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaAlvo.servidorAlvo.nucleoAlvo",
       "kind": "componente",
       "links": [
@@ -1187,7 +1187,7 @@
       "title": "Zips do backup"
     },
     {
-      "description": "Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
+      "description": "Pessoas, sessões, lista de compras, desejos, a agenda (contas do Google, agendas marcadas e a cópia dos eventos) e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
       "id": "casaHoje.bancoNinhoHoje",
       "kind": "banco",
       "links": [
@@ -1541,7 +1541,7 @@
       "title": "Servidor ninho"
     },
     {
-      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); ainda sem rota (df-8x0m.23.21)",
+      "description": "O cliente do Google Agenda, só de leitura (ninho/agenda/google.py): troca o código de autorização por token, renova o acesso e lista as agendas e os eventos de uma janela; e, com python -m ninho agenda, a autorização da conta de cada pessoa e a marca das agendas que entram (tabelas agenda_contas e agenda_fontes do ninho.db, criadas no primeiro uso); e a cópia dos eventos por janela, fonte a fonte, a cada 5 minutos (ninho/agenda/eventos.py, tabelas agenda_eventos e agenda_copias); e a rota GET /api/agenda/eventos, que espera a atualização da cópia e responde com ela (df-8x0m.23.21)",
       "id": "casaHoje.ninhoHoje.agendaHoje",
       "kind": "componente",
       "links": [
@@ -1553,7 +1553,9 @@
       "metadata": {
         "codigo": "ninho/agenda"
       },
-      "tags": [],
+      "tags": [
+        "servidoPelaProd"
+      ],
       "technology": "Python, httpx",
       "title": "Agenda"
     },
@@ -1635,7 +1637,7 @@
       "title": "CLI de pessoas"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaHoje.ninhoHoje.servidorHoje",
       "kind": "componente",
       "links": [
@@ -3509,7 +3511,7 @@
       },
       "source": "casaAlvo.servidorAlvo.agendaAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
@@ -3725,7 +3727,7 @@
       },
       "source": "casaAlvo.servidorAlvo.nucleoAlvo",
       "tags": [
-        "novo"
+        "muda"
       ],
       "target": "casaAlvo.servidorAlvo.agendaAlvo",
       "technology": null,
@@ -4897,7 +4899,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças",
+      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -4905,7 +4907,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças"
     },
     {
       "description": null,
@@ -4941,6 +4943,20 @@
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê e escreve as contas do Google, as agendas marcadas e a cópia dos eventos"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.agendaHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão e a conexão do ninho.db (dependencias)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/agenda/rotas.py"
+      },
+      "source": "casaHoje.ninhoHoje.agendaHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias)"
     },
     {
       "description": null,
@@ -5199,6 +5215,20 @@
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
       "title": "Lê e escreve pessoas e sessões"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.agendaHoje: Inclui o router /api/agenda (só para quem tem o módulo agenda)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/servidor/app.py"
+      },
+      "source": "casaHoje.ninhoHoje.servidorHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.agendaHoje",
+      "technology": null,
+      "title": "Inclui o router /api/agenda (só para quem tem o módulo agenda)"
     },
     {
       "description": null,

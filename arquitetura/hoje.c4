@@ -56,7 +56,7 @@ model {
     bancoNinhoHoje = banco 'ninho.db' {
       #servidoPelaProd
       link ../docs/caixas/casa.bancoNinho.md 'doc'
-      description 'Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod'
+      description 'Pessoas, sessões, lista de compras, desejos, a agenda (contas do Google, agendas marcadas e a cópia dos eventos) e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod'
       technology 'SQLite'
     }
     extratosHoje = banco 'Extratos em PDF' {
@@ -108,7 +108,7 @@ model {
   casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras'
   casaHoje.pipelineHoje -[leitura]-> casaHoje.extratosHoje 'O job extrato relê; o job backup copia'
 
-  casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças'
+  casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças'
   casaHoje.ninhoHoje -> casaHoje.pipelineHoje 'Importa os pacotes de regras e de conferência; lê o connections.yaml e confere o workspace.yaml' {
     metadata {
       chamada ['arquivo']

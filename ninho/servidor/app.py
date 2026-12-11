@@ -15,7 +15,7 @@ and a password and answers the cookie of a session; ``POST /api/sair`` ends it. 
 route answers 401 without a live session. Each module answers only to a person who has it, 403 to
 anyone else: the finance router (``/api/financas``, ``ninho.financas.rotas``) needs ``financas``, the list's router (``/api/lista``,
 ``ninho.lista.rotas``) needs ``lista``, the wishlist's (``/api/desejos``, ``ninho.desejos.rotas``)
-needs ``desejos``. ``GET /api/eu`` says who is logged in and which modules they have;
+needs ``desejos``, the agenda's (``/api/agenda``, ``ninho.agenda.rotas``) needs ``agenda``. ``GET /api/eu`` says who is logged in and which modules they have;
 ``GET /api/pessoas``, the people of the house. The ``/api/admin/`` routes (whose each account is,
 also in ``ninho.financas.rotas``) answer only to a person with the admin mark, 403 to anyone else.
 
@@ -33,6 +33,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, EXPLICACOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
@@ -80,6 +81,7 @@ app.include_router(rotas_financas, dependencies=[Depends(exigir("financas"))])
 app.include_router(rotas_contas, dependencies=[Depends(exigir_admin)])
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])
 app.include_router(rotas_desejos, dependencies=[Depends(exigir("desejos"))])
+app.include_router(rotas_agenda, dependencies=[Depends(exigir("agenda"))])
 
 
 @app.get("/api/eu")

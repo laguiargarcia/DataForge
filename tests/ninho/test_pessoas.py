@@ -188,10 +188,10 @@ def test_definir_modulos_substitui_em_ordem_e_sem_repetir(conn):
 
 def test_modulo_desconhecido_e_recusado(conn):
     pessoas.criar(conn, "ana", S1, ["lista"])
-    with pytest.raises(pessoas.Invalido, match="agenda"):
-        pessoas.definir_modulos(conn, "ana", ["lista", "agenda"])
+    with pytest.raises(pessoas.Invalido, match="inexistente"):
+        pessoas.definir_modulos(conn, "ana", ["lista", "inexistente"])
     with pytest.raises(pessoas.Invalido):
-        pessoas.criar(conn, "beto", S1, ["agenda"])
+        pessoas.criar(conn, "beto", S1, ["inexistente"])
     assert [p["nome"] for p in pessoas.listar(conn)] == ["ana"]
     assert pessoas.listar(conn)[0]["modulos"] == ["lista"]
 
@@ -413,9 +413,9 @@ def test_comando_senha_de_inexistente_falha_antes_de_pedir(arquivo, prompt, caps
 
 
 def test_comando_modulo_desconhecido_falha(arquivo, prompt, capsys):
-    assert _rodar("criar", "ana", "--modulos", "agenda", "--banco", str(arquivo)) == 1
+    assert _rodar("criar", "ana", "--modulos", "inexistente", "--banco", str(arquivo)) == 1
     assert prompt[1] == []
-    assert "módulo desconhecido: agenda" in capsys.readouterr().err
+    assert "módulo desconhecido: inexistente" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("palavra", ["nenhum", "Nenhum", ""])
