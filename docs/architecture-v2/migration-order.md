@@ -83,7 +83,9 @@ back: `git revert`). Then the move on prod (df-8x0m.23.14.13.7), with Lucas's ok
 hours and with the ninho server stopped: the `backup` job with its zip checked, the folders
 **renamed** on the same disk (raw is never copied and deleted), the registry entry and the
 `NINHO_FINANCAS_ESTADO` line written, a `scheduled-run daily` by hand, and the screens' routes
-served by prod. Way back: rename the folders back and delete the entry and the line.
+served by prod. Way back: rename the folders back and delete the entry and the line. **Done on
+2026-12-10**: the four renamed with matching file counts, the daily run by hand `success` with its
+history in `ninho-dados/financas`, the finance routes 200 on prod.
 
 ## The data sub-step: the way back (df-8x0m.23.14.9)
 

@@ -55,8 +55,8 @@ differ and how its tests work.
 dataforge run GetFinance finance_demo                 # the whole pipeline on synthetic data, no .env (~6 s)
 dataforge run GetFinance finance_daily                # the real job: Pluggy fetch, needs a .env (prod)
 pytest ninho/financas/pipeline -m 'not integration'     # the workspace's pipeline tests, fake data (CI job tests-getfinance)
-GETFINANCE_DATA=<win>/workspaces/GetFinance/data pytest ninho/financas/pipeline -m integration   # real data, read-only
-GETFINANCE_DATA=<win>/workspaces/GetFinance/data git commit -m '... (<issue>)'                 # the guard checks real values
+GETFINANCE_DATA=<win>/ninho-dados/financas/data pytest ninho/financas/pipeline -m integration   # real data, read-only
+GETFINANCE_DATA=<win>/ninho-dados/financas/data git commit -m '... (<issue>)'                 # the guard checks real values
 ```
 
 The demo writes the workspace's state folder of the checkout it runs in, `ninho-dados/financas/`
@@ -96,7 +96,10 @@ starts the ninho server" below). The mirror:
 - it writes every file of the commit and deletes the files it wrote before that the commit dropped
   (`.mirrored-files` in the prod workspace lists them; without that file nothing is deleted);
 - prod's own files are never written or deleted: `data/`, `.env`, `dataforge.db`, `report/`,
-  `triggers/`, `deploy/.ledger/`, `.venv/` and caches
+  `triggers/`, `deploy/.ledger/`, `.venv/` and caches; since df-8x0m.23.14.13.7 (2026-12-10) `data/`,
+  `triggers/`, `dataforge.db` and `.env` live in `<win>/ninho-dados/financas`, the state folder of
+  prod's own `<win>/workspaces.yaml` (`GetFinance: {folder: workspaces/GetFinance, state:
+  ninho-dados/financas}`), which no deploy writes; the list stays as a guard
   (`scripts/prod/mirror_workspace.py::LOCAL_DIRS`, `::LOCAL_FILES`, `::CACHE_DIRS`);
 - if the prod workspace has a `.git` (an old checkout of the private repo) it mirrors nothing and
   says so; prod switched to the mirror in df-bsb2.2.6.3 (closed);
@@ -127,7 +130,9 @@ loop is the script's because the Task Scheduler does not restart a task whose ac
   a new `start-ninho.ps1` is used from the server's next start.
 - **The configuration** is `<win>\ninho-servidor.env`: `NAME=value` lines, `#` for a comment, only
   `NINHO_` names; `NINHO_WORKSPACE` and `NINHO_BANCO` are required, `NINHO_DATAFORGE` is optional
-  (without it the server uses the `dataforge.exe` of `.venv-prod`). The register script writes it
+  (without it the server uses the `dataforge.exe` of `.venv-prod`), and on prod
+  `NINHO_FINANCAS_ESTADO=<WIN>\ninho-dados\financas` (df-8x0m.23.14.13.7: without it the server looks
+  for the lake, the notices and the edits in the workspace folder, which no longer has them). The register script writes it
   with that folder's values when it does not exist; from then on it is Lucas's, and no deploy and no
   session writes it. A missing or wrong file ends the start script with exit 2, said in the log.
 - **Stop and start by hand** (outside a deploy, which does it itself):
@@ -624,7 +629,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `NINHO_WORKSPACE`: the workspace folder, whose `connections.yaml` the server reads.
 - `NINHO_FINANCAS_ESTADO` (optional): the workspace's state folder; the server reads
   `<it>/data/curated/<table>`, the notices and the edits there. Unset, the workspace folder. In a
-  checkout it is `ninho-dados/financas` (`workspaces.yaml`).
+  checkout it is `ninho-dados/financas` (`workspaces.yaml`), and on prod `<WIN>\ninho-dados\financas`.
 - `NINHO_BANCO`: the app database of ninho (`docs/architecture-v2/server-modules.md`), a SQLite file
   the server creates with each module's tables on first use; its folder must exist. It holds the
   people who log in, so unset, or its folder missing, every route answers 503, finances included

@@ -255,7 +255,8 @@ def test_the_configuration_the_register_script_writes_starts_the_server(instalad
     assert started.returncode == 0, started.stdout + started.stderr
     [run] = _runs(casa)
     assert run["env"] == {"NINHO_WORKSPACE": str(finance_workspace.in_home(home)),
-                          "NINHO_BANCO": str(home / "ninho-dados" / "ninho.db")}
+                          "NINHO_BANCO": str(home / "ninho-dados" / "ninho.db"),
+                          "NINHO_FINANCAS_ESTADO": str(home / finance_workspace.STATE)}
 
 
 def test_whatif_writes_no_configuration_file(instalado):
