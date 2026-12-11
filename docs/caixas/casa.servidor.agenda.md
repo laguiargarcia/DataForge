@@ -12,7 +12,7 @@ A read-only view of the Google calendars of the two people of the house, joined 
 person's or shared. **Google Calendar owns the events**: ninho builds no calendar of its own
 (decision df-8x0m.23.21.1). Being built by the children of df-8x0m.23.21; today the Google client,
 the command that authorizes an account and marks the calendars, the copy of the events and the route
-that serves it exist (the screen is still to come).
+that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
 
 ## What it does, what it does not
 
@@ -81,7 +81,7 @@ that serves it exist (the screen is still to come).
     `desatualizada: true`.
   - A person does not have the module because the code knows it: `python -m ninho pessoas modulos <nome>
     ...,agenda` gives it.
-- Still to come (df-8x0m.23.21): the screen.
+- The screen is [Tela da agenda](casa.telasNinho.agendaTelas.md) (`ninho/telas/src/agenda`).
 - No sync token and no webhook: the copy is remade by window when it is older than five minutes.
 
 ## Rules it must follow
@@ -123,4 +123,4 @@ browser's return is a request to the local server on `127.0.0.1`. None talks to 
 | Núcleo → here: mounts the router for module `agenda` | `docs/architecture-v2/server-modules.md` |
 | Here → núcleo: person, connection | `docs/architecture-v2/server-modules.md` |
 | Here → app database: accounts, marked calendars, the copy of the events | `docs/architecture-v2/server-modules.md` (Tables) |
-| Agenda screen → here | `docs/architecture-v2/server-modules.md` |
+| [Agenda screen](casa.telasNinho.agendaTelas.md) → here | `docs/architecture-v2/server-modules.md` |

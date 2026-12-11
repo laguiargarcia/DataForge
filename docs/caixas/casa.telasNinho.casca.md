@@ -93,9 +93,8 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
 | Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca → Comum às telas (request, 401, Logo) | none; TS import |
-| Casca → Compras, Desejos, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
+| Casca → Compras, Desejos, Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 
-Target (`cascaAlvo`): also mounts the [agenda screen](casa.appCelular.agendaTelas.md)
-(df-8x0m.23.21); knowing who is in and opening screens without network is df-8x0m.23.8.
+Target (`cascaAlvo`): knowing who is in and opening screens without network is df-8x0m.23.8.

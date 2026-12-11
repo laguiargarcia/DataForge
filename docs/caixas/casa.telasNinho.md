@@ -1,6 +1,6 @@
 ---
 topic: "Telas do ninho / App no celular"
-read_when: "When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
+read_when: "When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity"
 code:
   - ninho/identidade
   - ninho/telas
@@ -17,12 +17,12 @@ status: pronto
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md),
-  [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
+  [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
   account is, is part of the shell.
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
-- It keeps no local copy of the data: the screens read the server and need the network (Lista and
-  Desejos: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
+- It keeps no local copy of the data: the screens read the server and need the network (Lista, Desejos and
+  Agenda: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
   run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`,
   `src/financas/Transacoes.tsx::Transacoes`).
 
@@ -45,8 +45,8 @@ status: pronto
 The commands (`npm ci`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dev`) and what the
 browser test needs are in [commands.md, "The ninho screen"](../commands.md). Unit tests sit next to
 the code (`src/**/*.test.ts`; a component test is a `.test.tsx` that renders it with Testing Library in
-jsdom against a fake `fetch`, e.g. `src/financas/Transacoes.test.tsx`); the browser tests are `e2e/entrar.spec.ts`, `e2e/painel.spec.ts` and `e2e/tela.spec.ts`,
-local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
+jsdom against a fake `fetch`, e.g. `src/financas/Transacoes.test.tsx`); the browser tests are `e2e/entrar.spec.ts`, `e2e/painel.spec.ts`, `e2e/tela.spec.ts` and `e2e/agenda.spec.ts`,
+local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:51-53`).
 
 ## Known traps
 
@@ -61,10 +61,10 @@ local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:49-51`).
 | --- | --- |
 | owner, other person → telas (use it on the phone; `arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | none |
 | telas → ninho (downloads the build, calls `/api` over HTTPS on Tailscale; `arquitetura/hoje.c4::telasNinhoHoje->ninhoHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session"; each screen doc names its route's contract |
-| telas → modules (`/api/lista`, `/api/desejos`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
+| telas → modules (`/api/lista`, `/api/desejos`, `/api/agenda`); `/api/financas` goes to the server core | each module's box doc, linked from the screen docs |
 
 Target (`casaAlvo.appCelularAlvo`): the same front opened as an app from the home screen; the server
 reads and serves the build (`arquitetura/componentes-alvo.c4::nucleoAlvo->appCelularAlvo`) and the app reads and sends the
 queue of changes (`arquitetura/alvo.c4::appCelularAlvo->servidorAlvo`); with a
-[local copy and queue](casa.appCelular.copiaLocal.md) and an [agenda screen](casa.appCelular.agendaTelas.md);
+[local copy and queue](casa.appCelular.copiaLocal.md) that the [agenda screen](casa.telasNinho.agendaTelas.md) will read too;
 how it works offline is the open decision df-8x0m.23.8.

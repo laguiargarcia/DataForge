@@ -295,20 +295,21 @@
       "title": "App no celular"
     },
     {
-      "description": "Os eventos comuns aos dois: ver e criar; no molde da tela da lista",
+      "description": "Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local (df-8x0m.23.8)",
       "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
       "kind": "componente",
       "links": [
         {
           "title": "doc",
-          "url": "../docs/caixas/casa.appCelular.agendaTelas.md"
+          "url": "../docs/caixas/casa.telasNinho.agendaTelas.md"
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.21"
+        "bead": "df-8x0m.23.8",
+        "codigo": "ninho/telas/src/agenda"
       },
       "tags": [
-        "novo",
+        "muda",
         "servidoPelaProd"
       ],
       "technology": "React, TypeScript",
@@ -348,7 +349,7 @@
       "title": "Casca"
     },
     {
-      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam",
+      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam",
       "id": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "kind": "componente",
       "links": [
@@ -1982,6 +1983,25 @@
       "title": "Telas do ninho"
     },
     {
+      "description": "Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer",
+      "id": "casaHoje.telasNinhoHoje.agendaTelasHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.telasNinho.agendaTelas.md"
+        }
+      ],
+      "metadata": {
+        "codigo": "ninho/telas/src/agenda"
+      },
+      "tags": [
+        "servidoPelaProd"
+      ],
+      "technology": "React, TypeScript",
+      "title": "Tela da agenda"
+    },
+    {
       "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
       "id": "casaHoje.telasNinhoHoje.cascaHoje",
       "kind": "componente",
@@ -2010,7 +2030,7 @@
       "title": "Casca"
     },
     {
-      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam",
+      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam",
       "id": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "kind": "componente",
       "links": [
@@ -2256,23 +2276,24 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os eventos, mostra o Logo",
+      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.21"
+        "codigo": [
+          "ninho/telas/src/agenda/api.ts",
+          "ninho/telas/src/agenda/Agenda.tsx"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, lê e relê os eventos, mostra o Logo"
+      "title": "Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo"
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Lê a cópia local e enfileira as mudanças sem rede",
+      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Lê a cópia local sem rede (só leitura: nada a enfileirar)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2284,23 +2305,41 @@
       ],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "Lê a cópia local e enfileira as mudanças sem rede"
+      "title": "Lê a cópia local sem rede (só leitura: nada a enfileirar)"
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Lê e cria eventos (/api/agenda)",
+      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Lê os eventos das agendas do Google dos dois (/api/agenda)",
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.21"
+        "codigo": [
+          "ninho/telas/src/agenda/api.ts",
+          "ninho/telas/src/pedido.ts"
+        ]
       },
       "source": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.servidorAlvo.agendaAlvo",
       "technology": null,
-      "title": "Lê e cria eventos (/api/agenda)"
+      "title": "Lê os eventos das agendas do Google dos dois (/api/agenda)"
+    },
+    {
+      "description": null,
+      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Lê as pessoas da casa (/api/pessoas)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/agenda/Agenda.tsx",
+          "ninho/telas/src/pessoas.ts"
+        ]
+      },
+      "source": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
+      "tags": [],
+      "target": "casaAlvo.servidorAlvo.nucleoAlvo",
+      "technology": null,
+      "title": "Lê as pessoas da casa (/api/pessoas)"
     },
     {
       "description": null,
@@ -2308,12 +2347,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.21"
+        "codigo": "ninho/telas/src/App.tsx"
       },
       "source": "casaAlvo.appCelularAlvo.cascaAlvo",
-      "tags": [
-        "novo"
-      ],
+      "tags": [],
       "target": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
       "technology": null,
       "title": "Monta a tela da agenda"
@@ -2435,7 +2472,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Envia a fila quando a rede volta (/api/agenda)",
+      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Relê os eventos quando a rede volta (/api/agenda)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2447,7 +2484,7 @@
       ],
       "target": "casaAlvo.servidorAlvo.agendaAlvo",
       "technology": null,
-      "title": "Envia a fila quando a rede volta (/api/agenda)"
+      "title": "Relê os eventos quando a rede volta (/api/agenda)"
     },
     {
       "description": null,
@@ -5945,6 +5982,59 @@
     },
     {
       "description": null,
+      "id": "casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.ninhoHoje.agendaHoje: Lê os eventos das agendas do Google dos dois (/api/agenda)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/src/agenda/api.ts",
+          "ninho/telas/src/pedido.ts"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.agendaTelasHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.agendaHoje",
+      "technology": null,
+      "title": "Lê os eventos das agendas do Google dos dois (/api/agenda)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.ninhoHoje.servidorHoje: Lê as pessoas da casa (/api/pessoas)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "http",
+        "codigo": [
+          "ninho/telas/src/agenda/Agenda.tsx",
+          "ninho/telas/src/pessoas.ts"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.agendaTelasHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Lê as pessoas da casa (/api/pessoas)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": [
+          "ninho/telas/src/agenda/api.ts",
+          "ninho/telas/src/agenda/Agenda.tsx"
+        ]
+      },
+      "source": "casaHoje.telasNinhoHoje.agendaTelasHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
+      "technology": null,
+      "title": "Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo"
+    },
+    {
+      "description": null,
       "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Lista as contas publicadas e marca o dono de cada uma, só o admin (/api/admin/contas)",
       "kind": null,
       "links": [],
@@ -5979,6 +6069,20 @@
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
       "title": "Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.agendaTelasHoje: Monta a tela da agenda",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/telas/src/App.tsx"
+      },
+      "source": "casaHoje.telasNinhoHoje.cascaHoje",
+      "tags": [],
+      "target": "casaHoje.telasNinhoHoje.agendaTelasHoje",
+      "technology": null,
+      "title": "Monta a tela da agenda"
     },
     {
       "description": null,

@@ -1,5 +1,5 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
-import { login, soLista } from '../playwright.config'
+import { login, soAgenda, soLista } from '../playwright.config'
 
 // "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe de quem são
 // os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
@@ -48,7 +48,7 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await page.goto(`?mes=${MES}`)
   await expect(linhas(page).first()).toBeVisible()
   await expect(deQuem(page)).toHaveValue('')
-  await expect(deQuem(page).locator('option')).toHaveText([`${login.nome} (você)`, soLista.nome, 'caio', 'Sem dono'])
+  await expect(deQuem(page).locator('option')).toHaveText([`${login.nome} (você)`, soLista.nome, 'caio', soAgenda.nome, 'Sem dono'])
   await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
 
   const feitos = pedidos(page)

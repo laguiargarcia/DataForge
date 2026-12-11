@@ -230,7 +230,17 @@ def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_cada(tmp_path, monkeypatch
     assert not any(v.startswith("NINHO_ESQUELETO_") for v in os.environ)
 
 
-@pytest.mark.parametrize("sufixo", ["_LISTA", "_DESEJOS"])
+def test_a_pessoa_da_agenda_tem_so_a_agenda(tmp_path, monkeypatch):
+    """The agenda screen's browser test uses a person who has only that module (df-8x0m.23.21.6)."""
+    modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, "esqueleto_com_agenda")
+    monkeypatch.setenv("NINHO_ESQUELETO_NOME_AGENDA", "dani")
+    monkeypatch.setenv("NINHO_ESQUELETO_SENHA_AGENDA", "senha-falsa-da-dani")
+    assert modulo.main(["--home", str(tmp_path)]) == 0
+    assert criadas == [(*ANA, modulo.pessoas.MODULOS, True), ("dani", "senha-falsa-da-dani", ("agenda",), False),
+                       ("entregue", tmp_path, tmp_path / "ninho.db")]
+
+
+@pytest.mark.parametrize("sufixo", ["_LISTA", "_DESEJOS", "_AGENDA"])
 def test_o_nome_e_a_senha_de_outra_pessoa_vao_juntos(tmp_path, monkeypatch, capsys, sufixo):
     modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, f"esqueleto_sem_senha{sufixo}")
     monkeypatch.setenv(f"NINHO_ESQUELETO_NOME{sufixo}", "caio")

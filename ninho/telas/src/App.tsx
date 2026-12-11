@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Painel } from './admin/Painel'
+import { Agenda } from './agenda/Agenda'
 import { Desejos } from './desejos/Desejos'
 import { Entrar } from './Entrar'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
@@ -25,6 +26,7 @@ const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
   { id: 'lista', rotulo: 'Compras', Tela: Lista },
   { id: 'desejos', rotulo: 'Desejos', Tela: Desejos },
+  { id: 'agenda', rotulo: 'Agenda', Tela: Agenda },
   { id: 'admin', rotulo: 'Painel', Tela: Painel, soAdmin: true },
 ]
 

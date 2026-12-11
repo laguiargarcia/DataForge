@@ -578,7 +578,8 @@ That person also gets the admin mark (the control panel). Run again on the same 
 the password given, every module and the admin mark. Other
 people, each with one module, are created when both of their variables are set:
 `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA` (the list only) and
-`NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2).
+`NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2) and
+`NINHO_ESQUELETO_NOME_AGENDA` / `NINHO_ESQUELETO_SENHA_AGENDA` (the agenda only; df-8x0m.23.21.6).
 Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
 the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
 and runs `reclassificar`, so the published tables say she owns them and nothing shows pending
@@ -807,6 +808,16 @@ discards any read still in flight. Once the list is on screen, a re-read that fa
 shows a notice, which goes away at the next good re-read; only a first load that fails shows the
 error with "Tentar de novo" (df-8x0m.23.20.7). Needs the
 network: no local store, no queue (df-8x0m.23.8).
+
+The Agenda screen (`src/agenda/`, df-8x0m.23.21.6), read-only, in the Lista's mould (same loading,
+error and re-read states): the events of the next 30 days from `GET /api/agenda/eventos`, grouped by
+the day of the device's calendar (an event of several days shows on each day it touches), each with
+its hour or "dia inteiro" and whose it is; on top, the filter Todos / Em conjunto / one button per
+person of `/api/pessoas`. With no Google account connected on the server it says so, with no filter;
+a copy that may be out of date gets a line saying when it was made. Its unit tests write the events
+in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_Paulo`
+(`.github/workflows/ci.yml`): under UTC a screen that read the UTC hour would pass. Browser test:
+`dani` (agenda only), with the route mocked (`e2e/agenda.spec.ts`).
 
 The Desejos screen (`src/desejos/`, df-8x0m.23.22.3), in the Lista's mould (same loading, empty,
 error and re-read states, the same change-then-re-read): on top, the three parts, one button per

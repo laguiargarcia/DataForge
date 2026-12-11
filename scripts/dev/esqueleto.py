@@ -10,7 +10,9 @@ on the same --home, the person gets that password, every module and the admin ma
 module, are created when both their variables are set (_OUTRAS): NINHO_ESQUELETO_NOME_LISTA and
 NINHO_ESQUELETO_SENHA_LISTA, the shopping list only (the screen's browser test uses it to see the bar
 of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS and NINHO_ESQUELETO_SENHA_DESEJOS, the
-wishlist only (a second person who marks the surprise gift on the first one's wish).
+wishlist only (a second person who marks the surprise gift on the first one's wish);
+NINHO_ESQUELETO_NOME_AGENDA and NINHO_ESQUELETO_SENHA_AGENDA, the agenda only (the screen's browser test
+reads its events through a mocked route; df-8x0m.23.21.6).
 
 finance_demo seeds the dictionary and gives the synthetic accounts to the placeholder owner
 (config/edicao/donos.csv); once the people exist the skeleton hands both to the one person with the
@@ -51,7 +53,7 @@ WORKSPACE = RAIZ / finance_workspace.FOLDER
 # Never reach a job the server starts: they point the pipeline at real data.
 _FORA = ("GETFINANCE_DATA", "MERCHANT_NORM_CONFIG")
 # The skeleton's other people: the suffix of their two variables and their one module.
-_OUTRAS = (("_LISTA", ("lista",)), ("_DESEJOS", ("desejos",)))
+_OUTRAS = (("_LISTA", ("lista",)), ("_DESEJOS", ("desejos",)), ("_AGENDA", ("agenda",)))
 
 
 def _rodar(home: Path, job: str) -> None:
