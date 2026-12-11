@@ -359,13 +359,13 @@ def _named_workspace():
 
 
 def _found_workspaces():
-    """[(workspace, how it is named)] for the main checkout's finance workspace when its data/
+    """[(workspace, how it is named)] for the main checkout's finance workspace (its state folder) when its data/
     holds raw/: the real data where the pipeline writes it, read with nothing named. An app database
     alone does not make it one (df-mqlg5.3): beside a checkout it is the demo's or a dev server's, and
     real edits are named by GETFINANCE_DATA or the listing.
     Not when raw/ holds the demo's SYNTHETIC marker (its generator writes only into a raw/ of its own):
     made-up values read as real would flag the generator itself. Other workspaces are synthetic."""
-    ws = leakguard_checkout.MAIN_ROOT / finance_workspace.FOLDER
+    ws = leakguard_checkout.MAIN_ROOT / finance_workspace.STATE   # the state folder holds data/ (df-8x0m.23.14.13.6)
     data = ws / "data"
     if (data / "raw" / SYNTHETIC_MARKER).is_file():
         return []
@@ -385,7 +385,7 @@ def _no_data_waiver():
 
 
 NO_SOURCE = (f"REAL-VALUES: no real values to check against: neither {DATA_VARIABLE}, {LISTED_WORKSPACES_FILE} "
-             f"nor a {finance_workspace.FOLDER}/data/ of the main checkout names any. Outside CI the guard needs "
+             f"nor a {finance_workspace.STATE}/data/ of the main checkout names any. Outside CI the guard needs "
              "the real "
              f"data: set {DATA_VARIABLE}=<workspace>/data on the command ({DATA_VARIABLE}=<workspace>/data git "
              f"commit ...); with no real data at all, declare it with {NO_DATA_VARIABLE}=1")

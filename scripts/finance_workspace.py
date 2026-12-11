@@ -1,7 +1,8 @@
 """Where the finance workspace is (df-8x0m.23.14.2): the one place the repo's tools read it from, so
 moving its folder changes FOLDER here and nothing in them.
 
-FOLDER is its folder in a checkout, relative to the root (POSIX form, as git names paths). NAME is the
+FOLDER is its folder in a checkout, relative to the root (POSIX form, as git names paths), and STATE
+its state folder there (its data/, .env, triggers and history). NAME is the
 name the engine runs it by (`dataforge run GetFinance <job>`); it does not change with the folder: the
 checkout's registry of workspaces (workspaces.yaml at the root, df-7cyk) maps NAME to FOLDER.
 Every folder under workspaces/ is a workspace too: split(rel) says which workspace a path is in, and
@@ -11,7 +12,7 @@ in_home(home) is where a DATAFORGE_HOME without a registry of workspaces holds i
 prod's home, the folder the deploy mirrors it into, and the scratch homes of the tests and of
 scripts/dev/esqueleto.py.
 
-The files that cannot read this name the folder themselves: workspaces.yaml (the registry),
+The files that cannot read this name the folder themselves: workspaces.yaml (the registry, FOLDER and STATE),
 pyproject.toml (ruff), ninho/pyproject.toml (the wheel's exclude and deptry), .gitignore, .github/workflows/ci.yml,
 sonar-project.properties, testloop.toml, a comment of .pre-commit-config.yaml, and the docs and
 arquitetura/*.c4 that cite its files.
@@ -27,6 +28,9 @@ from pathlib import Path
 
 NAME = "GetFinance"
 FOLDER = "ninho/financas/pipeline"
+# Its state folder in a checkout (df-8x0m.23.14.13.6): where its data/, .env, triggers and history are,
+# as workspaces.yaml registers it; prod's own layout comes with df-8x0m.23.14.13.7.
+STATE = "ninho-dados/financas"
 WORKSPACES = "workspaces"
 
 

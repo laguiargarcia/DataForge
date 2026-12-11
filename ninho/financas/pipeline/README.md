@@ -25,8 +25,9 @@ folder that holds this workspace:
 DATAFORGE_HOME=<DataForge folder> dataforge run GetFinance finance_demo
 ```
 
-It writes `data/` here like the daily job, and the ninho finance screens then show the synthetic data. To
-start over, delete `data/`.
+It writes `data/` in the workspace's state folder like the daily job (in a checkout,
+`ninho-dados/financas/` of the repo, as `workspaces.yaml` registers it; on a home without a registry, this
+folder), and the ninho finance screens then show the synthetic data. To start over, delete that `data/`.
 
 The demo and the real data never share a `data/raw/`:
 

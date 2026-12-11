@@ -383,10 +383,10 @@ def test_the_waiver_does_not_skip_a_named_source(repo, capsys, workspace, monkey
 
 def test_the_getfinance_data_directory_of_the_main_checkout_is_found_without_being_named(repo, capsys, tmp_path,
                                                                                         monkeypatch):
-    """B2: the real data where the pipeline writes it (the finance workspace's data/) is read with no
+    """B2: the real data where the pipeline writes it (the finance workspace's state folder's data/) is read with no
     variable and no listing, as both old guards did."""
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
-    ws = make_workspace(tmp_path / finance_workspace.FOLDER)
+    ws = make_workspace(tmp_path / finance_workspace.STATE)
     code, _, failures = run(capsys, repo("a.py", f"x = '{NUMBER_BARE}'\n"))
     assert code == 1
     assert failures == [f"REAL: a.py:1 -> '98…' ({len(NUMBER)} chars, raw.accounts.number from {ws.name})"]
@@ -395,7 +395,7 @@ def test_the_getfinance_data_directory_of_the_main_checkout_is_found_without_bei
 def _app_db(workspace, *tabelas):
     """The house app database where the workspace's banco_app connection names it."""
     arquivo = workspace / leakguard_values.APP_DB
-    arquivo.parent.mkdir(parents=True)
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(arquivo)
     for tabela in tabelas:
         conn.execute(tabela)
@@ -443,12 +443,12 @@ def test_synthetic_data_or_another_workspace_is_not_a_source(repo, capsys, tmp_p
     are not. Without another source, the run still needs the waiver."""
     monkeypatch.delenv("LEAKGUARD_NO_REAL_DATA")
     if layout == "synthetic":
-        ws = make_workspace(tmp_path / finance_workspace.FOLDER)
+        ws = make_workspace(tmp_path / finance_workspace.STATE)
         (ws / "data" / "raw" / "SYNTHETIC").write_text("written by the generator\n", encoding="utf-8")
     elif layout == "other workspace":
         make_workspace(tmp_path / "workspaces" / "MyBank")
     else:
-        ws = tmp_path / finance_workspace.FOLDER
+        ws = tmp_path / finance_workspace.STATE
         (ws / "data" / "curated").mkdir(parents=True)
         if layout == "only an app database":   # the demo's or a dev server's, beside a checkout
             _app_db(ws, "CREATE TABLE financas_mapeamento (padrao TEXT)", "INSERT INTO financas_mapeamento VALUES ('MERCADO DO BAIRRO')")
@@ -456,10 +456,10 @@ def test_synthetic_data_or_another_workspace_is_not_a_source(repo, capsys, tmp_p
 
 
 def test_a_found_data_directory_that_yields_nothing_fails_closed(repo, capsys, tmp_path):
-    (tmp_path / finance_workspace.FOLDER / "data" / "raw").mkdir(parents=True)
+    (tmp_path / finance_workspace.STATE / "data" / "raw").mkdir(parents=True)
     code, _, failures = run(capsys, repo("a.py", "x = 1\n"))
     assert code == 1
-    assert failures == [f"REAL-VALUES: {tmp_path / finance_workspace.FOLDER} (found in the main checkout) "
+    assert failures == [f"REAL-VALUES: {tmp_path / finance_workspace.STATE} (found in the main checkout) "
                         "yields no real value (no data/raw, app database rules or .env there); nothing was checked "
                         "against it"]
 

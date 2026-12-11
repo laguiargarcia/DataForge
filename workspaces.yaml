@@ -1,4 +1,10 @@
-# The registry of workspaces (df-7cyk, dataforge/compat.py workspace_registry): name -> folder,
-# relative to DATAFORGE_HOME. It serves a checkout (dev and CI); prod has no registry and keeps the
-# workspace in workspaces/GetFinance, where the deploy mirrors this folder (df-swrcc).
-GetFinance: ninho/financas/pipeline
+# The registry of workspaces (df-7cyk, dataforge/compat.py workspace_registry): name -> folder, or
+# {folder, state}, relative to DATAFORGE_HOME. It serves a checkout (dev and CI); prod has no registry and
+# keeps the workspace in workspaces/GetFinance, where the deploy mirrors this folder (df-swrcc).
+# GetFinance's state folder (its lake, notices, triggers, history and .env; df-8x0m.23.14.13) is
+# ninho-dados/financas, as on prod. It must sit at the depth of prod's workspace folder (two levels
+# under the home): the paths of connections.yaml (../../ninho-dados) and the backup's destino
+# (../../../_backups) are written from there.
+GetFinance:
+  folder: ninho/financas/pipeline
+  state: ninho-dados/financas

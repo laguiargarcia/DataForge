@@ -2,7 +2,7 @@
 workspace's folder from."""
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 import yaml
@@ -22,10 +22,18 @@ def test_in_a_home_it_is_under_workspaces_by_its_name(tmp_path):
     assert finance_workspace.in_home(tmp_path) == tmp_path / "workspaces" / finance_workspace.NAME
 
 
-def test_the_checkout_registers_the_folder_by_that_name():
-    """workspaces.yaml at the root (df-7cyk) is how the engine finds it in a checkout: dev and CI."""
+def test_the_checkout_registers_the_folder_and_the_state_folder_by_that_name():
+    """workspaces.yaml at the root (df-7cyk) is how the engine finds it in a checkout: dev and CI; its
+    state folder exists in every clone (its .gitkeep), since the engine refuses a missing one."""
     registry = yaml.safe_load((ROOT / "workspaces.yaml").read_text(encoding="utf-8"))
-    assert registry == {finance_workspace.NAME: finance_workspace.FOLDER}
+    assert registry == {finance_workspace.NAME: {"folder": finance_workspace.FOLDER, "state": finance_workspace.STATE}}
+    assert (ROOT / finance_workspace.STATE / ".gitkeep").is_file()
+
+
+def test_the_state_folder_sits_at_the_depth_of_prods_workspace_folder():
+    """connections.yaml (../../ninho-dados) and the backup's destino (../../../_backups) are written from
+    prod's workspaces/GetFinance; a state folder at another depth would put the app database elsewhere."""
+    assert len(PurePosixPath(finance_workspace.STATE).parts) == len(finance_workspace.in_home(PurePosixPath()).parts)
 
 
 FOLDER = finance_workspace.FOLDER
