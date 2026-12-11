@@ -20,7 +20,7 @@ model {
     servidorHoje = componente 'Núcleo do servidor' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.servidor.md 'doc'
-      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
+      description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/__init__.py', 'ninho/servidor']

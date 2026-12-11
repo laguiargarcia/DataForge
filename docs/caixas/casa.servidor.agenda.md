@@ -55,11 +55,19 @@ that serves it exist (the screen is still to come).
 - `ninho/agenda/rotas.py`, the route `GET /api/agenda/eventos?de=AAAA-MM-DD&ate=AAAA-MM-DD`, mounted
   behind the login and the module `agenda` (403 without it, 401 without a session, 503 without
   `NINHO_BANCO`). `de` defaults to today and `ate` to thirty days after `de`, today taken in UTC
-  (`datetime.now(UTC).date()`: no time-zone database on prod); a date that is not one, an `ate` before
-  `de` or a window over 400 days is a 422 with a message in Portuguese.
+  (`datetime.now(UTC).date()`: no time-zone database on prod); a text that is not exactly an
+  `AAAA-MM-DD` date, an `ate` before `de` or a window over 400 days is a 422 with a message in Portuguese.
+  - **A caller in Brazil sends `de`**: from 21:00 local, today in UTC is already tomorrow, and the
+    default would leave tonight's events out. The screen asks with its own dates, one day of margin
+    at each end.
+  - **Only the copied window has events**: 7 days back to 90 ahead of the last copy. A request
+    outside it is answered 200 with an empty list and `desatualizada` false, which does not tell
+    "nothing scheduled" from "not copied"; the 400-day limit only bounds the query.
   - The answer is `{eventos, copiado_em, desatualizada, sem_conta}`: `eventos` and the two keys in the middle are what
     `listar` returns (each event keeps `fonte`, `id`, `titulo`, `inicio`, `fim`, `dia_inteiro`, `local`
     and `de_quem`, the id of a person or `conjunto`; the screen has the names from `GET /api/pessoas`).
+    `fonte` is the Google id of the calendar, often an e-mail address of someone of the house: with
+    `id` it is the event's key, since Google may repeat an event id across calendars.
     Nothing else: no stored error text, client id, secret or token.
   - **The route waits for `atualizar` before it answers** (decision of 2026-12-10): the cost is
     bounded by `tentado_em`, since with Google hanging only the first request in each five minutes

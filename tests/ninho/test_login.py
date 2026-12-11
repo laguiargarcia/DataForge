@@ -70,11 +70,11 @@ PESSOAS = {"ana": ANA, "beto": BETO}
 
 @pytest.fixture
 def servidor(banco, tmp_path, monkeypatch):
-    """The server with ana on finances only and beto on the list and the wishlist, and the finance
-    calls stubbed."""
+    """The server with ana on finances only and beto on the list, the wishlist and the agenda, and the
+    finance calls stubbed."""
     with banco_do_app.aberto(banco) as conn:
         pessoas.definir_modulos(conn, "ana", ["financas"])
-        pessoas.definir_modulos(conn, "beto", ["lista", "desejos"])
+        pessoas.definir_modulos(conn, "beto", ["lista", "desejos", "agenda"])
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     (workspace / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
@@ -162,7 +162,7 @@ def test_cada_rota_da_401_sem_login_valido(servidor, banco, auth, rota):
     assert "www-authenticate" not in r.headers   # nothing that makes a browser show its own box
 
 
-@pytest.mark.parametrize(("quem", "modulos"), [("ana", ["financas"]), ("beto", ["lista", "desejos"])])
+@pytest.mark.parametrize(("quem", "modulos"), [("ana", ["financas"]), ("beto", ["lista", "desejos", "agenda"])])
 def test_eu_diz_o_id_o_nome_e_os_modulos_e_nunca_o_hash(servidor, banco, quem, modulos):
     r = servidor.get("/api/eu", auth=PESSOAS[quem])
     assert r.status_code == 200

@@ -166,8 +166,8 @@ anything by hand for a deploy; the server is down for about a minute. In order:
 4. **Install** (update-prod) and **mirror**, as above.
 5. **Start and smoke test.** `ninho-task.ps1 -Start` starts the task; `ninho-task.ps1 -Smoke`, from
    Windows with nobody's password, waits up to 90 s for `/` to answer 200, then `/api/eu`,
-   `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens` and `/api/desejos` must answer 401. It
-   prints one `<route> <status>` line each.
+   `/api/pessoas`, `/api/financas/meses`, `/api/lista/itens`, `/api/desejos` and `/api/agenda/eventos`
+   must answer 401. It prints one `<route> <status>` line each.
 6. **A failed smoke test** stops the server, puts prod's `workspaces/GetFinance` back as it was before
    the mirror (`mirror_workspace.py --undo`, from the journal the mirror left in its backup folder),
    rolls back to the release before (`update-prod.ps1 -Rollback`), starts it and runs the smoke test
@@ -749,7 +749,7 @@ other control character, and at most 50 characters. A password has at least 8 ch
 (`SENHA_MINIMA`, Lucas 2026-11-24) and is compared in NFC. It is kept only as a scrypt
 hash with its own salt (`scrypt$n$r$p$salt$key`, n=2^15, r=8, p=3: OWASP's minimum with 32 MiB per
 check); a malformed stored hash is a wrong password, and `conferir` says `precisa_refazer` when a
-hash is not at today's parameters. Modules today: `financas`, `lista`, `desejos`. People are created and
+hash is not at today's parameters. Modules today: `financas`, `lista`, `desejos`, `agenda`. People are created and
 changed only by this command, run on the server machine with the server's venv, in a terminal: the
 password is asked twice at the prompt, never taken as an argument nor read from a pipe:
 

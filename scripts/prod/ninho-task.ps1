@@ -41,7 +41,8 @@ $taskPath = "\ninho\"
 $taskName = "servidor"
 $port = 8100   # start-ninho.ps1 serves here
 # One route of each module behind the login, and the login itself (ninho/servidor/app.py).
-$closedRoutes = @("/api/eu", "/api/pessoas", "/api/financas/meses", "/api/lista/itens", "/api/desejos")
+$closedRoutes = @("/api/eu", "/api/pessoas", "/api/financas/meses", "/api/lista/itens", "/api/desejos",
+    "/api/agenda/eventos")
 
 function Get-OurTask {
     # The task, when its action runs start-ninho.ps1 with -VenvPath "<this venv>"; otherwise $null.

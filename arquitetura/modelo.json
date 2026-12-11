@@ -1113,7 +1113,7 @@
       "title": "Lista de compras"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO. Muda: o router da agenda entra (df-8x0m.23.21)",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaAlvo.servidorAlvo.nucleoAlvo",
       "kind": "componente",
       "links": [
@@ -1187,7 +1187,7 @@
       "title": "Zips do backup"
     },
     {
-      "description": "Pessoas, sessões, lista de compras, desejos e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
+      "description": "Pessoas, sessões, lista de compras, desejos, a agenda (contas do Google, agendas marcadas e a cópia dos eventos) e as edições de finanças: categorias, regras, correções, explicações (fora do repositório; cópia semanal no job backup). As edições o ninho escreve; a semente carga_inicial_edicao, task do finance_demo, cria as tabelas e grava categorias e regras quando vazias, e não roda na prod",
       "id": "casaHoje.bancoNinhoHoje",
       "kind": "banco",
       "links": [
@@ -1637,7 +1637,7 @@
       "title": "CLI de pessoas"
     },
     {
-      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista e dos desejos e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
+      "description": "O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO",
       "id": "casaHoje.ninhoHoje.servidorHoje",
       "kind": "componente",
       "links": [
@@ -4899,7 +4899,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças",
+      "id": "casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje: Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -4907,7 +4907,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê e escreve: pessoas, sessões, lista, desejos e as edições de finanças"
+      "title": "Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças"
     },
     {
       "description": null,

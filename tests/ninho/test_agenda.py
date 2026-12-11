@@ -114,7 +114,8 @@ def test_de_e_ate_escolhem_a_janela_e_ate_padrao_e_trinta_dias_depois_de_de(serv
     assert [e["id"] for e in _pedir(servidor, "?de=2026-12-01").json()["eventos"]] == ["a", "b", "c"]
 
 
-@pytest.mark.parametrize("consulta", ["?de=ontem", "?ate=2026-13-01", "?de=2026-12-1x", "?de=", "?de=2026-02-30"])
+@pytest.mark.parametrize("consulta", ["?de=ontem", "?ate=2026-13-01", "?de=2026-12-1x", "?de=", "?de=2026-02-30",
+                                      "?de=20261210", "?ate=2026-W50", "?de=2026-12-10T10:00"])
 def test_data_invalida_e_422(servidor, com_conta, consulta):
     r = _pedir(servidor, consulta)
     assert r.status_code == 422
@@ -125,6 +126,18 @@ def test_ate_antes_de_de_e_422(servidor, com_conta):
     r = _pedir(servidor, "?de=2026-12-10&ate=2026-12-09")
     assert r.status_code == 422
     assert "antes" in r.json()["detail"]
+
+
+def test_ate_sozinho_antes_de_hoje_diz_que_o_periodo_comeca_hoje(servidor, com_conta):
+    r = _pedir(servidor, "?ate=2000-01-01")
+    assert r.status_code == 422
+    assert "hoje" in r.json()["detail"]
+
+
+def test_de_nos_ultimos_dias_do_calendario_nao_quebra(servidor, com_conta):
+    r = _pedir(servidor, "?de=9999-12-15")
+    assert r.status_code == 200
+    assert r.json()["eventos"] == []
 
 
 def test_janela_maior_que_o_limite_e_422_e_no_limite_passa(servidor, com_conta):
