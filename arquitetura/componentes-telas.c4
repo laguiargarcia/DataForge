@@ -29,7 +29,7 @@ model {
     comumTelasHoje = componente 'Comum às telas' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.comumTelas.md 'doc'
-      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam'
+      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts']
@@ -51,6 +51,15 @@ model {
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/desejos']
+      }
+    }
+    agendaTelasHoje = componente 'Tela da agenda' {
+      #servidoPelaProd
+      link ../docs/caixas/casa.telasNinho.agendaTelas.md 'doc'
+      description 'Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer'
+      technology 'React, TypeScript'
+      metadata {
+        codigo ['ninho/telas/src/agenda']
       }
     }
     financasTelasHoje = componente 'Tela de finanças' {
@@ -75,6 +84,11 @@ model {
       codigo ['ninho/telas/src/App.tsx', 'ninho/telas/src/admin']
     }
   }
+  casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.agendaTelasHoje 'Monta a tela da agenda' {
+    metadata {
+      codigo ['ninho/telas/src/App.tsx']
+    }
+  }
   casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.financasTelasHoje 'Monta a tela de finanças' {
     metadata {
       codigo ['ninho/telas/src/App.tsx']
@@ -93,6 +107,11 @@ model {
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx']
+    }
+  }
+  casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo' {
+    metadata {
+      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/agenda/Agenda.tsx']
     }
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou' {
@@ -140,6 +159,18 @@ model {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
+  casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.ninhoHoje.agendaHoje 'Lê os eventos das agendas do Google dos dois (/api/agenda)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
+  casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Lê as pessoas da casa (/api/pessoas)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)' {

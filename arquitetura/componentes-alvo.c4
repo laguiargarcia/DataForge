@@ -191,7 +191,7 @@ model {
     comumTelasAlvo = componente 'Comum às telas' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.comumTelas.md 'doc'
-      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista e os desejos usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos e as finanças usam'
+      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts']
@@ -226,12 +226,13 @@ model {
       }
     }
     agendaTelasAlvo = componente 'Tela da agenda' {
-      #novo #servidoPelaProd
-      link ../docs/caixas/casa.appCelular.agendaTelas.md 'doc'
-      description 'Os eventos comuns aos dois: ver e criar; no molde da tela da lista'
+      #muda #servidoPelaProd
+      link ../docs/caixas/casa.telasNinho.agendaTelas.md 'doc'
+      description 'Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local (df-8x0m.23.8)'
       technology 'React, TypeScript'
       metadata {
-        bead 'df-8x0m.23.21'
+        bead 'df-8x0m.23.8'
+        codigo ['ninho/telas/src/agenda']
       }
     }
     copiaLocalAlvo = componente 'Cópia local e fila' {
@@ -649,21 +650,23 @@ model {
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.agendaTelasAlvo 'Monta a tela da agenda' {
-    #novo
     metadata {
-      bead 'df-8x0m.23.21'
+      codigo ['ninho/telas/src/App.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os eventos, mostra o Logo' {
-    #novo
+  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo' {
     metadata {
-      bead 'df-8x0m.23.21'
+      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/agenda/Agenda.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Lê e cria eventos (/api/agenda)' {
-    #novo
+  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Lê os eventos das agendas do Google dos dois (/api/agenda)' {
     metadata {
-      bead 'df-8x0m.23.21'
+      codigo ['ninho/telas/src/agenda/api.ts', 'ninho/telas/src/pedido.ts']
+    }
+  }
+  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Lê as pessoas da casa (/api/pessoas)' {
+    metadata {
+      codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
     }
   }
   casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local e enfileira as mudanças sem rede' {

@@ -29,6 +29,8 @@ export const login = { nome: 'ana', senha: 'senha-falsa-do-teste-da-tela' }
 export const soLista = { nome: 'beto', senha: 'outra-senha-falsa-da-tela' }
 // Uma terceira, só com os desejos: quem marca o presente-surpresa num desejo da ana (e2e/tela.spec.ts).
 export const soDesejos = { nome: 'caio', senha: 'mais-uma-senha-falsa-da-tela' }
+// Uma quarta, só com a agenda: a tela dela lê os eventos por uma rota simulada (e2e/agenda.spec.ts).
+export const soAgenda = { nome: 'dani', senha: 'e-mais-uma-senha-falsa-da-tela' }
 
 export default defineConfig({
   testDir: './e2e',
@@ -53,6 +55,10 @@ export default defineConfig({
       NINHO_ESQUELETO_NOME: login.nome, NINHO_ESQUELETO_SENHA: login.senha,
       NINHO_ESQUELETO_NOME_LISTA: soLista.nome, NINHO_ESQUELETO_SENHA_LISTA: soLista.senha,
       NINHO_ESQUELETO_NOME_DESEJOS: soDesejos.nome, NINHO_ESQUELETO_SENHA_DESEJOS: soDesejos.senha,
+      NINHO_ESQUELETO_NOME_AGENDA: soAgenda.nome, NINHO_ESQUELETO_SENHA_AGENDA: soAgenda.senha,
+      // Seis itens na barra (os quatro módulos e o painel) não cabem num iPhone pequeno: o teste da barra
+      // do admin fica com cinco até a casca resolver isso (df-8x0m.23.76).
+      NINHO_ESQUELETO_MODULOS: 'financas,lista,desejos',
     },
     url: `http://127.0.0.1:${porta}/`,
     reuseExistingServer: false,

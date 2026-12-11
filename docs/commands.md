@@ -578,7 +578,10 @@ That person also gets the admin mark (the control panel). Run again on the same 
 the password given, every module and the admin mark. Other
 people, each with one module, are created when both of their variables are set:
 `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA` (the list only) and
-`NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2).
+`NINHO_ESQUELETO_NOME_DESEJOS` / `NINHO_ESQUELETO_SENHA_DESEJOS` (the wishlist only; df-8x0m.23.23.2) and
+`NINHO_ESQUELETO_NOME_AGENDA` / `NINHO_ESQUELETO_SENHA_AGENDA` (the agenda only; df-8x0m.23.21.6).
+`NINHO_ESQUELETO_MODULOS` (names split by commas) narrows the first person's modules: the browser test of the
+admin's bar leaves the agenda out, since six items do not fit that bar on a small iPhone.
 Once the people exist, the demo becomes the one person with the finance module's: the skeleton opens
 the edits database with her (the adoption moves the placeholder owner's dictionary and accounts to her)
 and runs `reclassificar`, so the published tables say she owns them and nothing shows pending

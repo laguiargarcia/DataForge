@@ -21,7 +21,7 @@ status: pronto
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
 - **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page
   becomes visible again, `alterar` = change then re-read, `tentar` after a failed first load. Used by
-  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) and the
+  [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), [Agenda](casa.telasNinho.agendaTelas.md) and the
   admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
@@ -56,11 +56,10 @@ tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (o
 
 | Arrow | Contract |
 | --- | --- |
-| Casca (with the admin's panel), Compras, Desejos, Finanças → Comum (TS import) | none |
+| Casca (with the admin's panel), Compras, Desejos, Agenda, Finanças → Comum (TS import) | none |
 
 The model draws no HTTP arrow from this box: `pedido.ts` carries the HTTP calls of the other boxes,
-whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
+whose arrows leave the file that writes the route (`arquitetura/componentes-telas.c4:9`, and the arrows `::cascaHoje->servidorHoje`, `::listaTelasHoje->listaHoje`, `::desejosTelasHoje->desejosHoje`, `::desejosTelasHoje->servidorHoje`, `::agendaTelasHoje->agendaHoje`, `::agendaTelasHoje->servidorHoje`, `::financasTelasHoje->financasNinhoHoje`).
 
 Target (`comumTelasAlvo`): the same; the [local copy](casa.appCelular.copiaLocal.md) sends its
-queue through `pedir` (df-8x0m.23.8), and the [agenda screen](casa.appCelular.agendaTelas.md) uses
-it (df-8x0m.23.21).
+queue through `pedir` (df-8x0m.23.8).
