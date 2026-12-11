@@ -10,7 +10,8 @@ only when this script changes the task; a deploy that only changes start-ninho.p
 
 What it does:
   1. Writes <DataForgeHome>\ninho-servidor.env when it does not exist, with the values of this
-     prod folder (NINHO_WORKSPACE, NINHO_BANCO). It never changes an existing one: that file
+     prod folder (NINHO_WORKSPACE, NINHO_BANCO, and NINHO_FINANCAS_ESTADO, the GetFinance state
+     folder ninho-dados\financas: df-8x0m.23.14.13.7). It never changes an existing one: that file
      belongs to the owner, and no deploy and no session writes it.
   2. Registers (or replaces) the task \ninho\servidor: at startup, as the current user, whether
      logged on or not, with no time limit, at normal priority, one instance at a time. Its action runs
@@ -72,11 +73,13 @@ $principal = New-ScheduledTaskPrincipal -UserId $identity.Name -LogonType S4U -R
 # binds tighter than +, which split each NAME= from its value (the first registration on prod).
 $workspaceLine = "NINHO_WORKSPACE=" + (Join-Path $DataForgeHome "workspaces\GetFinance")
 $bancoLine = "NINHO_BANCO=" + (Join-Path $DataForgeHome "ninho-dados\ninho.db")
+$estadoLine = "NINHO_FINANCAS_ESTADO=" + (Join-Path $DataForgeHome "ninho-dados\financas")
 $newConfig = @(
     "# The ninho server's configuration, read by ninho-servidor\start-ninho.ps1 at each start.",
     "# This file is the owner's: no deploy writes it.",
     $workspaceLine,
-    $bancoLine
+    $bancoLine,
+    $estadoLine
 )
 
 [ordered]@{

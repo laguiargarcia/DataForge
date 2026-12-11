@@ -56,7 +56,8 @@ finance module of ninho, the house app (`ninho/financas` for the server, `ninho/
   (DataForge df-bsb2.2): a change is made in a DataForge worktree like any other. The repo has no real
   `data/`: the real data stays in prod, read through `GETFINANCE_DATA` (see Tests).
 - **Prod** is `workspaces/GetFinance` under the Windows DataForge folder, run daily by the Task
-  Scheduler. It holds the real `data/` and `.env`. Nobody edits code there: DataForge's
+  Scheduler. Its real `data/`, `.env`, `triggers/` and `dataforge.db` are in prod's
+  `ninho-dados/financas`, the state folder of prod's registry (DataForge df-8x0m.23.14.13.7). Nobody edits code there: DataForge's
   `scripts/prod/deploy.sh`, run after each merge to main, installs the engine and then mirrors this
   workspace of the same commit over prod's (`scripts/prod/mirror_workspace.py`). The mirror writes the
   repo's files and deletes the ones it wrote before and the repo dropped (`.mirrored-files` lists
@@ -193,8 +194,9 @@ repo this way (df-k37o). Audit the whole history with `scripts/leakguard.py --hi
 
 Where the real values come from (any of them; the guard reads them all):
 
-- `GETFINANCE_DATA=<workspace>/data`, set on the command (`GETFINANCE_DATA=<workspace>/data git
-  commit ...`): the `data/` of the workspace with the real data, with `raw/` in it.
+- `GETFINANCE_DATA=<state folder>/data`, set on the command (`GETFINANCE_DATA=<state folder>/data git
+  commit ...`): the `data/` with the real data, with `raw/` in it; on this machine prod's
+  `ninho-dados/financas/data`.
 - DataForge's gitignored `.leakguard-workspaces` at the main checkout's root: one workspace
   directory per line.
 - This folder's `data/` in the main checkout, found with nothing set, when it holds `raw/`
@@ -217,11 +219,11 @@ whose coverage goes to SonarQube Cloud with the engine's, and again on Windows i
 
 - **Each checkout tests itself.** `tests/_delta_util.py` gives `ROOT` and `SCRIPTS` (this folder in
   this checkout, a worktree or the main one) and `REAL_DATA`. When the environment variable
-  `GETFINANCE_DATA` is set, `REAL_DATA` is the directory it names: the prod workspace's `data/`
+  `GETFINANCE_DATA` is set, `REAL_DATA` is the directory it names: prod's `ninho-dados/financas/data`
   (with `raw/`), read-only; it wins over any `data/` in the checkout. Without it, `REAL_DATA` is
   `data/` of this folder in the main checkout, since a worktree has none. The variable lasts per
   shell or per command (a tool that runs each command in a fresh shell drops an `export`), so put it
-  on the command: `GETFINANCE_DATA=<workspace>/data python -m pytest ninho/financas/pipeline -m integration`.
+  on the command: `GETFINANCE_DATA=<state folder>/data python -m pytest ninho/financas/pipeline -m integration`.
   No hardcoded workspace paths.
 - **Two tiers.** Deterministic tests build their data in `tmp_path` and run in CI
   (`-m "not integration"`). Tests that read the real data are marked `integration`, read

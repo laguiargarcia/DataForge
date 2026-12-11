@@ -29,7 +29,7 @@ from pathlib import Path
 NAME = "GetFinance"
 FOLDER = "ninho/financas/pipeline"
 # Its state folder in a checkout (df-8x0m.23.14.13.6): where its data/, .env, triggers and history are,
-# as workspaces.yaml registers it; prod's own layout comes with df-8x0m.23.14.13.7.
+# as workspaces.yaml registers it; prod's registry names the same one (df-8x0m.23.14.13.7).
 STATE = "ninho-dados/financas"
 WORKSPACES = "workspaces"
 
