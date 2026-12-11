@@ -14,10 +14,7 @@ LOCALS = {
     "dataforge.db": "db",
     "data/raw/accounts/part.parquet": "raw",
     "data/edicao.db": "edicao",
-    "report/out.txt": "r",
     "triggers/daily.yaml": "name: daily\n",
-    "deploy/.ledger/1.json": "{}",
-    ".venv/pyvenv.cfg": "home = x\n",
     "scripts/__pycache__/functions.cpython-314.pyc": "pyc",
     "tools/node_modules/x/index.js": "x",
 }

@@ -319,8 +319,8 @@ categories, rules and per-transaction corrections in the app database and asks t
 `reclassificar` run when the user clicks Aplicar (DataForge df-cns.8); it also marks a balance-check interval
 as an explained divergence, which `reclassificar` carries to `curated.conferencia_saldo` (DataForge df-y26v). The
 alias a person gives a holding is in the app database too, and `reclassificar` carries it to
-`curated.dim_investment.name` (the task `dim_investments`, after `classify`; DataForge df-jppv.3). The Excel workbooks under `report/` are ignored
-(history only).
+`curated.dim_investment.name` (the task `dim_investments`, after `classify`; DataForge df-jppv.3). The Excel workbooks are gone
+(DataForge df-qzabd).
 
 ## Data checks (DataForge df-ahua.3 and df-ahua.22)
 
