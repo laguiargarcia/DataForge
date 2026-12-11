@@ -28,9 +28,10 @@ rebuilt.
 
 - Each module creates its own tables on first use and touches no other module's tables
   (`docs/architecture-v2/server-modules.md`, "What crosses").
-- The server creates the file, never its folder: a path whose folder does not exist is a 503
-  (`ninho/servidor/banco.py::caminho`). A wrong file name in an existing folder creates a new
-  empty database (`::aberto`): its `pessoas` table starts empty, so nobody can log in.
+- The server creates the file, never its folder: a path whose folder does not exist, or that names a
+  folder, is a 503 (`ninho/servidor/banco.py::caminho`), and so is a file that is not SQLite
+  (`ninho/servidor/dependencias.py::conexao`). A wrong file name in an existing folder creates a new
+  empty database (`ninho/servidor/banco.py::aberto`): its `pessoas` table starts empty, so nobody can log in.
 - Only the server and `python -m ninho pessoas` write to it, on the same machine
   (`ninho/servidor/banco.py:1-4`).
 - A password is never stored, only its scrypt hash; a session token never, only its SHA-256
