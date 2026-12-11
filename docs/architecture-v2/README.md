@@ -90,7 +90,7 @@ A file exists once its contract is written; a missing file means its bead holds 
 | `edits.md` | What is the app database, how does the pipeline read the finance edits, and where do the business rules live? | df-8x0m.23.5 | |
 | `people-and-visibility.md` | Who logs in, how, and what does each person see in the data? | df-8x0m.23.6 | (where the owner's mark lives inside finances is open, df-8x0m.23.6.8) |
 | `server-modules.md` | What is a module of the server, what is common to all, and are list and calendar built, adapted or embedded? | df-8x0m.23.7 | |
-| `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | |
+| `mobile-client.md` | Is there one front for phone and PC, what works without a network, and how does the Android phone join the private network? | df-8x0m.23.8 | (only the decision on each phone so far, df-8x0m.23.8.1; the rest after df-8x67l) |
 | `operations.md` | How does the server stay on, how does a deploy stop and start it, how do dev and prod differ, and who is told when the pipeline fails? (The backup off this disk is put off: df-8x0m.19.) | df-8x0m.23.9 | |
 | `raw-and-sources.md` | How does raw only grow, what is a source, and how does a second one come in? | df-8x0m.23.10 | |
 | `migration-order.md` | Which steps lead from today's code to v2, with prod working after each one? | df-8x0m.23.11 | |
@@ -104,7 +104,7 @@ step 5 of `migration-order.md`).
 
 The skeleton's screen was opened on Lucas's iPhone, over the private network, against prod: he listed
 a month, corrected a category and applied, and all three worked. What it took, for `operations.md`
-(written since, df-8x0m.23.9) and for `mobile-client.md` (not written yet, df-8x0m.23.8):
+(written since, df-8x0m.23.9) and for `mobile-client.md` (df-8x0m.23.8):
 
 - **Where it ran.** On Windows, from prod's own install (`.venv-prod`, `python -m uvicorn
   ninho.servidor.app:app --host 127.0.0.1 --port 8100`, `NINHO_WORKSPACE` = the prod workspace). Lucas

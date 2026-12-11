@@ -36,10 +36,11 @@ model {
     appCelularAlvo = conteiner 'App no celular' {
       #muda
       link ../docs/caixas/casa.telasNinho.md 'doc'
-      technology 'Web app instalada no celular'
-      description 'As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta'
+      link ../docs/architecture-v2/mobile-client.md 'doc extra'
+      technology 'Web app instalada no iPhone; APK com casca Capacitor no Android'
+      description 'As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta; no Android, as mesmas telas dentro de uma casca Capacitor (df-8x0m.23.8.3)'
       metadata {
-        bead 'df-8x0m.23.8'
+        bead ['df-8x0m.23.8', 'df-8x0m.23.8.3']
         codigo ['ninho/telas', 'ninho/identidade']
       }
     }

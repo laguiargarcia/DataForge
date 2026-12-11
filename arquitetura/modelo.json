@@ -272,17 +272,24 @@
       "title": "Sistema da casa"
     },
     {
-      "description": "As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta",
+      "description": "As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta; no Android, as mesmas telas dentro de uma casca Capacitor (df-8x0m.23.8.3)",
       "id": "casaAlvo.appCelularAlvo",
       "kind": "conteiner",
       "links": [
         {
           "title": "doc",
           "url": "../docs/caixas/casa.telasNinho.md"
+        },
+        {
+          "title": "doc extra",
+          "url": "../docs/architecture-v2/mobile-client.md"
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.8",
+        "bead": [
+          "df-8x0m.23.8",
+          "df-8x0m.23.8.3"
+        ],
         "codigo": [
           "ninho/telas",
           "ninho/identidade"
@@ -291,7 +298,7 @@
       "tags": [
         "muda"
       ],
-      "technology": "Web app instalada no celular",
+      "technology": "Web app instalada no iPhone; APK com casca Capacitor no Android",
       "title": "App no celular"
     },
     {
