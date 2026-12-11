@@ -2632,13 +2632,9 @@
       "id": "casaAlvo.dataforgeAlvo -> casaAlvo.pipelineAlvo: Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.14.13"
-      },
+      "metadata": {},
       "source": "casaAlvo.dataforgeAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo",
       "technology": null,
       "title": "Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE"
@@ -3845,7 +3841,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.dataforgeHoje -> casaHoje.pipelineHoje: Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)",
+      "id": "casaHoje.dataforgeHoje -> casaHoje.pipelineHoje: Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE",
       "kind": null,
       "links": [],
       "metadata": {
@@ -3863,7 +3859,7 @@
       "tags": [],
       "target": "casaHoje.pipelineHoje",
       "technology": null,
-      "title": "Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)"
+      "title": "Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE"
     },
     {
       "description": null,

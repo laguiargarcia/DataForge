@@ -96,7 +96,7 @@ model {
     }
   }
 
-  casaHoje.dataforgeHoje -> casaHoje.pipelineHoje 'Lê workspace.yaml, conexões e scripts; edita jobs e triggers; lança cada task como processo Python (.env do job)' {
+  casaHoje.dataforgeHoje -> casaHoje.pipelineHoje 'Lê workspace.yaml, conexões, jobs e scripts da pasta de código (job editado na prod some no próximo deploy); acha gatilhos, histórico do workspace e .env na pasta de estado e edita os gatilhos; lança cada task como processo Python com DATAFORGE_WORKSPACE_STATE' {
     metadata {
       chamada ['arquivo', 'processo']
       codigo ['dataforge/tasks/python_handler.py', 'dataforge/parser.py', 'dataforge/compat.py']
