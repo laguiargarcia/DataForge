@@ -228,10 +228,20 @@ async function conferirBarra(page: Page, largura: number) {
   }
 }
 
-// O item cabe inteiro na parte visível da lista (a que o Sair não cobre nem o esmaecido da borda).
+const FAIXA = 28   // a largura do esmaecido (index.css)
+
+// Onde a lista está esmaecida de fato: lido da máscara que o navegador desenha, não dos atributos da tela.
+async function esmaecido(page: Page) {
+  const mascara = await barra(page).getByRole('list').evaluate(n => getComputedStyle(n).maskImage)
+  return { esquerda: mascara.includes(`rgb(0, 0, 0) ${FAIXA}px`), direita: mascara.includes(`calc(100% - ${FAIXA}px)`) }
+}
+
+// O item cabe inteiro na parte nítida da lista: a que o Sair não cobre nem o esmaecido de uma borda.
 async function dentroDaLista(page: Page, item: Locator) {
   const dentro = (await item.boundingBox())!, fora = (await barra(page).getByRole('list').boundingBox())!
-  return dentro.x >= fora.x - 0.5 && dentro.x + dentro.width <= fora.x + fora.width + 0.5
+  const borda = await esmaecido(page)
+  const inicio = fora.x + (borda.esquerda ? FAIXA : 0), fim = fora.x + fora.width - (borda.direita ? FAIXA : 0)
+  return dentro.x >= inicio - 0.5 && dentro.x + dentro.width <= fim + 0.5
 }
 
 test('a barra do admin desliza: cada item na sua largura, o ativo sempre à vista e o Sair fixo', async ({ page }) => {
@@ -247,7 +257,9 @@ test('a barra do admin desliza: cada item na sua largura, o ativo sempre à vist
     await conferirBarra(page, largura)
     rolou ||= await lista.evaluate(n => n.scrollWidth > n.clientWidth)
     for (const item of await itensDaBarra(page).all()) {   // abre cada tela, a última também
-      await item.click()
+      // O clique do Playwright rolaria até o item por conta própria: este não rola, então quem traz o
+      // item à vista é a barra.
+      await item.evaluate(n => (n as HTMLElement).click())
       await expect(item).toHaveAttribute('aria-current', 'page')
       await expect.poll(() => dentroDaLista(page, item), { message: `${await item.textContent()} a ${largura} px` }).toBe(true)
     }
@@ -266,17 +278,51 @@ test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   const lista = barra(page).getByRole('list')
-  await expect(lista).toHaveAttribute('data-direita', 'true')
-  await expect(lista).toHaveAttribute('data-esquerda', 'false')
+  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: true })
   expect(await lista.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)
   const ultimo = itensDaBarra(page).last()
   await lista.evaluate(n => { n.scrollLeft = n.scrollWidth })   // um item escondido se alcança rolando
+  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: true, direita: false })
   expect(await dentroDaLista(page, ultimo)).toBe(true)
-  await expect(lista).toHaveAttribute('data-direita', 'false')
-  await expect(lista).toHaveAttribute('data-esquerda', 'true')
   await page.setViewportSize({ width: 600, height: 700 })   // a barra tem no máximo 480 px: cabendo tudo, nada esmaece
-  await expect(lista).toHaveAttribute('data-direita', 'false')
-  await expect(lista).toHaveAttribute('data-esquerda', 'false')
+  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: false })
+})
+
+test('pelo teclado, o item focado vem à vista com o anel de foco inteiro', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('')
+  await preencher(page, login.nome, login.senha)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(itensDaBarra(page).first()).toHaveAttribute('aria-current', 'page')
+  const lista = (await barra(page).getByRole('list').boundingBox())!
+  const itens = await itensDaBarra(page).all()
+  await itens[0].focus()
+  await page.keyboard.press('Tab')   // o anel só aparece para quem chega pelo teclado: vai ao segundo e volta
+  await page.keyboard.press('Shift+Tab')
+  for (const [i, item] of itens.entries()) {
+    if (i > 0) await page.keyboard.press('Tab')
+    await expect(item).toBeFocused()
+    const nome = `${await item.textContent()} focado`
+    await expect.poll(() => dentroDaLista(page, item), { message: nome }).toBe(true)
+    // O anel fica por dentro do botão: a lista, que rola, cortaria o que passasse dela.
+    expect(await item.evaluate(n => parseFloat(getComputedStyle(n).outlineOffset)), nome).toBeLessThan(0)
+    const caixa = (await item.boundingBox())!
+    expect(caixa.y, nome).toBeGreaterThanOrEqual(lista.y - 0.5)
+    expect(caixa.y + caixa.height, nome).toBeLessThanOrEqual(lista.y + lista.height + 0.5)
+  }
+})
+
+test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('?tela=admin')
+  await preencher(page, login.nome, login.senha)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  const painel = barra(page).getByRole('button', { name: 'Painel', exact: true })
+  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
+  await page.setViewportSize({ width: 568, height: 320 })   // deitado, tudo cabe e a lista volta ao começo
+  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: false })
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
 })
 
 test('abrir com ?tela= de um item além da borda rola a barra até ele', async ({ page }) => {
@@ -289,13 +335,17 @@ test('abrir com ?tela= de um item além da borda rola a barra até ele', async (
   await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
 })
 
-test('quem tem um item só vê a barra como antes, com a letra de 16 px num iPhone de 320 px', async ({ page }) => {
+test('quem tem um item só vê a barra como antes: no meio da lista, com a letra de 16 px, sem esmaecido', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
   await preencher(page, soLista.nome, soLista.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('list')).toHaveAttribute('data-direita', 'false')
+  await expect(itensDaBarra(page)).toHaveCount(1)
+  await expect.poll(() => esmaecido(page)).toEqual({ esquerda: false, direita: false })
   await conferirBarra(page, 320)
+  const lista = (await barra(page).getByRole('list').boundingBox())!
+  const pilula = (await itensDaBarra(page).locator('span').boundingBox())!
+  expect(Math.abs(pilula.x + pilula.width / 2 - (lista.x + lista.width / 2))).toBeLessThan(1)
 })
 
 test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é dela', async ({ page }) => {

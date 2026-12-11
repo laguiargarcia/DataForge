@@ -47,7 +47,22 @@ function Aviso({ texto, botao }: Readonly<{ texto: string; botao?: { rotulo: str
   )
 }
 
-/** Quais bordas da lista têm itens escondidos: só nelas o esmaecido aparece. */
+/** Quanto (px) um item fica longe da borda da lista ao ser trazido à vista: livre do esmaecido (index.css). */
+const FOLGA = 32
+
+/** Rola a lista, e só ela (nunca a página), até o item aparecer inteiro e fora do esmaecido. */
+function trazer(lista: HTMLElement, item: Element, suave: boolean) {
+  const fora = lista.getBoundingClientRect(), dentro = item.getBoundingClientRect()
+  const inicio = dentro.left - fora.left + lista.scrollLeft
+  const minimo = inicio + dentro.width + FOLGA - lista.clientWidth   // abaixo disto o fim do item some
+  const maximo = inicio - FOLGA                                      // acima disto o começo some
+  const alvo = Math.min(Math.max(lista.scrollLeft, minimo), maximo)
+  const movimento = suave && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto'
+  if (Math.abs(alvo - lista.scrollLeft) > 1) lista.scrollTo({ left: alvo, behavior: movimento })
+}
+
+/** Quais bordas da lista têm itens escondidos: só nelas o esmaecido aparece. Quando a largura muda (girar
+ * o aparelho), mede de novo e traz o item ativo de volta à vista. */
 function useBordas(lista: RefObject<HTMLUListElement | null>, itens: number) {
   const [bordas, setBordas] = useState({ esquerda: false, direita: false })
   const medir = useCallback(() => {
@@ -60,31 +75,36 @@ function useBordas(lista: RefObject<HTMLUListElement | null>, itens: number) {
   useEffect(() => {
     const el = lista.current
     if (!el) return
-    const observador = new ResizeObserver(medir)   // a largura mudou (girar o aparelho): refaz depois do layout
+    const observador = new ResizeObserver(() => {
+      const ativo = el.querySelector('[aria-current]')
+      if (ativo) trazer(el, ativo, false)
+      medir()
+    })
     observador.observe(el)
     return () => observador.disconnect()
   }, [lista, medir, itens])
   return { bordas, medir }
 }
 
-/** Os módulos da barra: cada item tem a largura natural e a letra de 16 px; quando não cabem, a lista rola
- * de lado, esmaecida nas bordas que escondem itens, e a cada tela aberta rola até o item ativo aparecer
- * inteiro (sem animação para quem pede menos movimento). */
+/** Os módulos da barra: cada item tem pelo menos a largura natural e a letra de 16 px. Cabendo, dividem a
+ * largura que sobra, como sempre; quando não cabem, a lista rola de lado, esmaecida nas bordas que escondem
+ * itens, e a cada tela aberta, ou item focado pelo teclado, rola até ele aparecer inteiro (sem animação
+ * para quem pede menos movimento). */
 function ListaDeslizante({ modulos, tela, aoEscolher }: Readonly<{ modulos: Modulo[]; tela: string | null; aoEscolher: (id: string) => void }>) {
   const lista = useRef<HTMLUListElement>(null)
   const { bordas, medir } = useBordas(lista, modulos.length)
   useEffect(() => {
-    const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches
-    lista.current?.querySelector('[aria-current]')
-      ?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: reduzido ? 'auto' : 'smooth' })
+    const ativo = lista.current?.querySelector('[aria-current]')
+    if (lista.current && ativo) trazer(lista.current, ativo, true)
   }, [tela])
   return (
     <ul ref={lista} onScroll={medir} data-esquerda={bordas.esquerda} data-direita={bordas.direita}
       className="barra-deslizante m-0 p-0 list-none flex-1 min-w-0 flex overflow-x-auto">
       {modulos.map(({ id, rotulo }) => (
-        <li key={id} className="shrink-0">
+        <li key={id} className="flex-[1_0_auto]">
           <button type="button" aria-current={id === tela ? 'page' : undefined} onClick={() => aoEscolher(id)}
-            className={`h-14 px-1 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
+            onFocus={e => lista.current && trazer(lista.current, e.currentTarget, true)}
+            className={`w-full h-14 px-1 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
             {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. */}
             <span className={`px-4 py-1.5 text-[16px] rounded-[999px] whitespace-nowrap ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
           </button>

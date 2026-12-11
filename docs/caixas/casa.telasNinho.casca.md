@@ -54,16 +54,20 @@ status: pronto
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
-- The bottom bar slides (df-8x0m.23.76). Each module item keeps its natural width and a fixed 16 px
-  label; nothing shrinks to fit. The older design shrank the label by container units so the admin's
-  five items fit a 320 px iPhone, and the label fell under its 12 px floor once the agenda made it six
-  (10 px at 320, 12 at 375): the floor no longer applies, because the size never changes. When the
-  items do not fit, the list of modules scrolls sideways by touch, with its scrollbar hidden and a
-  fade (a mask, `src/index.css::.barra-deslizante`) on each edge that hides items, only on that edge.
-  Sair stays fixed at the right end, outside the scrolling part, with its two taps and its screen-reader
-  text. On every change of screen the bar scrolls (smoothly, unless the person asks for reduced motion)
-  until the active item is fully visible, clear of the fade (`src/App.tsx::ListaDeslizante`,
-  `::BotaoSair`, `::useBordas`).
+- The bottom bar slides (df-8x0m.23.76). Each module item has at least its natural width and a fixed
+  16 px label; nothing shrinks to fit. While the items fit they share the spare width, so a person
+  with one or two modules sees them spread as before. When they do not fit, the list of modules
+  scrolls sideways by touch, with its scrollbar hidden and a fade (a mask,
+  `src/index.css::.barra-deslizante`) on each edge that hides items, only on that edge. Sair stays
+  fixed at the right end, outside the scrolling part, with its two taps and its screen-reader text.
+- The bar brings an item fully into view, clear of the fade, when its screen opens, when it gets the
+  keyboard focus and when the bar's width changes (a rotation): smoothly, unless the person asks for
+  reduced motion. It scrolls the list itself, never the page (`src/App.tsx::trazer`,
+  `::ListaDeslizante`, `::BotaoSair`, `::useBordas`).
+- A scrolling list clips what passes its box, so the focus ring of the bar's items is drawn inside
+  the button (`src/index.css::.barra-deslizante`).
+- Not checked on WebKit here (only Chromium is installed): the mask during momentum scrolling and the
+  hidden scroll indicator on iOS Safari are checked on a real phone.
 
 ## How to run and test
 
