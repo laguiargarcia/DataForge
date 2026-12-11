@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   agruparPorDia, copiadoEm, CONJUNTO, DIA_INTEIRO, CONTINUA, diaLocal, diasDoEvento, filtrar, filtros, janela, lerEventos,
-  quemE, somarDias, TODOS, tituloDe, tituloDoDia, type Evento,
+  quemE, semEventos, somarDias, TODOS, tituloDe, tituloDoDia, type Evento,
 } from './api'
 
 // Nada aqui depende do fuso da máquina nem do dia de hoje: as datas com hora saem de instantes feitos
-// com o calendário do aparelho (new Date(ano, mês, dia, hora)) e passam pela tela como texto UTC, que é
-// o que uma agenda em outro fuso escreve.
+// com o calendário do aparelho (new Date(ano, mês, dia, hora)) e chegam à tela escritas num offset que
+// nunca é o do aparelho (cinco horas além), como faz uma agenda em outro fuso. Assim o dia e a hora do
+// texto diferem dos do aparelho em qualquer máquina, também na de CI, que roda em UTC: uma tela que
+// lesse o texto em vez do instante falha aqui.
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -24,11 +26,22 @@ const evento = (mudancas: Partial<Evento> = {}): Evento => ({
   local: '', de_quem: CONJUNTO, ...mudancas,
 })
 
-/** Um evento com hora, do instante local (mês de 1 a 12) até o outro, escrito em UTC. */
-const comHora = (id: string, de: [number, number, number, number], ate: [number, number, number, number]): Evento => {
-  const instante = ([a, m, d, h]: [number, number, number, number]) => new Date(a, m - 1, d, h).toISOString()
-  return evento({ id, titulo: id, inicio: instante(de), fim: instante(ate), dia_inteiro: false })
+type Quando = [ano: number, mes: number, dia: number, hora: number]
+const DOIS = (n: number) => String(Math.trunc(Math.abs(n))).padStart(2, '0')
+
+/** O instante local (mês de 1 a 12) escrito como o Google escreve, num offset a `desvio` minutos do do aparelho. */
+function escrito([a, m, d, h]: Quando, desvio: number): string {
+  const instante = new Date(a, m - 1, d, h)
+  const doAparelho = -instante.getTimezoneOffset()
+  // Offsets válidos vão até +14:00: perto desse teto o texto fica cinco horas aquém em vez de além.
+  const offset = doAparelho + desvio > 14 * 60 ? doAparelho - desvio : doAparelho + desvio
+  const relogio = new Date(instante.getTime() + offset * 60_000).toISOString().slice(0, 19)
+  return `${relogio}${offset < 0 ? '-' : '+'}${DOIS(offset / 60)}:${DOIS(offset % 60)}`
 }
+
+/** Um evento com hora, do instante local até o outro, escrito a cinco horas do offset do aparelho. */
+const comHora = (id: string, de: Quando, ate: Quando, desvio = 300): Evento =>
+  evento({ id, titulo: id, inicio: escrito(de, desvio), fim: escrito(ate, desvio), dia_inteiro: false })
 
 describe('api da agenda', () => {
   it('lê a faixa pedida, relativo à página', async () => {
@@ -89,7 +102,7 @@ describe('diasDoEvento', () => {
     expect(diasDoEvento(evento({ fim: '2026-12-01' }), ...todos)).toEqual(['2026-12-10'])
   })
 
-  it('um evento com hora cai no dia do instante no aparelho, mesmo escrito em UTC', () => {
+  it('um evento com hora cai no dia do instante no aparelho, mesmo escrito em outro fuso', () => {
     expect(diasDoEvento(comHora('a', [2026, 12, 10, 22], [2026, 12, 10, 23]), ...todos)).toEqual(['2026-12-10'])
     expect(diasDoEvento(comHora('b', [2026, 12, 10, 0], [2026, 12, 10, 1]), ...todos)).toEqual(['2026-12-10'])
   })
@@ -133,11 +146,12 @@ describe('agruparPorDia', () => {
   })
 
   it('ordena pelo instante, não pela ordem em que vieram nem pelo texto de uma agenda em outro fuso', () => {
+    // Pelo texto, 'depois' (escrito no offset do aparelho) viria antes de 'antes' (escrito cinco horas além).
     const [dia] = agruparPorDia([
-      comHora('b', [2026, 12, 10, 22], [2026, 12, 10, 23]),
-      comHora('a', [2026, 12, 10, 9], [2026, 12, 10, 10]),
+      comHora('depois', [2026, 12, 10, 12], [2026, 12, 10, 13], 0),
+      comHora('antes', [2026, 12, 10, 9], [2026, 12, 10, 10]),
     ], primeiro, ultimo)
-    expect(dia.eventos.map(e => e.evento.id)).toEqual(['a', 'b'])
+    expect(dia.eventos.map(e => e.evento.id)).toEqual(['antes', 'depois'])
   })
 
   it('empatados, ordena pelo título', () => {
@@ -165,7 +179,7 @@ describe('agruparPorDia', () => {
     expect(dias.map(d => d.dia)).toEqual(['2026-12-10', '2026-12-11'])
   })
 
-  it('o evento de uma agenda em UTC às 22h locais fica no dia local, não no seguinte do texto', () => {
+  it('o evento de uma agenda em outro fuso às 22h locais fica no dia local, não no seguinte do texto', () => {
     const noite = comHora('noite', [2026, 12, 10, 22], [2026, 12, 10, 23])
     expect(agruparPorDia([noite], primeiro, ultimo).map(d => d.dia)).toEqual(['2026-12-10'])
   })
@@ -208,6 +222,12 @@ describe('filtro e marca de quem é', () => {
     expect(quemE('id-beto', pessoas)).toBe('beto')
     expect(quemE(CONJUNTO, pessoas)).toBe('Em conjunto')
     expect(quemE('id-sumiu', pessoas)).toBeNull()
+  })
+
+  it('o aviso de nenhum evento diz de quem é a escolha vazia', () => {
+    expect(semEventos(TODOS, pessoas)).toBe('Nenhum evento nos próximos dias.')
+    expect(semEventos(CONJUNTO, pessoas)).toBe('Nenhum evento em conjunto nos próximos dias.')
+    expect(semEventos('id-beto', pessoas)).toBe('Nenhum evento de beto nos próximos dias.')
   })
 })
 

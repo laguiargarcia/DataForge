@@ -230,26 +230,14 @@ def test_as_outras_pessoas_do_esqueleto_tem_um_modulo_cada(tmp_path, monkeypatch
     assert not any(v.startswith("NINHO_ESQUELETO_") for v in os.environ)
 
 
-def test_a_pessoa_do_login_tem_os_modulos_que_o_ambiente_diz_e_a_da_agenda_so_a_agenda(tmp_path, monkeypatch):
-    """The browser test of the admin's bar leaves the agenda out of the first person (six items do not
-    fit a small iPhone), and the agenda screen's test uses a person who has only it (df-8x0m.23.21.6)."""
-    modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, "esqueleto_com_modulos")
-    monkeypatch.setenv("NINHO_ESQUELETO_MODULOS", "financas,lista,desejos")
+def test_a_pessoa_da_agenda_tem_so_a_agenda(tmp_path, monkeypatch):
+    """The agenda screen's browser test uses a person who has only that module (df-8x0m.23.21.6)."""
+    modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, "esqueleto_com_agenda")
     monkeypatch.setenv("NINHO_ESQUELETO_NOME_AGENDA", "dani")
     monkeypatch.setenv("NINHO_ESQUELETO_SENHA_AGENDA", "senha-falsa-da-dani")
     assert modulo.main(["--home", str(tmp_path)]) == 0
-    assert criadas == [(*ANA, ("financas", "lista", "desejos"), True), ("dani", "senha-falsa-da-dani", ("agenda",), False),
+    assert criadas == [(*ANA, modulo.pessoas.MODULOS, True), ("dani", "senha-falsa-da-dani", ("agenda",), False),
                        ("entregue", tmp_path, tmp_path / "ninho.db")]
-    assert "NINHO_ESQUELETO_MODULOS" not in os.environ
-
-
-def test_um_modulo_que_nao_existe_no_ambiente_recusa_antes_de_copiar(tmp_path, monkeypatch, capsys):
-    modulo, criadas = _main_sem_subir(tmp_path, monkeypatch, "esqueleto_modulo_errado")
-    monkeypatch.setenv("NINHO_ESQUELETO_MODULOS", "financas,cozinha")
-    with pytest.raises(SystemExit):
-        modulo.main(["--home", str(tmp_path)])
-    assert "módulo desconhecido: cozinha" in capsys.readouterr().err
-    assert criadas == []
 
 
 @pytest.mark.parametrize("sufixo", ["_LISTA", "_DESEJOS", "_AGENDA"])

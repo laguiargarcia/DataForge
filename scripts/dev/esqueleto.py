@@ -12,9 +12,7 @@ NINHO_ESQUELETO_SENHA_LISTA, the shopping list only (the screen's browser test u
 of someone without finances); NINHO_ESQUELETO_NOME_DESEJOS and NINHO_ESQUELETO_SENHA_DESEJOS, the
 wishlist only (a second person who marks the surprise gift on the first one's wish);
 NINHO_ESQUELETO_NOME_AGENDA and NINHO_ESQUELETO_SENHA_AGENDA, the agenda only (the screen's browser test
-reads its events through a mocked route). NINHO_ESQUELETO_MODULOS (names split by commas) narrows the
-first person's modules: the browser test of the bar of the admin leaves the agenda out, because six
-items do not fit the bar of a small iPhone (df-8x0m.23.21.6).
+reads its events through a mocked route; df-8x0m.23.21.6).
 
 finance_demo seeds the dictionary and gives the synthetic accounts to the placeholder owner
 (config/edicao/donos.csv); once the people exist the skeleton hands both to the one person with the
@@ -105,14 +103,11 @@ def _parar(*_) -> None:
     raise SystemExit(0)
 
 
-def _logins(parser: argparse.ArgumentParser) -> tuple[tuple[str, str], tuple[str, ...], list[tuple[tuple[str, str], tuple[str, ...]]]]:
-    """The first person's (name, password) and modules (every one unless NINHO_ESQUELETO_MODULOS says)
-    and the other people's ((name, password), modules), read from the environment and taken out of it:
-    neither finance_demo nor the server and the jobs it starts get them. Checked here, before the copy
-    and finance_demo, which take a while."""
+def _logins(parser: argparse.ArgumentParser) -> tuple[tuple[str, str], list[tuple[tuple[str, str], tuple[str, ...]]]]:
+    """The first person's (name, password) and the other people's ((name, password), modules), read
+    from the environment and taken out of it: neither finance_demo nor the server and the jobs it
+    starts get them. Checked here, before the copy and finance_demo, which take a while."""
     login = os.environ.pop("NINHO_ESQUELETO_NOME", ""), os.environ.pop("NINHO_ESQUELETO_SENHA", "")
-    pedidos = os.environ.pop("NINHO_ESQUELETO_MODULOS", "")
-    modulos = tuple(pedidos.split(",")) if pedidos else pessoas.MODULOS
     lidas = [((os.environ.pop(f"NINHO_ESQUELETO_NOME{sufixo}", ""), os.environ.pop(f"NINHO_ESQUELETO_SENHA{sufixo}", "")),
               sufixo, modulos) for sufixo, modulos in _OUTRAS]
     if not all(login):
@@ -125,10 +120,9 @@ def _logins(parser: argparse.ArgumentParser) -> tuple[tuple[str, str], tuple[str
         for nome, senha in [login, *(outra for outra, _ in outras)]:
             pessoas.validar_nome(nome)
             pessoas.validar_senha(senha)
-        pessoas.modulos_validos(list(modulos))
     except pessoas.Invalido as erro:
         parser.error(str(erro))
-    return login, modulos, outras
+    return login, outras
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -137,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--porta", type=int, default=8100, help="port (default 8100)")
     parser.add_argument("--home", type=Path, help="folder for the copy (default: a temporary one, removed at the end)")
     args = parser.parse_args(argv)
-    login, modulos, outras = _logins(parser)
+    login, outras = _logins(parser)
     for nome in _FORA:
         os.environ.pop(nome, None)
     for nome in ("SIGINT", "SIGTERM", "SIGBREAK"):   # SIGBREAK: Ctrl+Break, Windows only
@@ -150,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
         os.environ["NINHO_WORKSPACE"] = str(workspace)
         banco_do_app = Path(home) / "ninho.db"
         os.environ["NINHO_BANCO"] = str(banco_do_app)
-        criar_pessoa(banco_do_app, *login, modulos=modulos, admin=True)
+        criar_pessoa(banco_do_app, *login, admin=True)
         for outra, modulos in outras:
             criar_pessoa(banco_do_app, *outra, modulos=modulos)
         entregar_o_demo(workspace, banco_do_app)

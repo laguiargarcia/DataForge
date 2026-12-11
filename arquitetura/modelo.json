@@ -2293,7 +2293,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Lê a cópia local e enfileira as mudanças sem rede",
+      "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo: Lê a cópia local sem rede (só leitura: nada a enfileirar)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2305,7 +2305,7 @@
       ],
       "target": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "technology": null,
-      "title": "Lê a cópia local e enfileira as mudanças sem rede"
+      "title": "Lê a cópia local sem rede (só leitura: nada a enfileirar)"
     },
     {
       "description": null,
@@ -2472,7 +2472,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Envia a fila quando a rede volta (/api/agenda)",
+      "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo: Relê os eventos quando a rede volta (/api/agenda)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2484,7 +2484,7 @@
       ],
       "target": "casaAlvo.servidorAlvo.agendaAlvo",
       "technology": null,
-      "title": "Envia a fila quando a rede volta (/api/agenda)"
+      "title": "Relê os eventos quando a rede volta (/api/agenda)"
     },
     {
       "description": null,

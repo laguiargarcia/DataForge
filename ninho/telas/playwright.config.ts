@@ -56,9 +56,6 @@ export default defineConfig({
       NINHO_ESQUELETO_NOME_LISTA: soLista.nome, NINHO_ESQUELETO_SENHA_LISTA: soLista.senha,
       NINHO_ESQUELETO_NOME_DESEJOS: soDesejos.nome, NINHO_ESQUELETO_SENHA_DESEJOS: soDesejos.senha,
       NINHO_ESQUELETO_NOME_AGENDA: soAgenda.nome, NINHO_ESQUELETO_SENHA_AGENDA: soAgenda.senha,
-      // Seis itens na barra (os quatro módulos e o painel) não cabem num iPhone pequeno: o teste da barra
-      // do admin fica com cinco até a casca resolver isso (df-8x0m.23.76).
-      NINHO_ESQUELETO_MODULOS: 'financas,lista,desejos',
     },
     url: `http://127.0.0.1:${porta}/`,
     reuseExistingServer: false,

@@ -372,6 +372,10 @@ jobs:
         run: npm ci
       - name: Unit tests and build
         shell: bash   # pipefail: each command's exit code survives the tee
+        env:
+          # The runner's clock is UTC, where local time and UTC time are the same thing: a screen that
+          # read the UTC hour of an event would pass. The phones are in Brazil (df-8x0m.23.21.6).
+          TZ: America/Sao_Paulo
         run: |
           mkdir -p "$GITHUB_WORKSPACE/report"
           { npm test && npm run build; } 2>&1 | tee "$GITHUB_WORKSPACE/report/telas-ninho.txt"

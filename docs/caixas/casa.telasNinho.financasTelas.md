@@ -174,7 +174,7 @@ typed in the address. Commands: [commands.md, "The ninho screen"](../commands.md
 
 ## Known traps
 
-- The browser test applies on a scratch copy after `finance_demo` (`playwright.config.ts:49-51`);
+- The browser test applies on a scratch copy after `finance_demo` (`playwright.config.ts:51-53`);
   never against prod data.
 
 ## Who it talks to

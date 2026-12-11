@@ -145,6 +145,13 @@ export function quemE(deQuem: string, pessoas: readonly Pessoa[]): string | null
   return pessoas.find(p => p.id === deQuem)?.nome ?? null
 }
 
+/** O que a tela diz quando a escolha do filtro não tem evento nos dias mostrados. */
+export function semEventos(escolha: string, pessoas: readonly Pessoa[]): string {
+  if (escolha === TODOS) return 'Nenhum evento nos próximos dias.'
+  if (escolha === CONJUNTO) return 'Nenhum evento em conjunto nos próximos dias.'
+  return `Nenhum evento de ${quemE(escolha, pessoas) ?? 'quem saiu da casa'} nos próximos dias.`
+}
+
 /** O título de um evento; o Google manda vazio quando só mostra "Ocupado". */
 export const tituloDe = (evento: Evento) => evento.titulo.trim() || 'Ocupado'
 

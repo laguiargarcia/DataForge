@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  agruparPorDia, copiadoEm, filtrar, filtros, janela, lerEventos, quemE, tituloDe, tituloDoDia, TODOS,
+  agruparPorDia, copiadoEm, filtrar, filtros, janela, lerEventos, quemE, semEventos, tituloDe, tituloDoDia, TODOS,
   type Agenda as Resposta, type Dia, type EventoDoDia,
 } from './api'
 import { lerPessoas, type Pessoa } from '../pessoas'
@@ -75,11 +75,7 @@ function Eventos({ dados, escolha }: Readonly<{ dados: Dados; escolha: string }>
   return (
     <>
       {agenda.desatualizada && <Desatualizada copiadoEm={copiadoEm(agenda.copiado_em)} />}
-      {dias.length === 0 && (
-        <p className={classeCartao}>
-          {escolha === TODOS ? 'Nenhum evento nos próximos dias.' : 'Nenhum evento disso nos próximos dias.'}
-        </p>
-      )}
+      {dias.length === 0 && <p className={classeCartao}>{semEventos(escolha, pessoas)}</p>}
       {dias.map(d => <DiaDeEventos key={d.dia} dia={d} hoje={hoje} pessoas={pessoas} />)}
     </>
   )
@@ -101,7 +97,7 @@ export function Agenda({ aberta }: Props) {
             <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">Agenda</h1>
             <Logo />
           </div>
-          {dados && (
+          {dados && !dados.agenda.sem_conta && (
             <fieldset aria-label="De quem" className="m-0 p-0 border-0 min-w-0">
               <div className="flex flex-wrap gap-2">
                 {escolhas.map(f => (

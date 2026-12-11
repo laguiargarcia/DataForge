@@ -47,8 +47,8 @@ status: pronto
 | loading | "Carregando…" |
 | first read failed | "Não foi possível carregar a agenda: <the server's message>" and "Tentar de novo" |
 | a re-read failed, data on screen | the old list stays, with an alert "Não foi possível reler a agenda: <message>" |
-| `sem_conta` | "Ainda não há conta do Google ligada à agenda. Ela é ligada no servidor da casa, não por aqui." (no button) |
-| no event in the window | "Nenhum evento nos próximos dias." (under a filter: "Nenhum evento disso nos próximos dias.") |
+| `sem_conta` | "Ainda não há conta do Google ligada à agenda. Ela é ligada no servidor da casa, não por aqui." (no button, no filter) |
+| no event in the window | "Nenhum evento nos próximos dias." (under a filter: "Nenhum evento em conjunto nos próximos dias." or "Nenhum evento de <name> nos próximos dias."; `src/agenda/api.ts::semEventos`) |
 | `desatualizada` | a discreet line above the days: "A agenda pode estar desatualizada: a última cópia é de 10/12 às 14:32." (without the time when `copiado_em` is null) |
 
 ## Rules and invariants
@@ -59,7 +59,7 @@ status: pronto
 
 ## How to run and test
 
-`npm test` in `ninho/telas` runs `src/agenda/api.test.ts` (it passes in any time zone: `TZ=Asia/Tokyo npm test`).
+`npm test` in `ninho/telas` runs `src/agenda/api.test.ts` (its timed events are written in an offset that is never the machine's, and CI runs it with `TZ=America/Sao_Paulo`: under UTC a screen that read the UTC hour would pass).
 The browser test `e2e/agenda.spec.ts` mocks `/api/agenda/eventos` (the skeleton has no Google account) and checks
 the day by the device's zone, the order, the filter, the margin, the outdated notice, the error with retry, and
 the real server's "sem conta". It logs in as a person who has only the agenda (`NINHO_ESQUELETO_NOME_AGENDA`,
@@ -67,8 +67,6 @@ the real server's "sem conta". It logs in as a person who has only the agenda (`
 
 ## Known traps
 
-- The bar of the screens has no room for six items on a small iPhone (the four modules and the admin's panel):
-  the skeleton's first person leaves the agenda out (`NINHO_ESQUELETO_MODULOS`) until df-8x0m.23.76 decides.
 - A date that cannot be read touches no day, so that event does not show.
 
 ## Who it talks to

@@ -83,7 +83,7 @@ test('mostra os dias com evento no fuso do aparelho, ordenados, com o filtro de 
   await filtro(page, 'ana').click()
   await expect(hoje.getByRole('listitem')).toHaveText([/Jantar/])
   await filtro(page, 'beto').click()
-  await expect(eventosDe(page)).toContainText('Nenhum evento disso nos próximos dias.')
+  await expect(eventosDe(page)).toContainText('Nenhum evento de beto nos próximos dias.')
   await filtro(page, 'Todos').click()
   await expect(hoje.getByRole('listitem')).toHaveCount(3)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

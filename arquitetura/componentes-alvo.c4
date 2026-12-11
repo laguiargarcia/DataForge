@@ -675,7 +675,7 @@ model {
       bead 'df-8x0m.23.8'
     }
   }
-  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local e enfileira as mudanças sem rede' {
+  casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local sem rede (só leitura: nada a enfileirar)' {
     #novo
     metadata {
       bead 'df-8x0m.23.8'
@@ -693,7 +693,7 @@ model {
       bead 'df-8x0m.23.8'
     }
   }
-  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Envia a fila quando a rede volta (/api/agenda)' {
+  casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Relê os eventos quando a rede volta (/api/agenda)' {
     #novo
     metadata {
       bead 'df-8x0m.23.8'
