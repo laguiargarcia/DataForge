@@ -472,7 +472,7 @@
       "title": "Banco do app"
     },
     {
-      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário. Muda: paredes no repositório: pastas, pacotes e regra do gate separados, CI por parte",
+      "description": "Roda no PC da casa. Motor, agendador, histórico, CLI e tela de admin. Roda e termina; não serve dados nem conhece usuário",
       "id": "casaAlvo.dataforgeAlvo",
       "kind": "conteiner",
       "links": [
@@ -486,12 +486,9 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": "dataforge"
       },
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "technology": "Python",
       "title": "DataForge (orquestrador)"
     },
@@ -782,7 +779,7 @@
       "title": "Lago"
     },
     {
-      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
+      "description": "As tasks dos jobs (finance_daily, extrato, reclassificar, backup), cada uma um processo lançado pelo DataForge, e o pacote de regras de edição e classificação, que o servidor também importa. Único escritor do lago. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)",
       "id": "casaAlvo.pipelineAlvo",
       "kind": "conteiner",
       "links": [
@@ -792,7 +789,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.14",
+        "bead": "df-8x0m.23.77",
         "codigo": [
           "ninho/financas/pipeline",
           "ninho/financas/regras",
@@ -808,7 +805,7 @@
       "title": "Pipeline do módulo finanças"
     },
     {
-      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge",
+      "description": "Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Fica em ninho/financas/pipeline, achada pelo registro de pastas do DataForge",
       "id": "casaAlvo.pipelineAlvo.arquivosWorkspaceAlvo",
       "kind": "banco",
       "links": [
@@ -818,7 +815,6 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": [
           "ninho/financas/pipeline/workspace.yaml",
           "ninho/financas/pipeline/jobs",
@@ -826,9 +822,7 @@
           "ninho/financas/pipeline/config"
         ]
       },
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "technology": "YAML e CSV",
       "title": "Arquivos do workspace: workspace.yaml, jobs, conexões e config"
     },
@@ -978,7 +972,7 @@
       "title": "Regras de edição e classificação"
     },
     {
-      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)",
+      "description": "Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)",
       "id": "casaAlvo.pipelineAlvo.reportAlvo",
       "kind": "componente",
       "links": [
@@ -988,7 +982,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.14",
+        "bead": "df-8x0m.23.77",
         "codigo": [
           "ninho/financas/pipeline/scripts/report",
           "ninho/financas/relatorio/__init__.py",
@@ -1068,7 +1062,7 @@
       "title": "Lista de desejos"
     },
     {
-      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o banco do app pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
+      "description": "O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md, df-8x0m.23.77); cada pessoa vê só as contas dela (df-8x0m.23.6.8)",
       "id": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "kind": "componente",
       "links": [
@@ -1079,7 +1073,7 @@
       ],
       "metadata": {
         "bead": [
-          "df-8x0m.23.14",
+          "df-8x0m.23.77",
           "df-8x0m.23.6.8"
         ],
         "codigo": [
@@ -1124,10 +1118,7 @@
         }
       ],
       "metadata": {
-        "bead": [
-          "df-8x0m.23.21",
-          "df-8x0m.23.14"
-        ],
+        "bead": "df-8x0m.23.21",
         "codigo": [
           "ninho/__init__.py",
           "ninho/servidor"
@@ -3133,20 +3124,17 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.bancoAppAlvo: Copia pela API de backup do SQLite",
+      "id": "casaAlvo.pipelineAlvo.backupDadosAlvo -> casaAlvo.bancoAppAlvo: Copia no job backup (semanal), pela API de backup do SQLite",
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
       },
       "source": "casaAlvo.pipelineAlvo.backupDadosAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
-      "title": "Copia pela API de backup do SQLite"
+      "title": "Copia no job backup (semanal), pela API de backup do SQLite"
     },
     {
       "description": null,
@@ -3182,7 +3170,6 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": [
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
@@ -3190,9 +3177,7 @@
         ]
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.bancoAppAlvo",
       "technology": null,
       "title": "Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)"
@@ -3251,7 +3236,6 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": [
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py",
@@ -3260,9 +3244,7 @@
         ]
       },
       "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo.regrasAlvo",
       "technology": null,
       "title": "Importa classificacao e edicao"
@@ -3396,7 +3378,7 @@
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
+        "bead": "df-8x0m.23.77",
         "codigo": [
           "ninho/financas/pipeline/scripts/report/classify.py",
           "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py"
@@ -3433,7 +3415,6 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
         "codigo": [
           "ninho/financas/pipeline/scripts/report/classify.py",
           "ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py",
@@ -3443,9 +3424,7 @@
         ]
       },
       "source": "casaAlvo.pipelineAlvo.reportAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo.regrasAlvo",
       "technology": null,
       "title": "Importa classificacao e edicao"
@@ -3503,13 +3482,9 @@
       "id": "casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo: Importa o pacote de regras de edição e classificação",
       "kind": null,
       "links": [],
-      "metadata": {
-        "bead": "df-8x0m.23.14"
-      },
+      "metadata": {},
       "source": "casaAlvo.servidorAlvo",
-      "tags": [
-        "muda"
-      ],
+      "tags": [],
       "target": "casaAlvo.pipelineAlvo",
       "technology": null,
       "title": "Importa o pacote de regras de edição e classificação"
@@ -3584,7 +3559,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.14",
+        "bead": "df-8x0m.23.77",
         "codigo": [
           "ninho/financas/edicoes.py",
           "ninho/banco.py"

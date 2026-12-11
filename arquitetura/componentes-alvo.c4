@@ -131,10 +131,10 @@ model {
     financasNinhoAlvo = componente 'Finanças' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.ninho.financasNinho.md 'doc'
-      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace; o NINHO_WORKSPACE, hoje a pasta do workspace GetFinance, muda quando o workspace vai para ninho/financas, df-8x0m.23.14): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); importa as regras como pacote, sem sys.path (df-8x0m.23.14), e cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md); com o workspace registrado no registro de pastas do DataForge, pede o job pelo nome e deixa de pôr o DATAFORGE_HOME dois níveis acima do workspace; hoje acha o banco do app pelo connections.yaml do workspace; muda com df-8x0m.23.14; cada pessoa vê só as contas dela (df-8x0m.23.6.8)'
+      description 'O que as rotas /api/financas fazem (o router ninho/financas/rotas.py, que lê o NINHO_WORKSPACE e confere pelo workspace.yaml que a pasta é um workspace): lê as transações do mês e a versão aplicada no curated; lê e grava as correções no banco de edições, pelas regras do workspace; compara a versão das edições com a aplicada para dizer se há edição pendente; e pede ao DataForge, pela CLI, o job reclassificar que as aplica. Muda: faz o que o app Finanças do PC faz (categorias, regras, explicações, conferência, extratos; df-8x0m.23.19), e passa a ser o único escritor das edições; lê só as tabelas publicadas, por rotas de domínio (df-8x0m.23.45); cria as tabelas das edições e a semente de categorias e regras, que hoje o pipeline grava (edits.md, df-8x0m.23.77); cada pessoa vê só as contas dela (df-8x0m.23.6.8)'
       technology 'Python, polars, deltalake, SQLite'
       metadata {
-        bead ['df-8x0m.23.14', 'df-8x0m.23.6.8']
+        bead ['df-8x0m.23.77', 'df-8x0m.23.6.8']
         codigo ['ninho/financas', 'ninho/banco.py']
       }
     }
@@ -161,7 +161,7 @@ model {
       description 'O app FastAPI (uvicorn ninho.servidor.app:app): entrar e sair por sessão com cookie, a pessoa da sessão e a checagem do módulo em cada rota, as rotas /api/eu e /api/pessoas, os routers das finanças, da lista, dos desejos e da agenda e o build das telas (ninho/telas/dist) em /; as tabelas pessoas (senha em scrypt) e sessoes do ninho.db, aberto pelo NINHO_BANCO'
       technology 'Python, FastAPI, SQLite'
       metadata {
-        bead ['df-8x0m.23.21', 'df-8x0m.23.14']
+        bead 'df-8x0m.23.21'
         codigo ['ninho/__init__.py', 'ninho/servidor']
       }
     }
@@ -248,12 +248,10 @@ model {
 
   extend casaAlvo.pipelineAlvo {
     arquivosWorkspaceAlvo = banco 'Arquivos do workspace: workspace.yaml, jobs, conexões e config' {
-      #muda
       link ../docs/caixas/casa.pipeline.arquivosWorkspace.md 'doc'
-      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Muda: vai para ninho/financas com o módulo, registrada no registro de pastas do DataForge'
+      description 'Os arquivos que dizem o que o workspace roda e onde estão os dados: workspace.yaml (nome e engine), jobs/<job>/job.yaml (as tasks, com script, argumentos e depends_on), connections/connections.yaml (onde ficam raw, cleansed e curated do lago, o banco do app, os achados das validações, os avisos pendentes e os extratos) e config/ (instituições, estabelecimentos e os CSV da semente das edições). Fica em ninho/financas/pipeline, achada pelo registro de pastas do DataForge'
       technology 'YAML e CSV'
       metadata {
-        bead 'df-8x0m.23.14'
         codigo ['ninho/financas/pipeline/workspace.yaml', 'ninho/financas/pipeline/jobs', 'ninho/financas/pipeline/connections', 'ninho/financas/pipeline/config']
       }
     }
@@ -315,10 +313,10 @@ model {
     reportAlvo = componente 'report' {
       #muda
       link ../docs/caixas/casa.pipeline.report.md 'doc'
-      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.14)'
+      description 'Tasks classify e report do reclassificar e do finance_daily (classificam as transações e montam as tabelas do app no curated) e a semente carga_inicial_edicao, que preenche categorias e regras das edições a partir do config/edicao quando estão vazias, só no finance_demo (não na prod); com as funções do relatório (cartao_listas, report_lib, saude), o pacote ninho.financas.relatorio. Muda: a semente das edições sai do pipeline, que só lê o banco do app (df-8x0m.23.77)'
       technology 'Python, polars, deltalake'
       metadata {
-        bead 'df-8x0m.23.14'
+        bead 'df-8x0m.23.77'
         codigo ['ninho/financas/pipeline/scripts/report', 'ninho/financas/relatorio/__init__.py', 'ninho/financas/relatorio/cartao_listas.py', 'ninho/financas/relatorio/report_lib.py', 'ninho/financas/relatorio/saude.py']
       }
     }
@@ -479,7 +477,7 @@ model {
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve as edições (único escritor)' {
     #muda
     metadata {
-      bead 'df-8x0m.23.14'
+      bead 'df-8x0m.23.77'
       codigo ['ninho/financas/edicoes.py', 'ninho/banco.py']
     }
   }
@@ -701,10 +699,8 @@ model {
   }
 
   // Setas que saem de: Pipeline do módulo finanças.
-  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Copia pela API de backup do SQLite' {
-    #muda
+  casaAlvo.pipelineAlvo.backupDadosAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Copia no job backup (semanal), pela API de backup do SQLite' {
     metadata {
-      bead 'df-8x0m.23.14'
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
@@ -724,9 +720,7 @@ model {
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)' {
-    #muda
     metadata {
-      bead 'df-8x0m.23.14'
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
@@ -741,9 +735,7 @@ model {
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e edicao' {
-    #muda
     metadata {
-      bead 'df-8x0m.23.14'
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
@@ -782,7 +774,7 @@ model {
   casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras e correções (classify); a semente das edições sai do pipeline' {
     #muda
     metadata {
-      bead 'df-8x0m.23.14'
+      bead 'df-8x0m.23.77'
       codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
     }
   }
@@ -792,9 +784,7 @@ model {
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e edicao' {
-    #muda
     metadata {
-      bead 'df-8x0m.23.14'
       codigo ['ninho/financas/pipeline/scripts/report/classify.py', 'ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py', 'ninho/financas/relatorio/report_lib.py', 'ninho/financas/relatorio/cartao_listas.py', 'ninho/financas/relatorio/saude.py']
     }
   }
