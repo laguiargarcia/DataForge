@@ -298,3 +298,11 @@ def test_background_run_publishes_pending_running_then_terminal(dataforge_home, 
             broadcaster.unsubscribe(q)
 
     assert asyncio.run(_run()) == ["pending", "running", "success"]
+
+
+def test_a_broken_registry_makes_the_workspace_list_a_500_that_names_it(test_client, dataforge_home):
+    """df-ix0o7: the reason, not an unhandled error."""
+    (dataforge_home / "workspaces.yaml").write_text("fin: [\n", encoding="utf-8")
+    response = test_client.get("/api/workspaces")
+    assert response.status_code == 500
+    assert response.json()["detail"].startswith(f"Workspace registry {dataforge_home / 'workspaces.yaml'}")

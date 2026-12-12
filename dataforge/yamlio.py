@@ -25,6 +25,15 @@ def load(stream: str | bytes | IO) -> Any:
     return yaml.safe_load(stream)
 
 
+def duplicate_keys(text: str) -> list[str]:
+    """The keys a top-level mapping repeats: a loader keeps only the last one, silently."""
+    node = yaml.compose(text, Loader=yaml.SafeLoader)
+    if not isinstance(node, yaml.MappingNode):
+        return []
+    keys = [key.value for key, _ in node.value]
+    return sorted({key for key in keys if keys.count(key) > 1})
+
+
 def dump(data: Any, stream: IO | None = None, **kwargs: Any) -> str | None:
     """yaml.safe_dump, emitted by libyaml when available: plain data only, never Python object tags."""
     if _LIBYAML:

@@ -36,11 +36,12 @@ Public API (the only sanctioned interface for path/URL work):
 - `resolve_db(db, workspace_path) -> str` — returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_local_db(workspace_path))`, creating its `data/` (`::resolve_db`; which commands write another store: [db.md](db.md), "Where the rows live")
 - `resolve_workspace(name) -> Path` — a registered name (below) gives its registered folder, which
   must hold `workspace.yaml`; any other name gives `data_dir()/workspaces/<name>`. Refused with
-  `ValueError` when the name is not valid or the folder has no `workspace.yaml` (the CLI answers
+  `ValueError` when the name is not valid, the folder has no `workspace.yaml` or is registered under
+  another name (the CLI answers
   exit 2, an invalid request); no name gives the cwd when it holds `workspace.yaml`, else
   `ValueError` (`dataforge/compat.py::resolve_workspace`)
 - `list_workspaces() -> list[Path]` — every workspace, sorted by name: the registered ones and the
-  folders under `data_dir() / "workspaces/"` whose name is not registered and that `resolve_workspace`
+  folders under `data_dir() / "workspaces/"` whose name and folder are not registered and that `resolve_workspace`
   accepts; a folder with any other name, or a registered folder with no `workspace.yaml`, is skipped
   with a warning. A workspace's name is `workspace_name(path)` (the registered name, else the folder's
   name), never `path.name`
@@ -92,11 +93,18 @@ Finance:                            # code and state in two folders (below)
   folder must exist (no lookup creates it). A registered folder or state folder that is
   missing is an invalid request (`dataforge run` exits 2 and records no run); the workspace list
   skips it with a warning.
-- A registered name wins over a folder `workspaces/<name>` of the same name, with a warning: moving a
-  workspace out and back is one line of this file.
+- A registered name wins over a folder `workspaces/<name>` of the same name, with a warning logged
+  once per process: moving a workspace out and back is one line of this file.
+- A folder under `workspaces/` registered under another name (`fin: workspaces/GetFinance`) has only
+  that name: the list holds it once, as `fin`, and `resolve_workspace("GetFinance")` is refused, so the
+  run history never holds one workspace under two names (df-16q4v).
 - A file that is not such a mapping, an invalid name, a folder that is not text, an entry with a key
   other than `folder` and `state` (or a `state` without `folder`), or two names for one folder or one
-  state folder, or a state folder that is another name's folder (code a deploy overwrites) make every lookup fail with a `ValueError` naming the file, never a half-read registry.
+  state folder, a name given twice (YAML would keep the last one silently), or a state folder that is another name's folder (code a deploy overwrites) make every lookup fail with a `ValueError` naming the file, in one line, never a half-read registry.
+  While it is broken (df-ix0o7): `dataforge serve` and `schedule-sync` print that line and exit 1
+  without starting; the API's workspace list answers 500 with it as `detail`; the orphan sweep logs it
+  as an error, still fails the dead runs of `dataforge.db` and leaves the task rows of the workspaces'
+  own databases until the file is fixed.
 - An entry that names the folder `workspaces/<name>` itself warns nothing: it is how a workspace that
   stays where it is gets a state folder.
 - Everything else keeps using the name: `run`, `scheduled-run`, the triggers' `workspace:`, the API
