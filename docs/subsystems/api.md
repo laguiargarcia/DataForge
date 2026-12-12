@@ -42,7 +42,7 @@ Routers live under `dataforge/api/routers/` and are mounted in `__init__.py`:
   (df-ahua.16.11). The run detail panel is its only client; `tests/test_gui_live_api.py` checks that
   every field the panel reads is one the stream sends.
 - `stream` — `GET /api/workspaces/{ws}/stream` (per-workspace SSE event feed).
-- `triggers` — under `/api/workspaces`: CRUD + `reconcile` for OS-scheduled triggers.
+- `triggers` — under `/api/workspaces`: CRUD for OS-scheduled triggers.
 - `instance` — under `/api/instance` (`routers/instance.py`), used by the GUI and `dataforge stop`:
 
   - `POST /api/instance/presence` — body `{client_id}`. Registers or refreshes that admin window in
