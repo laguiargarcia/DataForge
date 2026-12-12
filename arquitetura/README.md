@@ -218,8 +218,8 @@ da docstring dele:
 
 O import de um módulo roda antes o `__init__.py` de cada pacote acima dele, e isso conta como import
 para as regras 3 e 7 (df-8x0m.23.47.9): `from dataforge import compat` roda
-`dataforge/__init__.py`, que registra os tipos de task, então quem importa precisa de seta para o
-dono desse `__init__.py`. Conta porque o código roda de fato no processo de quem importa; avisar
+`dataforge/__init__.py`, então quem importa precisa de seta para o dono desse `__init__.py` (até
+df-8x0m.23.18 ele registrava os tipos de task; hoje só tem a docstring). Conta porque o código roda de fato no processo de quem importa; avisar
 deixaria a dependência fora do desenho, e não contar esconderia o caso que motivou a regra. Não
 contam os pacotes que contêm o próprio arquivo que importa (rodaram antes dele) nem os pacotes acima
 da base do import (com `app/b` no `sys.path`, `import y` é o `y` de topo). `exec` de um arquivo roda

@@ -4,7 +4,6 @@ import os
 import subprocess
 import sys
 import time
-import httpx
 import typer
 from importlib import metadata
 from pathlib import Path
@@ -260,6 +259,7 @@ def stop(
     force: bool = typer.Option(False, "--force", help="Desliga mesmo com job rodando"),
 ) -> None:
     """Desliga o DataForge que está rodando (servidor ou segundo plano)."""
+    import httpx  # noqa: PLC0415 -- lazy: keeps CLI startup fast
     try:
         port = api_port()
     except ValueError as e:

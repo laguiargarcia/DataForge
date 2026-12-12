@@ -14,11 +14,13 @@ import time
 from collections.abc import Callable
 from enum import Enum
 from pathlib import Path
-
-import httpx
+from typing import TYPE_CHECKING
 
 from . import compat
 from .runlock import file_lock
+
+if TYPE_CHECKING:
+    import httpx
 
 SERVICE = "dataforge"
 _POLL_SECONDS = 0.25
@@ -66,8 +68,9 @@ class InstanceError(Exception):
     """A user-facing reason why there is no usable DataForge on the port."""
 
 
-def probe(port: int, timeout: float = 1.0, client: httpx.Client | None = None) -> tuple[Probe, dict | None]:
+def probe(port: int, timeout: float = 1.0, client: "httpx.Client | None" = None) -> tuple[Probe, dict | None]:
     """Ask the port who it is. Returns the verdict and the ``/health`` body when there is one."""
+    import httpx  # noqa: PLC0415 -- lazy: ~40 ms that a command which never asks the port must not pay
     owns_client = client is None
     # trust_env=False: the loopback check must not go through HTTP_PROXY.
     client = client or httpx.Client(timeout=timeout, trust_env=False)

@@ -50,10 +50,10 @@ model {
     tasksHoje = componente 'Tipos de task' {
       link ../docs/caixas/casa.dataforge.tasks.md 'doc'
       link ../docs/subsystems/tasks-message.md 'doc extra'
-      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge'
+      description 'O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). Cada embutido carrega na primeira vez que o motor pede o seu tipo, então importar dataforge não carrega nenhum'
       technology 'Python'
       metadata {
-        codigo ['dataforge/tasks', 'dataforge/__init__.py']
+        codigo ['dataforge/tasks']
       }
     }
     definicaoHoje = componente 'Definição do workspace' {
@@ -79,7 +79,7 @@ model {
       description 'Caminhos, URLs de banco, porta da API e hosts permitidos, entre Windows e Linux; lê DATAFORGE_HOME e o registro de pastas de workspace (workspaces.yaml), com workspaces/<nome> como padrão'
       technology 'Python'
       metadata {
-        codigo ['dataforge/compat.py']
+        codigo ['dataforge/compat.py', 'dataforge/__init__.py']
       }
     }
     instanciaHoje = componente 'Instância e presença' {

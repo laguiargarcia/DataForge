@@ -175,7 +175,7 @@ def test_probe_ignora_proxy_do_ambiente(dataforge_home, monkeypatch):
             seen.update(kwargs)
             super().__init__(*args, **kwargs)
 
-    monkeypatch.setattr(instance.httpx, "Client", Spy)
+    monkeypatch.setattr(httpx, "Client", Spy)
     monkeypatch.setenv("HTTP_PROXY", "http://127.0.0.1:9")
     instance.probe(1)
     assert seen["trust_env"] is False

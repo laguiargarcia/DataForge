@@ -1,6 +1,7 @@
 """Registration of triggers and job schedules in the OS scheduler: Task Scheduler (Windows/WSL),
 launchd (macOS), crontab (Linux). Called by the CLI and the API."""
 import base64
+import html
 import os
 import platform
 import shlex
@@ -9,7 +10,6 @@ import sys
 import sysconfig
 from datetime import datetime
 from pathlib import Path
-from xml.sax.saxutils import escape as xml_escape
 from dataforge.compat import data_dir, valid_name
 from dataforge.cron import CRON_FIELDS, shift_cron
 
@@ -134,6 +134,12 @@ def _cron_to_launchd_interval(cron: str) -> dict[str, int]:
     return cal
 
 
+def _xml_text(text: str) -> str:
+    """*text* safe inside a plist element. html.escape, not xml.sax.saxutils: that one loads
+    urllib.request, ssl and email, ~40 ms of every Windows `dataforge` start (df-8x0m.23.18)."""
+    return html.escape(text, quote=False)
+
+
 def _register_launchd(
     workspace: str, trigger_name: str, cron: str, dataforge_bin: str | list[str], home: str
 ) -> None:
@@ -145,7 +151,7 @@ def _register_launchd(
         f"                <key>{k}</key>\n                <integer>{v}</integer>"
         for k, v in cal.items()
     )
-    program = "\n".join(f"        <string>{xml_escape(t)}</string>"
+    program = "\n".join(f"        <string>{_xml_text(t)}</string>"
                          for t in _command_tokens(dataforge_bin))
     label = f"com.dataforge.{workspace}.{trigger_name}"
     plist_content = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -153,14 +159,14 @@ def _register_launchd(
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>{xml_escape(label)}</string>
+    <string>{_xml_text(label)}</string>
     <key>ProgramArguments</key>
     <array>
 {program}
         <string>scheduled-run</string>
         <string>--</string>
-        <string>{xml_escape(workspace)}</string>
-        <string>{xml_escape(trigger_name)}</string>
+        <string>{_xml_text(workspace)}</string>
+        <string>{_xml_text(trigger_name)}</string>
     </array>
     <key>EnvironmentVariables</key>
     <dict>
