@@ -116,6 +116,16 @@ and writes the triggers (`triggers_dir`), the workspace's run history (`workspac
 it (df-8x0m.23.14.13.3). The code folder is only read: `workspace.yaml`, `jobs/`, `scripts/`,
 `connections/`.
 
+## The package's `__init__.py` (df-8x0m.23.18)
+
+`import dataforge` loads nothing heavy: every command is a fresh process, and on Windows each
+library loaded at start costs tenths of a second (`tests/test_cli_startup.py` checks it). Its one
+import is a platform workaround: with PySide6 6.12 on Python 3.15, once Qt swaps in its own
+`builtins.__import__`, a later `from concurrent.futures import ThreadPoolExecutor` binds the
+stdlib's lazy proxy, and the jobs the API runs in the admin window or the background process fail
+with `'lazy_import' object is not callable`. `dataforge/__init__.py` resolves the name before any
+Qt import (`tests/test_gui_lazy_import.py`). Drop it when a PySide6 release fixes this.
+
 ## Component diagram
 
 <!-- AUTO:mermaid -->

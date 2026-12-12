@@ -1,6 +1,6 @@
 """`dataforge` starts without the heavy libraries a command does not use (df-8x0m.23.18).
 
-Each command is a fresh Python process (the Task Scheduler, ninho and people all call it), and on
+Each command is a fresh Python process (the Task Scheduler, the products and people all call it), and on
 Windows every library imported at start costs tenths of a second. The import list comes from
 `python -X importtime`, the same tool used to measure it.
 """

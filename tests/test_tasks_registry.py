@@ -48,5 +48,6 @@ def test_builtin_name_refused_before_its_first_lookup():
         register(_Python)
 
 
-def test_builtin_loads_on_first_lookup():
-    assert get_handler("error").type_name == "error"
+@pytest.mark.parametrize("type_name", ["python", "job", "error", "message"])
+def test_each_builtin_loads_on_its_first_lookup(type_name):
+    assert get_handler(type_name).type_name == type_name
