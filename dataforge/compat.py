@@ -171,14 +171,14 @@ def _registry_entries() -> dict[str, tuple[Path, Path]]:
 
 
 def _read_registry(path: Path) -> object:
-    """The registry file's YAML, refused with a one-line reason when it does not parse or repeats a name."""
+    """The registry file's YAML, refused with a one-line reason when it does not parse or repeats a key."""
     text = path.read_text(encoding="utf-8")
     try:
         entries, repeated = yamlio.load(text), yamlio.duplicate_keys(text)
     except yaml.YAMLError as exc:
         raise ValueError(f"Workspace registry {path} is not valid YAML: {' '.join(str(exc).split())}") from exc
     if repeated:
-        raise ValueError(f"Workspace registry {path} repeats the name {', '.join(map(repr, repeated))}.")
+        raise ValueError(f"Workspace registry {path} repeats the key {', '.join(map(repr, repeated))}.")
     return entries
 
 

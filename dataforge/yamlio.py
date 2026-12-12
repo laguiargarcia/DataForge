@@ -26,12 +26,16 @@ def load(stream: str | bytes | IO) -> Any:
 
 
 def duplicate_keys(text: str) -> list[str]:
-    """The keys a top-level mapping repeats: a loader keeps only the last one, silently."""
-    node = yaml.compose(text, Loader=yaml.SafeLoader)
-    if not isinstance(node, yaml.MappingNode):
-        return []
-    keys = [key.value for key, _ in node.value]
-    return sorted({key for key in keys if keys.count(key) > 1})
+    """The keys a mapping repeats, at any depth: a loader keeps only the last one, silently."""
+    repeated: set[str] = set()
+    pending = [yaml.compose(text, Loader=yaml.SafeLoader)]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, yaml.MappingNode):
+            keys = [key.value for key, _ in node.value]
+            repeated |= {key for key in keys if keys.count(key) > 1}
+            pending.extend(value for _, value in node.value)
+    return sorted(repeated)
 
 
 def dump(data: Any, stream: IO | None = None, **kwargs: Any) -> str | None:

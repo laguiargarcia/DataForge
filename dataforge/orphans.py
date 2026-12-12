@@ -22,7 +22,8 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
-from .compat import data_dir, db_url, list_workspaces, resolve_workspace, workspace_db, workspace_local_db
+from .compat import (WORKSPACE_DB_FILE, WORKSPACE_FILE, data_dir, db_url, list_workspaces, resolve_workspace,
+                     workspace_db, workspace_local_db)
 from .db import ExecucaoORM, JobRunORM, init_db
 from .liveness import Owner, current_owner, owner_is_gone, parse_owner
 
@@ -37,6 +38,15 @@ logger = logging.getLogger(__name__)
 def _task_stores(workspace_dir: Path) -> list[Path]:
     """The workspace's run-history databases that exist (never creates one)."""
     paths = [workspace_db(workspace_dir), workspace_local_db(workspace_dir)]
+    return [p for p in paths if p.is_file()]
+
+
+def _stores_without_registry() -> list[Path]:
+    """The run-history databases of the folders under workspaces/, each its own state folder: what
+    can still be swept while the registry is broken (df-pn95o). A registered folder there whose
+    state lives elsewhere keeps no database in it, so only rows of that folder are touched."""
+    folders = sorted(p.parent for p in (data_dir() / "workspaces").glob(f"*/{WORKSPACE_FILE}"))
+    paths = [p for f in folders for p in (f / WORKSPACE_DB_FILE, f / "data" / WORKSPACE_DB_FILE)]
     return [p for p in paths if p.is_file()]
 
 
@@ -78,20 +88,18 @@ def reconcile(workspace: str | None = None) -> list[str]:
     """Fail every orphaned in-progress run and task row, of one workspace or of all; return the
     ids of the runs it failed. Task rows go first, so a run ends at its tasks' last moment."""
     me = current_owner()
-    if workspace is None:
-        try:
-            dirs = list_workspaces()
-        except ValueError:   # a broken registry: the runs are still reconciled below (df-ix0o7)
-            logger.exception("Reconciling orphaned task rows skipped: the workspace registry is broken")
-            dirs = []
-    else:
-        try:
-            dirs = [resolve_workspace(workspace)]
-        except ValueError:
-            dirs = []
-    for workspace_dir in dirs:
-        for path in _task_stores(workspace_dir):
-            reconcile_task_rows(db_url(path), me)
+    try:
+        dirs = list_workspaces() if workspace is None else [resolve_workspace(workspace)]
+        stores = [path for workspace_dir in dirs for path in _task_stores(workspace_dir)]
+    except ValueError:
+        if workspace is not None:   # the name is invalid or gone, or the registry is broken
+            stores = []
+        else:   # a broken registry: workspaces/ and the runs are still swept (df-ix0o7, df-pn95o)
+            logger.exception("Reconciling orphaned task rows of registered workspaces skipped: "
+                             "the workspace registry is broken")
+            stores = _stores_without_registry()
+    for path in stores:
+        reconcile_task_rows(db_url(path), me)
 
     with Session(init_db(db_url(data_dir() / _DB_FILE))) as session:
         query = session.query(JobRunORM).filter(JobRunORM.status.in_(IN_PROGRESS))

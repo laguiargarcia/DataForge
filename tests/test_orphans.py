@@ -104,15 +104,24 @@ def test_a_dead_run_fails_at_the_last_moment_its_tasks_show(workspace_dir, dataf
     assert _tasks(workspace_dir / "dataforge.db")["b"][:2] == ("failed", T0 + timedelta(seconds=9))
 
 
-def test_a_broken_registry_still_fails_the_dead_runs_and_logs_why_the_task_rows_wait(dataforge_home, caplog):
-    """df-ix0o7: the task rows live in folders only the registry finds; the runs do not."""
+def test_a_broken_registry_still_fails_the_dead_runs_and_the_task_rows_under_workspaces(
+        dataforge_home, caplog):
+    """df-ix0o7, df-pn95o: only the registered folders wait for the registry to be fixed."""
     (dataforge_home / "workspaces.yaml").write_text("fin: [\n", encoding="utf-8")
     _add(dataforge_home / "dataforge.db", _run("r", "running", "dead"))
+    ok = dataforge_home / "workspaces" / "ok"
+    (ok / "data").mkdir(parents=True)
+    (ok / "workspace.yaml").write_text("name: ok\n", encoding="utf-8")
+    _add(ok / "dataforge.db", _task("a", "running", T0, "dead"))
+    _add(ok / "data" / "dataforge.db", _task("b", "running", T0, "dead"))
 
     assert reconcile() == ["r"]
 
+    assert _tasks(ok / "dataforge.db")["a"][0] == "failed"
+    assert _tasks(ok / "data" / "dataforge.db")["b"][0] == "failed"
     [error] = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert error.getMessage() == "Reconciling orphaned task rows skipped: the workspace registry is broken"
+    assert error.getMessage() == ("Reconciling orphaned task rows of registered workspaces skipped: "
+                                  "the workspace registry is broken")
     assert str(error.exc_info[1]).startswith(f"Workspace registry {dataforge_home / 'workspaces.yaml'}")
 
 

@@ -386,6 +386,7 @@ def test_a_registered_folder_that_is_missing_is_an_invalid_name_and_is_not_liste
     "fin: ../x\nfin2: ../x/\n",       # two names for one folder
     "fin: [\n",                      # not YAML
     "fin: ../x\nfin: ../y\n",          # one name twice: the loader would keep the last, silently
+    "fin: {folder: ../x, folder: ../y}\n",             # one key twice inside an entry (df-n7a52)
     "fin: {folder: ../x, other: ../y}\n",               # a key the registry does not know
     "fin: {state: ../y}\n",                             # a state folder with no folder
     "fin: {folder: ../x, state: ''}\n",
@@ -420,7 +421,7 @@ def test_the_reason_a_registry_is_refused_is_one_line_that_names_what_is_wrong(t
     _registry(tmp_path, "b: ../x\na: ../y\nb: ../z\na: ../w\n")
     with pytest.raises(ValueError) as exc:
         workspace_registry()
-    assert str(exc.value) == f"Workspace registry {registry} repeats the name 'a', 'b'."
+    assert str(exc.value) == f"Workspace registry {registry} repeats the key 'a', 'b'."
     _registry(tmp_path, "fin: [\n")
     with pytest.raises(yaml.YAMLError) as parse:
         yamlio.load("fin: [\n")
