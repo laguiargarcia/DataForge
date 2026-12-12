@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>ninho</title>
+    <link rel="stylesheet" href="estilo.css" />
+    <script type="module" src="casca.js"></script>
+  </head>
+  <body>
+    <main>
+      <img class="logo" src="logo-ninho.svg" alt="ninho" />
+
+      <form id="pedir" hidden>
+        <label for="endereco">Endereço do ninho</label>
+        <input id="endereco" type="url" inputmode="url" autocomplete="off" autocapitalize="off"
+               spellcheck="false" placeholder="https://maquina.rede.ts.net" required />
+        <p id="erro" class="erro" role="alert" hidden></p>
+        <button type="submit">Guardar</button>
+      </form>
+
+      <section id="ligando" hidden aria-live="polite">
+        <p id="estado">Ligando a rede da casa…</p>
+        <div id="ajuda" hidden>
+          <p class="secundario">O ninho ainda não respondeu. Confira se o Tailscale está ligado.</p>
+          <button id="tentar" type="button">Tentar de novo</button>
+          <button id="vpn" type="button" class="leve">Deixar a VPN sempre ativa</button>
+        </div>
+        <button id="trocar" type="button" class="link">Trocar endereço</button>
+      </section>
+    </main>
+  </body>
+</html>

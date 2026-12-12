@@ -1,0 +1,4 @@
+node_modules/
+# Copiados por preparar.mjs.
+www/logo-ninho.svg
+www/quicksand-*.woff2

@@ -1,0 +1,19 @@
+{
+  "name": "ninho-celular",
+  "private": true,
+  "version": "0.0.0",
+  "description": "A casca Android do ninho (Capacitor): abre as telas do servidor pela rede privada",
+  "scripts": {
+    "preparar": "node preparar.mjs && cap sync android",
+    "test": "node --test 'testes/*.test.mjs'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@fontsource/quicksand": "^5.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  },
+  "type": "module"
+}

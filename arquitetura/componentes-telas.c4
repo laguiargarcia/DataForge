@@ -71,6 +71,14 @@ model {
         codigo ['ninho/telas/src/financas']
       }
     }
+    cascaAndroidHoje = componente 'Casca Android' {
+      link ../docs/caixas/casa.telasNinho.md 'doc'
+      description 'O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Ainda sem teste no aparelho (df-8x0m.23.8.3)'
+      technology 'Capacitor, Java'
+      metadata {
+        codigo ['ninho/celular/www', 'ninho/celular/android', 'ninho/celular/preparar.mjs', 'ninho/celular/testes']
+      }
+    }
   }
 
   // Imports entre os componentes.
@@ -131,6 +139,12 @@ model {
   }
 
   // Chamadas HTTP ao servidor ninho (HTTPS pela Tailscale, com o cookie da sessão).
+  casaHoje.telasNinhoHoje.cascaAndroidHoje -> casaHoje.ninhoHoje.servidorHoje 'Pergunta se o ninho responde (/api/eu) e abre a página dele (/)' {
+    metadata {
+      chamada 'http'
+      codigo ['ninho/celular/www/casca.js']
+    }
+  }
   casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.ninhoHoje.servidorHoje 'Baixa a página e os arquivos dela (/); entra, sai e lê quem entrou (/api/entrar, /api/sair, /api/eu)' {
     metadata {
       chamada 'http'

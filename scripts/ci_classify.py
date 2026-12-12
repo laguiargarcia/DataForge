@@ -3,7 +3,8 @@
 Run by the `classify` job in .github/workflows/ci.yml, from the repository root, with the standard
 library only (the runner's python3, no install). It prints `docs_only=true` or `docs_only=false`,
 `testloop=true` or `testloop=false`, `getfinance=true` or `getfinance=false`, `gui=true` or
-`gui=false`, `smoke=true` or `smoke=false` and `motor=true` or `motor=false` for $GITHUB_OUTPUT; the
+`gui=false`, `smoke=true` or `smoke=false`, `android=true` or `android=false` and `motor=true` or
+`motor=false` for $GITHUB_OUTPUT; the
 reasons go to stderr.
 
 A run is docs-only when it is a pull_request into the repository's default branch (--base-branch is
@@ -42,10 +43,14 @@ workflow). Then the job tests-gui is skipped. The push to main always runs it, o
 `smoke` (df-n8ac.60.3) is read the same way: false only on a pull_request into the default branch whose
 changed paths touch nothing the install-like-prod smoke is made of: SMOKE_PATHS (the engine and ninho/, which the
 wheels pack, the screens' Node project in ninho/telas, the build check, scripts/prod/ whole, the lock file, the Python version and the workflow),
-apart from SMOKE_LEFT_OUT (the finance workspace's folder in ninho/, which the ninho wheel leaves out). Then
+apart from SMOKE_LEFT_OUT (the finance workspace's folder and the Android shell in ninho/, which the ninho wheel leaves out). Then
 both telas-ninho and windows-smoke are skipped, one output for the two because the smoke packs the
 screens telas-ninho builds. On a push of a tested tree the smoke is skipped anyway, so for the smoke this
 list is the only protection (docs/testing.md). Anything else is true, as for testloop.
+
+`android` (df-8x0m.23.8.3) is read the same way: false only on a pull_request into the default branch
+whose changed paths touch nothing the Android shell's APK is built from: ANDROID_PATHS. Then the job
+apk-ninho is skipped. Anything else is true, as for testloop.
 
 `motor` (df-8x0m.23.14.7) is false only on a pull_request into the default branch whose changed paths
 (read the same way) are each under the product's folders (PRODUCT: ninho/, the finance pipeline included,
@@ -115,7 +120,11 @@ GUI_PATHS = (ENGINE, "tests/test_gui_*", "tests/gui_contract.py", "tests/live_ap
 SMOKE_PATHS = (ENGINE, "ninho/", "scripts/ci_telas_build.py", "scripts/prod/", *ENVIRONMENT, GITHUB)
 # Inside ninho/ but not the smoke's: the finance workspace, which the ninho wheel leaves out
 # ([tool.setuptools.packages.find] exclude of ninho/pyproject.toml) and the deploy mirrors on its own.
-SMOKE_LEFT_OUT = (f"{finance_workspace.FOLDER}/",)
+SMOKE_LEFT_OUT = (f"{finance_workspace.FOLDER}/", "ninho/celular/")
+# What the apk-ninho job builds (df-8x0m.23.8.3), matched like TESTLOOP_PATHS: the Android shell's own
+# Capacitor project, the logo it copies from ninho/identidade/, and the workflow. The ninho wheel leaves
+# the shell out (ninho/pyproject.toml), so the smoke leaves it out too (SMOKE_LEFT_OUT).
+ANDROID_PATHS = ("ninho/celular/", "ninho/identidade/", GITHUB)
 # The product's folders: a PR that changes only paths under them (or docs) touches nothing the engine's
 # jobs test (df-8x0m.23.14.7). tests/ninho/ holds ninho's own tests: its conftest reaches no other test.
 PRODUCT = ("ninho/", "tests/ninho/")
@@ -205,7 +214,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"docs_only={'true' if result else 'false'}")
     into = into_default(args.event, args.base_branch, args.default_branch)
     for name, listed, left_out in (("testloop", TESTLOOP_PATHS, ()), ("getfinance", GETFINANCE_PATHS, ()),
-                                   ("gui", GUI_PATHS, ()), ("smoke", SMOKE_PATHS, SMOKE_LEFT_OUT)):
+                                   ("gui", GUI_PATHS, ()), ("smoke", SMOKE_PATHS, SMOKE_LEFT_OUT),
+                                   ("android", ANDROID_PATHS, ())):
         answer = touches(listed, into, paths, left_out)
         print(f"{name}={'true' if answer else 'false'}")
     print(f"motor={'true' if touches_engine(into, paths, links) else 'false'}")

@@ -864,6 +864,44 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   downloads it before `uv build` and checks the ninho wheel's copy with `--installed`. Prod's screens are built on
   Linux too (`deploy.sh`, in WSL). The browser test stays local.
 
+### The Android shell (`ninho/celular`, df-8x0m.23.8.3)
+
+A Capacitor project that opens the ninho screens of the server on her Android phone (what it does:
+`docs/caixas/casa.telasNinho.md`). Node 24 (`.node-version`; `fnm install 24` once, then prefix the
+commands with `fnm exec --using=24`):
+
+```bash
+cd ninho/celular
+npm ci
+npm test            # the start page's logic (node --test, testes/)
+npm run preparar    # copies the logo and the font into www/, then `cap sync android`
+```
+
+The APK is built only in CI (job `apk-ninho`, when a PR touches `ninho/celular`, `ninho/identidade` or
+`.github/`): this machine has no Android SDK, and heavy runs go to CI. Each run leaves the artifact
+`ninho-apk` for 30 days: `gh run download <run id> -n ninho-apk -D <folder>`; send the `.apk` to the
+phone and open it there (Android asks once to allow installs from that app).
+
+**The signing key.** Android installs a new APK over the old one only when both carry the same
+signature, so CI signs with one fixed key, kept outside the repository in
+`~/.config/dataforge/ninho-android.jks` with its password in `~/.config/dataforge/ninho-android.env`
+(both mode 600; made with `keytool -genkeypair -storetype PKCS12 -alias ninho -keyalg RSA -keysize
+4096 -validity 36500`). Lose them and the next APK only installs after uninstalling the app (which
+forgets the saved address). Lucas puts them into the repository's secrets once, from his own terminal,
+without the values passing through a command line:
+
+```bash
+base64 -w0 ~/.config/dataforge/ninho-android.jks | gh secret set NINHO_CHAVE_BASE64
+(. ~/.config/dataforge/ninho-android.env && printf %s "$NINHO_CHAVE_SENHA" | gh secret set NINHO_CHAVE_SENHA)
+```
+
+Without the secrets the job builds a debug APK (a warning says so), which checks the build but does
+not install over a signed one.
+
+**On the phone, the first time:** install Tailscale and log in to the tailnet; install the APK; open
+ninho and paste the address (`https://<machine>.<tailnet>.ts.net`); then "Deixar a VPN sempre ativa"
+opens Android's VPN screen, where the gear of Tailscale has "VPN sempre ativa".
+
 ## Architecture drawings (C4, LikeC4; df-8x0m.23.33)
 
 The model is versioned in `arquitetura/` (`hoje.c4` = what prod runs today, `alvo.c4` = the v2
