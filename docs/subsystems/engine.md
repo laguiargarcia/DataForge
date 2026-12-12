@@ -29,6 +29,14 @@ status: pronto
 
 <!-- MANUAL:rules -->
 
+### Threads, inactive tasks and env_file
+
+- `run_task` is thread-safe: each call creates its own `Session`, so levels run in a thread pool.
+- Inactive tasks (`active: false`) are left out, and their edges are stripped from dependents before
+  the DAG is resolved (`dataforge/engine.py::_prune_inactive`).
+- `env_file` on `Job` is relative to the workspace root; `tasks/python_handler.py` loads it
+  (`dataforge/tasks/python_handler.py::_load_env_file`) into the task's environment.
+
 ### Per-edge conditions & skipped status
 
 The engine evaluates each dependency edge independently and writes a

@@ -20,29 +20,36 @@ Each module of `dataforge/` belongs to a box of the C4 model, and its doc is the
 rules: `docs/subsystems/engine.md` (DAG run, edge conditions, run status, the per-workspace queue,
 task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 
+One line per module or package of `dataforge/` (`tests/test_architecture_descriptor.py` fails when
+one is missing or one listed no longer exists):
+
+- `__init__.py`: the package; resolves what must load before Qt.
+- `__main__.py`: `python -m dataforge`, the CLI for a launcher that has only the interpreter path.
 - `cli.py`: the Typer app (`dataforge`); `--workspace` is optional, and without it the workspace
   is found as `resolve_workspace` says ([compat](subsystems/compat.md)).
-- `scheduling.py`: registers triggers and job schedules in the OS scheduler, for the CLI and the
-  API ([Agendamento](caixas/casa.dataforge.agendamento.md)).
+- `compat.py`: every filesystem path and database URL ([compat](subsystems/compat.md)).
 - `models.py`: `Task`, `Job`, `Workspace`, `RetryConfig`, `Connection`, `DependencyEdge`, the
-  trigger models. A `Task` without `type:` infers it from exactly one of `script:` (python) or
-  `job:`; with `type:` (an `error` or `message` task, for instance) neither is needed
-  (`dataforge/models.py::Task._infer_type_and_validate`).
+  trigger models.
 - `parser.py`: loads the workspace, its jobs (tasks inline in `job.yaml`) and connections.
+- `yamlio.py`: YAML in and out, through libyaml when PyYAML has it.
 - `dag.py`: `topological_levels(tasks)`; raises `ValueError` on cycles or unknown deps.
+- `conditions.py`: pure evaluation of an edge's condition.
+- `engine.py`: runs a job's DAG and its tasks ([engine.md](subsystems/engine.md)).
+- `tasks/`: the registry of task types and their handlers.
+- `runlock.py`: the per-workspace run lock, so one workspace runs one job at a time.
+- `run_states.py`: the states of a run in `job_runs.status`.
+- `run_request.py`: asks for a detached run and reads a run's state by id.
 - `db.py`: the run history tables and `init_db(db_url)` ([db.md](subsystems/db.md)).
-- `engine.py`: `run_task`, `run_task_with_retry`, `run_job`, which returns each task's
-  `TaskResult` (`int | str | None`, `dataforge/engine.py::TaskResult`).
-
-## Key behaviors
-
-- `run_task` is thread-safe: each call creates its own `Session`, so levels run in a thread pool.
-- Inactive tasks (`active: false`) are left out, and their edges are stripped from dependents before
-  the DAG is resolved (`_prune_inactive`).
-- A failed task does not abort the run: how each edge's condition and `run_status` decide what runs
-  and the run's status is in `docs/subsystems/engine.md`, "Per-edge conditions" and "Outcome rule".
-- `env_file` on `Job` is relative to the workspace root; `tasks/python_handler.py` loads it
-  (`dataforge/tasks/python_handler.py::_load_env_file`) into the task's environment.
+- `liveness.py`: which process owns a run row and whether it has ended.
+- `orphans.py`: marks failed the run rows whose process died.
+- `cron.py`: cron expressions between UTC and local time.
+- `scheduling.py`: registers triggers and job schedules in the OS scheduler
+  ([Agendamento](caixas/casa.dataforge.agendamento.md)).
+- `instance.py`: which DataForge owns the API port; finds or starts the background one.
+- `presence.py`: which admin windows are open, by their heartbeats.
+- `api/`: the FastAPI server ([api.md](subsystems/api.md)).
+- `gui/`: the desktop admin app and the background process ([gui.md](subsystems/gui.md)).
+- `testing.py`: the pytest plugin shared by the engine's and the workspaces' tests.
 
 ## OS scheduler registration (df-18s6, df-muzy)
 
