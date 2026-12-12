@@ -20,7 +20,7 @@ Each module of `dataforge/` belongs to a box of the C4 model, and its doc is the
 rules: `docs/subsystems/engine.md` (DAG run, edge conditions, run status, the per-workspace queue,
 task types), `db.md` (the tables), `api.md`, `gui.md`, `compat.md`. In short:
 
-One line per module or package of `dataforge/` (`tests/test_architecture_descriptor.py` fails when
+One line per module or package of `dataforge/` (`tests/test_arquitetura_descritor.py` fails when
 one is missing or one listed no longer exists):
 
 - `__init__.py`: the package; resolves what must load before Qt.
