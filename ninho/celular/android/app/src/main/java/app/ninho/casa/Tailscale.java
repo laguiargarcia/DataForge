@@ -14,7 +14,7 @@ import android.os.SystemClock;
 final class Tailscale {
 
     static final String PACOTE = "com.tailscale.ipn";
-    static final String CONECTAR = "com.tailscale.ipn.CONNECT_VPN";
+    static final String ACAO_CONECTAR = "com.tailscale.ipn.CONNECT_VPN";
 
     // A activity do Tailscale tira a casca da frente por um instante: sem este intervalo, a volta
     // dela poderia pedir de novo.
@@ -30,7 +30,7 @@ final class Tailscale {
             return true;
         }
         ultimoPedido = agora;
-        Intent pedido = new Intent(CONECTAR).setPackage(PACOTE);
+        Intent pedido = new Intent(ACAO_CONECTAR).setPackage(PACOTE);
         try {
             activity.startActivity(pedido);
             return true;

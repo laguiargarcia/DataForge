@@ -59,7 +59,13 @@ function pedir() {
 
 let tentativa = 0;
 
-async function ligar(endereco) {
+// Só navega para um endereço que passou de novo pelo molde: o guardado no aparelho também.
+async function ligar(guardado) {
+  const { endereco } = normalizarEndereco(guardado ?? '');
+  if (!endereco) {
+    pedir();
+    return;
+  }
   const minha = ++tentativa;
   mostrar('ligando');
   document.getElementById('ajuda').hidden = true;
@@ -84,20 +90,19 @@ function iniciar() {
     aviso.textContent = erro ?? '';
     if (!endereco) return;
     localStorage.setItem(CHAVE, endereco);
-    ligar(endereco);
+    void ligar(endereco);
   });
   document.getElementById('tentar').addEventListener('click', () => {
-    rede()?.conectar();
-    ligar(localStorage.getItem(CHAVE));
+    void rede()?.conectar();
+    void ligar(localStorage.getItem(CHAVE));
   });
-  document.getElementById('vpn').addEventListener('click', () => rede()?.abrirVpn());
+  document.getElementById('vpn').addEventListener('click', () => void rede()?.abrirVpn());
   document.getElementById('trocar').addEventListener('click', () => {
     tentativa++;
     pedir();
   });
 
-  const guardado = localStorage.getItem(CHAVE);
-  if (guardado) ligar(guardado);
+  if (localStorage.getItem(CHAVE)) void ligar(localStorage.getItem(CHAVE));
   else pedir();
 }
 
