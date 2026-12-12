@@ -38,3 +38,15 @@ def test_double_register_raises():
     register(_DummyHandler)
     with pytest.raises(ValueError, match="already registered"):
         register(_DummyHandler)
+
+
+def test_builtin_name_refused_before_its_first_lookup():
+    class _Python(_DummyHandler):
+        type_name = "python"
+
+    with pytest.raises(ValueError, match="already registered"):
+        register(_Python)
+
+
+def test_builtin_loads_on_first_lookup():
+    assert get_handler("error").type_name == "error"

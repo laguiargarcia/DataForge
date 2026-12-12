@@ -712,7 +712,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). Cada embutido carrega na primeira vez que o motor pede o seu tipo, então importar dataforge não carrega nenhum",
       "id": "casaAlvo.dataforgeAlvo.tasksAlvo",
       "kind": "componente",
       "links": [
@@ -1432,7 +1432,7 @@
       "title": "Segundo plano (API e bandeja)"
     },
     {
-      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). O __init__ do pacote registra os embutidos em todo processo que importa dataforge",
+      "description": "O registro dos tipos de task e os embutidos: python (o script do workspace num processo), job, erro e mensagem (e-mail, SMS, WhatsApp; nenhum job de hoje a usa). Cada embutido carrega na primeira vez que o motor pede o seu tipo, então importar dataforge não carrega nenhum",
       "id": "casaHoje.dataforgeHoje.tasksHoje",
       "kind": "componente",
       "links": [

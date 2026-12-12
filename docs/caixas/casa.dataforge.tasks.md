@@ -15,8 +15,9 @@ status: pronto
   `get_handler` answers it or a `KeyError` naming the registered types
   (`dataforge/tasks/__init__.py::register`, `::get_handler`). The engine asks it for each task
   (`dataforge/engine.py::run_task`).
-- **Built-ins**, registered by the package `__init__` in every process that imports `dataforge`
-  (`dataforge/__init__.py:1-11`):
+- **Built-ins**, each loaded and registered on its first `get_handler` lookup, so importing
+  `dataforge` loads none of them (and none of their SQLAlchemy, twilio or requests; df-8x0m.23.18)
+  (`dataforge/tasks/__init__.py::_BUILTINS`, `::get_handler`):
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
     params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
     It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far
@@ -56,8 +57,7 @@ runs only when something failed, and no job has a `job` task. Tests:
   The nested run writes `running`, and at its end its own status and `finished_at`, into the
   parent's `job_runs` row (`dataforge/engine.py::_run_job_locked`): the GUI and API show the parent
   finished while it still runs (df-9saq, open).
-- The `__init__` swallows the `ValueError` only for the built-ins registered a second time (a
-  reload or a second import path, `dataforge/__init__.py:7-11`). A custom type with a taken name
+- A custom type whose name is taken, by another custom type or by a built-in not yet loaded,
   raises `ValueError` (`dataforge/tasks/__init__.py::register`).
 - While a task is inactive the engine drops the edges to it, which can change the run's end state
   (`dataforge/engine.py::_prune_inactive`).

@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Optional
 import platformdirs
 import yaml
-from sqlalchemy.engine import URL
 
 from . import yamlio
 
@@ -112,6 +111,8 @@ def db_url(path: Path) -> str:
     SQLAlchemy's own URL escapes it: a folder named 'a%20b', 'q?x=1' or 'a#b' stays part of the path
     instead of being decoded or read as a query string (df-ahua.23.4).
     """
+    from sqlalchemy.engine import URL  # noqa: PLC0415 -- lazy: every command imports compat but few build a URL
+
     return URL.create("sqlite", database=path.resolve().as_posix()).render_as_string()
 
 

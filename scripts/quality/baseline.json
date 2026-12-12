@@ -1,7 +1,4 @@
 {
-  "dataforge/__init__.py": {
-    "SIM105": 1
-  },
   "dataforge/api/__init__.py": {
     "ARG001": 1
   },
