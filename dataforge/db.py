@@ -93,6 +93,12 @@ _ADDED_COLUMNS = {
 }
 
 
+# Indexes added after their table was released, created after the columns above (IF NOT EXISTS
+# makes it one statement for a new database and an older one). A python task reads its run's rows
+# by run_id once per task (df-fnkn2).
+_ADDED_INDEXES = ("CREATE INDEX IF NOT EXISTS ix_execucoes_run_id ON execucoes (run_id)",)
+
+
 # What SQLite says when another process created the table or column between our check and our
 # CREATE/ALTER: the schema is there, so checking again is enough (df-n8ac.23).
 _CREATED_MEANWHILE = ("already exists", "duplicate column name")
@@ -135,3 +141,6 @@ def _create_schema(engine) -> None:
                 if name not in present:
                     conn.execute(text(alter))
                     conn.commit()
+        for index in _ADDED_INDEXES:
+            conn.execute(text(index))
+        conn.commit()

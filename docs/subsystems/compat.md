@@ -101,11 +101,12 @@ Finance:                            # code and state in two folders (below)
   run history never holds one workspace under two names (df-16q4v).
 - A file that is not such a mapping, an invalid name, a folder that is not text, an entry with a key
   other than `folder` and `state` (or a `state` without `folder`), or two names for one folder or one
-  state folder, a name given twice (YAML would keep the last one silently), or a state folder that is another name's folder (code a deploy overwrites) make every lookup fail with a `ValueError` naming the file, in one line, never a half-read registry.
+  state folder, a name or an entry's key given twice (YAML would keep the last one silently), or a state folder that is another name's folder (code a deploy overwrites) make every lookup fail with a `ValueError` naming the file, in one line, never a half-read registry.
   While it is broken (df-ix0o7): `dataforge serve` and `schedule-sync` print that line and exit 1
   without starting; the API's workspace list answers 500 with it as `detail`; the orphan sweep logs it
-  as an error, still fails the dead runs of `dataforge.db` and leaves the task rows of the workspaces'
-  own databases until the file is fixed.
+  as an error, still fails the dead runs of `dataforge.db` and the dead task rows of the folders under
+  `workspaces/` (each its own state folder, df-pn95o), and leaves those of the registered folders
+  elsewhere until the file is fixed.
 - An entry that names the folder `workspaces/<name>` itself warns nothing: it is how a workspace that
   stays where it is gets a state folder.
 - Everything else keeps using the name: `run`, `scheduled-run`, the triggers' `workspace:`, the API

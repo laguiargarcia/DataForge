@@ -35,6 +35,13 @@ def _columns(engine, table: str) -> set[str]:
     return {c["name"].casefold() for c in inspect(engine).get_columns(table)}
 
 
+def _uses_run_id_index(engine) -> bool:
+    """A python task reads its run's rows by run_id (df-fnkn2): SQLite searches the index."""
+    with engine.connect() as conn:
+        plan = conn.execute(text("EXPLAIN QUERY PLAN SELECT * FROM execucoes WHERE run_id = 'r'")).all()
+    return any("USING INDEX ix_execucoes_run_id" in row[-1] for row in plan)
+
+
 def _fresh_columns() -> dict[str, set[str]]:
     with tempfile.TemporaryDirectory() as d:
         engine = init_db(make_db_url(Path(d) / "fresh.db"))
@@ -78,6 +85,7 @@ def test_init_db_brings_an_older_database_to_the_current_schema(missing_exec, mi
         try:
             for table, cols in _FRESH.items():
                 assert _columns(engine, table) == cols, table
+            assert _uses_run_id_index(engine)
             with Session(engine) as s:
                 (row,) = s.query(ExecucaoORM).all()
                 assert (row.job, row.task, row.status, row.owner_id) == ("j", "t", "success", "system")
@@ -107,6 +115,7 @@ def test_init_db_on_a_current_database_changes_nothing(db_url):
     engine = init_db(db_url)
     try:
         assert {t: _columns(engine, t) for t in _FRESH} == _FRESH
+        assert _uses_run_id_index(engine)
         with Session(engine) as s:
             assert s.query(ExecucaoORM).count() == 1
     finally:

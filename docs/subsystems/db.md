@@ -42,7 +42,9 @@ status: pronto
 because SQLite lacks `ADD COLUMN IF NOT EXISTS`, it reads `PRAGMA table_info(<table>)` and
 issues `ALTER TABLE ... ADD COLUMN` only for missing columns, listed in `_ADDED_COLUMNS`
 (currently `execucoes.owner_id`, `.output`, `.run_id`, `.owner_process`; `job_runs.trigger`,
-`.owner_process`, `.reason`). It returns the engine.
+`.owner_process`, `.reason`), then creates the indexes of `_ADDED_INDEXES` with `CREATE INDEX IF
+NOT EXISTS` (currently `ix_execucoes_run_id`, df-fnkn2: each python task reads its run's rows by
+`run_id`). It returns the engine.
 
 Every caller makes its own engine and none disposes of it, so the engine of a database **file**
 uses `NullPool` (df-n8ac.19): a connection closes when its session or `with` block ends, and nothing
