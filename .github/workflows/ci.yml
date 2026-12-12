@@ -436,10 +436,10 @@ jobs:
       - name: Build the APK
         working-directory: ninho/celular/android
         env:
-          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
           NINHO_CHAVE_SENHA: ${{ secrets.NINHO_CHAVE_SENHA }}
           NINHO_VERSAO: ${{ github.run_number }}
-        run: ./gradlew --no-daemon "$([ -n "${NINHO_CHAVE_ARQUIVO:-}" ] && echo assembleRelease || echo assembleDebug)"
+        # JAVA_HOME_21_X64 is the runner's own variable: only a shell sees it, not the `env` context.
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon "$([ -n "${NINHO_CHAVE_ARQUIVO:-}" ] && echo assembleRelease || echo assembleDebug)"
       - uses: actions/upload-artifact@v7
         with: { name: ninho-apk, path: ninho/celular/android/app/build/outputs/apk/**/*.apk, if-no-files-found: error, retention-days: 30 }
   arquitetura:

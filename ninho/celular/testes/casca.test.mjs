@@ -15,9 +15,11 @@ test('recusa o vazio, o que não é endereço, o http e o que não é da rede pr
   }
 });
 
-test('responde quando o pedido chega e não responde quando a rede falha', async () => {
+test('responde quando o ninho dá um status abaixo de 500, e não num 502 nem quando a rede falha', async () => {
   const pedidos = [];
-  assert.equal(await responde('https://casa.tailabc.ts.net', async (url, opcoes) => { pedidos.push([url, opcoes.mode]); }), true);
-  assert.deepEqual(pedidos, [['https://casa.tailabc.ts.net/api/eu', 'no-cors']]);
-  assert.equal(await responde('https://casa.tailabc.ts.net', async () => { throw new TypeError('Failed to fetch'); }), false);
+  assert.equal(await responde('https://casa.tailabc.ts.net', async (url) => { pedidos.push(url); return 401; }), true);
+  assert.deepEqual(pedidos, ['https://casa.tailabc.ts.net/api/eu']);
+  assert.equal(await responde('https://casa.tailabc.ts.net', async () => 200), true);
+  assert.equal(await responde('https://casa.tailabc.ts.net', async () => 502), false);
+  assert.equal(await responde('https://casa.tailabc.ts.net', async () => { throw new Error('sem rede'); }), false);
 });

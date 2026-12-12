@@ -107,7 +107,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 
 | Doc | Boxes | Read when |
 | --- | --- | --- |
-| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho | When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
+| docs/caixas/casa.telasNinho.md | App no celular, Telas do ninho, Casca Android | When changing anything a person sees in the ninho on the phone (login, Compras, Desejos, Agenda, Finanças), its build (ninho/telas/dist, not versioned), or the ninho visual identity |
 | docs/architecture-v2/mobile-client.md | App no celular | Deciding what the ninho app is on each phone (web on the iPhone, the Capacitor shell on Android, Kotlin later), building the Android shell, or asking how a phone reaches the ninho server over the private network |
 | docs/caixas/casa.telasNinho.agendaTelas.md | Tela da agenda | When changing the Agenda screen of the ninho: the days it lists, which day an event belongs to, the filter of whose, or its states (loading, error, outdated, no account) |
 | docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, or adding a module screen |

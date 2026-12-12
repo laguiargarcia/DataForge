@@ -1,10 +1,10 @@
 // A página de entrada da casca Android (df-8x0m.23.8.3). Na primeira vez pergunta o endereço do
-// ninho na rede da casa e o guarda no aparelho; depois espera o servidor responder pela rede privada
-// e troca a página pela do servidor. O pedido ao Tailscale para ligar sai do lado nativo
+// ninho na rede da casa e o guarda no aparelho; depois espera o servidor responder pela rede privada,
+// libera a navegação só para ele (RedePlugin.permitir) e troca a página pela do servidor. O pedido ao Tailscale para ligar sai do lado nativo
 // (MainActivity.onStart); daqui só se pede de novo pelo botão.
 
 const CHAVE = 'ninho.endereco';
-const MAQUINA_DA_REDE = /^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/i;   // o mesmo molde do allowNavigation
+const MAQUINA_DA_REDE = /^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/i;   // o mesmo molde de RedePlugin.java
 const INTERVALO_MS = 2000;
 const PRAZO_MS = 4000;
 const AJUDA_DEPOIS_MS = 12000;
@@ -26,14 +26,20 @@ export function normalizarEndereco(texto) {
   return { endereco: url.origin };
 }
 
-// Se o servidor responde. no-cors: a página da casca tem outra origem, e basta saber que a rede chega.
-export async function responde(endereco, buscar = fetch) {
+// Se o ninho responde: um status abaixo de 500 (sem sessão, /api/eu dá 401). Um 502 é o tailscale
+// serve com o ninho parado, como no meio de um deploy: a rede chega, mas a página seria um erro.
+export async function responde(endereco, lerStatus = statusNativo) {
   try {
-    await buscar(`${endereco}/api/eu`, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(PRAZO_MS) });
-    return true;
+    return (await lerStatus(`${endereco}/api/eu`)) < 500;
   } catch {
     return false;
   }
+}
+
+// O pedido sai pelo lado nativo (CapacitorHttp): o fetch da página, de outra origem, não leria o status.
+async function statusNativo(url) {
+  const { status } = await globalThis.Capacitor.Plugins.CapacitorHttp.get({ url, connectTimeout: PRAZO_MS, readTimeout: PRAZO_MS });
+  return status;
 }
 
 function rede() {
@@ -60,6 +66,7 @@ async function ligar(endereco) {
   const inicio = Date.now();
   while (minha === tentativa) {
     if (await responde(endereco)) {
+      await rede()?.permitir({ endereco });
       location.replace(endereco);
       return;
     }

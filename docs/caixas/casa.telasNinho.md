@@ -24,8 +24,9 @@ status: pronto
   Capacitor: [mobile-client](../architecture-v2/mobile-client.md), "Decision"). The shell carries no
   screen of the app: its own start page (`www/`) asks once for the ninho address on the private
   network, keeps it on the phone (`localStorage`, `ninho/celular/www/casca.js::normalizarEndereco` accepts only an
-  `https://<machine>.<tailnet>.ts.net` origin), waits until `/api/eu` answers and then loads the
-  server's page, so each deploy reaches the phone with no new APK and the login is the browser's. On
+  `https://<machine>.<tailnet>.ts.net` origin), waits until `/api/eu` answers below 500 (a 502 is
+  `tailscale serve` with the server stopped, as during a deploy; the probe goes through the native
+  `CapacitorHttp`, which reads the status) and then loads the server's page, so each deploy reaches the phone with no new APK and the login is the browser's. On
   open and on each return to the app, `MainActivity.onStart` asks the Tailscale app to connect
   (`Tailscale.java`: the `com.tailscale.ipn.CONNECT_VPN` activity, the broadcast as fallback); the
   start page also offers the system's VPN screen, where she turns on Android's always-on VPN for
@@ -47,9 +48,11 @@ status: pronto
   A dev worktree has no `dist/` until someone runs `npm ci && npm run build` in `ninho/telas`; without
   it the server answers 404 at `/`. `telas-ninho` checks the build with `scripts/ci_telas_build.py` (`--installed` for a wheel's):
   the page asks only for files the build holds and its icons are `icone-64.png` and `icone-180.png`.
-- The shell only navigates inside the WebView to `*.*.ts.net` (`capacitor.config.json`,
-  `allowNavigation`): any other link opens in the phone's browser, and the shell's plugins answer only
-  there and on its own page. Its APK is built by the CI job `apk-ninho`, never on this machine, and
+- The WebView of the shell opens only the saved server: the start page hands it to
+  `RedePlugin.java` (`permitir`, `shouldOverrideLoad`) before loading it, and any other link opens in
+  the phone's browser. There is no `allowNavigation` in `capacitor.config.json` on purpose: Capacitor
+  would expose its bridge to those origins, and WebView origin rules take no `*.*.ts.net`; so the
+  server's pages get no bridge, only the shell's own page does. Its APK is built by the CI job `apk-ninho`, never on this machine, and
   signed with one fixed key so each new APK installs over the last ([commands.md, "The Android
   shell"](../commands.md)); `ninho/celular` asks for Node 24 (the Capacitor CLI), not the 22 of
   `ninho/telas`.

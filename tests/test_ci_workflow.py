@@ -986,6 +986,51 @@ def _gui_gate_refusals(jobs: dict) -> list[str]:
     return problems
 
 
+def _android_checks(jobs: dict) -> list[str]:
+    """df-8x0m.23.8.3: apk-ninho is skipped only when classify passed and said android=false, on any
+    event (a PR that touches nothing the APK is built from); then nothing else is skipped and both gates
+    pass. An empty, 'true' or any other value, a failed, cancelled or skipped classify runs it, also with
+    its outputs kept. The gate `tests` refuses a skipped APK part unless classify passed and said false,
+    and any other part skipped, failed or cancelled, or apk-ninho failed or cancelled, still fails it
+    (_android_gate_refusals)."""
+    problems = []
+    for event in ("pull_request", "push", "workflow_dispatch"):
+        plain = {n for n, r in _simulate(jobs, event, "success", NOT_DOCS_OUTPUTS).items() if r == "skipped"}
+        for classify, value, skips in [
+            ("success", "false", True), ("success", "true", False), ("success", "", False),
+            ("failure", "false", False), ("cancelled", "false", False), ("skipped", "false", False),
+        ]:
+            for stale in (False, True):
+                results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"android": value}, stale)
+                if (results["apk-ninho"] == "skipped") != skips:
+                    problems.append(f"apk-ninho on {event} with classify {classify} and android {value!r} "
+                                    f"(outputs kept: {stale}) is {results['apk-ninho']}")
+            results = _simulate(jobs, event, classify, NOT_DOCS_OUTPUTS | {"android": value})
+            if classify == "success" and {n for n, r in results.items() if r == "skipped"} - {"apk-ninho"} != plain:
+                problems.append(f"android={value!r} changes what else runs on {event}")
+            if classify == "success" and skips:
+                problems += [f"{gate} fails on {event} when android is false" for gate in GATES
+                             if not _gate_passes(jobs, gate, results, NOT_DOCS_OUTPUTS | {"android": value}, event)]
+    return problems + _android_gate_refusals(jobs)
+
+
+def _android_gate_refusals(jobs: dict) -> list[str]:
+    """The gate `tests` on an android=false PR: it refuses the skipped APK part under any other value of
+    the output, and any part failed, cancelled or (but the APK part) skipped."""
+    problems = []
+    false = NOT_DOCS_OUTPUTS | {"android": "false"}
+    skipped = _simulate(jobs, "pull_request", "success", false)
+    for value in ("true", "", "False"):
+        if _gate_passes(jobs, "tests", skipped, NOT_DOCS_OUTPUTS | {"android": value}, "pull_request"):
+            problems.append(f"tests accepts a skipped apk-ninho when classify said android {value!r}")
+    for need in _needs(jobs["tests"]):
+        results = ("failure", "cancelled") if need == "apk-ninho" else ("failure", "cancelled", "skipped")
+        if skipped[need] == "success" or need == "apk-ninho":
+            problems += [f"tests passes an android=false PR when {need} is {result}" for result in results
+                         if _gate_passes(jobs, "tests", skipped | {need: result}, false, "pull_request")]
+    return problems
+
+
 # The two jobs skipped together when classify says smoke=false (df-n8ac.60.3), and how each one's `if:` starts.
 SMOKE_JOBS = {"telas-ninho", "windows-smoke"}
 SMOKE_START = {"telas-ninho": "!cancelled() &&", "windows-smoke": "!cancelled() && needs.telas-ninho.result == 'success' &&"}
@@ -1284,6 +1329,7 @@ CHECKS = [
     pytest.param(_getfinance_checks, marks=needs_bash, id="getfinance"),
     pytest.param(_gui_checks, marks=needs_bash, id="gui"),
     pytest.param(_smoke_checks, marks=needs_bash, id="smoke"),
+    pytest.param(_android_checks, marks=needs_bash, id="android"),
     pytest.param(_motor_checks, marks=needs_bash, id="motor"),
     pytest.param(_classify_checks, id="classify"),
     pytest.param(_drawing_checks, marks=[needs_bash, needs_git], id="drawing"),
@@ -1570,6 +1616,22 @@ LOOPHOLES = [
      _replace("tests", GATE_STEP, '[ "$GUI_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]')),
     ("tests-accepts-skipped-gui-when-not-true", _gui_checks,
      _replace("tests", GATE_STEP, '[ "$GUI_PATHS" = "false" ]', '[ "$GUI_PATHS" != "true" ]')),
+    # df-8x0m.23.8.3: apk-ninho skips when classify did not say android=false, never skips on an android=false
+    # PR, or loses another condition; the gate accepts a skipped APK part it should not.
+    *[(f"apk-ninho-{name}", _android_checks, _set("apk-ninho", None, {"if": cond})) for name, cond in [
+        ("skipped-when-classify-did-not-succeed",
+         "needs.classify.result == 'success' && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.android != 'false'"),
+        ("without-the-android-condition",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"),
+        ("android-written-as-equals-true",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.android == 'true')"),
+        ("skipped-by-stale-outputs-of-a-failed-classify",
+         "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && needs.classify.outputs.android != 'false'"),
+    ]],
+    ("tests-accepts-skipped-apk-without-classify-saying-false", _android_checks,
+     _replace("tests", GATE_STEP, '[ "$ANDROID_PATHS" = "false" ] && [ "$1" = "skipped" ]', '[ "$1" = "skipped" ]')),
+    ("tests-accepts-skipped-apk-when-not-true", _android_checks,
+     _replace("tests", GATE_STEP, '[ "$ANDROID_PATHS" = "false" ]', '[ "$ANDROID_PATHS" != "true" ]')),
     # df-n8ac.60.3: each of the two jobs skips when classify did not say smoke=false, never skips on a
     # smoke=false PR, or loses another condition; they take different rules; a gate accepts a skip it should not.
     *[(f"{job}-{name}", _smoke_checks, _set(job, None, {"if": cond.replace("!cancelled() &&", SMOKE_START[job])})) for job in sorted(SMOKE_JOBS) for name, cond in [
@@ -1668,7 +1730,7 @@ LOOPHOLES = [
 
 @pytest.mark.parametrize(
     ("check", "inject"),
-    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks, _gui_checks, _smoke_checks) else [])
+    [pytest.param(check, inject, id=name, marks=[needs_bash, needs_git] if check in (_needs_checks, _command_checks, _drawing_checks, _docs_checks, _testloop_checks, _getfinance_checks, _gui_checks, _smoke_checks, _android_checks) else [])
      for name, check, inject in LOOPHOLES],
 )
 def test_the_checks_catch_each_loophole(check, inject):

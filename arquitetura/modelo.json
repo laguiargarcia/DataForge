@@ -1974,11 +1974,12 @@
       "metadata": {
         "codigo": [
           "ninho/telas",
-          "ninho/identidade"
+          "ninho/identidade",
+          "ninho/celular"
         ]
       },
       "tags": [],
-      "technology": "React, TypeScript; web app no navegador do celular",
+      "technology": "React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor",
       "title": "Telas do ninho"
     },
     {
@@ -1999,6 +2000,28 @@
       ],
       "technology": "React, TypeScript",
       "title": "Tela da agenda"
+    },
+    {
+      "description": "O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Ainda sem teste no aparelho (df-8x0m.23.8.3)",
+      "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje",
+      "kind": "componente",
+      "links": [
+        {
+          "title": "doc",
+          "url": "../docs/caixas/casa.telasNinho.md"
+        }
+      ],
+      "metadata": {
+        "codigo": [
+          "ninho/celular/www",
+          "ninho/celular/android",
+          "ninho/celular/preparar.mjs",
+          "ninho/celular/testes"
+        ]
+      },
+      "tags": [],
+      "technology": "Capacitor, Java",
+      "title": "Casca Android"
     },
     {
       "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
@@ -6015,6 +6038,21 @@
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
       "title": "Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje -> casaHoje.ninhoHoje.servidorHoje: Pergunta se o ninho responde (/api/eu) e abre a página dele (/)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "chamada": "http",
+        "codigo": "ninho/celular/www/casca.js"
+      },
+      "source": "casaHoje.telasNinhoHoje.cascaAndroidHoje",
+      "tags": [],
+      "target": "casaHoje.ninhoHoje.servidorHoje",
+      "technology": null,
+      "title": "Pergunta se o ninho responde (/api/eu) e abre a página dele (/)"
     },
     {
       "description": null,
