@@ -151,7 +151,7 @@ def test_schedule_sync_registers_task(tmp_path, monkeypatch):
     )
     mock_proc = MagicMock(returncode=0, stderr="")
 
-    with patch("dataforge.compat.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
+    with patch("dataforge.cli.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
          patch("dataforge.parser.load_jobs", return_value=[job_with_schedule]), \
          patch("subprocess.run", return_value=mock_proc) as mock_sub:
         result = runner.invoke(app, ["schedule-sync"])
@@ -177,7 +177,7 @@ def test_schedule_sync_skips_unsupported_cron(tmp_path, monkeypatch):
         tasks=[Task(name="t1", script="t1.py", depends_on=[])],
     )
 
-    with patch("dataforge.compat.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
+    with patch("dataforge.cli.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
          patch("dataforge.parser.load_jobs", return_value=[job_bad_cron]), \
          patch("subprocess.run") as mock_sub:
         result = runner.invoke(app, ["schedule-sync"])
@@ -200,7 +200,7 @@ def test_schedule_sync_registers_task_windows_native(tmp_path, monkeypatch):
     mock_proc = MagicMock(returncode=0, stderr="")
 
     with patch("dataforge.scheduling._is_wsl", return_value=False), \
-         patch("dataforge.compat.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
+         patch("dataforge.cli.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
          patch("dataforge.parser.load_jobs", return_value=[job_with_schedule]), \
          patch("subprocess.run", return_value=mock_proc) as mock_sub:
         result = runner.invoke(app, ["schedule-sync"])
@@ -223,7 +223,7 @@ def test_schedule_sync_skips_jobs_without_schedule(tmp_path, monkeypatch):
         tasks=[Task(name="t1", script="t1.py", depends_on=[])],
     )
 
-    with patch("dataforge.compat.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
+    with patch("dataforge.cli.list_workspaces", return_value=[tmp_path / "workspaces" / "test_ws"]), \
          patch("dataforge.parser.load_jobs", return_value=[job_no_schedule]), \
          patch("subprocess.run") as mock_sub:
         result = runner.invoke(app, ["schedule-sync"])
@@ -254,7 +254,7 @@ def test_schedule_sync_refuses_a_job_that_a_trigger_already_runs(tmp_path, trigg
             for n in ("by_trigger", "alone")]
     mock_proc = MagicMock(returncode=0, stderr="")
 
-    with patch("dataforge.compat.list_workspaces", return_value=list(ws_dirs.values())), \
+    with patch("dataforge.cli.list_workspaces", return_value=list(ws_dirs.values())), \
          patch("dataforge.parser.load_jobs",
                side_effect=lambda ws: jobs if ws.name == "test_ws" else []), \
          patch("dataforge.cli._upsert_and_get_enabled", return_value=True) as upsert, \

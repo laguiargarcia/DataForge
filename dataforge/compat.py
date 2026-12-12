@@ -137,17 +137,14 @@ def _registry_entries() -> dict[str, tuple[Path, Path]]:
 
     A relative folder is taken from the home; no file means no registered workspace. A file that
     is not such a mapping, an invalid name, an entry with another key, two names for one folder
-    or one state folder, or a state folder that is another name's folder raise ValueError naming the file: every name lookup goes through here, so a
+    or one state folder, a name given twice, or a state folder that is another name's folder raise ValueError naming the file: every name lookup goes through here, so a
     broken registry is refused, never half read.
     """
     home = data_dir()
     path = home / REGISTRY_FILE
     if not path.is_file():
         return {}
-    try:
-        entries = yamlio.load(path.read_text(encoding="utf-8"))
-    except yaml.YAMLError as exc:
-        raise ValueError(f"Workspace registry {path} is not valid YAML: {exc}") from exc
+    entries = _read_registry(path)
     if entries is None:
         return {}
     if not isinstance(entries, dict):
@@ -170,6 +167,18 @@ def _registry_entries() -> dict[str, tuple[Path, Path]]:
         # Another workspace's folder is code a deploy overwrites: never a state folder.
         raise ValueError(f"Workspace registry {path} gives a state folder that is another workspace's folder.")
     return registry
+
+
+def _read_registry(path: Path) -> object:
+    """The registry file's YAML, refused with a one-line reason when it does not parse or repeats a name."""
+    text = path.read_text(encoding="utf-8")
+    try:
+        entries, repeated = yamlio.load(text), yamlio.duplicate_keys(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Workspace registry {path} is not valid YAML: {' '.join(str(exc).split())}") from exc
+    if repeated:
+        raise ValueError(f"Workspace registry {path} repeats the name {', '.join(map(repr, repeated))}.")
+    return entries
 
 
 def _entry_folders(entry: object) -> Optional[tuple[str, str]]:
@@ -236,6 +245,9 @@ def workspace_name(workspace_dir: Path) -> str:
     return _registered_name(Path(workspace_dir).resolve()) or Path(workspace_dir).name
 
 
+_warned_shadows: set[Path] = set()
+
+
 def _registered_folder(base: Path, name: str, registered: Path, state: Path) -> Path:
     """The folder of a registered workspace, once its workspace.yaml and its state folder are there."""
     if not (registered / WORKSPACE_FILE).exists():
@@ -252,7 +264,8 @@ def _registered_folder(base: Path, name: str, registered: Path, state: Path) -> 
     # The registry naming workspaces/<name> itself is no clash. Compared without touching the disk
     # on the requested name (Sonar S6549): only the home is resolved.
     default = base.resolve() / "workspaces" / name
-    if registered != default and (default / WORKSPACE_FILE).exists():
+    if registered != default and registered not in _warned_shadows and (default / WORKSPACE_FILE).exists():
+        _warned_shadows.add(registered)   # once per process: the run stream resolves every second
         # Only the registry's folder goes to the log: the name comes from the request (Sonar S5145).
         logger.warning("registered workspace folder %s is used, not the one of the same name under workspaces/", registered)
     return registered
@@ -285,6 +298,11 @@ def resolve_workspace(name: Optional[str]) -> Path:
             return _registered_folder(base, name, *entry)
         if not (path / WORKSPACE_FILE).exists():
             raise ValueError(f"Workspace '{name}' not found in {base / 'workspaces'}.")
+        # Compared as text: the name comes from the request (Sonar S6549); only the home is resolved.
+        key = _path_key(base.resolve() / "workspaces" / name)
+        other = next((n for n, (f, _) in _registry_entries().items() if _path_key(f) == key), None)
+        if other is not None:   # one folder, one name: the history must not hold it under two (df-16q4v)
+            raise ValueError(f"Workspace '{name}' is registered as '{other}' in {base / REGISTRY_FILE}.")
         return path
     # CWD fallback — backward-compatible with existing behavior
     cwd = Path.cwd()
@@ -299,7 +317,8 @@ def list_workspaces() -> list[Path]:
     """
     Return every workspace directory, sorted by workspace name as text (code point order, so
     'B' before 'a' on every platform, unlike Path order on Windows): the registered ones
-    (workspace_registry) and the folders under data_dir() / workspaces/ whose name is not registered.
+    (workspace_registry) and the folders under data_dir() / workspaces/ whose name and folder are not
+    registered.
 
     A valid workspace directory contains a workspace.yaml file and has a name resolve_workspace
     accepts; a folder with any other name (df-ahua.23.6), or a registered folder with no
@@ -315,12 +334,13 @@ def list_workspaces() -> list[Path]:
             logger.warning("workspace %s: registered state folder %s does not exist — skipped", name, state)
         else:
             found[name] = folder
+    registered = {folder for folder, _ in registry.values()}
     workspaces_dir = data_dir() / "workspaces"
     if workspaces_dir.is_dir():
         for d in (p.parent for p in workspaces_dir.glob(f"*/{WORKSPACE_FILE}")):
             if not valid_name(d.name):
                 logger.warning("workspace %s: folder name must match [A-Za-z0-9_-]+ — skipped", d)
-            elif d.name not in registry:
+            elif d.name not in registry and d.resolve() not in registered:
                 found[d.name] = d
     return [found[name] for name in sorted(found)]
 

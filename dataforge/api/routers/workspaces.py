@@ -2,7 +2,7 @@ import logging
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
@@ -40,7 +40,10 @@ async def list_workspaces_endpoint():
     field and avoids API surface bloat.
     """
     reconcile_or_log()   # a run whose process died must not show as last 'running' (df-bw7)
-    workspace_paths = list_workspaces()
+    try:
+        workspace_paths = list_workspaces()
+    except ValueError as exc:   # a broken workspaces.yaml (df-ix0o7)
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
     global_engine = init_db(global_db_url())
 
     result = []

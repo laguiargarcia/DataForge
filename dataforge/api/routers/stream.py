@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from dataforge.api.broadcaster import get_broadcaster
-from dataforge.compat import resolve_workspace
+from dataforge.compat import WORKSPACE_FILE, resolve_workspace
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -17,7 +17,7 @@ async def workspace_stream(ws: str):
         workspace_dir = resolve_workspace(ws)
     except ValueError:
         raise HTTPException(status_code=404, detail=f"Workspace '{ws}' not found")
-    if not (workspace_dir / "workspace.yaml").exists():
+    if not (workspace_dir / WORKSPACE_FILE).exists():
         raise HTTPException(status_code=404, detail=f"Workspace '{ws}' not found")
 
     broadcaster = get_broadcaster(ws)

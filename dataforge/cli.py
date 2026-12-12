@@ -17,7 +17,7 @@ from dataforge import instance
 from dataforge.run_states import REFUSED
 from dataforge.compat import (
     ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
-    list_workspaces, workspace_db, workspace_name,
+    REGISTRY_FILE, WORKSPACE_FILE, list_workspaces, workspace_db, workspace_name,
 )
 from dataforge.dag import topological_levels
 from dataforge.runlock import WorkspaceBusy
@@ -52,7 +52,7 @@ def main(
     pass
 
 
-_WORKSPACE_HELP = "Nome do workspace (em workspaces/)"
+_WORKSPACE_HELP = "Nome do workspace (registrado em workspaces.yaml, ou a pasta workspaces/<nome>)"
 _DB_FILE = "dataforge.db"
 
 
@@ -64,10 +64,10 @@ def _check_workspace_yaml(workspace_path: Path) -> list[str]:
     try:
         ws = load_workspace(workspace_path)
     except ValidationError as e:
-        return _field_errors("workspace.yaml", e)
+        return _field_errors(WORKSPACE_FILE, e)
     except FileNotFoundError:
-        return ["workspace.yaml não encontrado"]
-    rprint(f"[green]✓[/green] workspace.yaml — {ws.name}")
+        return [f"{WORKSPACE_FILE} não encontrado"]
+    rprint(f"[green]✓[/green] {WORKSPACE_FILE} — {ws.name}")
     return []
 
 
@@ -149,7 +149,7 @@ def init(
     (ws_dir / "scripts").mkdir()
     (ws_dir / "logs").mkdir()
 
-    (ws_dir / "workspace.yaml").write_text(
+    (ws_dir / WORKSPACE_FILE).write_text(
         f'name: {name}\nversion: "1.0"\n',
         encoding="utf-8",
     )
@@ -220,9 +220,9 @@ def serve(
         existing = os.environ.get(ALLOWED_HOSTS_ENV)
         os.environ[ALLOWED_HOSTS_ENV] = f"{existing},{host}" if existing else host
     rprint(f"[green]Serving at http://{url_host}:{port}[/green]")
-    if not list_workspaces():   # df-pr6: a wrong DATAFORGE_HOME otherwise looks like a healthy server
+    if not _workspaces_or_exit():   # df-pr6: a wrong DATAFORGE_HOME otherwise looks like a healthy server
         Console().print(
-            f"[yellow]Aviso: nenhum workspace encontrado em "
+            f"[yellow]Aviso: nenhum workspace registrado em {REGISTRY_FILE} nem encontrado em "
             f"{rich_escape(str(data_dir() / 'workspaces'))}. Confira o DATAFORGE_HOME.[/yellow]",
             soft_wrap=True,
         )
@@ -520,9 +520,8 @@ def scheduled_run(
 def schedule_sync():
     """Register all job schedules with Windows Task Scheduler."""
     from dataforge.parser import load_jobs
-    from dataforge.compat import list_workspaces
 
-    workspaces = list_workspaces()
+    workspaces = _workspaces_or_exit()
     triggered = _jobs_run_by_triggers(workspaces)
     registered = 0
     for ws_dir in workspaces:
@@ -532,6 +531,15 @@ def schedule_sync():
                 registered += 1
 
     rprint(f"\n{registered} task(s) registered in Windows Task Scheduler.")
+
+
+def _workspaces_or_exit() -> list[Path]:
+    """list_workspaces, or exit 1 with the one line that names a broken registry (df-ix0o7)."""
+    try:
+        return list_workspaces()
+    except ValueError as e:
+        Console().print(f"[red]{rich_escape(str(e))}[/red]", soft_wrap=True)
+        raise typer.Exit(1) from e
 
 
 def _jobs_run_by_triggers(workspaces: list) -> dict[tuple[str, str], list[str]]:

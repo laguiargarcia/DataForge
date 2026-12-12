@@ -87,7 +87,7 @@ def test_schedule_sync_skips_a_job_with_an_unsafe_name_and_registers_the_rest(mo
     from dataforge import cli
     jobs = [SimpleNamespace(name="a;calc", schedule="0 9 * * *"),
             SimpleNamespace(name="nightly", schedule="0 2 * * *")]
-    monkeypatch.setattr("dataforge.compat.list_workspaces", lambda: [tmp_path / "Prod"])
+    monkeypatch.setattr("dataforge.cli.list_workspaces", lambda: [tmp_path / "Prod"])
     monkeypatch.setattr("dataforge.parser.load_jobs", lambda _ws: jobs)
     monkeypatch.setattr(cli, "_upsert_and_get_enabled", lambda *a: True)
     with patch("dataforge.scheduling.subprocess.run") as run, patch("dataforge.scheduling._is_wsl", return_value=False):

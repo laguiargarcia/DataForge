@@ -2,7 +2,7 @@ import re
 import shutil
 from pathlib import Path
 from . import yamlio
-from .compat import triggers_dir
+from .compat import WORKSPACE_FILE, triggers_dir
 from .models import (
     Workspace,
     Task,
@@ -82,7 +82,7 @@ def _compact_job_dict(job: Job) -> dict:
 
 
 def load_workspace(workspace_dir: Path) -> Workspace:
-    with open(workspace_dir / "workspace.yaml", encoding="utf-8") as f:
+    with open(workspace_dir / WORKSPACE_FILE, encoding="utf-8") as f:
         data = yamlio.load(f)
     return Workspace(**data)
 

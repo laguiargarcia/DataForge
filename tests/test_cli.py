@@ -447,7 +447,7 @@ def test_serve_warns_when_no_workspace_is_found(tmp_path, monkeypatch):
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
     monkeypatch.setattr("uvicorn.Server.run", lambda self: None)
     out = CliRunner().invoke(app, ["serve"]).output
-    assert "nenhum workspace encontrado" in out
+    assert "nenhum workspace registrado em workspaces.yaml nem encontrado em" in out
     assert str(tmp_path / "workspaces") in out.replace("\n", "")
 
 
@@ -469,3 +469,17 @@ def test_serve_explains_an_invalid_dataforge_port(tmp_path, monkeypatch):
     result = CliRunner().invoke(app, ["serve"])
     assert result.exit_code == 1
     assert "DATAFORGE_PORT must be a port number" in result.output
+
+
+@pytest.mark.parametrize("command", [["serve", "--port", "18998"], ["schedule-sync"]])
+def test_a_broken_registry_stops_serve_and_schedule_sync_with_one_line_naming_it(
+        fake_server, tmp_path, monkeypatch, command):
+    """df-ix0o7: exit 1 and the registry's reason, never a traceback."""
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    (tmp_path / "workspaces.yaml").write_text("fin: [\n", encoding="utf-8")
+    result = runner.invoke(app, command)
+    assert result.exit_code == 1
+    assert result.exception is None or isinstance(result.exception, SystemExit)
+    last = result.output.strip().splitlines()[-1]
+    assert last.startswith(f"Workspace registry {tmp_path / 'workspaces.yaml'} is not valid YAML:")
+    assert not hasattr(fake_server, "last")   # never served

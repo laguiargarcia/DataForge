@@ -79,7 +79,11 @@ def reconcile(workspace: str | None = None) -> list[str]:
     ids of the runs it failed. Task rows go first, so a run ends at its tasks' last moment."""
     me = current_owner()
     if workspace is None:
-        dirs = list_workspaces()
+        try:
+            dirs = list_workspaces()
+        except ValueError:   # a broken registry: the runs are still reconciled below (df-ix0o7)
+            logger.exception("Reconciling orphaned task rows skipped: the workspace registry is broken")
+            dirs = []
     else:
         try:
             dirs = [resolve_workspace(workspace)]
