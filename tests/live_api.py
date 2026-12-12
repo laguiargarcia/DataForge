@@ -11,8 +11,10 @@ DATAFORGE_HOME must be set before serve_api() is entered: the server reads it on
 and its startup reconciles the orphaned runs found there (df-bw7).
 """
 import socket
+import sys
 import threading
 import time
+import traceback
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -74,7 +76,7 @@ def serve_api() -> Iterator[str]:
     thread.start()
     base = f"http://127.0.0.1:{port}"
     try:
-        _wait_until_up(base, thread)
+        _wait_until_up(base, server, thread)
         yield base
     finally:
         server.should_exit = True
@@ -82,15 +84,25 @@ def serve_api() -> Iterator[str]:
         sock.close()
 
 
-def _wait_until_up(base: str, thread: threading.Thread) -> None:
+def _wait_until_up(base: str, server: uvicorn.Server, thread: threading.Thread) -> None:
     deadline = time.monotonic() + _START_TIMEOUT
+    last_error: Exception | None = None
     while time.monotonic() < deadline:
         if not thread.is_alive():
             raise AssertionError("the API server thread ended before it answered /health")
         try:
             if httpx.get(f"{base}/health", timeout=1).status_code == 200:
                 return
-        except httpx.TransportError:
-            pass
+        except httpx.TransportError as error:
+            last_error = error
         time.sleep(0.05)
-    raise AssertionError(f"the API did not answer /health within {_START_TIMEOUT}s")
+    raise AssertionError(_not_up_report(server, thread, last_error))
+
+
+def _not_up_report(server: uvicorn.Server, thread: threading.Thread, last_error: Exception | None) -> str:
+    """Where the server was when it gave up (df-8tp4): still starting or serving, the client's last
+    error, and the server thread's stack."""
+    frame = sys._current_frames().get(thread.ident)
+    stack = "".join(traceback.format_stack(frame)) if frame else "(the thread has no frame)"
+    return (f"the API did not answer /health within {_START_TIMEOUT}s; uvicorn started: "
+            f"{server.started}; last client error: {last_error!r}\nserver thread stack:\n{stack}")
