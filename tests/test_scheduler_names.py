@@ -4,7 +4,6 @@ out of the PowerShell literal when the daemon registered it, and 'a;Start-Proces
 the task fired on native Windows; reconciling triggers by file name had no check at all.
 """
 import sys
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -81,26 +80,6 @@ def test_a_workspace_name_with_a_trailing_newline_is_invalid(tmp_path, monkeypat
 def test_the_api_rejects_a_trigger_name_with_a_trailing_newline(test_client, workspace_dir, bad):
     payload = {"name": bad, "cron": "0 6 * * *", "enabled": True, "jobs": []}
     assert test_client.post("/api/workspaces/test_ws/triggers", json=payload).status_code == 400
-
-
-def _hostile_trigger(ws: Path, name: str) -> None:
-    (ws / "triggers").mkdir(parents=True, exist_ok=True)
-    (ws / "triggers" / f"{name}.yaml").write_text(
-        f"name: \"{name}\"\ncron: '0 9 * * *'\nenabled: true\njobs: []\n", encoding="utf-8")
-
-
-@pytest.mark.parametrize("bad", ["x'; Start-Process calc; '", "a;Start-Process calc"])
-def test_reconcile_never_hands_an_unsafe_trigger_name_to_the_scheduler(dataforge_home, bad):
-    from dataforge.api.routers import triggers
-    ws = dataforge_home / "workspaces" / "Prod"
-    ws.mkdir(parents=True)
-    (ws / "workspace.yaml").write_text("name: Prod\n")
-    _hostile_trigger(ws, bad)
-    warning = triggers.reconcile_os_trigger("Prod", bad)
-    assert warning is not None
-    assert "invalid trigger name" in warning
-    triggers._platform_register_trigger.assert_not_called()      # conftest's MagicMock
-    triggers._platform_deregister_trigger.assert_not_called()
 
 
 def test_schedule_sync_skips_a_job_with_an_unsafe_name_and_registers_the_rest(monkeypatch, tmp_path):

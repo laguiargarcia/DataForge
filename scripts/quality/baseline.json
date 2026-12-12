@@ -13,7 +13,7 @@
     "B904": 1
   },
   "dataforge/api/routers/triggers.py": {
-    "B904": 5
+    "B904": 4
   },
   "dataforge/api/routers/workspaces.py": {
     "BLE001": 1
