@@ -6,6 +6,7 @@ last_synced_at: "2026-05-23T01:13:02Z"
 related_issues: [df-3ul, df-7cyk]
 code:
   - dataforge/compat.py
+  - dataforge/__init__.py
 status: pronto
 ---
 

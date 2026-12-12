@@ -2,7 +2,6 @@
 topic: "Tipos de task"
 read_when: "When adding a task type, or a python, job, error or message task behaves wrong"
 code:
-  - dataforge/__init__.py
   - dataforge/tasks
 status: pronto
 ---
@@ -17,7 +16,7 @@ status: pronto
   (`dataforge/engine.py::run_task`).
 - **Built-ins**, each loaded and registered on its first `get_handler` lookup, so importing
   `dataforge` loads none of them (and none of their SQLAlchemy, twilio or requests; df-8x0m.23.18)
-  (`dataforge/tasks/__init__.py::_BUILTINS`, `::get_handler`):
+  (`dataforge/tasks/__init__.py::_load_builtin`, `::get_handler`):
   - `python`: records the task row, runs `scripts/<task.script>` as a process with `--key value`
     params and the job's `env_file` over the environment (`dataforge/tasks/python_handler.py::PythonHandler.run`).
     It also tells the script, in `DATAFORGE_FAILED_TASKS`, which other tasks of the run failed so far

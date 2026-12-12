@@ -1,6 +1,5 @@
 """Task type registry. A built-in loads on its first lookup, so importing dataforge stays cheap."""
 from __future__ import annotations
-from importlib import import_module
 from pathlib import Path
 from typing import Protocol, ClassVar
 
@@ -16,14 +15,23 @@ class Handler(Protocol):
 
 _REGISTRY: dict[str, Handler] = {}
 
-# type name -> (module, class): the message handler alone pulls in twilio and
-# requests, and the error handler SQLAlchemy, which a `dataforge --help` must not pay for (df-8x0m.23.18).
-_BUILTINS: dict[str, tuple[str, str]] = {
-    "python": ("dataforge.tasks.python_handler", "PythonHandler"),
-    "job": ("dataforge.tasks.job_handler", "JobHandler"),
-    "error": ("dataforge.tasks.error_handler", "ErrorHandler"),
-    "message": ("dataforge.tasks.message", "MessageHandler"),
-}
+# The built-ins load on their first lookup: the message handler alone pulls in twilio and requests,
+# and the error handler SQLAlchemy, which a `dataforge --help` must not pay for (df-8x0m.23.18).
+_BUILTINS = ("python", "job", "error", "message")
+
+
+def _load_builtin(type_name: str) -> type:
+    # Static imports, not import_module, so the import checkers still see each edge.
+    match type_name:
+        case "python":
+            from .python_handler import PythonHandler as handler  # noqa: PLC0415 -- lazy: fast import
+        case "job":
+            from .job_handler import JobHandler as handler  # noqa: PLC0415 -- lazy: fast import
+        case "error":
+            from .error_handler import ErrorHandler as handler  # noqa: PLC0415 -- lazy: fast import
+        case _:
+            from .message import MessageHandler as handler  # noqa: PLC0415 -- lazy: fast import
+    return handler
 
 
 def register(handler_cls: type) -> None:
@@ -35,9 +43,8 @@ def register(handler_cls: type) -> None:
 
 def get_handler(type_name: str) -> Handler:
     if type_name not in _REGISTRY and type_name in _BUILTINS:
-        module, cls = _BUILTINS[type_name]
-        _REGISTRY[type_name] = getattr(import_module(module), cls)()
+        _REGISTRY[type_name] = _load_builtin(type_name)()
     try:
         return _REGISTRY[type_name]
     except KeyError:
-        raise KeyError(f"unknown task type '{type_name}'; registered: {sorted(_REGISTRY.keys() | _BUILTINS.keys())}")
+        raise KeyError(f"unknown task type '{type_name}'; registered: {sorted({*_REGISTRY, *_BUILTINS})}")

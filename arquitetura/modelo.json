@@ -571,7 +571,10 @@
         }
       ],
       "metadata": {
-        "codigo": "dataforge/compat.py"
+        "codigo": [
+          "dataforge/compat.py",
+          "dataforge/__init__.py"
+        ]
       },
       "tags": [
         "servidoPelaProd"
@@ -726,10 +729,7 @@
         }
       ],
       "metadata": {
-        "codigo": [
-          "dataforge/tasks",
-          "dataforge/__init__.py"
-        ]
+        "codigo": "dataforge/tasks"
       },
       "tags": [],
       "technology": "Python",
@@ -1291,7 +1291,10 @@
         }
       ],
       "metadata": {
-        "codigo": "dataforge/compat.py"
+        "codigo": [
+          "dataforge/compat.py",
+          "dataforge/__init__.py"
+        ]
       },
       "tags": [
         "servidoPelaProd"
@@ -1446,10 +1449,7 @@
         }
       ],
       "metadata": {
-        "codigo": [
-          "dataforge/tasks",
-          "dataforge/__init__.py"
-        ]
+        "codigo": "dataforge/tasks"
       },
       "tags": [],
       "technology": "Python",
