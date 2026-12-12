@@ -48,9 +48,9 @@ model {
     telasNinhoHoje = conteiner 'Telas do ninho' {
       link ../docs/caixas/casa.telasNinho.md 'doc'
       description 'As telas do ninho: entrar, lista de compras, desejos e correções de finanças, com a identidade visual do ninho'
-      technology 'React, TypeScript; web app no navegador do celular'
+      technology 'React, TypeScript; web app no navegador do celular, e no Android dentro de uma casca Capacitor'
       metadata {
-        codigo ['ninho/telas', 'ninho/identidade']
+        codigo ['ninho/telas', 'ninho/identidade', 'ninho/celular']
       }
     }
     bancoNinhoHoje = banco 'ninho.db' {

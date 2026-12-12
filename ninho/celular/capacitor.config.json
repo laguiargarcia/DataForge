@@ -1,0 +1,8 @@
+{
+  "appId": "app.ninho.casa",
+  "appName": "ninho",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f8f0de"
+  }
+}
