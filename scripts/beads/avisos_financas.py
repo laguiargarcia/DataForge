@@ -9,15 +9,18 @@ The finance job (alert_warnings, df-hsey) keeps its pending notices in
 
 For each notice: with no bead of its key still open, it creates one (labels getfinance,
 origem:descoberto, vol:1, inc:2, aviso:<hash of the key>, its c4 box, and an acceptance) and prints
-one line. With one open, it appends `visto de novo em <date>` to its notes once per date. A notice
-whose date is not after the close of the last closed bead of its key is the one that bead already
-handled (the job has not run again since), so it creates nothing.
+one line. With one open, it appends `visto de novo em <date>` (with the count, or the failed tasks
+of a run) to its notes once per date: a date already in its title, description or notes is not noted
+again. A notice whose date is not after the close day of the last closed bead of its key is the one
+that bead already handled, so it creates nothing; the day is the finest the notice carries, so a
+relapse on the day of the close shows at the next day's run. Two sessions starting at the same
+instant may both create the bead of a new key (list, then create).
 
 It only reads the file: the job rewrites it and the ninho finance screen shows it, so the notice
 stays there until the job clears it. The bead carries the key, the count and the date, never a value
 of the data (the job writes none). Without ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG
-overrides) or the file (prod not mounted), it says nothing. It never fails a session: any error ends
-it with exit 0. Standard library only: the hook runs it with `python3 -S`.
+overrides) or the file (prod not mounted), it says nothing. It never fails a session: any other error
+prints one line saying the check failed and exits 0. Standard library only: the hook runs it with `python3 -S`.
 """
 import hashlib
 import json
@@ -76,10 +79,12 @@ def handle(notice: dict, run: Bd) -> str | None:
     if live:
         bead = live[0]["id"]
         shown = json.loads(run("show", bead, "--json", "--readonly"))
-        notes = (shown[0] if isinstance(shown, list) else shown).get("notes") or ""
-        if SEEN + notice["date"] in notes or bead_created_on(live[0], notice["date"]):
+        shown = shown[0] if isinstance(shown, list) else shown
+        written = " ".join(str(shown.get(field) or "") for field in ("title", "description", "notes"))
+        if notice["date"] in written:
             return None
-        run("update", bead, "--append-notes", f"{SEEN}{notice['date']} (contagem {notice.get('count', '-')})")
+        what = f"tasks {notice.get('tasks', '?')}" if notice.get("kind") == "run" else f"contagem {notice.get('count', '?')}"
+        run("update", bead, "--append-notes", f"{SEEN}{notice['date']} ({what})")
         return f"{bead}: o aviso '{notice['key']}' apareceu de novo em {notice['date']} (nota anexada)"
     closed = [b["closed_at"][:10] for b in beads if b.get("closed_at")]
     if closed and notice["date"] <= max(closed):
@@ -94,12 +99,10 @@ def handle(notice: dict, run: Bd) -> str | None:
     return f"{bead}: bead criado para o aviso '{notice['key']}' de {notice['date']}"
 
 
-def bead_created_on(bead: dict, date: str) -> bool:
-    return str(bead.get("created_at", ""))[:10] >= date
-
-
 def prod_home() -> Path | None:
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
+    if not config.is_file():
+        return None
     for line in config.read_text(encoding="utf-8").splitlines():
         name, sep, value = line.strip().partition("=")
         if sep and name.removeprefix("export ").strip() == "PROD_HOME":
@@ -118,7 +121,9 @@ def main(run: Bd = bd) -> list[str]:
 if __name__ == "__main__":
     try:
         lines = main()
-    except Exception:  # noqa: BLE001 -- a session must start even when this check breaks
+    except Exception as error:  # noqa: BLE001 -- a session must start even when this check breaks
+        print(f"Avisos do job de finanças: a conferência falhou ({type(error).__name__}: {error}); "
+              "rode python3 scripts/beads/avisos_financas.py para ver")
         sys.exit(0)
     if lines:
         print("Avisos do job de finanças viraram beads (scripts/beads/avisos_financas.py):")

@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -108,3 +109,23 @@ def test_the_bead_carries_the_key_count_and_date_only():
         assert DATA["date"] in text
     title, _ = avisos.describe({"kind": "run", "key": "failed", "tasks": "landing", "date": "2026-12-10"})
     assert "landing" in title
+
+
+@NEEDS_BD
+def test_a_failed_run_again_notes_its_failed_tasks(prod, repo):
+    run_notice = {"kind": "run", "key": "failed", "tasks": "landing", "date": "2026-12-10"}
+    write(prod, run_notice)
+    avisos.main(runner(repo))
+    write(prod, {**run_notice, "tasks": "report", "date": "2026-12-11"})
+    avisos.main(runner(repo))
+    [bead] = beads(repo)
+    [shown] = bd_json(repo, "show", bead["id"])
+    assert "tasks report" in shown["notes"]
+
+
+def test_a_broken_check_tells_the_session_and_still_exits_0(prod, tmp_path):
+    write(prod, DATA)
+    env = {"PATH": str(tmp_path), "DATAFORGE_PROD_CONFIG": str(tmp_path / "prod.env")}
+    done = subprocess.run([sys.executable, "-S", str(SCRIPT)], capture_output=True, text=True, env=env, check=False)
+    assert done.returncode == 0
+    assert "a conferência falhou" in done.stdout
