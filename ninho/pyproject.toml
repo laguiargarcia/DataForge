@@ -40,12 +40,12 @@ where = [".."]
 include = ["ninho", "ninho.*"]
 # telas is the screen's Node project, not Python: without this, its e2e/ (and a local node_modules/)
 # would be picked up as namespace packages (df-8x0m.23.13.11). identidade holds the logo and the
-# written visual identity, no Python. financas/pipeline is the finance workspace: the engine runs its
+# written visual identity, no Python. celular is the Android shell's Capacitor project (df-8x0m.23.8.3). financas/pipeline is the finance workspace: the engine runs its
 # scripts from its folder, and the deploy mirrors that folder into prod's workspaces/GetFinance
 # (scripts/prod/mirror_workspace.py).
 # build is setuptools' own folder, which lands here because the package folder is the project's: a
 # second build would pack the first one's copy.
-exclude = ["ninho.telas*", "ninho.identidade*", "ninho.financas.pipeline*", "ninho.build*"]
+exclude = ["ninho.telas*", "ninho.identidade*", "ninho.celular*", "ninho.financas.pipeline*", "ninho.build*"]
 
 # The built screen the server hands out; prod installs the wheel and has no checkout.
 [tool.setuptools.package-data]

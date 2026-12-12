@@ -1,0 +1,11 @@
+{
+  "appId": "app.ninho.casa",
+  "appName": "ninho",
+  "webDir": "www",
+  "server": {
+    "allowNavigation": ["*.*.ts.net"]
+  },
+  "android": {
+    "backgroundColor": "#f8f0de"
+  }
+}

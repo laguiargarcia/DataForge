@@ -1,0 +1,30 @@
+/* A identidade visual do ninho (ninho/identidade/README.md), os mesmos tons de ninho/telas/src/index.css. */
+@font-face { font-family: Quicksand; font-weight: 500; src: url(quicksand-500.woff2) format('woff2'); }
+@font-face { font-family: Quicksand; font-weight: 700; src: url(quicksand-700.woff2) format('woff2'); }
+
+*, ::before, ::after { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100dvh; background: #f8f0de; color: #041e42;
+  font: 500 16px Quicksand, system-ui, sans-serif;
+}
+main {
+  max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;
+  padding: max(48px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+}
+.logo { width: 160px; align-self: center; margin-bottom: 16px; }
+form, section, #ajuda { display: flex; flex-direction: column; gap: 12px; }
+[hidden] { display: none !important; }
+label { font-weight: 700; }
+input {
+  font: inherit; color: inherit; padding: 12px 14px; border: 1px solid #ece2cc; border-radius: 14px;
+  background: #fffbf2;
+}
+button {
+  font: inherit; font-weight: 700; color: #041e42; background: #99b2d9; border: 0; border-radius: 14px;
+  padding: 12px 16px;
+}
+button.leve { background: #fffbf2; border: 1px solid #ece2cc; }
+button.link { background: none; color: #3d5a8f; padding: 4px; align-self: center; text-decoration: underline; }
+#estado { text-align: center; }
+.secundario { color: #5b6275; margin: 0; }
+.erro { color: #a33b2c; margin: 0; }

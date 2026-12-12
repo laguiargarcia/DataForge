@@ -54,6 +54,8 @@ jobs:
     # scripts of scripts/prod/ that update-prod.ps1 runs or copies, the environment, .github/). Both jobs
     # run unless classify passed and said exactly 'false', so telas-ninho never skips where the smoke runs;
     # the gates accept the skips only then. A push of a tested tree skips the smoke whatever this says.
+    # android (df-8x0m.23.8.3): the same rule for apk-ninho, with ci_classify.py's ANDROID_PATHS (the shell in
+    # ninho/celular, the logo it copies from ninho/identidade, .github/); the gate tests accepts that skip.
     # motor (df-8x0m.23.14.7): 'false' only on a PR into the default branch whose every changed path is
     # under ninho/ or tests/ninho/ or a doc (ci_classify.py, PRODUCT); then the engine's jobs (tests-shard,
     # tests-windows-shard, tests-gui, orders, durations) are skipped and tests-ninho runs the tests marked
@@ -69,6 +71,7 @@ jobs:
       getfinance: "${{ steps.paths.outputs.getfinance }}"
       gui: "${{ steps.paths.outputs.gui }}"
       smoke: "${{ steps.paths.outputs.smoke }}"
+      android: "${{ steps.paths.outputs.android }}"
       motor: "${{ steps.paths.outputs.motor }}"
       head_tree: "${{ steps.tree.outputs.head_tree }}"
       tested_tree: "${{ steps.tree.outputs.tested_tree }}"
@@ -393,6 +396,52 @@ jobs:
         if: always()
         # Read by the report job, which comments on the PR.
         with: { name: report-telas-ninho, path: report/, if-no-files-found: ignore }
+  apk-ninho:
+    # The Android shell (df-8x0m.23.8.3, ninho/celular): the tests of its start page and the APK, signed with
+    # the fixed key of the secrets NINHO_CHAVE_BASE64 and NINHO_CHAVE_SENHA (docs/commands.md, "The Android
+    # shell"). Without them (a fork's PR, or before Lucas set them) it builds a debug APK, which still checks
+    # the build. The APK is an artifact of the run: Lucas downloads it and sends it to the phone. The runner
+    # brings the Android SDK and JDK 21; Gradle fetches the SDK platform it lacks. Not a required check itself:
+    # the required `tests` job needs it. Skipped when classify says android=false, on a docs-only PR and on a
+    # push of a tested tree (the PR run built it).
+    needs: [classify]
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true' && (needs.classify.result != 'success' || needs.classify.outputs.android != 'false')"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read }
+    defaults: { run: { working-directory: ninho/celular } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ninho/celular/.node-version   # the Capacitor CLI asks for Node 24
+          cache: npm
+          cache-dependency-path: ninho/celular/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Tests of the start page
+        run: npm test
+      - name: Copy the page into the Android project
+        run: npm run preparar
+      - name: The signing key
+        env:
+          NINHO_CHAVE_BASE64: ${{ secrets.NINHO_CHAVE_BASE64 }}
+        run: |
+          if [ -n "$NINHO_CHAVE_BASE64" ]; then
+            printf '%s' "$NINHO_CHAVE_BASE64" | base64 -d > "$RUNNER_TEMP/ninho.jks"
+            echo "NINHO_CHAVE_ARQUIVO=$RUNNER_TEMP/ninho.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no NINHO_CHAVE_BASE64 secret: building a debug APK"
+          fi
+      - name: Build the APK
+        working-directory: ninho/celular/android
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
+          NINHO_CHAVE_SENHA: ${{ secrets.NINHO_CHAVE_SENHA }}
+          NINHO_VERSAO: ${{ github.run_number }}
+        run: ./gradlew --no-daemon "$([ -n "${NINHO_CHAVE_ARQUIVO:-}" ] && echo assembleRelease || echo assembleDebug)"
+      - uses: actions/upload-artifact@v7
+        with: { name: ninho-apk, path: ninho/celular/android/app/build/outputs/apk/**/*.apk, if-no-files-found: error, retention-days: 30 }
   arquitetura:
     # The C4 model in LikeC4 (df-p8ss): a broken .c4 under arquitetura/ fails here instead of going
     # unseen. LikeC4 runs through npx at LIKEC4_VERSION; nothing is installed. arquitetura/README.md
@@ -512,9 +561,9 @@ jobs:
     # and orders-getfinance may also be skipped when classify passed and said getfinance=false
     # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on. tests-gui may be skipped
     # when classify passed and said gui=false (df-n8ac.60.2), and telas-ninho when it said smoke=false
-    # (df-n8ac.60.3). When it said motor=false (df-8x0m.23.14.7) tests-shard, tests-gui and orders may be
+    # (df-n8ac.60.3), and apk-ninho when it said android=false (df-8x0m.23.8.3). When it said motor=false (df-8x0m.23.14.7) tests-shard, tests-gui and orders may be
     # skipped and tests-ninho must have passed; on any other run tests-ninho is skipped.
-    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, telas-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
+    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, telas-ninho, apk-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -525,6 +574,7 @@ jobs:
           GETFINANCE: "${{ needs.tests-getfinance.result }}"
           NINHO: "${{ needs.tests-ninho.result }}"
           TELAS: "${{ needs.telas-ninho.result }}"
+          APK: "${{ needs.apk-ninho.result }}"
           ARQUITETURA: "${{ needs.arquitetura.result }}"
           ORDERS: "${{ needs.orders.result }}"
           ORDERS_GETFINANCE: "${{ needs.orders-getfinance.result }}"
@@ -537,8 +587,9 @@ jobs:
           GUI_PATHS: "${{ needs.classify.outputs.gui }}"
           SMOKE_PATHS: "${{ needs.classify.outputs.smoke }}"
           MOTOR_PATHS: "${{ needs.classify.outputs.motor }}"
+          ANDROID_PATHS: "${{ needs.classify.outputs.android }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS, motor: $MOTOR_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, tests-ninho: $NINHO, telas-ninho: $TELAS, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS, motor: $MOTOR_PATHS, android: $ANDROID_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, tests-ninho: $NINHO, telas-ninho: $TELAS, apk-ninho: $APK, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -560,7 +611,9 @@ jobs:
           engine_untouched() { [ "$MOTOR_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
           # tests-ninho passed, or was skipped where it does not run: classify said anything but motor=false, or docs-only.
           ninho() { [ "$1" = "success" ] || { { [ "$MOTOR_PATHS" != "false" ] || [ "$docs" = true ]; } && [ "$1" = "skipped" ]; }; }
-          { part "$SHARDS" || engine_untouched "$SHARDS"; } && { part "$GUI" || gui_untouched "$GUI" || engine_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && ninho "$NINHO" && { again "$TELAS" || smoke_untouched "$TELAS"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && { pushed "$ORDERS" || engine_untouched "$ORDERS"; } || exit 1
+          # apk-ninho was skipped because classify (passed, checked above) said android=false (df-8x0m.23.8.3).
+          android_untouched() { [ "$ANDROID_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
+          { part "$SHARDS" || engine_untouched "$SHARDS"; } && { part "$GUI" || gui_untouched "$GUI" || engine_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && ninho "$NINHO" && { again "$TELAS" || smoke_untouched "$TELAS"; } && { again "$APK" || android_untouched "$APK"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && { pushed "$ORDERS" || engine_untouched "$ORDERS"; } || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of

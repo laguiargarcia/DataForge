@@ -101,7 +101,7 @@ def test_an_event_that_is_not_a_pull_request_is_never_docs_only(tmp_path, event)
     repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
     assert _answer(repo, "docs_only", event) == "false"
     proc = _run(repo, "--event", event)
-    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\nsmoke=true\nmotor=true\n")
+    assert (proc.returncode, proc.stdout) == (0, "docs_only=false\ntestloop=true\ngetfinance=true\ngui=true\nsmoke=true\nandroid=true\nmotor=true\n")
 
 
 @needs_git
@@ -473,6 +473,7 @@ SMOKE_CHANGES = [
     pytest.param(_adds({"workspaces/Other/a.py": "x\n"}), "false", id="another-workspace"),
     pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
     pytest.param(_adds({"ninho.py": "x\n"}), "false", id="a-name-that-only-starts-like-ninho"),
+    pytest.param(_adds({"ninho/celular/www/casca.js": "x\n"}), "false", id="the-android-shell"),
     pytest.param(_adds({"scripts/ci_telas_build.pyc": "x\n"}), "false", id="a-name-that-only-starts-like-the-build-check"),
     pytest.param(_adds({".githubx/a": "x\n"}), "false", id="a-name-that-only-starts-like-github"),
     pytest.param(_adds({"sub/uv.lock": "x\n"}), "false", id="the-same-name-deeper"),
@@ -540,6 +541,51 @@ def test_the_smoke_paths_cover_what_the_two_jobs_cite():
             "ninho/telas/.node-version", "ninho/telas/package-lock.json"} <= cited, "the reader has lost its sight"
     assert [path for path in sorted(cited)
             if not classifier.is_listed(path, classifier.SMOKE_PATHS) and not classifier.is_listed(path + "/", classifier.SMOKE_PATHS)] == []
+
+
+ANDROID_CHANGES = [
+    pytest.param(_adds({"ninho/celular/www/casca.js": "x\n"}), "true", id="the-shell"),
+    pytest.param(_adds({"ninho/celular/android/app/build.gradle": "x\n"}), "true", id="the-android-project"),
+    pytest.param(_adds({"ninho/identidade/logo-ninho.svg": "x\n"}), "true", id="the-logo"),
+    pytest.param(_adds({".github/workflows/ci.yml": "x\n"}), "true", id="ci-yml"),
+    pytest.param(_adds({"ninho/telas/src/a.tsx": "x\n"}), "false", id="a-screen"),
+    pytest.param(_adds({"ninho/servidor/a.py": "x\n"}), "false", id="ninho-server"),
+    pytest.param(_adds({"ninho/celularx/a": "x\n"}), "false", id="a-name-that-only-starts-like-the-shell"),
+    pytest.param(_adds({"dataforge/m.py": "z = 2\n"}), "false", id="engine"),
+    pytest.param(_adds({"docs/a.md": "b\n"}), "false", id="docs"),
+    pytest.param(lambda repo: None, "true", id="no-changed-file"),
+]
+
+
+@needs_git
+@pytest.mark.parametrize(("change", "expected"), ANDROID_CHANGES)
+def test_android_is_true_when_the_diff_touches_what_the_apk_is_built_from(tmp_path, change, expected):
+    assert _answer(_repo(tmp_path, change), "android") == expected
+
+
+@needs_git
+@pytest.mark.parametrize("event", ["push", "workflow_dispatch", "pull_request_target", "merge_group"])
+def test_android_is_true_on_an_event_that_is_not_a_pull_request(tmp_path, event):
+    assert _answer(_repo(tmp_path, _adds({"docs/a.md": "b\n"})), "android", event) == "true"
+
+
+@needs_git
+def test_android_is_true_on_a_pull_request_into_another_branch(tmp_path):
+    repo = _repo(tmp_path, _adds({"docs/a.md": "b\n"}))
+    assert _answer(repo, "android", "pull_request", "--base-branch", "feat/a", "--default-branch", "main") == "true"
+
+
+@needs_git
+def test_the_android_paths_cover_what_the_apk_job_cites():
+    """df-8x0m.23.8.3: every repository path the steps of apk-ninho name (the folder it works in, the node
+    version file, the lock it caches by) is under ANDROID_PATHS."""
+    classifier = _classifier()
+    root = Path(__file__).resolve().parents[1]
+    jobs = yamlio.load((root / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    cited = _cited_paths(root, {"apk-ninho": jobs["apk-ninho"]})
+    assert {"ninho/celular", "ninho/celular/.node-version", "ninho/celular/package-lock.json"} <= cited, "the reader has lost its sight"
+    assert [path for path in sorted(cited)
+            if not classifier.is_listed(path, classifier.ANDROID_PATHS) and not classifier.is_listed(path + "/", classifier.ANDROID_PATHS)] == []
 
 
 MOTOR_CHANGES = [

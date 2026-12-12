@@ -684,13 +684,13 @@ GATES = ("tests", "tests-windows")
 GATE_STEP = "Every part passed"
 # The outputs of a run that is not docs-only, and of a docs-only PR (affected.py picks no mutation
 # target there); any other output is a target.
-NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true", "motor": "true"}
-DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "smoke": "false", "motor": "false", "targets": "[]", "matrix": "[]"}
+NOT_DOCS_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true", "android": "true", "motor": "true"}
+DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false", "testloop": "true", "getfinance": "false", "gui": "false", "smoke": "false", "android": "false", "motor": "false", "targets": "[]", "matrix": "[]"}
 # The job that runs the product's tests alone, only on a PR whose classify passed and said motor=false
 # (df-8x0m.23.14.7): every other run skips it, as it skips tests-docs.
 PRODUCT_TESTS = "tests-ninho"
 # The jobs a docs-only PR skips; it runs every other one.
-DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "sonar", "orders", "orders-getfinance",
+DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "apk-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations",
                 PRODUCT_TESTS}
 # classify's whole commands: the event's values come in through env: only, each quoted.
@@ -777,12 +777,12 @@ def _docs_checks(jobs: dict) -> list[str]:
 # --- A push to main of a tree a green PR run already tested (df-n8ac.65) ----------------------------
 # classify says whether it is one; then the jobs that only repeat that run are skipped, and the Linux
 # chain, sonar and the affected mutation run again. Simulated like a docs-only PR.
-TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true", "motor": "true"}
+TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "true", "testloop": "true", "getfinance": "true", "gui": "true", "smoke": "true", "android": "true", "motor": "true"}
 # A PR run whose tested merge has its head's tree.
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
 # The jobs a push of a tested tree skips besides those every push skips.
-TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "telas-ninho"}
+TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "telas-ninho", "apk-ninho"}
 # The jobs every push skips, tested tree or not (df-n8ac.77): the PR run before the merge did them.
 PUSH_SKIPPED = {"orders", "orders-getfinance", "testloop-tools"}
 # Of those, the required checks: skipped counts as green, and the PR run they repeat passed them.
@@ -1136,6 +1136,7 @@ def _classify_checks(jobs: dict) -> list[str]:
                                               "getfinance": "${{ steps.paths.outputs.getfinance }}",
                                               "gui": "${{ steps.paths.outputs.gui }}",
                                               "smoke": "${{ steps.paths.outputs.smoke }}",
+                                              "android": "${{ steps.paths.outputs.android }}",
                                               "motor": "${{ steps.paths.outputs.motor }}",
                                               "head_tree": "${{ steps.tree.outputs.head_tree }}",
                                               "tested_tree": "${{ steps.tree.outputs.tested_tree }}"}),
