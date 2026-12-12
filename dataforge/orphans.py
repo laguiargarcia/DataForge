@@ -81,8 +81,8 @@ def reconcile(workspace: str | None = None) -> list[str]:
     if workspace is None:
         try:
             dirs = list_workspaces()
-        except ValueError as exc:   # a broken registry: the runs are still reconciled below (df-ix0o7)
-            logger.error("Reconciling orphaned task rows skipped: %s", exc)   # noqa: TRY400 -- the reason names the file; a traceback adds nothing
+        except ValueError:   # a broken registry: the runs are still reconciled below (df-ix0o7)
+            logger.exception("Reconciling orphaned task rows skipped: the workspace registry is broken")
             dirs = []
     else:
         try:

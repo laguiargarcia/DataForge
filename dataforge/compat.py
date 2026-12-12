@@ -298,7 +298,9 @@ def resolve_workspace(name: Optional[str]) -> Path:
             return _registered_folder(base, name, *entry)
         if not (path / WORKSPACE_FILE).exists():
             raise ValueError(f"Workspace '{name}' not found in {base / 'workspaces'}.")
-        other = _registered_name(path.resolve())
+        # Compared as text: the name comes from the request (Sonar S6549); only the home is resolved.
+        key = _path_key(base.resolve() / "workspaces" / name)
+        other = next((n for n, (f, _) in _registry_entries().items() if _path_key(f) == key), None)
         if other is not None:   # one folder, one name: the history must not hold it under two (df-16q4v)
             raise ValueError(f"Workspace '{name}' is registered as '{other}' in {base / REGISTRY_FILE}.")
         return path

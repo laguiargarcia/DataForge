@@ -7,6 +7,7 @@ from pathlib import Path
 
 import platformdirs
 import pytest
+import yaml
 from hypothesis import example, given, strategies as st
 from sqlalchemy import create_engine
 from sqlalchemy.engine import make_url
@@ -412,6 +413,23 @@ def test_a_registered_name_wins_over_its_folder_under_workspaces_with_a_warning(
         f"registered workspace folder {registered} is used, not the one of the same name under workspaces/"]
 
 
+def test_the_reason_a_registry_is_refused_is_one_line_that_names_what_is_wrong(tmp_path, monkeypatch):
+    """serve and schedule-sync print it as their one line (df-ix0o7); a repeated name is named (df-0a3y2)."""
+    monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
+    registry = tmp_path / REGISTRY_FILE
+    _registry(tmp_path, "b: ../x\na: ../y\nb: ../z\na: ../w\n")
+    with pytest.raises(ValueError) as exc:
+        workspace_registry()
+    assert str(exc.value) == f"Workspace registry {registry} repeats the name 'a', 'b'."
+    _registry(tmp_path, "fin: [\n")
+    with pytest.raises(yaml.YAMLError) as parse:
+        yamlio.load("fin: [\n")
+    with pytest.raises(ValueError) as exc:
+        workspace_registry()
+    assert str(exc.value) == f"Workspace registry {registry} is not valid YAML: {' '.join(str(parse.value).split())}"
+    assert "\n" not in str(exc.value)
+
+
 def test_the_warning_of_a_registered_name_over_its_folder_under_workspaces_is_logged_once(tmp_path, monkeypatch, caplog):
     """The run stream resolves its workspace every second (df-0a3y2)."""
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path / "home"))
@@ -427,14 +445,14 @@ def test_a_folder_under_workspaces_registered_with_another_name_has_only_that_na
     """df-16q4v: listed once, by its registered name; its folder name is refused, so the history
     never holds one workspace under two names."""
     monkeypatch.setenv("DATAFORGE_HOME", str(tmp_path))
-    _plant(tmp_path, ["GetFinance", "ok"], [True, True])
-    _registry(tmp_path, "fin: workspaces/GetFinance\n")
-    folder = (tmp_path / "workspaces" / "GetFinance").resolve()
+    _plant(tmp_path, ["Pasta", "ok"], [True, True])
+    _registry(tmp_path, "fin: workspaces/Pasta\n")
+    folder = (tmp_path / "workspaces" / "Pasta").resolve()
     assert [workspace_name(ws) for ws in list_workspaces()] == ["fin", "ok"]
     assert resolve_workspace("fin") == folder
     with pytest.raises(ValueError) as exc:
-        resolve_workspace("GetFinance")
-    assert str(exc.value) == f"Workspace 'GetFinance' is registered as 'fin' in {tmp_path / REGISTRY_FILE}."
+        resolve_workspace("Pasta")
+    assert str(exc.value) == f"Workspace 'Pasta' is registered as 'fin' in {tmp_path / REGISTRY_FILE}."
 
 
 @given(st.booleans(), st.booleans())

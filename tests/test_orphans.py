@@ -111,8 +111,9 @@ def test_a_broken_registry_still_fails_the_dead_runs_and_logs_why_the_task_rows_
 
     assert reconcile() == ["r"]
 
-    [error] = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
-    assert error.startswith(f"Reconciling orphaned task rows skipped: Workspace registry {dataforge_home / 'workspaces.yaml'}")
+    [error] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert error.getMessage() == "Reconciling orphaned task rows skipped: the workspace registry is broken"
+    assert str(error.exc_info[1]).startswith(f"Workspace registry {dataforge_home / 'workspaces.yaml'}")
 
 
 def test_a_dead_run_with_no_tasks_ends_at_its_start(workspace_dir, dataforge_home):
