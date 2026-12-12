@@ -232,6 +232,15 @@ Lucas, 2026-11-24:
 - Which request is refused and which waits was left open on purpose that day (his first position:
   refuse the second; whoever was refused fetches what the first run changed and only then tries
   again).
+- ninho follows a run with one command that waits for its end and answers once
+  (`run-state --wait`), not with one command per question and not by reading the run history
+  itself (df-8x0m.23.17). Why: each command is a new Python process, and on Windows prod
+  (`.venv-prod`, measured 2026-11-24) `dataforge --help` takes about 1.0 s warm (2.1 s the first
+  time) against 0.04 s for an empty interpreter. Asking every 1.5 s through the daily job (15 to
+  60 s) would be dozens of processes; reading `job_runs` directly would make its schema a second
+  contract. Measured with the code built (df-8x0m.23.13.9): the "apply" request (`run --detach`)
+  answered in 1.8 s, `run-state --wait` in 4.1 s, for a run of 4.6 s: about 6 s and two processes
+  for whoever waits. Lowering the start cost of the command is its own work (df-8x0m.23.18).
 
 Lucas, 2026-12-01 ("ok" to Claude's proposal):
 
