@@ -137,8 +137,9 @@ def _com_listas(conn: sqlite3.Connection) -> bool:
 def _migrar(conn: sqlite3.Connection, casa: Casa) -> None:
     """The three parts become three 'desejos' lists named 'Desejos': one per person of the house, in
     the order of <casa>, then one of both (already done when the lists came before the column went,
-    df-q0f5n.1). Then every wish with no list goes to the list of its owner, made for an owner no
-    longer of the house too, so no wish is left without one, and the column ``de_quem`` goes. One
+    df-q0f5n.1). Then every wish with no list, or on a list that is gone or of another owner (moved by
+    the code from before the lists, back for a while), goes to the list of its owner, made for an
+    owner no longer of the house too, so no wish is left without one, and the column ``de_quem`` goes. One
     write transaction, checked again inside it: two first uses at once migrate once, and a failure
     leaves the database as it was."""
     with _escrita(conn):
@@ -149,6 +150,8 @@ def _migrar(conn: sqlite3.Connection, casa: Casa) -> None:
             conn.execute("ALTER TABLE desejos_desejos ADD COLUMN lista_id TEXT")
             for dono in [*casa.nomes, None]:
                 _lista_de(conn, dono)
+        conn.execute("UPDATE desejos_desejos SET lista_id = NULL WHERE NOT EXISTS (SELECT 1 FROM desejos_listas l "
+                     "WHERE l.id = desejos_desejos.lista_id AND l.dono IS desejos_desejos.de_quem)")
         donos = conn.execute("SELECT DISTINCT de_quem FROM desejos_desejos WHERE lista_id IS NULL ORDER BY de_quem").fetchall()
         for (dono,) in donos:
             conn.execute("UPDATE desejos_desejos SET lista_id = ? WHERE lista_id IS NULL AND de_quem IS ?",
@@ -274,12 +277,12 @@ def _inserir_anotacoes(conn: sqlite3.Connection, desejo_id: str, textos: Iterabl
                      (uuid.uuid4().hex, desejo_id, texto, _agora()))
 
 
-def _lista_ou_de_quem(pedido: Mapping[str, object], casa: Casa) -> str | None:
-    """The owner <pedido> gives by ``de_quem`` (the old way, until df-q0f5n.6), checked; Invalido
-    when it gives ``lista_id`` too."""
+def _dono_antigo(pedido: Mapping[str, object], casa: Casa) -> tuple[str | None] | None:
+    """``(owner,)`` when <pedido> gives ``de_quem`` (the old way, until df-q0f5n.6), checked; None
+    when it does not; Invalido when it gives ``lista_id`` too."""
     if "lista_id" in pedido and "de_quem" in pedido:
         raise Invalido("lista_id e de_quem não vão juntos")
-    return _dono(pedido["de_quem"], casa.nomes) if "de_quem" in pedido else None
+    return (_dono(pedido["de_quem"], casa.nomes),) if "de_quem" in pedido else None
 
 
 def _destino(conn: sqlite3.Connection, lista_id: object) -> tuple[str, str | None, str]:
@@ -298,7 +301,7 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     list."""
     if "lista_id" not in pedido and "de_quem" not in pedido:
         raise Invalido("falta lista_id")
-    titulo, dono = _titulo(pedido.get("titulo")), _lista_ou_de_quem(pedido, casa)
+    titulo, antigo = _titulo(pedido.get("titulo")), _dono_antigo(pedido, casa)
     anotacoes = pedido.get("anotacoes") or []
     if not isinstance(anotacoes, list):
         raise Invalido("anotacoes tem de ser uma lista de textos")
@@ -308,7 +311,7 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     id_ = uuid.uuid4().hex
     _tabelas(conn, casa)
     with _escrita(conn):
-        lista_id = _lista_de(conn, dono) if "de_quem" in pedido else _destino(conn, pedido["lista_id"])[0]
+        lista_id = _lista_de(conn, antigo[0]) if antigo else _destino(conn, pedido["lista_id"])[0]
         conn.execute("INSERT INTO desejos_desejos (id, titulo, lista_id, adicionado_por, criado_em) VALUES (?, ?, ?, ?, ?)",
                      (id_, titulo, lista_id, casa.nomes.get(eu, ""), _agora()))
         _inserir_anotacoes(conn, id_, textos)
@@ -326,7 +329,7 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
     validos: dict[str, object] = {}
     if "titulo" in mudancas:
         validos["titulo"] = _titulo(mudancas["titulo"])
-    novo_dono = _lista_ou_de_quem(mudancas, casa)
+    antigo = _dono_antigo(mudancas, casa)
     if "realizado" in mudancas:
         if not isinstance(mudancas["realizado"], bool):
             raise Invalido("realizado tem de ser verdadeiro ou falso")
@@ -336,8 +339,8 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
         dono = _da_lista(conn, id_)[0]
         if "lista_id" in mudancas:
             _mover(conn, id_, dono, _destino(conn, mudancas["lista_id"]))
-        elif "de_quem" in mudancas and novo_dono != dono:
-            _mover(conn, id_, dono, (_lista_de(conn, novo_dono), novo_dono, "desejos"))
+        elif antigo and antigo[0] != dono:
+            _mover(conn, id_, dono, (_lista_de(conn, antigo[0]), antigo[0], "desejos"))
         for coluna, valor in validos.items():   # the column names come from the keys above, never from outside
             conn.execute(f"UPDATE desejos_desejos SET {coluna} = ? WHERE id = ?", (valor, id_))  # noqa: S608 -- a fixed column name
         if "realizado" in validos:

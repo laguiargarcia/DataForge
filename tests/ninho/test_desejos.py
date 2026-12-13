@@ -924,7 +924,9 @@ def test_a_migracao_que_falha_no_meio_deixa_o_banco_como_estava(banco, monkeypat
 
 def test_um_banco_com_listas_e_de_quem_perde_a_coluna_e_nada_mais(banco):
     """The database of prod after df-q0f5n.1: the lists made, the wishes on them, the column de_quem
-    still there, and a wish (d4) the code from before the lists wrote with no list (a deploy undone)."""
+    still there, and what the code from before the lists, back for a while (a deploy undone), may have
+    left: a wish with no list (d4), one moved to another owner by de_quem only (d2, then marked by its
+    old owner) and one on a list that is gone (d5)."""
     with banco_do_app.aberto(banco) as conn:
         _banco_de_antes_das_listas(conn)
         with conn:
@@ -932,13 +934,19 @@ def test_um_banco_com_listas_e_de_quem_perde_a_coluna_e_nada_mais(banco):
             conn.execute("ALTER TABLE desejos_desejos ADD COLUMN lista_id TEXT")
             da_lista = {dono: desejos._lista_de(conn, dono) for dono in ("a", "b", "z", None)}
             conn.executemany("UPDATE desejos_desejos SET lista_id = ? WHERE id = ?",
-                             [(da_lista["a"], "d1"), (da_lista["b"], "d2"), (da_lista[None], "d3"), (da_lista["z"], "d5")])
+                             [(da_lista["a"], "d1"), (da_lista["a"], "d2"), (da_lista[None], "d3"), ("sumiu", "d5")])
+            conn.execute("INSERT INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES ('d2', 'a', ?)", (HORA,))
+        antes = _tudo(conn)
         assert len(desejos.listar_listas(conn, CASA)) == len(da_lista)
         assert not desejos._de_antes(conn)
+        depois = _tudo(conn)
+        assert [linha[:-1] for linha in depois["desejos_desejos"]] == [(*linha[:2], *linha[3:-1]) for linha in antes["desejos_desejos"]]
+        assert (depois["desejos_anotacoes"], depois["desejos_presentes"]) == (
+            antes["desejos_anotacoes"], antes["desejos_presentes"])
         assert {d["id"]: (d["lista_id"], d["de_quem"]) for d in desejos.listar(conn, "c", CASA)} == {
             "d1": (da_lista["a"], "a"), "d2": (da_lista["b"], "b"), "d3": (da_lista[None], None),
             "d4": (da_lista["a"], "a"), "d5": (da_lista["z"], "z")}
-        assert conn.execute("SELECT desejo_id, quem FROM desejos_presentes").fetchall() == [("d1", "b")]
+        assert {d["id"]: d["presente"] for d in desejos.listar(conn, "b", CASA)}["d2"] is None   # b's again
 
 
 def test_o_caminho_antigo_nao_poe_desejo_em_lista_arquivada_nem_escondida(servidor, banco, ids):

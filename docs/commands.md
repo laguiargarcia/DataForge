@@ -755,8 +755,8 @@ curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realiza
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>                       # 204, with its notes
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "a cor azul"}'   http://127.0.0.1:8100/api/desejos/<id>/anotacoes                        # 201 with the wish, the note at the end
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/anotacoes/<anotacao_id>  # 204; a note of another wish: 404
-curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish or both's: 422
-curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark; own wish or both's: 422; someone else's mark: 409
+curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish, both's or of a 'simples' list: 422
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark; own wish, both's or of a 'simples' list: 422; someone else's mark: 409
 ```
 
 The lists (df-q0f5n.1): a list is `{id, nome, icone, cor,

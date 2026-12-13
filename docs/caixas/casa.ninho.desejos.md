@@ -48,8 +48,8 @@ a wish never sees (df-8x0m.23.23).
   creates it, adds `desejos_desejos.lista_id` and makes one 'desejos' list named 'Desejos' per person
   of the house and one of both, then puts each wish on its owner's (making one for an owner who left
   the house), then drops the column `desejos_desejos.de_quem`. A database whose lists were made
-  before the column went (df-q0f5n.1, prod until df-q0f5n.2) only gets the wishes with no list put on
-  their owner's and loses the column. Every new database goes the same way: the tables are created as
+  before the column went (df-q0f5n.1, prod until df-q0f5n.2) only gets the wishes with no list, or on
+  a list that is gone or of another owner than `de_quem`, put on their owner's, and loses the column. Every new database goes the same way: the tables are created as
   they were before the lists. One write transaction, checked again inside it: it runs once, even
   with two first uses at once, changes no wish, note or mark, and a failure halfway leaves the
   database as it was. It needs SQLite 3.35 (`DROP COLUMN`); prod's Python had 3.53.1 on 2026-12-13.

@@ -170,7 +170,8 @@ def desanotar(id_: str, anotacao_id: str, conn: Conexao, casa: DaCasa) -> None:
 @rotas.put("/{id_}/presente")
 def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """"Vou dar": the person calling will give this wish of another person; answers the wish. The
-    owner's own wish and a wish of both are 422, the same whether or not someone marked it."""
+    owner's own wish, a wish of both and one of a 'simples' list are 422, the same whether or not
+    someone marked it."""
     try:
         return desejos.marcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:
@@ -183,7 +184,8 @@ def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
 
 @rotas.delete("/{id_}/presente", status_code=status.HTTP_204_NO_CONTENT)
 def desmarcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
-    """Undo one's own "vou dar"; the owner gets the same 422 as when marking."""
+    """Undo one's own "vou dar"; the owner, a wish of both and one of a 'simples' list get the same
+    422 as when marking."""
     try:
         desejos.desmarcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:
