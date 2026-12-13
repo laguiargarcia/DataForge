@@ -17,8 +17,8 @@ from ninho.servidor import pessoas
 from tests.ninho.conftest import ANA, BETO, MODULOS, Cliente
 
 LINK = "https://exemplo.invalid/bicicleta"
-# Every route, as (method, path, body, the route's own success code); {desejo} and {anotacao} are
-# filled with a wish and a note that exist.
+# Every route, as (method, path, body, the route's own success code); {desejo}, {anotacao} and
+# {lista} are filled with a wish, a note and an empty list that exist.
 ROTAS = [("GET", "/api/desejos", None, 200),
          ("POST", "/api/desejos", {"titulo": "bicicleta", "de_quem": None}, 201),
          ("PATCH", "/api/desejos/{desejo}", {"titulo": "bicicleta nova"}, 200),
@@ -26,9 +26,15 @@ ROTAS = [("GET", "/api/desejos", None, 200),
          ("POST", "/api/desejos/{desejo}/anotacoes", {"texto": LINK}, 201),
          ("DELETE", "/api/desejos/{desejo}/anotacoes/{anotacao}", None, 204),
          ("PUT", "/api/desejos/{desejo}/presente", None, 200),
-         ("DELETE", "/api/desejos/{desejo}/presente", None, 204)]
+         ("DELETE", "/api/desejos/{desejo}/presente", None, 204),
+         ("GET", "/api/desejos/listas", None, 200),
+         ("POST", "/api/desejos/listas", {"nome": "livros", "icone": "📚", "cor": "#addcaa", "tipo": "simples",
+                                          "dono": None}, 201),
+         ("PATCH", "/api/desejos/listas/{lista}", {"nome": "filmes"}, 200),
+         ("DELETE", "/api/desejos/listas/{lista}", None, 204)]
 IDS = [f"{metodo} {caminho}" for metodo, caminho, *_ in ROTAS]
 CASA = desejos.Casa({"a": "ana", "b": "beto", "c": "caio"}, {"a", "b", "c"})   # for the rules called without the routes: ids are fixed
+LIVROS = {"nome": "livros", "icone": "📚", "cor": "#addcaa", "tipo": "simples", "dono": None}
 
 
 @pytest.fixture
@@ -64,9 +70,11 @@ def _pedir(servidor, banco, rota, auth):
         with banco_do_app.aberto(banco) as conn:
             casa = {pessoa["id"]: pessoa["nome"] for pessoa in pessoas.listar(conn)}
             dono = next(id_ for id_, nome in casa.items() if nome == ("ana" if auth == BETO else "beto"))
+            da_casa = desejos.Casa(casa, set(casa))
             desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": dono, "anotacoes": ["capa dura"]},
-                                       dono, desejos.Casa(casa, set(casa)))
-        caminho = caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"])
+                                       dono, da_casa)
+            lista = desejos.criar_lista(conn, LIVROS, da_casa)
+        caminho = caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"], lista=lista["id"])
     return servidor.request(metodo, caminho, json=corpo, auth=auth)
 
 
@@ -98,7 +106,7 @@ def test_cada_rota_da_401_sem_login(servidor, banco, rota, auth):
 def test_sem_ninho_banco_e_503(servidor, monkeypatch, rota):
     metodo, caminho, corpo, _ = rota
     monkeypatch.delenv("NINHO_BANCO")
-    assert servidor.request(metodo, caminho.format(desejo="x", anotacao="y"), json=corpo, auth=ANA).status_code == 503
+    assert servidor.request(metodo, caminho.format(desejo="x", anotacao="y", lista="z"), json=corpo, auth=ANA).status_code == 503
 
 
 def test_lista_vazia(servidor):
@@ -270,7 +278,7 @@ def test_o_desejo_sobrevive_a_reabrir_o_banco(servidor, banco, ids):
     finally:
         conn.close()
     assert {nome for nome in nomes if nome not in ("pessoas", "sessoes", "lista_itens")} == {
-        "desejos_desejos", "desejos_anotacoes", "desejos_presentes"}
+        "desejos_desejos", "desejos_anotacoes", "desejos_presentes", "desejos_listas"}
     assert _todos(Cliente()) == [desejo]
 
 
@@ -473,7 +481,11 @@ DO_DONO = [("GET", "/api/desejos", None),
            ("PATCH", "/api/desejos/{desejo}", {"de_quem": "{beto}", "titulo": "tênis novo"}),
            ("PATCH", "/api/desejos/{desejo}", {"de_quem": "ninguém"}),
            ("POST", "/api/desejos/{desejo}/anotacoes", {"texto": ""}),
-           ("DELETE", "/api/desejos/{desejo}/anotacoes/nenhuma", None)]
+           ("DELETE", "/api/desejos/{desejo}/anotacoes/nenhuma", None),
+           ("GET", "/api/desejos/listas", None),
+           ("POST", "/api/desejos/listas", LIVROS),
+           ("PATCH", "/api/desejos/listas/{lista}", {"nome": "Meus desejos", "fixada": True}),
+           ("DELETE", "/api/desejos/listas/{lista}", None)]
 IDS_DO_DONO = [f"{metodo} {caminho} {corpo}" for metodo, caminho, corpo in DO_DONO]
 
 
@@ -499,7 +511,9 @@ def _o_que_a_ana_recebe(tmp_path, monkeypatch, pedido, marcado):
     metodo, caminho, corpo = pedido
     if corpo is not None:
         corpo = {k: v.format(**ids) if isinstance(v, str) else v for k, v in corpo.items()}
-    r = servidor.request(metodo, caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"]),
+    da_ana = next(lista["id"] for lista in servidor.get("/api/desejos/listas", auth=ANA).json()["listas"]
+                  if lista["dono"] == ids["ana"])
+    r = servidor.request(metodo, caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"], lista=da_ana),
                          json=corpo, auth=ANA)
     lista = servidor.get("/api/desejos", auth=ANA)
     return (r.status_code, r.headers.get("content-type"), r.content), (lista.status_code, lista.content)
@@ -516,7 +530,8 @@ def test_o_dono_recebe_o_mesmo_com_a_marca_e_sem_ela(tmp_path, monkeypatch, pedi
 
 def test_a_comparacao_do_dono_cobre_todas_as_rotas_dos_desejos():
     """A new route of the wishlist has to enter DO_DONO: the comparison is only as wide as the list."""
-    do_router = {(metodo, rota.path.replace("{id_}", "{desejo}").replace("{anotacao_id}", "{anotacao}"))
+    do_router = {(metodo, rota.path.replace("{id_}", "{desejo}").replace("{anotacao_id}", "{anotacao}")
+                  .replace("{lista_id}", "{lista}"))
                  for rota in rotas_dos_desejos.routes for metodo in rota.methods}
     assert do_router <= {(metodo, caminho) for metodo, caminho, _ in DO_DONO}
 
@@ -615,3 +630,229 @@ def test_duas_anotacoes_ao_mesmo_tempo_nao_passam_do_limite(banco, monkeypatch):
     assert sorted(resultados) == ["entrou", "recusada"]
     with banco_do_app.aberto(banco) as conn:
         assert len(desejos.listar(conn, "a", CASA)[0]["anotacoes"]) == desejos.LIMITE_ANOTACOES
+
+
+# The lists (df-q0f5n.1): a table of lists with its CRUD, and the three parts migrated to three lists.
+
+def _listas(servidor, auth=ANA):
+    r = servidor.get("/api/desejos/listas", auth=auth)
+    assert r.status_code == 200, r.text
+    return r.json()["listas"]
+
+
+def _criar_lista(servidor, auth=ANA, **campos):
+    r = servidor.post("/api/desejos/listas", json=LIVROS | campos, auth=auth)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_as_tres_partes_viram_tres_listas_desejos_no_primeiro_uso(servidor, ids):
+    listas = _listas(servidor)
+    assert [(lista["nome"], lista["tipo"], lista["dono"], lista["ordem"]) for lista in listas] == [
+        ("Desejos", "desejos", ids["ana"], 0), ("Desejos", "desejos", ids["beto"], 1), ("Desejos", "desejos", None, 2)]
+    assert all(lista["escondida_de"] is None and not lista["fixada"] and not lista["arquivada"] for lista in listas)
+    assert _listas(servidor, BETO) == listas
+
+
+def test_criar_lista_de_cada_tipo_e_dono(servidor, ids):
+    simples = _criar_lista(servidor, nome="  filmes  ", icone="🎬", cor="#ADDCAA")
+    assert simples == {"id": simples["id"], "nome": "filmes", "icone": "🎬", "cor": "#addcaa", "tipo": "simples",
+                       "dono": None, "escondida_de": None, "fixada": False, "arquivada": False, "ordem": 3,
+                       "criada_em": simples["criada_em"]}
+    ideias = _criar_lista(servidor, auth=BETO, nome="ideias para a ana", tipo="desejos", dono=ids["beto"],
+                          escondida_de=ids["ana"], fixada=True, arquivada=True, icone=FAMILIA[-8:])
+    assert (ideias["dono"], ideias["escondida_de"], ideias["fixada"], ideias["arquivada"], ideias["ordem"]) == (
+        ids["beto"], ids["ana"], True, True, 4)
+    assert _listas(servidor)[3:] == [simples, ideias]
+
+
+@pytest.mark.parametrize("campos", [
+    {"nome": ""}, {"nome": "x" * (desejos.LIMITE_NOME + 1)}, {"nome": "a\nb"}, {"icone": ""},
+    {"icone": "x" * (desejos.LIMITE_ICONE + 1)}, {"cor": "azul"}, {"cor": "#99b2d"}, {"tipo": "compras"},
+    {"dono": "ninguem"}, {"escondida_de": "ninguem"}, {"fixada": "sim"}, {"arquivada": 1}, {"ordem": 2}])
+def test_lista_invalida_e_422_e_nao_cria_nada(servidor, campos):
+    antes = _listas(servidor)
+    assert servidor.post("/api/desejos/listas", json=LIVROS | campos, auth=ANA).status_code == 422
+    assert _listas(servidor) == antes
+
+
+def test_uma_lista_nao_se_esconde_do_dono(servidor, ids):
+    r = servidor.post("/api/desejos/listas", json=LIVROS | {"dono": ids["ana"], "escondida_de": ids["ana"]}, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "uma lista não se esconde do próprio dono")
+    lista = _criar_lista(servidor, dono=ids["ana"])
+    assert servidor.patch(f"/api/desejos/listas/{lista['id']}", json={"escondida_de": ids["ana"]}, auth=ANA).status_code == 422
+
+
+def test_editar_lista(servidor, ids):
+    lista = _criar_lista(servidor)
+    mudancas = {"nome": "livros lidos", "icone": "📖", "cor": "#3d5a8f", "escondida_de": ids["beto"],
+                "fixada": True, "arquivada": True, "ordem": -1}
+    r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json=mudancas, auth=BETO)
+    assert r.status_code == 200, r.text
+    assert r.json() == lista | mudancas
+    assert _listas(servidor)[0] == r.json()   # ordem -1 puts it first
+    r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json={"escondida_de": None, "arquivada": False}, auth=ANA)
+    assert r.json() == lista | mudancas | {"escondida_de": None, "arquivada": False}
+    assert servidor.patch(f"/api/desejos/listas/{lista['id']}", json={}, auth=ANA).json() == r.json()
+
+
+@pytest.mark.parametrize("corpo", [{"tipo": "desejos"}, {"dono": None}, {"nome": None}, {"nome": ""}, {"cor": "#fff"},
+                                   {"fixada": None}, {"arquivada": "true"}, {"ordem": 1.5}, {"ordem": True},
+                                   {"escondida_de": "ninguem"}, {"nomee": "x"}])
+def test_edicao_de_lista_invalida_e_422_e_nao_muda_nada(servidor, corpo):
+    lista = _criar_lista(servidor)
+    assert servidor.patch(f"/api/desejos/listas/{lista['id']}", json=corpo, auth=ANA).status_code == 422
+    assert _listas(servidor)[-1] == lista
+
+
+def test_as_regras_recusam_mudar_tipo_ou_dono_da_lista(banco):
+    with banco_do_app.aberto(banco) as conn:
+        lista = desejos.criar_lista(conn, LIVROS, CASA)
+        for campo, valor in (("tipo", "desejos"), ("dono", "a")):
+            with pytest.raises(desejos.Invalido, match=f"campo desconhecido ou que não muda: {campo}"):
+                desejos.editar_lista(conn, lista["id"], {campo: valor}, CASA)
+        with pytest.raises(desejos.Invalido, match="campo desconhecido: cores"):
+            desejos.criar_lista(conn, LIVROS | {"cores": "#ffffff"}, CASA)
+        assert desejos.listar_listas(conn, CASA)[-1] == lista
+
+
+def test_apagar_so_lista_vazia(servidor, banco, ids):
+    vazia = _criar_lista(servidor)
+    assert servidor.delete(f"/api/desejos/listas/{vazia['id']}", auth=ANA).status_code == 204
+    assert vazia["id"] not in {lista["id"] for lista in _listas(servidor)}
+    assert servidor.delete(f"/api/desejos/listas/{vazia['id']}", auth=ANA).status_code == 404
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    servidor.patch(f"/api/desejos/{desejo['id']}", json={"realizado": True}, auth=ANA)   # fulfilled still counts
+    da_ana = _listas(servidor)[0]
+    r = servidor.delete(f"/api/desejos/listas/{da_ana['id']}", auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "a lista tem itens: só uma lista vazia se apaga")
+    assert _listas(servidor)[0] == da_ana
+
+
+@pytest.mark.parametrize(("metodo", "corpo"), [("PATCH", {"nome": "x"}), ("DELETE", None)])
+def test_lista_desconhecida_e_404(servidor, metodo, corpo):
+    r = servidor.request(metodo, "/api/desejos/listas/nao-existe", json=corpo, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (404, "lista não encontrada")
+
+
+def _banco_de_antes_das_listas(conn):
+    """The tables as they were before the lists, with wishes of a, b, both and of someone who left
+    the house (z), notes and a mark of b on a wish of a."""
+    for comando in desejos._TABELAS:
+        conn.execute(comando)
+    desejos_de_antes = [("d1", "tênis", "a"), ("d2", "violão", "b"), ("d3", "viagem", None), ("d4", "livro", "a"),
+                        ("d5", "relógio", "z")]
+    with conn:
+        conn.executemany("INSERT INTO desejos_desejos (id, titulo, de_quem, adicionado_por, criado_em) "
+                         "VALUES (?, ?, ?, 'ana', ?)", [(*linha, HORA) for linha in desejos_de_antes])
+        conn.executemany("INSERT INTO desejos_anotacoes (id, desejo_id, texto, criada_em) VALUES (?, ?, ?, ?)",
+                         [("n1", "d1", LINK, HORA), ("n2", "d3", "em julho", HORA)])
+        conn.execute("INSERT INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES ('d1', 'b', ?)", (HORA,))
+
+
+def _tudo(conn):
+    return {tabela: conn.execute(f"SELECT * FROM {tabela} ORDER BY rowid").fetchall()  # noqa: S608 -- fixed names
+            for tabela in ("desejos_desejos", "desejos_anotacoes", "desejos_presentes", "desejos_listas")}
+
+
+def test_a_migracao_poe_cada_desejo_na_lista_do_seu_dono_e_nao_perde_nada(banco):
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn)
+        antes = {tabela: conn.execute(f"SELECT * FROM {tabela} ORDER BY rowid").fetchall()  # noqa: S608 -- fixed names
+                 for tabela in ("desejos_desejos", "desejos_anotacoes", "desejos_presentes")}
+        vistos_pelo_c = desejos.listar(conn, "c", CASA)
+        listas = desejos.listar_listas(conn, CASA)
+        assert [(lista["nome"], lista["tipo"], lista["dono"]) for lista in listas] == [
+            ("Desejos", "desejos", "a"), ("Desejos", "desejos", "b"), ("Desejos", "desejos", "c"),
+            ("Desejos", "desejos", "z"), ("Desejos", "desejos", None)]
+        da_lista = {lista["dono"]: lista["id"] for lista in listas}
+        depois = _tudo(conn)
+        assert [linha[:-1] for linha in depois["desejos_desejos"]] == antes["desejos_desejos"]
+        assert {linha[0]: linha[-1] for linha in depois["desejos_desejos"]} == {
+            "d1": da_lista["a"], "d2": da_lista["b"], "d3": da_lista[None], "d4": da_lista["a"], "d5": da_lista["z"]}
+        assert (depois["desejos_anotacoes"], depois["desejos_presentes"]) == (
+            antes["desejos_anotacoes"], antes["desejos_presentes"])
+        assert {d["id"]: d["presente"] for d in vistos_pelo_c}["d1"] == {"de": "beto", "meu": False}
+        assert {d["id"]: d["presente"] for d in desejos.listar(conn, "a", CASA)}["d1"] is None
+
+
+def test_a_migracao_roda_uma_vez_so(banco):
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn)
+        desejos.listar(conn, "a", CASA)
+        migrado = _tudo(conn)
+    with banco_do_app.aberto(banco) as conn:
+        assert desejos.listar_listas(conn, CASA) == desejos.listar_listas(conn, desejos.Casa({"x": "xavier"}, {"x"}))
+        desejos.listar(conn, "a", CASA)
+        assert _tudo(conn) == migrado
+
+
+def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch):
+    """Both connections find no lists before either migrates: the check inside the write transaction
+    lets the second one through without migrating again."""
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn)
+    juntas = threading.Barrier(2, timeout=5)
+    com_listas, primeira = desejos._com_listas, threading.local()
+
+    def com_listas_depois_da_outra(conn):
+        resposta = com_listas(conn)
+        if not getattr(primeira, "passou", False):
+            primeira.passou = True
+            with contextlib.suppress(threading.BrokenBarrierError):
+                juntas.wait()
+        return resposta
+
+    monkeypatch.setattr(desejos, "_com_listas", com_listas_depois_da_outra)
+    erros: list[Exception] = []
+
+    def primeiro_uso():
+        with banco_do_app.aberto(banco) as conn:
+            try:
+                desejos.listar_listas(conn, CASA)
+            except Exception as erro:   # noqa: BLE001 -- handed to the main thread
+                erros.append(erro)
+
+    usos = [threading.Thread(target=primeiro_uso) for _ in range(2)]
+    for uso in usos:
+        uso.start()
+    for uso in usos:
+        uso.join(timeout=30)
+    assert erros == []
+    with banco_do_app.aberto(banco) as conn:   # read apart from the rules, whose check is held above
+        assert conn.execute("SELECT COUNT(*) FROM desejos_listas").fetchone() == (5,)
+
+
+def _lista_id(banco, desejo_id):
+    with banco_do_app.aberto(banco) as conn:
+        return conn.execute("SELECT lista_id FROM desejos_desejos WHERE id = ?", (desejo_id,)).fetchone()[0]
+
+
+def test_o_caminho_antigo_mantem_o_desejo_na_lista_desejos_do_dono(servidor, banco, ids):
+    """Until the wishes move to the lists (df-q0f5n.2), adding and moving by de_quem keep lista_id."""
+    da_lista = {lista["dono"]: lista["id"] for lista in _listas(servidor)}
+    _criar_lista(servidor, tipo="simples", dono=ids["beto"])   # not a 'desejos' list: never chosen
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    assert _lista_id(banco, desejo["id"]) == da_lista[ids["ana"]]
+    servidor.patch(f"/api/desejos/{desejo['id']}", json={"de_quem": ids["beto"]}, auth=ANA)
+    assert _lista_id(banco, desejo["id"]) == da_lista[ids["beto"]]
+    servidor.patch(f"/api/desejos/{desejo['id']}", json={"de_quem": None, "titulo": "tênis novo"}, auth=ANA)
+    assert _lista_id(banco, desejo["id"]) == da_lista[None]
+
+
+def test_o_caminho_antigo_nao_tira_o_desejo_de_outra_lista_do_mesmo_dono(servidor, banco, ids):
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    outra = _criar_lista(servidor, tipo="desejos", dono=ids["ana"])
+    with banco_do_app.aberto(banco) as conn, conn:
+        conn.execute("UPDATE desejos_desejos SET lista_id = ? WHERE id = ?", (outra["id"], desejo["id"]))
+    servidor.patch(f"/api/desejos/{desejo['id']}", json={"de_quem": ids["ana"]}, auth=ANA)
+    assert _lista_id(banco, desejo["id"]) == outra["id"]
+
+
+def test_sem_lista_desejos_do_dono_o_caminho_antigo_cria_uma(servidor, banco, ids):
+    da_ana = _listas(servidor)[0]
+    assert servidor.delete(f"/api/desejos/listas/{da_ana['id']}", auth=ANA).status_code == 204
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    nova = _listas(servidor)[-1]
+    assert (nova["nome"], nova["tipo"], nova["dono"], nova["id"]) == ("Desejos", "desejos", ids["ana"],
+                                                                      _lista_id(banco, desejo["id"]))

@@ -9,7 +9,9 @@ status: pronto
 # Lista de desejos
 
 The wishlist (df-8x0m.23.22): wishes in three parts, one per person and one of both, seen and edited
-by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m.23.23).
+by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m.23.23). It is
+becoming a list of lists (decision df-q0f5n): the lists exist (`/api/desejos/listas`, df-q0f5n.1),
+but the wishes are still read and written by their owner (`de_quem`) until df-q0f5n.2.
 
 ## What it does, and what not
 
@@ -33,6 +35,18 @@ by everyone, with the surprise gift that the owner of a wish never sees (df-8x0m
   (`desejos.py::Casa`, filled by `ninho/desejos/rotas.py::_casa`).
 - Moving a wish to another owner deletes its mark: the giver may be the new owner (`desejos.py::editar`).
 - The list order never looks at the marks (`desejos.py::listar`).
+- **The lists** (`desejos_listas`): name, icon, colour, a type fixed at creation ('desejos' or
+  'simples'), an owner fixed at creation (a person or None for both), `escondida_de` (another person,
+  never the owner; kept, not yet enforced: df-q0f5n.3), pinned, archived and a place in the order.
+  Only an empty list is deleted (`desejos.py::apagar_lista`).
+- **The migration** (`desejos.py::_migrar`): the first use of a database without `desejos_listas`
+  creates it, adds `desejos_desejos.lista_id` and makes one 'desejos' list named 'Desejos' per person
+  of the house, per owner of a wish who left the house, and one of both, putting each wish on its
+  owner's. One write transaction, checked again inside it: it runs once, even with two first uses at
+  once, and changes no wish, note or mark.
+- Until df-q0f5n.2, adding a wish or moving it by `de_quem` puts it on the first 'desejos' list of
+  that owner (created when the owner has none, `desejos.py::_lista_de`); a move to the same owner
+  leaves it where it is.
 - What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
   The tables: [ninho.db](casa.bancoNinho.md).
 
