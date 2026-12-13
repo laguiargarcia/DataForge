@@ -817,7 +817,7 @@ def check(paths: list[str], base_ref: str | None, full: bool, stage: bool = Fals
 
 def _stale_docs() -> str:
     """Print the stale-doc report (warnings only); the suffix for the final line: the doc citations
-    of a changed symbol to read, and those whose doc line the branch updated. Never raises."""
+    of a changed symbol to read, those whose doc line the branch updated, and the docs to review. Never raises."""
     try:
         if str(HERE) not in sys.path:
             sys.path.insert(0, str(HERE))
@@ -828,7 +828,8 @@ def _stale_docs() -> str:
         print(f"docs: stale-doc check failed: {error}")
         return ""
     print("\n".join(r.linhas))
-    return f"; {r.a_ler} doc citation{'s' * (r.a_ler != 1)} to read, {r.mexidas} updated"
+    return (f"; {r.a_ler} doc citation{'s' * (r.a_ler != 1)} to read, {r.mexidas} updated, "
+            f"{r.a_rever} doc{'s' * (r.a_rever != 1)} to review")
 
 
 def update(allow_increase: bool) -> int:

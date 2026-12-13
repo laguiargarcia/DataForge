@@ -293,7 +293,8 @@ def _dentro_do_repo(code: str) -> bool:
         and ".." not in PurePosixPath(code).parts and ".." not in windows.parts
 
 
-def _cobre(code: list[str], path: str) -> bool:
+def cobre(code: list[str], path: str) -> bool:
+    """Whether a code: list covers `path`: one of its paths is `path` or a folder above it."""
     return any(path == c or path.startswith(c.rstrip("/") + "/") for c in code)
 
 
@@ -325,7 +326,7 @@ def _problemas_doc(path: str, ids: list[str], por_id: dict, raiz: Path, cobrir: 
     problems += [f"error: {quem}: code: of {path} names {c}, which does not exist"
                  for c in code if c not in ruins and not (raiz / c).exists()]
     problems += [f"error: {eid}: code: of {path} does not cover its codigo path {p}"
-                 for eid in ids if cobrir for p in modelo.codigo(por_id[eid]) if not _cobre(code, p)]
+                 for eid in ids if cobrir for p in modelo.codigo(por_id[eid]) if not cobre(code, p)]
     return problems
 
 
@@ -1014,7 +1015,7 @@ def _escalar(text: str) -> str:
 def _esboco(elements: list[dict]) -> str:
     titles = list(dict.fromkeys(e["title"] or e["id"] for e in elements))
     code = sorted({p for e in elements for p in modelo.codigo(e)})
-    code = [p for p in code if not any(c != p and _cobre([c], p) for c in code)]
+    code = [p for p in code if not any(c != p and cobre([c], p) for c in code)]
     ids = ", ".join(e["id"] for e in elements)
     lines = ["---", f"topic: {json.dumps(' / '.join(titles), ensure_ascii=False)}",
              f"read_when: {json.dumps(f'Working on the C4 box {ids} or the code it covers', ensure_ascii=False)}"]
