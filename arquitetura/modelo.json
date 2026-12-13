@@ -2532,7 +2532,8 @@
       "metadata": {
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
-          "ninho/telas/src/desejos/Desejos.tsx"
+          "ninho/telas/src/desejos/Desejos.tsx",
+          "ninho/telas/src/desejos/Listas.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
@@ -6211,7 +6212,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/telas/src/desejos/Desejos.tsx"
+        "codigo": [
+          "ninho/telas/src/desejos/Desejos.tsx",
+          "ninho/telas/src/desejos/Listas.tsx"
+        ]
       },
       "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
       "tags": [],
@@ -6227,7 +6231,8 @@
       "metadata": {
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
-          "ninho/telas/src/desejos/Desejos.tsx"
+          "ninho/telas/src/desejos/Desejos.tsx",
+          "ninho/telas/src/desejos/Listas.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
@@ -6764,11 +6769,11 @@
       "viewOf": null
     },
     {
-      "description": "Cria um desejo dos dois com um texto e um link, move, marca realizado e apaga",
+      "description": "Abre a lista dos dois pelo índice, cria um desejo com um texto e um link, move para a lista da ana, marca realizado e apaga",
       "id": "fluxo-desejos",
       "links": [
         {
-          "title": "e2e: nos Desejos, cria um desejo dos dois com um texto e um link, move, marca realizado e apaga",
+          "title": "e2e: nas Listas, cria um desejo dos dois com um texto e um link, move para a lista da ana, marca realizado e apaga",
           "url": "../ninho/telas/e2e/tela.spec.ts"
         }
       ],
@@ -6776,12 +6781,12 @@
         {
           "source": "donoHoje",
           "target": "casaHoje.telasNinhoHoje.cascaHoje",
-          "title": "Toca em Desejos na barra"
+          "title": "Toca em Listas na barra"
         },
         {
           "source": "casaHoje.telasNinhoHoje.cascaHoje",
           "target": "casaHoje.telasNinhoHoje.desejosTelasHoje",
-          "title": "Mostra a tela dos desejos"
+          "title": "Mostra o índice das listas"
         },
         {
           "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
@@ -6791,7 +6796,7 @@
         {
           "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
           "target": "casaHoje.ninhoHoje.desejosHoje",
-          "title": "Lê, cria, anota, move, marca realizado e apaga (/api/desejos)"
+          "title": "Lê as listas; na lista aberta, lê, cria, anota, move de lista, marca realizado e apaga (/api/desejos)"
         },
         {
           "source": "casaHoje.ninhoHoje.desejosHoje",
@@ -6801,7 +6806,7 @@
         {
           "source": "casaHoje.ninhoHoje.desejosHoje",
           "target": "casaHoje.bancoNinhoHoje",
-          "title": "Lê e grava os desejos e as anotações"
+          "title": "Lê e grava as listas, os desejos e as anotações"
         }
       ],
       "tags": [],
