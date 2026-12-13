@@ -1029,7 +1029,7 @@ def test_reconnect_twin_stays_out_when_pluggy_rewrites_the_new_row(tmp_path):
     assert sum(r["amount"] for r in rows) == pytest.approx(-152.0)
 
 
-def test_reconnect_twins_do_not_make_the_fetch_look_incomplete(tmp_path):
+def test_twins_of_a_recreated_account_do_not_make_the_fetch_look_incomplete(tmp_path):
     # 40 purchases under the old id, all brought again under new ids: every old id is "gone from the
     # latest fetch", far above the guard of an incomplete fetch. They are twins, not removals: the
     # guard must not hold the account, and no finding is recorded.

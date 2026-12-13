@@ -11,21 +11,26 @@ Sumir da coleta nunca tira um lançamento sozinho (R1). Os passos, nesta ordem:
    - substituição (R2): P é PENDING e parou de vir (P.ultima_coleta < a última coleta da conta); L tem qualquer
      status (cobre o pendente recriado), mesma conta e valor, apareceu quando P já não vinha
      (L.primeira_coleta >= P.ultima_coleta) e o dia dele no fuso do banco fica entre o de P -1 e +8
-     (JANELA_SUBSTITUICAO); o par é único nos dois sentidos (o ambíguo não casa e, parado, acaba vencendo).
-   O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa: o da conta atual (o id veio
-   pela conta de hoje, não por uma recriada); senão o POSTED; senão o de primeira_coleta mais nova; empatando,
-   o maior id. Os outros saem com vale_como = o vivo: GEMEO_DE_CONTA o que veio por outro id da conta,
-   SUBSTITUIDO o que veio pelo mesmo.
+     (JANELA_SUBSTITUICAO). Dos candidatos de P contam só os que apareceram primeiro (o sucessor imediato: a
+     cadeia pendente -> pendente recriado -> lançado casa elo por elo), e o par é único nos dois sentidos (o
+     ambíguo não casa e, parado, acaba vencendo).
+   A substituição vem depois dos gêmeos e é entre lançamentos: os gêmeos de um são um candidato só (o que seria
+   o vivo deles), com a primeira e a última coleta de todos; o lançado que a conta recriada trouxe de novo não
+   "apareceu" na recriação. O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa: o da conta atual (o id veio
+   pela conta de hoje, não por uma recriada); senão o POSTED; senão o visto por último (ultima_coleta mais
+   nova: o pendente que ainda vem fica); senão o de primeira_coleta mais nova; empatando, o maior id. Os outros
+   saem com vale_como = o vivo: GEMEO_DE_CONTA o gêmeo de conta recriada (ou o par dele) que veio por outro id
+   da conta que o vivo, SUBSTITUIDO o resto.
 2. Pendente vencido: um vivo PENDING que não vem há VENCE_DIAS dias (da última aparição até a coleta mais
-   nova) e faltou em ao menos VENCE_COLETAS coletas da conta sai, com vale_como nulo. É motivo da fila: a
-   pessoa vê o aviso.
+   nova) e faltou em coletas da conta de ao menos VENCE_COLETAS dias distintos sai, com vale_como nulo. É
+   motivo da fila: a pessoa vê o aviso.
 
 Invariante: toda cadeia vale_como termina num vivo ou numa saída com vale_como nulo (o grupo cujo vivo venceu).
 Função pura, sem I/O.
 """
 import polars as pl
 
-from ninho.financas.conferencias.veredito_extrato import FUSO
+from ninho.financas.conferencias.veredito_extrato import dia_do_banco
 
 GEMEO_DE_CONTA = "gemeo_de_conta"
 SUBSTITUIDO = "substituido"
@@ -53,7 +58,8 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     não é gêmeo, nem nenhum id que a conta atual já trouxe. Numa geração, os ids de uma chave contam do que veio
     por último ao que parou antes e, empatando, o lançado antes do pendente: o pendente que parou não leva a vez
     do lançado que a conta nova trouxe de novo. O n-ésimo gêmeo de uma chave vale como o n-ésimo da geração mais
-    nova que tem n da mesma chave, que por isso nunca é gêmeo.
+    nova que tem n da mesma chave, nela contados do que apareceu primeiro: a cópia volta na recriação, e o id que
+    veio depois (um pendente recriado) é outro elo, que a substituição julga.
     """
     chave = ["accountId", "date", "amount", "description"]
     geracoes = (
@@ -64,19 +70,23 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
         .with_columns(pl.int_range(pl.len()).over("accountId").alias("geracao"))
         .select("accountId", "original_account", "geracao")
     )
-    contados = (
-        versoes.with_columns(pl.col("ingested_at").max().over("id").alias("ultima_do_id"),
+    def na_ordem(df, colunas, descending, nome):
+        return df.sort(colunas, descending=descending).with_columns(
+            (pl.int_range(pl.len()).over([*chave, "geracao"]) + 1).alias(nome))
+
+    ids = (
+        versoes.with_columns(pl.col("ingested_at").min().over("id").alias("primeira_do_id"),
+                             pl.col("ingested_at").max().over("id").alias("ultima_do_id"),
                              (pl.col("status") == "POSTED").any().over("id").alias("lancado"))
         .join(geracoes, on=["accountId", "original_account"], nulls_equal=True)
         .unique(["id", "geracao", *chave])
-        .sort(["ultima_do_id", "lancado", "id"], descending=[True, True, False])
-        .with_columns((pl.int_range(pl.len()).over([*chave, "geracao"]) + 1).alias("n"))
     )
-    da_conta_atual = contados.filter(pl.col("geracao") == 0)["id"]
+    copias = na_ordem(ids, ["ultima_do_id", "lancado", "id"], [True, True, False], "n")
+    pares = na_ordem(ids, ["primeira_do_id", "id"], [False, False], "n")
+    da_conta_atual = ids.filter(pl.col("geracao") == 0)["id"]
     return (
-        contados.join(contados.select(*chave, "n", pl.col("geracao").alias("geracao_viva"),
-                                      pl.col("id").alias("vale_como")),
-                      on=[*chave, "n"], nulls_equal=True)
+        copias.join(pares.select(*chave, "n", pl.col("geracao").alias("geracao_viva"), pl.col("id").alias("vale_como")),
+                    on=[*chave, "n"], nulls_equal=True)
         .filter((pl.col("geracao_viva") < pl.col("geracao")) & ~pl.col("id").is_in(da_conta_atual.implode()))
         .sort("id", "geracao_viva", "vale_como")
         .unique("id", keep="first", maintain_order=True)
@@ -84,15 +94,9 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def _dia_do_banco() -> pl.Expr:
-    # Um instante à meia-noite UTC é um lançamento só com o dia: o dia é o date.
-    meia_noite = pl.col("date").cast(pl.Datetime("us")).dt.replace_time_zone("UTC")
-    return (pl.when(pl.col("instante") == meia_noite).then(pl.col("date"))
-            .otherwise(pl.col("instante").dt.convert_time_zone(FUSO).dt.date()))
-
-
 def _substituicoes(lancamentos: pl.DataFrame, ultima_da_conta: pl.DataFrame) -> pl.DataFrame:
-    # Os pares (id do pendente, id que o substituiu), únicos nos dois sentidos.
+    # Os pares (id do pendente, id que o substituiu): entre os candidatos de P, só os que apareceram primeiro
+    # depois que ele parou; e únicos nos dois sentidos.
     antes, depois = JANELA_SUBSTITUICAO
     parados = (lancamentos.filter(pl.col("status") == "PENDING").join(ultima_da_conta, on="accountId")
                .filter(pl.col("ultima_coleta") < pl.col("ultima_da_conta")))
@@ -103,6 +107,7 @@ def _substituicoes(lancamentos: pl.DataFrame, ultima_da_conta: pl.DataFrame) -> 
         .filter((pl.col("outro") != pl.col("id")) & (pl.col("primeira_coleta") >= pl.col("parou"))
                 & pl.col("dia").is_between(pl.col("dia_p") + pl.duration(days=antes),
                                            pl.col("dia_p") + pl.duration(days=depois)))
+        .filter(pl.col("primeira_coleta") == pl.col("primeira_coleta").min().over("id"))
     )
     return pares.filter((pl.len().over("id") == 1) & (pl.len().over("outro") == 1)).select("id", "outro")
 
@@ -136,23 +141,32 @@ def julgar(versoes: pl.DataFrame, coleta_mais_nova: str) -> tuple[pl.DataFrame, 
     lancamentos = (versoes.sort("ingested_at", descending=True, maintain_order=True)
                    .unique("id", keep="first", maintain_order=True)
                    .join(presenca, on="id")
-                   .with_columns(_dia_do_banco().alias("dia")))
+                   .with_columns(dia_do_banco().alias("dia")))
 
-    arestas = [*gemeos(versoes).iter_rows(), *_substituicoes(lancamentos, ultima_da_conta).iter_rows()]
-    ordem = [pl.col("original_account") == pl.col("accountId"), pl.col("status") == "POSTED", "primeira_coleta", "id"]
+    ordem = [pl.col("original_account") == pl.col("accountId"), pl.col("status") == "POSTED", "ultima_coleta",
+             "primeira_coleta", "id"]
+    gemeo = gemeos(versoes)
+    com_gemeo = pl.concat([gemeo["id"], gemeo["vale_como"]]).implode()
+    # A substituição é entre lançamentos: os gêmeos de um lançamento são um candidato só, com a presença de todos.
+    classes = (lancamentos.join(_grupos(list(gemeo.iter_rows())), on="id", how="left")
+               .with_columns(pl.coalesce("grupo", "id").alias("grupo")))
+    presenca_da_classe = classes.group_by("grupo").agg(pl.col("primeira_coleta").min(), pl.col("ultima_coleta").max())
+    por_classe = (classes.sort(ordem, descending=True).unique("grupo", keep="first", maintain_order=True)
+                  .drop("primeira_coleta", "ultima_coleta").join(presenca_da_classe, on="grupo"))
+    arestas = [*gemeo.iter_rows(), *_substituicoes(por_classe, ultima_da_conta).iter_rows()]
     membros = lancamentos.join(_grupos(arestas), on="id").sort(ordem, descending=True)
     vivo_do_grupo = membros.group_by("grupo").agg(pl.col("id").first().alias("vale_como"),
                                                   pl.col("original_account").first().alias("conta_do_vivo"))
     mesmos = (membros.join(vivo_do_grupo, on="grupo").filter(pl.col("id") != pl.col("vale_como"))
-              .select("id", pl.when(pl.col("original_account") != pl.col("conta_do_vivo")).then(pl.lit(GEMEO_DE_CONTA))
-                      .otherwise(pl.lit(SUBSTITUIDO)).alias("saida"), "vale_como"))
+              .select("id", pl.when(pl.col("id").is_in(com_gemeo) & (pl.col("original_account") != pl.col("conta_do_vivo")))
+                      .then(pl.lit(GEMEO_DE_CONTA)).otherwise(pl.lit(SUBSTITUIDO)).alias("saida"), "vale_como"))
 
     restam = lancamentos.filter(~pl.col("id").is_in(mesmos["id"].implode()))
     ultimo_dia = pl.col("ultima_coleta").str.slice(0, 10).str.to_date()
     faltou = (restam.filter(pl.col("status") == "PENDING").select("id", "accountId", "ultima_coleta")
               .join(coletas, on="accountId").filter(pl.col("ingested_at") > pl.col("ultima_coleta"))
-              .group_by("id", "ultima_coleta").agg(pl.len().alias("coletas_sem")))
-    vencidos = (faltou.filter((pl.col("coletas_sem") >= VENCE_COLETAS)
+              .group_by("id", "ultima_coleta").agg(pl.col("ingested_at").str.slice(0, 10).n_unique().alias("dias_sem")))
+    vencidos = (faltou.filter((pl.col("dias_sem") >= VENCE_COLETAS)
                               & ((pl.lit(coleta_mais_nova[:10]).str.to_date() - ultimo_dia).dt.total_days() >= VENCE_DIAS))
                 .select("id", pl.lit(PENDENTE_VENCIDO).alias("saida"), pl.lit(None, dtype=pl.Utf8).alias("vale_como")))
 
