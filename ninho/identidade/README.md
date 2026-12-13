@@ -65,6 +65,19 @@ hues, with its contrast measured against the cream:
 
 The last three are surface tones derived from the cream and the blue, never text (Lucas, 2026-11-30; df-f1x0).
 
+**List colours.** A list of the Listas module (`ninho/telas/src/desejos/api.ts::CORES`) fills its icon
+square with one of six light colours: the brand blue and green, and four pastels drawn beside them
+in the index design Lucas approved (df-q0f5n, 2026-12-13). They are fills under ink text or an emoji, never text.
+
+| Name | Hex |
+| --- | --- |
+| Azul | `#99b2d9` (the brand blue) |
+| Verde | `#addcaa` (the brand green) |
+| Rosa | `#f2c6c2` |
+| Amarelo | `#f3dc9b` |
+| Lilás | `#cfc3e8` |
+| Água | `#bfe0e3` |
+
 The screen titles use the dark blue rather than the brand blue: the brand blue on cream does not
 reach even the 3 : 1 that large text needs. The values live in `ninho/telas/src/index.css`, which
 names them as Tailwind colours (`texto`, `acento`, `marca`, `verde`...).

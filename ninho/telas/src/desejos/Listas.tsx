@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   apagarLista, contagem, CORES, criarLista, donoDaLista, editarLista, escondivelDe, ICONES, indice, lerDesejos, lerListas,
   LIMITE_NOME, type Desejo, type EdicaoLista, type Lista,
@@ -39,6 +39,8 @@ const mudada = (id: string, mudancas: EdicaoLista) =>
   (v: Dados): Dados => ({ ...v, listas: v.listas.map(l => (l.id === id ? { ...l, ...mudancas } : l)) })
 
 type Aparencia = { nome: string; icone: string; cor: string }
+const CAMPOS = ['nome', 'icone', 'cor'] as const
+const aparenciaDe = (lista: Lista): Aparencia => ({ nome: lista.nome, icone: lista.icone, cor: lista.cor })
 
 /** Nome, ícone e cor: o que a lista nova pede e a edição muda. Ícone e cor são botões que ficam
  * marcados, com o nome da cor para quem não a vê. */
@@ -129,10 +131,19 @@ function FormularioNovaLista({ pessoas, eu, ocupado, alterar, fechar }: NovaProp
 type EdicaoProps = Readonly<{ lista: Lista; vazia: boolean; ocupado: boolean; alterar: Alterar; fechar: () => void }>
 
 function EdicaoDaLista({ lista, vazia, ocupado, alterar, fechar }: EdicaoProps) {
-  const [aparencia, setAparencia] = useState<Aparencia>({ nome: lista.nome, icone: lista.icone, cor: lista.cor })
+  const [aparencia, setAparencia] = useState(() => aparenciaDe(lista))
+  // Cada campo segue o servidor enquanto a pessoa não mexeu nele (a outra pode ter renomeado a lista):
+  // salvar manda só o que ela mudou, nunca desfaz a mudança da outra.
+  const vista = useRef(aparenciaDe(lista))
+  useEffect(() => {
+    const agora = aparenciaDe(lista)
+    setAparencia(atual => Object.fromEntries(CAMPOS.map(campo =>
+      [campo, atual[campo].trim() === vista.current[campo] ? agora[campo] : atual[campo]])) as Aparencia)
+    vista.current = agora
+  }, [lista])
   const nome = aparencia.nome.trim()
   const nova = { ...aparencia, nome }
-  const mudancas = (['nome', 'icone', 'cor'] as const).filter(campo => nova[campo] !== lista[campo])
+  const mudancas = CAMPOS.filter(campo => nova[campo] !== lista[campo])
     .reduce<EdicaoLista>((m, campo) => ({ ...m, [campo]: nova[campo] }), {})
   const salvar = (evento: FormEvent) => {
     evento.preventDefault()
@@ -228,8 +239,8 @@ export function Listas({ aberta, eu }: Props) {
       ))}
     </ul>
   )
-  const grupo = (rotulo: string, conteudo: ReactNode) => (
-    <section key={rotulo} aria-label={rotulo} className="flex flex-col gap-1">
+  const grupo = (chave: string, rotulo: string, conteudo: ReactNode) => (
+    <section key={chave} aria-label={rotulo} className="flex flex-col gap-1">
       <h2 className="m-0 px-1 text-[14px] font-semibold text-secundario">{rotulo}</h2>
       {conteudo}
     </section>
@@ -254,8 +265,8 @@ export function Listas({ aberta, eu }: Props) {
               <button type="button" className={classeBotao} onClick={tentar}>Tentar de novo</button>
             </div>
           )}
-          {fixadas.length > 0 && grupo('Fixadas', linhas(fixadas, true, 'Fixadas'))}
-          {grupos.map(g => grupo(g.rotulo, linhas(g.listas, false, g.rotulo)))}
+          {fixadas.length > 0 && grupo('fixadas', 'Fixadas', linhas(fixadas, true, 'Fixadas'))}
+          {grupos.map(g => grupo(g.chave, g.rotulo, linhas(g.listas, false, g.rotulo)))}
           {dados && (criando
             ? <FormularioNovaLista pessoas={dados.pessoas} eu={eu.id} ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />
             : (

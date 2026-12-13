@@ -108,8 +108,8 @@ export function indice(listas: readonly Lista[], pessoas: readonly Pessoa[]): { 
   const naCasa = new Set(pessoas.map(p => p.id))
   const grupos: Grupo[] = [
     ...pessoas.map(p => ({ chave: p.id, rotulo: `De ${p.nome}`, listas: soltas.filter(l => l.dono === p.id) })),
-    { chave: '', rotulo: 'Dos dois', listas: soltas.filter(l => l.dono === null) },
-    { chave: '?', rotulo: 'De quem saiu da casa', listas: soltas.filter(l => l.dono !== null && !naCasa.has(l.dono)) },
+    { chave: 'dos-dois', rotulo: 'Dos dois', listas: soltas.filter(l => l.dono === null) },
+    { chave: 'de-quem-saiu', rotulo: 'De quem saiu da casa', listas: soltas.filter(l => l.dono !== null && !naCasa.has(l.dono)) },
   ]
   return { fixadas: ativas.filter(l => l.fixada), grupos: grupos.filter(g => g.listas.length > 0), arquivadas: listas.filter(l => l.arquivada) }
 }
@@ -120,8 +120,8 @@ export function contagem(desejos: readonly Desejo[], lista: string): { abertos: 
   return { abertos: da.filter(d => !d.realizado).length, todos: da.length }
 }
 
-/** Os ícones e as cores para escolher numa lista: cores claras, de fundo, com o texto escuro por cima
- * (ninho/identidade/README.md: o azul e o verde da marca, e tons pastel ao lado deles). */
+/** Os ícones e as cores para escolher numa lista: as cores das listas de ninho/identidade/README.md,
+ * claras, de fundo, com o texto escuro por cima. */
 export const ICONES = ['🎁', '📚', '🎬', '🍽️', '✈️', '💡', '🏠', '🎵', '🛍️', '⭐'] as const
 export const CORES = [
   { cor: '#99b2d9', nome: 'Azul' }, { cor: '#addcaa', nome: 'Verde' }, { cor: '#f2c6c2', nome: 'Rosa' },

@@ -214,7 +214,7 @@ test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async 
   await expect(page).toHaveURL(/\?mes=2026-05$/)
 })
 
-test('quem só tem a lista vê a barra sem Finanças nem Desejos, abre direto na Lista e não pede nada às finanças', async ({ browser, baseURL }) => {
+test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na Lista e não pede nada às finanças', async ({ browser, baseURL }) => {
   // Outra pessoa, outro login: um contexto próprio com a sessão dela (df-8x0m.23.6.3).
   const contexto = await browser.newContext({ baseURL })
   await entrar(contexto, soLista)
@@ -423,7 +423,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
-test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item, volta, arquiva e a acha nas arquivadas', async ({ page }) => {
+test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item, volta, arquiva e a acha nas arquivadas; uma escondida do caio não chega a ele e, vazia, se apaga', async ({ page, browser, baseURL }) => {
   await page.goto('?tela=desejos')
   await expect(linhaDaLista(page, 'Dos dois')).toBeVisible()
   await page.getByRole('button', { name: '+ Nova lista' }).click()
@@ -479,6 +479,25 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await page.reload()
   await page.getByText('Arquivadas (1)').click()
   await expect(arquivadas.getByRole('button', { name: 'Cinema · Nós dois', exact: true })).toBeVisible()
+
+  // Uma lista da ana escondida do caio: a linha diz de quem, e o caio nem a recebe; vazia, ela se apaga.
+  await page.getByRole('button', { name: '+ Nova lista' }).click()
+  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill('Surpresa')
+  await nova.getByRole('combobox', { name: 'Escondida de' }).selectOption({ label: 'caio' })
+  await criar.click()
+  const surpresa = linhaDaLista(page, 'De ana', 'Surpresa')
+  await expect(surpresa).toHaveAccessibleDescription(/sem caio/)
+  const doCaio = await browser.newContext({ baseURL })
+  await entrar(doCaio, soDesejos)
+  const vistasPeloCaio = (await (await doCaio.request.get('api/desejos/listas')).json()).listas as { nome: string }[]
+  expect(vistasPeloCaio.map(l => l.nome)).not.toContain('Surpresa')
+  await doCaio.close()
+  await page.getByRole('button', { name: 'Editar Surpresa' }).click()
+  await page.getByRole('button', { name: 'Apagar lista' }).click()
+  await expect(surpresa).toHaveCount(0)
+  await page.reload()
+  await expect(linhaDaLista(page, 'De ana')).toBeVisible()
+  await expect(surpresa).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
