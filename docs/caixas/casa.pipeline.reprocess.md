@@ -44,9 +44,9 @@ is a write to the Windows path, so ask first (`docs/commands.md`, "Running a pro
 
 ## Known traps
 
-- A second fetch in the same UTC day merges into that day's raw partition by `id` (df-fs58): an
-  id both fetches brought keeps only the later row. Partitions overwritten before that fix are not
-  recovered by reprocess.
+- Before df-5exw.1 a second fetch in the same UTC day merged into that day's raw partition by `id`
+  (df-fs58): in those days an id both fetches brought keeps only the later row, and partitions
+  overwritten before df-fs58 are not recovered by reprocess. Since df-5exw.1 each fetch is appended.
 - A transform may decline to write (no raw partition: raw2cleansed exits 0 without a table). The
   old table then goes back in place and the script says so; it is not a failure, so the exit code
   stays 0 (the `elif set_aside.exists()` branch of its loop, df-8psof). Nothing was rebuilt: read

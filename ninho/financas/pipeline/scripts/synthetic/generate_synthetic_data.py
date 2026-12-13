@@ -42,7 +42,8 @@ raw_root.mkdir(parents=True, exist_ok=True)
                                          encoding="utf-8")
 
 ingestion_date = ANCHOR
-ingested_at = ingestion_date.isoformat()
+# The fetch's instant, in landing2raw's format (df-5exw.1).
+ingested_at = f"{ingestion_date.isoformat()}T06:00:00.000000Z"
 
 # --- accounts: 1 BANK + 1 CREDIT, Pluggy /accounts shape ---
 # updatedAt is when the bank last refreshed the balance: the balance check (conferencia_saldo) keys a
@@ -235,5 +236,8 @@ for rec in accounts + transactions + bills + investments + items:
 
 for entity, records in [("accounts", accounts), ("transactions", transactions),
                         ("bills", bills), ("investments", investments), ("items", items)]:
+    # The demo is one fixed fetch: a rerun replaces it, where a real second fetch of the day would be
+    # appended to the day's file (write_parquet_partition).
+    (raw_root / entity / f"ingestion_date={ingestion_date.isoformat()}" / "data.parquet").unlink(missing_ok=True)
     out = write_parquet_partition(args.target, entity, records, ingestion_date)
     print(f"{entity}: {len(records)} -> {out}")

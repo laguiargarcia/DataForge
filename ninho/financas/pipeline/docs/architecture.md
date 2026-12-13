@@ -54,11 +54,11 @@ all records). `transactions` and `bills` carry an injected `accountId` and `acco
 `investments` an injected `itemId`, and every record `ingested_at`
 (`landing/landing2raw.py::all_transactions`, `::all_bills`, `::all_investments`, `::ingested_at`).
 No types, no dedup. An entity with no records that day writes no partition
-(`landing/landing2raw.py:65-76`; [landing](../../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
+(the `if all_<entity>:` writes at the end of `landing/landing2raw.py`; [landing](../../../../docs/caixas/casa.pipeline.landing.md)), so the `investments` partition is missing
 when the connected Pluggy items expose no investment data.
 
-How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun that
-merges into the day's file by id (df-fs58), are in [landing](../../../../docs/caixas/casa.pipeline.landing.md);
+How the fetch fails and writes (df-ahua.10): every fetch before any write, and a same-day rerun
+appended to the day's file under its own `ingested_at` (df-5exw.1), are in [landing](../../../../docs/caixas/casa.pipeline.landing.md);
 the Pluggy answers that raise and the bounded pagination, in the
 [Pluggy doc](../../../../docs/getfinance-pluggy-integration.md), §2; the atomic partition write and its
 Windows failure, in [functions](../../../../docs/caixas/casa.pipeline.functions.md). Its temp file
@@ -348,7 +348,7 @@ check keys, nulls and sign conventions before each write, and `cleansed2curated.
 account's rows and amount total are carried from cleansed to `fact_transaction`.
 
 What the raw rules also check (DataForge df-ahua.4.1 to 4.7): `read_raw` gives every row the day of
-its partition path (`ingestion_date`), and `ingested_at` must be that day and not after the run day
+its partition path (`ingestion_date`), and `ingested_at` (the fetch's instant) must fall on that day and not after the run day
 (UTC, one day of slack), since a later `ingested_at` wins `latest_by_key` over every fetch to come
 (impossible). Suspicious: the same id twice in one fetch with different content (an identical copy
 is harmless; raw is never rewritten and the next fetch wins, so it warns instead of blocking every

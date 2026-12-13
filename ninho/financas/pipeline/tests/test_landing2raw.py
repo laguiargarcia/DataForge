@@ -1,3 +1,4 @@
+import re
 import sys
 import polars as pl
 import pytest
@@ -109,11 +110,9 @@ def test_landing2raw_partition_stamped_with_ingestion_date(tmp_path):
     assert "ingested_at" in cols
 
 
-def test_landing2raw_stamps_ingested_at_as_date(tmp_path):
-    # A16: ingested_at is day-granular ("YYYY-MM-DD"), not a full timestamp. Nothing downstream
-    # consumes sub-day precision (fact snapshot_date truncates to [:10]) and the raw layer is
-    # one-overwriting-partition-per-day, so the date is the honest lineage + dedup-ordering
-    # stamp. The name is kept; no separate ingestion_date data column is introduced.
+def test_landing2raw_stamps_ingested_at_as_the_fetch_instant(tmp_path):
+    # df-5exw.1: ingested_at is the fetch, the UTC instant of the run in a fixed-width format that
+    # orders as text; its first 10 characters are the day that names the partition.
     raw_root = tmp_path / "raw"
     mock_accounts = {"results": [{"id": "acc-1", "name": "Checking", "type": "BANK"}]}
     mock_transactions = {"results": [{"id": "txn-1", "amount": -1.0, "date": "2026-01-15"}], "total": 1}
@@ -131,11 +130,9 @@ def test_landing2raw_stamps_ingested_at_as_date(tmp_path):
         })
 
     part = _partition_files(raw_root, "transactions")[0]
-    val = str(pl.read_parquet(str(part))["ingested_at"].unique().to_list()[0])
-    msg = f"ingested_at must be a 'YYYY-MM-DD' date, got {val!r}"
-    assert len(val) == 10, msg
-    assert "T" not in val, msg
-    assert val.count("-") == 2, msg
+    (val,) = pl.read_parquet(str(part))["ingested_at"].unique().to_list()
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z", val), val
+    assert part.parent.name == f"ingestion_date={val[:10]}"
 
 
 def test_landing2raw_fails_on_a_failed_item(tmp_path):

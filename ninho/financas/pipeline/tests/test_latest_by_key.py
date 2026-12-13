@@ -5,8 +5,9 @@ per key, the one with the greatest order value (ADR 0004 "High-risk rules here",
 transactions script then accumulates that result into cleansed with upsert_delta_table, so the
 accumulation properties go through that function too.
 
-Every frame is generated: keys are "k0".."k5", the order column holds a few made-up dates (both the
-day-granular and the 32-character timestamp form that coexist in raw), and `v` tags each input row
+Every frame is generated: keys are "k0".."k5", the order column holds a few made-up dates (the
+day-granular form, the 32-character timestamp of two early partitions and the fetch instant landed
+since df-5exw.1, which coexist in raw), and `v` tags each input row
 with its position in input order so a kept row can be traced back to the row it came from.
 
 Two edge cases of the pure functions are pinned, not fixed: a NULL order value wins the dedup
@@ -32,7 +33,8 @@ RAW2CLEANSED = ["raw2cleansed", "raw2cleansed_accounts", "raw2cleansed_bills",
 
 KEY, ORDER, TAG = "id", "ingested_at", "v"
 KEYS = [f"k{i}" for i in range(6)]
-ORDERS = ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-02T08:00:00.000000+00:00"]
+ORDERS = ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-02T08:00:00.000000+00:00",
+          "2026-01-02T06:00:00.000000Z", "2026-01-02T20:00:00.000000Z"]
 SCHEMA = {KEY: pl.Utf8, ORDER: pl.Utf8, TAG: pl.Int64}
 
 PURE = settings(max_examples=150, deadline=None, database=None)
@@ -153,6 +155,18 @@ def test_tie_goes_to_the_first_row_in_input_order(parts):
     out = latest_by_key(frames)
     assert rows(out) == first_max_per_key(input_rows(parts))
     assert latest_by_key(frames).equals(out)
+
+
+# Rule (df-5exw.1): the fetches of raw win in the order they happened. Raw holds the bare day of the
+# fetches before df-5exw.1 and the instant of the ones after, so the deploy day can hold both: the bare
+# day is that day's earliest fetch.
+def test_a_later_fetch_wins_over_an_earlier_one_and_a_bare_day_is_its_days_earliest_fetch():
+    fetches = ["2026-01-01T23:00:00.000000Z", "2026-01-02", "2026-01-02T06:00:00.000000Z",
+               "2026-01-02T20:00:00.000000Z", "2026-01-03"]
+    for n, latest in enumerate(fetches):
+        earlier = fetches[:n]
+        for shuffled in (earlier + [latest], [latest, *reversed(earlier)]):
+            assert latest_by_key(to_frames([[("k0", o) for o in shuffled]]))[ORDER].to_list() == [latest]
 
 
 # Pinned (df-ahua.15.1): a NULL order value sorts first and beats every real one. raw2cleansed never

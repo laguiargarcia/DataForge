@@ -389,8 +389,8 @@ powershell.exe -NoProfile -NonInteractive -Command \
 
 - Not between 05:30 and 06:30 (the daily trigger), not on Sunday near 10:00 (the backup trigger),
   and not while a deploy runs.
-- A second `finance_daily` fetch in a UTC day merges into that day's raw partition by id (df-fs58):
-  nothing is lost, but an id keeps only the later row.
+- A second `finance_daily` fetch in a UTC day is appended to that day's raw file as a fetch of its
+  own (df-5exw.1): nothing is lost or overwritten.
 - `backup` keeps the 8 newest zips, so each manual run pushes the oldest weekly one out.
 - Any other write to the Windows path still asks Lucas first.
 

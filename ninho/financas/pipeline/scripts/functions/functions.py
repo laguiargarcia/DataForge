@@ -242,21 +242,6 @@ def _connection_root(name: str) -> Path:
 RAW_PARTITION_TEMP = ".data.parquet.tmp"
 
 
-# The key a same-day rerun merges on (df-fs58): every raw entity carries Pluggy's `id`.
-RAW_PARTITION_KEY = "id"
-
-
-def _merge_same_day(new, old):
-    # A second fetch in the same UTC day (df-fs58) must not lose what only the first one saw: the
-    # partition keeps every new row, plus each old row whose id the new fetch did not bring (an old
-    # row with a null id, or a file without the column, stays whole). The new row wins per id, and
-    # new rows come first, so latest_by_key's tie rule (first in input order) also picks them.
-    # diagonal_relaxed unions the column sets, which differ per fetch.
-    if RAW_PARTITION_KEY in new.columns and RAW_PARTITION_KEY in old.columns:
-        old = old.filter(~pl.col(RAW_PARTITION_KEY).is_in(new[RAW_PARTITION_KEY].implode()).fill_null(False))
-    return pl.concat([new, old], how="diagonal_relaxed")
-
-
 def write_parquet_partition(connection_name, entity, records, ingestion_date):
     cfg = _connection_config(connection_name)
     if cfg["type"] != "parquet_dir":
@@ -272,8 +257,12 @@ def write_parquet_partition(connection_name, entity, records, ingestion_date):
                 all_keys.append(k); seen.add(k)
     rows = {k: [(str(r[k]) if r.get(k) is not None else None) for r in records] for k in all_keys}
     frame = pl.DataFrame(rows, schema={k: pl.Utf8 for k in all_keys})
+    # Each fetch is a unit (df-5exw.1): a second fetch of the same UTC day is appended after the
+    # day's earlier ones, and its rows carry their own ingested_at (the fetch's instant), so no row of
+    # an earlier fetch is lost or overwritten. diagonal_relaxed unions the column sets, which differ
+    # per fetch.
     if out_path.exists():
-        frame = _merge_same_day(frame, pl.read_parquet(out_path))
+        frame = pl.concat([pl.read_parquet(out_path), frame], how="diagonal_relaxed")
     # Atomic (df-ahua.10.5): write a temp file beside data.parquet, flush it to disk, then os.replace
     # it over data.parquet in one step, so a crash leaves the old file or the new one, never a torn
     # one. The temp name is fixed, so a leftover from a crashed run is overwritten by the next write
@@ -348,27 +337,28 @@ def current_account_ids(raw_accounts):
     # the same bank account comes back under a new id, and raw keeps the rows of the old one. Two ids
     # are one account when they have the same natural key (the bank code of their item's BANK account,
     # the kind and the last 4 digits: the parts of account_uuid, without the names config) and the old
-    # one stopped arriving before the new one first arrived, never sharing a fetch day with any other
-    # id of that key. Two ids with one key in the same fetch are two accounts, left as they are:
+    # one stopped arriving before the new one first arrived, never sharing a fetch with any other id
+    # of that key (a fetch is an ingested_at, df-5exw.1: a reconnect between two fetches of one day
+    # counts). Two ids with one key in the same fetch are two accounts, left as they are:
     # dim_account's "account_uuid is not unique" then stops the run.
     # `raw_accounts` is every raw accounts partition combined (id, itemId, type, subtype, number,
     # bankData, ingested_at; a column no fetch carried may be missing).
     for col in ("itemId", "bankData", "subtype", "number"):
         if col not in raw_accounts.columns:
             raw_accounts = raw_accounts.with_columns(pl.lit(None, dtype=pl.Utf8).alias(col))
-    days = raw_accounts.group_by("id").agg(pl.col("ingested_at").str.slice(0, 10).min().alias("first_day"),
-                                           pl.col("ingested_at").str.slice(0, 10).max().alias("last_day"))
-    latest = latest_by_key([raw_accounts], ["id"], "ingested_at").join(days, on="id").sort("id")
+    fetches = raw_accounts.group_by("id").agg(pl.col("ingested_at").min().alias("first_fetch"),
+                                              pl.col("ingested_at").max().alias("last_fetch"))
+    latest = latest_by_key([raw_accounts], ["id"], "ingested_at").join(fetches, on="id").sort("id")
     accounts = [dict(a, transfer_number=_parse_transfer_number(a["bankData"])) for a in latest.to_dicts()]
     current = {a["id"]: a["id"] for a in accounts}
     for same_key in _accounts_by_natural_key(accounts).values():
-        last_day = max(a["last_day"] for a in same_key)
-        newest = [a for a in same_key if a["last_day"] == last_day]
+        last_fetch = max(a["last_fetch"] for a in same_key)
+        newest = [a for a in same_key if a["last_fetch"] == last_fetch]
         if len(newest) == 1:
             for a in same_key:
-                alone = all(a["last_day"] < b["first_day"] or b["last_day"] < a["first_day"]
+                alone = all(a["last_fetch"] < b["first_fetch"] or b["last_fetch"] < a["first_fetch"]
                             for b in same_key if b is not a)
-                if alone and a["last_day"] < newest[0]["first_day"]:
+                if alone and a["last_fetch"] < newest[0]["first_fetch"]:
                     current[a["id"]] = newest[0]["id"]
     return pl.DataFrame({"id": list(current), "current_id": list(current.values())},
                         schema={"id": pl.Utf8, "current_id": pl.Utf8})
@@ -1005,12 +995,13 @@ def layer_totals(before, after, by, value=None):
 
 # latest_by_key keeps the row with the greatest ingested_at, compared as text: a value that is not a
 # day ("n/a") sorts above every real one and wins, as a null did (df-ahua.15.1). Data mutation,
-# df-ahua.4. Two early partitions carry a full timestamp; its first 10 characters are the day.
+# df-ahua.4. A fetch since df-5exw.1 (and two early partitions) carries the instant; its first 10
+# characters are the day.
 INGESTED_AT_IS_A_DATE = date_rule("ingested_at")
 
 # The rules every raw entity shares (df-ahua.4.1, df-ahua.4.3). A row whose ingested_at is later than
 # its fetch wins latest_by_key over the next fetches, and one in the future wins every fetch to come:
-# ingested_at must be the day of its partition (A16: landing2raw writes both from one clock) and not
+# ingested_at's day must be its partition's (landing2raw writes both from one clock) and not
 # after the run day. The same id twice in one fetch with different content leaves latest_by_key an
 # arbitrary row (an identical copy is harmless and stays quiet). Suspicious: raw is never rewritten,
 # so an impossible rule would block every run after one occurrence, and the next fetch, with a later

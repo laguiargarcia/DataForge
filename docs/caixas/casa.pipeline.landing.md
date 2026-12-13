@@ -15,12 +15,12 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 
 - For each Pluggy item in `ITEM_IDS` it lists accounts, their transactions, the bills of CREDIT
   accounts and the item's investments, then the item itself (`GET /items/{id}`: its `status` and
-  `lastUpdatedAt`, with `item`, its position in `ITEM_IDS`; df-hm2fm), stamps every record with `ingested_at`, the UTC day, and
-  writes one parquet partition per entity, `raw/<entity>/ingestion_date=<day>/data.parquet`
+  `lastUpdatedAt`, with `item`, its position in `ITEM_IDS`; df-hm2fm), stamps every record with `ingested_at`, the fetch's UTC instant
+  (`YYYY-MM-DDTHH:MM:SS.ffffffZ`, df-5exw.1), and writes one parquet partition per entity and UTC day, `raw/<entity>/ingestion_date=<day>/data.parquet`
   (`scripts/landing/landing2raw.py`).
 - Every value is written as text (`scripts/functions/functions.py::write_parquet_partition`); typing is raw2cleansed's job
   ([raw2cleansed](casa.pipeline.raw2cleansed.md)).
-- It does not clean, dedupe a fetch or validate: no `validate()` call here (a same-day rerun drops only the earlier rows whose `id` it brings again, df-fs58).
+- It does not clean, dedupe a fetch or validate: no `validate()` call here.
 - The Pluggy client and the partition writer are in `scripts/functions/functions.py`
   ([functions](casa.pipeline.functions.md)).
 
@@ -47,15 +47,18 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 
 ## Known traps
 
-- **A second run in the same UTC day merges into that day's partition** (df-fs58): its rows first,
-  plus each row of the earlier run whose `id` it did not bring
-  (`scripts/functions/functions.py::_merge_same_day`). So the day's partition is the union of the
-  day's fetches, and a transaction gone between two fetches of one day is judged gone only by the
-  next day's fetch ([raw2cleansed](casa.pipeline.raw2cleansed.md)). Raw that only grows, one file per
-  fetch, is still the target (`landingAlvo`, df-8x0m.23.10).
+- **A second run in the same UTC day is appended to that day's file** (df-5exw.1): the file holds
+  every fetch of the day, each row under its fetch's `ingested_at`, so a reader that wants one row per
+  day picks the day's last fetch (`fact_balance_snapshot.py`). Partitions written before df-5exw.1
+  carry the bare day in `ingested_at` and, for a day with two runs, the union of its fetches merged by
+  `id` (df-fs58): there an id keeps only its later row.
+- **A retry after a crash lands a second fetch**: a death after an entity's file was published leaves
+  that fetch in it, and the retry appends its own. The writes go accounts, transactions, bills,
+  investments, items, so `raw.accounts` can hold a fetch `raw.transactions` lacks: count an account's
+  fetches in `raw.transactions` (`tests/test_landing2raw_fake_pluggy.py::test_a_retry_after_any_crash_lands_one_whole_fetch_and_no_partial_one`).
 - On Windows the raw write fails while another process holds `data.parquet` open
   ([functions](casa.pipeline.functions.md)).
-- `ingested_at` is day-granular on purpose (its comment, `landing2raw.py::ingested_at`).
+- `ingested_at` orders the fetches as text: the bare day of an old partition sorts before every instant of that day (its comment, `landing2raw.py::ingested_at`).
 
 ## Who it talks to
 
@@ -69,5 +72,6 @@ The `fetch` task of `finance_daily` (`jobs/finance_daily/job.yaml`): one script,
 
 ## Target
 
-`landingAlvo`: raw only grows (no day partition rewritten) and a second source enters the same way
-(df-8x0m.23.10, an open decision; builds on df-fs58). Not built yet.
+`landingAlvo`: raw only grows (no day partition rewritten: today a second fetch of the day rewrites
+the day's file with the fetch appended) and a second source enters the same way (df-8x0m.23.10, an
+open decision; builds on df-5exw.1). Not built yet.

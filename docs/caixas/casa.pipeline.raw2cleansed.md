@@ -57,9 +57,9 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 
 - The cleansed writers are serialized only by `depends_on` edges, some of them serialization-only
   (the header comment of `jobs/finance_daily/job.yaml` and the one over its investments branch): a new edge must keep one writer at a time.
-- A second fetch the same day merges into the day's raw partition (df-fs58), so the "latest fetch"
-  the gone-transaction rule reads is the union of that day's fetches: an id dropped between two
-  fetches of one day leaves cleansed only after the next day's fetch.
+- The "latest fetch" the gone-transaction rule reads is the latest day's file, which holds every
+  fetch of that day (df-5exw.1): an id dropped between two fetches of one day leaves cleansed only
+  after the next day's fetch.
 
 ## Who it talks to
 
