@@ -20,13 +20,15 @@ Conexao = Annotated[sqlite3.Connection, Depends(conexao)]
 
 class NovoDesejo(BaseModel, extra="forbid"):   # a misspelt field is 422, not silently ignored
     titulo: str
-    de_quem: str | None
+    lista_id: str | None = None
+    de_quem: str | None = None   # the old way, in place of lista_id, until df-q0f5n.6
     anotacoes: list[str] = []
 
 
 class Edicao(BaseModel, extra="forbid"):
     titulo: str | None = None
-    de_quem: str | None = None
+    lista_id: str | None = None
+    de_quem: str | None = None   # the old way, in place of lista_id, until df-q0f5n.6
     realizado: StrictBool | None = None   # only JSON true or false
 
 
@@ -45,8 +47,9 @@ class NovaLista(BaseModel, extra="forbid"):
     arquivada: StrictBool = False
 
 
-class EdicaoLista(BaseModel, extra="forbid"):   # the type and the owner do not change
+class EdicaoLista(BaseModel, extra="forbid"):   # the owner does not change
     nome: str | None = None
+    tipo: str | None = None
     icone: str | None = None
     cor: str | None = None
     escondida_de: str | None = None
@@ -86,8 +89,8 @@ def criar_lista(corpo: NovaLista, conn: Conexao, casa: DaCasa) -> dict:
 
 @rotas.patch("/listas/{lista_id}")
 def editar_lista(lista_id: str, corpo: EdicaoLista, conn: Conexao, casa: DaCasa) -> dict:
-    """Change the name, icon, colour, who it is hidden from, pinned, archived or its place; only the
-    fields sent change."""
+    """Change the name, icon, colour, type, who it is hidden from, pinned, archived or its place; only
+    the fields sent change."""
     try:
         return desejos.editar_lista(conn, lista_id, corpo.model_dump(exclude_unset=True), casa)
     except desejos.Invalido as erro:
@@ -108,23 +111,27 @@ def apagar_lista(lista_id: str, conn: Conexao, casa: DaCasa) -> None:
 
 
 @rotas.get("")
-def listar(conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
-    """Every wish with its notes: the ones not fulfilled first (newest on top), then the fulfilled ones."""
-    return {"desejos": desejos.listar(conn, quem["id"], casa)}
+def listar(conn: Conexao, quem: Pessoa, casa: DaCasa, lista: str | None = None) -> dict:
+    """Every wish with its notes, or those of the list <lista>: the ones not fulfilled first (newest
+    on top), then the fulfilled ones."""
+    try:
+        return {"desejos": desejos.listar(conn, quem["id"], casa, lista)}
+    except desejos.Ausente as erro:
+        raise _ausente("lista não encontrada") from erro
 
 
 @rotas.post("", status_code=status.HTTP_201_CREATED)
 def adicionar(corpo: NovoDesejo, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """The new wish, with the name of the person logged in as who added it."""
     try:
-        return desejos.adicionar(conn, corpo.model_dump(), quem["id"], casa)
+        return desejos.adicionar(conn, corpo.model_dump(exclude_unset=True), quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
 
 
 @rotas.patch("/{id_}")
 def editar(id_: str, corpo: Edicao, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
-    """Change the title, whose it is or whether it is fulfilled; only the fields sent change."""
+    """Change the title, its list (moving it) or whether it is fulfilled; only the fields sent change."""
     try:
         return desejos.editar(conn, id_, corpo.model_dump(exclude_unset=True), quem["id"], casa)
     except desejos.Invalido as erro:
@@ -163,7 +170,8 @@ def desanotar(id_: str, anotacao_id: str, conn: Conexao, casa: DaCasa) -> None:
 @rotas.put("/{id_}/presente")
 def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """"Vou dar": the person calling will give this wish of another person; answers the wish. The
-    owner's own wish and a wish of both are 422, the same whether or not someone marked it."""
+    owner's own wish, a wish of both and one of a 'simples' list are 422, the same whether or not
+    someone marked it."""
     try:
         return desejos.marcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:
@@ -176,7 +184,8 @@ def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
 
 @rotas.delete("/{id_}/presente", status_code=status.HTTP_204_NO_CONTENT)
 def desmarcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
-    """Undo one's own "vou dar"; the owner gets the same 422 as when marking."""
+    """Undo one's own "vou dar"; the owner, a wish of both and one of a 'simples' list get the same
+    422 as when marking."""
     try:
         desejos.desmarcar(conn, id_, quem["id"], casa)
     except desejos.Invalido as erro:

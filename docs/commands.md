@@ -726,46 +726,51 @@ curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/lista/limpar-comprados  
   the session's cookie. The tests share an app database with `ana`
   (every module) and `beto` (list and wishlist), at a cheap scrypt cost (`tests/ninho/conftest.py`).
 
-**The wishlist** (`ninho/desejos`, df-8x0m.23.22.1): wishes in three parts, each person's and both's,
-all seen and edited by everyone, in the tables `desejos_desejos` and `desejos_anotacoes` of
-`NINHO_BANCO`. A wish is `{id, titulo, de_quem, adicionado_por, realizado, realizado_em, criado_em,
-anotacoes: [{id, texto, link}], presente}`: `de_quem` is the id of a person (`/api/pessoas`) or `null` for
-both (an empty text is `null` too; any other value is 422); `link` is true when the whole note is an
+**The wishlist** (`ninho/desejos`, df-8x0m.23.22.1, lists df-q0f5n): wishes, each on one list, all
+seen and edited by everyone, in the tables `desejos_desejos` and `desejos_anotacoes` of
+`NINHO_BANCO`. A wish is `{id, titulo, lista_id, de_quem, adicionado_por, realizado, realizado_em,
+criado_em, anotacoes: [{id, texto, link}], presente}`: `de_quem` is the owner of its list, the id of a
+person (`/api/pessoas`) or `null` for both. Until df-q0f5n.6 a wish may still be added or moved with
+`de_quem` in place of `lista_id` (the old way: it goes to that owner's 'desejos' list; an empty text
+is `null`, any other value 422); `link` is true when the whole note is an
 http or https address with a host (never `javascript:`, `ftp:` or text around it). Title up to 200
 characters, note up to 2000, at most 50 notes per wish, no tab, line break or other control
 character (422). Marking fulfilled keeps the first time; unmarking clears it. Deleting a wish deletes
 its notes. Every route needs a person with the module `desejos`; 503 without `NINHO_BANCO`.
 
 The surprise gift (df-8x0m.23.23.1): a person who is not the owner marks "vou dar" on a wish of one
-person (table `desejos_presentes`, at most one mark per wish). Every wish answered carries `presente`:
-always `null` for its owner and for a wish of both; for the others `null` or `{de: <name of who will
-give it>, meu: <is it me>}`. The owner's own wish and a wish of both are 422 on both gift routes,
-checked before the mark is read, so the owner gets the same answer marked or not. Moving the wish to
-another part (`de_quem` changes) deletes the mark; deleting the wish deletes it; fulfilling does not.
+person on a 'desejos' list (table `desejos_presentes`, at most one mark per wish). Every wish answered
+carries `presente`: always `null` for its owner, for a wish of both and for one of a 'simples' list;
+for the others `null` or `{de: <name of who will give it>, meu: <is it me>}`. The owner's own wish, a
+wish of both and one of a 'simples' list are 422 on both gift routes, checked before the mark is
+read, so the owner gets the same answer marked or not. Moving the wish to a list that is not a
+'desejos' list of the same owner deletes the mark, and so does turning its list 'simples'; deleting
+the wish deletes it; fulfilling does not.
 Only who marked unmarks (anyone else not the owner: 409, as is marking a wish someone else marked).
 
 ```bash
-curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (newest on top), then fulfilled (most recent on top); notes in the order written
-curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"titulo": "bicicleta", "de_quem": null, "anotacoes": ["https://exemplo.invalid/bici"]}'   http://127.0.0.1:8100/api/desejos                                       # 201 with the wish; anotacoes is optional
-curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, de_quem? (moves it), realizado?: the wish; unknown id: 404
+curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (newest on top), then fulfilled (most recent on top); notes in the order written; ?lista=<id> only that list's (unknown list: 404)
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"titulo": "bicicleta", "lista_id": "<lista>", "anotacoes": ["https://exemplo.invalid/bici"]}'   http://127.0.0.1:8100/api/desejos                                       # 201 with the wish; anotacoes is optional; no list, or an unknown one: 422
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?: the wish; unknown id: 404; unknown list: 422
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>                       # 204, with its notes
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "a cor azul"}'   http://127.0.0.1:8100/api/desejos/<id>/anotacoes                        # 201 with the wish, the note at the end
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/anotacoes/<anotacao_id>  # 204; a note of another wish: 404
-curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish or both's: 422
-curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark; own wish or both's: 422; someone else's mark: 409
+curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish, both's or of a 'simples' list: 422
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark; own wish, both's or of a 'simples' list: 422; someone else's mark: 409
 ```
 
-The lists (df-q0f5n.1; the wishes move into them in df-q0f5n.2): a list is `{id, nome, icone, cor,
+The lists (df-q0f5n.1): a list is `{id, nome, icone, cor,
 tipo, dono, escondida_de, fixada, arquivada, ordem, criada_em}`. `nome` up to 60 characters, `icone`
 up to 16 (an emoji), `cor` `#rrggbb` (kept in lower case), `tipo` `desejos` or `simples`, `dono` and
 `escondida_de` the id of a person or `null` (`escondida_de` never the owner), `ordem` an integer from
--1000000 to 1000000; `tipo` and `dono` do not change after creation. The first use of a database from before the lists turns the three parts into
-three `desejos` lists named "Desejos", one per person and one of both, holding every wish.
+-1000000 to 1000000; `dono` does not change after creation; `tipo` does, and turning `simples` deletes
+the gift marks of its wishes. The first use of a database from before the lists turns the three parts
+into three `desejos` lists named "Desejos", one per person and one of both, holding every wish.
 
 ```bash
 curl -b ninho.cookies http://127.0.0.1:8100/api/desejos/listas      # {"listas": [...]}: by ordem, then oldest first
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"nome": "livros", "icone": "📚", "cor": "#addcaa", "tipo": "simples", "dono": null}'   http://127.0.0.1:8100/api/desejos/listas   # 201 with the list, at the end; escondida_de?, fixada?, arquivada?
-curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"fixada": true}'   http://127.0.0.1:8100/api/desejos/listas/<id>   # nome?, icone?, cor?, escondida_de?, fixada?, arquivada?, ordem?: the list; tipo or dono: 422; unknown id: 404
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"fixada": true}'   http://127.0.0.1:8100/api/desejos/listas/<id>   # nome?, icone?, cor?, tipo?, escondida_de?, fixada?, arquivada?, ordem?: the list; dono: 422; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>                # 204 when empty; with items (fulfilled too): 422
 ```
 
