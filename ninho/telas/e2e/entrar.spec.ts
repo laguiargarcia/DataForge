@@ -144,7 +144,7 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await barra(page).getByRole('button', { name: 'Desejos', exact: true }).click()
+  await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
   await expect(page).toHaveURL(/tela=desejos/)
   await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
   await barra(page).getByRole('button', { name: 'Sair?', exact: true }).click()
@@ -153,7 +153,7 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
 
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // a primeira tela, não Desejos
+  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // a primeira tela, não Listas
   await expect(barra(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()   // e não "Sair?"
 })
 
@@ -249,7 +249,7 @@ test('a barra do admin desliza: cada item na sua largura, o ativo sempre à vist
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Desejos', 'Agenda', 'Painel', 'Sair'])
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Listas', 'Agenda', 'Painel', 'Sair'])
   const lista = barra(page).getByRole('list')
   let rolou = false
   for (const largura of [320, 360, 375, 393, 430]) {

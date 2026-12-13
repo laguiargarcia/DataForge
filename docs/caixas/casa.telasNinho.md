@@ -17,7 +17,7 @@ status: pronto
   `vite.config.ts:8` builds with `base: './'`).
 - Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
   [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
-  module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md),
+  module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (labelled "Listas" in the bar),
   [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
   account is, is part of the shell.
 - On Android the same screens open inside a Capacitor shell, `ninho/celular` (df-8x0m.23.8.3; why
@@ -34,9 +34,8 @@ status: pronto
 - Every screen follows the visual identity in `ninho/identidade/README.md` (logo, colours, fonts,
   what is still open); where its colours and fonts live in the code: [the shell](casa.telasNinho.casca.md), "Page".
 - It keeps no local copy of the data: the screens read the server and need the network (Lista, Desejos and
-  Agenda: `src/dados.ts:3-6`; offline is the target, below). Only the chosen Desejos part and the
-  run id of an apply stay on the device, in `localStorage` (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`,
-  `src/financas/Transacoes.tsx::Transacoes`).
+  Agenda: `src/dados.ts:3-6`; offline is the target, below). Only the run id of an apply stays on the
+  device, in `localStorage` (`src/financas/Transacoes.tsx::Transacoes`).
 
 ## Rules and invariants
 

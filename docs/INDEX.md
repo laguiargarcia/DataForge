@@ -112,7 +112,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.telasNinho.agendaTelas.md | Tela da agenda | When changing the Agenda screen of the ninho: the days it lists, which day an event belongs to, the filter of whose, or its states (loading, error, outdated, no account) |
 | docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, or adding a module screen |
 | docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo |
-| docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screen of the ninho: its parts per person and Nós dois, editing a wish, notes and links, or the surprise gift |
+| docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screens of the ninho ('Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift |
 | docs/caixas/casa.telasNinho.financasTelas.md | Tela de finanças | When changing the Finanças screen of the ninho: the month's transactions, correcting a subcategory, the pending-edits notice, or applying and following the run |
 | docs/caixas/casa.telasNinho.listaTelas.md | Tela da lista de compras | When changing the Compras screen of the ninho: adding, marking, deleting or clearing items, or how it re-reads the shared list |
 

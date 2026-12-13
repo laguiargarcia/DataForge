@@ -31,15 +31,15 @@ views {
 
   dynamic view fluxo-desejos {
     title 'Fluxo: lista de desejos'
-    description 'Cria um desejo dos dois com um texto e um link, move, marca realizado e apaga'
-    link ../ninho/telas/e2e/tela.spec.ts 'e2e: nos Desejos, cria um desejo dos dois com um texto e um link, move, marca realizado e apaga'
+    description 'Abre a lista dos dois pelo índice, cria um desejo com um texto e um link, move para a lista da ana, marca realizado e apaga'
+    link ../ninho/telas/e2e/tela.spec.ts 'e2e: nas Listas, cria um desejo dos dois com um texto e um link, move para a lista da ana, marca realizado e apaga'
 
-    donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Toca em Desejos na barra'
-    casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje 'Mostra a tela dos desejos'
+    donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Toca em Listas na barra'
+    casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.desejosTelasHoje 'Mostra o índice das listas'
     casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.ninhoHoje.servidorHoje 'Lê as pessoas da casa (/api/pessoas)'
-    casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.ninhoHoje.desejosHoje 'Lê, cria, anota, move, marca realizado e apaga (/api/desejos)'
+    casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.ninhoHoje.desejosHoje 'Lê as listas; na lista aberta, lê, cria, anota, move de lista, marca realizado e apaga (/api/desejos)'
     casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão'
-    casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje 'Lê e grava os desejos e as anotações'
+    casaHoje.ninhoHoje.desejosHoje -> casaHoje.bancoNinhoHoje 'Lê e grava as listas, os desejos e as anotações'
   }
 
   dynamic view fluxo-corrigir-categoria-ninho {

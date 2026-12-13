@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Painel } from './admin/Painel'
 import { Agenda } from './agenda/Agenda'
-import { Desejos } from './desejos/Desejos'
+import { Listas } from './desejos/Listas'
 import { Entrar } from './Entrar'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
 import { Financas } from './financas/Financas'
@@ -11,7 +11,7 @@ import { aoFicarSemSessao, sessaoMudou } from './pedido'
 // A casca do ninho (df-8x0m.23.20.2): a barra embaixo troca entre os módulos, cada um com a sua tela
 // em src/<modulo>/. Um módulo novo entra acrescentando um item em MODULOS; o primeiro é a tela inicial.
 // Cada tela recebe `aberta`: montada o tempo todo, ela sabe quando aparece (a Lista relê ao abrir);
-// e `eu`, quem entrou (os Desejos abrem na parte dessa pessoa).
+// e `eu`, quem entrou (as Listas oferecem o presente-surpresa a quem não é o dono).
 // A casca pergunta quem entrou antes de montar qualquer tela: só os módulos da pessoa aparecem na
 // barra e só as telas deles são montadas (df-8x0m.23.6.3). Sem sessão (ninguém entrou, ela venceu ou
 // foi encerrada, o que qualquer pedido descobre por um 401), a casca tira as telas e mostra o
@@ -25,7 +25,7 @@ type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensage
 const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
   { id: 'lista', rotulo: 'Compras', Tela: Lista },
-  { id: 'desejos', rotulo: 'Desejos', Tela: Desejos },
+  { id: 'desejos', rotulo: 'Listas', Tela: Listas },
   { id: 'agenda', rotulo: 'Agenda', Tela: Agenda },
   { id: 'admin', rotulo: 'Painel', Tela: Painel, soAdmin: true },
 ]

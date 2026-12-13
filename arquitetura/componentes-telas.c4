@@ -114,7 +114,7 @@ model {
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo' {
     metadata {
-      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx']
+      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
   casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo' {
@@ -124,7 +124,7 @@ model {
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou' {
     metadata {
-      codigo ['ninho/telas/src/desejos/Desejos.tsx']
+      codigo ['ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Usa o tipo de quem entrou: só o admin escolhe de quem são os dados' {

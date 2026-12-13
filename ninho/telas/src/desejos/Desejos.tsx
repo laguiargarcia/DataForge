@@ -1,27 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  acaoDoPresente, adicionar, anotar, apagar, daParte, desanotar, desmarcarPresente, DOS_DOIS, editar, guardarParte,
-  lerDesejos, lerParteGuardada, LIMITE_ANOTACAO, marcarPresente, LIMITE_ANOTACOES, LIMITE_TITULO, parteDe, parteInicial, partes,
-  type Anotacao, type Desejo, type Parte,
+  acaoDoPresente, adicionar, anotar, apagar, desanotar, desmarcarPresente, destinos, donoDaLista, editar, lerDesejos,
+  lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, type Anotacao, type Desejo, type Lista,
 } from './api'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
 
-// A tela do módulo desejos (df-8x0m.23.22.3), para a tela de um iPhone, no molde da Lista: três
-// partes no alto (a de cada pessoa e a dos dois), os desejos da parte com as suas anotações (a que o
-// servidor diz ser um endereço vira link, aberto em outra aba), e os realizados recolhidos no fim.
-// Tocar num desejo abre-o para anotar, apagar uma anotação, mudar o título, mover de parte, marcar
-// realizado e apagar; num desejo de outra pessoa, "Vou dar este" (o presente-surpresa,
-// df-8x0m.23.23.2). Todos veem e mexem em tudo: a lista é lida ao abrir a tela e de novo cada vez
-// que a tela ou a página volta a aparecer (src/dados.ts).
+// A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
+// molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
+// anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
+// recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
+// para outra lista, marcar realizado e apagar; numa lista de desejos de outra pessoa, "Vou dar este"
+// (o presente-surpresa, df-8x0m.23.23.2). A lista é lida ao abrir a tela e de novo cada vez que a
+// tela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id da lista: a tela
+// de outra lista começa do zero.
 
-type Dados = { desejos: Desejo[]; pessoas: Pessoa[] }
-// Uma função do módulo, estável: a releitura da tela depende dela.
-const lerDados = (): Promise<Dados> =>
-  Promise.all([lerDesejos(), lerPessoas()]).then(([desejos, pessoas]) => ({ desejos, pessoas }))
-type Props = Readonly<{ aberta: boolean; eu: Eu }>
+type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
+type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (desejos: Desejo[]) => Desejo[]) => void
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
@@ -32,9 +29,18 @@ const classeDesmarcar = `${classeDiscreto} bg-fundo text-texto`
 const Xis = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 )
+const Voltar = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+)
 const Seta = ({ aberto }: Readonly<{ aberto: boolean }>) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"
     className={`shrink-0 text-secundario transition-transform ${aberto ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
+)
+
+/** O ícone da lista num quadrado arredondado da cor dela (a do índice e a do alto da lista). */
+export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<Lista, 'icone' | 'cor'> }>) => (
+  <span aria-hidden="true" style={{ backgroundColor: lista.cor }}
+    className="w-9 h-9 shrink-0 rounded-[12px] flex items-center justify-center text-[20px]">{lista.icone}</span>
 )
 
 // O texto vai como texto: o link usa o próprio texto no href, nunca HTML montado a partir dele. O
@@ -63,11 +69,11 @@ function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
 }
 
 type CartaoProps = Readonly<{
-  desejo: Desejo; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
-  todas: readonly Parte[]; ocupado: boolean; alterar: Alterar
+  desejo: Desejo; lista: Lista; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
+  opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar
 }>
 
-function Cartao({ desejo, eu, aberto, alternar, fechar, todas, ocupado, alterar }: CartaoProps) {
+function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar }: CartaoProps) {
   const [nota, setNota] = useState('')
   const [titulo, setTitulo] = useState(desejo.titulo)
   const [confirmando, setConfirmando] = useState(false)
@@ -100,17 +106,17 @@ function Cartao({ desejo, eu, aberto, alternar, fechar, todas, ocupado, alterar 
     // Sem mostrar antes da resposta: recusado, o título do cartão não muda e o campo guarda o texto.
     alterar(() => editar(desejo.id, { titulo: novoTitulo }))
   }
-  const mover = (chave: string) => {
-    const de_quem = chave === DOS_DOIS ? null : chave
+  // Movido, o item sai desta lista já no toque.
+  const mover = (lista_id: string) => {
     fechar()
-    alterar(() => editar(desejo.id, { de_quem }), mudado(desejo, { de_quem }))
+    alterar(() => editar(desejo.id, { lista_id }), ds => ds.filter(d => d.id !== desejo.id))
   }
   const realizar = () => {
     fechar()
     alterar(() => editar(desejo.id, { realizado: !desejo.realizado }), mudado(desejo, { realizado: !desejo.realizado }))
   }
   const cheio = desejo.anotacoes.length >= LIMITE_ANOTACOES
-  const presente = acaoDoPresente(desejo, eu)
+  const presente = acaoDoPresente(desejo, lista, eu)
 
   return (
     <li className="border-b border-linha last:border-b-0">
@@ -155,9 +161,9 @@ function Cartao({ desejo, eu, aberto, alternar, fechar, todas, ocupado, alterar 
           </form>
           <label className="flex items-center gap-3">
             <span className="shrink-0 text-secundario">Mover para</span>
-            <select value={parteDe(desejo)} disabled={ocupado} onChange={e => mover(e.target.value)}
+            <select value={desejo.lista_id} disabled={ocupado} onChange={e => mover(e.target.value)}
               className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40">
-              {todas.map(p => <option key={p.chave} value={p.chave}>{p.rotulo}</option>)}
+              {opcoes.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
             </select>
           </label>
           {presente && (
@@ -174,11 +180,11 @@ function Cartao({ desejo, eu, aberto, alternar, fechar, todas, ocupado, alterar 
             {!confirmando && (
               <button type="button" disabled={ocupado} onClick={() => setConfirmando(true)}
                 className={`${classeDiscreto} text-alerta`}>
-                Apagar desejo
+                Apagar {nome}
               </button>
             )}
           </div>
-          {/* Apagar leva o desejo e as anotações de vez, também os da outra pessoa: só depois de confirmar. */}
+          {/* Apagar leva o item e as anotações de vez, também os da outra pessoa: só depois de confirmar. */}
           {confirmando && (
             <fieldset aria-label="Confirmar apagar" className="m-0 p-0 border-0 min-w-0">
               <div className="rounded-[20px] bg-fundo px-4 py-3 flex flex-wrap items-center justify-end gap-2">
@@ -199,60 +205,54 @@ function Cartao({ desejo, eu, aberto, alternar, fechar, todas, ocupado, alterar 
   )
 }
 
-export function Desejos({ aberta, eu }: Props) {
-  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'os desejos')
-  const [escolhida, setEscolhida] = useState(lerParteGuardada)
+/** Como se chama um item da lista: "desejo" numa lista de desejos, "item" numa simples. */
+const nomeDoItem = (lista: Lista) => (lista.tipo === 'desejos' ? 'desejo' : 'item')
+
+export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
+  // Estável por lista: a releitura da tela depende dela.
+  const lerDados = useCallback((): Promise<Dados> =>
+    Promise.all([lerDesejos(doIndice.id), lerListas(), lerPessoas()])
+      .then(([desejos, listas, pessoas]) => ({ desejos, listas, pessoas })), [doIndice.id])
+  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
   const [aberto, setAberto] = useState<string | null>(null)
   const [texto, setTexto] = useState('')
-  // Enter antes de os desejos chegarem: o desejo sai quando chegarem (a parte depende das pessoas).
-  const [esperando, setEsperando] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
   // As mudanças otimistas dos cartões mexem só nos desejos.
   const alterar = useCallback<Alterar>((acao, antes) =>
     alterarDados(acao, antes && (v => ({ ...v, desejos: antes(v.desejos) }))), [alterarDados])
 
   const dados = carga.fase === 'ok' ? carga.valor : null
-  const todas = partes(dados?.pessoas ?? [])
-  const parte = parteInicial(escolhida, todas, eu.id)
-  const { abertos, realizados } = daParte(dados?.desejos ?? [], parte)
+  // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu (doIndice).
+  const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
+  const pessoas = dados?.pessoas ?? []
+  const dono = donoDaLista(lista, pessoas)
+  const nome = nomeDoItem(lista)
+  const opcoes = destinos(dados?.listas ?? [lista], lista).map(l => {
+    const de = donoDaLista(l, pessoas)
+    return { id: l.id, rotulo: de ? `${l.nome} · ${de}` : l.nome }
+  })
+  const abertos = dados?.desejos.filter(d => !d.realizado) ?? []
+  const realizados = dados?.desejos.filter(d => d.realizado) ?? []
 
-  const escolher = (chave: string) => {
-    setEscolhida(chave)
-    guardarParte(chave)
-    setAberto(null)
-  }
-
-  const mandar = (novo: string) => {
+  // O item vai para esta lista mesmo antes de ela chegar; recusado, o texto volta ao campo.
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    const novo = texto.trim()
+    if (!novo) return
     campo.current?.focus()
     setTexto('')
-    alterar(() => adicionar(novo, parte === DOS_DOIS ? null : parte).catch((e: unknown) => {
+    alterar(() => adicionar(novo, lista.id).catch((e: unknown) => {
       setTexto(atual => atual || novo)
       throw e
     }))
   }
 
-  const enviar = (evento: FormEvent) => {
-    evento.preventDefault()
-    const novo = texto.trim()
-    if (!novo) return
-    if (dados) mandar(novo)
-    else setEsperando(true)
-  }
-
-  // Quando a leitura termina: com os desejos, manda o que esperava; sem eles, o texto fica no campo,
-  // ao lado do aviso de falha (df-js3pv).
-  useEffect(() => {
-    if (!esperando || carga.fase === 'carregando') return
-    setEsperando(false)
-    const novo = texto.trim()
-    if (dados && novo) mandar(novo)
-  })
-
-  // O cartão aberto vale para o desejo onde ele estava: realizado pela outra pessoa, ele vai para o
+  // O cartão aberto vale para o item onde ele estava: realizado pela outra pessoa, ele vai para o
   // arquivo fechado, não aberto lá dentro.
   const chave = (d: Desejo) => `${d.id}:${d.realizado}`
   const cartao = (d: Desejo) => (
-    <Cartao key={d.id} desejo={d} eu={eu.id} aberto={aberto === chave(d)} todas={todas} ocupado={ocupado} alterar={alterar}
+    <Cartao key={d.id} desejo={d} lista={lista} eu={eu.id} aberto={aberto === chave(d)} opcoes={opcoes} nome={nome}
+      ocupado={ocupado} alterar={alterar}
       alternar={() => setAberto(a => (a === chave(d) ? null : chave(d)))} fechar={() => setAberto(null)} />
   )
 
@@ -260,27 +260,23 @@ export function Desejos({ aberta, eu }: Props) {
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">Desejos</h1>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Voltar para as listas" onClick={aoVoltar}
+              className="w-11 h-11 -ml-2 shrink-0 rounded-[999px] flex items-center justify-center text-acento">
+              <Voltar />
+            </button>
+            <IconeDaLista lista={lista} />
+            <div className="flex-1 min-w-0">
+              <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
+              {dono && <p className="m-0 text-[14px] text-secundario truncate">{dono}</p>}
+            </div>
             <Logo />
           </div>
-          {dados && (
-            <fieldset aria-label="De quem" className="m-0 p-0 border-0 min-w-0">
-              <div className="flex flex-wrap gap-2">
-                {todas.map(p => (
-                  <button key={p.chave} type="button" aria-pressed={p.chave === parte} onClick={() => escolher(p.chave)}
-                    className={`h-11 px-4 rounded-[999px] font-semibold max-w-full truncate ${p.chave === parte ? 'bg-marca text-texto' : 'bg-cartao text-secundario'}`}>
-                    {p.rotulo}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
           <form className="flex gap-2" onSubmit={enviar}>
-            <input ref={campo} type="text" aria-label="Novo desejo" placeholder="Novo desejo" value={texto} maxLength={LIMITE_TITULO}
-              enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
+            <input ref={campo} type="text" aria-label={`Novo ${nome}`} placeholder={`Novo ${nome}`} value={texto}
+              maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
               className={`${classeCampo} bg-cartao`} />
-            <button type="submit" className={classeBotao} disabled={esperando || !texto.trim()}>Adicionar</button>
+            <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
           </form>
         </div>
       </header>
@@ -288,11 +284,11 @@ export function Desejos({ aberta, eu }: Props) {
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
-        <section className="flex flex-col gap-3" aria-label="Desejos da parte">
+        <section className="flex flex-col gap-3" aria-label="Itens da lista">
           {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
-              <p className="m-0 break-words">Não foi possível carregar os desejos: {carga.mensagem}</p>
+              <p className="m-0 break-words">Não foi possível carregar a lista: {carga.mensagem}</p>
               <button type="button" className={classeBotao} onClick={tentar}>
                 Tentar de novo
               </button>
@@ -300,17 +296,17 @@ export function Desejos({ aberta, eu }: Props) {
           )}
           {dados && abertos.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">
-              {realizados.length === 0 ? 'Nenhum desejo aqui ainda.' : 'Nenhum desejo em aberto.'}
+              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda.` : `Nenhum ${nome} em aberto.`}
             </p>
           )}
           {abertos.length > 0 && (
-            <ul aria-label="Desejos" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
+            <ul aria-label="Abertos" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
               {abertos.map(cartao)}
             </ul>
           )}
-          {/* Os realizados ficam em arquivo, recolhidos no fim da parte: dá para desmarcar ou apagar. */}
+          {/* Os realizados ficam em arquivo, recolhidos no fim da lista: dá para desmarcar ou apagar. */}
           {realizados.length > 0 && (
-            <details key={parte} className="flex flex-col gap-3">
+            <details className="flex flex-col gap-3">
               <summary className="cursor-pointer py-3 font-semibold text-secundario">Realizados ({realizados.length})</summary>
               <ul aria-label="Realizados" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
                 {realizados.map(cartao)}

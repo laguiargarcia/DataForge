@@ -1,6 +1,6 @@
 ---
 topic: "Tela dos desejos"
-read_when: "When changing the Desejos screen of the ninho: its parts per person and Nós dois, editing a wish, notes and links, or the surprise gift"
+read_when: "When changing the Desejos screens of the ninho ('Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
 code:
   - ninho/telas/src/desejos
 status: pronto
@@ -10,14 +10,23 @@ status: pronto
 
 ## What it does, and what not
 
-- Reads `/api/desejos` and `/api/pessoas` together (`src/desejos/Desejos.tsx::lerDados`); the parts are
-  one per person and "Nós dois" (`src/desejos/api.ts::partes`, `::DOS_DOIS`).
-- Opens on the last part used on this device, else the part of who logged in, else Nós dois
-  (`src/desejos/api.ts::parteInicial`); the part is kept in `localStorage` key `ninho.desejos.parte`, and the
-  screen just forgets without storage (`src/desejos/api.ts::lerParteGuardada`, `::guardarParte`).
-- Create, edit title, move part, mark fulfilled, delete, add and delete notes, mark and unmark the
+- The module opens on the index (`src/desejos/Listas.tsx::Listas`, labelled "Listas" in the bar; the
+  module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
+  ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
+  person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
+  "+ Nova lista" asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
+  never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
+  colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
+  is open and re-reads on coming back.
+- The screen of one list (`src/desejos/Desejos.tsx::Desejos`) gets the list the index opened and
+  `aoVoltar`; it reads that list's wishes, the lists and the people together (`/api/desejos?lista=`,
+  `/api/desejos/listas`, `/api/pessoas`) and shows the list as the server sends it now, else as the
+  index gave it. Whoever mounts it keys it by the list id, so another list starts afresh.
+- "Mover para" offers this list and the others not archived (`src/desejos/api.ts::destinos`), each
+  with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
+- Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark and unmark the
   gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desmarcarPresente`; the screen's description is
-  `src/desejos/Desejos.tsx:11-17`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+  `src/desejos/Desejos.tsx:11-18`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 
 ## Rules and invariants
@@ -25,20 +34,23 @@ status: pronto
 - A note is a link only when the server says so, and its text goes in `href` as text, never as built
   HTML (`src/desejos/Desejos.tsx::TextoDaAnotacao`).
 - The gift mark only shows what the server sends (`presente` is null for the owner) and is never
-  optimistic (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::acaoDoPresente`); the secret is the
+  optimistic; "Vou dar este" shows only on a 'desejos' list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::acaoDoPresente`); the secret is the
   server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
   data").
 - The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts::LIMITE_TITULO` and the two after it).
 
 ## How to run and test
 
-`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nos Desejos, cria um desejo dos dois…"
-(create, link, move, fulfil, delete), "o presente-surpresa…" (the gift, seen by two people), "nos Desejos,
-o Enter antes de os desejos chegarem…" (an Enter before the load) and "nos Desejos, um título recusado…"
+`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
+(create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista simples dos dois…" (create,
+pin, open, add, back, archive), "o presente-surpresa…" (the gift, seen by two people), "nas Listas, o Enter
+antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Listas, um título recusado…"
 (refused title, long text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
+- The headless Chromium of Linux (dev, CI) has no emoji font: the list icons show as empty boxes in
+  its screenshots, while the phone draws them.
 - An open card is keyed by id and fulfilled state, so a wish fulfilled by the other person closes
   instead of opening inside the collapsed archive (`src/desejos/Desejos.tsx::Desejos`).
 

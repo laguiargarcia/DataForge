@@ -1,6 +1,5 @@
-// Cliente das rotas da lista de desejos (ninho/desejos/rotas.py) e das pessoas da casa (/api/pessoas,
-// ninho/servidor/app.py), e as contas da tela: as três partes (de cada pessoa e dos dois) e a parte
-// guardada no aparelho.
+// Cliente das rotas das listas e dos desejos (ninho/desejos/rotas.py) e das pessoas da casa
+// (/api/pessoas, ninho/servidor/app.py), e as contas da tela de uma lista.
 
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 import type { Pessoa } from '../pessoas'
@@ -15,12 +14,12 @@ export type Anotacao = { id: string; texto: string; link: boolean }
  * pediu. */
 export type Presente = { de: string; meu: boolean }
 
-/** Um desejo, como ninho/desejos/desejos.py o devolve (horas em ISO, UTC). `de_quem` é o id de uma
- * pessoa, ou null para os dois. `presente` é null para o dono sempre: o servidor decide o segredo. */
+/** Um desejo, como ninho/desejos/desejos.py o devolve (horas em ISO, UTC): mora na lista `lista_id`.
+ * `presente` é null para o dono sempre: o servidor decide o segredo. */
 export type Desejo = {
   id: string
   titulo: string
-  de_quem: string | null
+  lista_id: string
   adicionado_por: string
   realizado: boolean
   realizado_em: string | null
@@ -29,19 +28,48 @@ export type Desejo = {
   presente: Presente | null
 }
 
-export type Edicao = { titulo?: string; de_quem?: string | null; realizado?: boolean }
+export type Edicao = { titulo?: string; lista_id?: string; realizado?: boolean }
 
-/** Os limites de ninho/desejos/desejos.py: título, anotação e anotações por desejo. */
+/** Uma lista, como o servidor a manda a quem a vê (uma lista escondida de alguém nunca chega a essa
+ * pessoa). `dono` é o id de uma pessoa, ou null para os dois; `escondida_de`, o de quem não a vê. */
+export type Lista = {
+  id: string
+  nome: string
+  icone: string
+  cor: string
+  tipo: 'desejos' | 'simples'
+  dono: string | null
+  escondida_de: string | null
+  fixada: boolean
+  arquivada: boolean
+}
+
+/** Uma lista nova: o dono não muda depois. */
+export type NovaLista = Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'dono'> &
+  Partial<Pick<Lista, 'escondida_de' | 'fixada' | 'arquivada'>>
+export type EdicaoLista = Partial<Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'escondida_de' | 'fixada' | 'arquivada'>>
+
+/** Os limites de ninho/desejos/desejos.py: título, anotação, anotações por desejo e nome de lista. */
 export const LIMITE_TITULO = 200
 export const LIMITE_ANOTACAO = 2000
 export const LIMITE_ANOTACOES = 50
+export const LIMITE_NOME = 60
 
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
   pedirAoServidor<T>(metodo, `api/desejos${caminho}`, corpo)
 
-/** Todos os desejos: os não realizados primeiro (mais novos em cima), depois os realizados. */
-export const lerDesejos = () => pedir<{ desejos: Desejo[] }>('GET', '').then(c => c.desejos)
-export const adicionar = (titulo: string, de_quem: string | null) => pedir<Desejo>('POST', '', { titulo, de_quem })
+/** As listas que quem entrou vê, na ordem do servidor. */
+export const lerListas = () => pedir<{ listas: Lista[] }>('GET', '/listas').then(c => c.listas)
+export const criarLista = (lista: NovaLista) => pedir<Lista>('POST', '/listas', lista)
+export const editarLista = (id: string, mudancas: EdicaoLista) => pedir<Lista>('PATCH', `/listas/${segmento(id)}`, mudancas)
+/** Só uma lista vazia se apaga: com itens, o servidor recusa. */
+export const apagarLista = (id: string) => pedir<void>('DELETE', `/listas/${segmento(id)}`)
+
+/** Os desejos da <lista>, ou de todas as que quem entrou vê: os não realizados primeiro (mais novos
+ * em cima), depois os realizados. */
+export const lerDesejos = (lista?: string) =>
+  pedir<{ desejos: Desejo[] }>('GET', lista === undefined ? '' : `?${new URLSearchParams({ lista })}`).then(c => c.desejos)
+export const adicionar = (titulo: string, lista_id: string) => pedir<Desejo>('POST', '', { titulo, lista_id })
 export const editar = (id: string, mudancas: Edicao) => pedir<Desejo>('PATCH', `/${segmento(id)}`, mudancas)
 export const apagar = (id: string) => pedir<void>('DELETE', `/${segmento(id)}`)
 export const anotar = (id: string, texto: string) => pedir<Desejo>('POST', `/${segmento(id)}/anotacoes`, { texto })
@@ -52,56 +80,55 @@ export const marcarPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(
 /** "Não vou mais dar": só quem marcou desmarca. */
 export const desmarcarPresente = (id: string) => pedir<void>('DELETE', `/${segmento(id)}/presente`)
 
-/** O que a tela oferece a <eu> no desejo, onde o servidor aceitaria: marcar (o desejo é de outra
- * pessoa e ninguém marcou), desmarcar (a marca é de <eu>) ou nada (é dos dois, é de <eu>, ou outra
- * pessoa já vai dar). */
-export function acaoDoPresente(desejo: Desejo, eu: string): 'marcar' | 'desmarcar' | null {
-  if (desejo.de_quem === null || desejo.de_quem === eu) return null
+/** O que a tela oferece a <eu> num desejo da <lista>, onde o servidor aceitaria: marcar (a lista é
+ * de desejos de outra pessoa e ninguém marcou), desmarcar (a marca é de <eu>) ou nada (a lista é
+ * simples, dos dois ou de <eu>, ou outra pessoa já vai dar). */
+export function acaoDoPresente(desejo: Desejo, lista: Lista, eu: string): 'marcar' | 'desmarcar' | null {
+  if (lista.tipo !== 'desejos' || lista.dono === null || lista.dono === eu) return null
   if (desejo.presente === null) return 'marcar'
   return desejo.presente.meu ? 'desmarcar' : null
 }
 
-/** A chave da parte dos dois: o id de uma pessoa nunca é vazio. */
-export const DOS_DOIS = ''
+/** De quem é a lista, para mostrar: o nome do dono, ou "Nós dois"; vazio para quem não está mais na casa. */
+export const donoDaLista = (lista: Lista, pessoas: readonly Pessoa[]) =>
+  lista.dono === null ? 'Nós dois' : (pessoas.find(p => p.id === lista.dono)?.nome ?? '')
 
-export type Parte = { chave: string; rotulo: string }
+/** As listas para onde um desejo da <atual> pode ir, e a própria: as outras arquivadas ficam fora. */
+export const destinos = (listas: readonly Lista[], atual: Lista) =>
+  [atual, ...listas.filter(l => l.id !== atual.id && !l.arquivada)]
 
-/** As partes da tela: uma por pessoa, na ordem do servidor, e a dos dois no fim. */
-export const partes = (pessoas: readonly Pessoa[]): Parte[] =>
-  [...pessoas.map(p => ({ chave: p.id, rotulo: p.nome })), { chave: DOS_DOIS, rotulo: 'Nós dois' }]
+export type Grupo = { chave: string; rotulo: string; listas: Lista[] }
 
-/** A chave da parte de um desejo. */
-export const parteDe = (desejo: Desejo) => desejo.de_quem ?? DOS_DOIS
-
-/** Os desejos de uma parte, na ordem em que vieram: os abertos e os realizados. */
-export function daParte(desejos: readonly Desejo[], chave: string): { abertos: Desejo[]; realizados: Desejo[] } {
-  const da = desejos.filter(d => parteDe(d) === chave)
-  return { abertos: da.filter(d => !d.realizado), realizados: da.filter(d => d.realizado) }
+/** O índice: as fixadas no alto; depois um grupo por dono (cada pessoa, na ordem do servidor, os dois,
+ * e as de quem não está mais na casa), só os que têm lista; as arquivadas à parte, no fim. Cada lista
+ * aparece uma vez só, na ordem do servidor. */
+export function indice(listas: readonly Lista[], pessoas: readonly Pessoa[]): { fixadas: Lista[]; grupos: Grupo[]; arquivadas: Lista[] } {
+  const ativas = listas.filter(l => !l.arquivada)
+  const soltas = ativas.filter(l => !l.fixada)
+  const naCasa = new Set(pessoas.map(p => p.id))
+  const grupos: Grupo[] = [
+    ...pessoas.map(p => ({ chave: p.id, rotulo: `De ${p.nome}`, listas: soltas.filter(l => l.dono === p.id) })),
+    { chave: 'dos-dois', rotulo: 'Dos dois', listas: soltas.filter(l => l.dono === null) },
+    { chave: 'de-quem-saiu', rotulo: 'De quem saiu da casa', listas: soltas.filter(l => l.dono !== null && !naCasa.has(l.dono)) },
+  ]
+  return { fixadas: ativas.filter(l => l.fixada), grupos: grupos.filter(g => g.listas.length > 0), arquivadas: listas.filter(l => l.arquivada) }
 }
 
-/** A parte a abrir: a guardada no aparelho, se ainda existe; senão a de quem entrou; senão a dos dois. */
-export function parteInicial(guardada: string | null, todas: readonly Parte[], eu: string): string {
-  const existe = (chave: string | null) => chave !== null && todas.some(p => p.chave === chave)
-  if (existe(guardada)) return guardada!
-  return existe(eu) ? eu : DOS_DOIS
+/** Quantos itens a lista tem: em aberto e ao todo (só uma lista sem nenhum se apaga). */
+export function contagem(desejos: readonly Desejo[], lista: string): { abertos: number; todos: number } {
+  const da = desejos.filter(d => d.lista_id === lista)
+  return { abertos: da.filter(d => !d.realizado).length, todos: da.length }
 }
 
-// A última parte usada fica no aparelho. Sem armazenamento (modo privado, dado bloqueado) a tela
-// segue sem lembrar, nunca quebra.
-const CHAVE = 'ninho.desejos.parte'
+/** Os ícones e as cores para escolher numa lista: as cores das listas de ninho/identidade/README.md,
+ * claras, de fundo, com o texto escuro por cima. */
+export const ICONES = ['🎁', '📚', '🎬', '🍽️', '✈️', '💡', '🏠', '🎵', '🛍️', '⭐'] as const
+export const CORES = [
+  { cor: '#99b2d9', nome: 'Azul' }, { cor: '#addcaa', nome: 'Verde' }, { cor: '#f2c6c2', nome: 'Rosa' },
+  { cor: '#f3dc9b', nome: 'Amarelo' }, { cor: '#cfc3e8', nome: 'Lilás' }, { cor: '#bfe0e3', nome: 'Água' },
+] as const
 
-export function lerParteGuardada(): string | null {
-  try {
-    return localStorage.getItem(CHAVE)
-  } catch {
-    return null
-  }
-}
-
-export function guardarParte(chave: string): void {
-  try {
-    localStorage.setItem(CHAVE, chave)
-  } catch {
-    // sem armazenamento: a próxima abertura volta à parte de quem entrou
-  }
-}
+/** De quem uma lista nova pode ser escondida: de uma pessoa da casa que não é o dono nem quem cria
+ * (o servidor recusa as duas), e de ninguém numa lista dos dois. */
+export const escondivelDe = (pessoas: readonly Pessoa[], dono: string | null, eu: string) =>
+  dono === null ? [] : pessoas.filter(p => p.id !== dono && p.id !== eu)
