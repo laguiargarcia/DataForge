@@ -35,7 +35,7 @@ def _holding(**overrides) -> dict:
         "currencyCode": "BRL", "balance": "1987.40", "amount": "2013.55",
         "amountOriginal": "1906.25", "amountProfit": None, "amountWithdrawal": "1987.40",
         "taxes": "26.15", "value": "0.01056288", "quantity": "190625",
-        "ingested_at": "2026-01-01",  # A16: day-granular stamp
+        "ingested_at": "2026-01-01",  # the bare day of a fetch before df-5exw.1
     }
     base.update(overrides)
     return base

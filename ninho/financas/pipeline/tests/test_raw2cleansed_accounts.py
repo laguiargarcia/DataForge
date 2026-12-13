@@ -342,10 +342,12 @@ ITEM_COLS = ["id", "item", "status", "lastUpdatedAt", "ingested_at"]
 
 
 def _write_items(raw_root: Path, day: str, items: list[tuple]) -> None:
-    """One raw.items partition, all text as landing2raw writes it: each item as (id, position, lastUpdatedAt)."""
+    """One raw.items partition, all text as landing2raw writes it: each item as (id, position, lastUpdatedAt),
+    or (id, position, lastUpdatedAt, ingested_at) for a day with more than one fetch."""
     part_dir = raw_root / "items" / f"ingestion_date={day}"
     part_dir.mkdir(parents=True, exist_ok=True)
-    rows = [{"id": i, "item": p, "status": "UPDATED", "lastUpdatedAt": u, "ingested_at": day} for i, p, u in items]
+    rows = [{"id": i[0], "item": i[1], "status": "UPDATED", "lastUpdatedAt": i[2],
+             "ingested_at": i[3] if len(i) > 3 else day} for i in items]
     pl.DataFrame(rows, schema={c: pl.Utf8 for c in ITEM_COLS}).write_parquet(str(part_dir / "data.parquet"))
 
 
@@ -372,6 +374,15 @@ def test_an_item_never_updated_is_stale_and_an_accepted_item_is_quiet(tmp_path):
     _write_items(tmp_path / "raw", "2026-06-20", [("item-novo", "1", None), ("item-parado", "2", "2025-12-01")])
     assert [f["keys"] for f in _item_findings(tmp_path)] == [["1", "2"]]
     assert _item_findings(tmp_path, STOPPED_ITEMS_OK=["item-parado", "item-novo"]) == []
+
+
+def test_only_the_days_last_fetch_of_the_items_counts(tmp_path):
+    # df-5exw.1: the item reconnected between the morning and the evening fetch of one day is fresh.
+    _write_items(tmp_path / "raw", "2026-06-20", [
+        ("item-a", "1", "2026-06-01T05:00:00.000Z", "2026-06-20T06:00:00.000000Z"),
+        ("item-a", "1", "2026-06-20T19:00:00.000Z", "2026-06-20T20:00:00.000000Z"),
+    ])
+    assert _item_findings(tmp_path) == []
 
 
 def test_only_the_latest_fetch_of_the_items_counts(tmp_path):

@@ -103,7 +103,7 @@ def _truncated_file(ws):
 
 
 def _partition_copied(ws):
-    # A copy of the latest partition under another day: its ingested_at is not that day (A16), and a
+    # A copy of the latest partition under another day: its ingested_at is not on that day, and a
     # later copy would win latest_by_key over the fetches in between (df-ahua.4.1).
     src = ws / "data" / "raw" / "transactions" / f"ingestion_date={D2}"
     shutil.copytree(src, src.parent / f"ingestion_date={D3}")

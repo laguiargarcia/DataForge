@@ -808,7 +808,7 @@ def paid_bill_without_payment_leg_rule(stmts, fact, today=None):
 def read_raw(files):
     # Combine raw partitions (all text; diagonal_relaxed unions the column sets, which differ per
     # fetch, and fills what is missing with null), each with the day of its path as `ingestion_date`
-    # (A16: ingested_at is that day; the raw rules check it, df-ahua.4.1).
+    # (ingested_at, the fetch's instant, falls on that day; the raw rules check it, df-ahua.4.1).
     return pl.concat([pl.read_parquet(f).with_columns(
         ingestion_date=pl.lit(Path(f).parent.name.split("=", 1)[1])) for f in files],
         how="diagonal_relaxed")
