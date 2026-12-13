@@ -169,11 +169,13 @@ def decidir(workspace: Path, pessoa: str, financistas: list[str], transacao_id: 
     gravar(workspace, financistas, "salvar_decisao", pessoa, transacao_id, decisao, mesmo_que, motivo,
            caso["status"], caso["amount"])
     with aberto(workspace, financistas) as conn:
-        return edicao.ler_decisoes(conn, pessoa).filter(pl.col("transacao_id") == transacao_id).row(0, named=True)
+        gravada = edicao.ler_decisoes(conn, pessoa).filter(
+            (pl.col("transacao_id") == transacao_id) & (pl.col("motivo_respondido") == motivo))
+    return gravada.row(0, named=True)
 
 
-def desfazer_decisao(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str) -> None:
-    gravar(workspace, financistas, "excluir_decisao", pessoa, transacao_id)
+def desfazer_decisao(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str, motivo: str) -> None:
+    gravar(workspace, financistas, "excluir_decisao", pessoa, transacao_id, motivo)
 
 
 def desfazer_explicacao(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str) -> None:

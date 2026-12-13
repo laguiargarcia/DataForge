@@ -21,7 +21,8 @@ CASO = {"transacao_id": "t-ana-1", "motivo": SUMIU}
 def _suspeitos(workspace) -> None:
     """The published queue: two cases of ana's (one entry under two reasons) and one of beto's."""
     linhas = [("t-ana-1", IDS["ana"], "PENDING", -12.5, SUMIU), ("t-ana-1", IDS["ana"], "PENDING", -12.5, UMA),
-              ("t-ana-2", IDS["ana"], "POSTED", 30.0, UMA), ("t-beto-1", IDS["beto"], "PENDING", -7.0, SUMIU)]
+              ("t-ana-2", IDS["ana"], "POSTED", 30.0, UMA), ("t-ana-3", IDS["ana"], None, 5.0, UMA),
+              ("t-beto-1", IDS["beto"], "PENDING", -7.0, SUMIU)]
     pl.DataFrame([{"transaction_id": t, "account_uuid": "conta-falsa", "pessoa": p, "date": date(2026, 3, 5),
                    "amount": valor, "description": "LOJA FALSA", "status": status, "motivo": motivo,
                    "primeira_coleta": date(2026, 3, 5), "ultima_coleta": date(2026, 3, 5), "n_coletas": 1}
@@ -51,7 +52,7 @@ def test_sem_sessao_e_sem_o_modulo_as_rotas_de_decisao_recusam(cliente):
     assert cliente.put(ROTA, json={**CASO, "decisao": "e_real"}).status_code == 401
     assert cliente.get(ROTA, auth=BETO).status_code == 403
     assert cliente.put(ROTA, json={**CASO, "decisao": "e_real"}, auth=BETO).status_code == 403
-    assert cliente.request("DELETE", ROTA, json={"transacao_id": "t-ana-1"}, auth=BETO).status_code == 403
+    assert cliente.request("DELETE", ROTA, json=CASO, auth=BETO).status_code == 403
 
 
 def test_decidir_grava_o_motivo_e_o_estado_visto_sobe_a_versao_e_aparece_na_leitura(cliente, com_fila):
@@ -69,14 +70,21 @@ def test_decidir_grava_o_motivo_e_o_estado_visto_sobe_a_versao_e_aparece_na_leit
     assert _decisoes(cliente) == [r.json()]
 
 
-def test_e_real_guarda_o_motivo_a_que_respondeu_e_decidir_de_novo_troca(cliente, com_fila):
+def test_e_real_e_um_por_motivo_e_troca_o_nao_e_real_do_lancamento(cliente, com_fila):
     cliente.put(ROTA, json={**CASO, "decisao": "nao_e_real"}, auth=AUTH)
 
     r = cliente.put(ROTA, json={"transacao_id": "t-ana-1", "motivo": UMA, "decisao": "e_real"}, auth=AUTH)
 
     assert r.status_code == 200, r.text
-    assert [(d["transacao_id"], d["decisao"], d["motivo_respondido"]) for d in _decisoes(cliente)] == [
-        ("t-ana-1", "e_real", UMA)]
+    assert [(d["decisao"], d["motivo_respondido"]) for d in _decisoes(cliente)] == [("e_real", UMA)]
+    assert cliente.put(ROTA, json={**CASO, "decisao": "e_real"}, auth=AUTH).status_code == 200
+    assert [(d["decisao"], d["motivo_respondido"]) for d in _decisoes(cliente)] == [("e_real", SUMIU), ("e_real", UMA)]
+
+
+def test_um_caso_publicado_sem_status_e_decidido_com_o_status_visto_nulo(cliente, com_fila):
+    r = cliente.put(ROTA, json={"transacao_id": "t-ana-3", "motivo": UMA, "decisao": "e_real"}, auth=AUTH)
+
+    assert (r.status_code, r.json()["status_visto"], r.json()["valor_visto"]) == (200, None, 5.0)
 
 
 def test_sao_o_mesmo_aponta_um_lancamento_da_fila_ou_publicado_da_pessoa(cliente, com_fila):
@@ -118,7 +126,7 @@ def test_quem_nao_e_dono_da_conta_nao_decide_nem_ve_nem_desfaz_a_decisao_de_outr
 
     assert cliente.put(ROTA, json={**CASO, "decisao": "e_real"}, auth=BETO).status_code == 404
     assert _decisoes(cliente, BETO) == []
-    assert cliente.request("DELETE", ROTA, json={"transacao_id": "t-ana-1"}, auth=BETO).status_code == 404
+    assert cliente.request("DELETE", ROTA, json=CASO, auth=BETO).status_code == 404
     assert cliente.put(ROTA + f"?pessoa={IDS['ana']}", json={**CASO, "decisao": "e_real"}, auth=BETO).status_code == 403
     assert [d["decisao"] for d in _decisoes(cliente)] == ["nao_e_real"]
 
@@ -127,10 +135,10 @@ def test_desfazer_a_decisao_apaga_sobe_a_versao_e_desfazer_de_novo_e_404(cliente
     cliente.put(ROTA, json={**CASO, "decisao": "nao_e_real"}, auth=AUTH)
     antes = _versao(cliente, AUTH)
 
-    assert cliente.request("DELETE", ROTA, json={"transacao_id": "t-ana-1"}, auth=AUTH).status_code == 204
+    assert cliente.request("DELETE", ROTA, json=CASO, auth=AUTH).status_code == 204
 
     assert (_decisoes(cliente), _versao(cliente, AUTH)) == ([], antes + 1)
-    assert cliente.request("DELETE", ROTA, json={"transacao_id": "t-ana-1"}, auth=AUTH).status_code == 404
+    assert cliente.request("DELETE", ROTA, json=CASO, auth=AUTH).status_code == 404
 
 
 def test_decisao_fora_da_lista_e_422_e_corpo_fora_da_forma_nao_devolve_o_id(cliente, com_fila):
@@ -144,8 +152,18 @@ def test_decisao_fora_da_lista_e_422_e_corpo_fora_da_forma_nao_devolve_o_id(clie
 def test_sem_a_fila_publicada_decidir_e_503_e_ler_as_decisoes_responde(cliente, com_fila):
     shutil.rmtree(com_fila / "data" / "curated" / leitura.SUSPEITOS)
 
-    assert cliente.put(ROTA, json={**CASO, "decisao": "nao_e_real"}, auth=AUTH).status_code == 503
+    r = cliente.put(ROTA, json={**CASO, "decisao": "nao_e_real"}, auth=AUTH)
+
+    assert (r.status_code, r.json()) == (503, {"detail": f"tabela publicada ausente: {leitura.SUSPEITOS}"})
     assert _decisoes(cliente) == []
+
+
+def test_sem_as_transacoes_publicadas_o_503_de_sao_o_mesmo_diz_essa_tabela(cliente, com_fila):
+    shutil.rmtree(com_fila / "data" / "curated" / leitura.TABELA)
+
+    r = cliente.put(ROTA, json={**CASO, "decisao": "sao_o_mesmo", "mesmo_que": "t-ana-2"}, auth=AUTH)
+
+    assert (r.status_code, r.json()) == (503, {"detail": f"tabela publicada ausente: {leitura.TABELA}"})
 
 
 def test_as_linhas_sem_dono_nao_tem_decisoes_e_so_o_admin_as_pede(cliente, banco):

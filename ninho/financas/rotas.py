@@ -305,13 +305,13 @@ def desfazer_explicacao(corpo: Intervalo, pessoa: Propria, financistas: Financis
         raise _recusada(recusa) from recusa
 
 
-class Decisao(Transacao):
+class Caso(Transacao):
+    motivo: str   # the reason the entry is in the queue: which case of it the person answers
+
+
+class Decisao(Caso):
     decisao: str
-    motivo: str                    # the reason the entry is in the queue: which case of it the person answers
     mesmo_que: str | None = None   # only with "sao_o_mesmo": the entry that stays
-
-
-_SUSPEITOS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.SUSPEITOS}")
 
 
 @rotas.get(_DECISOES)
@@ -326,22 +326,24 @@ def ler_decisoes(dono: DeQuem, financistas: Financistas, workspace: Workspace) -
 
 @rotas.put(_DECISOES)
 def decidir(corpo: Decisao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> dict:
-    """Record the person's answer to one case of her queue ("nao_e_real", "e_real" or "sao_o_mesmo");
-    the published tables change at the next "apply". A case not in her queue is 404."""
+    """Record the person's answer to one case of her queue ("nao_e_real", "e_real" or "sao_o_mesmo"): an
+    "e_real" is one per reason, the other two one per entry and replace what it had; the published tables
+    change at the next "apply". A case not in her queue is 404."""
     try:
         return edicoes.decidir(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.decisao,
                                corpo.motivo, corpo.mesmo_que)
     except leitura.TabelaAusente as erro:
-        raise _SUSPEITOS_AUSENTES from erro
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
+                            f"tabela publicada ausente: {Path(str(erro)).name}") from erro
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 
 
 @rotas.delete(_DECISOES, status_code=status.HTTP_204_NO_CONTENT)
-def desfazer_decisao(corpo: Transacao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
-    """Undo the person's decision on the entry; 404 when it has none of hers."""
+def desfazer_decisao(corpo: Caso, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
+    """Undo the person's answer to one case (the entry and the reason); 404 when the case has none of hers."""
     try:
-        edicoes.desfazer_decisao(workspace, pessoa["id"], financistas, corpo.transacao_id)
+        edicoes.desfazer_decisao(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.motivo)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 

@@ -864,9 +864,36 @@ def test_gravar_trocar_e_desfazer_cada_decisao_sobe_so_a_versao_de_quem_decidiu(
         assert _decisoes(conn, ANA)[0] == (TX_A, "sao_o_mesmo", TX_B, "pendente_que_sumiu", "PENDING", -12.5)
         assert ler_decisoes(conn, ANA)["decidido_em"].str.ends_with("+00:00").all()
 
-        excluir_decisao(conn, ANA, TX_A)
+        excluir_decisao(conn, ANA, TX_A, "pendente_que_sumiu")
         assert [d[0] for d in _decisoes(conn, ANA)] == [TX_B]
         assert ler_versao(conn, ANA) == 4
+
+
+def test_e_real_e_um_por_motivo_e_nao_e_real_ou_sao_o_mesmo_tiram_tudo_o_que_o_lancamento_tinha(tmp_path):
+    """"É real" protege só contra o motivo respondido (df-5exw): o mesmo lançamento na fila por dois motivos
+    precisa das duas respostas, senão a primeira voltaria à fila quando a segunda a trocasse."""
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_decisao(conn, ANA, TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -1.0)
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "uma_coleta_so", "PENDING", -1.0)   # tira o "não é real"
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "pendente_que_sumiu", "PENDING", -1.0)
+        assert [(d[1], d[3]) for d in _decisoes(conn, ANA)] == [("e_real", "pendente_que_sumiu"), ("e_real", "uma_coleta_so")]
+
+        excluir_decisao(conn, ANA, TX_A, "uma_coleta_so")   # desfazer é por caso
+        assert [(d[1], d[3]) for d in _decisoes(conn, ANA)] == [("e_real", "pendente_que_sumiu")]
+
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "uma_coleta_so", "PENDING", -1.0)
+        salvar_decisao(conn, ANA, TX_A, "nao_e_real", None, "uma_coleta_so", "PENDING", -1.0)
+        assert [(d[1], d[3]) for d in _decisoes(conn, ANA)] == [("nao_e_real", "uma_coleta_so")]
+        with pytest.raises(Recusa) as recusa:
+            excluir_decisao(conn, ANA, TX_A, "pendente_que_sumiu")
+        assert recusa.value.motivo == "ausente"
+
+
+def test_um_caso_sem_status_publicado_tambem_e_decidido(tmp_path):
+    """O raw só acusa status nulo como suspeito: o caso chega à fila assim e a pessoa decide."""
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "uma_coleta_so", None, 5.0)
+        assert _decisoes(conn, ANA) == [(TX_A, "e_real", None, "uma_coleta_so", None, 5.0)]
 
 
 def test_cada_pessoa_tem_as_suas_decisoes_e_a_de_outra_nao_existe_para_ela(tmp_path):
@@ -874,25 +901,24 @@ def test_cada_pessoa_tem_as_suas_decisoes_e_a_de_outra_nao_existe_para_ela(tmp_p
         salvar_decisao(conn, BETO, TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -1.0)
         assert _decisoes(conn, ANA) == []
         with pytest.raises(Recusa) as recusa:
-            excluir_decisao(conn, ANA, TX_A)
+            excluir_decisao(conn, ANA, TX_A, "pendente_que_sumiu")
         assert recusa.value.motivo == "ausente"
         assert (len(_decisoes(conn, BETO)), ler_versao(conn, ANA)) == (1, 0)
 
 
-@pytest.mark.parametrize(("transacao", "decisao", "mesmo_que", "motivo", "status"), [
-    (TX_A, "talvez", None, "uma_coleta_so", "POSTED"),           # fora da lista
-    (TX_A, "sao_o_mesmo", None, "uma_coleta_so", "POSTED"),      # "são o mesmo" sem o outro
-    (TX_A, "sao_o_mesmo", "  ", "uma_coleta_so", "POSTED"),
-    (TX_A, "sao_o_mesmo", TX_A, "uma_coleta_so", "POSTED"),      # o mesmo que ele próprio
-    (TX_A, "e_real", TX_B, "uma_coleta_so", "POSTED"),           # só "são o mesmo" aponta outro
-    (TX_A, "nao_e_real", None, " ", "POSTED"),                   # sem motivo
-    (TX_A, "nao_e_real", None, "uma_coleta_so", ""),             # sem o status visto
-    ("  ", "nao_e_real", None, "uma_coleta_so", "POSTED"),
+@pytest.mark.parametrize(("transacao", "decisao", "mesmo_que", "motivo"), [
+    (TX_A, "talvez", None, "uma_coleta_so"),           # fora da lista
+    (TX_A, "sao_o_mesmo", None, "uma_coleta_so"),      # "são o mesmo" sem o outro
+    (TX_A, "sao_o_mesmo", "  ", "uma_coleta_so"),
+    (TX_A, "sao_o_mesmo", TX_A, "uma_coleta_so"),      # o mesmo que ele próprio
+    (TX_A, "e_real", TX_B, "uma_coleta_so"),           # só "são o mesmo" aponta outro
+    (TX_A, "nao_e_real", None, " "),                   # sem motivo
+    ("  ", "nao_e_real", None, "uma_coleta_so"),
 ])
-def test_decisao_fora_da_forma_e_recusada_sem_gravar(tmp_path, transacao, decisao, mesmo_que, motivo, status):  # noqa: PLR0913 -- o tmp_path e os cinco campos do parametrize
+def test_decisao_fora_da_forma_e_recusada_sem_gravar(tmp_path, transacao, decisao, mesmo_que, motivo):
     with closing(abrir(tmp_path / "edicao.db")) as conn:
         with pytest.raises(Recusa) as recusa:
-            salvar_decisao(conn, ANA, transacao, decisao, mesmo_que, motivo, status, 1.0)
+            salvar_decisao(conn, ANA, transacao, decisao, mesmo_que, motivo, "POSTED", 1.0)
         assert recusa.value.motivo == "invalido"
         assert (_decisoes(conn, ANA), ler_versao(conn, ANA)) == ([], 0)
 
