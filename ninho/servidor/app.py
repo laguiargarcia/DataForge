@@ -35,7 +35,7 @@ from pydantic import BaseModel, Field
 
 from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, EXPLICACOES, rotas as rotas_financas, rotas_admin as rotas_contas
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, EXPLICACOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import dependencias, sessoes
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir, exigir_admin
@@ -58,21 +58,24 @@ async def renovar_cookie(request: Request, call_next: Callable[[Request], Awaita
     return response
 
 
+# The fixed 422 of each route whose body carries what must not be said back.
+_FORA_DA_FORMA = {
+    ENTRAR: "nome e senha fora da forma esperada",
+    CONTAS_E_DONOS: "conta e dono fora da forma esperada",
+    APELIDO: "investimento e apelido fora da forma esperada",
+    CORRECOES: "transação e subcategoria fora da forma esperada",
+    DECISOES: "lançamento, decisão e motivo fora da forma esperada",
+    EXPLICACOES: "conta, fim do intervalo e motivo fora da forma esperada",
+}
+
+
 @app.exception_handler(RequestValidationError)
 async def corpo_invalido(request: Request, erro: RequestValidationError) -> Response:
     """FastAPI's 422 says back what was sent: at the login that would be the password, at the
     owners' route an account's id."""
-    if request.url.path == ENTRAR:
-        return JSONResponse({"detail": "nome e senha fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
-    if request.url.path == CONTAS_E_DONOS:
-        return JSONResponse({"detail": "conta e dono fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
-    if request.url.path == APELIDO:
-        return JSONResponse({"detail": "investimento e apelido fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
-    if request.url.path == CORRECOES:
-        return JSONResponse({"detail": "transação e subcategoria fora da forma esperada"}, status.HTTP_422_UNPROCESSABLE_CONTENT)
-    if request.url.path == EXPLICACOES:
-        return JSONResponse({"detail": "conta, fim do intervalo e motivo fora da forma esperada"},
-                            status.HTTP_422_UNPROCESSABLE_CONTENT)
+    mensagem = _FORA_DA_FORMA.get(request.url.path)
+    if mensagem is not None:
+        return JSONResponse({"detail": mensagem}, status.HTTP_422_UNPROCESSABLE_CONTENT)
     return await request_validation_exception_handler(request, erro)
 
 

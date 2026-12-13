@@ -24,6 +24,10 @@ com as edições dele, para que o dicionário e as contas sigam da mesma pessoa.
 O apelido de um investimento (df-jppv.2) é a tabela `apelidos_investimento` (pessoa, holding_uuid ->
 apelido): o nome que a pessoa dá a um holding, no lugar do que o banco manda. É uma edição dela como as
 outras: sobe a versão dela, faz dela dona de edições e passa na adoção; só não existia antes das pessoas.
+
+As decisões de existência (df-5exw.9) são a tabela `decisoes`: a resposta da pessoa a um caso da fila de
+lançamentos suspeitos ("não é real", "é real", "são o mesmo"), com o motivo do caso e o estado (status e
+valor) que ela viu. São edições dela como as outras; o pipeline as lê com `ler_decisoes`.
 """
 import sqlite3
 from collections.abc import Iterator
@@ -48,7 +52,16 @@ T_EXPLICACOES = f"{PREFIXO}explicacoes"
 T_VERSAO = f"{PREFIXO}versao"
 T_DONOS = f"{PREFIXO}contas_donos"
 T_APELIDOS = f"{PREFIXO}apelidos_investimento"
+T_DECISOES = f"{PREFIXO}decisoes"
 APELIDO_MAXIMO = 80
+
+# O que a pessoa decide sobre um lançamento da fila (df-5exw, R4): que ele não existe, que existe (vale só
+# contra o motivo a que respondeu) ou que é o mesmo que outro lançamento (`mesmo_que`, o que fica).
+NAO_E_REAL, E_REAL, SAO_O_MESMO = "nao_e_real", "e_real", "sao_o_mesmo"
+DECISOES = (NAO_E_REAL, E_REAL, SAO_O_MESMO)
+SCHEMA_DECISOES = {"transacao_id": pl.String, "decisao": pl.String, "mesmo_que": pl.String,
+                   "motivo_respondido": pl.String, "status_visto": pl.String, "valor_visto": pl.Float64,
+                   "decidido_em": pl.String}
 
 # Colunas no banco -> colunas no DataFrame (o v3 chama a coluna de "Tipo").
 COLS_DICIONARIO = {"subcategoria": "subcategoria", "categoria": "categoria", "tipo": "Tipo"}
@@ -114,11 +127,25 @@ _TABELAS = (
     apelido      TEXT NOT NULL,
     PRIMARY KEY (pessoa, holding_uuid)
 )""",
+    # A decisão da pessoa sobre um lançamento da fila (df-5exw.9), uma por lançamento: decidir de novo troca.
+    # O estado visto (status, valor) é o do caso quando ela decidiu: se mudar, a decisão deixa de valer.
+    # Nasceu com prefixo e com pessoas: fora da migração e do prefixo (`_TODAS`).
+    f"""CREATE TABLE IF NOT EXISTS {T_DECISOES} (
+    pessoa            TEXT NOT NULL,
+    transacao_id      TEXT NOT NULL,
+    decisao           TEXT NOT NULL,
+    mesmo_que         TEXT,
+    motivo_respondido TEXT NOT NULL,
+    status_visto      TEXT NOT NULL,
+    valor_visto       REAL NOT NULL,
+    decidido_em       TEXT NOT NULL,
+    PRIMARY KEY (pessoa, transacao_id)
+)""",
 )
 _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
 _TODAS = (*_NOMES, T_DONOS, T_APELIDOS)
 # As tabelas com as edições de uma pessoa: ter linha numa delas faz dela dona de edições.
-_EDITAVEIS = (*_NOMES[:-1], T_APELIDOS)
+_EDITAVEIS = (*_NOMES[:-1], T_APELIDOS, T_DECISOES)
 # O que a adoção passa do dono provisório para a pessoa (a versão se soma à parte).
 _ADOTADAS = (*_EDITAVEIS, T_DONOS)
 # As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
@@ -594,6 +621,53 @@ def apagar_apelido(conn: sqlite3.Connection, pessoa: str | None, holding_uuid: s
     with _gravacao(conn, pessoa) as pessoa:
         if conn.execute(f"DELETE FROM {T_APELIDOS} WHERE pessoa = ? AND holding_uuid = ?", (pessoa, holding_uuid)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
             raise Recusa("ausente", "esse investimento não tem apelido")
+
+
+# --- decisão de existência de um lançamento (df-5exw.9) ------------------------------------------------
+
+
+def ler_decisoes(conn: sqlite3.Connection, pessoa: str | None) -> pl.DataFrame:
+    """As decisões da pessoa, uma linha por lançamento (`SCHEMA_DECISOES`). Vazio também num banco que
+    ainda não tem a tabela (o ETL só lê e não a cria: ela nasce na primeira abertura de escrita do servidor)."""
+    if not _tem_pessoa(conn, T_DECISOES):
+        return pl.DataFrame(schema=SCHEMA_DECISOES)
+    rows = conn.execute(f"SELECT {', '.join(SCHEMA_DECISOES)} FROM {T_DECISOES} WHERE pessoa = ? ORDER BY transacao_id",  # noqa: S608 -- nomes vêm das constantes do módulo
+                        (pessoa,)).fetchall()
+    return pl.DataFrame(rows, schema=SCHEMA_DECISOES, orient="row")
+
+
+def salvar_decisao(conn: sqlite3.Connection, pessoa: str | None, transacao_id: str, decisao: str,  # noqa: PLR0913 -- a pessoa se soma aos cinco campos da decisão
+                   mesmo_que: str | None, motivo_respondido: str, status_visto: str, valor_visto: float) -> None:
+    """Grava (ou troca) a decisão da pessoa sobre o lançamento. `mesmo_que` só com "são o mesmo", e é o
+    lançamento que fica. Se o caso está na fila dela, e se o outro lançamento é dela, é o backend que
+    confere: este módulo não lê o curated."""
+    transacao_id = _texto(transacao_id, "o id do lançamento")
+    if decisao not in DECISOES:
+        raise Recusa("invalido", f"decisão {decisao!r} fora da lista: {', '.join(DECISOES)}")
+    if decisao == SAO_O_MESMO:
+        mesmo_que = _texto(mesmo_que, "o outro lançamento")
+        if mesmo_que == transacao_id:
+            raise Recusa("invalido", "um lançamento não é o mesmo que ele próprio")
+    elif mesmo_que is not None:
+        raise Recusa("invalido", "só 'são o mesmo' aponta outro lançamento")
+    motivo_respondido = _texto(motivo_respondido, "o motivo")
+    status_visto = _texto(status_visto, "o status visto")
+    with _gravacao(conn, pessoa) as pessoa:
+        conn.execute(
+            f"INSERT INTO {T_DECISOES} (pessoa, {', '.join(SCHEMA_DECISOES)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?) "  # noqa: S608 -- nomes constantes e valores por parâmetro
+            "ON CONFLICT(pessoa, transacao_id) DO UPDATE SET decisao = excluded.decisao, mesmo_que = excluded.mesmo_que, "
+            "motivo_respondido = excluded.motivo_respondido, status_visto = excluded.status_visto, "
+            "valor_visto = excluded.valor_visto, decidido_em = excluded.decidido_em",
+            (pessoa, transacao_id, decisao, mesmo_que, motivo_respondido, status_visto, valor_visto,
+             datetime.now(UTC).isoformat(timespec="seconds")),
+        )
+
+
+def excluir_decisao(conn: sqlite3.Connection, pessoa: str | None, transacao_id: str) -> None:
+    """Desfaz a decisão: o lançamento volta a ser julgado só pelo pipeline."""
+    with _gravacao(conn, pessoa) as pessoa:
+        if conn.execute(f"DELETE FROM {T_DECISOES} WHERE pessoa = ? AND transacao_id = ?", (pessoa, transacao_id)).rowcount == 0:  # noqa: S608 -- tabela é constante do módulo
+            raise Recusa("ausente", "esse lançamento não tem decisão")
 
 
 # --- dono de cada conta (admin do ninho) ---------------------------------------------------------------

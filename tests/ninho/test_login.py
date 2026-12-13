@@ -42,6 +42,9 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("GET", "/api/financas/avisos", None, 200),
             ("PUT", "/api/financas/explicacoes", {"conta": "conta-1", "ate": "2026-01-01T00:00:00Z", "motivo": "tarifa"}, 200),
             ("DELETE", "/api/financas/explicacoes", {"conta": "conta-1", "ate": "2026-01-01T00:00:00Z"}, 204),
+            ("GET", "/api/financas/decisoes", None, 200),
+            ("PUT", "/api/financas/decisoes", {"transacao_id": "t1", "decisao": "e_real", "motivo": "uma_coleta_so"}, 200),
+            ("DELETE", "/api/financas/decisoes", {"transacao_id": "t1"}, 204),
             ("POST", "/api/financas/aplicar", None, 202),
             ("GET", f"/api/financas/aplicar/{RUN}", None, 200),
             ("GET", "/api/financas/extratos", None, 200),
@@ -100,6 +103,9 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "explicacoes", lambda *_: [])
     monkeypatch.setattr(edicoes, "explicar", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_explicacao", lambda *_: None)
+    monkeypatch.setattr(edicoes, "decisoes", lambda *_: [])
+    monkeypatch.setattr(edicoes, "decidir", lambda *_: {})
+    monkeypatch.setattr(edicoes, "desfazer_decisao", lambda *_: None)
     monkeypatch.setattr(avisos, "pendentes", lambda *_: [])
     monkeypatch.setattr(avisos, "ultima_rodada_boa", lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})

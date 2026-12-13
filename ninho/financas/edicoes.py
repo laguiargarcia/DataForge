@@ -148,5 +148,33 @@ def explicar(workspace: Path, pessoa: str, financistas: list[str], conta: str, a
     return {"conta": conta, "ate": instante.isoformat(), "diferenca": linha["diferenca"], "motivo": motivo.strip()}
 
 
+def decisoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[dict]:
+    """The person's decisions on entries of her queue (``edicao.SCHEMA_DECISOES``). Another person's are
+    never in it."""
+    with aberto(workspace, financistas) as conn:
+        return edicao.ler_decisoes(conn, pessoa).to_dicts()
+
+
+def decidir(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str, decisao: str,  # noqa: PLR0913 -- the person and the four fields of the decision
+            motivo: str, mesmo_que: str | None) -> dict:
+    """Record the person's answer to one case of her queue (the entry and the ``motivo`` it is there for),
+    with the status and amount the case has now: the decision holds while the entry stays that way. A
+    case that is not in her queue is "not found" (another person's too); ``mesmo_que`` must be an entry of
+    hers (the same owner, so also of the same account). Returns the record."""
+    caso = leitura.caso_da_fila(workspace, transacao_id, motivo, pessoa)
+    if caso is None:
+        raise Recusa("ausente", "esse caso não está na fila")
+    if mesmo_que is not None and not leitura.lancamento_de(workspace, mesmo_que, pessoa):
+        raise Recusa("invalido", "o outro lançamento não está nas suas contas")
+    gravar(workspace, financistas, "salvar_decisao", pessoa, transacao_id, decisao, mesmo_que, motivo,
+           caso["status"], caso["amount"])
+    with aberto(workspace, financistas) as conn:
+        return edicao.ler_decisoes(conn, pessoa).filter(pl.col("transacao_id") == transacao_id).row(0, named=True)
+
+
+def desfazer_decisao(workspace: Path, pessoa: str, financistas: list[str], transacao_id: str) -> None:
+    gravar(workspace, financistas, "excluir_decisao", pessoa, transacao_id)
+
+
 def desfazer_explicacao(workspace: Path, pessoa: str, financistas: list[str], conta: str, ate: str) -> None:
     gravar(workspace, financistas, "excluir_explicacao", pessoa, conta, _instante(ate).isoformat())

@@ -33,6 +33,8 @@ _CORRECOES = "/correcoes"
 CORRECOES = rotas.prefix + _CORRECOES
 _EXPLICACOES = "/explicacoes"
 EXPLICACOES = rotas.prefix + _EXPLICACOES
+_DECISOES = "/decisoes"
+DECISOES = rotas.prefix + _DECISOES
 CONTAS = "/contas"
 CONTAS_E_DONOS = rotas_admin.prefix + CONTAS
 
@@ -299,6 +301,47 @@ def explicar(corpo: Explicacao, pessoa: Propria, financistas: Financistas, works
 def desfazer_explicacao(corpo: Intervalo, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     try:
         edicoes.desfazer_explicacao(workspace, pessoa["id"], financistas, corpo.conta, corpo.ate)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+class Decisao(Transacao):
+    decisao: str
+    motivo: str                    # the reason the entry is in the queue: which case of it the person answers
+    mesmo_que: str | None = None   # only with "sao_o_mesmo": the entry that stays
+
+
+_SUSPEITOS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.SUSPEITOS}")
+
+
+@rotas.get(_DECISOES)
+def ler_decisoes(dono: DeQuem, financistas: Financistas, workspace: Workspace) -> dict:
+    """The person's decisions on entries of her queue (``transacao_id``, ``decisao``, ``mesmo_que``,
+    ``motivo_respondido``, ``status_visto``, ``valor_visto``, ``decidido_em``); none for the rows nobody owns."""
+    try:
+        return {"decisoes": [] if dono is None else edicoes.decisoes(workspace, dono, financistas)}
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas.put(_DECISOES)
+def decidir(corpo: Decisao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> dict:
+    """Record the person's answer to one case of her queue ("nao_e_real", "e_real" or "sao_o_mesmo");
+    the published tables change at the next "apply". A case not in her queue is 404."""
+    try:
+        return edicoes.decidir(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.decisao,
+                               corpo.motivo, corpo.mesmo_que)
+    except leitura.TabelaAusente as erro:
+        raise _SUSPEITOS_AUSENTES from erro
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas.delete(_DECISOES, status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_decisao(corpo: Transacao, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
+    """Undo the person's decision on the entry; 404 when it has none of hers."""
+    try:
+        edicoes.desfazer_decisao(workspace, pessoa["id"], financistas, corpo.transacao_id)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
 
