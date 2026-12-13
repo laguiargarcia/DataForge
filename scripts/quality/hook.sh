@@ -4,6 +4,8 @@
 #   stop: when Claude ends a turn, run the full gate judging only the files this session edited,
 #         so another session's work in progress never blocks this one; when it passes, hand back
 #         once the doc lines that cite the code those files changed.
+#   pr:   after a Bash call that ran `gh pr create`, hand Claude the docs whose code: covers a file the
+#         branch changed and that the branch left as they were, to judge and say in the PR (df-quc8b).
 # Exit 2 feeds the gate's output back to Claude, which then fixes the findings.
 #
 # Each file is judged by the gate of the checkout it lives in (the clone or one of its worktrees):
@@ -47,7 +49,29 @@ citations() {
   "$py" "$top/scripts/quality/docs_parados.py" "$@" 2>/dev/null || true
 }
 
+# pr_checkout: the checkout the `gh pr create` ran in: the folder of a leading `cd DIR &&`, else the
+# call's cwd.
+pr_checkout() {
+  local cwd dir
+  cwd=$(printf '%s' "$input" | jq -r '.cwd // empty')
+  dir=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' | sed -nE 's/^[[:space:]]*cd[[:space:]]+([^[:space:];&|]+)[[:space:]]*&&.*/\1/p' | head -1)
+  dir="${dir/#\~/$HOME}"
+  [[ -n "$dir" && "$dir" != /* ]] && dir="$cwd/$dir"
+  git -C "${dir:-${cwd:-$root}}" rev-parse --show-toplevel 2>/dev/null
+}
+
 case "${1:-}" in
+  pr)
+    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[^[:alnum:]_-])gh[[:space:]]+pr[[:space:]]+create\b' || exit 0
+    top=$(pr_checkout) || exit 0
+    [[ -f "$top/scripts/quality/docs_parados.py" ]] || exit 0
+    py="$top/.venv/bin/python"
+    [[ -x "$py" ]] || py="$root/.venv/bin/python"
+    found=$("$py" "$top/scripts/quality/docs_parados.py" --pr 2>/dev/null) || exit 0
+    [[ -n "$found" ]] || exit 0
+    jq -n --arg c "$found"$'\n'"These docs describe code this PR changed and the PR left them as they were. Judge each one: fix the doc in this PR where the change made it false, else leave it; then say in the PR what you decided for each (gh pr comment)." \
+      '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $c}}'
+    ;;
   post)
     file=$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_response.filePath // empty')
     case "$file" in *.py) ;; *) exit 0 ;; esac

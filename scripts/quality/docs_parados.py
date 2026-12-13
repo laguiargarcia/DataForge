@@ -40,6 +40,8 @@ from arquitetura import docs
 
 BASE = "origin/main"
 DOCS = "docs"
+LIMITE = 10  # docs to review named per run; the broader rest is counted (df-quc8b)
+NOMEADOS = 3  # changed files named per doc to review
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(?P<de>\d+)(?:,(?P<n>\d+))? @@", re.MULTILINE)
 
 
@@ -123,12 +125,41 @@ def linhas_mudadas(root: Path, mb: str, doc: str) -> set[int] | None:
     return {n for h in hunks for n in range(int(h["de"]), int(h["de"]) + int(h["n"] or 1))}
 
 
+def _fundo(code: list[str], path: str) -> int:
+    """How deep the deepest code: path covering `path` is: the more parts, the more specific the doc."""
+    return max(len(PurePosixPath(c).parts) for c in code if docs.cobre([c], path))
+
+
+def docs_a_rever(fms: dict[str, dict], changed: set[str], limite: int = LIMITE) -> tuple[list[str], int]:
+    """One line per doc whose code: covers a file the branch changed while the branch left the doc as it
+    was (df-quc8b): the most specific first (the deepest code: path covering one of those files, then
+    the most files covered), at most `limite`, then one line counting the rest; and how many docs."""
+    achados = []
+    for doc, fm in fms.items():
+        code = fm.get("code") or []
+        code = [code] if isinstance(code, str) else [c for c in code if isinstance(c, str) and c]
+        cobertos = sorted(f for f in changed if docs.cobre(code, f)) if doc not in changed else []
+        if cobertos:
+            achados.append((-max(_fundo(code, f) for f in cobertos), -len(cobertos), doc, cobertos))
+    linhas = []
+    for _, _, doc, cobertos in sorted(achados)[:limite]:
+        resto = len(cobertos) - NOMEADOS
+        nomes = ", ".join(cobertos[:NOMEADOS]) + (f", +{resto}" if resto > 0 else "")
+        linhas.append(f"review: {doc} covers {len(cobertos)} changed file{'s' * (len(cobertos) != 1)} "
+                      f"({nomes}) and the branch left it as it was: does it still hold?")
+    if len(achados) > limite:
+        linhas.append(f"review: and {len(achados) - limite} broader docs whose code: covers a changed file")
+    return linhas, len(achados)
+
+
 class Relatorio(NamedTuple):
-    """What the gate prints, and the two counts of its final line: the citations of a changed symbol on
-    doc lines the branch left as they were (to read) and on lines it changed too (updated)."""
+    """What the gate prints, and the counts of its final line: the citations of a changed symbol on doc
+    lines the branch left as they were (to read) and on lines it changed too (updated), and the docs
+    whose code: covers a changed file the branch left as they were (to review)."""
     linhas: list[str]
     a_ler: int = 0
     mexidas: int = 0
+    a_rever: int = 0
 
 
 def _mexida(c: docs.Citacao, mudou: dict, linhas_de) -> bool | None:
@@ -174,8 +205,17 @@ def relatorio(root: Path, base: str | None = None) -> Relatorio:
     mb = merge_base(root, base)
     if mb is None:
         return Relatorio([*lines, f"docs: no merge-base with {base}; stale-doc check skipped"])
-    avisos, mexidas = a_ler(root, mb, mudados(root, mb))
-    return Relatorio(lines + avisos, len(avisos), mexidas)
+    changed = mudados(root, mb)
+    avisos, mexidas = a_ler(root, mb, changed)
+    rever, n_rever = docs_a_rever(fms, changed)
+    return Relatorio(lines + avisos + rever, len(avisos), mexidas, n_rever)
+
+
+def docs_do_pr(root: Path, base: str | None = None) -> list[str]:
+    """The docs to review of the whole branch (`docs_a_rever`): what the hook hands a session that has
+    just opened its PR, to judge each one and say in the PR what it decided (df-quc8b)."""
+    mb = merge_base(root, base or BASE)
+    return [] if mb is None else docs_a_rever(ler_docs(root), mudados(root, mb))[0]
 
 
 def citacoes_dos_arquivos(root: Path, arquivos: list[str], base: str | None = None) -> list[str]:
@@ -189,11 +229,12 @@ def citacoes_dos_arquivos(root: Path, arquivos: list[str], base: str | None = No
 
 
 def main(argv: list[str]) -> None:
-    """`docs_parados.py FILE...`: print the doc citations to read for these files; never fails."""
+    """`docs_parados.py FILE...`: print the doc citations to read for these files; `docs_parados.py --pr`:
+    print the docs to review of the branch. Never fails."""
     root = Path(__file__).resolve().parents[2]
     arquivos = [Path(a).resolve().relative_to(root).as_posix() for a in argv if Path(a).resolve().is_relative_to(root)]
     try:
-        avisos = citacoes_dos_arquivos(root, arquivos)
+        avisos = docs_do_pr(root) if argv == ["--pr"] else citacoes_dos_arquivos(root, arquivos)
     except Exception as erro:  # noqa: BLE001 -- a warning must never break the hook that calls it
         print(f"docs: citation check failed: {erro}", file=sys.stderr)
         return

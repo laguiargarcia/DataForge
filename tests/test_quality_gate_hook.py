@@ -213,3 +213,50 @@ def test_stop_asks_a_checkout_without_the_citation_check_for_nothing(clone, tmp_
     """A worktree made before the check existed has no docs_parados.py: the hook goes on as before."""
     _edit(clone, tmp_path, clone / "cited.py")
     assert _stop(clone, tmp_path) == (0, "")
+
+
+# Prints one doc to review, naming the checkout it runs in, when called with --pr, like docs_parados.py --pr.
+STUB_REVIEW = """\
+import sys
+from pathlib import Path
+if sys.argv[1:] == ["--pr"]:
+    print(f"review: docs/x.md covers 1 changed file ({Path(__file__).resolve().parents[2].name}/a.py)")
+"""
+
+
+def _pr(clone: Path, command: str, cwd: Path) -> tuple[int, str]:
+    env = {"CLAUDE_PROJECT_DIR": str(clone), "HOME": str(clone.parent),
+           "PATH": f"{Path(shutil.which('jq')).parent}:{Path(shutil.which('git')).parent}:/usr/bin:/bin"}
+    payload = {"session_id": "s1", "cwd": str(cwd), "tool_input": {"command": command}}
+    r = subprocess.run(["bash", str(HOOK), "pr"], input=json.dumps(payload), text=True, env=env, check=False,
+                       capture_output=True)
+    return r.returncode, r.stdout
+
+
+def test_pr_hands_the_docs_to_review_after_gh_pr_create(clone):
+    """df-quc8b: once the PR exists, the session gets the docs to judge and to answer for in the PR."""
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
+    code, out = _pr(clone, "gh pr create --title t --body b", clone)
+    assert code == 0
+    context = json.loads(out)["hookSpecificOutput"]
+    assert context["hookEventName"] == "PostToolUse"
+    assert "review: docs/x.md covers 1 changed file (clone/a.py)" in context["additionalContext"]
+    assert "gh pr comment" in context["additionalContext"]
+
+
+def test_pr_asks_the_checkout_of_a_leading_cd(clone):
+    wt = clone / ".worktrees" / "wt"
+    (wt / "scripts" / "quality").mkdir(parents=True, exist_ok=True)
+    (wt / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
+    _, out = _pr(clone, "cd .worktrees/wt && GETFINANCE_DATA=x gh pr create --fill", clone)
+    assert "(wt/a.py)" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize("command", ["gh pr view 3", "git push -u origin wt", "echo nogh pr create"])
+def test_pr_is_silent_for_other_commands(clone, command):
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
+    assert _pr(clone, command, clone) == (0, "")
+
+
+def test_pr_is_silent_in_a_checkout_without_the_check(clone):
+    assert _pr(clone, "gh pr create --fill", clone) == (0, "")

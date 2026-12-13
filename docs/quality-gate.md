@@ -39,6 +39,7 @@ uv sync                                              # the pinned tools (`qualit
 | --- | --- | --- |
 | Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
 | Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed ("Stale docs" below; df-k0gc3) |
+| Claude Code, after a Bash call that ran `gh pr create` | the docs to review of the branch | context for Claude, never a block: judge each doc and say in the PR what was decided ("Stale docs" below; df-quc8b) |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |
 | CI job `quality` | full gate, plus `--base-ref origin/<base>` on PRs | fails if the PR raised the committed baseline; the `report` job comments every job's result on the PR (`scripts/ci_report.py`) |
 | CI job `sonar` | SonarQube Cloud (`sonar-project.properties`), with the `coverage.xml` it merges itself from the coverage parts of the test jobs (a merge error fails this job, scan or no scan) | a complement, not a replacement: coverage of new code, cognitive complexity, duplication, history. Its gate ("Sonar way") fails a PR with less than 80% coverage on new code (outside `scripts/**` and `ninho/telas/**`, which `sonar-project.properties` leaves out of coverage), or a new issue rated above A, more than 3% duplicated new lines or a hotspot not reviewed. Required on main (repo ruleset, df-ahua.1.6): a failed gate blocks the merge. Without `SONAR_TOKEN` (fork PRs) only the scan step is skipped (`.github/workflows/ci.yml`, job `sonar`). Runs of main do not wait for each other; only this job queues there (its own `concurrency` group), so Sonar gets the analyses in order, since it refuses an older commit's analysis after a newer one (df-huj7). A run whose commit is no longer main's tip when it gets here skips the scan: the newer commit's analysis holds its changes (df-n8ac.55) |
@@ -60,6 +61,16 @@ Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39
   conferir`). A name that only moved to other lines, with the same text, does not warn; a file new
   in the branch, a file of another kind and a `.py` that does not parse yet warn nothing. Without a
   merge-base the check says it was skipped.
+- `review: <doc> covers N changed files (<file>, ..., +K) and the branch left it as it was: does it
+  still hold?`, for each doc whose front matter `code:` covers a changed file (a `code:` path covers
+  itself and everything under it, `scripts/arquitetura/docs.py::cobre`) when the branch did not
+  change the doc (df-quc8b). It catches what the citation warning cannot: a doc that cites no symbol
+  and went stale anyway (the old `docs/architecture.md`, df-m9ce). The most specific docs come
+  first: by the depth of the deepest `code:` path that covers one of the changed files, then by how
+  many changed files the doc covers, then by name. At most 10 are named
+  (`scripts/quality/docs_parados.py::LIMITE`); one last line counts the broader rest, so a doc with a
+  wide `code:` (`dataforge`) does not bury the ones that describe the changed file itself. A doc
+  without `code:` (`transversal: true`) never shows here.
 
 Limits, as the check is today:
 
@@ -90,16 +101,16 @@ on this repo: 0.01 s on a clean branch, about 2 s with 440 changed files. The ci
 same reader as `docs.py conferir` (`scripts/arquitetura/docs.py::citacoes_de_simbolo`) and the
 spans from its symbol readers (`scripts/arquitetura/docs.py::textos_simbolos`).
 
-The final gate line carries two counts: `quality gate: ok (N findings, none new; K doc citations to
-read, M updated)` (`1 doc citation to read` when there is one). K is the warnings above; M is the
-citations of a changed symbol on doc lines the branch changed too (the citations of an untracked
-doc count here). So the CI report and the PR comment (`scripts/ci_report.py`, which picks the line
+The final gate line carries three counts: `quality gate: ok (N findings, none new; K doc citations to
+read, M updated, D docs to review)` (`1 doc citation to read`, `1 doc to review` when there is one). K
+is the warnings above; M is the citations of a changed symbol on doc lines the branch changed too
+(the citations of an untracked doc count here); D is every doc to review, the ones past the limit too. So the CI report and the PR comment (`scripts/ci_report.py`, which picks the line
 by its `quality gate:` prefix) keep, per PR, how many doc sentences cite code the PR changed, and
 how many of them the PR touched. If the check itself errors, the gate prints `docs: stale-doc
 check failed: <error>`, drops the suffix and goes on: it does not fail the gate.
 
-The warning never changes the exit code nor the baseline: read each sentence it names, and fix it
-when the change made it false. Tests: `tests/test_docs_parados.py`.
+Neither the warnings nor the docs to review change the exit code or the baseline: read each sentence
+or doc they name, and fix it when the change made it false. Tests: `tests/test_docs_parados.py`.
 
 Who sees it: the CI report, whoever runs `gate.py check`, and the session that made the change. The
 hook only feeds the gate's output back to Claude when the gate fails, so at the end of a turn whose
@@ -108,6 +119,15 @@ gate passed it asks `python scripts/quality/docs_parados.py FILE...` (the files 
 changed, hands those lines back once (exit 2); the next stop runs the full gate again, so an edit made after reading them is still judged, and ends the turn when it passes (df-k0gc3). A worktree
 made before this check has an older `docs_parados.py`, which prints nothing: it gets the warning
 after it takes `origin/main` in.
+
+The docs to review reach the session when it opens its PR, not at each turn (a covered file changes
+in most turns of a branch): after a Bash call that ran `gh pr create`, the hook (`hook.sh pr`, a
+PostToolUse hook on Bash) asks `python scripts/quality/docs_parados.py --pr`
+(`scripts/quality/docs_parados.py::docs_do_pr`) in the checkout of that call (the folder of a leading
+`cd DIR &&`, else the call's cwd) and hands its lines to Claude as context. Claude judges each doc:
+it fixes in the PR the ones the change made false and says in the PR (`gh pr comment`) what it
+decided for each. It never blocks the call: the PR already exists. A `gh pr create` that names its
+branch from another folder (`--head`) gets the list of that folder's branch.
 
 ## The Claude Code hook
 

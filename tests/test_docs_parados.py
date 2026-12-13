@@ -283,14 +283,14 @@ def test_gate_check_exits_zero_with_warning(repo, monkeypatch, capsys):
     assert gate.check([], None, full=False) == 0
     out = capsys.readouterr().out
     assert "warning: docs/x.md:10 cites pkg/run.py::rodar, which this branch changed" in out
-    assert "none new; 2 doc citations to read, 0 updated)" in out
+    assert "none new; 2 doc citations to read, 0 updated, 2 docs to review)" in out
 
 
 def test_gate_final_line_says_one_citation(repo, monkeypatch, capsys):
     gate = load_gate(repo, monkeypatch)
     edit(repo, "desligar(self):\n        return 0", "desligar(self):\n        return -1")
     assert gate.check([], None, full=False) == 0
-    assert "none new; 1 doc citation to read, 0 updated)" in capsys.readouterr().out
+    assert "none new; 1 doc citation to read, 0 updated, 2 docs to review)" in capsys.readouterr().out
 
 
 def test_gate_check_survives_a_failing_report(repo, monkeypatch, capsys):
@@ -315,3 +315,62 @@ def test_the_citations_of_some_files_only(repo):
     assert dp.citacoes_dos_arquivos(repo, ["pkg/outro.py"], "main") == []
     assert dp.citacoes_dos_arquivos(repo, [], "main") == []
     assert dp.citacoes_dos_arquivos(repo, ["pkg/run.py"], "no-such-ref") == []
+
+
+def reviews(repo):
+    return [line for line in dp.relatorio(repo, "main").linhas if line.startswith("review:")]
+
+
+def test_doc_covering_a_changed_file_is_named_for_review(repo):
+    """df-quc8b: a doc that cites no symbol still describes the code its code: covers."""
+    (repo / "pkg" / "novo.py").write_text("x = 1\n", encoding="utf-8")
+    doc(repo, "outro.md", ["lib"])
+    assert reviews(repo) == [
+        "review: docs/caixas/motor.md covers 1 changed file (pkg/novo.py) and the branch left it as it was: "
+        "does it still hold?",
+        "review: docs/x.md covers 1 changed file (pkg/novo.py) and the branch left it as it was: does it still hold?",
+    ]
+    assert dp.relatorio(repo, "main").a_rever == 2
+
+
+def test_doc_the_branch_changed_is_not_named(repo):
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    edit(repo, "starts it.", "starts the job.", path="docs/x.md")
+    assert [r.split()[1] for r in reviews(repo)] == ["docs/caixas/motor.md"]
+
+
+def test_no_review_when_no_changed_file_is_covered(repo):
+    (repo / "fora.py").write_text("x = 1\n", encoding="utf-8")
+    assert reviews(repo) == []
+
+
+def test_most_specific_first_and_the_broader_rest_counted():
+    fms = {"docs/largo.md": {"code": ["pkg"]}, "docs/fundo.md": {"code": ["pkg/a/b.py"]},
+           "docs/meio.md": {"code": ["pkg/a", "lib"]}, "docs/so.md": {"code": "pkg/a/b.py"},
+           "docs/sem.md": {"topic": "T"}}
+    changed = {"pkg/a/b.py", "pkg/a/c.py", "pkg/d.py", "pkg/e.py"}
+    linhas, n = dp.docs_a_rever(fms, changed, limite=3)
+    assert n == 4
+    assert [line.split()[1] for line in linhas[:3]] == ["docs/fundo.md", "docs/so.md", "docs/meio.md"]
+    assert linhas[3] == "review: and 1 broader docs whose code: covers a changed file"
+    largo = dp.docs_a_rever(fms, changed)[0][-1]
+    assert largo.startswith("review: docs/largo.md covers 4 changed files (pkg/a/b.py, pkg/a/c.py, pkg/d.py, +1)")
+
+
+def test_gate_check_names_the_docs_to_review_and_exits_zero(repo, monkeypatch, capsys):
+    gate = load_gate(repo, monkeypatch)
+    (repo / "pkg" / "novo.py").write_text("x = 1\n", encoding="utf-8")
+    assert gate.check([], None, full=False) == 0
+    out = capsys.readouterr().out
+    assert "review: docs/x.md covers 1 changed file (pkg/novo.py)" in out
+    assert "none new; 0 doc citations to read, 0 updated, 2 docs to review)" in out
+
+
+def test_pr_mode_prints_the_docs_to_review(repo, monkeypatch, capsys):
+    """`docs_parados.py --pr`: what the hook hands a session that has just opened its PR."""
+    (repo / "pkg" / "novo.py").write_text("x = 1\n", encoding="utf-8")
+    assert [r.split()[1] for r in dp.docs_do_pr(repo, "main")] == ["docs/caixas/motor.md", "docs/x.md"]
+    assert dp.docs_do_pr(repo, "no-such-ref") == []
+    monkeypatch.setattr(dp, "docs_do_pr", lambda root: ["review: docs/x.md covers 1 changed file"])
+    dp.main(["--pr"])
+    assert capsys.readouterr().out == "review: docs/x.md covers 1 changed file\n"
