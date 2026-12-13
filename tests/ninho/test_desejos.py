@@ -88,7 +88,7 @@ def _pedir(servidor, banco, rota, auth):
             da_casa = desejos.Casa(casa, set(casa))
             desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": dono, "anotacoes": ["capa dura"]},
                                        dono, da_casa)
-            lista = desejos.criar_lista(conn, LIVROS, da_casa)
+            lista = desejos.criar_lista(conn, LIVROS, dono, da_casa)
         caminho = caminho.format(desejo=desejo["id"], anotacao=desejo["anotacoes"][0]["id"], lista=lista["id"])
     return servidor.request(metodo, caminho, json=corpo, auth=auth)
 
@@ -700,7 +700,7 @@ def test_criar_lista_de_cada_tipo_e_dono(servidor, ids):
                           escondida_de=ids["ana"], fixada=True, arquivada=True, icone=FAMILIA[-8:])
     assert (ideias["dono"], ideias["escondida_de"], ideias["fixada"], ideias["arquivada"], ideias["ordem"]) == (
         ids["beto"], ids["ana"], True, True, 4)
-    assert _listas(servidor)[3:] == [simples, ideias]
+    assert _listas(servidor, BETO)[3:] == [simples, ideias]
 
 
 @pytest.mark.parametrize("campos", [
@@ -720,11 +720,21 @@ def test_uma_lista_nao_se_esconde_do_dono(servidor, ids):
     assert servidor.patch(f"/api/desejos/listas/{lista['id']}", json={"escondida_de": ids["ana"]}, auth=ANA).status_code == 422
 
 
+def test_ninguem_esconde_uma_lista_de_si_mesmo(servidor, ids):
+    """Hiding a list from oneself would lose it on the spot: refused, on creating and on editing."""
+    r = servidor.post("/api/desejos/listas", json=LIVROS | {"escondida_de": ids["ana"]}, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "uma lista não se esconde de quem a esconde")
+    lista = _criar_lista(servidor, dono=ids["beto"])
+    r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json={"escondida_de": ids["ana"]}, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "uma lista não se esconde de quem a esconde")
+    assert _listas(servidor)[-1] == lista
+
+
 def test_editar_lista(servidor, ids):
     lista = _criar_lista(servidor)
     mudancas = {"nome": "livros lidos", "icone": "📖", "cor": "#3d5a8f", "escondida_de": ids["beto"],
                 "fixada": True, "arquivada": True, "ordem": -1}
-    r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json=mudancas, auth=BETO)
+    r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json=mudancas, auth=ANA)
     assert r.status_code == 200, r.text
     assert r.json() == lista | mudancas
     assert _listas(servidor)[0] == r.json()   # ordem -1 puts it first
@@ -746,12 +756,12 @@ def test_edicao_de_lista_invalida_e_422_e_nao_muda_nada(servidor, corpo):
 
 def test_as_regras_recusam_mudar_o_dono_da_lista(banco):
     with banco_do_app.aberto(banco) as conn:
-        lista = desejos.criar_lista(conn, LIVROS, CASA)
+        lista = desejos.criar_lista(conn, LIVROS, "a", CASA)
         with pytest.raises(desejos.Invalido, match="campo desconhecido ou que não muda: dono"):
-            desejos.editar_lista(conn, lista["id"], {"dono": "a"}, CASA)
+            desejos.editar_lista(conn, lista["id"], {"dono": "a"}, "a", CASA)
         with pytest.raises(desejos.Invalido, match="campo desconhecido: cores"):
-            desejos.criar_lista(conn, LIVROS | {"cores": "#ffffff"}, CASA)
-        assert desejos.listar_listas(conn, CASA)[-1] == lista
+            desejos.criar_lista(conn, LIVROS | {"cores": "#ffffff"}, "a", CASA)
+        assert desejos.listar_listas(conn, "a", CASA)[-1] == lista
 
 
 def test_apagar_so_lista_vazia(servidor, banco, ids):
@@ -799,7 +809,7 @@ def test_a_migracao_poe_cada_desejo_na_lista_do_seu_dono_e_nao_perde_nada(banco)
         antes = {tabela: conn.execute(f"SELECT * FROM {tabela} ORDER BY rowid").fetchall()  # noqa: S608 -- fixed names
                  for tabela in ("desejos_desejos", "desejos_anotacoes", "desejos_presentes")}
         vistos_pelo_c = desejos.listar(conn, "c", CASA)
-        listas = desejos.listar_listas(conn, CASA)
+        listas = desejos.listar_listas(conn, "c", CASA)
         assert [(lista["nome"], lista["tipo"], lista["dono"]) for lista in listas] == [
             ("Desejos", "desejos", "a"), ("Desejos", "desejos", "b"), ("Desejos", "desejos", "c"),
             ("Desejos", "desejos", None), ("Desejos", "desejos", "z")]
@@ -821,7 +831,7 @@ def test_a_migracao_roda_uma_vez_so(banco):
         desejos.listar(conn, "a", CASA)
         migrado = _tudo(conn)
     with banco_do_app.aberto(banco) as conn:
-        assert desejos.listar_listas(conn, CASA) == desejos.listar_listas(conn, desejos.Casa({"x": "xavier"}, {"x"}))
+        assert desejos.listar_listas(conn, "c", CASA) == desejos.listar_listas(conn, "c", desejos.Casa({"x": "xavier"}, {"x"}))
         desejos.listar(conn, "a", CASA)
         assert _tudo(conn) == migrado
 
@@ -848,7 +858,7 @@ def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch):
     def primeiro_uso():
         with banco_do_app.aberto(banco) as conn:
             try:
-                desejos.listar_listas(conn, CASA)
+                desejos.listar_listas(conn, "c", CASA)
             except Exception as erro:   # noqa: BLE001 -- handed to the main thread
                 erros.append(erro)
 
@@ -937,7 +947,7 @@ def test_um_banco_com_listas_e_de_quem_perde_a_coluna_e_nada_mais(banco):
                              [(da_lista["a"], "d1"), (da_lista["a"], "d2"), (da_lista[None], "d3"), ("sumiu", "d5")])
             conn.execute("INSERT INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES ('d2', 'a', ?)", (HORA,))
         antes = _tudo(conn)
-        assert len(desejos.listar_listas(conn, CASA)) == len(da_lista)
+        assert len(desejos.listar_listas(conn, "c", CASA)) == len(da_lista)
         assert not desejos._de_antes(conn)
         depois = _tudo(conn)
         assert [linha[:-1] for linha in depois["desejos_desejos"]] == [(*linha[:2], *linha[3:-1]) for linha in antes["desejos_desejos"]]
@@ -1057,15 +1067,15 @@ def test_a_marca_so_fica_em_lista_desejos_de_outra_pessoa_e_o_dono_nunca_a_ve(pa
     """Whatever the moves, changes of type and marks, in any order: a mark is only ever on a wish of a
     'desejos' list of a person other than who marked it, and the owner gets ``presente: None``."""
     with contextlib.closing(sqlite3.connect(":memory:")) as conn:
-        listas = [lista["id"] for lista in desejos.listar_listas(conn, CASA)]   # a, b, c and both
-        listas.append(desejos.criar_lista(conn, LIVROS | {"dono": "a"}, CASA)["id"])
+        listas = [lista["id"] for lista in desejos.listar_listas(conn, "c", CASA)]   # a, b, c and both
+        listas.append(desejos.criar_lista(conn, LIVROS | {"dono": "a"}, "a", CASA)["id"])
         desejo = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": listas[0]}, "a", CASA)["id"]
         for passo in passos:
             with contextlib.suppress(desejos.Invalido, desejos.DeOutraPessoa):
                 if passo[0] == "mover":
                     desejos.editar(conn, desejo, {"lista_id": listas[passo[1]]}, "a", CASA)
                 elif passo[0] == "tipo":
-                    desejos.editar_lista(conn, listas[passo[1]], {"tipo": passo[2]}, CASA)
+                    desejos.editar_lista(conn, listas[passo[1]], {"tipo": passo[2]}, "a", CASA)
                 else:
                     desejos.marcar(conn, desejo, passo[1], CASA)
             marcas = conn.execute("SELECT l.dono, l.tipo, p.quem FROM desejos_presentes p JOIN desejos_desejos d "
@@ -1073,3 +1083,133 @@ def test_a_marca_so_fica_em_lista_desejos_de_outra_pessoa_e_o_dono_nunca_a_ve(pa
             assert all(tipo == "desejos" and dono not in (None, quem) for dono, tipo, quem in marcas)
             dono = desejos.listar(conn, "a", CASA)[0]["de_quem"]
             assert dono is None or desejos.listar(conn, dono, CASA)[0]["presente"] is None
+
+
+# A list hidden from a person (df-q0f5n.3): to that person, it and its wishes do not exist.
+
+_DOS_OUTROS = st.lists(st.one_of(
+    st.tuples(st.just("criar"), st.sampled_from("bc"), st.sampled_from(["a", "b", "c", None]),
+              st.sampled_from(["a", "b", "c", None]), st.sampled_from(desejos.TIPOS)),
+    st.tuples(st.just("esconder"), st.sampled_from("bc"), st.integers(0, 9), st.sampled_from(["a", "b", "c", None])),
+    st.tuples(st.just("adicionar"), st.sampled_from("bc"), st.integers(0, 9)),
+    st.tuples(st.just("mover"), st.sampled_from("bc"), st.integers(0, 9), st.integers(0, 9)),
+    st.tuples(st.just("marcar"), st.sampled_from("bc"), st.integers(0, 9))), max_size=12)
+
+
+def _o_que_da(chamada, id_):
+    """The error <chamada> gives, with <id_> written as '?' (Ausente carries the id), or None."""
+    try:
+        chamada()
+    except (desejos.Ausente, desejos.Invalido, desejos.DeOutraPessoa) as erro:
+        return type(erro), str(erro).replace(id_, "?")
+    return None
+
+
+def _pedidos_de_a(conn, lista, desejo, anotacao, meu):
+    """Every call of the rules by id that a can make, on the list <lista> or the wish <desejo> (with
+    its note <anotacao>); <meu> is a wish a sees, for moving to <lista>."""
+    return [lambda: desejos.listar(conn, "a", CASA, lista),
+            lambda: desejos.editar_lista(conn, lista, {"nome": "x"}, "a", CASA),
+            lambda: desejos.editar_lista(conn, lista, {"escondida_de": None}, "a", CASA),
+            lambda: desejos.apagar_lista(conn, lista, "a", CASA),
+            lambda: desejos.adicionar(conn, {"titulo": "x", "lista_id": lista}, "a", CASA),
+            lambda: desejos.editar(conn, meu, {"lista_id": lista}, "a", CASA),
+            lambda: desejos.editar(conn, desejo, {"titulo": "x"}, "a", CASA),
+            lambda: desejos.editar(conn, desejo, {"realizado": True}, "a", CASA),
+            lambda: desejos.apagar(conn, desejo, "a", CASA),
+            lambda: desejos.anotar(conn, desejo, "x", "a", CASA),
+            lambda: desejos.desanotar(conn, desejo, anotacao, "a", CASA),
+            lambda: desejos.marcar(conn, desejo, "a", CASA),
+            lambda: desejos.desmarcar(conn, desejo, "a", CASA)]
+
+
+def _passo_dos_outros(conn, passo, listas, itens):
+    """One step of b or c: create a list, hide it from someone or no one, add, move or mark a wish."""
+    quem = passo[1]
+    if passo[0] == "criar":
+        lista = desejos.criar_lista(conn, LIVROS | {"dono": passo[2], "escondida_de": passo[3], "tipo": passo[4]}, quem, CASA)
+        listas.append(lista["id"])
+    elif passo[0] == "esconder":
+        desejos.editar_lista(conn, listas[passo[2] % len(listas)], {"escondida_de": passo[3]}, quem, CASA)
+    elif passo[0] == "adicionar":
+        desejo = desejos.adicionar(conn, {"titulo": "duna", "lista_id": listas[passo[2] % len(listas)],
+                                          "anotacoes": ["capa dura"]}, quem, CASA)
+        itens.append((desejo["id"], desejo["anotacoes"][0]["id"]))
+    elif itens and passo[0] == "mover":
+        desejos.editar(conn, itens[passo[2] % len(itens)][0], {"lista_id": listas[passo[3] % len(listas)]}, quem, CASA)
+    elif itens:
+        desejos.marcar(conn, itens[passo[2] % len(itens)][0], quem, CASA)
+
+
+@settings(max_examples=60, deadline=None)
+@given(passos=_DOS_OUTROS)
+def test_a_lista_escondida_de_a_nunca_chega_a_a(passos):
+    """Whatever b and c do, in any order: a never gets a list hidden from a nor a wish of one, and
+    every call by id on such a list or wish gives a the error of an id that does not exist and
+    changes nothing."""
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn:
+        listas = [lista["id"] for lista in desejos.listar_listas(conn, "a", CASA)]
+        meu = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": listas[0]}, "a", CASA)["id"]   # on a's own list
+        itens: list[tuple[str, str]] = []
+        for passo in passos:
+            with contextlib.suppress(desejos.Invalido, desejos.DeOutraPessoa, desejos.Ausente):
+                _passo_dos_outros(conn, passo, listas, itens)
+            escondidas = {id_ for (id_,) in conn.execute("SELECT id FROM desejos_listas WHERE escondida_de = 'a'")}
+            assert all(lista["escondida_de"] != "a" for lista in desejos.listar_listas(conn, "a", CASA))
+            assert {lista["id"] for lista in desejos.listar_listas(conn, "a", CASA)} == set(listas) - escondidas
+            assert all(desejo["lista_id"] not in escondidas for desejo in desejos.listar(conn, "a", CASA))
+            nenhum = _pedidos_de_a(conn, "nao-existe", "nao-existe", "nao-existe", meu)
+            for desejo, anotacao in itens:
+                lista = conn.execute("SELECT lista_id FROM desejos_desejos WHERE id = ?", (desejo,)).fetchone()[0]
+                if lista in escondidas:
+                    antes = _tudo(conn)
+                    pedidos = _pedidos_de_a(conn, lista, desejo, anotacao, meu)
+                    assert [_o_que_da(p, lista) for p in pedidos[:6]] == [_o_que_da(p, "nao-existe") for p in nenhum[:6]]
+                    assert [_o_que_da(p, desejo) for p in pedidos[6:]] == [_o_que_da(p, "nao-existe") for p in nenhum[6:]]
+                    assert _tudo(conn) == antes
+
+
+# Every route that takes an id, as (method, path, body): {lista}, {desejo} and {anotacao} are filled
+# with a list hidden from ana, a wish on it and its note, or with ids that do not exist.
+POR_ID = [("GET", "/api/desejos?lista={lista}", None),
+          ("POST", "/api/desejos", {"titulo": "violão", "lista_id": "{lista}"}),
+          ("PATCH", "/api/desejos/{meu}", {"lista_id": "{lista}"}),
+          ("PATCH", "/api/desejos/listas/{lista}", {"nome": "filmes"}),
+          ("PATCH", "/api/desejos/listas/{lista}", {"escondida_de": None}),
+          ("DELETE", "/api/desejos/listas/{lista}", None),
+          ("PATCH", "/api/desejos/{desejo}", {"titulo": "bicicleta nova"}),
+          ("DELETE", "/api/desejos/{desejo}", None),
+          ("POST", "/api/desejos/{desejo}/anotacoes", {"texto": LINK}),
+          ("DELETE", "/api/desejos/{desejo}/anotacoes/{anotacao}", None),
+          ("PUT", "/api/desejos/{desejo}/presente", None),
+          ("DELETE", "/api/desejos/{desejo}/presente", None)]
+
+
+@pytest.mark.parametrize("pedido", POR_ID, ids=[f"{m} {c} {b}" for m, c, b in POR_ID])
+def test_a_lista_escondida_e_o_mesmo_404_de_um_id_que_nao_existe_pelas_rotas(servidor, ids, pedido):
+    """ana gets, status and bytes, what she gets for an id that does not exist, and nothing changes."""
+    escondida = _criar_lista(servidor, auth=BETO, tipo="desejos", dono=ids["beto"], escondida_de=ids["ana"])
+    desejo = servidor.post("/api/desejos", json={"titulo": "duna", "lista_id": escondida["id"], "anotacoes": [LINK]},
+                           auth=BETO).json()
+    meu = _criar(servidor, "tênis", ids["ana"])
+    antes = (_listas(servidor, BETO), servidor.get("/api/desejos", auth=BETO).json())
+    metodo, caminho, corpo = pedido
+
+    def pedir(lista, desejo_id, anotacao):
+        valores = {"lista": lista, "desejo": desejo_id, "anotacao": anotacao, "meu": meu["id"]}
+        com_ids = corpo and {k: v.format(**valores) if isinstance(v, str) else v for k, v in corpo.items()}
+        r = servidor.request(metodo, caminho.format(**valores), json=com_ids, auth=ANA)
+        return r.status_code, r.content
+
+    nenhum = pedir("nao-existe", "nao-existe", "nao-existe")
+    assert nenhum[0] in (404, 422)
+    assert pedir(escondida["id"], desejo["id"], desejo["anotacoes"][0]["id"]) == nenhum
+    assert (_listas(servidor, BETO), servidor.get("/api/desejos", auth=BETO).json()) == antes
+
+
+def test_a_comparacao_da_lista_escondida_cobre_todas_as_rotas_com_id():
+    """A new route of the wishlist that takes an id has to enter POR_ID."""
+    com_id = {(metodo, rota.path.replace("{id_}", "{desejo}").replace("{anotacao_id}", "{anotacao}")
+               .replace("{lista_id}", "{lista}"))
+              for rota in rotas_dos_desejos.routes for metodo in rota.methods if "{" in rota.path}
+    assert com_id <= {(metodo, caminho) for metodo, caminho, _ in POR_ID}

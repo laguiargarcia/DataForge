@@ -1,8 +1,9 @@
 """The routes of the wishlist under ``/api/desejos``. The server mounts this router behind the login,
 for people who have the module ``desejos``, and hands each route the person calling, the people
-of the house and which of them have the module; here the calls of ``desejos`` are only translated to HTTP. Every route that answers a
-wish hands the rules the person calling, so the wish comes back as that person sees it (the owner
-never sees the surprise gift's mark). The routes of the lists come first: ``/listas/{lista_id}``
+of the house and which of them have the module; here the calls of ``desejos`` are only translated to HTTP. Every route
+hands the rules the person calling, so what comes back is what that person sees (the owner never
+sees the surprise gift's mark; a list hidden from that person, and its wishes, are a 404 like an id
+that does not exist). The routes of the lists come first: ``/listas/{lista_id}``
 must not be read as a wish's ``/{id_}/...``."""
 import sqlite3
 from typing import Annotated
@@ -78,25 +79,25 @@ DaCasa = Annotated[desejos.Casa, Depends(_casa)]
 
 
 @rotas.get("/listas")
-def listar_listas(conn: Conexao, casa: DaCasa) -> dict:
-    """Every list, in its order."""
-    return {"listas": desejos.listar_listas(conn, casa)}
+def listar_listas(conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
+    """Every list the person calling sees, in its order."""
+    return {"listas": desejos.listar_listas(conn, quem["id"], casa)}
 
 
 @rotas.post("/listas", status_code=status.HTTP_201_CREATED)
-def criar_lista(corpo: NovaLista, conn: Conexao, casa: DaCasa) -> dict:
+def criar_lista(corpo: NovaLista, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     try:
-        return desejos.criar_lista(conn, corpo.model_dump(), casa)
+        return desejos.criar_lista(conn, corpo.model_dump(), quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
 
 
 @rotas.patch("/listas/{lista_id}")
-def editar_lista(lista_id: str, corpo: EdicaoLista, conn: Conexao, casa: DaCasa) -> dict:
+def editar_lista(lista_id: str, corpo: EdicaoLista, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
     """Change the name, icon, colour, type, who it is hidden from, pinned, archived or its place; only
     the fields sent change."""
     try:
-        return desejos.editar_lista(conn, lista_id, corpo.model_dump(exclude_unset=True), casa)
+        return desejos.editar_lista(conn, lista_id, corpo.model_dump(exclude_unset=True), quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
@@ -104,10 +105,10 @@ def editar_lista(lista_id: str, corpo: EdicaoLista, conn: Conexao, casa: DaCasa)
 
 
 @rotas.delete("/listas/{lista_id}", status_code=status.HTTP_204_NO_CONTENT)
-def apagar_lista(lista_id: str, conn: Conexao, casa: DaCasa) -> None:
+def apagar_lista(lista_id: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
     """Delete an empty list; one with items is 422."""
     try:
-        desejos.apagar_lista(conn, lista_id, casa)
+        desejos.apagar_lista(conn, lista_id, quem["id"], casa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
@@ -145,9 +146,9 @@ def editar(id_: str, corpo: Edicao, conn: Conexao, quem: Pessoa, casa: DaCasa) -
 
 
 @rotas.delete("/{id_}", status_code=status.HTTP_204_NO_CONTENT)
-def apagar(id_: str, conn: Conexao, casa: DaCasa) -> None:
+def apagar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
     try:
-        desejos.apagar(conn, id_, casa)
+        desejos.apagar(conn, id_, quem["id"], casa)
     except desejos.Ausente as erro:
         raise _ausente() from erro
 
@@ -164,9 +165,9 @@ def anotar(id_: str, corpo: NovaAnotacao, conn: Conexao, quem: Pessoa, casa: DaC
 
 
 @rotas.delete("/{id_}/anotacoes/{anotacao_id}", status_code=status.HTTP_204_NO_CONTENT)
-def desanotar(id_: str, anotacao_id: str, conn: Conexao, casa: DaCasa) -> None:
+def desanotar(id_: str, anotacao_id: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
     try:
-        desejos.desanotar(conn, id_, anotacao_id, casa)
+        desejos.desanotar(conn, id_, anotacao_id, quem["id"], casa)
     except desejos.Ausente as erro:
         raise _ausente("anotação não encontrada") from erro
 

@@ -38,8 +38,9 @@ only a label. This contract replaces it with people.
   transaction; a column of the published tables or a table of the app database) is not decided
   (df-8x0m.23.6.8). The rule is of the routes and the screen: whoever administers the machine can
   still read the files, and Lucas accepts that.
-- **Data a person may not see** (first one: the wishlist's surprise gift, df-8x0m.23.23). The
-  server hides it, never only the screen; see the next section.
+- **Data a person may not see** (first one: the wishlist's surprise gift, df-8x0m.23.23; then a
+  wishlist list hidden from one person, df-q0f5n.3). The server hides it, never only the screen; see
+  the next two sections. Outside finances and these two, everyone with a module sees all of it.
 
 ## The first hidden data: the surprise gift
 
@@ -63,6 +64,33 @@ only a label. This contract replaces it with people.
   once with beto's mark on ana's wish and once without, and asks every route that touches a wish as
   ana: status, content type and bytes, and her list afterwards, must be equal. A change that lets
   the mark reach the owner makes these comparisons fail.
+
+## Lists hidden from one person
+
+The exception to "everyone with the module sees everything" in the wishlist (decision df-q0f5n, built
+in df-q0f5n.3), for things such as a list of gift ideas for the other person.
+
+- **What is hidden, from whom.** A list of `desejos_listas` with `escondida_de` set to a person of the
+  house, and every wish on it, are hidden from that person. Everyone else sees and edits them as any
+  list. The owner of a list is never the person it is hidden from, and nobody hides a list from
+  themselves (422): they would lose it on the spot. The admin is no exception: "the admin sees
+  everything" is of finances, and a list hidden from the admin is hidden like the gift is from its owner.
+- **How it is kept hidden.** Every read of a list, and of a wish through its list, goes through one
+  subquery of `ninho/desejos/desejos.py` (`_VISIVEIS`) that takes the person asking as its first
+  parameter, so a read that forgets the person fails rather than leaks. To the hidden person the list
+  and its wishes are ids that do not exist: `GET /api/desejos/listas` and `GET /api/desejos` leave them
+  out, every route by their id answers the same 404 (same bytes) as an id that does not exist, and a
+  `lista_id` pointing at the list is the same 422 as one that does not exist. So only who is not
+  hidden from a list changes `escondida_de`.
+- **What still shows.** A gap in `ordem` (a new list goes after the largest one, hidden or not); a
+  deleted list leaves the same gap. The mark "vou dar" the hidden person put on a wish before it moved
+  to such a list stays, and the others see it; that person can no longer undo it until the list is
+  shown again. Whoever operates the server machine reads the database (as with the gift).
+- **Check.** `tests/ninho/test_desejos.py`: a Hypothesis property runs any sequence of the others'
+  steps (create, hide, add, move, mark) and checks that `a` never gets a list hidden from `a` nor a
+  wish of one, and that every call by id on them gives `a` the error of an id that does not exist and
+  changes nothing; a route test compares, status and bytes, each route by id on a hidden list with the
+  same route on an id that does not exist, and another fails when a new route by id is left out.
 
 ## Finances per person: the owner's mark of an account
 
