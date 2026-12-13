@@ -1,6 +1,8 @@
 """Doc citations to read (df-knuto): a warning, never a failure, for each doc line that cites a symbol
 (`path::name` or a bare `::name`) whose definition this branch changed, unless the branch changed that
-doc line too. Also counts the sketch docs (`status: esboço`). See docs/quality-gate.md, "Stale docs".
+doc line too. Also names the docs to review (df-quc8b): those whose front matter code: covers a
+changed file while the branch left their text as it was. And counts the sketch docs (`status:
+esboço`). See docs/quality-gate.md, "Stale docs".
 
 Changed files = the files that differ from the merge-base with origin/main, committed or not, plus the
 untracked ones. A changed symbol = a name the file defined at the merge-base whose text differs in
@@ -19,8 +21,9 @@ scripts/arquitetura/docs.py, which also reads the citations):
 
 A changed doc line = a line a hunk of the doc's diff touches (a mode change alone touches none); every
 line of an untracked doc counts as changed, so it never warns. A doc moved with `git mv` is compared
-with the file it was at the merge-base (git's rename detection). The gate's final line counts the
-warnings and the citations of a changed symbol on changed doc lines (Relatorio).
+with the file it was at the merge-base (git's rename detection), so moving it changes no line. The
+gate's final line counts the warnings, the citations of a changed symbol on changed doc lines and the
+docs to review (Relatorio).
 
 Only the changed files of those kinds are read, and the docs only when one of their symbols changed,
 so the check stays cheap on the hook that runs at each edit.
@@ -125,22 +128,26 @@ def linhas_mudadas(root: Path, mb: str, doc: str) -> set[int] | None:
     return {n for h in hunks for n in range(int(h["de"]), int(h["de"]) + int(h["n"] or 1))}
 
 
-def _fundo(code: list[str], path: str) -> int:
-    """How deep the deepest code: path covering `path` is: the more parts, the more specific the doc."""
-    return max(len(PurePosixPath(c).parts) for c in code if docs.cobre([c], path))
+def _distancia(code: list[str], path: str) -> int:
+    """How far the closest code: path covering `path` sits above it, in path parts: 0 when the doc
+    names the file itself, 1 for its folder, and so on. The closer, the more specific the doc."""
+    partes = len(PurePosixPath(path).parts)
+    return min(partes - len(PurePosixPath(c).parts) for c in code if docs.cobre([c], path))
 
 
-def docs_a_rever(fms: dict[str, dict], changed: set[str], limite: int = LIMITE) -> tuple[list[str], int]:
-    """One line per doc whose code: covers a file the branch changed while the branch left the doc as it
-    was (df-quc8b): the most specific first (the deepest code: path covering one of those files, then
-    the most files covered), at most `limite`, then one line counting the rest; and how many docs."""
+def docs_a_rever(fms: dict[str, dict], changed: set[str], tocados: set[str],
+                 limite: int = LIMITE) -> tuple[list[str], int]:
+    """One line per doc whose code: covers a file the branch changed while the branch left the doc's text
+    as it was (not in `tocados`; df-quc8b): the most specific first (the closest code: path above one of
+    those files, then the most files covered, then the name), at most `limite`, then one line counting
+    the rest; and how many docs."""
     achados = []
     for doc, fm in fms.items():
         code = fm.get("code") or []
         code = [code] if isinstance(code, str) else [c for c in code if isinstance(c, str) and c]
-        cobertos = sorted(f for f in changed if docs.cobre(code, f)) if doc not in changed else []
+        cobertos = sorted(f for f in changed if docs.cobre(code, f)) if doc not in tocados else []
         if cobertos:
-            achados.append((-max(_fundo(code, f) for f in cobertos), -len(cobertos), doc, cobertos))
+            achados.append((min(_distancia(code, f) for f in cobertos), -len(cobertos), doc, cobertos))
     linhas = []
     for _, _, doc, cobertos in sorted(achados)[:limite]:
         resto = len(cobertos) - NOMEADOS
@@ -148,7 +155,8 @@ def docs_a_rever(fms: dict[str, dict], changed: set[str], limite: int = LIMITE) 
         linhas.append(f"review: {doc} covers {len(cobertos)} changed file{'s' * (len(cobertos) != 1)} "
                       f"({nomes}) and the branch left it as it was: does it still hold?")
     if len(achados) > limite:
-        linhas.append(f"review: and {len(achados) - limite} broader docs whose code: covers a changed file")
+        resto = len(achados) - limite
+        linhas.append(f"review: and {resto} less specific doc{'s' * (resto != 1)} whose code: covers a changed file")
     return linhas, len(achados)
 
 
@@ -197,8 +205,15 @@ def a_ler(root: Path, mb: str, changed: set[str]) -> tuple[list[str], int]:
     return avisos, mexidas
 
 
+def tocados(root: Path, mb: str, changed: set[str], fms: dict[str, dict]) -> set[str]:
+    """The docs whose text the branch changed: a doc only moved with `git mv`, or whose mode alone
+    changed, keeps its text and is not one."""
+    return {d for d in changed & fms.keys() if linhas_mudadas(root, mb, d) != set()}
+
+
 def relatorio(root: Path, base: str | None = None) -> Relatorio:
-    """The lines the gate prints (the sketch count and one warning per doc citation to read) and the counts."""
+    """The lines the gate prints (the sketch count, one warning per doc citation to read and one line
+    per doc to review) and the counts."""
     base = base or BASE
     fms = ler_docs(root)
     lines = [f"docs: {sum(fm.get('status') == 'esboço' for fm in fms.values())} of {len(fms)} in sketch (status esboço)"]
@@ -207,7 +222,7 @@ def relatorio(root: Path, base: str | None = None) -> Relatorio:
         return Relatorio([*lines, f"docs: no merge-base with {base}; stale-doc check skipped"])
     changed = mudados(root, mb)
     avisos, mexidas = a_ler(root, mb, changed)
-    rever, n_rever = docs_a_rever(fms, changed)
+    rever, n_rever = docs_a_rever(fms, changed, tocados(root, mb, changed, fms))
     return Relatorio(lines + avisos + rever, len(avisos), mexidas, n_rever)
 
 
@@ -215,7 +230,10 @@ def docs_do_pr(root: Path, base: str | None = None) -> list[str]:
     """The docs to review of the whole branch (`docs_a_rever`): what the hook hands a session that has
     just opened its PR, to judge each one and say in the PR what it decided (df-quc8b)."""
     mb = merge_base(root, base or BASE)
-    return [] if mb is None else docs_a_rever(ler_docs(root), mudados(root, mb))[0]
+    if mb is None:
+        return []
+    fms, changed = ler_docs(root), mudados(root, mb)
+    return docs_a_rever(fms, changed, tocados(root, mb, changed, fms))[0]
 
 
 def citacoes_dos_arquivos(root: Path, arquivos: list[str], base: str | None = None) -> list[str]:
@@ -236,7 +254,7 @@ def main(argv: list[str]) -> None:
     try:
         avisos = docs_do_pr(root) if argv == ["--pr"] else citacoes_dos_arquivos(root, arquivos)
     except Exception as erro:  # noqa: BLE001 -- a warning must never break the hook that calls it
-        print(f"docs: citation check failed: {erro}", file=sys.stderr)
+        print(f"docs: stale-doc check failed: {erro}", file=sys.stderr)
         return
     if avisos:
         print("\n".join(avisos))

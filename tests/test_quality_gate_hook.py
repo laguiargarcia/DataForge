@@ -252,7 +252,20 @@ def test_pr_asks_the_checkout_of_a_leading_cd(clone):
     assert "(wt/a.py)" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
 
 
-@pytest.mark.parametrize("command", ["gh pr view 3", "git push -u origin wt", "echo nogh pr create"])
+def test_pr_drops_the_quotes_of_the_cd_and_falls_back_to_the_cwd(clone):
+    wt = clone / ".worktrees" / "wt"
+    (wt / "scripts" / "quality").mkdir(parents=True, exist_ok=True)
+    (wt / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
+    _, out = _pr(clone, f'cd "{wt}" && gh pr create --fill', clone)
+    assert "(wt/a.py)" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
+    _, out = _pr(clone, "cd $NOWHERE && gh pr create --fill", wt)
+    assert "(wt/a.py)" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize("command", ["gh pr view 3", "git push -u origin wt", "echo nogh pr create",
+                                     'git commit -m "runs after gh pr create"',
+                                     'gh pr comment 3 --body "then gh pr create"'])
 def test_pr_is_silent_for_other_commands(clone, command):
     (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
     assert _pr(clone, command, clone) == (0, "")

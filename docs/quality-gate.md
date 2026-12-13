@@ -64,13 +64,14 @@ Every `check` also prints, from `scripts/quality/docs_parados.py` (df-8x0m.23.39
 - `review: <doc> covers N changed files (<file>, ..., +K) and the branch left it as it was: does it
   still hold?`, for each doc whose front matter `code:` covers a changed file (a `code:` path covers
   itself and everything under it, `scripts/arquitetura/docs.py::cobre`) when the branch did not
-  change the doc (df-quc8b). It catches what the citation warning cannot: a doc that cites no symbol
-  and went stale anyway (the old `docs/architecture.md`, df-m9ce). The most specific docs come
-  first: by the depth of the deepest `code:` path that covers one of the changed files, then by how
-  many changed files the doc covers, then by name. At most 10 are named
-  (`scripts/quality/docs_parados.py::LIMITE`); one last line counts the broader rest, so a doc with a
-  wide `code:` (`dataforge`) does not bury the ones that describe the changed file itself. A doc
-  without `code:` (`transversal: true`) never shows here.
+  change the doc's text (df-quc8b; a doc only moved with `git mv`, or whose mode alone changed, is
+  still named). It catches what the citation warning cannot: a doc that cites no symbol and went
+  stale anyway (the old `docs/architecture.md`, df-m9ce). The most specific docs come first: by how
+  close the closest covering `code:` path sits above a changed file (0 parts when the doc names the
+  file itself, 1 for its folder, and so on), then by how many changed files the doc covers, then by
+  name. At most 10 are named (`scripts/quality/docs_parados.py::LIMITE`); one last line counts the
+  less specific rest, so a doc with a wide `code:` (`dataforge`) does not bury the ones that name the
+  changed file itself. A doc without `code:` (`transversal: true`) never shows here.
 
 Limits, as the check is today:
 
@@ -121,10 +122,11 @@ made before this check has an older `docs_parados.py`, which prints nothing: it 
 after it takes `origin/main` in.
 
 The docs to review reach the session when it opens its PR, not at each turn (a covered file changes
-in most turns of a branch): after a Bash call that ran `gh pr create`, the hook (`hook.sh pr`, a
+in most turns of a branch): after a Bash call that ran `gh pr create` (at the start of the command or after `;`, `&&`, `|`, with
+or without `VAR=value` before it, so the words inside a commit message do not count), the hook (`hook.sh pr`, a
 PostToolUse hook on Bash) asks `python scripts/quality/docs_parados.py --pr`
 (`scripts/quality/docs_parados.py::docs_do_pr`) in the checkout of that call (the folder of a leading
-`cd DIR &&`, else the call's cwd) and hands its lines to Claude as context. Claude judges each doc:
+`cd DIR &&`, quotes dropped; else, or when that folder is no checkout, the call's cwd) and hands its lines to Claude as context. Claude judges each doc:
 it fixes in the PR the ones the change made false and says in the PR (`gh pr comment`) what it
 decided for each. It never blocks the call: the PR already exists. A `gh pr create` that names its
 branch from another folder (`--head`) gets the list of that folder's branch.

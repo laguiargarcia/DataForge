@@ -344,17 +344,32 @@ def test_no_review_when_no_changed_file_is_covered(repo):
     assert reviews(repo) == []
 
 
-def test_most_specific_first_and_the_broader_rest_counted():
+def test_most_specific_first_and_the_rest_counted():
     fms = {"docs/largo.md": {"code": ["pkg"]}, "docs/fundo.md": {"code": ["pkg/a/b.py"]},
            "docs/meio.md": {"code": ["pkg/a", "lib"]}, "docs/so.md": {"code": "pkg/a/b.py"},
            "docs/sem.md": {"topic": "T"}}
     changed = {"pkg/a/b.py", "pkg/a/c.py", "pkg/d.py", "pkg/e.py"}
-    linhas, n = dp.docs_a_rever(fms, changed, limite=3)
+    linhas, n = dp.docs_a_rever(fms, changed, set(), limite=3)
     assert n == 4
-    assert [line.split()[1] for line in linhas[:3]] == ["docs/fundo.md", "docs/so.md", "docs/meio.md"]
-    assert linhas[3] == "review: and 1 broader docs whose code: covers a changed file"
-    largo = dp.docs_a_rever(fms, changed)[0][-1]
+    assert [line.split()[1] for line in linhas[:3]] == ["docs/fundo.md", "docs/so.md", "docs/largo.md"]
+    assert linhas[3] == "review: and 1 less specific doc whose code: covers a changed file"
+    largo = dp.docs_a_rever(fms, changed, set())[0][2]
     assert largo.startswith("review: docs/largo.md covers 4 changed files (pkg/a/b.py, pkg/a/c.py, pkg/d.py, +1)")
+    assert [line.split()[1] for line in dp.docs_a_rever(fms, changed, {"docs/fundo.md", "docs/so.md"})[0]] == \
+        ["docs/largo.md", "docs/meio.md"]
+
+
+def test_a_doc_naming_the_file_outranks_a_deep_folder():
+    """Specificity is measured against the changed file, not by how deep the code: path is."""
+    fms = {"docs/pasta.md": {"code": ["w/x/y/z"]}, "docs/compat.md": {"code": ["c.py"]}}
+    linhas, _ = dp.docs_a_rever(fms, {"w/x/y/z/s.py", "c.py"}, set(), limite=1)
+    assert linhas[0].split()[1] == "docs/compat.md"
+
+
+def test_doc_only_moved_is_still_named(repo):
+    git(repo, "mv", "docs/x.md", "docs/y.md")
+    edit(repo, "return 1\n\n\ndef parar", "return 2\n\n\ndef parar")
+    assert [r.split()[1] for r in reviews(repo)] == ["docs/caixas/motor.md", "docs/y.md"]
 
 
 def test_gate_check_names_the_docs_to_review_and_exits_zero(repo, monkeypatch, capsys):

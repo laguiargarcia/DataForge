@@ -49,20 +49,24 @@ citations() {
   "$py" "$top/scripts/quality/docs_parados.py" "$@" 2>/dev/null || true
 }
 
-# pr_checkout: the checkout the `gh pr create` ran in: the folder of a leading `cd DIR &&`, else the
-# call's cwd.
+# pr_checkout: the checkout the `gh pr create` ran in: the folder of a leading `cd DIR &&` (quotes
+# dropped), else, or when that folder is no checkout, the call's cwd.
 pr_checkout() {
   local cwd dir
   cwd=$(printf '%s' "$input" | jq -r '.cwd // empty')
-  dir=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' | sed -nE 's/^[[:space:]]*cd[[:space:]]+([^[:space:];&|]+)[[:space:]]*&&.*/\1/p' | head -1)
+  cwd=${cwd:-$root}
+  dir=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' | sed -nE 's/^[[:space:]]*cd[[:space:]]+([^;&|]+[^[:space:];&|])[[:space:]]*&&.*/\1/p' | head -1)
+  dir=${dir#[\"\']}
+  dir=${dir%[\"\']}
   dir="${dir/#\~/$HOME}"
   [[ -n "$dir" && "$dir" != /* ]] && dir="$cwd/$dir"
-  git -C "${dir:-${cwd:-$root}}" rev-parse --show-toplevel 2>/dev/null
+  [[ -n "$dir" ]] && git -C "$dir" rev-parse --show-toplevel 2>/dev/null && return
+  git -C "$cwd" rev-parse --show-toplevel 2>/dev/null
 }
 
 case "${1:-}" in
   pr)
-    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[^[:alnum:]_-])gh[[:space:]]+pr[[:space:]]+create\b' || exit 0
+    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[;&|][[:space:]]*)([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*gh[[:space:]]+pr[[:space:]]+create\b' || exit 0
     top=$(pr_checkout) || exit 0
     [[ -f "$top/scripts/quality/docs_parados.py" ]] || exit 0
     py="$top/.venv/bin/python"
