@@ -755,7 +755,21 @@ curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente    
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark; own wish or both's: 422; someone else's mark: 409
 ```
 
-- Tests: `pytest tests/ninho/test_desejos.py` (~2 s).
+The lists (df-q0f5n.1; the wishes move into them in df-q0f5n.2): a list is `{id, nome, icone, cor,
+tipo, dono, escondida_de, fixada, arquivada, ordem, criada_em}`. `nome` up to 60 characters, `icone`
+up to 16 (an emoji), `cor` `#rrggbb` (kept in lower case), `tipo` `desejos` or `simples`, `dono` and
+`escondida_de` the id of a person or `null` (`escondida_de` never the owner), `ordem` an integer from
+-1000000 to 1000000; `tipo` and `dono` do not change after creation. The first use of a database from before the lists turns the three parts into
+three `desejos` lists named "Desejos", one per person and one of both, holding every wish.
+
+```bash
+curl -b ninho.cookies http://127.0.0.1:8100/api/desejos/listas      # {"listas": [...]}: by ordem, then oldest first
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"nome": "livros", "icone": "📚", "cor": "#addcaa", "tipo": "simples", "dono": null}'   http://127.0.0.1:8100/api/desejos/listas   # 201 with the list, at the end; escondida_de?, fixada?, arquivada?
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"fixada": true}'   http://127.0.0.1:8100/api/desejos/listas/<id>   # nome?, icone?, cor?, escondida_de?, fixada?, arquivada?, ordem?: the list; tipo or dono: 422; unknown id: 404
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/listas/<id>                # 204 when empty; with items (fulfilled too): 422
+```
+
+- Tests: `pytest tests/ninho/test_desejos.py` (~7 s).
 
 **People** (`ninho/servidor/pessoas.py`, df-8x0m.23.6.1, df-8x0m.23.6.5; contract in
 `docs/architecture-v2/people-and-visibility.md`): who may log in, in the table `pessoas` of

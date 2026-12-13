@@ -60,7 +60,12 @@ DESEJOS = [("GET", "/api/desejos", None, 200),
            ("POST", "/api/desejos/{desejo}/anotacoes", {"texto": "https://exemplo.invalid/bici"}, 201),
            ("DELETE", "/api/desejos/{desejo}/anotacoes/{anotacao}", None, 204),
            ("PUT", "/api/desejos/{desejo}/presente", None, 200),
-           ("DELETE", "/api/desejos/{desejo}/presente", None, 204)]
+           ("DELETE", "/api/desejos/{desejo}/presente", None, 204),
+           ("GET", "/api/desejos/listas", None, 200),
+           ("POST", "/api/desejos/listas", {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples", "dono": None},
+            201),
+           ("PATCH", "/api/desejos/listas/{lista}", {"fixada": True}, 200),
+           ("DELETE", "/api/desejos/listas/{lista}", None, 204)]
 AGENDA = [("GET", "/api/agenda/eventos", None, 200)]
 ROTAS = ([("financas", *r) for r in FINANCAS] + [("lista", *r) for r in LISTA]
          + [("desejos", *r) for r in DESEJOS] + [("agenda", *r) for r in AGENDA])
@@ -106,13 +111,15 @@ def servidor(banco, tmp_path, monkeypatch):
 
 def _pedir(servidor, banco, rota, auth):
     _, metodo, caminho, corpo, _ = rota
-    if "{" in caminho:   # an item, a wish of ana and a note that exist, so the route answers its own success
+    if "{" in caminho:   # an item, a wish of ana, a note and an empty list that exist, so the route answers its own success
         with banco_do_app.aberto(banco) as conn:
             ana = pessoas.achar(conn, "ana")[0]["id"]
-            desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": ana, "anotacoes": ["capa dura"]}, ana,
-                                       desejos.Casa({ana: "ana"}, {ana}))
+            casa = desejos.Casa({ana: "ana"}, {ana})
+            desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": ana, "anotacoes": ["capa dura"]}, ana, casa)
+            lista = desejos.criar_lista(conn, {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples",
+                                               "dono": None}, casa)
             caminho = caminho.format(id=itens.adicionar(conn, "leite", "ana")["id"], desejo=desejo["id"],
-                                     anotacao=desejo["anotacoes"][0]["id"])
+                                     anotacao=desejo["anotacoes"][0]["id"], lista=lista["id"])
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
         return servidor.request(metodo, caminho, content=b"%PDF-1.4\n%%EOF\n", headers={"Content-Type": "application/pdf"},
                                 auth=auth)
@@ -132,7 +139,7 @@ def test_a_lista_de_rotas_do_teste_e_a_do_servidor():
 
 # What a route may carry in its path: the access log keeps every path (scripts/prod/start-ninho.ps1), so an
 # account's or a transaction's id goes in the body (df-zso0z, df-nn6rz).
-PARAMETROS_DE_CAMINHO = {"subcategoria", "padrao", "run_id", "caminho", "id_", "anotacao_id"}
+PARAMETROS_DE_CAMINHO = {"subcategoria", "padrao", "run_id", "caminho", "id_", "anotacao_id", "lista_id"}
 
 
 def test_nenhuma_rota_leva_no_caminho_um_parametro_fora_da_lista():
