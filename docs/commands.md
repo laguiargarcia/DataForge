@@ -852,20 +852,21 @@ in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_
 (`.github/workflows/ci.yml`): under UTC a screen that read the UTC hour would pass. Browser test:
 `dani` (agenda only), with the route mocked (`e2e/agenda.spec.ts`).
 
-The Desejos screen (`src/desejos/`, df-8x0m.23.22.3), in the Lista's mould (same loading, empty,
-error and re-read states, the same change-then-re-read): on top, the three parts, one button per
-person of `/api/pessoas` and "Nós dois"; it opens on the last part used on this device (the
-`localStorage` key `ninho.desejos.parte`; without storage it just forgets), else on the part of the
-person logged in (`id` of `/api/eu`, which the shell now hands every screen as `eu`). Below, a field
-"Novo desejo" adds to the part shown; each wish shows its title and its notes, and a note the server
-marks `link: true` is an `<a target="_blank" rel="noopener noreferrer">` with the text as its href
-(never HTML built from the text). A tap on the title opens the wish: add a note (one field, text or
-address), ✕ deletes a note, change the title, "Mover para" another part, "Realizado" and "Apagar
-desejo" (asks on the screen first). Fulfilled wishes sit in a collapsed "Realizados (n)" at the end
-of each part, where they can be unmarked or deleted. A person without the module `desejos` does not
-see it in the bar and the page never calls `/api/desejos` (browser test: `beto`).
-The surprise gift (df-8x0m.23.23.2): an open wish of another person (not one's own, not "Nós dois")
-shows "Vou dar este" (`PUT /api/desejos/{id}/presente`); once marked, the wish shows "Você vai dar"
+The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
+Lista's mould (same loading, empty, error and re-read states, the same change-then-re-read): it reads
+`GET /api/desejos?lista=<id>`, `/api/desejos/listas` and `/api/pessoas`. On top, a back button to the
+index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). Below,
+a field adds to this list ("Novo desejo" on a 'desejos' list, "Novo item" on a 'simples' one); each
+item shows its title and its notes, and a note the server marks `link: true` is an
+`<a target="_blank" rel="noopener noreferrer">` with the text as its href (never HTML built from the
+text). A tap on the title opens the item: add a note (one field, text or address), ✕ deletes a note,
+change the title, "Mover para" another list not archived (each named "<list> · <owner>", since the
+three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (asks on the screen first).
+Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
+A person without the module `desejos` does not see it in the bar and the page never calls
+`/api/desejos` (browser test: `beto`).
+The surprise gift (df-8x0m.23.23.2): an open wish on a 'desejos' list of another person (not one's
+own, not of "Nós dois", not a 'simples' list) shows "Vou dar este" (`PUT /api/desejos/{id}/presente`); once marked, the wish shows "Você vai dar"
 under its title and the open wish "Não vou mais dar" (`DELETE`); a mark of someone else shows
 "<name> vai dar" with no button. The screen only shows the `presente` the server sends (always null
 for the owner) and has no optimistic mark; a refused mark (409, 422) shows the server's message like

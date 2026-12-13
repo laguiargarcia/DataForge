@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  acaoDoPresente, adicionar, anotar, apagar, daParte, desanotar, desmarcarPresente, DOS_DOIS, editar, guardarParte,
-  lerDesejos, lerParteGuardada, marcarPresente, parteDe, parteInicial, partes, type Desejo,
+  acaoDoPresente, adicionar, anotar, apagar, apagarLista, criarLista, desanotar, desmarcarPresente, destinos, donoDaLista,
+  editar, editarLista, lerDesejos, lerListas, marcarPresente, type Desejo, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -13,10 +13,15 @@ function falso(...respostas: Response[]) {
   return f
 }
 
-const desejo = (titulo: string, de_quem: string | null = null, realizado = false): Desejo => ({
-  id: titulo, titulo, de_quem, adicionado_por: 'ana', realizado,
+const desejo = (titulo: string, lista_id = 'l1', realizado = false): Desejo => ({
+  id: titulo, titulo, lista_id, adicionado_por: 'ana', realizado,
   realizado_em: realizado ? '2026-11-24T11:00:00+00:00' : null, criado_em: '2026-11-24T10:00:00+00:00',
   anotacoes: [{ id: 'n1', texto: 'https://exemplo.invalid/a', link: true }], presente: null,
+})
+
+const lista = (id: string, mudancas: Partial<Lista> = {}): Lista => ({
+  id, nome: id, icone: '🎁', cor: '#99b2d9', tipo: 'desejos', dono: 'id-beto', escondida_de: null, fixada: false,
+  arquivada: false, ...mudancas,
 })
 
 const PESSOAS = [{ id: 'id-ana', nome: 'ana' }, { id: 'id-beto', nome: 'beto' }]
@@ -24,27 +29,27 @@ const PESSOAS = [{ id: 'id-ana', nome: 'ana' }, { id: 'id-beto', nome: 'beto' }]
 afterEach(() => vi.unstubAllGlobals())
 
 describe('api dos desejos', () => {
-  it('lê os desejos, relativo à página', async () => {
+  it('lê os desejos de uma lista, relativo à página, com o id da lista escapado na query', async () => {
     const f = falso(resposta(200, { desejos: [desejo('bicicleta')] }))
-    expect(await lerDesejos()).toEqual([desejo('bicicleta')])
-    expect(f.mock.calls[0]).toEqual(['api/desejos', { method: 'GET' }])
+    expect(await lerDesejos('a&b=c d')).toEqual([desejo('bicicleta')])
+    expect(f.mock.calls[0]).toEqual(['api/desejos?lista=a%26b%3Dc+d', { method: 'GET' }])
   })
 
-  it('adiciona com título e parte em JSON, sem anotações', async () => {
+  it('adiciona com título e lista em JSON, sem anotações', async () => {
     const f = falso(resposta(201, desejo('livro')))
-    expect(await adicionar('livro', null)).toEqual(desejo('livro'))
+    expect(await adicionar('livro', 'l1')).toEqual(desejo('livro'))
     const [url, opcoes] = f.mock.calls[0]
     expect(url).toBe('api/desejos')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ titulo: 'livro', de_quem: null }) })
+    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ titulo: 'livro', lista_id: 'l1' }) })
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
 
-  it('edita só os campos dados, com o id num segmento só', async () => {
-    const f = falso(resposta(200, desejo('livro', 'id-beto')))
-    expect((await editar('a/..', { de_quem: 'id-beto' })).de_quem).toBe('id-beto')
+  it('move trocando de lista: edita só os campos dados, com o id num segmento só', async () => {
+    const f = falso(resposta(200, desejo('livro', 'l2')))
+    expect((await editar('a/..', { lista_id: 'l2' })).lista_id).toBe('l2')
     const [url, opcoes] = f.mock.calls[0]
     expect(url).toBe('api/desejos/a%2F%2E%2E')
-    expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ de_quem: 'id-beto' }) })
+    expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ lista_id: 'l2' }) })
   })
 
   it('apagar responde 204, sem corpo', async () => {
@@ -92,87 +97,78 @@ describe('api dos desejos', () => {
 
   it('sem mensagem do servidor, diz o status', async () => {
     falso(new Response('<html>', { status: 503 }))
-    await expect(lerDesejos()).rejects.toThrow('HTTP 503')
+    await expect(lerDesejos('l1')).rejects.toThrow('HTTP 503')
   })
 })
 
-describe('partes', () => {
-  it('uma por pessoa, na ordem do servidor, e a dos dois no fim', () => {
-    expect(partes(PESSOAS)).toEqual([
-      { chave: 'id-ana', rotulo: 'ana' }, { chave: 'id-beto', rotulo: 'beto' }, { chave: DOS_DOIS, rotulo: 'Nós dois' }])
+describe('api das listas', () => {
+  it('lê as listas que quem entrou vê', async () => {
+    const f = falso(resposta(200, { listas: [lista('l1')] }))
+    expect(await lerListas()).toEqual([lista('l1')])
+    expect(f.mock.calls[0]).toEqual(['api/desejos/listas', { method: 'GET' }])
   })
-  it('sem pessoas, só a dos dois', () => {
-    expect(partes([])).toEqual([{ chave: DOS_DOIS, rotulo: 'Nós dois' }])
+
+  it('cria com os campos dados em JSON', async () => {
+    const nova = { nome: 'Filmes', icone: '🎬', cor: '#addcaa', tipo: 'simples', dono: null } as const
+    const f = falso(resposta(201, lista('l9', nova)))
+    expect(await criarLista(nova)).toEqual(lista('l9', nova))
+    const [url, opcoes] = f.mock.calls[0]
+    expect(url).toBe('api/desejos/listas')
+    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify(nova) })
+  })
+
+  it('edita só os campos dados, com o id num segmento só', async () => {
+    const f = falso(resposta(200, lista('l1', { fixada: true })))
+    expect((await editarLista('l/..', { fixada: true })).fixada).toBe(true)
+    const [url, opcoes] = f.mock.calls[0]
+    expect(url).toBe('api/desejos/listas/l%2F%2E%2E')
+    expect(opcoes).toMatchObject({ method: 'PATCH', body: JSON.stringify({ fixada: true }) })
+  })
+
+  it('apaga com DELETE, 204 sem corpo; com itens, a recusa traz a mensagem do servidor', async () => {
+    const f = falso(resposta(204), resposta(422, { detail: 'a lista tem itens' }))
+    await expect(apagarLista('l1')).resolves.toBeUndefined()
+    expect(f.mock.calls[0]).toEqual(['api/desejos/listas/l1', { method: 'DELETE' }])
+    await expect(apagarLista('l1')).rejects.toThrow('a lista tem itens')
   })
 })
 
-describe('parteDe e daParte', () => {
-  it('um desejo sem dono é dos dois', () => {
-    expect(parteDe(desejo('a'))).toBe(DOS_DOIS)
-    expect(parteDe(desejo('a', 'id-ana'))).toBe('id-ana')
+describe('donoDaLista', () => {
+  it('o nome da pessoa dona, ou "Nós dois"', () => {
+    expect(donoDaLista(lista('l1'), PESSOAS)).toBe('beto')
+    expect(donoDaLista(lista('l1', { dono: null }), PESSOAS)).toBe('Nós dois')
   })
-  it('separa os da parte em abertos e realizados, na ordem em que vieram', () => {
-    const todos = [desejo('a', 'id-ana'), desejo('b'), desejo('c', 'id-ana', true), desejo('d', 'id-ana'), desejo('e', null, true)]
-    const daAna = daParte(todos, 'id-ana')
-    expect(daAna.abertos.map(d => d.titulo)).toEqual(['a', 'd'])
-    expect(daAna.realizados.map(d => d.titulo)).toEqual(['c'])
-    const dosDois = daParte(todos, DOS_DOIS)
-    expect(dosDois.abertos.map(d => d.titulo)).toEqual(['b'])
-    expect(dosDois.realizados.map(d => d.titulo)).toEqual(['e'])
+  it('de quem não está mais na casa, vazio', () => {
+    expect(donoDaLista(lista('l1', { dono: 'id-sumiu' }), PESSOAS)).toBe('')
   })
-  it('sem desejos, duas listas vazias', () => {
-    expect(daParte([], DOS_DOIS)).toEqual({ abertos: [], realizados: [] })
+})
+
+describe('destinos', () => {
+  it('a própria lista primeiro, depois as outras não arquivadas, na ordem do servidor', () => {
+    const todas = [lista('a'), lista('b', { arquivada: true }), lista('c'), lista('d')]
+    expect(destinos(todas, todas[2]).map(l => l.id)).toEqual(['c', 'a', 'd'])
+  })
+  it('uma lista arquivada aberta continua no topo', () => {
+    const todas = [lista('a'), lista('b', { arquivada: true })]
+    expect(destinos(todas, todas[1]).map(l => l.id)).toEqual(['b', 'a'])
   })
 })
 
 describe('acaoDoPresente', () => {
-  const comMarca = (meu: boolean): Desejo => ({ ...desejo('livro', 'id-beto'), presente: { de: 'caio', meu } })
-  it('num desejo de outra pessoa sem marca, marcar', () => {
-    expect(acaoDoPresente(desejo('livro', 'id-beto'), 'id-ana')).toBe('marcar')
+  const comMarca = (meu: boolean): Desejo => ({ ...desejo('livro'), presente: { de: 'caio', meu } })
+  const deBeto = lista('l1')
+  it('numa lista de desejos de outra pessoa, sem marca, marcar', () => {
+    expect(acaoDoPresente(desejo('livro'), deBeto, 'id-ana')).toBe('marcar')
   })
   it('com a marca de quem vê, desmarcar; com a de outra pessoa, nada', () => {
-    expect(acaoDoPresente(comMarca(true), 'id-ana')).toBe('desmarcar')
-    expect(acaoDoPresente(comMarca(false), 'id-ana')).toBeNull()
+    expect(acaoDoPresente(comMarca(true), deBeto, 'id-ana')).toBe('desmarcar')
+    expect(acaoDoPresente(comMarca(false), deBeto, 'id-ana')).toBeNull()
   })
-  it('no próprio desejo e num dos dois, nada, com ou sem marca', () => {
-    expect(acaoDoPresente(desejo('livro', 'id-ana'), 'id-ana')).toBeNull()
-    expect(acaoDoPresente(desejo('livro'), 'id-ana')).toBeNull()
-    expect(acaoDoPresente(comMarca(true), 'id-beto')).toBeNull()
-  })
-})
-
-describe('parteInicial', () => {
-  const todas = partes(PESSOAS)
-  it('a guardada no aparelho, quando ainda existe', () => {
-    expect(parteInicial(DOS_DOIS, todas, 'id-ana')).toBe(DOS_DOIS)
-    expect(parteInicial('id-beto', todas, 'id-ana')).toBe('id-beto')
-  })
-  it('sem guardada, ou com uma de quem não está mais na casa, a de quem entrou', () => {
-    expect(parteInicial(null, todas, 'id-beto')).toBe('id-beto')
-    expect(parteInicial('id-sumiu', todas, 'id-ana')).toBe('id-ana')
-  })
-  it('quem entrou sem parte própria cai na dos dois', () => {
-    expect(parteInicial(null, todas, 'id-outro')).toBe(DOS_DOIS)
-  })
-})
-
-describe('a parte guardada no aparelho', () => {
-  it('guarda e lê de volta', () => {
-    const guardado = new Map<string, string>()
-    vi.stubGlobal('localStorage', {
-      getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => { guardado.set(k, v) },
-    })
-    expect(lerParteGuardada()).toBeNull()
-    guardarParte(DOS_DOIS)
-    expect(lerParteGuardada()).toBe(DOS_DOIS)
-    guardarParte('id-ana')
-    expect(lerParteGuardada()).toBe('id-ana')
-  })
-  it('sem armazenamento (modo privado, bloqueado) não quebra: lê nada e guardar não faz nada', () => {
-    vi.stubGlobal('localStorage', {
-      getItem: () => { throw new Error('bloqueado') }, setItem: () => { throw new Error('bloqueado') },
-    })
-    expect(lerParteGuardada()).toBeNull()
-    expect(() => guardarParte('id-ana')).not.toThrow()
+  it('na própria lista, numa dos dois e numa simples, nada, com ou sem marca', () => {
+    expect(acaoDoPresente(desejo('livro'), deBeto, 'id-beto')).toBeNull()
+    expect(acaoDoPresente(comMarca(true), deBeto, 'id-beto')).toBeNull()
+    expect(acaoDoPresente(desejo('livro'), lista('l2', { dono: null }), 'id-ana')).toBeNull()
+    expect(acaoDoPresente(desejo('livro'), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
+    expect(acaoDoPresente(comMarca(true), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
   })
 })
