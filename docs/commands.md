@@ -758,8 +758,8 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente 
 The lists (df-q0f5n.1; the wishes move into them in df-q0f5n.2): a list is `{id, nome, icone, cor,
 tipo, dono, escondida_de, fixada, arquivada, ordem, criada_em}`. `nome` up to 60 characters, `icone`
 up to 16 (an emoji), `cor` `#rrggbb` (kept in lower case), `tipo` `desejos` or `simples`, `dono` and
-`escondida_de` the id of a person or `null` (`escondida_de` never the owner); `tipo` and `dono` do not
-change after creation. The first use of a database from before the lists turns the three parts into
+`escondida_de` the id of a person or `null` (`escondida_de` never the owner), `ordem` an integer from
+-1000000 to 1000000; `tipo` and `dono` do not change after creation. The first use of a database from before the lists turns the three parts into
 three `desejos` lists named "Desejos", one per person and one of both, holding every wish.
 
 ```bash

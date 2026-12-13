@@ -41,12 +41,13 @@ but the wishes are still read and written by their owner (`de_quem`) until df-q0
   Only an empty list is deleted (`desejos.py::apagar_lista`).
 - **The migration** (`desejos.py::_migrar`): the first use of a database without `desejos_listas`
   creates it, adds `desejos_desejos.lista_id` and makes one 'desejos' list named 'Desejos' per person
-  of the house, per owner of a wish who left the house, and one of both, putting each wish on its
-  owner's. One write transaction, checked again inside it: it runs once, even with two first uses at
-  once, and changes no wish, note or mark.
+  of the house and one of both, then puts each wish on its owner's (making one for an owner who left
+  the house). A wish found later with no list (the old code back for a while) is put on its owner's
+  the same way. One write transaction, checked again inside it: it runs once, even with two first
+  uses at once, changes no wish, note or mark, and a failure halfway leaves the database as it was.
 - Until df-q0f5n.2, adding a wish or moving it by `de_quem` puts it on the first 'desejos' list of
-  that owner (created when the owner has none, `desejos.py::_lista_de`); a move to the same owner
-  leaves it where it is.
+  that owner that is neither archived nor hidden (created when the owner has none,
+  `desejos.py::_lista_de`); a move to the same owner leaves it where it is.
 - What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
   The tables: [ninho.db](casa.bancoNinho.md).
 

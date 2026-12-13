@@ -698,6 +698,8 @@ def test_editar_lista(servidor, ids):
 
 @pytest.mark.parametrize("corpo", [{"tipo": "desejos"}, {"dono": None}, {"nome": None}, {"nome": ""}, {"cor": "#fff"},
                                    {"fixada": None}, {"arquivada": "true"}, {"ordem": 1.5}, {"ordem": True},
+                                   {"ordem": desejos.LIMITE_ORDEM + 1}, {"ordem": -desejos.LIMITE_ORDEM - 1},
+                                   {"ordem": 10**24},
                                    {"escondida_de": "ninguem"}, {"nomee": "x"}])
 def test_edicao_de_lista_invalida_e_422_e_nao_muda_nada(servidor, corpo):
     lista = _criar_lista(servidor)
@@ -764,7 +766,7 @@ def test_a_migracao_poe_cada_desejo_na_lista_do_seu_dono_e_nao_perde_nada(banco)
         listas = desejos.listar_listas(conn, CASA)
         assert [(lista["nome"], lista["tipo"], lista["dono"]) for lista in listas] == [
             ("Desejos", "desejos", "a"), ("Desejos", "desejos", "b"), ("Desejos", "desejos", "c"),
-            ("Desejos", "desejos", "z"), ("Desejos", "desejos", None)]
+            ("Desejos", "desejos", None), ("Desejos", "desejos", "z")]
         da_lista = {lista["dono"]: lista["id"] for lista in listas}
         depois = _tudo(conn)
         assert [linha[:-1] for linha in depois["desejos_desejos"]] == antes["desejos_desejos"]
@@ -856,3 +858,50 @@ def test_sem_lista_desejos_do_dono_o_caminho_antigo_cria_uma(servidor, banco, id
     nova = _listas(servidor)[-1]
     assert (nova["nome"], nova["tipo"], nova["dono"], nova["id"]) == ("Desejos", "desejos", ids["ana"],
                                                                       _lista_id(banco, desejo["id"]))
+
+
+def test_a_migracao_que_falha_no_meio_deixa_o_banco_como_estava(banco, monkeypatch):
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn)
+        antes = {tabela: conn.execute(f"SELECT * FROM {tabela} ORDER BY rowid").fetchall()  # noqa: S608 -- fixed names
+                 for tabela in ("desejos_desejos", "desejos_anotacoes", "desejos_presentes")}
+        lista_de, chamadas = desejos._lista_de, itertools.count()
+
+        def falha_na_segunda(*args):
+            if next(chamadas) == 1:
+                raise RuntimeError("queda no meio da migração")
+            return lista_de(*args)
+
+        monkeypatch.setattr(desejos, "_lista_de", falha_na_segunda)
+        with pytest.raises(RuntimeError):
+            desejos.listar(conn, "a", CASA)
+        assert not desejos._com_listas(conn)
+        assert "lista_id" not in {coluna[1] for coluna in conn.execute("PRAGMA table_info(desejos_desejos)")}
+        assert {tabela: conn.execute(f"SELECT * FROM {tabela} ORDER BY rowid").fetchall()  # noqa: S608 -- fixed names
+                for tabela in antes} == antes
+        monkeypatch.undo()
+        assert len(desejos.listar(conn, "a", CASA)) == 5
+        assert not desejos._sem_lista(conn)
+
+
+def test_um_desejo_sem_lista_depois_da_migracao_ganha_a_do_dono(servidor, banco, ids):
+    """The code from before the lists, back for a while (a deploy undone), writes wishes with no list."""
+    da_lista = {lista["dono"]: lista["id"] for lista in _listas(servidor)}
+    desejo = _criar(servidor, "tênis", ids["beto"])
+    with banco_do_app.aberto(banco) as conn, conn:
+        conn.execute("UPDATE desejos_desejos SET lista_id = NULL")
+    assert _todos(servidor) == [desejo]
+    assert _lista_id(banco, desejo["id"]) == da_lista[ids["beto"]]
+    assert len(_listas(servidor)) == len(da_lista)
+
+
+def test_o_caminho_antigo_nao_poe_desejo_em_lista_arquivada_nem_escondida(servidor, banco, ids):
+    """A wish of both must stay where ana sees it, once a hidden list is hidden (df-q0f5n.3)."""
+    dos_dois = next(lista for lista in _listas(servidor) if lista["dono"] is None)
+    servidor.patch(f"/api/desejos/listas/{dos_dois['id']}", json={"arquivada": True}, auth=ANA)
+    escondida = _criar_lista(servidor, auth=BETO, tipo="desejos", escondida_de=ids["ana"])
+    servidor.patch(f"/api/desejos/listas/{escondida['id']}", json={"ordem": -1}, auth=BETO)
+    desejo = _criar(servidor, "viagem", None)
+    nova = _listas(servidor)[-1]
+    assert (nova["nome"], nova["dono"], nova["escondida_de"], nova["arquivada"]) == ("Desejos", None, None, False)
+    assert _lista_id(banco, desejo["id"]) == nova["id"]

@@ -33,6 +33,7 @@ LIMITE_TITULO = 200
 LIMITE_ANOTACAO = 2000
 LIMITE_ANOTACOES = 50   # notes per wish
 LIMITE_NOME = 60
+LIMITE_ORDEM = 1_000_000   # a place in the order, either way: SQLite keeps it an integer
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 TIPOS = ("desejos", "simples")
 COR_DAS_MIGRADAS, ICONE_DAS_MIGRADAS = "#99b2d9", "\U0001F381"   # the brand blue and a gift
@@ -114,11 +115,11 @@ def _agora() -> str:
 
 
 def _tabelas(conn: sqlite3.Connection, casa: Casa) -> None:
-    """The tables, created on first use, and the lists migrated when they are not yet. Called before
-    any transaction of the caller: the migration takes its own."""
+    """The tables, created on first use, and the lists migrated when they are not yet or a wish has
+    no list. Called before any transaction of the caller: the migration takes its own."""
     for comando in _TABELAS:
         conn.execute(comando)
-    if not _com_listas(conn):
+    if not _com_listas(conn) or _sem_lista(conn):
         _migrar(conn, casa)
 
 
@@ -126,22 +127,28 @@ def _com_listas(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'desejos_listas'").fetchone() is not None
 
 
+def _sem_lista(conn: sqlite3.Connection) -> bool:
+    """Whether a wish has no list: written by the code from before the lists after they were made
+    (a deploy undone and done again)."""
+    return conn.execute("SELECT 1 FROM desejos_desejos WHERE lista_id IS NULL LIMIT 1").fetchone() is not None
+
+
 def _migrar(conn: sqlite3.Connection, casa: Casa) -> None:
     """The three parts become three 'desejos' lists named 'Desejos': one per person of the house, in
-    the order of <casa>, then one of both; a wish whose owner is no longer of the house gets a list of
-    that owner too, so no wish is left without one. One write transaction, checked again inside it:
-    two first uses at once migrate once, and a failure leaves the database as it was."""
+    the order of <casa>, then one of both. Then every wish with no list goes to the list of its owner,
+    made for an owner no longer of the house too, so no wish is left without one. One write
+    transaction, checked again inside it: two first uses at once migrate once, and a failure leaves
+    the database as it was."""
     with _escrita(conn):
-        if _com_listas(conn):
-            return
-        conn.execute(_TABELA_LISTAS)
-        conn.execute("ALTER TABLE desejos_desejos ADD COLUMN lista_id TEXT")
-        sem_casa = [dono for (dono,) in conn.execute("SELECT DISTINCT de_quem FROM desejos_desejos ORDER BY de_quem")
-                    if dono is not None and dono not in casa.nomes]
-        for dono in [*casa.nomes, *sem_casa, None]:
-            _lista_de(conn, dono)
-        conn.execute("UPDATE desejos_desejos SET lista_id = "
-                     "(SELECT id FROM desejos_listas WHERE dono IS desejos_desejos.de_quem)")
+        if not _com_listas(conn):
+            conn.execute(_TABELA_LISTAS)
+            conn.execute("ALTER TABLE desejos_desejos ADD COLUMN lista_id TEXT")
+            for dono in [*casa.nomes, None]:
+                _lista_de(conn, dono)
+        donos = conn.execute("SELECT DISTINCT de_quem FROM desejos_desejos WHERE lista_id IS NULL ORDER BY de_quem").fetchall()
+        for (dono,) in donos:
+            conn.execute("UPDATE desejos_desejos SET lista_id = ? WHERE lista_id IS NULL AND de_quem IS ?",
+                         (_lista_de(conn, dono), dono))
 
 
 def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object]) -> str:
@@ -154,10 +161,11 @@ def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object]) -> str
 
 
 def _lista_de(conn: sqlite3.Connection, dono: str | None) -> str:
-    """The 'desejos' list of <dono> that a wish written by ``de_quem`` goes to: the first in the order,
+    """The 'desejos' list of <dono> that a wish written by ``de_quem`` goes to: the first in the order
+    that is neither archived nor hidden from anyone (the owner of a wish of both must keep seeing it),
     or a new one named 'Desejos' when that owner has none (on migrating, or after it was deleted)."""
-    linha = conn.execute("SELECT id FROM desejos_listas WHERE tipo = 'desejos' AND dono IS ? ORDER BY ordem, rowid",
-                         (dono,)).fetchone()
+    linha = conn.execute("SELECT id FROM desejos_listas WHERE tipo = 'desejos' AND dono IS ? AND NOT arquivada "
+                         "AND escondida_de IS NULL ORDER BY ordem, rowid", (dono,)).fetchone()
     if linha is not None:
         return linha[0]
     return _inserir_lista(conn, {"nome": "Desejos", "icone": ICONE_DAS_MIGRADAS, "cor": COR_DAS_MIGRADAS,
@@ -401,8 +409,8 @@ def _marca(valor: object, campo: str) -> int:
 
 
 def _ordem(ordem: object) -> int:
-    if not isinstance(ordem, int) or isinstance(ordem, bool):
-        raise Invalido("ordem tem de ser um número inteiro")
+    if not isinstance(ordem, int) or isinstance(ordem, bool) or abs(ordem) > LIMITE_ORDEM:
+        raise Invalido(f"ordem tem de ser um número inteiro entre -{LIMITE_ORDEM} e {LIMITE_ORDEM}")
     return ordem
 
 
