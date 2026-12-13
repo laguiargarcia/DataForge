@@ -49,10 +49,11 @@ export type NovaLista = Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'dono'> 
   Partial<Pick<Lista, 'escondida_de' | 'fixada' | 'arquivada'>>
 export type EdicaoLista = Partial<Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'escondida_de' | 'fixada' | 'arquivada'>>
 
-/** Os limites de ninho/desejos/desejos.py: título, anotação e anotações por desejo. */
+/** Os limites de ninho/desejos/desejos.py: título, anotação, anotações por desejo e nome de lista. */
 export const LIMITE_TITULO = 200
 export const LIMITE_ANOTACAO = 2000
 export const LIMITE_ANOTACOES = 50
+export const LIMITE_NOME = 60
 
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
   pedirAoServidor<T>(metodo, `api/desejos${caminho}`, corpo)
@@ -64,9 +65,10 @@ export const editarLista = (id: string, mudancas: EdicaoLista) => pedir<Lista>('
 /** Só uma lista vazia se apaga: com itens, o servidor recusa. */
 export const apagarLista = (id: string) => pedir<void>('DELETE', `/listas/${segmento(id)}`)
 
-/** Os desejos da lista: os não realizados primeiro (mais novos em cima), depois os realizados. */
-export const lerDesejos = (lista: string) =>
-  pedir<{ desejos: Desejo[] }>('GET', `?${new URLSearchParams({ lista })}`).then(c => c.desejos)
+/** Os desejos da <lista>, ou de todas as que quem entrou vê: os não realizados primeiro (mais novos
+ * em cima), depois os realizados. */
+export const lerDesejos = (lista?: string) =>
+  pedir<{ desejos: Desejo[] }>('GET', lista === undefined ? '' : `?${new URLSearchParams({ lista })}`).then(c => c.desejos)
 export const adicionar = (titulo: string, lista_id: string) => pedir<Desejo>('POST', '', { titulo, lista_id })
 export const editar = (id: string, mudancas: Edicao) => pedir<Desejo>('PATCH', `/${segmento(id)}`, mudancas)
 export const apagar = (id: string) => pedir<void>('DELETE', `/${segmento(id)}`)
@@ -94,3 +96,39 @@ export const donoDaLista = (lista: Lista, pessoas: readonly Pessoa[]) =>
 /** As listas para onde um desejo da <atual> pode ir, e a própria: as outras arquivadas ficam fora. */
 export const destinos = (listas: readonly Lista[], atual: Lista) =>
   [atual, ...listas.filter(l => l.id !== atual.id && !l.arquivada)]
+
+export type Grupo = { chave: string; rotulo: string; listas: Lista[] }
+
+/** O índice: as fixadas no alto; depois um grupo por dono (cada pessoa, na ordem do servidor, os dois,
+ * e as de quem não está mais na casa), só os que têm lista; as arquivadas à parte, no fim. Cada lista
+ * aparece uma vez só, na ordem do servidor. */
+export function indice(listas: readonly Lista[], pessoas: readonly Pessoa[]): { fixadas: Lista[]; grupos: Grupo[]; arquivadas: Lista[] } {
+  const ativas = listas.filter(l => !l.arquivada)
+  const soltas = ativas.filter(l => !l.fixada)
+  const naCasa = new Set(pessoas.map(p => p.id))
+  const grupos: Grupo[] = [
+    ...pessoas.map(p => ({ chave: p.id, rotulo: `De ${p.nome}`, listas: soltas.filter(l => l.dono === p.id) })),
+    { chave: '', rotulo: 'Dos dois', listas: soltas.filter(l => l.dono === null) },
+    { chave: '?', rotulo: 'De quem saiu da casa', listas: soltas.filter(l => l.dono !== null && !naCasa.has(l.dono)) },
+  ]
+  return { fixadas: ativas.filter(l => l.fixada), grupos: grupos.filter(g => g.listas.length > 0), arquivadas: listas.filter(l => l.arquivada) }
+}
+
+/** Quantos itens a lista tem: em aberto e ao todo (só uma lista sem nenhum se apaga). */
+export function contagem(desejos: readonly Desejo[], lista: string): { abertos: number; todos: number } {
+  const da = desejos.filter(d => d.lista_id === lista)
+  return { abertos: da.filter(d => !d.realizado).length, todos: da.length }
+}
+
+/** Os ícones e as cores para escolher numa lista: cores claras, de fundo, com o texto escuro por cima
+ * (ninho/identidade/README.md: o azul e o verde da marca, e tons pastel ao lado deles). */
+export const ICONES = ['🎁', '📚', '🎬', '🍽️', '✈️', '💡', '🏠', '🎵', '🛍️', '⭐'] as const
+export const CORES = [
+  { cor: '#99b2d9', nome: 'Azul' }, { cor: '#addcaa', nome: 'Verde' }, { cor: '#f2c6c2', nome: 'Rosa' },
+  { cor: '#f3dc9b', nome: 'Amarelo' }, { cor: '#cfc3e8', nome: 'Lilás' }, { cor: '#bfe0e3', nome: 'Água' },
+] as const
+
+/** De quem uma lista nova pode ser escondida: de uma pessoa da casa que não é o dono nem quem cria
+ * (o servidor recusa as duas), e de ninguém numa lista dos dois. */
+export const escondivelDe = (pessoas: readonly Pessoa[], dono: string | null, eu: string) =>
+  dono === null ? [] : pessoas.filter(p => p.id !== dono && p.id !== eu)

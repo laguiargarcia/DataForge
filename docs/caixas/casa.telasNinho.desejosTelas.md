@@ -1,6 +1,6 @@
 ---
 topic: "Tela dos desejos"
-read_when: "When changing the Desejos screens of the ninho: the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
+read_when: "When changing the Desejos screens of the ninho ('Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
 code:
   - ninho/telas/src/desejos
 status: pronto
@@ -10,6 +10,14 @@ status: pronto
 
 ## What it does, and what not
 
+- The module opens on the index (`src/desejos/Listas.tsx::Listas`, labelled "Listas" in the bar; the
+  module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
+  ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
+  person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
+  "+ Nova lista" asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
+  never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
+  colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
+  is open and re-reads on coming back.
 - The screen of one list (`src/desejos/Desejos.tsx::Desejos`) gets the list the index opened and
   `aoVoltar`; it reads that list's wishes, the lists and the people together (`/api/desejos?lista=`,
   `/api/desejos/listas`, `/api/pessoas`) and shows the list as the server sends it now, else as the
@@ -33,13 +41,16 @@ status: pronto
 
 ## How to run and test
 
-`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nos Desejos, cria um desejo dos dois…"
-(create, link, move, fulfil, delete), "o presente-surpresa…" (the gift, seen by two people), "nos Desejos,
-o Enter antes de os desejos chegarem…" (an Enter before the load) and "nos Desejos, um título recusado…"
+`npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
+(create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista simples dos dois…" (create,
+pin, open, add, back, archive), "o presente-surpresa…" (the gift, seen by two people), "nas Listas, o Enter
+antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Listas, um título recusado…"
 (refused title, long text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
 
 ## Known traps
 
+- The headless Chromium of Linux (dev, CI) has no emoji font: the list icons show as empty boxes in
+  its screenshots, while the phone draws them.
 - An open card is keyed by id and fulfilled state, so a wish fulfilled by the other person closes
   instead of opening inside the collapsed archive (`src/desejos/Desejos.tsx::Desejos`).
 

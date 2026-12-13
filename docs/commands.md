@@ -852,6 +852,13 @@ in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_
 (`.github/workflows/ci.yml`): under UTC a screen that read the UTC hour would pass. Browser test:
 `dani` (agenda only), with the route mocked (`e2e/agenda.spec.ts`).
 
+The Desejos module opens on its index, "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5): it
+reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
+shows the pinned lists on top, then a group per person ("De <name>") and "Dos dois", the archived
+ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" asks name, icon, colour, type
+("Desejos" or "Simples"), owner and, on a person's list, whom it is hidden from. The pencil of a row
+edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
+list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
 Lista's mould (same loading, empty, error and re-read states, the same change-then-re-read): it reads
 `GET /api/desejos?lista=<id>`, `/api/desejos/listas` and `/api/pessoas`. On top, a back button to the

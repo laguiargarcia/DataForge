@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  acaoDoPresente, adicionar, anotar, apagar, apagarLista, criarLista, desanotar, desmarcarPresente, destinos, donoDaLista,
-  editar, editarLista, lerDesejos, lerListas, marcarPresente, type Desejo, type Lista,
+  acaoDoPresente, adicionar, anotar, apagar, apagarLista, contagem, criarLista, desanotar, desmarcarPresente, destinos,
+  donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, type Desejo, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -33,6 +33,12 @@ describe('api dos desejos', () => {
     const f = falso(resposta(200, { desejos: [desejo('bicicleta')] }))
     expect(await lerDesejos('a&b=c d')).toEqual([desejo('bicicleta')])
     expect(f.mock.calls[0]).toEqual(['api/desejos?lista=a%26b%3Dc+d', { method: 'GET' }])
+  })
+
+  it('sem lista, lê os desejos de todas as listas que quem entrou vê', async () => {
+    const f = falso(resposta(200, { desejos: [] }))
+    expect(await lerDesejos()).toEqual([])
+    expect(f.mock.calls[0]).toEqual(['api/desejos', { method: 'GET' }])
   })
 
   it('adiciona com título e lista em JSON, sem anotações', async () => {
@@ -170,5 +176,46 @@ describe('acaoDoPresente', () => {
     expect(acaoDoPresente(desejo('livro'), lista('l2', { dono: null }), 'id-ana')).toBeNull()
     expect(acaoDoPresente(desejo('livro'), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
     expect(acaoDoPresente(comMarca(true), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
+  })
+})
+
+describe('indice', () => {
+  const ids = (listas: readonly Lista[]) => listas.map(l => l.id)
+  it('fixadas no alto, um grupo por pessoa na ordem do servidor, os dois depois, e as arquivadas à parte', () => {
+    const todas = [
+      lista('dos-dois', { dono: null }), lista('beto-1'), lista('ana-1', { dono: 'id-ana' }), lista('fixa', { fixada: true }),
+      lista('velha', { arquivada: true }), lista('fixa-velha', { fixada: true, arquivada: true }), lista('beto-2'),
+    ]
+    const { fixadas, grupos, arquivadas } = indice(todas, PESSOAS)
+    expect(ids(fixadas)).toEqual(['fixa'])
+    expect(grupos.map(g => [g.rotulo, ids(g.listas)])).toEqual([
+      ['De ana', ['ana-1']], ['De beto', ['beto-1', 'beto-2']], ['Dos dois', ['dos-dois']]])
+    expect(ids(arquivadas)).toEqual(['velha', 'fixa-velha'])
+  })
+  it('cada lista aparece uma vez só, e um grupo sem lista não aparece', () => {
+    const todas = [lista('a', { fixada: true }), lista('b', { dono: 'id-sumiu' }), lista('c', { arquivada: true })]
+    const { fixadas, grupos, arquivadas } = indice(todas, PESSOAS)
+    const vistas = [...fixadas, ...grupos.flatMap(g => g.listas), ...arquivadas]
+    expect(ids(vistas).sort()).toEqual(['a', 'b', 'c'])
+    expect(grupos.map(g => g.rotulo)).toEqual(['De quem saiu da casa'])
+  })
+})
+
+describe('contagem', () => {
+  it('os itens da lista em aberto e ao todo', () => {
+    const desejos = [desejo('a'), desejo('b', 'l1', true), desejo('c', 'l2'), desejo('d')]
+    expect(contagem(desejos, 'l1')).toEqual({ abertos: 2, todos: 3 })
+    expect(contagem(desejos, 'l9')).toEqual({ abertos: 0, todos: 0 })
+  })
+})
+
+describe('escondivelDe', () => {
+  const CASA = [...PESSOAS, { id: 'id-caio', nome: 'caio' }]
+  it('de quem não é o dono nem quem cria', () => {
+    expect(escondivelDe(CASA, 'id-beto', 'id-ana').map(p => p.id)).toEqual(['id-caio'])
+    expect(escondivelDe(CASA, 'id-ana', 'id-ana').map(p => p.id)).toEqual(['id-beto', 'id-caio'])
+  })
+  it('uma lista dos dois não se esconde de ninguém', () => {
+    expect(escondivelDe(CASA, null, 'id-ana')).toEqual([])
   })
 })

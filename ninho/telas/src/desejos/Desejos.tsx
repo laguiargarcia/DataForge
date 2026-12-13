@@ -37,6 +37,12 @@ const Seta = ({ aberto }: Readonly<{ aberto: boolean }>) => (
     className={`shrink-0 text-secundario transition-transform ${aberto ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
 )
 
+/** O ícone da lista num quadrado arredondado da cor dela (a do índice e a do alto da lista). */
+export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<Lista, 'icone' | 'cor'> }>) => (
+  <span aria-hidden="true" style={{ backgroundColor: lista.cor }}
+    className="w-9 h-9 shrink-0 rounded-[12px] flex items-center justify-center text-[20px]">{lista.icone}</span>
+)
+
 // O texto vai como texto: o link usa o próprio texto no href, nunca HTML montado a partir dele. O
 // servidor só diz link para http e https.
 function TextoDaAnotacao({ anotacao }: Readonly<{ anotacao: Anotacao }>) {
@@ -259,8 +265,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
               className="w-11 h-11 -ml-2 shrink-0 rounded-[999px] flex items-center justify-center text-acento">
               <Voltar />
             </button>
-            <span aria-hidden="true" style={{ backgroundColor: lista.cor }}
-              className="w-9 h-9 shrink-0 rounded-[12px] flex items-center justify-center text-[20px]">{lista.icone}</span>
+            <IconeDaLista lista={lista} />
             <div className="flex-1 min-w-0">
               <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
               {dono && <p className="m-0 text-[14px] text-secundario truncate">{dono}</p>}
@@ -279,7 +284,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
-        <section className="flex flex-col gap-3" aria-label={`Itens de ${lista.nome}`}>
+        <section className="flex flex-col gap-3" aria-label="Itens da lista">
           {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
