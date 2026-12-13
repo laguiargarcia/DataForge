@@ -210,6 +210,13 @@ def test_o_par_do_lancado_velho_e_o_lancado_que_a_recriacao_trouxe_qualquer_que_
     assert dict(gemeos(pl.DataFrame(linhas, schema=_SCHEMA)).iter_rows())["l-velho"] == "m-novo"
 
 
+def test_o_vivo_do_grupo_e_o_da_conta_atual_antes_do_visto_por_ultimo():
+    # Dois lançados de mesma chave: l-velho veio pela conta velha até depois de m aparecer; vale m, da atual.
+    linhas = (_fundo(range(4)) + _vem("f-velho", [1, 3], 0, amount=-999.0, original_account=VELHA)
+              + _vem("l-velho", [1, 3], 1, original_account=VELHA) + _vem("m", [2], 1))
+    assert _saidas(linhas)["l-velho"] == (GEMEO_DE_CONTA, "m")
+
+
 def test_o_vivo_do_grupo_e_o_posted_antes_da_primeira_coleta_mais_nova():
     # Vale o POSTED, mesmo tendo vindo antes.
     linhas = (_fundo(range(4)) + _vem("a", [0], 3, original_account=MAIS_VELHA)
@@ -290,8 +297,9 @@ _COMPRA = st.tuples(st.integers(0, _COLETAS - 1), st.integers(0, 2), st.sampled_
 
 def _historia(compras, gaps, recriada_em, folga, antiga=False):
     # As linhas do raw e, por compra, os ids dela e se ela é real (chegou a POSTED); depois da história, uma
-    # coleta no dia seguinte (o que veio até o fim já parou) ou, com folga, duas, 5 e 10 dias depois. Um intervalo 0 é outra coleta no mesmo dia, uma hora depois; antiga é o
-    # raw antigo, uma coleta por dia, só com o dia.
+    # coleta no dia seguinte (o que veio até o fim já parou) ou, com folga, duas, 5 e 10 dias depois. Um
+    # intervalo 0 é outra coleta no mesmo dia, uma hora depois; antiga é o raw antigo, uma coleta por dia, só
+    # com o dia.
     dias = [sum(gaps[:i]) for i in range(_COLETAS)]
     dias += [dias[-1] + 5, dias[-1] + 10] if folga else [dias[-1] + 1]
     hora = [sum(1 for d in dias[:i] if d == dias[i]) for i in range(len(dias))]
@@ -348,8 +356,10 @@ def _gaps_antigos(gaps, antiga):
 def test_sem_compra_que_se_confunda_cada_compra_real_conta_uma_vez_antes_de_vencer(compras, gaps, recriada_em,
                                                                                     antiga):
     # Cada compra com o seu valor: nenhum candidato de outra compra. Logo no fim da história, sem esperar o
-    # vencido, cada compra real conta exatamente uma vez (o pendente que virou outro id, sem vir junto com ele
-    # numa coleta, foi substituído), e toda saída vale como um id da mesma compra.
+    # vencido, cada compra real conta exatamente uma vez (o pendente que virou outro id foi substituído), e toda
+    # saída vale como um id da mesma compra. O pendente só vem junto com o id novo no raw antigo, onde o mesmo
+    # dia conta como depois; com instantes ele não se junta e conta até vencer (o custo aceito de "na dúvida,
+    # não junta", que a outra propriedade cobre).
     compras = [(c[0], c[1], -10.0 * (n + 1), [(*f[:3], antiga and f[3]) for f in c[3]], *c[4:])
                for n, c in enumerate(compras)]
     linhas, ids, real = _historia(compras, _gaps_antigos(gaps, antiga), recriada_em, folga=False, antiga=antiga)
