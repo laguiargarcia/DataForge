@@ -722,7 +722,7 @@ def test_uma_lista_nao_se_esconde_do_dono(servidor, ids):
 
 def test_ninguem_esconde_uma_lista_de_si_mesmo(servidor, ids):
     """Hiding a list from oneself would lose it on the spot: refused, on creating and on editing."""
-    r = servidor.post("/api/desejos/listas", json=LIVROS | {"escondida_de": ids["ana"]}, auth=ANA)
+    r = servidor.post("/api/desejos/listas", json=LIVROS | {"dono": ids["beto"], "escondida_de": ids["ana"]}, auth=ANA)
     assert (r.status_code, r.json()["detail"]) == (422, "uma lista não se esconde de quem a esconde")
     lista = _criar_lista(servidor, dono=ids["beto"])
     r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json={"escondida_de": ids["ana"]}, auth=ANA)
@@ -730,8 +730,18 @@ def test_ninguem_esconde_uma_lista_de_si_mesmo(servidor, ids):
     assert _listas(servidor)[-1] == lista
 
 
+def test_uma_lista_dos_dois_nao_se_esconde_de_ninguem(servidor, ids):
+    """Both own it: hiding it from one of them is refused, on creating and on editing."""
+    r = servidor.post("/api/desejos/listas", json=LIVROS | {"escondida_de": ids["beto"]}, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "uma lista dos dois não se esconde de ninguém")
+    dos_dois = _desejos_de(servidor, None)
+    r = servidor.patch(f"/api/desejos/listas/{dos_dois}", json={"escondida_de": ids["beto"]}, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "uma lista dos dois não se esconde de ninguém")
+    assert servidor.patch(f"/api/desejos/listas/{dos_dois}", json={"escondida_de": None}, auth=ANA).status_code == 200
+
+
 def test_editar_lista(servidor, ids):
-    lista = _criar_lista(servidor)
+    lista = _criar_lista(servidor, dono=ids["ana"])
     mudancas = {"nome": "livros lidos", "icone": "📖", "cor": "#3d5a8f", "escondida_de": ids["beto"],
                 "fixada": True, "arquivada": True, "ordem": -1}
     r = servidor.patch(f"/api/desejos/listas/{lista['id']}", json=mudancas, auth=ANA)
@@ -960,14 +970,14 @@ def test_um_banco_com_listas_e_de_quem_perde_a_coluna_e_nada_mais(banco):
 
 
 def test_o_caminho_antigo_nao_poe_desejo_em_lista_arquivada_nem_escondida(servidor, banco, ids):
-    """A wish of both must stay where ana sees it, once a hidden list is hidden (df-q0f5n.3)."""
-    dos_dois = next(lista for lista in _listas(servidor) if lista["dono"] is None)
-    servidor.patch(f"/api/desejos/listas/{dos_dois['id']}", json={"arquivada": True}, auth=ANA)
-    escondida = _criar_lista(servidor, auth=BETO, tipo="desejos", escondida_de=ids["ana"])
+    """A wish ana adds to beto must stay where ana sees it, past an archived list and a hidden one."""
+    do_beto = _desejos_de(servidor, ids["beto"])
+    servidor.patch(f"/api/desejos/listas/{do_beto}", json={"arquivada": True}, auth=ANA)
+    escondida = _criar_lista(servidor, auth=BETO, tipo="desejos", dono=ids["beto"], escondida_de=ids["ana"])
     servidor.patch(f"/api/desejos/listas/{escondida['id']}", json={"ordem": -1}, auth=BETO)
-    desejo = _criar_por_dono(servidor, "viagem", None)
+    desejo = _criar_por_dono(servidor, "viagem", ids["beto"])
     nova = _listas(servidor)[-1]
-    assert (nova["nome"], nova["dono"], nova["escondida_de"], nova["arquivada"]) == ("Desejos", None, None, False)
+    assert (nova["nome"], nova["dono"], nova["escondida_de"], nova["arquivada"]) == ("Desejos", ids["beto"], None, False)
     assert _lista_id(banco, desejo["id"]) == nova["id"]
 
 
@@ -1093,7 +1103,8 @@ _DOS_OUTROS = st.lists(st.one_of(
     st.tuples(st.just("esconder"), st.sampled_from("bc"), st.integers(0, 9), st.sampled_from(["a", "b", "c", None])),
     st.tuples(st.just("adicionar"), st.sampled_from("bc"), st.integers(0, 9)),
     st.tuples(st.just("mover"), st.sampled_from("bc"), st.integers(0, 9), st.integers(0, 9)),
-    st.tuples(st.just("marcar"), st.sampled_from("bc"), st.integers(0, 9))), max_size=12)
+    st.tuples(st.just("antigo"), st.sampled_from("bc"), st.sampled_from(["a", "b", "c", None])),
+    st.tuples(st.just("marcar"), st.sampled_from("abc"), st.integers(0, 9))), max_size=12)
 
 
 def _o_que_da(chamada, id_):
@@ -1124,7 +1135,8 @@ def _pedidos_de_a(conn, lista, desejo, anotacao, meu):
 
 
 def _passo_dos_outros(conn, passo, listas, itens):
-    """One step of b or c: create a list, hide it from someone or no one, add, move or mark a wish."""
+    """One step of b or c (or a marking): create a list, hide it from someone or no one, add a wish (to
+    a list, or the old way to an owner), move or mark one."""
     quem = passo[1]
     if passo[0] == "criar":
         lista = desejos.criar_lista(conn, LIVROS | {"dono": passo[2], "escondida_de": passo[3], "tipo": passo[4]}, quem, CASA)
@@ -1135,6 +1147,10 @@ def _passo_dos_outros(conn, passo, listas, itens):
         desejo = desejos.adicionar(conn, {"titulo": "duna", "lista_id": listas[passo[2] % len(listas)],
                                           "anotacoes": ["capa dura"]}, quem, CASA)
         itens.append((desejo["id"], desejo["anotacoes"][0]["id"]))
+    elif passo[0] == "antigo":
+        desejo = desejos.adicionar(conn, {"titulo": "duna", "de_quem": passo[2], "anotacoes": ["capa dura"]}, quem, CASA)
+        itens.append((desejo["id"], desejo["anotacoes"][0]["id"]))
+        listas.extend(lista["id"] for lista in desejos.listar_listas(conn, quem, CASA) if lista["id"] not in listas)
     elif itens and passo[0] == "mover":
         desejos.editar(conn, itens[passo[2] % len(itens)][0], {"lista_id": listas[passo[3] % len(listas)]}, quem, CASA)
     elif itens:
@@ -1144,14 +1160,14 @@ def _passo_dos_outros(conn, passo, listas, itens):
 @settings(max_examples=60, deadline=None)
 @given(passos=_DOS_OUTROS)
 def test_a_lista_escondida_de_a_nunca_chega_a_a(passos):
-    """Whatever b and c do, in any order: a never gets a list hidden from a nor a wish of one, and
-    every call by id on such a list or wish gives a the error of an id that does not exist and
-    changes nothing."""
+    """Whatever b and c do, in any order, from a list of b hidden from a with a wish on it: a never
+    gets a list hidden from a nor a wish of one, and every call by id on such a list or wish gives a
+    the error of an id that does not exist and changes nothing."""
     with contextlib.closing(sqlite3.connect(":memory:")) as conn:
         listas = [lista["id"] for lista in desejos.listar_listas(conn, "a", CASA)]
         meu = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": listas[0]}, "a", CASA)["id"]   # on a's own list
         itens: list[tuple[str, str]] = []
-        for passo in passos:
+        for passo in [("criar", "b", "b", "a", "desejos"), ("adicionar", "b", len(listas)), *passos]:
             with contextlib.suppress(desejos.Invalido, desejos.DeOutraPessoa, desejos.Ausente):
                 _passo_dos_outros(conn, passo, listas, itens)
             escondidas = {id_ for (id_,) in conn.execute("SELECT id FROM desejos_listas WHERE escondida_de = 'a'")}
@@ -1207,9 +1223,18 @@ def test_a_lista_escondida_e_o_mesmo_404_de_um_id_que_nao_existe_pelas_rotas(ser
     assert (_listas(servidor, BETO), servidor.get("/api/desejos", auth=BETO).json()) == antes
 
 
+def _ids_que_a_rota_recebe(rota):
+    """The names of what <rota> takes, in its path, its query and its body."""
+    campos = [*rota.dependant.path_params, *rota.dependant.query_params]
+    corpo = [modelo for param in rota.dependant.body_params for modelo in [param.field_info.annotation]]
+    return {campo.name for campo in campos} | {nome for modelo in corpo for nome in modelo.model_fields}
+
+
 def test_a_comparacao_da_lista_escondida_cobre_todas_as_rotas_com_id():
-    """A new route of the wishlist that takes an id has to enter POR_ID."""
+    """A new route of the wishlist that takes the id of a list, a wish or a note, in its path, its
+    query or its body, has to enter POR_ID."""
     com_id = {(metodo, rota.path.replace("{id_}", "{desejo}").replace("{anotacao_id}", "{anotacao}")
                .replace("{lista_id}", "{lista}"))
-              for rota in rotas_dos_desejos.routes for metodo in rota.methods if "{" in rota.path}
-    assert com_id <= {(metodo, caminho) for metodo, caminho, _ in POR_ID}
+              for rota in rotas_dos_desejos.routes for metodo in rota.methods
+              if _ids_que_a_rota_recebe(rota) & {"id_", "lista_id", "anotacao_id", "lista"}}
+    assert com_id <= {(metodo, caminho.split("?")[0]) for metodo, caminho, _ in POR_ID}

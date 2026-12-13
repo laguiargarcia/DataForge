@@ -21,9 +21,11 @@ per owner, every wish gets the ``lista_id`` of its owner's and the column ``de_q
 dropped. Until the screen of the lists is served (df-q0f5n.6), adding or moving a wish by ``de_quem``
 still works: it goes to that owner's 'desejos' list (``_lista_de``).
 
-A list may be hidden from one person of the house (``escondida_de``, df-q0f5n.3): to that person it is
-a list that does not exist, and so are its wishes. Every read of a list, and of a wish through its
-list, goes through ``_VISIVEIS``, which takes the person asking as its first parameter."""
+A list of a person may be hidden from another person of the house (``escondida_de``, df-q0f5n.3): to
+that person it is a list that does not exist, and so are its wishes. Every read by id of a list, and
+of a wish through its list, goes through ``_VISIVEIS``, which takes the person asking as its first
+parameter; the other reads of the lists (the migration, ``_lista_de``, the end of the order) never
+depend on a hidden list."""
 import re
 import sqlite3
 import unicodedata
@@ -484,11 +486,15 @@ _NA_CRIACAO = ("nome", "icone", "cor", "tipo", "fixada", "arquivada")   # a new 
 
 def _escondida(escondida_de: object, dono: str | None, eu: str, casa: Casa) -> str | None:
     """A person of the house other than the owner and other than <eu>, who would lose the list on
-    hiding it, or None."""
+    hiding it, or None. A list of both is hidden from nobody: both own it."""
     pessoa = _dono(escondida_de, casa.nomes, "escondida_de")
-    if pessoa is not None and pessoa == dono:
+    if pessoa is None:
+        return None
+    if dono is None:
+        raise Invalido("uma lista dos dois não se esconde de ninguém")
+    if pessoa == dono:
         raise Invalido("uma lista não se esconde do próprio dono")
-    if pessoa is not None and pessoa == eu:
+    if pessoa == eu:
         raise Invalido("uma lista não se esconde de quem a esconde")
     return pessoa
 
@@ -514,7 +520,7 @@ def listar_listas(conn: sqlite3.Connection, eu: str, casa: Casa) -> list[dict]:
 def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa) -> dict:
     """A new list at the end of the order, from <pedido>: ``nome``, ``icone``, ``cor`` (#rrggbb),
     ``tipo`` ('desejos' or 'simples'), ``dono`` (an id of <casa.nomes>, or None for both) and,
-    optionally, ``escondida_de`` (a person of the house other than the owner and <eu>), ``fixada`` and
+    optionally, ``escondida_de`` (on a list of a person, another person than the owner and <eu>), ``fixada`` and
     ``arquivada``."""
     desconhecidos = sorted(set(pedido) - {*_NA_CRIACAO, "dono", "escondida_de"})
     if desconhecidos:

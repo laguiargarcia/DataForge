@@ -72,12 +72,16 @@ in df-q0f5n.3), for things such as a list of gift ideas for the other person.
 
 - **What is hidden, from whom.** A list of `desejos_listas` with `escondida_de` set to a person of the
   house, and every wish on it, are hidden from that person. Everyone else sees and edits them as any
-  list. The owner of a list is never the person it is hidden from, and nobody hides a list from
-  themselves (422): they would lose it on the spot. The admin is no exception: "the admin sees
+  list. Only a list of a person is hidden, and never from its owner: a list of both is hidden from
+  nobody, since both own it. Nobody hides a list from themselves: they would lose it on the spot.
+  Each of these is a 422 (Lucas, 2026-12-13, df-q0f5n). The admin is no exception: "the admin sees
   everything" is of finances, and a list hidden from the admin is hidden like the gift is from its owner.
-- **How it is kept hidden.** Every read of a list, and of a wish through its list, goes through one
-  subquery of `ninho/desejos/desejos.py` (`_VISIVEIS`) that takes the person asking as its first
-  parameter, so a read that forgets the person fails rather than leaks. To the hidden person the list
+- **How it is kept hidden.** Every read by id of a list, and of a wish through its list, goes
+  through one subquery of `ninho/desejos/desejos.py` (`_VISIVEIS`) that takes the person asking as its
+  first parameter; a query built on it cannot run without the person. The few reads of the table
+  that do not use it (the migration, the list an old-style wish goes to, which skips every hidden
+  list, and the end of the order) never answer differently for a hidden list. Nothing stops a new
+  direct read of `desejos_listas`: the tests below are the check. To the hidden person the list
   and its wishes are ids that do not exist: `GET /api/desejos/listas` and `GET /api/desejos` leave them
   out, every route by their id answers the same 404 (same bytes) as an id that does not exist, and a
   `lista_id` pointing at the list is the same 422 as one that does not exist. So only who is not
@@ -86,11 +90,13 @@ in df-q0f5n.3), for things such as a list of gift ideas for the other person.
   deleted list leaves the same gap. The mark "vou dar" the hidden person put on a wish before it moved
   to such a list stays, and the others see it; that person can no longer undo it until the list is
   shown again. Whoever operates the server machine reads the database (as with the gift).
-- **Check.** `tests/ninho/test_desejos.py`: a Hypothesis property runs any sequence of the others'
-  steps (create, hide, add, move, mark) and checks that `a` never gets a list hidden from `a` nor a
+- **Check.** `tests/ninho/test_desejos.py`: a Hypothesis property starts from a list hidden from `a`
+  with a wish on it, runs any sequence of the others' steps (create, hide, add, add the old way,
+  move, mark, and `a` marking) and checks that `a` never gets a list hidden from `a` nor a
   wish of one, and that every call by id on them gives `a` the error of an id that does not exist and
   changes nothing; a route test compares, status and bytes, each route by id on a hidden list with the
-  same route on an id that does not exist, and another fails when a new route by id is left out.
+  same route on an id that does not exist, and another fails when a new route that takes an id of a
+  list, a wish or a note (in its path, query or body) is left out.
 
 ## Finances per person: the owner's mark of an account
 

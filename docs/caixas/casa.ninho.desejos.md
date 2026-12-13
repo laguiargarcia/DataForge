@@ -30,8 +30,8 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   (`::_LEITURA`). Only a wish of a 'desejos' list of a person has a gift: one of a 'simples' list or of
   a list of both has none. The contract:
   `docs/architecture-v2/people-and-visibility.md`, "The first hidden data: the surprise gift".
-- **A list hidden from a person never reaches that person** (df-q0f5n.3): every read of a list, or of a
-  wish through its list, goes through `desejos.py::_VISIVEIS`, which takes the person asking; to that
+- **A list hidden from a person never reaches that person** (df-q0f5n.3): every read by id of a list,
+  or of a wish through its list, goes through `desejos.py::_VISIVEIS`, which takes the person asking; to that
   person the list and its wishes are ids that do not exist (the same 404, or the same 422 as a
   `lista_id` that does not exist). The contract: `docs/architecture-v2/people-and-visibility.md`,
   "Lists hidden from one person".
@@ -46,8 +46,8 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   (`::editar_lista`).
 - The list order never looks at the marks (`desejos.py::listar`).
 - **The lists** (`desejos_listas`): name, icon, colour, a type ('desejos' or 'simples', it may
-  change both ways), an owner fixed at creation (a person or None for both), `escondida_de` (another person,
-  never the owner nor who hides it), pinned, archived and a place in the order.
+  change both ways), an owner fixed at creation (a person or None for both), `escondida_de` (only on a list of a
+  person: another person, never the owner nor who hides it; `desejos.py::_escondida`), pinned, archived and a place in the order.
   Only an empty list is deleted (`desejos.py::apagar_lista`).
 - **The migration** (`desejos.py::_migrar`): the first use of a database without `desejos_listas`
   creates it, adds `desejos_desejos.lista_id` and makes one 'desejos' list named 'Desejos' per person
