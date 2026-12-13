@@ -9,16 +9,18 @@ Sumir da coleta nunca tira um lançamento sozinho (R1). Os passos, nesta ordem:
 1. Identidade: grupos de ids que são o mesmo lançamento, por duas arestas:
    - gêmeos de conta recriada (gemeos): a conta que o Pluggy recriou traz a janela de novo sob ids novos;
    - substituição (R2): P é PENDING e parou de vir (P.ultima_coleta < a última coleta da conta); L tem qualquer
-     status (cobre o pendente recriado), mesma conta e valor, apareceu quando P já não vinha
-     (L.primeira_coleta >= P.ultima_coleta) e o dia dele no fuso do banco fica entre o de P -1 e +8
-     (JANELA_SUBSTITUICAO). Dos candidatos de P contam só os que apareceram primeiro (o sucessor imediato: a
-     cadeia pendente -> pendente recriado -> lançado casa elo por elo), e o par é único nos dois sentidos (o
-     ambíguo não casa e, parado, acaba vencendo).
+     status (cobre o pendente recriado), mesma conta e valor, apareceu depois da última coleta de P (ter vindo
+     junto com P é ser outro lançamento; numa coleta antiga, só com o dia, o mesmo dia conta como depois,
+     porque ela juntava as rodadas do dia) e o dia dele no fuso do banco fica entre o de P -1 e +8
+     (JANELA_SUBSTITUICAO). Dos candidatos de P contam só os da primeira coleta em que aparece algum (o
+     sucessor imediato: a cadeia pendente -> pendente recriado -> lançado casa elo por elo), e o par é único
+     nos dois sentidos. Na dúvida, não junta: o ambíguo não casa, conta até vencer e a pessoa decide na fila.
    A substituição vem depois dos gêmeos e é entre lançamentos: os gêmeos de um são um candidato só (o que seria
    o vivo deles), com a primeira e a última coleta de todos; o lançado que a conta recriada trouxe de novo não
-   "apareceu" na recriação. O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa: o da conta atual (o id veio
-   pela conta de hoje, não por uma recriada); senão o POSTED; senão o visto por último (ultima_coleta mais
-   nova: o pendente que ainda vem fica); senão o de primeira_coleta mais nova; empatando, o maior id. Os outros
+   "apareceu" na recriação. O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa: o
+   POSTED (lançado não volta a ser pendente); senão o da conta atual (o id veio pela conta de hoje, não por uma
+   recriada); senão o visto por último (ultima_coleta mais nova: o pendente que ainda vem fica); senão o de
+   primeira_coleta mais nova; empatando, o maior id. Os outros
    saem com vale_como = o vivo: GEMEO_DE_CONTA o gêmeo de conta recriada (ou o par dele) que veio por outro id
    da conta que o vivo, SUBSTITUIDO o resto.
 2. Pendente vencido: um vivo PENDING que não vem há VENCE_DIAS dias (da última aparição até a coleta mais
@@ -58,8 +60,9 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     não é gêmeo, nem nenhum id que a conta atual já trouxe. Numa geração, os ids de uma chave contam do que veio
     por último ao que parou antes e, empatando, o lançado antes do pendente: o pendente que parou não leva a vez
     do lançado que a conta nova trouxe de novo. O n-ésimo gêmeo de uma chave vale como o n-ésimo da geração mais
-    nova que tem n da mesma chave, nela contados do que apareceu primeiro: a cópia volta na recriação, e o id que
-    veio depois (um pendente recriado) é outro elo, que a substituição julga.
+    nova que tem n da mesma chave, nela contados do que apareceu primeiro e, empatando, o lançado antes do
+    pendente: a cópia volta na recriação, e o id que veio depois (um pendente recriado) é outro elo, que a
+    substituição julga.
     """
     chave = ["accountId", "date", "amount", "description"]
     geracoes = (
@@ -82,7 +85,7 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
         .unique(["id", "geracao", *chave])
     )
     copias = na_ordem(ids, ["ultima_do_id", "lancado", "id"], [True, True, False], "n")
-    pares = na_ordem(ids, ["primeira_do_id", "id"], [False, False], "n")
+    pares = na_ordem(ids, ["primeira_do_id", "lancado", "id"], [False, True, False], "n")
     da_conta_atual = ids.filter(pl.col("geracao") == 0)["id"]
     return (
         copias.join(pares.select(*chave, "n", pl.col("geracao").alias("geracao_viva"), pl.col("id").alias("vale_como")),
@@ -104,7 +107,9 @@ def _substituicoes(lancamentos: pl.DataFrame, ultima_da_conta: pl.DataFrame) -> 
         parados.select("accountId", "amount", "id", pl.col("ultima_coleta").alias("parou"), pl.col("dia").alias("dia_p"))
         .join(lancamentos.select("accountId", "amount", pl.col("id").alias("outro"), "primeira_coleta", "dia"),
               on=["accountId", "amount"])
-        .filter((pl.col("outro") != pl.col("id")) & (pl.col("primeira_coleta") >= pl.col("parou"))
+        .filter((pl.col("outro") != pl.col("id"))
+                & ((pl.col("primeira_coleta") > pl.col("parou"))
+                   | ((pl.col("primeira_coleta") == pl.col("parou")) & ~pl.col("parou").str.contains("T")))
                 & pl.col("dia").is_between(pl.col("dia_p") + pl.duration(days=antes),
                                            pl.col("dia_p") + pl.duration(days=depois)))
         .filter(pl.col("primeira_coleta") == pl.col("primeira_coleta").min().over("id"))
@@ -143,7 +148,7 @@ def julgar(versoes: pl.DataFrame, coleta_mais_nova: str) -> tuple[pl.DataFrame, 
                    .join(presenca, on="id")
                    .with_columns(dia_do_banco().alias("dia")))
 
-    ordem = [pl.col("original_account") == pl.col("accountId"), pl.col("status") == "POSTED", "ultima_coleta",
+    ordem = [pl.col("status") == "POSTED", pl.col("original_account") == pl.col("accountId"), "ultima_coleta",
              "primeira_coleta", "id"]
     gemeo = gemeos(versoes)
     com_gemeo = pl.concat([gemeo["id"], gemeo["vale_como"]]).implode()

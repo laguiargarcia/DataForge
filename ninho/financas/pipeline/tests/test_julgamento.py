@@ -19,13 +19,23 @@ _SCHEMA = {"id": pl.Utf8, "accountId": pl.Utf8, "original_account": pl.Utf8, "da
            "ingested_at": pl.Utf8}
 
 
+def _coleta(dia):
+    # A coleta do dia (contado de INICIO) às 09:00 UTC.
+    return f"{INICIO + timedelta(days=dia)}T09:00:00Z"
+
+
+def _antiga(dia):
+    # Uma coleta do raw antigo: só o dia, todas as rodadas do dia juntas.
+    return str(INICIO + timedelta(days=dia))
+
+
 def _vem(id_, coletas, dia, status="POSTED", **campos):
-    # As linhas de um id que veio nas coletas dadas (cada coleta é o dia, contado de INICIO, às 09:00 UTC);
-    # `campos` troca amount ou original_account.
+    # As linhas de um id que veio nas coletas dadas (um dia, contado de INICIO, é a coleta dele às 09:00 UTC;
+    # um texto é o ingested_at); `campos` troca amount, original_account ou description.
     d = INICIO + timedelta(days=dia)
     return [{"id": id_, "accountId": CONTA, "original_account": CONTA, "date": d,
              "instante": datetime(d.year, d.month, d.day, 15, tzinfo=UTC), "amount": -10.0,
-             "description": "Compra", "status": status, "ingested_at": f"{INICIO + timedelta(days=c)}T09:00:00Z"}
+             "description": "Compra", "status": status, "ingested_at": c if isinstance(c, str) else _coleta(c)}
             | campos for c in coletas]
 
 
@@ -116,6 +126,29 @@ def test_o_pendente_da_conta_velha_substituido_pelo_lancado_da_atual_e_substitui
     assert _saidas(linhas)["p"] == (SUBSTITUIDO, "l")
 
 
+def test_o_que_veio_junto_na_ultima_coleta_do_pendente_e_outro_lancamento():
+    # x (outra compra, mesmo valor) apareceu na última coleta de p; o lançado de p veio na seguinte.
+    linhas = (_fundo(range(5)) + _vem("x", [3, 4], 2) + _vem("p", [3], 3, "PENDING") + _vem("lp", [4], 3))
+    assert _saidas(linhas) == {"p": (SUBSTITUIDO, "lp")}
+
+
+def test_numa_coleta_antiga_o_mesmo_dia_conta_como_depois():
+    # A coleta antiga juntava as rodadas do dia: p e l no mesmo dia não provam que coexistiram.
+    dias = [_antiga(0), _antiga(1), _antiga(2)]
+    linhas = _fundo(dias) + _vem("p", dias[:2], 0, "PENDING") + _vem("l", dias[1:], 0)
+    assert _saidas(linhas) == {"p": (SUBSTITUIDO, "l")}
+
+
+def test_compras_iguais_todo_dia_nao_se_juntam_na_duvida():
+    # Passagem de mesmo valor todo dia, cada pendente lançado com id novo no dia seguinte: o primeiro a
+    # aparecer depois de cada pendente são dois (o lançado dele e o pendente do dia), então nada se junta; só
+    # o último, que não tem pendente do dia seguinte, casa com o seu lançado.
+    linhas = _fundo(range(5))
+    for d in range(4):
+        linhas += _vem(f"p{d}", [d], d, "PENDING") + _vem(f"l{d}", range(d + 1, 5), d)
+    assert _saidas(linhas) == {"p3": (SUBSTITUIDO, "l3")}
+
+
 def test_o_lancado_que_apareceu_antes_do_pendente_parar_nao_o_substitui():
     linhas = _fundo(range(4)) + _vem("p", [0, 1, 2], 0, "PENDING") + _vem("l", [1, 2, 3], 1)
     assert _saidas(linhas) == {}
@@ -159,33 +192,51 @@ def test_o_grupo_cujo_vivo_vence_sai_inteiro_e_a_cadeia_termina_no_vencido():
     assert _saidas(linhas) == {"p1": (SUBSTITUIDO, "p2"), "p2": (PENDENTE_VENCIDO, None)}
 
 
-def test_o_vivo_do_grupo_e_o_da_conta_atual_antes_do_posted():
-    linhas = (_fundo(range(4)) + _vem("t-velho", [0, 1], 3, original_account=VELHA)
-              + _vem("t", [2, 3], 3, "PENDING") + _vem("f", [0, 1], 0, amount=-999.0, original_account=VELHA))
-    assert _saidas(linhas)["t-velho"] == (GEMEO_DE_CONTA, "t")
+def test_o_lancado_da_conta_velha_nao_some_por_um_pendente_igual_da_conta_nova():
+    # O Pluggy largou l-velho (fica, R1); a conta recriada traz um pendente de mesma chave que nunca liquida.
+    # Lançado não volta a ser pendente: o vivo é l-velho, e ele segue vivo depois que o pendente venceria.
+    linhas = (_vem("f-velho", [0], 0, amount=-999.0, original_account=VELHA) + _fundo([2, 3, 6, 13])
+              + _vem("l-velho", [0], 1, original_account=VELHA) + _vem("q", [2, 3], 1, "PENDING"))
+    vivos = _julgar(linhas)[0]
+    assert _saidas(linhas)["q"] == (GEMEO_DE_CONTA, "l-velho")
+    assert "l-velho" in vivos["id"].to_list()
+
+
+@pytest.mark.parametrize("pendente", ["a-pend", "z-pend"])
+def test_o_par_do_lancado_velho_e_o_lancado_que_a_recriacao_trouxe_qualquer_que_seja_o_id(pendente):
+    linhas = (_vem("f-velho", [0, 1], 0, amount=-999.0, original_account=VELHA) + _fundo([2, 3])
+              + _vem("l-velho", [0, 1], 1, original_account=VELHA)
+              + _vem("m-novo", [2, 3], 1) + _vem(pendente, [2, 3], 1, "PENDING"))
+    assert dict(gemeos(pl.DataFrame(linhas, schema=_SCHEMA)).iter_rows())["l-velho"] == "m-novo"
 
 
 def test_o_vivo_do_grupo_e_o_posted_antes_da_primeira_coleta_mais_nova():
-    # Nenhum dos dois veio pela conta atual: vale o POSTED, mesmo tendo vindo antes.
+    # Vale o POSTED, mesmo tendo vindo antes.
     linhas = (_fundo(range(4)) + _vem("a", [0], 3, original_account=MAIS_VELHA)
               + _vem("b", [1], 3, "PENDING", original_account=VELHA))
     assert _saidas(linhas) == {"b": (GEMEO_DE_CONTA, "a")}
 
 
+_DIAS_ANTIGOS = [_antiga(d) for d in range(3)]
+
+
 def test_o_vivo_do_grupo_e_o_visto_por_ultimo_antes_da_primeira_coleta():
-    # a apareceu na última coleta de b e ainda vem: a fica, mesmo empatando na primeira coleta e com id menor.
-    linhas = _fundo(range(13)) + _vem("b", [1], 0, "PENDING") + _vem("a", range(1, 13), 0, "PENDING")
+    # Coleta antiga: a apareceu no dia em que b parou e ainda vem; a fica, mesmo empatando na primeira coleta
+    # e com id menor.
+    coletas = [*_DIAS_ANTIGOS, *range(3, 13)]
+    linhas = _fundo(coletas) + _vem("b", coletas[1:2], 0, "PENDING") + _vem("a", coletas[1:], 0, "PENDING")
     vivos = _julgar(linhas)[0]
     assert _saidas(linhas) == {"b": (SUBSTITUIDO, "a")}
     assert "a" in vivos["id"].to_list()
 
 
 def test_o_vivo_do_grupo_e_o_de_primeira_coleta_mais_nova_e_no_empate_o_maior_id():
-    # l apareceu na última coleta de p e os dois pararam juntos: vale o de primeira coleta mais nova (l).
-    assert _saidas(_fundo(range(3)) + _vem("p", [0, 1], 0, "PENDING") + _vem("l", [1], 0, "PENDING")) == {
+    d0, d1, _ = _DIAS_ANTIGOS
+    # l apareceu no dia em que p parou e os dois pararam juntos: vale o de primeira coleta mais nova (l).
+    assert _saidas(_fundo(_DIAS_ANTIGOS) + _vem("p", [d0, d1], 0, "PENDING") + _vem("l", [d1], 0, "PENDING")) == {
         "p": (SUBSTITUIDO, "l")}
-    # a e b vieram só na mesma coleta: vale o maior id.
-    assert _saidas(_fundo(range(3)) + _vem("b", [1], 0, "PENDING") + _vem("a", [1], 0, "PENDING")) == {
+    # a e b vieram só no mesmo dia: vale o maior id.
+    assert _saidas(_fundo(_DIAS_ANTIGOS) + _vem("b", [d1], 0, "PENDING") + _vem("a", [d1], 0, "PENDING")) == {
         "a": (SUBSTITUIDO, "b")}
 
 
@@ -229,24 +280,32 @@ def test_os_gemeos_deixam_cada_compra_tantas_vezes_quanto_um_id_de_conta_a_mostr
 # --- propriedade com oráculo --------------------------------------------------------------------------------
 
 _COLETAS = 8   # coletas da história
-# Uma fase da compra: (status, id novo, quantas coletas). Depois de um POSTED, tudo é POSTED, com o mesmo id.
-_FASE = st.tuples(st.sampled_from(["PENDING", "POSTED"]), st.booleans(), st.integers(1, 3))
+# Uma fase da compra: (status, id novo, quantas coletas, o id anterior ainda vem na primeira coleta do novo).
+# Depois de um POSTED, tudo é POSTED, com o mesmo id.
+_FASE = st.tuples(st.sampled_from(["PENDING", "POSTED"]), st.booleans(), st.integers(1, 3), st.booleans())
 # Uma compra: (coleta em que aparece, dias antes dela, valor, fases, o lançado some, dias que o lançado anda).
 _COMPRA = st.tuples(st.integers(0, _COLETAS - 1), st.integers(0, 2), st.sampled_from([-10.0, -20.0]),
                     st.lists(_FASE, min_size=1, max_size=3), st.booleans(), st.integers(0, 3))
 
 
-def _historia(compras, gaps, recriada_em, folga):
-    # As linhas do raw e, por compra, os ids dela e se ela é real (chegou a POSTED); com folga, duas coletas
-    # 5 e 10 dias depois da história.
+def _historia(compras, gaps, recriada_em, folga, antiga=False):
+    # As linhas do raw e, por compra, os ids dela e se ela é real (chegou a POSTED); depois da história, uma
+    # coleta no dia seguinte (o que veio até o fim já parou) ou, com folga, duas, 5 e 10 dias depois. Um intervalo 0 é outra coleta no mesmo dia, uma hora depois; antiga é o
+    # raw antigo, uma coleta por dia, só com o dia.
     dias = [sum(gaps[:i]) for i in range(_COLETAS)]
-    dias += [dias[-1] + 5, dias[-1] + 10] if folga else []
+    dias += [dias[-1] + 5, dias[-1] + 10] if folga else [dias[-1] + 1]
+    hora = [sum(1 for d in dias[:i] if d == dias[i]) for i in range(len(dias))]
+    stamp = [_antiga(d) if antiga else f"{INICIO + timedelta(days=d)}T{9 + h:02d}:00:00Z"
+             for d, h in zip(dias, hora, strict=True)]
     linhas, ids, real = [], {}, {}
-    for n, (inicio, antes, valor, fases, some, anda) in enumerate([(0, 0, -999.0, [("POSTED", False, 99)], False, 0),
-                                                                   *compras]):
+    fundo = (0, 0, -999.0, [("POSTED", False, 99, False)], False, 0)
+    for n, (inicio, antes, valor, fases, some, anda) in enumerate([fundo, *compras]):
         passos, k, lancado, c = [], 0, False, inicio
-        for i, (status, novo, dur) in enumerate(fases):
-            k += i > 0 and novo and not lancado   # só o pendente volta com id novo
+        for i, (status, novo, dur, junto) in enumerate(fases):
+            troca = i > 0 and novo and not lancado   # só o pendente volta com id novo
+            if troca and junto and c < _COLETAS:
+                passos.append((c, f"c{n}-{k}", "PENDING"))
+            k += troca
             lancado = lancado or status == "POSTED"
             for _ in range(dur):
                 if c < _COLETAS:
@@ -258,13 +317,13 @@ def _historia(compras, gaps, recriada_em, folga):
         for c, id_, status in passos:
             velha = recriada_em is not None and c < recriada_em
             nome = id_ if recriada_em is None or velha else f"{id_}r"
-            linhas += _vem(nome, [dias[c]], dias[inicio] - antes + (anda if status == "POSTED" else 0), status,
+            linhas += _vem(nome, [stamp[c]], dias[inicio] - antes + (anda if status == "POSTED" else 0), status,
                            amount=valor, original_account=VELHA if velha else CONTA, description=f"Compra {n}")
             ids.setdefault(n, set()).add(nome)
     return linhas, ids, real
 
 
-_GAPS = st.lists(st.integers(1, 3), min_size=_COLETAS, max_size=_COLETAS)
+_GAPS = st.lists(st.integers(0, 9), min_size=_COLETAS, max_size=_COLETAS)
 _RECRIADA_EM = st.one_of(st.none(), st.integers(1, _COLETAS - 1))
 
 
@@ -279,28 +338,40 @@ def _fins(vivo, saida):
     return {i: fim(i) for i in saida}
 
 
+def _gaps_antigos(gaps, antiga):
+    # O raw antigo tem uma coleta por dia.
+    return [max(g, 1) for g in gaps] if antiga else gaps
+
+
 @settings(max_examples=400, deadline=None)
-@given(compras=st.lists(_COMPRA, max_size=6), gaps=_GAPS, recriada_em=_RECRIADA_EM)
-def test_sem_compra_que_se_confunda_cada_compra_real_conta_uma_vez_antes_de_vencer(compras, gaps, recriada_em):
+@given(compras=st.lists(_COMPRA, max_size=6), gaps=_GAPS, recriada_em=_RECRIADA_EM, antiga=st.booleans())
+def test_sem_compra_que_se_confunda_cada_compra_real_conta_uma_vez_antes_de_vencer(compras, gaps, recriada_em,
+                                                                                    antiga):
     # Cada compra com o seu valor: nenhum candidato de outra compra. Logo no fim da história, sem esperar o
-    # vencido, cada compra real conta exatamente uma vez: o pendente que virou outro id foi substituído.
-    compras = [(c[0], c[1], -10.0 * (n + 1), *c[3:]) for n, c in enumerate(compras)]
-    linhas, ids, real = _historia(compras, gaps, recriada_em, folga=False)
-    vivo = set(_julgar(linhas)[0]["id"])
+    # vencido, cada compra real conta exatamente uma vez (o pendente que virou outro id, sem vir junto com ele
+    # numa coleta, foi substituído), e toda saída vale como um id da mesma compra.
+    compras = [(c[0], c[1], -10.0 * (n + 1), [(*f[:3], antiga and f[3]) for f in c[3]], *c[4:])
+               for n, c in enumerate(compras)]
+    linhas, ids, real = _historia(compras, _gaps_antigos(gaps, antiga), recriada_em, folga=False, antiga=antiga)
+    vivos, saidas = _julgar(linhas)
+    vivo = set(vivos["id"])
+    dona = {i: n for n, dela in ids.items() for i in dela}
     for n, dela in ids.items():
         if real[n]:
             assert len(dela & vivo) == 1, (n, sorted(dela), sorted(vivo))
+    assert all(dona[r["vale_como"]] == dona[r["id"]] for r in saidas.iter_rows(named=True) if r["vale_como"])
 
 
 @settings(max_examples=400, deadline=None)
-@given(compras=st.lists(_COMPRA, max_size=6), gaps=_GAPS, recriada_em=_RECRIADA_EM)
-def test_cada_compra_real_conta_uma_vez_e_a_que_nunca_liquidou_sai(compras, gaps, recriada_em):
-    # Histórias por compra: aparece (pendente ou lançada), vira lançado com id novo ou o mesmo, é recriada como
-    # pendente, a conta é recriada, o lançado some, o pendente nunca liquida. Cada compra tem a sua descrição:
+@given(compras=st.lists(_COMPRA, max_size=6), gaps=_GAPS, recriada_em=_RECRIADA_EM, antiga=st.booleans())
+def test_cada_compra_real_conta_uma_vez_e_a_que_nunca_liquidou_sai(compras, gaps, recriada_em, antiga):
+    # Histórias por compra: aparece (pendente ou lançada), vira lançado com id novo ou o mesmo (às vezes vindo
+    # junto com o pendente numa coleta), é recriada como pendente, a conta é recriada, o lançado some, o
+    # pendente nunca liquida; várias coletas no dia ou o raw antigo. Cada compra tem a sua descrição:
     # duas compras iguais no mesmo dia são intercambiáveis, e a contagem delas é a propriedade dos gêmeos acima.
     # Depois de duas coletas de folga (o ambíguo já venceu), cada compra real conta uma vez entre os vivos, a que
     # nunca liquidou não conta, e toda cadeia vale_como termina num vivo ou numa saída com vale_como nulo.
-    linhas, ids, real = _historia(compras, gaps, recriada_em, folga=True)
+    linhas, ids, real = _historia(compras, _gaps_antigos(gaps, antiga), recriada_em, folga=True, antiga=antiga)
     vivos, saidas = _julgar(linhas)
     vivo = set(vivos["id"])
     saida = {r["id"]: (r["saida"], r["vale_como"]) for r in saidas.iter_rows(named=True)}
