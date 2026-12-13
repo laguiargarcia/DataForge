@@ -201,7 +201,7 @@ first arrived. From raw on, every script uses the current id (`functions.py::to_
   (`functions.py::kept_bill_ids`).
 - Transactions: the new item brings its window again under new ids. A transaction of the old id
   leaves cleansed when the new id has, or ever had in raw, one of the same day, amount and
-  description, repeats counted (`functions.py::reconnect_twins`); raw keeps it. Every version raw
+  description, repeats counted (`ninho/financas/conferencias/julgamento.py::gemeos`); raw keeps it. Every version raw
   holds counts, so a description Pluggy rewrites later does not bring the old copy back. What only the old id has stays: the days before
   the new window, and inside it the rule of any other day applies (a card row or a PENDING one that
   is gone from the latest fetch leaves; a POSTED bank row stays, `functions.py::GONE_IS_REMOVED`).

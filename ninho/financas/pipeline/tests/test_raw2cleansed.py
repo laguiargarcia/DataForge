@@ -4,8 +4,6 @@ import shutil
 
 import polars as pl
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
 from datetime import date
 from pathlib import Path
 
@@ -1078,30 +1076,3 @@ def test_reconnect_whole_chain_runs_and_sums_each_transaction_once(tmp_path):
         assert out["account_uuid"].unique().to_list() in ([], ["banco-ficticio-checking-1236"]), table
     suspeitos = _delta_util.read(tmp_path, "curated", "lancamentos_suspeitos")
     assert "t-old-so-no-velho" in suspeitos["transaction_id"].to_list(), "kept, and shown as gone from the fetch"
-
-
-_FN = _delta_util.exec_functions({})
-# A transaction: (generation of the account id it came under: 0 current, 1 and 2 older; day; amount).
-_TXNS = st.lists(st.tuples(st.integers(0, 2), st.integers(1, 3), st.sampled_from([-10.0, -20.0])), max_size=12)
-
-
-@settings(max_examples=300, deadline=None)
-@given(txns=_TXNS)
-def test_reconnect_twins_leave_each_purchase_as_many_times_as_one_account_id_shows_it(txns):
-    # Whatever the account ids of one account brought: after the twins leave, a purchase (day, amount,
-    # description) stays as many times as the account id that shows it most, never fewer (a real
-    # repeat is kept) and never more (no copy survives); a row of the current id never leaves.
-    rows = [{"id": f"t-{n:02d}", "accountId": "acc-0", "original_account": f"acc-{g}",
-             "date": date(2026, 1, day), "amount": amount, "description": "Compra",
-             "ingested_at": f"2026-01-{20 - g:02d}"} for n, (g, day, amount) in enumerate(txns)]
-    frame = pl.DataFrame(rows, schema={"id": pl.Utf8, "accountId": pl.Utf8, "original_account": pl.Utf8,
-                                       "date": pl.Date, "amount": pl.Float64, "description": pl.Utf8,
-                                       "ingested_at": pl.Utf8})
-    twins = set(_FN["reconnect_twins"](frame)["id"].to_list())
-
-    assert not any(r["id"] in twins for r in rows if r["original_account"] == "acc-0")
-    purchases = {(r["date"], r["amount"]) for r in rows}
-    for purchase in purchases:
-        same = [r for r in rows if (r["date"], r["amount"]) == purchase]
-        most = max(sum(r["original_account"] == f"acc-{g}" for r in same) for g in range(3))
-        assert sum(r["id"] not in twins for r in same) == most

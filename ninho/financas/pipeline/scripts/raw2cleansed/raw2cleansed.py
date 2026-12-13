@@ -10,6 +10,7 @@ from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.conferencia_fatura import copias_pela_fatura
+from ninho.financas.conferencias.julgamento import gemeos
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are derived ONCE here at the
 # cleansed insert (mirroring the df-pzu counterparty freeze) and carried by cleansed2curated.
@@ -192,7 +193,7 @@ validate(txn_raw, "raw.transactions", RAW_TRANSACTIONS_RULES)
 
 # The transactions of an account Pluggy re-created under a new id are transactions of the current
 # id (df-plnmm): one account for the window of the latest fetch, the removals below and every fact.
-# original_account keeps the id each row was fetched under, for reconnect_twins.
+# original_account keeps the id each row was fetched under, for gemeos.
 acc_files = sorted(_glob.glob(acc_glob))
 acc_raw = read_raw(acc_files)
 txn_raw = to_current_account(txn_raw.with_columns(original_account=pl.col("accountId")), "accountId",
@@ -283,11 +284,13 @@ previous = (read_delta_table("cleansed", "transactions") if delta_table_exists("
 # twin is here. It is judged on every run, from every row raw holds, and before the gone ids below, so
 # the twins neither count as gone nor make the fetch look incomplete.
 _amount_columns = [c for c in ("amountInAccountCurrency", "amount") if c in txn_raw.columns]
-twins = reconnect_twins(txn_raw.select(
+twins = gemeos(txn_raw.select(
     "id", "accountId", "original_account",
     pl.col("date").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("date"),
     pl.coalesce(_amount_columns).cast(pl.Float64, strict=False).alias("amount"),
-    "description", "ingested_at"))
+    "description", pl.col("status") if "status" in txn_raw.columns else pl.lit(None, dtype=pl.Utf8).alias("status"),
+    "ingested_at"))
+twins = twins.join(txn_latest.select("id", "accountId"), on="id").select("id", "accountId")
 new_rows = new_rows.filter(~pl.col("id").is_in(twins["id"].implode()))
 
 # df-75ol, rule of df-7twv: a transaction gone from the latest fetch leaves cleansed on a card, and on a
@@ -348,8 +351,8 @@ upsert_delta_table("cleansed", "transactions", new_rows, ["id"])
 # with txn_latest, so a row lost on the way to the MERGE is caught too), every id cleansed had before
 # this run is still there (the table accumulates), both but for the removed ids, and those are gone.
 # The three use the same `removed` that decided the removal: they catch a row lost or deleted outside
-# it, not a wrong decision of reconnect_twins, gone_from_latest_fetch or copias_pela_fatura (only their
-# guards and tests stand against that; reconnect_twins has no guard, only its tests and the printed count).
+# it, not a wrong decision of gemeos, gone_from_latest_fetch or copias_pela_fatura (only their
+# guards and tests stand against that; gemeos has no guard, only its tests and the printed count).
 written = read_delta_table("cleansed", "transactions")
 validate(layer_totals(txn_latest.filter(kept), written, ["id"]), "cleansed.transactions vs raw",
          IDS_KEPT_RULES)
