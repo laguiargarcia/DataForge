@@ -60,7 +60,7 @@ def _text(rows):
 
 def _raw(rows):
     # The combined raw as read_raw returns it: each row with the day of its partition's path, which
-    # is its ingested_at in a good dataset (A16).
+    # is its ingested_at in a good dataset (the bare day of a fetch before df-5exw.1).
     return _text(rows).with_columns(ingestion_date=pl.col("ingested_at"))
 
 
@@ -69,7 +69,7 @@ def _days(start, n):
 
 
 # --- good datasets (made-up values only) ----------------------------------------------------------
-# Two raw partitions (ingested_at is the day of the fetch, A16); t1 is fetched again on day two.
+# Two raw partitions (ingested_at is the bare day, as before df-5exw.1); t1 is fetched again on day two.
 # Signs follow Pluggy's convention: acc0 is a BANK account, acc1 a CREDIT card.
 D1, D2 = "2026-01-10", "2026-01-11"
 

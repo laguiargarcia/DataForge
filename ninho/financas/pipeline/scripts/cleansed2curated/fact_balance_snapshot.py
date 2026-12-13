@@ -13,7 +13,7 @@ parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
 # fact_balance_snapshot is a faithful daily projection of raw.accounts: one row per
-# (account, snapshot_date) where snapshot_date = ingested_at[:10]. raw is the permanent,
+# (account, snapshot_date) where snapshot_date = ingested_at[:10], from the day's last fetch. raw is the permanent,
 # never-pruned log, so this fact is rebuilt from raw each run (deterministic + replayable).
 # Read ALL raw accounts partitions (mirrors raw2cleansed_accounts.py): all-VARCHAR, and each
 # fetch only emits keys present in that fetch, so diagonal_relaxed unions columns + null-fills.
@@ -24,6 +24,9 @@ accounts = pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed"
 # The snapshots of an account Pluggy re-created under a new id continue under the current id, the
 # one dim_account has (df-plnmm).
 accounts = to_current_account(accounts, "id", current_account_ids(accounts))
+# A day with more than one fetch (df-5exw.1) has one snapshot per account: the day's last fetch.
+accounts = latest_by_key([accounts.with_columns(pl.col("ingested_at").str.slice(0, 10).alias("snapshot_day"))],
+                         ["id", "snapshot_day"], "ingested_at").drop("snapshot_day")
 
 # Pluggy omits creditData on bank-only fetches, so the raw writer may not emit the column at
 # all. Project it defensively as typed NULL (mirrors raw2cleansed_accounts.py).
@@ -116,7 +119,7 @@ df = pl.DataFrame(
 
 validate(df, "curated.fact_balance_snapshot", FACT_BALANCE_SNAPSHOT_RULES + [no_dim_account_rule(dim_account)],
          "snapshot_date")
-# Reconciliation (df-ahua.4.11): every raw account row is one snapshot row.
+# Reconciliation (df-ahua.4.11): every account's last fetch of a day is one snapshot row.
 validate(layer_totals(accounts.select(pl.col("id").alias("pluggy_account_id")),
                       df.join(dim_account.select("pluggy_account_id", "account_uuid"), on="account_uuid",
                               how="left"),

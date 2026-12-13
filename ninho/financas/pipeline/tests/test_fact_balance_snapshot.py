@@ -172,6 +172,20 @@ def test_same_day_rerun_idempotent(tmp_path):
     assert rows[0]["balance"] == 175.0
 
 
+def test_a_day_with_two_fetches_has_one_snapshot_the_last_fetchs(tmp_path):
+    # df-5exw.1: the day's file holds every fetch of the day; the snapshot of the day is the last one,
+    # whichever order the rows come in.
+    _seed_dim_account(tmp_path, {"p-bank": "acme-checking"})
+    _seed_raw_accounts(tmp_path, "2026-05-29", [
+        {"id": "p-bank", "type": "BANK", "balance": "300.0", "currencyCode": "BRL",
+         "ingested_at": "2026-05-29T20:00:00.000000Z"},
+        {"id": "p-bank", "type": "BANK", "balance": "175.0", "currencyCode": "BRL",
+         "ingested_at": "2026-05-29T06:00:00.000000Z"},
+    ])
+    _run(tmp_path)
+    assert [(str(r["snapshot_date"]), r["balance"]) for r in _read_fact(tmp_path)] == [("2026-05-29", 300.0)]
+
+
 def test_credit_creditdata_none_card_fields_none(tmp_path):
     # CREDIT account with no creditData payload: outstanding = balance, available NULL,
     # rich card fields all NULL (no payload to parse).

@@ -29,10 +29,13 @@ OUTPUT_SCHEMA = {
 }
 
 
-# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm): a warning, never a stop.
+# Each item of the latest fetch against its lastUpdatedAt (df-hm2fm): a warning, never a stop. The
+# latest day's file holds every fetch of that day (df-5exw.1): only its last fetch counts.
 item_files = sorted(_glob.glob(str(src_root / "items" / "ingestion_date=*" / "data.parquet")))
 if item_files:
-    validate(read_raw(item_files[-1:]), "raw.items", [stale_item_rule(STOPPED_ITEMS_OK)], key="item")
+    items = read_raw(item_files[-1:])
+    validate(items.filter(pl.col("ingested_at") == pl.col("ingested_at").max()), "raw.items",
+             [stale_item_rule(STOPPED_ITEMS_OK)], key="item")
 
 files = sorted(_glob.glob(acc_glob))
 

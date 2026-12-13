@@ -33,8 +33,8 @@ same box (`agendadorHoje`, `agendadorAlvo`); DataForge registers tasks from its 
   `dataforge scheduled-run -- <ws> <trigger>` (`dataforge/scheduling.py::_register_windows_trigger`); `schedule-sync` makes
   `\DataForge\<ws>\<job>` for every job with a `schedule:`, which runs `dataforge run -- <ws> <job>`
   (`dataforge/scheduling.py::_register_windows_task`, `dataforge/cli.py::schedule_sync`). The two never run the same job: `schedule-sync` skips a job that any trigger
-  lists, enabled or not, in any workspace (`dataforge/cli.py::_jobs_run_by_triggers`), because a second
-  fetch the same UTC day merges into the raw partition (df-fs58); and no GetFinance job has a `schedule:`
+  lists, enabled or not, in any workspace (`dataforge/cli.py::_jobs_run_by_triggers`), because each runner
+  would land a fetch of its own (df-5exw.1); and no GetFinance job has a `schedule:`
   (`ninho/financas/pipeline/tests/test_job_wiring.py::test_no_job_carries_a_schedule_because_the_triggers_run_them`).
   Prod has only the trigger tasks (checked 2026-12-01).
 - A disabled trigger file removes its task on `register-triggers` (`dataforge/cli.py::_register_one_trigger`).

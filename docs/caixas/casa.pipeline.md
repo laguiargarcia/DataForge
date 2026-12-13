@@ -64,9 +64,9 @@ no credentials) and `pytest ninho/financas/pipeline -m 'not integration'` (CI `t
 
 ## Known traps
 
-- A second `finance_daily` run in a UTC day merges into that day's raw partition by `id` (df-fs58):
-  nothing the first run saw is dropped, but an id keeps only the later row
-  ([landing](casa.pipeline.landing.md); raw that only grows is df-8x0m.23.10).
+- A second `finance_daily` run in a UTC day is appended to that day's raw file under its own
+  `ingested_at` (df-5exw.1; [landing](casa.pipeline.landing.md)): a reader by day picks the day's last
+  fetch. Days before df-5exw.1 with two runs hold their union merged by `id` (df-fs58).
 - The job-level `retry:` does not reach tasks (df-a16k); `fetch` has its own (`jobs/finance_daily/job.yaml`).
 
 ## Who it talks to

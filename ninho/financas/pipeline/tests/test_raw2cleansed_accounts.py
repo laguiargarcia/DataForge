@@ -271,7 +271,25 @@ def test_accounts_of_other_banks_or_numbers_are_not_joined(tmp_path):
     assert [r["id"] for r in _read_accounts(tmp_path)] == ["acc-new", "acc-outro-banco", "acc-outro-numero"]
 
 
+def test_a_reconnect_between_two_fetches_of_one_day_is_one_account(tmp_path):
+    # df-5exw.1: a fetch is an instant, so the old id of the morning fetch and the new id of the
+    # evening fetch of the same day never shared a fetch: one account under the new id.
+    raw = tmp_path / "raw"
+    _write_partition(raw, [_bank("acc-old", "item-old", "2026-01-01T06:00:00.000000Z"),
+                           _bank("acc-new", "item-new", "2026-01-01T20:00:00.000000Z")], "2026-01-01")
+    _run(tmp_path)
+    assert _delta_util.read(tmp_path, "cleansed", "account_ids").sort("id").select("id", "current_id").rows() == [
+        ("acc-new", "acc-new"), ("acc-old", "acc-new")]
+
+
 _FN = _delta_util.exec_functions({})
+
+
+def _fetch(n):
+    # The ingested_at of the n-th fetch: three fetches a day, so some fetches share a day (df-5exw.1).
+    return f"2026-01-{n // 3 + 1:02d}T{n % 3 * 6:02d}:00:00.000000Z"
+
+
 # One fetch: which of six account ids arrive. Ids 0-2 share one natural key, ids 3-5 another.
 _FETCHES = st.lists(st.sets(st.integers(0, 5), min_size=1), min_size=1, max_size=6)
 
@@ -281,8 +299,8 @@ _FETCHES = st.lists(st.sets(st.integers(0, 5), min_size=1), min_size=1, max_size
 def test_current_account_ids_never_join_two_accounts_of_one_fetch(fetches):
     # Whatever arrives over the days: two ids seen in the same fetch are never made one account, an
     # id still arriving in the latest fetch is itself, and a current id is its own current id.
-    rows = [_bank(f"acc-{n}", f"item-{n}", f"2026-01-{day + 1:02d}", number="11111111-1" if n < 3 else "22222222-2")
-            for day, fetch in enumerate(fetches) for n in sorted(fetch)]
+    rows = [_bank(f"acc-{n}", f"item-{n}", _fetch(i), number="11111111-1" if n < 3 else "22222222-2")
+            for i, fetch in enumerate(fetches) for n in sorted(fetch)]
     raw = pl.DataFrame({c: [r.get(c) for r in rows] for c in ACC_RAW_COLS}, schema={c: pl.Utf8 for c in ACC_RAW_COLS})
     current = dict(_FN["current_account_ids"](raw).iter_rows())
 
@@ -300,15 +318,15 @@ def test_current_account_ids_never_join_two_accounts_of_one_fetch(fetches):
 @given(lives=st.lists(st.integers(1, 3), min_size=2, max_size=5), cards=st.booleans())
 def test_current_account_ids_join_every_id_of_a_chain_of_reconnects(lives, cards):
     # The other half of the rule: an account re-created again and again, each id arriving for some
-    # days and never together with the next one, is one account under its last id. With `cards`,
+    # fetches and never together with the next one, is one account under its last id. With `cards`,
     # each item also has a card, which follows its item's bank.
-    rows, day = [], 0
-    for n, days in enumerate(lives):
-        for _ in range(days):
-            day += 1
-            rows.append(_bank(f"acc-{n}", f"item-{n}", f"2026-01-{day:02d}"))
+    rows, fetch = [], 0
+    for n, fetches in enumerate(lives):
+        for _ in range(fetches):
+            fetch += 1
+            rows.append(_bank(f"acc-{n}", f"item-{n}", _fetch(fetch)))
             if cards:
-                rows.append(_card(f"card-{n}", f"item-{n}", f"2026-01-{day:02d}"))
+                rows.append(_card(f"card-{n}", f"item-{n}", _fetch(fetch)))
     raw = pl.DataFrame({c: [r.get(c) for r in rows] for c in ACC_RAW_COLS}, schema={c: pl.Utf8 for c in ACC_RAW_COLS})
     current = dict(_FN["current_account_ids"](raw).iter_rows())
 
@@ -324,10 +342,12 @@ ITEM_COLS = ["id", "item", "status", "lastUpdatedAt", "ingested_at"]
 
 
 def _write_items(raw_root: Path, day: str, items: list[tuple]) -> None:
-    """One raw.items partition, all text as landing2raw writes it: each item as (id, position, lastUpdatedAt)."""
+    """One raw.items partition, all text as landing2raw writes it: each item as (id, position, lastUpdatedAt),
+    or (id, position, lastUpdatedAt, ingested_at) for a day with more than one fetch."""
     part_dir = raw_root / "items" / f"ingestion_date={day}"
     part_dir.mkdir(parents=True, exist_ok=True)
-    rows = [{"id": i, "item": p, "status": "UPDATED", "lastUpdatedAt": u, "ingested_at": day} for i, p, u in items]
+    rows = [{"id": i[0], "item": i[1], "status": "UPDATED", "lastUpdatedAt": i[2],
+             "ingested_at": i[3] if len(i) > 3 else day} for i in items]
     pl.DataFrame(rows, schema={c: pl.Utf8 for c in ITEM_COLS}).write_parquet(str(part_dir / "data.parquet"))
 
 
@@ -354,6 +374,15 @@ def test_an_item_never_updated_is_stale_and_an_accepted_item_is_quiet(tmp_path):
     _write_items(tmp_path / "raw", "2026-06-20", [("item-novo", "1", None), ("item-parado", "2", "2025-12-01")])
     assert [f["keys"] for f in _item_findings(tmp_path)] == [["1", "2"]]
     assert _item_findings(tmp_path, STOPPED_ITEMS_OK=["item-parado", "item-novo"]) == []
+
+
+def test_only_the_days_last_fetch_of_the_items_counts(tmp_path):
+    # df-5exw.1: the item reconnected between the morning and the evening fetch of one day is fresh.
+    _write_items(tmp_path / "raw", "2026-06-20", [
+        ("item-a", "1", "2026-06-01T05:00:00.000Z", "2026-06-20T06:00:00.000000Z"),
+        ("item-a", "1", "2026-06-20T19:00:00.000Z", "2026-06-20T20:00:00.000000Z"),
+    ])
+    assert _item_findings(tmp_path) == []
 
 
 def test_only_the_latest_fetch_of_the_items_counts(tmp_path):

@@ -15,7 +15,7 @@ import socket
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import PurePosixPath
 
 import polars as pl
@@ -30,6 +30,8 @@ from tests import _landing_crash as crash
 from tests._fake_pluggy import Reply, account, bill, investment, offset_pages, txn
 
 TODAY = fp.DEFAULT_NOW.date().isoformat()
+INSTANT = "%Y-%m-%dT%H:%M:%S.%fZ"   # ingested_at: the fetch's UTC instant (df-5exw.1)
+FETCH = fp.DEFAULT_NOW.strftime(INSTANT)
 
 
 @pytest.fixture
@@ -584,9 +586,9 @@ def test_columns_are_the_union_of_every_record_in_first_seen_order(pluggy, ws, r
     df = today(raw, "transactions")
     assert df.columns == ["id", "amount", "date", "accountId", "accountName", "ingested_at", "brandNewField"]
     assert df.rows() == [
-        ("t-1", "-1.0", "2030-01-01", "acc-1", "Conta acc-1", TODAY, None),
-        ("t-2", None, "2030-01-02", "acc-1", "Conta acc-1", TODAY, "x"),
-        ("t-3", "2.5", None, "acc-2", "Conta acc-2", TODAY, None),
+        ("t-1", "-1.0", "2030-01-01", "acc-1", "Conta acc-1", FETCH, None),
+        ("t-2", None, "2030-01-02", "acc-1", "Conta acc-1", FETCH, "x"),
+        ("t-3", "2.5", None, "acc-2", "Conta acc-2", FETCH, None),
     ]
 
 
@@ -634,7 +636,7 @@ def test_the_tags_the_script_adds_win_over_the_payload(pluggy, ws, raw):
     assert today(raw, "bills")["accountId"].to_list() == ["acc-1"]
     assert today(raw, "investments")["itemId"].to_list() == ["item-a"]
     for entity in fp.ENTITIES:
-        assert today(raw, entity)["ingested_at"].to_list() == [TODAY]
+        assert today(raw, entity)["ingested_at"].to_list() == [FETCH]
 
 
 def test_duplicate_ids_across_pages_are_all_kept(pluggy, ws, raw):
@@ -673,9 +675,9 @@ def test_write_partition_property_union_columns_and_str_cells(pluggy, ws, raw):
     check()
 
 
-def test_write_partition_property_a_same_day_rewrite_loses_no_id(pluggy, ws, raw):
-    """df-fs58: for any first and second write of the same day, the partition holds every row of the
-    second write first, then each row of the first whose id the second did not bring (a null id stays)."""
+def test_write_partition_property_a_same_day_write_is_appended(pluggy, ws, raw):
+    """df-5exw.1: for any first and second write of the same day, the partition holds every row of the
+    first write, then every row of the second, over the union of their columns."""
     path = ws / "scripts" / "functions" / "functions.py"
     ns = {"__file__": str(path)}
     exec(path.read_text(encoding="utf-8"), ns)
@@ -687,17 +689,14 @@ def test_write_partition_property_a_same_day_rewrite_loses_no_id(pluggy, ws, raw
     @settings(max_examples=40, deadline=None, database=None)   # no example DB: writes are confined to ws
     @given(first=RECORDS, second=RECORDS)
     def check(first, second):
-        first, second = ([{**r, "ingested_at": TODAY} for r in rs] for rs in (first, second))
+        first = [{**r, "ingested_at": f"{TODAY}T06:00:00.000000Z"} for r in first]
+        second = [{**r, "ingested_at": FETCH} for r in second]
         for part in fp.partition_files(raw, "transactions"):
             part.unlink()
         write("raw", "transactions", first, fp.DEFAULT_NOW.date())
         df = pl.read_parquet(write("raw", "transactions", second, fp.DEFAULT_NOW.date()))
-        keys = df.columns
-        assert set(keys) == {k for r in first + second for k in r}
-        new_ids = {str(r["id"]) for r in second if r.get("id") is not None}
-        has_key = any("id" in r for r in first) and any("id" in r for r in second)
-        kept = [r for r in first if not has_key or r.get("id") is None or str(r["id"]) not in new_ids]
-        assert df.rows() == [cells(r, keys) for r in second + kept]
+        assert set(df.columns) == {k for r in first + second for k in r}
+        assert df.rows() == [cells(r, df.columns) for r in first + second]
 
     check()
 
@@ -732,8 +731,8 @@ def test_a_run_adds_only_its_own_partition_and_leaves_the_rest_byte_identical(pl
     assert sorted(set(after) - set(before)) == [f"{e}/ingestion_date={TODAY}/data.parquet" for e in sorted(fp.ENTITIES)]
 
 
-def test_ingested_at_is_the_utc_day_on_every_row_and_names_the_partition(pluggy, ws, raw):
-    """Every row of every entity has ingested_at = the UTC date of the run, which also names the
+def test_ingested_at_is_the_utc_instant_on_every_row_and_its_day_names_the_partition(pluggy, ws, raw):
+    """Every row of every entity has ingested_at = the UTC instant of the run, whose day names the
     partition: 21:30 in Brasília (UTC-3) on the 15th lands as the 16th."""
     _full_item(pluggy)
     late_evening_brt = datetime(2030, 1, 16, 0, 30, tzinfo=UTC)
@@ -741,19 +740,21 @@ def test_ingested_at_is_the_utc_day_on_every_row_and_names_the_partition(pluggy,
     for entity in fp.ENTITIES:
         (part,) = fp.partition_files(raw, entity)
         assert part.parent.name == "ingestion_date=2030-01-16"
-        assert pl.read_parquet(part)["ingested_at"].to_list() == ["2030-01-16"] * pl.read_parquet(part).height
+        assert pl.read_parquet(part)["ingested_at"].to_list() == ["2030-01-16T00:30:00.000000Z"] * pl.read_parquet(part).height
 
 
-def test_a_second_run_the_same_day_merges_into_the_partition(pluggy, ws, raw):
-    """df-fs58: a second run on the same UTC day puts its own rows first and keeps the first run's
-    rows whose id it did not bring; an entity it fetched nothing for keeps the first run's file."""
+def test_two_runs_the_same_day_leave_both_fetches_in_the_days_file(pluggy, ws, raw):
+    """df-5exw.1: a second run on the same UTC day is appended to the day's file after the first, each
+    row under the instant of its own fetch; an entity it fetched nothing for keeps the first run's file."""
     _full_item(pluggy)
     fp.run_landing(ws)
     pluggy.transactions["acc-1"] = [{"results": [txn("t-3")]}]
     pluggy.bills["acc-2"] = offset_pages([], 500)   # no bills today (a 500 now fails the run, df-ahua.10.1)
-    fp.run_landing(ws, now=fp.DEFAULT_NOW.replace(hour=20))
-    assert ids(raw, "transactions") == ["t-3", "t-2", "t-1"]
-    assert ids(raw, "bills") == ["b-1"]
+    later = fp.DEFAULT_NOW.replace(hour=20)
+    fp.run_landing(ws, now=later)
+    assert today(raw, "transactions").select("id", "ingested_at").rows() == [
+        ("t-1", FETCH), ("t-2", FETCH), ("t-3", later.strftime(INSTANT)), ("t-2", later.strftime(INSTANT))]
+    assert today(raw, "bills").select("id", "ingested_at").rows() == [("b-1", FETCH)]
     assert len(fp.partition_files(raw, "transactions")) == 1
 
 
@@ -915,8 +916,8 @@ def test_no_glob_in_the_scripts_sees_the_temp_file():
 
 # --- crash sweep: a real process death at every write point -----------------------------------
 
-def _child(workdir, k, how):
-    cmd = [sys.executable, "-m", "tests._landing_crash", str(workdir), str(k), how]
+def _child(workdir, k, how, instant=None):
+    cmd = [sys.executable, "-m", "tests._landing_crash", str(workdir), str(k), how, *([instant] if instant else [])]
     return subprocess.run(cmd, cwd=_delta_util.ROOT, capture_output=True, text=True, timeout=180, check=False,
                           env={**os.environ, "PYTHONPATH": str(_delta_util.ROOT),
                                "PYTHONDONTWRITEBYTECODE": "1"})
@@ -991,18 +992,39 @@ def test_crash_sweep_never_loses_todays_earlier_partition(sweep):
             assert same, (step, rel)
 
 
-def test_a_rerun_after_any_crash_ends_as_a_run_that_never_crashed(sweep, tmp_path):
-    """After a crash at any write point, the next run (the task retry) leaves raw exactly as a run that
-    never crashed: same files, same bytes, no temp file left behind."""
+def _fetches(part):
+    """{ingested_at: ids in file order} of one partition file."""
+    out = {}
+    for id_, fetch in pl.read_parquet(part).select("id", "ingested_at").iter_rows():
+        out.setdefault(fetch, []).append(id_)
+    return out
+
+
+def test_a_retry_after_any_crash_lands_one_whole_fetch_and_no_partial_one(sweep, tmp_path):
+    """After a crash at any write point, the retry (a later fetch, df-5exw.1) leaves in each of today's
+    files the earlier fetch of today untouched, then the crashed fetch whole if its file was published
+    before the death and absent if not, then the retry's fetch whole; and no temp file. So a death
+    between the accounts write and the transactions write leaves a fetch in accounts and none in
+    transactions: the fetches of an account are counted in raw.transactions, not raw.accounts."""
     _, dry_raw, runs = sweep
-    expected = fp.hashes(dry_raw)
+    retry = (fp.DEFAULT_NOW + timedelta(hours=1)).strftime(INSTANT)
+    point_at = {k: point for (k, point, _), _ in runs}
     copies = []
     for n, (step, workdir) in enumerate(runs):
         copy = tmp_path / f"rerun-{n}"
         shutil.copytree(workdir, copy)
         copies.append((step, copy))
     with ThreadPoolExecutor(max_workers=4) as pool:
-        reruns = list(pool.map(lambda c: _child(c[1], 0, "before"), copies))
-    for (step, copy), rerun in zip(copies, reruns, strict=True):
-        assert rerun.returncode == 0, (step, rerun.stdout + rerun.stderr)
-        assert fp.hashes(copy / "data" / "raw") == expected, step
+        reruns = list(pool.map(lambda c: _child(c[1], 0, "before", retry), copies))
+    for ((k, point, how), copy), rerun in zip(copies, reruns, strict=True):
+        assert rerun.returncode == 0, ((k, point, how), rerun.stdout + rerun.stderr)
+        published = (sum(1 for j in range(1, k) if point_at[j] == crash.REPLACE)
+                     + (point == crash.REPLACE and how == "after"))
+        wraw = copy / "data" / "raw"
+        assert sorted(fp.hashes(wraw)) == sorted(fp.hashes(dry_raw)), (k, point, how)
+        for n, entity in enumerate(fp.ENTITIES):
+            rel = f"{entity}/ingestion_date={TODAY}/data.parquet"
+            dry = _fetches(dry_raw / rel)
+            expected = ([(f, ids) for f, ids in dry.items() if f != FETCH]
+                        + [(FETCH, dry[FETCH])] * (n < published) + [(retry, dry[FETCH])])
+            assert list(_fetches(wraw / rel).items()) == expected, (k, point, how, entity)
