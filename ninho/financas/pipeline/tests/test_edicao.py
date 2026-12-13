@@ -10,6 +10,7 @@ import pytest
 
 from ninho.financas.regras.edicao import (
     DONO_PROVISORIO,
+    SCHEMA_DECISOES,
     Recusa,
     VariasPessoas,
     abrir,
@@ -21,9 +22,11 @@ from ninho.financas.regras.edicao import (
     exigir_categorias,
     excluir_categoria,
     excluir_correcao,
+    excluir_decisao,
     excluir_regra,
     ler_apelidos,
     ler_correcoes,
+    ler_decisoes,
     ler_dicionario,
     ler_donos,
     ler_explicacoes,
@@ -37,6 +40,7 @@ from ninho.financas.regras.edicao import (
     salvar_apelido,
     salvar_categoria,
     salvar_correcao,
+    salvar_decisao,
     salvar_explicacao,
     salvar_regra,
     semear_donos,
@@ -760,6 +764,8 @@ def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_apelidos_na_migracao(tmp_p
 
 # ---------------------------------------------------------------------------- o prefixo do módulo (df-oh8va)
 _SETE = ["apelidos_investimento", "categorias", "contas_donos", "correcoes", "explicacoes", "mapeamento", "versao"]
+# As de um banco aberto agora: as sete e as que já nasceram com o prefixo (df-5exw.9).
+_PREFIXADAS = sorted(f"financas_{t}" for t in [*_SETE, "decisoes"])
 
 
 def _tabelas(caminho):
@@ -791,7 +797,7 @@ def _linhas(caminho, prefixo):
 
 def test_um_banco_novo_so_tem_tabelas_com_o_prefixo_do_modulo(tmp_path):
     abrir(tmp_path / "e.db").close()
-    assert _tabelas(tmp_path / "e.db") == [f"financas_{t}" for t in _SETE]
+    assert _tabelas(tmp_path / "e.db") == _PREFIXADAS
 
 
 def test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha(tmp_path):
@@ -799,7 +805,7 @@ def test_a_abertura_de_escrita_da_o_prefixo_as_tabelas_antigas_sem_perder_linha(
     antes = _linhas(caminho, "")
     assert all(antes.values())   # uma linha em cada uma das sete
     abrir(caminho, [ANA]).close()
-    assert _tabelas(caminho) == [*(f"financas_{t}" for t in _SETE), "lista_itens"]
+    assert _tabelas(caminho) == [*_PREFIXADAS, "lista_itens"]
     assert _linhas(caminho, "financas_") == antes
 
 
@@ -809,7 +815,7 @@ def test_um_banco_de_antes_do_prefixo_e_das_pessoas_ganha_os_dois(tmp_path):
     with closing(sqlite3.connect(caminho)) as bruto:
         bruto.executescript(ANTIGO.replace("financas_", ""))
     conn = abrir(caminho, [ANA])
-    assert _tabelas(caminho) == [f"financas_{t}" for t in _SETE]
+    assert _tabelas(caminho) == _PREFIXADAS
     assert _tudo(conn, ANA) == ([("Groceries", "Alimentação", "Essencial"), ("Salario", "Salário", "Salário")],
                                 [("viacao ficticia", "Groceries")], [("tx1", "Salario")],
                                 [("conta-ficticia", "2026-05-28T19:00:00+00:00", 9.93, "seguro")], 7)
@@ -834,3 +840,100 @@ def test_a_leitura_recusa_um_banco_sem_o_prefixo_em_vez_de_ler_vazio(tmp_path):
     with pytest.raises(RuntimeError, match="sem o prefixo financas_"):
         abrir_leitura(caminho)
     assert _tabelas(caminho) == antes
+
+
+# --- a decisão de existência de um lançamento (df-5exw.9) -----------------------------------------------
+
+TX_A, TX_B = "tx-ficticia-a", "tx-ficticia-b"
+
+
+def _decisoes(conn, pessoa) -> list[tuple]:
+    return ler_decisoes(conn, pessoa).drop("decidido_em").rows()
+
+
+def test_gravar_trocar_e_desfazer_cada_decisao_sobe_so_a_versao_de_quem_decidiu(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        assert _decisoes(conn, ANA) == []
+        salvar_decisao(conn, ANA, TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -12.5)
+        salvar_decisao(conn, ANA, TX_B, "e_real", None, "uma_coleta_so", "POSTED", 30.0)
+        assert _decisoes(conn, ANA) == [(TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -12.5),
+                                        (TX_B, "e_real", None, "uma_coleta_so", "POSTED", 30.0)]
+        assert (ler_versao(conn, ANA), ler_versao(conn, BETO)) == (2, 0)
+
+        salvar_decisao(conn, ANA, TX_A, "sao_o_mesmo", TX_B, "pendente_que_sumiu", "PENDING", -12.5)   # decidir de novo troca
+        assert _decisoes(conn, ANA)[0] == (TX_A, "sao_o_mesmo", TX_B, "pendente_que_sumiu", "PENDING", -12.5)
+        assert ler_decisoes(conn, ANA)["decidido_em"].str.ends_with("+00:00").all()
+
+        excluir_decisao(conn, ANA, TX_A, "pendente_que_sumiu")
+        assert [d[0] for d in _decisoes(conn, ANA)] == [TX_B]
+        assert ler_versao(conn, ANA) == 4
+
+
+def test_e_real_e_um_por_motivo_e_nao_e_real_ou_sao_o_mesmo_tiram_tudo_o_que_o_lancamento_tinha(tmp_path):
+    """"É real" protege só contra o motivo respondido (df-5exw): o mesmo lançamento na fila por dois motivos
+    precisa das duas respostas, senão a primeira voltaria à fila quando a segunda a trocasse."""
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_decisao(conn, ANA, TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -1.0)
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "uma_coleta_so", "PENDING", -1.0)   # tira o "não é real"
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "pendente_que_sumiu", "PENDING", -1.0)
+        assert [(d[1], d[3]) for d in _decisoes(conn, ANA)] == [("e_real", "pendente_que_sumiu"), ("e_real", "uma_coleta_so")]
+
+        excluir_decisao(conn, ANA, TX_A, "uma_coleta_so")   # desfazer é por caso
+        assert [(d[1], d[3]) for d in _decisoes(conn, ANA)] == [("e_real", "pendente_que_sumiu")]
+
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "uma_coleta_so", "PENDING", -1.0)
+        salvar_decisao(conn, ANA, TX_A, "nao_e_real", None, "uma_coleta_so", "PENDING", -1.0)
+        assert [(d[1], d[3]) for d in _decisoes(conn, ANA)] == [("nao_e_real", "uma_coleta_so")]
+        with pytest.raises(Recusa) as recusa:
+            excluir_decisao(conn, ANA, TX_A, "pendente_que_sumiu")
+        assert recusa.value.motivo == "ausente"
+
+
+def test_um_caso_sem_status_publicado_tambem_e_decidido(tmp_path):
+    """O raw só acusa status nulo como suspeito: o caso chega à fila assim e a pessoa decide."""
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_decisao(conn, ANA, TX_A, "e_real", None, "uma_coleta_so", None, 5.0)
+        assert _decisoes(conn, ANA) == [(TX_A, "e_real", None, "uma_coleta_so", None, 5.0)]
+
+
+def test_cada_pessoa_tem_as_suas_decisoes_e_a_de_outra_nao_existe_para_ela(tmp_path):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        salvar_decisao(conn, BETO, TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -1.0)
+        assert _decisoes(conn, ANA) == []
+        with pytest.raises(Recusa) as recusa:
+            excluir_decisao(conn, ANA, TX_A, "pendente_que_sumiu")
+        assert recusa.value.motivo == "ausente"
+        assert (len(_decisoes(conn, BETO)), ler_versao(conn, ANA)) == (1, 0)
+
+
+@pytest.mark.parametrize(("transacao", "decisao", "mesmo_que", "motivo"), [
+    (TX_A, "talvez", None, "uma_coleta_so"),           # fora da lista
+    (TX_A, "sao_o_mesmo", None, "uma_coleta_so"),      # "são o mesmo" sem o outro
+    (TX_A, "sao_o_mesmo", "  ", "uma_coleta_so"),
+    (TX_A, "sao_o_mesmo", TX_A, "uma_coleta_so"),      # o mesmo que ele próprio
+    (TX_A, "e_real", TX_B, "uma_coleta_so"),           # só "são o mesmo" aponta outro
+    (TX_A, "nao_e_real", None, " "),                   # sem motivo
+    ("  ", "nao_e_real", None, "uma_coleta_so"),
+])
+def test_decisao_fora_da_forma_e_recusada_sem_gravar(tmp_path, transacao, decisao, mesmo_que, motivo):
+    with closing(abrir(tmp_path / "edicao.db")) as conn:
+        with pytest.raises(Recusa) as recusa:
+            salvar_decisao(conn, ANA, transacao, decisao, mesmo_que, motivo, "POSTED", 1.0)
+        assert recusa.value.motivo == "invalido"
+        assert (_decisoes(conn, ANA), ler_versao(conn, ANA)) == ([], 0)
+
+
+def test_o_etl_le_as_decisoes_e_um_banco_sem_a_tabela_le_vazio_com_o_esquema(tmp_path):
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        salvar_decisao(conn, ANA, TX_A, "nao_e_real", None, "pendente_que_sumiu", "PENDING", -12.5)
+    with closing(abrir_leitura(caminho)) as conn:
+        assert ler_decisoes(conn, ANA).height == 1
+        assert dono_unico(conn) == ANA   # uma decisão é uma edição: faz da pessoa dona de edições
+        with pytest.raises(sqlite3.OperationalError):
+            salvar_decisao(conn, ANA, TX_B, "e_real", None, "uma_coleta_so", "POSTED", 1.0)
+    sem_tabela = tmp_path / "antes.db"
+    sqlite3.connect(sem_tabela).close()
+    with closing(abrir_leitura(sem_tabela)) as conn:
+        vazio = ler_decisoes(conn, ANA)
+    assert (vazio.height, vazio.schema) == (0, pl.Schema(SCHEMA_DECISOES))

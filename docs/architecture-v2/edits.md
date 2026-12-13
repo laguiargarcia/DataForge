@@ -186,6 +186,37 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
 - Tests: `ninho/financas/pipeline/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the alias before
   the bank's name, the reconnected holding, two people), `tests/ninho/test_edicoes.py::test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar`.
 
+## The decisions on the queue (df-5exw.9, 2026-12-13)
+
+Lucas, 2026-12-12 (df-5exw, R4): the person decides whether an entry exists ("não é real", "são o mesmo")
+in a queue; the decision is kept in the app, lasts, wins over the pipeline and follows the entry if its id changes.
+
+- The table `decisoes` (`pessoa`, `transacao_id`, `decisao`, `mesmo_que`, `motivo_respondido`, `status_visto`,
+  `valor_visto`, `decidido_em`; the key is `pessoa, transacao_id, motivo_respondido`) holds the answers to the
+  cases of the queue. `decisao` is `nao_e_real`, `e_real` or `sao_o_mesmo`; only `sao_o_mesmo` names
+  `mesmo_que`, the entry that stays. `motivo_respondido` is the reason of the case answered. An `e_real`
+  protects only against that reason, so an entry in the queue under two reasons needs two, one per reason;
+  saving one takes away a `nao_e_real` or `sao_o_mesmo` of the entry. `nao_e_real` and `sao_o_mesmo` are one
+  per entry: saving one takes away everything the entry had. `status_visto` and `valor_visto` are the state
+  the person saw (the mother's `estado_visto`, in two columns so the pipeline compares them without parsing;
+  the status may be null, as raw only flags a null status as suspicious): if the entry changes, the decision
+  stops holding. It was
+  born with the prefix and with people, so it is outside the prefix rename and the migration, but it is an
+  edit like the others: it adds 1 to the person's version, makes her an owner of edits and passes in the adoption.
+- `ninho/financas/regras/edicao.py::salvar_decisao`, `::excluir_decisao` validate the shape (a decision
+  outside the list, `sao_o_mesmo` without another entry or with itself, `mesmo_que` with another decision,
+  an empty reason: `invalido`; undoing a case that has no answer: `ausente`). Whether the case is in
+  the person's queue is the server's to check.
+- The server (`ninho/financas/edicoes.py::decidir`) takes the case from the published
+  `lancamentos_suspeitos`: the entry and the reason must be a row of the person's (else 404, another
+  person's too), and its `status` and `amount` become the state seen. `mesmo_que` must be an entry of hers,
+  classified or in her queue (same owner, so also of the same account; else 422).
+- The pipeline reads it with `edicao.py::ler_decisoes` (a frame of `SCHEMA_DECISOES` of one person), empty
+  on a database without the table yet. No task reads it until df-5exw.10 (`julgar()` applies the decisions).
+- The server's routes: `GET /api/financas/decisoes`, `PUT` and `DELETE /api/financas/decisoes` (the id and
+  the reason in the body; [finanças](../caixas/casa.ninho.financasNinho.md)).
+- Tests: `ninho/financas/pipeline/tests/test_edicao.py` (`-k decis`), `tests/ninho/test_decisoes.py`.
+
 ## Left to the implementer
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether

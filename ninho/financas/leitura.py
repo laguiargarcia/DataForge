@@ -160,6 +160,23 @@ def existe(workspace: Path, transacao_id: str, dono: str) -> bool:
     return _ler(workspace, TABELA, lambda t: t.filter((pl.col("id") == transacao_id) & _de(dono)).select("id")).height > 0
 
 
+def caso_da_fila(workspace: Path, transacao_id: str, motivo: str, dono: str) -> dict | None:
+    """The row of ``dono`` in the published ``lancamentos_suspeitos`` for this entry and reason (its
+    ``status`` and ``amount``), or None when the queue has no such case of hers."""
+    linhas = _ler(workspace, SUSPEITOS, lambda t: t.filter(
+        (pl.col("transaction_id") == transacao_id) & (pl.col("motivo") == motivo) & _de(dono)).select("status", "amount"))
+    return linhas.row(0, named=True) if linhas.height else None
+
+
+def lancamento_de(workspace: Path, transacao_id: str, dono: str) -> bool:
+    """Whether the entry is one of ``dono``'s the pipeline published: a classified transaction or a
+    case of her queue (an entry the pipeline took out is only in the queue)."""
+    if existe(workspace, transacao_id, dono):
+        return True
+    return _ler(workspace, SUSPEITOS, lambda t: t.filter(
+        (pl.col("transaction_id") == transacao_id) & _de(dono)).select("transaction_id")).height > 0
+
+
 def versao_aplicada(workspace: Path, pessoa: str) -> int | None:
     """The version of the person's edits the pipeline last classified with (0 for a person it found
     no edits of); None before its first run. The table is one row per person (df-8x0m.23.6.8.5); one

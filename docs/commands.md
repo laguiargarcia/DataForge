@@ -700,6 +700,11 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   200) and the logged person's explanations. `PUT` and `DELETE /api/financas/explicacoes` (body
   `{"conta", "ate", "motivo"}` on PUT, `{"conta", "ate"}` on DELETE: the account never goes in the path) mark and unmark a difference as explained: 422 for an interval that does not
   exist or already closes, an end that is not an instant or an empty reason; 404 for undoing what is not marked.
+- `GET /api/financas/decisoes`: `{"decisoes": [...]}`, the logged person's answers to the cases of her queue. `PUT`
+  (body `{"transacao_id", "motivo", "decisao", "mesmo_que"}`, `decisao` one of `nao_e_real`, `e_real`, `sao_o_mesmo`)
+  answers the case (the entry under that `motivo` in `lancamentos_suspeitos`) and `DELETE` (body `{"transacao_id",
+  "motivo"}`) undoes that answer: 404 for a case not in her queue, 422 for a decision outside the list or a `mesmo_que`
+  not of hers, 503 naming the table not published (df-5exw.9).
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping list** (`ninho/lista`, df-8x0m.23.20.1): one list shared by everyone, in the table

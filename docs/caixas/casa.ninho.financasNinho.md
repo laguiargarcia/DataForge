@@ -72,6 +72,16 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; an interval of another person's account is "not found" (422) too; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
+- Keeps the logged person's decisions on the cases of her queue (`GET`, `PUT` and `DELETE` on
+  `/api/financas/decisoes`; `edicoes.py::decisoes`, `::decidir`, `::desfazer_decisao`, `leitura.py::caso_da_fila`,
+  `::lancamento_de`; df-5exw.9). `PUT` takes `{"transacao_id", "decisao", "motivo", "mesmo_que"}`: `decisao` is
+  `nao_e_real`, `e_real` or `sao_o_mesmo` (only this one with `mesmo_que`, the entry that stays), `motivo` the reason
+  the entry is in the published `lancamentos_suspeitos`; the server records that row's `status` and `amount` as the
+  state she saw and answers the record. An `e_real` is one per reason; `nao_e_real` and `sao_o_mesmo` are one per
+  entry and replace what it had. `DELETE` takes `{"transacao_id", "motivo"}` and undoes that one answer. The `GET` answers `{"decisoes": [...]}` (none for the rows nobody owns). It is
+  an edit of hers: her version goes up. Refusals: 404 a case not in her queue (another person's too) or, on
+  `DELETE`, a case with no answer of hers; 422 a decision outside the list, a `mesmo_que` that is not an entry of
+  hers, and a fixed 422 that does not say the body back; 503 naming the published table that is missing.
 - Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...], "ultima_rodada_boa": ...}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The

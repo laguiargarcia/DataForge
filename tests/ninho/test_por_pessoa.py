@@ -273,6 +273,8 @@ ESCRITAS = (
     ("DELETE", "/api/financas/explicacoes", {"conta": CONTA, "ate": ATE}),
     ("PUT", "/api/financas/investimentos/apelido", {"holding_uuid": "h-falso", "apelido": "x"}),
     ("DELETE", "/api/financas/investimentos/apelido", {"holding_uuid": "h-falso"}),
+    ("PUT", "/api/financas/decisoes", {"transacao_id": "t-falsa", "motivo": "uma_coleta_so", "decisao": "e_real"}),
+    ("DELETE", "/api/financas/decisoes", {"transacao_id": "t-falsa", "motivo": "uma_coleta_so"}),
     ("POST", "/api/financas/extratos", None),
     ("GET", "/api/financas/extratos", None),
 )

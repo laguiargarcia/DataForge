@@ -42,6 +42,10 @@ and by the ninho server (df-8x0m.23.14.4):
   characters. It is an edit of hers like a correction: it adds 1 to her version only, makes her an owner of edits
   for `::dono_unico` and is carried by the adoption (`::_EDITAVEIS`). Saving the alias a holding already has writes
   nothing. The task `dim_investments` reads it into `dim_investment.name` ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
+- The person's decisions on the queue are the table `decisoes` (`ninho/financas/regras/edicao.py::salvar_decisao`,
+  `::excluir_decisao`, `::ler_decisoes`; df-5exw.9): the answers to the cases of the queue, "não é real", "é real"
+  (one per reason answered) or "são o mesmo" (these two one per entry), with the status and amount seen. An edit of hers like a correction (`::_EDITAVEIS`); the contract
+  is [edits.md](../architecture-v2/edits.md), "The decisions on the queue".
 - The ETL only reads, through `ninho/financas/regras/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
   [edits.md](../architecture-v2/edits.md)). A file whose tables are still without the prefix is refused, not read as empty (the write open renames them: `::_prefixar`). With no file yet it reads an empty database, which has no
   categories, so `classify` then fails (`::exigir_categorias`; [report](casa.pipeline.report.md)).
