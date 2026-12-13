@@ -62,6 +62,10 @@ def _ausente(mensagem: str = "desejo não encontrado") -> HTTPException:
     return HTTPException(status.HTTP_404_NOT_FOUND, mensagem)
 
 
+def _lista_ausente() -> HTTPException:
+    return _ausente("lista não encontrada")
+
+
 def _invalido(erro: desejos.Invalido) -> HTTPException:
     return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro))
 
@@ -96,7 +100,7 @@ def editar_lista(lista_id: str, corpo: EdicaoLista, conn: Conexao, casa: DaCasa)
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
-        raise _ausente("lista não encontrada") from erro
+        raise _lista_ausente() from erro
 
 
 @rotas.delete("/listas/{lista_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -107,7 +111,7 @@ def apagar_lista(lista_id: str, conn: Conexao, casa: DaCasa) -> None:
     except desejos.Invalido as erro:
         raise _invalido(erro) from erro
     except desejos.Ausente as erro:
-        raise _ausente("lista não encontrada") from erro
+        raise _lista_ausente() from erro
 
 
 @rotas.get("")
@@ -117,7 +121,7 @@ def listar(conn: Conexao, quem: Pessoa, casa: DaCasa, lista: str | None = None) 
     try:
         return {"desejos": desejos.listar(conn, quem["id"], casa, lista)}
     except desejos.Ausente as erro:
-        raise _ausente("lista não encontrada") from erro
+        raise _lista_ausente() from erro
 
 
 @rotas.post("", status_code=status.HTTP_201_CREATED)
