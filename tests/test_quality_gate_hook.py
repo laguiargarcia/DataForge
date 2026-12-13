@@ -248,7 +248,7 @@ def test_pr_asks_the_checkout_of_a_leading_cd(clone):
     wt = clone / ".worktrees" / "wt"
     (wt / "scripts" / "quality").mkdir(parents=True, exist_ok=True)
     (wt / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
-    _, out = _pr(clone, "cd .worktrees/wt && GETFINANCE_DATA=x gh pr create --fill", clone)
+    _, out = _pr(clone, "cd .worktrees/wt && FOO=x gh pr create --fill", clone)
     assert "(wt/a.py)" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
 
 
