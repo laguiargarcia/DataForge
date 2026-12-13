@@ -123,7 +123,7 @@ def _pedir(servidor, banco, rota, auth):
             casa = desejos.Casa({ana: "ana"}, {ana})
             desejo = desejos.adicionar(conn, {"titulo": "livro", "de_quem": ana, "anotacoes": ["capa dura"]}, ana, casa)
             lista = desejos.criar_lista(conn, {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples",
-                                               "dono": None}, casa)
+                                               "dono": None}, ana, casa)
             caminho = caminho.format(id=itens.adicionar(conn, "leite", "ana")["id"], desejo=desejo["id"],
                                      anotacao=desejo["anotacoes"][0]["id"], lista=lista["id"])
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
