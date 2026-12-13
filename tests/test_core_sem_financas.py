@@ -24,6 +24,7 @@ TOOLING = (
     "test_packages.py",          # the build makes the engine's wheel and the product's
     "test_quality_gate.py",      # the gate's rules know the workspace's paths
     "test_beads_check.py",       # bead labels and C4 boxes name the product
+    "test_beads_avisos_financas.py",  # the finance job's notices become beads of the product
     "test_testloop_affected.py",  # the mutation tool follows the imports of the product's package
     "marca_produto.py", "test_marca_produto.py",  # the mark of the tests that name the product
 )

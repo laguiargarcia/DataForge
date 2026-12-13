@@ -403,6 +403,13 @@ and a POST does on prod what the route does: this one runs the job). A route wit
 'http://127.0.0.1:<port><route>'`. A bead that deletes a served part shows the opposite: after the
 deploy the deleted route answers 404 and the screens that stay still answer 200.
 
+**The job's notices become beads** (df-mdug). `finance_daily` keeps its pending notices in
+`<prod>/ninho-dados/financas/data/avisos/pendentes.jsonl` (df-hsey). At each session start the
+SessionStart hook runs `scripts/beads/avisos_financas.py`, which only reads that file: a notice whose
+key has no open bead gets one (labels `getfinance`, `aviso:<hash of the key>`), an open one gets a
+`visto de novo em <date>` note once per date, and a notice the last closed bead of its key already
+handled creates nothing. The session sees one line per bead created or noted.
+
 ## Registering triggers with the OS scheduler
 
 ```powershell
