@@ -5,7 +5,7 @@ A função pura (ninho/financas/conferencias/conferencia_saldo.py) e a task que 
 Dados falsos: nenhum id, nome ou valor vem do dado real.
 """
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 import pytest
@@ -15,7 +15,7 @@ from hypothesis import strategies as st
 from tests import _delta_util
 
 from ninho.financas.conferencias.conferencia_saldo import (EM_ABERTO, ESTADOS, EXPLICADO, FECHA, FECHA_COM_VIZINHO, NAO_FECHA, TOLERANCIA,
-                                                           aplicar_explicacoes, conferencia_saldo)
+                                                           aplicar_explicacoes, conferencia_saldo, instante)
 from ninho.financas.conferencias.conferencia_saldo import _estados as estados_da_conta
 from ninho.financas.regras.edicao import SCHEMA_EXPLICACOES, abrir, salvar_explicacao
 
@@ -551,3 +551,29 @@ def test_task_segue_a_conta_que_o_pluggy_recriou_sob_id_nova(tmp_path):
     out = _delta_util.read(tmp_path, "curated", "conferencia_saldo").sort("ate")
     assert out.select("account_uuid", "coletado_em", "diferenca").rows() == [
         ("banco-conta-0001", JUN[2], 0.0), ("banco-conta-0001", JUN[3], 0.0), ("banco-conta-0001", JUN[4], 0.0)]
+
+
+_FORMAS = {
+    "Z": lambda m: m.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+    "Z sem fração": lambda m: m.replace(microsecond=0).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "+00:00": lambda m: m.isoformat(),
+    "-03:00": lambda m: m.astimezone(timezone(timedelta(hours=-3))).isoformat(),
+    "sem fuso": lambda m: m.replace(tzinfo=None).isoformat(sep=" "),
+    "só o dia": lambda m: m.date().isoformat(),
+}
+
+
+def _lido(forma: str, momento: datetime) -> datetime:
+    if forma == "só o dia":
+        return datetime(momento.year, momento.month, momento.day, tzinfo=timezone.utc)
+    return momento.replace(microsecond=0) if forma == "Z sem fração" else momento
+
+
+@settings(max_examples=60, deadline=None)
+@given(st.lists(st.tuples(st.sampled_from(sorted(_FORMAS)),
+                          st.datetimes(min_value=datetime(2020, 1, 1), max_value=datetime(2030, 1, 1),
+                                       timezones=st.just(timezone.utc))), min_size=1, max_size=6))
+def test_o_instante_de_cada_texto_nao_depende_das_outras_formas_da_coluna(textos):
+    # Sem formato explícito o polars adivinha pelo primeiro valor e anula os outros (df-5exw.4).
+    lidos = pl.DataFrame({"t": [_FORMAS[f](m) for f, m in textos]}).select(instante("t"))["t"].to_list()
+    assert lidos == [_lido(f, m) for f, m in textos]

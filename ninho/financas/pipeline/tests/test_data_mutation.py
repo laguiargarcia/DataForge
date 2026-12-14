@@ -617,7 +617,7 @@ OUTCOMES = {
         (COLUMNS_RULE, "I: ingested_at is null"): ["raw/missing_column[ingested_at]"],
         (COLUMNS_RULE, "I: accountId is null"): ["raw/missing_column[accountId]"],
         (COLUMNS_RULE,): ["raw/missing_column[description]", "raw/missing_column[category]"],
-        Tolerated("nothing to merge: an empty source never loses history (A11)"): ["raw/empty_input"],
+        Tolerated("an empty fetch removes nothing: the other fetches keep every id (R1, A11)"): ["raw/empty_input"],
         # df-ahua.3.1: the foreign-currency row (t5) loses the BRL value the bank converted, or another
         # currency shows up without one: the foreign number would be summed as BRL.
         ("S: currencyCode is not BRL and amountInAccountCurrency is null",): [

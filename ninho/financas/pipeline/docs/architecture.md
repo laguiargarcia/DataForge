@@ -87,14 +87,15 @@ the current id, and so are its transactions (below, "Twin of a re-created accoun
 ```
 id VARCHAR, date DATE, amount DOUBLE, category VARCHAR,
 description VARCHAR, account VARCHAR, ingested_at,
-instante TIMESTAMP (UTC), primeira_coleta, ultima_coleta, n_coletas BIGINT
+instante TIMESTAMP (UTC), primeira_coleta VARCHAR, ultima_coleta VARCHAR, n_coletas BIGINT
 ```
 - Rebuilt on every run from all of raw (DataForge df-5exw), as two disjoint tables whose union is every id
   of raw: `cleansed.transactions` holds the ids that count, each at its latest version (the newest
   `ingested_at`); `cleansed.transactions_saidas` holds the ids that left, with the same columns plus `saida`
   (the reason) and `vale_como` (the id it counts as, or null). `instante` is the transaction's instant (a raw
   date with no time is that day's midnight UTC); `primeira_coleta` and `ultima_coleta` are the first and the
-  last fetch that brought the id (`ingested_at`: the instant, or the day in old fetches), and `n_coletas` the
+  last fetch that brought the id (text, as raw's `ingested_at`: the ISO instant, or the day in old fetches, so
+  text order is fetch order), and `n_coletas` the
   days it came. An id the last run wrote that raw no longer has stops the run (P3; `--aceitar-ids-perdidos`
   lets it through, warned).
 - Gone from the latest fetch alone removes nothing (R1): an id leaves only on proof. The judgement is

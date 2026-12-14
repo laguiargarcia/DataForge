@@ -208,9 +208,22 @@ def test_no_raw_partition_stops_before_any_write(tmp_path):
     _run(tmp_path)
     before = _read_cleansed(tmp_path)
     shutil.rmtree(tmp_path / "raw" / "transactions")
-    with pytest.raises(Exception, match="cannot concat empty list"):
+    with pytest.raises(FileNotFoundError, match="raw has no transactions partition"):
         _run(tmp_path)
     assert _read_cleansed(tmp_path) == before
+
+
+def test_a_run_killed_between_the_two_writes_does_not_stop_the_next(tmp_path):
+    # An id that moved between the tables is in both when the run dies after the first write: still one id
+    # of raw, not one lost (P3).
+    _seed_raw(tmp_path / "raw")
+    _run(tmp_path)
+    before = _read_cleansed(tmp_path)
+    pl.DataFrame({"id": ["txn-1"]}).write_delta(tmp_path / "cleansed" / "transactions_saidas", mode="overwrite",
+                                                delta_write_options={"schema_mode": "overwrite"})
+    _run(tmp_path)
+    assert _read_cleansed(tmp_path) == before
+    assert _delta_util.read(tmp_path, "cleansed", "transactions_saidas").is_empty()
 
 
 def test_no_exported_at_column(tmp_path):
@@ -265,7 +278,6 @@ def test_foreign_row_without_the_converted_amount_warns_and_keeps_amount(tmp_pat
 # Partitions older than the currency fields: in the combined raw with a newer one (diagonal concat
 # fills the column with null), and alone (the script projects the absent column as null).
 def test_partition_without_the_currency_columns(tmp_path):
-    # "old" is dated before the latest fetch's window, so it is not gone from that fetch (df-75ol).
     _seed_raw(tmp_path / "raw", transactions=[_card("old", "20.0", date="2026-01-05")], accounts=CARD,
               ingestion_date="2026-01-01")
     _seed_raw(tmp_path / "raw", transactions=[_card("new", "10.0", "USD", "52.5")], accounts=CARD,

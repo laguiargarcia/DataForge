@@ -1,5 +1,5 @@
-"""Crash sweep of GetFinance's accumulating writes (df-xkhx.2): the state they leave cannot be rebuilt
-from scratch, so a process that dies in the middle must not leave it wrong.
+"""Crash sweep of GetFinance's writes (df-xkhx.2): a process that dies in the middle must not leave
+them wrong.
 
 - cleansed.transactions and cleansed.transactions_saidas: two Delta tables every run rebuilds from raw
   (df-5exw). raw2cleansed.py is killed before and after each Delta commit (one between the two tables);

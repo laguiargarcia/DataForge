@@ -10,6 +10,7 @@ from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.conferencia_fatura import copias_pela_fatura
+from ninho.financas.conferencias.conferencia_saldo import instante
 from ninho.financas.conferencias.julgamento import COPIA_NA_FATURA, julgar
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are derived ONCE here at the
@@ -179,7 +180,10 @@ acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
 
 # Every run rebuilds cleansed from all of raw (df-5exw): raw keeps every fetch, so the tables are what raw
 # says today, whatever earlier runs wrote. No raw partition fails here, before any write.
-txn_raw = read_raw(sorted(_glob.glob(txn_glob)))
+txn_files = sorted(_glob.glob(txn_glob))
+if not txn_files:
+    raise FileNotFoundError(f"raw has no transactions partition ({txn_glob}); cleansed is left as it was")
+txn_raw = read_raw(txn_files)
 # Check the combined raw before anything is derived from it (ADR 0004, df-ahua.3): impossible data
 # stops here and cleansed keeps yesterday's rows.
 validate(txn_raw, "raw.transactions", RAW_TRANSACTIONS_RULES)
@@ -198,8 +202,7 @@ txn_raw = to_current_account(txn_raw.with_columns(original_account=pl.col("accou
 
 _DAY = pl.col("date").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False)
 # The instant of the transaction (UTC); a raw date without a time is that day's midnight UTC.
-_INSTANT = pl.coalesce(pl.col("date").str.to_datetime(time_unit="us", time_zone="UTC", strict=False),
-                       _DAY.cast(pl.Datetime("us")).dt.replace_time_zone("UTC")).alias("instante")
+_INSTANT = instante("date").alias("instante")
 # df-ahua.3.1: a purchase in another currency has the foreign value in `amount` and the account-currency
 # value, converted by the bank, in amountInAccountCurrency (null on every BRL row). cleansed keeps the
 # account-currency amount, the one curated sums.
@@ -313,9 +316,10 @@ transactions = new_rows.filter(~pl.col("id").is_in(saidas["id"].implode()))
 transactions_saidas = new_rows.join(saidas, on="id")
 validate(transactions, "cleansed.transactions", CLEANSED_TRANSACTIONS_RULES)
 validate(vale_como_ends(saidas, transactions["id"]), "cleansed.transactions_saidas", VALE_COMO_RULES)
+# unique: a run killed between the two writes leaves an id that moved in both tables.
 last_run = pl.concat([pl.DataFrame(schema={"id": pl.Utf8})] + [
     read_delta_table("cleansed", t).select("id") for t in ("transactions", "transactions_saidas")
-    if delta_table_exists("cleansed", t)])
+    if delta_table_exists("cleansed", t)]).unique()
 validate(layer_totals(last_run, new_rows, ["id"]), "cleansed.transactions vs last run",
          [(name, SUSPICIOUS, check) for name, _, check in LAST_RUN_IDS_RULES] if args.aceitar_ids_perdidos
          else LAST_RUN_IDS_RULES)

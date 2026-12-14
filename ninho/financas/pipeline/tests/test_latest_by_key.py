@@ -340,7 +340,7 @@ def test_rerunning_the_same_raw_changes_nothing(seed, parts):
 
 
 # Pinned (df-ahua.15.2): the MERGE predicate never matches NULL, so a NULL-key row is inserted again
-# on every run. raw2cleansed refuses a NULL id before the merge:
+# on every run. raw2cleansed refuses a NULL id before any write:
 # test_validation.py::test_transactions_script_refuses_a_null_id_on_every_run.
 def test_upsert_inserts_a_null_key_again_so_raw_validation_refuses_it():
     frames = to_frames([[(None, "2026-01-01")]])

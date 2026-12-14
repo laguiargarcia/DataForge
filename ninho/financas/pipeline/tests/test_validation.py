@@ -874,7 +874,7 @@ def test_transactions_script_refuses_a_null_ingested_at(tmp_path):
 
 
 # df-ahua.15.2 on the validated path: a NULL-id raw row is refused on every run, so it is never
-# inserted (the MERGE would have inserted it again each run), and cleansed stays as it was.
+# written, and cleansed stays as it was.
 def test_transactions_script_refuses_a_null_id_on_every_run(tmp_path):
     _seed_raw_accounts(tmp_path)
     _raw_partition(tmp_path, "transactions", _raw_txn(), "2026-01-15")
@@ -897,7 +897,7 @@ def test_transactions_script_writes_good_raw(tmp_path):
     assert _delta_util.read(tmp_path, "cleansed", "transactions")["id"].to_list() == ["t1"]
 
 
-# A sign that contradicts Pluggy's convention stops the transactions script before the merge.
+# A sign that contradicts Pluggy's convention stops the transactions script before any write.
 def test_transactions_script_refuses_a_flipped_sign(tmp_path):
     _seed_raw_accounts(tmp_path)
     _raw_partition(tmp_path, "transactions", _raw_txn(amount=["10.5"]), "2026-01-15")
