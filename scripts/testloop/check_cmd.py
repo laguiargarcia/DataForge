@@ -13,8 +13,8 @@ from common import Config, ToolError, pytest_args, resolve_tests, test_env, writ
 def _nodeid(repo: Path, classname: str, name: str, tests: Sequence[str] = ()) -> str:
     """Rebuild a pytest node id from a junit classname (dotted path[.Class]) and name.
 
-    The classname is dotted from pytest's rootdir, which can sit above the repo (a worktree picks
-    up the clone's pytest.ini), so a dot in a folder name ('.worktrees/df-ahua.23a') is ambiguous.
+    The classname is dotted from pytest's rootdir, which could sit above the repo (a worktree
+    picked up the clone's pytest.ini until df-n8ac.8), so a dot in a folder name ('.worktrees/df-ahua.23a') is ambiguous.
     The module's own test files are matched first, at a dot boundary; then any file on disk."""
     padded = f".{classname}."
     for test in sorted(tests, key=len, reverse=True):

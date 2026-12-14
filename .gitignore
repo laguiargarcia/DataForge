@@ -57,10 +57,9 @@ AGENTS.md
 .worktrees/
 
 # Engine tests (fake data) are public and run in CI. Pipeline tests that read the
-# real GetFinance workspaces stay private, as does the local pytest config.
+# real GetFinance workspaces stay private.
 /tests/workspaces/
 /tests/test_finance_daily_dag.py
-/pytest.ini
 
 # docs/ is versioned (df-azm6), except its history, which holds real values, and the owner's
 # workbook note. The same paths are in BLOCK_PREFIXES of scripts/leakguard_files.py.
