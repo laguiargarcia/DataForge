@@ -30,6 +30,12 @@ and by the ninho server (df-8x0m.23.14.4):
 
 - Precedence (the user's correction wins, then `etl_tag`, then the rules): the docstring of
   `ninho/financas/regras/classificacao.py`.
+- A transfer between two accounts of the house, of one person or of two, is neutral: the row with `etl_tag`
+  `transferencia` gets the subcategory and Tipo `Transferência`, side `neutro`, so it counts neither as
+  income nor as expense, and no rule overrides it (`ninho/financas/regras/classificacao.py::TAG_TRANSFERENCIA`,
+  `::SUB_TRANSFERENCIA`; df-83m8o, decided by Lucas). Only the person's correction of that transaction does.
+  The debit that pays another person's card is not one of them: it stays the payer's expense
+  (df-8x0m.23.6.8.19).
 - The edits are a person's own: `pessoa` is in the key of every table, every function takes it, and
   `versao` is one row per person; a database from before is migrated on the write open
   ([edits.md](../architecture-v2/edits.md), "Edits per person"; `ninho/financas/regras/edicao.py::abrir`, `::_migrar`).
