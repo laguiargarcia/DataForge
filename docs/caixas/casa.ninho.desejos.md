@@ -48,7 +48,10 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   (`::editar_lista`). The mark of a person goes too when the wish's list is hidden from that person,
   or the wish moves onto such a list (df-q0f5n.8, `::editar_lista`, `::_mover`): that person could
   neither see it nor undo it, while the others kept seeing it.
-- The list order never looks at the marks (`desejos.py::listar`).
+- The list order never looks at the marks (`desejos.py::listar`). On a 'desejos' list the open wishes come
+  highest priority first (`desejos_desejos.prioridade`, 1 to 3, none counting as 2; df-j8t5v). A 'simples' list
+  answers `prioridade: None` and refuses one (`::_vista`, `::editar`) but keeps the column, so turning
+  'desejos' again, or moving back to such a list, brings it back (Lucas, 2026-12-14).
 - **The lists** (`desejos_listas`): name, icon, colour, a type ('desejos' or 'simples', it may
   change both ways), an owner fixed at creation (a person or None for both), `escondida_de` (only on a list of a
   person: another person, never the owner nor who hides it; `desejos.py::_escondida`), pinned, archived and a place in the order.

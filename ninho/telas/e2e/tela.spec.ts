@@ -598,7 +598,8 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 
   // Alvos de toque de pelo menos 44 px, e a tela cabe na largura do iPhone.
   for (const alvo of [voltar(page), titulo, link, page.getByRole('button', { name: `Apagar a anotação ${LINK}` }),
-    page.getByRole('button', { name: 'Anotar' }), page.getByRole('combobox'), page.getByRole('button', { name: 'Realizado' }),
+    page.getByRole('button', { name: 'Anotar' }), page.getByRole('combobox', { name: /^Mover para/ }),
+    page.getByRole('combobox', { name: /^Prioridade/ }), page.getByRole('button', { name: 'Realizado' }),
     page.getByRole('button', { name: 'Apagar desejo' })]) {
     const caixa = (await alvo.boundingBox())!
     expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44)
@@ -613,7 +614,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await titulo.click()
-  await page.getByRole('combobox').selectOption({ label: 'Desejos · ana' })
+  await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await abrirLista(page, 'De ana')
   await expect(titulo).toBeVisible()
@@ -735,6 +736,45 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await page.reload()
   await expect(linhaDaLista(page, 'De ana')).toBeVisible()
   await expect(surpresa).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('nas Listas, um desejo marcado "Quero muito" sobe na lista e mostra o rótulo; numa lista simples não há prioridade', async ({ page }) => {
+  // Títulos desta rodada: o CI repete o teste no mesmo banco.
+  const rodada = Math.random().toString(36).slice(2, 8)
+  const [antigo, novo, simples] = ['bicicleta', 'patins', 'Mercado'].map(t => `${t} ${rodada}`)
+  const titulos = async () => abertosDe(page).locator(':scope > li > button').allTextContents()
+  const cartaoDe = (titulo: string) =>
+    abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: titulo, exact: true }) })
+  await page.goto('?tela=desejos')
+  await abrirLista(page, 'Dos dois')
+  for (const titulo of [antigo, novo]) {
+    await page.getByRole('textbox', { name: 'Novo desejo' }).fill(titulo)
+    await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+    await expect(abertosDe(page).getByRole('button', { name: titulo, exact: true })).toBeVisible()
+  }
+  // O mais novo vem em cima; marcado "Quero muito", o antigo passa à frente e mostra ícone e rótulo.
+  expect((await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([novo, antigo])
+  await abertosDe(page).getByRole('button', { name: antigo, exact: true }).click()
+  const prioridade = page.getByRole('combobox', { name: 'Prioridade' })
+  expect(await menorLado(prioridade)).toBeGreaterThanOrEqual(44)
+  await prioridade.selectOption({ label: '★★★ Quero muito' })
+  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Quero muito' })).toBeVisible()
+  await expect.poll(async () => (await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([antigo, novo])
+  await page.reload()
+  await abrirLista(page, 'Dos dois')
+  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Quero muito' })).toBeVisible()
+  await expect(cartaoDe(novo).getByRole('paragraph')).toHaveCount(0)
+
+  // Uma lista simples: o item aberto não tem prioridade.
+  const lista = await (await page.request.post('api/desejos/listas', {
+    data: { nome: simples, icone: '🛍️', cor: '#addcaa', tipo: 'simples', dono: null } })).json() as { id: string }
+  expect((await page.request.post('api/desejos', { data: { titulo: 'pão', lista_id: lista.id } })).status()).toBe(201)
+  await page.reload()
+  await abrirLista(page, 'Dos dois', simples)
+  await abertosDe(page).getByRole('button', { name: 'pão', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Prioridade' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
