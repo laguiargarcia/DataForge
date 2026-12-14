@@ -42,8 +42,9 @@ cannot be rebuilt.
   and checked (`scripts/backup/backup_dados.py::parcial`). The check (df-x53m1) extracts the zip into a
   temp folder (which verifies each entry's CRC), compares every file with its origin byte for byte, and
   runs `PRAGMA integrity_check` on the restored `ninho.db`; the zip and its origin come from one map
-  (`::conteudo`). The run's output records `conferência ok`; a failure deletes the `.parcial`, keeps the
-  older zips, and fails the job with the cause (`::problemas`).
+  (`::conteudo`). The run's output records `conferência ok`; a failure keeps the older zips and fails the job
+  with the cause (`::problemas`). Any exit before the rename, foreseen or not, deletes the `.parcial`
+  (the `finally` around it): the rotation only sees finished zips.
 - Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the newest `--manter`
   (`::antigos`).
 - `--destino` is relative to the workspace root, not the cwd. The job sets

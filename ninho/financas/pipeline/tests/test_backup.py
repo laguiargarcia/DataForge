@@ -5,12 +5,14 @@
 # under tmp_path: _workspace_root is that workspace, so connections.yaml and --destino resolve there
 # (a __file__ pointing there would do the same, but coverage then drops the script). Never touches
 # real data.
+import filecmp
 import shutil
 import sqlite3
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import pytest
 import yaml
 
 from tests import _delta_util
@@ -270,6 +272,20 @@ def test_a_file_that_comes_back_different_from_the_origin_fails_the_check(tmp_pa
     monkeypatch.setattr(zipfile.ZipFile, "write", write_other_bytes)
     fim = _run(ws, "../backups", 3)
     assert "raw/transactions/ingestion_date=2026-11-01/data.parquet não volta igual à origem" in fim
+    assert list((tmp_path / "backups").iterdir()) == []
+
+
+def test_an_unforeseen_error_during_the_check_leaves_no_partial_zip(tmp_path, monkeypatch):
+    """A failure outside the listed problems (an origin file gone, a full disk) still fails the job, and the
+    .parcial goes with it: the rotation only sees finished zips, so a leftover would stay forever."""
+    ws = _workspace(tmp_path)
+
+    def origin_gone(*_args, **_kwargs):
+        raise FileNotFoundError("origem sumiu")
+
+    monkeypatch.setattr(filecmp, "cmp", origin_gone)
+    with pytest.raises(FileNotFoundError):
+        _run(ws, "../backups", 3)
     assert list((tmp_path / "backups").iterdir()) == []
 
 
