@@ -82,7 +82,7 @@ the real server's "sem conta". It logs in as a person who has only the agenda (`
 | [Casca](casa.telasNinho.casca.md) → Agenda: mounts the screen (`arquitetura/componentes-telas.c4::cascaHoje->agendaTelasHoje`) | none; TS import |
 | Agenda → [Agenda](casa.servidor.agenda.md) (`/api/agenda/eventos`) | [server-modules](../architecture-v2/server-modules.md) |
 | Agenda → [ninho server](casa.ninho.servidor.md) (`/api/pessoas`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
-| Agenda → [Comum às telas](casa.telasNinho.comumTelas.md) (request, `useDados`, Logo, people) | none; TS import |
+| Agenda → [Comum às telas](casa.telasNinho.comumTelas.md) (request, `useDados`, the header's corner with the Logo, people) | none; TS import |
 
 Target (`agendaTelasAlvo`): the same, and with no network it shows the local copy
 ([Cópia local e fila](casa.appCelular.copiaLocal.md), df-8x0m.23.8).

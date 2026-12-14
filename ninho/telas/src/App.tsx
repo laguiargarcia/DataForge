@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Painel } from './admin/Painel'
 import { Agenda } from './agenda/Agenda'
+import { Ajustes } from './Ajustes'
+import { AjustesDaCasca, type Ajustes as DosAjustes } from './Canto'
 import { Listas } from './desejos/Listas'
 import { Entrar } from './Entrar'
 import { Esqueleto } from './Esqueleto'
@@ -8,7 +10,7 @@ import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
 import { Financas } from './financas/Financas'
 import { Indice as Compras } from './lista/Indice'
 import { aoFicarSemSessao, sessaoMudou } from './pedido'
-import { ModuloDaTela, mudarEndereco, useCasca } from './voltar'
+import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 
 // A casca do ninho (df-8x0m.23.20.2): a barra embaixo troca entre os módulos, cada um com a sua tela
 // em src/<modulo>/. Um módulo novo entra acrescentando um item em MODULOS; o primeiro é a tela inicial.
@@ -17,9 +19,10 @@ import { ModuloDaTela, mudarEndereco, useCasca } from './voltar'
 // A casca pergunta quem entrou antes de montar qualquer tela: só os módulos da pessoa aparecem na
 // barra e só as telas deles são montadas (df-8x0m.23.6.3). Sem sessão (ninguém entrou, ela venceu ou
 // foi encerrada, o que qualquer pedido descobre por um 401), a casca tira as telas e mostra o
-// formulário de login; o "Sair" da barra encerra a sessão deste aparelho (df-8x0m.23.31.5).
-// O painel do admin (`soAdmin`) entra na barra pela marca de admin, não por um módulo da pessoa
-// (df-8x0m.23.6.8.9).
+// formulário de login. A barra só tem os módulos (df-kzeez): o Painel do admin (`soAdmin`, pela marca de
+// admin, não por um módulo da pessoa; df-8x0m.23.6.8.9), as partes de Finanças de pouco uso e o "Sair",
+// que encerra a sessão deste aparelho (df-8x0m.23.31.5), ficam nos Ajustes (src/Ajustes.tsx), que a
+// engrenagem do cabeçalho de cada tela abre (src/Canto.tsx).
 
 type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; eu: Eu }>; soAdmin?: boolean }
 type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
@@ -33,8 +36,6 @@ const MODULOS: Modulo[] = [
 ]
 
 const telaPedida = () => new URLSearchParams(location.search).get('tela')
-/** Quanto (ms) o "Sair?" espera pelo segundo toque antes de voltar a "Sair". */
-const PRAZO_SAIR = 4000
 
 function Aviso({ texto, botao }: Readonly<{ texto: string; botao?: { rotulo: string; aoTocar: () => void } }>) {
   return (
@@ -110,25 +111,11 @@ function ListaDeslizante({ modulos, tela, aoEscolher }: Readonly<{ modulos: Modu
             onFocus={e => lista.current && trazer(lista.current, e.currentTarget, true)}
             className={`w-full h-14 px-1 flex items-center justify-center font-semibold ${id === tela ? 'text-texto' : 'text-secundario'}`}>
             {/* O item ativo ganha o azul da marca de fundo, numa pílula: o texto fica no tom escuro. */}
-            <span className={`px-4 py-1.5 text-[16px] rounded-[999px] whitespace-nowrap ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
+            <span className={`px-3 py-1.5 text-[16px] rounded-[999px] whitespace-nowrap ${id === tela ? 'bg-marca' : ''}`}>{rotulo}</span>
           </button>
         </li>
       ))}
     </ul>
-  )
-}
-
-/** O Sair fica fora da rolagem, sempre à vista na ponta direita. */
-function BotaoSair({ saindo, aoTocar }: Readonly<{ saindo: boolean; aoTocar: () => void }>) {
-  return (
-    <div className="shrink-0">
-      <button type="button" onClick={aoTocar}
-        className={`h-14 px-3 min-[360px]:px-4 flex items-center justify-center text-[14px] font-semibold ${saindo ? 'text-alerta' : 'text-secundario'}`}>
-        {saindo ? 'Sair?' : 'Sair'}
-      </button>
-      {/* Para quem ouve a tela: o que o "Sair?" quer dizer. */}
-      <span aria-live="polite" className="sr-only">{saindo ? 'Toque em Sair de novo para confirmar.' : ''}</span>
-    </div>
   )
 }
 
@@ -147,27 +134,19 @@ export function App() {
   // dessa pergunta que decide.
   useEffect(() => aoFicarSemSessao(() => setCarga(c => (c.fase === 'ok' ? { fase: 'fora' } : c))), [])
 
-  // O primeiro toque pede a confirmação no próprio botão, que volta ao normal sozinho; o segundo sai.
-  const [saindo, setSaindo] = useState(false)
-  const dentro = carga.fase === 'ok'
-  useEffect(() => {
-    if (!dentro) return setSaindo(false)   // quem entrar depois acha o botão no estado normal
-    if (!saindo) return
-    const prazo = setTimeout(() => setSaindo(false), PRAZO_SAIR)
-    return () => clearTimeout(prazo)
-  }, [saindo, dentro])
+  const [ajustes, setAjustes] = useState(false)
+  const [pedida, setPedida] = useState<DosAjustes['parte']>(null)
   // A tela sai na hora, com ou sem resposta do servidor (sem rede, a sessão fica lá até vencer ou
   // ser encerrada), e não leva a tela nem o mês desta pessoa para quem entrar depois.
   const encerrar = () => {
     sair().catch(() => undefined)
     sessaoMudou()
     setEscolhida(null)
-    mudarEndereco(endereco => { for (const chave of [...endereco.keys()]) endereco.delete(chave) })
+    setAjustes(false)
+    setPedida(null)
+    // As chaves, copiadas antes: apagar enquanto o iterador do endereço anda pularia algumas.
+    mudarEndereco(endereco => { for (const chave of new Set(endereco.keys())) endereco.delete(chave) })
     setCarga({ fase: 'fora' })
-  }
-  const tocarSair = () => {
-    setSaindo(!saindo)
-    if (saindo) encerrar()
   }
 
   const modulos = carga.fase === 'ok' ? permitidos(MODULOS, carga.eu) : []
@@ -186,6 +165,32 @@ export function App() {
   // O voltar do celular: de um módulo que não é o inicial, volta ao inicial (src/voltar.ts).
   const irAoInicio = useCallback(() => setEscolhida(inicial ?? null), [inicial])
   useCasca(tela, inicial, irAoInicio)
+  // Os Ajustes são uma camada do módulo sobre o qual abriram: o voltar os fecha e devolve a tela.
+  useVoltar(ajustes, () => setAjustes(false), tela)
+  // Fechar os Ajustes devolve a tela onde estava; o que se abre por eles começa do alto.
+  const rolagem = useRef(0)
+  const dosAjustes = useMemo<DosAjustes>(() => ({
+    inicial,
+    abrir: () => { rolagem.current = window.scrollY; setAjustes(true) },
+    voltarAosAjustes: () => { rolagem.current = 0; setEscolhida(inicial ?? null); setAjustes(true) },
+    parte: pedida,
+  }), [inicial, pedida])
+  const estavaAberto = useRef(false)
+  useLayoutEffect(() => {
+    if (ajustes || estavaAberto.current) window.scrollTo(0, ajustes ? 0 : rolagem.current)
+    estavaAberto.current = ajustes
+  }, [ajustes])
+  const abrirParte = (id: string) => {
+    rolagem.current = 0
+    setPedida(p => ({ id, vez: (p?.vez ?? 0) + 1 }))
+    setEscolhida('financas')
+    setAjustes(false)
+  }
+  const abrirPainel = () => {
+    rolagem.current = 0
+    setEscolhida('admin')
+    setAjustes(false)
+  }
 
   if (carga.fase === 'carregando') {
     return (
@@ -201,22 +206,29 @@ export function App() {
       botao={{ rotulo: 'Sair', aoTocar: encerrar }} />
   }
 
+  const naBarra = modulos.filter(m => !m.soAdmin)
+  const eu = carga.eu
   return (
-    <>
+    <AjustesDaCasca value={dosAjustes}>
+      {ajustes && (
+        <Ajustes nome={eu.nome} financas={modulos.some(m => m.id === 'financas')} painel={modulos.some(m => m.id === 'admin')}
+          fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar} />
+      )}
       {/* As telas ficam montadas e só a aberta aparece: trocar de módulo não perde o que a outra tinha
-          (o mês, uma linha aberta, um aplicar em curso). */}
-      <div className="pb-[calc(56px+env(safe-area-inset-bottom))]">
+          (o mês, uma linha aberta, um aplicar em curso). Com os Ajustes abertos, nenhuma aparece. */}
+      <div hidden={ajustes} className="pb-[calc(56px+env(safe-area-inset-bottom))]">
         {modulos.map(({ id, Tela }) => (
-          <div key={id} hidden={id !== tela}><ModuloDaTela value={id}><Tela aberta={id === tela} eu={carga.eu} /></ModuloDaTela></div>
+          <div key={id} hidden={id !== tela}><ModuloDaTela value={id}><Tela aberta={id === tela && !ajustes} eu={eu} /></ModuloDaTela></div>
         ))}
       </div>
-      <nav aria-label="Módulos"
-        className="fixed bottom-0 inset-x-0 z-20 bg-cartao border-t border-linha pb-[env(safe-area-inset-bottom)]">
-        <div className="max-w-[480px] mx-auto flex">
-          <ListaDeslizante modulos={modulos} tela={tela} aoEscolher={setEscolhida} />
-          <BotaoSair saindo={saindo} aoTocar={tocarSair} />
-        </div>
-      </nav>
-    </>
+      {!ajustes && naBarra.length > 0 && (
+        <nav aria-label="Módulos"
+          className="fixed bottom-0 inset-x-0 z-20 bg-cartao border-t border-linha pb-[env(safe-area-inset-bottom)]">
+          <div className="max-w-[480px] mx-auto flex">
+            <ListaDeslizante modulos={naBarra} tela={tela} aoEscolher={setEscolhida} />
+          </div>
+        </nav>
+      )}
+    </AjustesDaCasca>
   )
 }

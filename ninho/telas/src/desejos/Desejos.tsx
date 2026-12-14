@@ -8,7 +8,7 @@ import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
-import { Logo } from '../Logo'
+import { Canto } from '../Canto'
 import { classeBotao, classeDiscreto, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
 
@@ -272,7 +272,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
               <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
               {dono && <p className="m-0 text-[14px] text-secundario truncate">{dono}</p>}
             </div>
-            <Logo />
+            <Canto />
           </div>
         </div>
       </header>

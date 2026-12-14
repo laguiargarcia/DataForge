@@ -1,4 +1,4 @@
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
 import { lerMeses } from './api'
@@ -14,11 +14,11 @@ import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Esqueleto } from '../Esqueleto'
-import { Logo } from '../Logo'
-import { mudarEndereco } from '../voltar'
+import { AjustesDaCasca, Canto, CLASSE_TITULO, TituloDosAjustes } from '../Canto'
+import { mudarEndereco, useVoltar } from '../voltar'
 
-// A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
-// Resumo, Investimentos, Categorias, Conferência, Extratos e O que mudou) e a troca
+// A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
+// Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -38,6 +38,11 @@ const PARTES = [
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
+// As de pouco uso não estão na linha das partes: abrem pelos Ajustes (src/Ajustes.tsx, df-kzeez), ou pelo
+// ?parte= do endereço, com o voltar para os Ajustes no lugar da linha.
+const DOS_AJUSTES: readonly Parte[] = ['categorias', 'conferencia', 'extratos', 'historico']
+const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.includes(p.id))
+const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
 // A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
 // partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
@@ -53,8 +58,7 @@ function mesInicial(): string {
 const pessoaPedida = () => new URLSearchParams(location.search).get('pessoa')
 
 function parteInicial(): Parte {
-  const pedida = new URLSearchParams(location.search).get('parte')
-  return PARTES.find(p => p.id === pedida)?.id ?? PARTE_INICIAL
+  return parteValida(new URLSearchParams(location.search).get('parte')) ?? PARTE_INICIAL
 }
 
 const Seta = ({ d }: { d: string }) => (
@@ -73,6 +77,20 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
   const [meses, setMeses] = useState<string[] | null>(null)   // null: ainda não veio, ou não veio (a troca anda um mês por vez)
+  // Uma parte pedida pelos Ajustes abre aqui; o voltar dela (o do cabeçalho ou o do celular) volta aos Ajustes.
+  const ajustes = useContext(AjustesDaCasca)
+  const pedidaPelosAjustes = ajustes?.parte
+  useEffect(() => {
+    const id = parteValida(pedidaPelosAjustes?.id)
+    if (id) setParte(id)
+  }, [pedidaPelosAjustes])
+  const dosAjustes = DOS_AJUSTES.includes(parte)
+  const voltarAosAjustes = () => {
+    setParte(PARTE_INICIAL)
+    ajustes?.voltarAosAjustes()
+  }
+  useVoltar(dosAjustes, voltarAosAjustes)
+  const titulo = PARTES.find(p => p.id === parte)?.rotulo ?? ''
 
   useEffect(() => {
     // Só o ?mes=, o ?parte= e o ?pessoa= são desta tela: o resto do endereço (o ?tela= da casca) fica como está.
@@ -124,20 +142,20 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${alturaDeQuem}px` } as CSSProperties}>
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">
-              {PARTES.find(p => p.id === parte)?.rotulo}
-            </h1>
-            <Logo />
-          </div>
-          <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 py-1 -mb-1" aria-label="Partes de Finanças">
-            {PARTES.map(({ id, rotulo }) => (
+          {dosAjustes ? <TituloDosAjustes titulo={titulo} aoVoltar={voltarAosAjustes} /> : (
+            <div className="flex items-center justify-between gap-3">
+              <h1 className={CLASSE_TITULO}>{titulo}</h1>
+              <Canto />
+            </div>
+          )}
+          {!dosAjustes && <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 py-1 -mb-1" aria-label="Partes de Finanças">
+            {NA_LINHA.map(({ id, rotulo }) => (
               <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
                 className={`h-11 px-2 rounded-[999px] font-semibold shrink-0 ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
                 {rotulo}
               </button>
             ))}
-          </nav>
+          </nav>}
           <nav className="flex items-center justify-between mt-1" aria-label="Mês">
             <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
               onClick={() => anterior && setMes(anterior)}>

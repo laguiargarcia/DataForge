@@ -6,7 +6,11 @@ for her own tap, "triagem" for the command that checks a first load). It is not 
 the edits version, asks for no "apply" and the pipeline never reads it. The table is made by the first
 mark, never by a read, like ``financas_extratos_enviados``."""
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
+from pathlib import Path
+
+from ninho import banco
 
 ORIGENS = ("pessoa", "triagem")
 
@@ -49,3 +53,13 @@ def revisados(conn: sqlite3.Connection, pessoa: str) -> set[str]:
     if not _existe(conn):
         return set()
     return {linha[0] for linha in conn.execute("SELECT transacao_id FROM financas_revisoes WHERE pessoa = ?", (pessoa,))}
+
+
+def lidos(workspace: Path, pessoa: str) -> set[str]:
+    """``revisados`` for a read route: the app database is opened read-only and, when its file is not there
+    yet (nothing was ever written), nobody reviewed anything. A read never creates the file nor the table."""
+    arquivo = banco.caminho(workspace)
+    if not arquivo.is_file():
+        return set()
+    with closing(sqlite3.connect(f"{arquivo.as_uri()}?mode=ro", uri=True)) as conn:
+        return revisados(conn, pessoa)

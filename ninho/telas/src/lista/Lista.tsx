@@ -6,7 +6,7 @@ import {
 import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
-import { Logo } from '../Logo'
+import { Canto } from '../Canto'
 import { classeBotao, classeDiscreto, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
@@ -115,7 +115,7 @@ export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
             <Voltar aoVoltar={aoVoltar} />
             <IconeDaLista lista={lista} />
             <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
-            <Logo />
+            <Canto />
           </div>
         </div>
       </header>

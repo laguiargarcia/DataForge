@@ -59,6 +59,14 @@ const MES = '2026-06'
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
+// As partes de pouco uso (Categorias, Conferência, Extratos) ficam nos Ajustes (df-kzeez); as outras, na linha das partes.
+async function irParaParte(page: Page, nome: string) {
+  if (['Transações', 'Resumo', 'Investimentos'].includes(nome)) {
+    return page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome }).click()
+  }
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
+}
 
 test('abre no mês do endereço, cabe na largura do iPhone e troca de mês', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
@@ -278,8 +286,8 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   await page.goto(`?tela=financas&mes=${MES}`)
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   const barra = page.getByRole('navigation', { name: 'Módulos' })
-  // Só o módulo dela e o Sair, que é da casca.
-  await expect(barra.getByRole('button')).toHaveText(['Compras', 'Sair'])
+  // Só o módulo dela: o Sair fica nos Ajustes.
+  await expect(barra.getByRole('button')).toHaveText(['Compras'])
   await expect(barra.getByRole('button', { name: 'Compras', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(barra.getByRole('button', { name: 'Listas', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Listas', exact: true })).toHaveCount(0)
@@ -1281,7 +1289,7 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(page.getByRole('alert')).toHaveCount(0)
 
   // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
-  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'O que mudou' }).click()
+  await irParaParte(page, 'O que mudou')
   const mudancas = page.getByRole('region', { name: 'O que mudou' }).getByRole('listitem').filter({ hasText: 'Subcat e2e' })
   await expect(mudancas.first()).toContainText(`Apagou a categoria Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
   await expect(mudancas.nth(1)).toContainText(`Mudou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido}) → Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
@@ -1578,16 +1586,11 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
 })
 
-test('na Conferência, num PC o resumo e a lista ficam lado a lado, o cabeçalho não anda e abrir um intervalo não tira a lista do lugar', async ({ page }) => {
+test('na Conferência, num PC o resumo e a lista ficam lado a lado e abrir um intervalo não tira a lista do lugar', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: [intervaloE2e(), intervaloE2e({ account_uuid: 'conta-e2e-2', ate: '2026-09-07T15:30:00.123456+00:00', estado: 'fecha', diferenca: 0 })], suspeitos: [suspeitoE2e] })
   await page.setViewportSize({ width: 1280, height: 800 })
-  const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
-  await page.goto('?parte=resumo')
-  const linhaAntes = await partes.boundingBox()
-  await partes.getByRole('button', { name: 'Conferência' }).click()
+  await page.goto('?parte=conferencia')
   await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
-  // Só o conteúdo abaixo alarga, o cabeçalho fica onde está; dentro dele a linha rola até a parte aberta.
-  expect(await partes.boundingBox()).toEqual(linhaAntes)
 
   const resumo = await page.getByRole('region', { name: 'Resumo da conferência' }).boundingBox()
   const lista = page.getByRole('region', { name: 'Intervalos entre coletas' })
@@ -1792,26 +1795,29 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   recusasDoServidor()
 })
 
-test('as sete partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
+test('as três partes de uso diário ficam numa linha que não passa da tela no iPhone de 320 px e cabe sem andar a partir de 375 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?parte=conferencia')
+  await page.goto('?parte=investimentos')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos', 'Categorias', 'Conferência', 'Extratos', 'O que mudou'])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  expect(await linha.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)   // não cabem: a linha anda
+  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos'])
+  const caixaDaLinha = (await linha.boundingBox())!
+  expect(caixaDaLinha.x + caixaDaLinha.width).toBeLessThanOrEqual(320)
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
   for (const b of await botoes.all()) {
     const caixa = (await b.boundingBox())!
     expect(caixa.width).toBeGreaterThanOrEqual(44)
     expect(caixa.height).toBeGreaterThanOrEqual(44)
   }
-  const aberta = (await linha.getByRole('button', { name: 'Conferência' }).boundingBox())!   // a parte aberta já foi trazida à vista
+  const aberta = (await linha.getByRole('button', { name: 'Investimentos' }).boundingBox())!   // a parte aberta já foi trazida à vista
   expect(aberta.x).toBeGreaterThanOrEqual(0)
   expect(aberta.x + aberta.width).toBeLessThanOrEqual(320)
   await linha.getByRole('button', { name: 'Transações' }).click()
   const primeira = (await botoes.first().boundingBox())!
   expect(primeira.x).toBeGreaterThanOrEqual(0)
+  // A partir do iPhone de 375 px as três cabem sem andar.
+  await page.setViewportSize({ width: 375, height: 667 })
+  await expect.poll(() => linha.evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true)
 })
 
 test('a página servida mostra o logo do ninho e tem os ícones da identidade', async ({ page, request }) => {
@@ -1861,7 +1867,7 @@ test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte
   expect(fundoDoAviso).toBeLessThanOrEqual(topoDaBusca)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   for (const parte of ['Resumo', 'Categorias', 'Conferência', 'Extratos']) {
-    await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: parte }).click()
+    await irParaParte(page, parte)
     await expect(avisos).toBeVisible()
     // Acima de tudo o que a parte mostra: é o primeiro bloco do conteúdo.
     expect(await avisos.evaluate(e => e.parentElement?.tagName === 'MAIN' && e.previousElementSibling === null)).toBe(true)
@@ -1897,7 +1903,7 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await expect(avisosDoPipeline(page)).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   for (const parte of ['Resumo', 'Categorias', 'Conferência', 'Extratos']) {
-    await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: parte }).click()
+    await irParaParte(page, parte)
     await expect(velho).toBeVisible()
   }
   // A rodada boa seguinte: o alarme some e fica só de quando é o dado.
