@@ -178,6 +178,26 @@ def test_a_failure_a_handler_takes_over_exits_0(tmp_path, monkeypatch, command):
         assert _recorded_statuses(tmp_path) == ["success"]
 
 
+def test_run_prints_the_end_of_the_failed_tasks_output(tmp_path, monkeypatch):
+    """`run` names the task that failed the run and prints what it wrote, so whoever ran it by hand
+    (scripts/prod/run-job.sh, df-vqiis) reads the cause without opening the history."""
+    ws = _workspace_with_job(tmp_path, monkeypatch, _UNHANDLED)
+    (ws / "scripts" / "fail.py").write_text("import sys; print('[red]boom[/red]'); sys.exit(1)\n")
+    with patch("httpx.post"):
+        result = runner.invoke(app, ["run", "ws", "j"])
+    assert result.exit_code == 1
+    assert "--- fetch: fim da saída ---" in result.output
+    assert "[red]boom[/red]" in result.output   # as the task printed it, not rich markup
+
+
+def test_a_handled_failure_prints_no_failed_output(tmp_path, monkeypatch):
+    _workspace_with_job(tmp_path, monkeypatch, _HANDLED)
+    with patch("httpx.post"):
+        result = runner.invoke(app, ["run", "ws", "j"])
+    assert result.exit_code == 0
+    assert "fim da saída" not in result.output
+
+
 def test_scheduled_run_exits_1_when_a_job_entry_raises(tmp_path, monkeypatch):
     """A trigger entry naming a job that does not exist is logged and fails the process."""
     ws = _workspace_with_job(tmp_path, monkeypatch, _HANDLED)

@@ -138,6 +138,14 @@ def _config() -> Path:
     return Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
 
 
+def finance_data() -> str | None:
+    """GETFINANCE_DATA on this machine: prod's finance data/, which the leak guard reads; None without
+    prod.env or its PROD_HOME (a clone that is not the prod machine)."""
+    config = _config()
+    home = read_config(config).get("PROD_HOME") if config.is_file() else None
+    return f"{home}/ninho-dados/financas/data" if home else None
+
+
 def record(sha: str, code: str) -> None:
     config = read_config(_config())
     path, pending_file = Path(config["PROD_HOME"]) / "deploy.json", Path(config["PROD_TMP"]) / "df-deploy.pending"

@@ -1,6 +1,6 @@
 """Session lifecycle hooks (df-oahj, df-abrb): identity, the session bead, and the reaper.
 
-    lifecycle.py start        SessionStart: register, export identity, print a short context
+    lifecycle.py start        SessionStart: register, export identity and GETFINANCE_DATA, print a short context
     lifecycle.py end          SessionEnd: hand the record to a detached closer, return at once
     lifecycle.py agent-start  SubagentStart / SubagentStop: mark a subagent running or done,
     lifecycle.py agent-stop   so its worktree claims stop counting once it is finished
@@ -26,6 +26,9 @@ import sys
 from pathlib import Path
 
 import state
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prod"))  # scripts/prod: deploy_status
+from deploy_status import finance_data
 
 BD_TIMEOUT = 120
 GIT_TIMEOUT = 20
@@ -313,6 +316,16 @@ def export_identity(env_file: str | None, entry: dict) -> None:
         f.writelines(lines)
 
 
+def export_finance_data(env: dict) -> None:
+    """GETFINANCE_DATA for every Bash command of the session, subagents included, so a git commit or
+    push passes the leak guard without it on the line (df-77r53). Only where prod.env is; a value the
+    session already has is kept. Elsewhere nothing is exported and the guard refuses as before."""
+    data = finance_data()
+    if env.get("CLAUDE_ENV_FILE") and data and "GETFINANCE_DATA" not in env:
+        with open(env["CLAUDE_ENV_FILE"], "a", encoding="utf-8") as f:
+            f.write(f"export GETFINANCE_DATA={shlex.quote(data)}\n")
+
+
 def spawn(repo: state.Repo, job: str) -> None:
     """Run this script's `bg-start` or `bg-end` detached, so it outlives the hook (and the session,
     for bg-end). Nothing from the hook input reaches the command line: the job reads marker files."""
@@ -353,6 +366,7 @@ def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = Tru
     state.write_json(state.entry_path(repo, sid), entry)
     entries[sid] = entry
     export_identity(env.get("CLAUDE_ENV_FILE"), entry)
+    export_finance_data(env)
     if event.get("source") != "compact":
         state.write_json(repo.registry / state.STARTING_DIR / state.entry_path(repo, sid).name, entry)
         if background:

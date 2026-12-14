@@ -24,6 +24,12 @@ NO_PROC = pytest.mark.skipif(sys.platform == "win32",
 NEEDS_BD = pytest.mark.skipif(not HAS_BD, reason="needs the bd CLI (not installed in CI)")
 
 
+@pytest.fixture(autouse=True)
+def no_prod(monkeypatch, tmp_path):
+    """No prod.env from the machine running the tests: what start exports from it is tested apart."""
+    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
+
+
 @pytest.fixture
 def repo(tmp_path):
     return make_repo(tmp_path)

@@ -49,6 +49,9 @@ SessionStart appends to `CLAUDE_ENV_FILE` (every later Bash command of the sessi
 `BEADS_ACTOR=claude-<first 8 of session_id>`, `DF_SESSION_BEAD=<prefix>-sess-<8>`,
 `DF_SESSION_ID`, `CLAUDE_SESSION_ID` (bd records it on close). So every `bd` write of the session is
 attributed to it, `--claim` sets assignee = that actor, and the claim is the lock between sessions.
+On the machine with `~/.config/dataforge/prod.env` it also appends `GETFINANCE_DATA`, the leak
+guard's real data (df-77r53). A subagent's Bash sources the parent's file: the beads subagents created
+carry the parent's actor as `created_by` (df-r9lus, df-2ultk, checked 2026-12-14).
 
 ## Session bead (index, written only by the hooks)
 
@@ -138,7 +141,6 @@ worktree loads no project hooks.
 ## Not verified
 
 See the follow-up beads `discovered-from:df-0dql`: whether the hook process sees
-`CLAUDE_CODE_MESSAGING_SOCKET` (the PID comes from `$CLAUDE_PID`, documented for hooks); whether
-subagents' Bash sources the parent's `CLAUDE_ENV_FILE` (then they write as the parent's actor);
+`CLAUDE_CODE_MESSAGING_SOCKET` (the PID comes from `$CLAUDE_PID`, documented for hooks);
 that the detached closer survives the terminal closing; whether child sessions
 (`CLAUDE_CODE_CHILD_SESSION`) fire SessionStart.

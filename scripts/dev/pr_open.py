@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prod"))  # scripts/prod: deploy_status
-from deploy_status import read_config
+from deploy_status import finance_data
 
 BASE = "main"
 MERGE_TRIES = 6
@@ -41,9 +41,9 @@ def run(*args: str, env: dict | None = None) -> str:
 def push_env() -> dict:
     """The environment of the push, with GETFINANCE_DATA the leak guard needs."""
     env = dict(os.environ)
-    config = Path(env.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
-    if "GETFINANCE_DATA" not in env and config.is_file():
-        env["GETFINANCE_DATA"] = f"{read_config(config)['PROD_HOME']}/ninho-dados/financas/data"
+    data = finance_data()
+    if "GETFINANCE_DATA" not in env and data:
+        env["GETFINANCE_DATA"] = data
     return env
 
 
