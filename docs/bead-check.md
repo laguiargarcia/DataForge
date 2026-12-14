@@ -212,7 +212,11 @@ message of `git commit -m` (`--message`, `-am`, `-qm`; git's `-C`/`-c` before th
 skipped), `git tag -m`, the `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and
 `gh pr merge`, the `--grep` of `git log`, the pattern of `grep`, `rg` and `git grep`, and the text
 flags of `scripts/beads/fechar.py` (`--motivo`, `--conferi`, `--nao-conferi`, `--assumi`, `--servido`). `echo`,
-`printf`, `sh -c`, `xargs` and wrappers stay refused. No hit gets credit from the first `$(`,
+`printf`, `sh -c`, `xargs` and wrappers stay refused, and so does a verb cited in any other text
+(the prompt of `claude --bg "..."`, a note): every rule that gave such a text credit had a way
+around it (df-rdl75), so the refusal says how to pass it instead: write the text to a file and pass
+it with `"$(cat arquivo)"`, one bd per call (`claude --bg "$(cat prompt.md)"`, `bd update <id>
+--append-notes "$(cat nota.md)"`). No hit gets credit from the first `$(`,
 backtick, process substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end
 of the line (it runs, even inside a commit message, and where it ends is not parsed): `$(bd create
 ...)` and everything after a substitution are refused, a single-quoted citation of one passes; a

@@ -633,7 +633,10 @@ def read_line(command: str) -> list[Step]:
     if hidden_mentions(commands) or max(raw, mentions(" ".join(line_tokens(command)))) > spare:
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
-                    "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
+                    "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`. Se o verbo "
+                    "está só num texto (prompt, nota, descrição), escreva o texto num arquivo e passe-o "
+                    "com `\"$(cat arquivo)\"`, um bd por chamada: `claude --bg \"$(cat prompt.md)\"`, "
+                    "`bd update <id> --append-notes \"$(cat nota.md)\"` (df-rdl75).")
     return read_commands(commands, line)
 
 
