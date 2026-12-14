@@ -306,6 +306,13 @@ interrupted command, an unknown bead, a missing model or a missing `docs.py` giv
 blocks: any error exits 0 silently. A line whose claim failed but that still exits 0 (`bd update x
 --claim; true`) gets the context too: the hook sees only the line's exit.
 
+After the boxes come the bd memories of the bead's theme labels (df-wyt8s), so a session no longer
+runs `bd memories getfinance` by hand: a theme label is one without `:` (`getfinance`, `ci`), and a
+memory goes when one of the `-` words of its key is that label (`getfinance-saldo` for
+`getfinance`; `decisao-getfinanceira` does not match). Each line is the key and the first 160
+characters of the text; at most 40 lines plus `... e mais N`. A bead without a theme label skips the
+`bd memories` call, and the memories come even when the model or `docs.py` is missing.
+
 In `.claude/settings.json`, under `hooks.PostToolUse`:
 
 ```json

@@ -67,7 +67,8 @@ the same command line (`bd label add ... && bd close ...`) count as present.
 Usage:
     check.py hook                               PreToolUse hook: the event on stdin, a deny on stdout
     check.py contexto                           PostToolUse hook: after a claim, the docs of the bead's
-                                                c4: boxes and their neighbours as additionalContext
+                                                c4: boxes and their neighbours, and the memories of
+                                                its theme labels, as additionalContext
     check.py close <id> --reason "..."          by hand, with bd's own arguments; exit 1 lists gaps
     check.py update <id> --claim
     check.py create "Título" -l c4:<caixa>,...
@@ -1214,6 +1215,16 @@ class Bd:
         data = self._json("show", bead)
         return data[0] if isinstance(data, list) and data else None
 
+    def memories(self) -> dict[str, str]:
+        """Every memory of bd, key to text; {} when bd cannot answer."""
+        try:
+            r = subprocess.run(["bd", "memories", "--json", "--readonly"], cwd=self.cwd, capture_output=True,
+                               text=True, timeout=BD_TIMEOUT, check=False)
+            data = json.loads(r.stdout) if r.returncode == 0 else {}
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return {}
+        return {k: v for k, v in data.items() if isinstance(v, str)} if isinstance(data, dict) else {}
+
     def exists(self, bead: str) -> bool:
         return self.show(bead) is not None
 
@@ -1411,6 +1422,8 @@ def hook(event: dict, project: Path) -> dict | None:
 # --------------------------------------------------------------------------- context at claim (df-8x0m.23.40)
 
 MAX_CONTEXT = 16  # lines of boxes per claim: a container's outside neighbours fit (df-675g)
+MAX_MEMORIES = 40  # lines of memories per claim: all of getfinance's fit (df-wyt8s)
+MEMORY_CHARS = 160  # the start of each memory, like `bd memories <word>` prints it
 
 
 def relation_pairs(model: dict) -> list[tuple]:
@@ -1505,6 +1518,24 @@ def context_for(issue: dict, model: dict, docs: dict[str, str], front: Callable[
             "leia o doc das que o trabalho toca:\n" + "\n".join(lines))
 
 
+def memories_for(issue: dict, memories: dict[str, str]) -> str:
+    """The memories whose key has, as one of its `-` words, a plain label of the bead (`getfinance`,
+    `ci`: no `key:value`); empty when none matches."""
+    themes = sorted(lab for lab in issue.get("labels") or () if ":" not in lab)
+    keys = sorted(k for k in memories if set(k.split("-")) & set(themes))
+    if not keys:
+        return ""
+    lines = []
+    for key in keys[:MAX_MEMORIES]:
+        text = " ".join(memories[key].split())
+        cut = text if len(text) <= MEMORY_CHARS else text[:MEMORY_CHARS - 3] + "..."
+        lines.append(f"- {key}: {cut}")
+    if len(keys) > MAX_MEMORIES:
+        lines.append(f"- ... e mais {len(keys) - MAX_MEMORIES} (bd memories <rótulo>)")
+    return (f"{issue.get('id')}: memórias do bd dos rótulos {', '.join(themes)} "
+            "(`bd memories <chave>` lê uma inteira):\n" + "\n".join(lines))
+
+
 def claimed(event: dict) -> list[str]:
     """The beads a Bash command that ran to the end claimed, in order, without repeats."""
     response = event.get("tool_response")
@@ -1518,16 +1549,20 @@ def claimed(event: dict) -> list[str]:
 
 
 def contexto(event: dict, project: Path) -> dict | None:
-    """The PostToolUse answer for one event: the docs of the claimed beads' boxes, or None."""
-    claims = claimed(event) if arq_docs is not None else []
-    model = model_on_main(project) if claims else None
-    if model is None:
+    """The PostToolUse answer for one event: the docs of the claimed beads' boxes and the memories of
+    their labels, or None."""
+    claims = claimed(event)
+    if not claims:
         return None
-    docs = arq_docs.docs_por_elemento(model)
+    model = model_on_main(project) if arq_docs is not None else None
+    docs = arq_docs.docs_por_elemento(model) if model is not None else {}
     front = functools.cache(lambda path: front_on_main(project, path))
     cwd = Path(event.get("cwd") or project)
     bd = Bd(cwd if cwd.is_dir() else project)
-    texts = [context_for(i, model, docs, front) for b in claims if (i := bd.show(b))]
+    issues = [i for b in claims if (i := bd.show(b))]
+    memories = bd.memories() if any(":" not in lab for i in issues for lab in i.get("labels") or ()) else {}
+    texts = [t for i in issues
+             for t in (context_for(i, model, docs, front) if model is not None else "", memories_for(i, memories))]
     text = "\n\n".join(t for t in texts if t)
     if not text:
         return None
