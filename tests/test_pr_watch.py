@@ -111,7 +111,7 @@ def fake(monkeypatch, prod):
     def install(f):
         monkeypatch.setattr(pr_watch, "gh", f.gh)
         monkeypatch.setattr(pr_watch, "sonar", f.sonar)
-        monkeypatch.setattr(pr_watch, "clean", lambda pull: ["Cleanup: done"])
+        monkeypatch.setattr(pr_watch, "clean", lambda pull, session_cwd: ["Cleanup: done"])
         monkeypatch.setattr(pr_watch.time, "sleep", lambda s: None)
         return f
     return install
@@ -355,6 +355,16 @@ def test_the_log_excerpt_ends_at_the_last_error_not_at_the_jobs_cleanup():
     assert pr_watch.excerpt(log) == ["FAILED t", "##[error]Process completed with exit code 1."]
 
 
+def test_a_failed_orders_job_gives_its_seed_and_how_to_reproduce(fake, monkeypatch):
+    log = "\n".join(["2026-01-01T00:00:00.0Z Using --randomly-seed=4242", *[f"2026-01-01T00:00:00.0Z x {i}" for i in range(50)],
+                     "2026-01-01T00:00:00.0Z FAILED tests/test_a.py::test_b", "2026-01-01T00:00:00.0Z ##[error]exit 1"])
+    f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE")])]))
+    monkeypatch.setattr(f, "_api", lambda args: log)
+    text = stopped()
+    assert "    Using --randomly-seed=4242\n    …" in text
+    assert "--randomly-seed=4242 --hypothesis-profile=explore --hypothesis-seed=4242" in text
+
+
 def test_a_log_gh_cannot_give_is_said_in_its_place(monkeypatch):
     monkeypatch.setattr(pr_watch.time, "sleep", lambda s: None)
     monkeypatch.setattr(pr_watch, "gh", lambda *a: (_ for _ in ()).throw(subprocess.CalledProcessError(1, "gh", stderr="gone")))
@@ -506,8 +516,9 @@ def test_cleanup_removes_the_worktree_and_branch_only_when_nothing_else_would_go
         return subprocess.CompletedProcess([], 0, stdout=out, stderr="")
 
     monkeypatch.setattr(pr_watch, "git", git)
-    lines = pr_watch.clean(pr("MERGED"))
+    lines = pr_watch.clean(pr("MERGED"), session_cwd=str(tree / "sub"))
     assert (("worktree", "remove", str(tree)) in calls) is removed
+    assert any("YOUR SHELL WAS IN" in line for line in lines) is removed
     assert (("update-ref", "-d", "refs/heads/feat/x", HEAD) in calls) is removed
     assert lines[0].startswith("Cleanup: removed") is removed
     assert removed or "left as" in lines[0]

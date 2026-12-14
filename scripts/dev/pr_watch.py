@@ -72,6 +72,7 @@ LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.hypothesis|"
                      r"node_modules|dist)/$|(?:^|/)\.coverage$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
+SEED = re.compile(r"--randomly-seed=(\d+)")
 MARK = re.compile(r"##\[error\]|^E\s|^FAILED |^ERROR |Error:|error:|Traceback|AssertionError|What went wrong|surviving")
 FOOTER = ("This report comes from scripts/dev/pr_watch.py, the one PR watcher every session shares. If it broke, "
           "missed something, or you had to ask gh, Sonar or prod again for something it should have said: fix it "
@@ -212,7 +213,8 @@ def excerpt(log: str) -> list[str]:
     lines = lines[:last + 1]
     tail = lines[-LOG_TAIL:]
     marks = [line for line in lines[:-LOG_TAIL] if MARK.search(line)][-LOG_MARKS:]
-    return [*marks, *(["…"] if marks else []), *tail]
+    seed = [line for line in lines if SEED.search(line)][:1]  # pytest-randomly's header: the order to reproduce
+    return [*seed, *marks, *(["…"] if marks or seed else []), *tail]
 
 
 def failed_log(repo: str, check: dict) -> list[str]:
@@ -234,7 +236,13 @@ def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
     lines = [f"CI: {len(rollup) - len(bad) - len(still)} passed or skipped, {len(bad)} not passed, {len(still)} pending"]
     for check in bad:
         lines.append(f"✗ {name(check)}: {result(check).lower()}  {check.get('detailsUrl') or check.get('targetUrl') or ''}")
-        lines.extend(f"    {line}" for line in failed_log(repo, check))
+        log = failed_log(repo, check)
+        lines.extend(f"    {line}" for line in log)
+        if name(check).startswith("orders") and (seed := next((m for m in map(SEED.search, log) if m), None)):
+            lines.append(f"  `orders` runs the suite in another random order (and Hypothesis' explore profile): a test "
+                         "that passed in `tests` and fails here depends on the order or on a new example. Reproduce: "
+                         f"`pytest <the test's file> -p randomly --randomly-seed={seed.group(1)} "
+                         f"--hypothesis-profile=explore --hypothesis-seed={seed.group(1)}`.")
     lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}" for c in still]
     if still:
         lines.append("  A job stuck in progress ignores `gh run cancel`: `gh api -X POST repos/<repo>/actions/runs/<id>/"
@@ -427,7 +435,7 @@ def ask_routes(routes: list[str]) -> list[str]:
     return [f"Servido pela prod: {'; '.join(answers)}"]
 
 
-def clean(pull: dict) -> list[str]:
+def clean(pull: dict, session_cwd: str = "") -> list[str]:
     """Step 6: the PR's worktree under .worktrees/ and its local branch, only when nothing but the merged
     commits and rebuildable caches would go: a local commit the PR does not have, a change, an untracked
     file or an ignored one outside REBUILT (a dataforge.db, ninho-dados/, .testloop/) keeps both."""
@@ -452,12 +460,15 @@ def clean(pull: dict) -> list[str]:
         if gone.returncode != 0:
             return [*lines, f"Cleanup: {tree} not removed: {gone.stderr.strip()}"]
         lines.append(f"Cleanup: removed {tree}")
+        if session_cwd == tree or session_cwd.startswith(f"{tree}/"):
+            lines.append(f"Cleanup: YOUR SHELL WAS IN {tree}: run `cd {root}` before any other command, or each "
+                         "one fails with 'Working directory no longer exists'.")
     if git(root, "update-ref", "-d", f"refs/heads/{branch}", head).returncode == 0:  # only while it is still the head
         lines.append(f"Cleanup: deleted the local branch {branch} (its commits are in the merge)")
     return lines
 
 
-def follow(pr: str, routes: list[str]) -> str:
+def follow(pr: str, routes: list[str], session_cwd: str = "") -> str:
     start, lines = time.monotonic(), []  # the CI's deadline; the deploy's starts at the merge
     try:
         pull = wait_ci(pr, start)
@@ -475,7 +486,7 @@ def follow(pr: str, routes: list[str]) -> str:
         lines += ask_routes(routes) or ["No routes asked (--routes, or a `prod-routes:` line in the PR body): when "
                                         "the bead changes what a screen or the API reads, ask them with "
                                         "scripts/prod/ninho-com-login.sh."]
-        lines += clean(pull)
+        lines += clean(pull, session_cwd)
     except Stop as stop:
         raise Stop("\n".join([*lines, str(stop)])) from None
     except Exception:  # noqa: BLE001 -- keep what was found before the watcher broke
@@ -517,7 +528,9 @@ def main(argv: list[str]) -> int:
     if not args.hook and not args.pr:
         parser.error("give a PR number or url")
     try:
-        pr = hook_target(json.load(sys.stdin)) if args.hook else gh("pr", "view", args.pr, "--json", "url", "-q", ".url").strip()
+        event = json.load(sys.stdin) if args.hook else {}
+        pr = hook_target(event) if args.hook else gh("pr", "view", args.pr, "--json", "url", "-q", ".url").strip()
+        session_cwd = os.path.realpath(event.get("cwd") or os.getcwd())  # where the session's shell was
         if not pr or PR_URL.match(pr).group(1) != home_repo():
             return 0
         held = claim(pr)
@@ -528,7 +541,7 @@ def main(argv: list[str]) -> int:
         signal.signal(signal.SIGTERM, interrupted)
         signal.alarm(HARD_LIMIT)
         try:
-            body, ending = follow(pr, args.routes), "Verdict: merged and on prod; close the bead."
+            body, ending = follow(pr, args.routes, session_cwd), "Verdict: merged and on prod; close the bead."
         except Stop as stop:
             body, ending = str(stop), (f"Verdict: stopped, act on what is above. `python3 scripts/dev/pr_watch.py "
                                        f"{pr}` follows it again from where it is.")

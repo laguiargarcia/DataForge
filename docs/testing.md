@@ -34,7 +34,8 @@ status: pronto
   `asyncRewake`) starts the watcher in the background after `pr_open.py` or a `gh pr create`, and after a
   `git push` of a branch that has an open PR; it wakes the session once, with one report that needs no further
   call to gh or Sonar. It stops, with what it found, at the first of: a check that failed (the lines of its
-  log that matter, read through the jobs API while the run goes on: error marks, then the tail), a conflict
+  log that matter, read through the jobs API while the run goes on: pytest-randomly's seed, error marks, then
+  the tail up to the last `##[error]`; a failed `orders` job also gets the command that reproduces its order), a conflict
   with the base, a failed `sonar` check (with the gate's conditions, issues and hotspots), a green PR that
   auto-merge does not merge (off, a draft, or still open after 3 minutes), main's newest CI run since the merge
   ended red (with its failed jobs and their logs; main's own Sonar gate shows as its `sonar` job), a deploy that failed or was refused because prod is busy, a
@@ -48,7 +49,7 @@ status: pronto
   the PR's worktree under `.worktrees/` and its local branch only when its branch is at the merged head and it
   holds nothing but rebuildable caches (`.venv/`, `node_modules/`, `__pycache__/`...): a local commit the PR
   lacks, a change, an untracked file or another ignored one (a `dataforge.db`, `ninho-dados/`, `.testloop/`)
-  keeps both. By hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; on a merged PR it follows it
+  keeps both; when the session's shell was in the removed worktree, the report says to `cd` out first. By hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; on a merged PR it follows it
   from the deploy; every stopped report ends with that command. On a branch that has its PR, `pr_open.py`
   pushes, adds the `--routes` to the PR body and turns auto-merge on again. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
   or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
