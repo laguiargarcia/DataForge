@@ -75,7 +75,8 @@ even while `fact_transaction` still has the old one); the position with the `pes
 person's sums: they form their own rows, with `pessoa` null, which the admin sees. So nothing is dropped: the
 rows of a month added up give the number of before, for every column that is a plain sum. Three are not:
 `proxima_fatura` (and the bill items) is each person's first bill with something pending, which can be a
-different month for two people; `patrimonio` is null in a month when that person's position is unknown; and
+different month for two people; `patrimonio` is null in a month when that person's position is unknown (a person with no holding at all
+has a known position, zero: `posicao` 0 and `patrimonio` cash minus card, df-8x0m.23.6.8.28); and
 the lists are of each person's own last card month. With one owner every table is the one of before, plus
 `pessoa` (`ninho/financas/pipeline/tests/test_report_curated_script.py`).
 

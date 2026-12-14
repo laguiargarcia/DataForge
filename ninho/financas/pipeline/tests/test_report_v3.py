@@ -256,7 +256,11 @@ def test_extend_liquidity_v3_missing_months_degrade():
     out = extend_liquidity_v3(liq, empty_cartao, empty_invest).row(0, named=True)
     assert out["proxima_fatura"] == 0.0            # no fatura → nothing to pay
     assert out["disponivel_gastar"] == 100.0
-    assert out["investimentos_posicao"] is None    # unknown ≠ zero
+    assert out["investimentos_posicao"] == 0.0     # no holding at all: the position is known, zero
+    assert out["patrimonio"] == 100.0
+    outro_mes = pl.DataFrame({"anomes_key": pl.Series([202605], dtype=pl.Int32), "posicao": [50.0]})
+    out = extend_liquidity_v3(liq, empty_cartao, outro_mes).row(0, named=True)
+    assert out["investimentos_posicao"] is None    # a holding without a snapshot this month: unknown ≠ zero
     assert out["patrimonio"] is None               # incomplete inputs → null, never a wrong number
 
 

@@ -498,10 +498,8 @@ def investimentos_per_month(fact: pl.DataFrame, positions: pl.DataFrame,
     ).with_columns((pl.col("aplicado") - pl.col("resgatado")).alias("liquido"))
     if pos_agg is not None:
         out = out.join(pos_agg, on="anomes_key", how="left")   # nulls stay null (semi-additive)
-    else:
-        out = out.with_columns(
-            [pl.lit(None, dtype=pl.Float64).alias(c) for c in ("posicao", "principal", "rentabilidade")]
-        )
+    else:   # no holding at all: the position is known, zero (df-8x0m.23.6.8.28)
+        out = out.with_columns([pl.lit(0.0).alias(c) for c in ("posicao", "principal", "rentabilidade")])
     return (
         out.with_columns(_mes_ano_expr())
         .select(list(_INVEST_SCHEMA))
@@ -513,8 +511,10 @@ def extend_liquidity_v3(liq: pl.DataFrame, cartao: pl.DataFrame, invest: pl.Data
     """v3 Tier-3 columns (spec §4, E6). Additive: existing columns keep their order.
 
     patrimonio = caixa_saldo + investimentos_posicao − card_outstanding; NULL when the position
-    is unknown for the month (a fabricated 0 would misstate net worth).
+    is unknown for the month (a fabricated 0 would misstate net worth). An owner whose position is
+    never above zero has no holding: the position is 0 in every month (df-8x0m.23.6.8.28).
     """
+    sem_investimento = invest["posicao"].drop_nulls().eq(0.0).all()
     return (
         liq
         .join(cartao.select("anomes_key", "proxima_fatura"), on="anomes_key", how="left")
@@ -522,7 +522,8 @@ def extend_liquidity_v3(liq: pl.DataFrame, cartao: pl.DataFrame, invest: pl.Data
             invest.select("anomes_key", pl.col("posicao").alias("investimentos_posicao")),
             on="anomes_key", how="left",
         )
-        .with_columns(pl.col("proxima_fatura").fill_null(0.0))
+        .with_columns(pl.col("proxima_fatura").fill_null(0.0),
+                      pl.col("investimentos_posicao").fill_null(pl.lit(0.0 if sem_investimento else None, pl.Float64)))
         .with_columns(
             (pl.col("caixa_saldo") - pl.col("proxima_fatura")).alias("disponivel_gastar"),
             (pl.col("caixa_saldo") + pl.col("investimentos_posicao")
