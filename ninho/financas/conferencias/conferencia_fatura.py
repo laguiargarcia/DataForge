@@ -229,6 +229,17 @@ def _na_ordem_de_ficar(grupo: pl.DataFrame) -> pl.DataFrame:
     return grupo.sort(["ultima_coleta", "criado"], descending=[True, False], nulls_last=True)
 
 
+def _tirar(grupos: list[pl.DataFrame], sobra: int) -> list[tuple[int, pl.DataFrame]] | None:
+    # Quantas cópias saem de cada grupo (só os grupos que perdem alguma): [] quando nenhuma combinação soma a
+    # sobra; None quando a fatura não diz quais são (mais de uma combinação, combinações demais ou a ordem de
+    # um grupo que perde sem clareza).
+    sols = _combinacoes(grupos, sobra)
+    if sols is None or len(sols) > 1:
+        return None
+    tirar = [(n, g) for n, g in zip(sols[0], grupos, strict=True) if n] if sols else []
+    return tirar if all(_ordem_clara(g) for _, g in tirar) else None
+
+
 def copias_pela_fatura(faturas: pl.DataFrame, bills: pl.DataFrame, lancamentos: pl.DataFrame,
                        coleta_mais_nova: str) -> tuple[pl.DataFrame, pl.DataFrame]:
     """As cópias que a fatura prova, e o que cada fatura com candidatos decidiu em cada conta.
@@ -264,15 +275,10 @@ def copias_pela_fatura(faturas: pl.DataFrame, bills: pl.DataFrame, lancamentos: 
                       .group_by(CHAVE_COPIA, maintain_order=True)]
             if not grupos:
                 continue
-            sols = _combinacoes(grupos, _centavos(sobra))
-            unica = sols is not None and len(sols) == 1
-            tirar = [(n, g) for n, g in zip(sols[0], grupos, strict=True) if n] if unica else []
-            retida = sols is None or len(sols) > 1 or not all(_ordem_clara(g) for _, g in tirar)
-            if not retida:
-                for n, g in tirar:
-                    mantido = g["id"][0]
-                    copias += [(i, mantido, g["account_uuid"][0], statement_id) for i in g["id"].tail(n)]
+            tirar = _tirar(grupos, _centavos(sobra))
+            for n, g in tirar or []:
+                copias += [(i, g["id"][0], g["account_uuid"][0], statement_id) for i in g["id"].tail(n)]
             por_fatura.append((statement_id, conta, sum(g.height for g in grupos),
-                               0 if retida else sum(n for n, _ in tirar), retida))
+                               sum(n for n, _ in tirar or []), tirar is None))
     return (pl.DataFrame(copias, schema=COPIAS_COLUNAS, orient="row"),
             pl.DataFrame(por_fatura, schema=POR_FATURA_COLUNAS, orient="row"))
