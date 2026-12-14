@@ -108,7 +108,7 @@ real-world account); **Churns** = a fresh Pluggy UUID is minted on re-create.
 | `bankData.transferNumber` | `341/0001/00012345-6` | **Stable** | **`bankCode/agency/account-digit`** (BANK only) |
 | `bankData.closingBalance` | `1000.00` | n/a | |
 | `bankData.automaticallyInvestedBalance` | `1000.00` | n/a | auto-applied balance |
-| `bankData.overdraft*` | `500 / 0 / 0` | n/a | cheque-especial limits |
+| `bankData.overdraft*` | `500 / 0 / 0` | n/a | cheque-especial limits; `overdraftUsedLimit` + `unarrangedOverdraftAmount` tell `conferencia_saldo` whether a negative balance is real (df-27rx1) |
 | `creditData` | `{level, brand, creditLimit, availableCreditLimit, balanceDueDate, minimumPayment, disaggregatedCreditLimits[], …}` | n/a | CREDIT only; U4 parses `availableCreditLimit` |
 
 The `itemId` also carries a **`connector`** block (from `GET /items/{id}`):

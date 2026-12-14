@@ -1231,10 +1231,13 @@ FACT_BALANCE_SNAPSHOT_RULES = [
 CONFERENCIA_SALDO_COLUMNS = [
     "account_uuid", OWNER, "de", "ate", "coletado_em", "saldo_de", "saldo_ate", "variacao_saldo",
     "soma_lancamentos", "n_lancamentos", "diferenca", "diferenca_acumulada", "estado", "explicacao",
+    "saldo_contraditorio", "saldo_calculado",
 ]
 CONFERENCIA_SALDO_RULES = [
     expected_columns_rule(CONFERENCIA_SALDO_COLUMNS),
     null_rule("account_uuid"),
+    ("saldo_calculado is null on a balance the bank does not contradict", IMPOSSIBLE,
+     ~pl.col("saldo_contraditorio") & pl.col("saldo_calculado").is_null()),
     ("more than one row per account and interval end", IMPOSSIBLE, duplicated("account_uuid", "ate")),
     ("de is not before ate", IMPOSSIBLE, pl.col("de") >= pl.col("ate")),
     ("estado is not a known state", IMPOSSIBLE,
