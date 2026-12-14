@@ -57,7 +57,7 @@ def no_vivo(tabela: pl.DataFrame, vivo_do_id: pl.DataFrame) -> pl.DataFrame:
         .with_columns(pl.coalesce("vivo", "transacao_id").alias("vivo"))
         .sort([pl.col("transacao_id") == pl.col("vivo"), "primeira_coleta", "transacao_id"],
               descending=True, nulls_last=True)
-        .unique("vivo", keep="first", maintain_order=True)
+        .unique("vivo", keep="first")
         .with_columns(pl.col("vivo").alias("transacao_id"))
         .select(tabela.columns)
     )
