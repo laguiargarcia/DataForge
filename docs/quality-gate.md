@@ -39,7 +39,7 @@ uv sync                                              # the pinned tools (`qualit
 | --- | --- | --- |
 | Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
 | Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed ("Stale docs" below; df-k0gc3) |
-| Claude Code, after a Bash call that ran `gh pr create` | the docs to review of the branch | context for Claude, never a block: judge each doc and say in the PR what was decided ("Stale docs" below; df-quc8b) |
+| Claude Code, after a Bash call that ran `gh pr create` or `scripts/dev/pr_open.py` | the docs to review of the branch | context for Claude, never a block: judge each doc and say in the PR what was decided ("Stale docs" below; df-quc8b) |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |
 | CI job `quality` | full gate, plus `--base-ref origin/<base>` on PRs | fails if the PR raised the committed baseline; the `report` job comments every job's result on the PR (`scripts/ci_report.py`) |
 | CI job `sonar` | SonarQube Cloud (`sonar-project.properties`), with the `coverage.xml` it merges itself from the coverage parts of the test jobs (a merge error fails this job, scan or no scan) | a complement, not a replacement: coverage of new code, cognitive complexity, duplication, history. Its gate ("Sonar way") fails a PR with less than 80% coverage on new code (outside `scripts/**` and `ninho/telas/**`, which `sonar-project.properties` leaves out of coverage), or a new issue rated above A, more than 3% duplicated new lines or a hotspot not reviewed. Required on main (repo ruleset, df-ahua.1.6): a failed gate blocks the merge. Without `SONAR_TOKEN` (fork PRs) only the scan step is skipped (`.github/workflows/ci.yml`, job `sonar`). Runs of main do not wait for each other; only this job queues there (its own `concurrency` group), so Sonar gets the analyses in order, since it refuses an older commit's analysis after a newer one (df-huj7). A run whose commit is no longer main's tip when it gets here skips the scan: the newer commit's analysis holds its changes (df-n8ac.55) |
@@ -122,7 +122,7 @@ made before this check has an older `docs_parados.py`, which prints nothing: it 
 after it takes `origin/main` in.
 
 The docs to review reach the session when it opens its PR, not at each turn (a covered file changes
-in most turns of a branch): after a Bash call that ran `gh pr create` (at the start of the command or after `;`, `&&`, `|`, with
+in most turns of a branch): after a Bash call that ran `gh pr create` or `scripts/dev/pr_open.py` (at the start of the command or after `;`, `&&`, `|`, with
 or without `VAR=value` before it, so the words inside a commit message do not count), the hook (`hook.sh pr`, a
 PostToolUse hook on Bash) asks `python scripts/quality/docs_parados.py --pr`
 (`scripts/quality/docs_parados.py::docs_do_pr`) in the checkout of that call (the folder of a leading

@@ -2,11 +2,14 @@
 import importlib.util
 import io
 import json
+import signal
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+pytest.importorskip("fcntl", reason="the watcher runs in WSL only (fcntl, SIGALRM)")
 
 _SPEC = importlib.util.spec_from_file_location(
     "pr_watch", Path(__file__).resolve().parent.parent / "scripts" / "dev" / "pr_watch.py")
@@ -16,6 +19,9 @@ _SPEC.loader.exec_module(pr_watch)
 URL = "https://github.com/owner/repo/pull/7"
 HEAD = "a" * 40
 MERGE = "b" * 40
+AUTO = {"mergeMethod": "MERGE"}
+# The jobs API: no job/step prefix, only the timestamp.
+LOG = "﻿2026-01-01T00:00:00.0Z FAILED tests/test_x.py::test_y\n2026-01-01T00:00:01.0Z ##[error]exit code 1\n"
 
 
 def check(name, status="COMPLETED", conclusion="SUCCESS", job=1):
@@ -25,47 +31,51 @@ def check(name, status="COMPLETED", conclusion="SUCCESS", job=1):
 
 def pr(state="OPEN", checks=(), **extra):
     return {"number": 7, "url": URL, "state": state, "isDraft": False, "headRefOid": HEAD, "headRefName": "feat/x",
-            "baseRefName": "main", "mergeStateStatus": "CLEAN", "mergeCommit": {"oid": MERGE} if state == "MERGED" else None,
-            "body": "", "statusCheckRollup": list(checks), **extra}
+            "baseRefName": "main", "mergeStateStatus": "CLEAN", "autoMergeRequest": AUTO,
+            "mergeCommit": {"oid": MERGE} if state == "MERGED" else None, "body": "",
+            "statusCheckRollup": list(checks), **extra}
 
 
-LOG = "job\tstep\t2026-01-01T00:00:00.0Z FAILED tests/test_x.py::test_y\njob\tstep\t2026-01-01T00:00:01.0Z ##[error]exit code 1\n"
+def main_run(status="completed", conclusion="success", sha=MERGE, created="2"):
+    return {"headSha": sha, "status": status, "conclusion": conclusion, "url": f"u{created}", "createdAt": created}
 
 
 class Fake:
-    """gh, Sonar and the clock: each `gh pr view` answers the next of `views` (the last one repeats).
-    Options: runs (the head's run statuses, one tuple per poll), main_runs, compare, merge_error, sonar."""
+    """gh and Sonar: each `gh pr view` answers the next of `views` (the last one repeats).
+    Options: runs (the head's run statuses, one tuple per poll), main_runs, compare, sonar."""
 
     def __init__(self, views, **options):
-        self.views, self.calls = list(views), []
+        self.views, self.calls, self.heads = list(views), [], []
         self.runs = [list(r) for r in options.get("runs", [("completed",)])]
         self.main_runs = list(options.get("main_runs", []))
-        self.compare, self.merge_error = options.get("compare", "ahead"), options.get("merge_error")
+        self.compare = options.get("compare", "ahead")
         self.sonar_answers = options.get("sonar") or sonar_clean()
 
     def gh(self, *args, cwd=None):
         self.calls.append(args)
-        handlers = {("pr", "view"): self._view, ("pr", "merge"): self._merge, ("run", "list"): self._runs,
-                    ("run", "view"): lambda a: LOG, ("api",): lambda a: self.compare + "\n",
-                    ("pr", "list"): lambda a: json.dumps([{"url": URL}])}
-        return handlers[args[:2] if args[0] in ("pr", "run") else args[:1]](args)
+        handlers = {("pr", "view"): self._view, ("run", "list"): self._runs, ("api",): self._api,
+                    ("repo", "view"): lambda a: "owner/repo\n", ("pr", "list"): self._list}
+        return handlers[args[:2] if args[0] in ("pr", "run", "repo") else args[:1]](args)
 
     def _view(self, args):
         if "-q" in args:
             return URL + "\n"
         return json.dumps(self.views.pop(0) if len(self.views) > 1 else self.views[0])
 
-    def _merge(self, args):
-        if self.merge_error:
-            raise subprocess.CalledProcessError(1, "gh", stderr=self.merge_error)
-        self.views = [pr("MERGED", self.views[-1]["statusCheckRollup"])]
-        return ""
-
     def _runs(self, args):
         if "push" in args:
             return json.dumps(self.main_runs)
         statuses = self.runs.pop(0) if len(self.runs) > 1 else self.runs[0]
         return json.dumps([{"status": s} for s in statuses])
+
+    def _api(self, args):
+        if "/actions/jobs/" in args[1]:
+            return LOG
+        return self.compare + "\n"
+
+    def _list(self, args):
+        self.heads.append(args[args.index("--head") + 1])
+        return json.dumps([{"url": URL}])
 
     def sonar(self, path, **params):
         return self.sonar_answers[path]
@@ -77,13 +87,18 @@ def sonar_clean(issues=(), analysed=HEAD):
             "issues/search": {"issues": list(issues)}, "hotspots/search": {"hotspots": []}}
 
 
+ISSUE = {"rule": "python:S1", "severity": "MAJOR", "component": "k:scripts/a.py", "line": 3, "message": "m"}
+GREEN = [check("classify"), check("sonar"), check("tests", conclusion="SKIPPED")]
+
+
 @pytest.fixture
 def prod(tmp_path, monkeypatch):
-    """A prod config whose state file the test writes."""
+    """A prod config whose state file the test writes; it starts on a deploy of the merge that went through."""
     tmp = tmp_path / "prodtmp"
     tmp.mkdir()
     (tmp_path / "prod.env").write_text(f"PROD_TMP={tmp}\n", encoding="utf-8")
     monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
+    (tmp / "df-deploy.state").write_text(f"finished {MERGE} 0\n", encoding="utf-8")
     return tmp
 
 
@@ -98,115 +113,111 @@ def fake(monkeypatch, prod):
     return install
 
 
-GREEN = [check("classify"), check("sonar"), check("tests", conclusion="SKIPPED")]
+def clock(monkeypatch, step):
+    ticks = iter(range(0, 10**7, step))
+    monkeypatch.setattr(pr_watch.time, "monotonic", lambda: next(ticks))
 
 
-def test_a_green_pr_with_clean_sonar_is_merged_and_followed_to_prod(fake, prod):
-    (prod / "df-deploy.state").write_text(f"finished {MERGE} 0\n", encoding="utf-8")
-    f = fake(Fake([pr(checks=[check("classify", "IN_PROGRESS", None)]), pr(checks=GREEN)]))
-    out = pr_watch.follow(URL, accept_sonar=False, routes=[])
+def stopped(**kwargs) -> str:
+    with pytest.raises(pr_watch.Stop) as stop:
+        pr_watch.follow(URL, routes=kwargs.get("routes", []))
+    return str(stop.value)
+
+
+def test_a_green_pr_is_followed_through_its_auto_merge_to_prod(fake):
+    fake(Fake([pr(checks=[check("classify", "IN_PROGRESS", None)]), pr(checks=GREEN), pr("MERGED", GREEN)]))
+    out = pr_watch.follow(URL, routes=[])
+    assert "CI: 3 passed or skipped" in out
     assert "Merged as bbbbbbb" in out
     assert "Deploy: prod runs bbbbbbb" in out
-    assert ("pr", "merge", URL, "--merge") in f.calls
+    assert out.endswith("Cleanup: done")
 
 
-def test_the_first_failed_check_stops_the_watch_with_its_log_while_others_run(fake):
-    fake(Fake([pr(checks=[check("arquitetura", conclusion="FAILURE"), check("tests", "IN_PROGRESS", None)])]))
-    with pytest.raises(pr_watch.Stop) as stop:
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
-    text = str(stop.value)
+def test_the_first_failed_check_stops_with_its_log_read_while_the_run_goes_on(fake):
+    f = fake(Fake([pr(checks=[check("arquitetura", conclusion="FAILURE", job=42), check("tests", "IN_PROGRESS", None)])]))
+    text = stopped()
     assert "✗ arquitetura: failure" in text
-    assert "FAILED tests/test_x.py::test_y" in text
+    assert "    FAILED tests/test_x.py::test_y" in text
+    assert "    ##[error]exit code 1" in text
     assert "… tests: in_progress" in text
     assert "force-cancel" in text
+    assert ("api", "repos/owner/repo/actions/jobs/42/logs") in f.calls
 
 
-def test_sonar_issues_stop_before_the_merge_unless_accepted(fake, prod):
-    issue = {"rule": "python:S1", "severity": "MAJOR", "component": "k:scripts/a.py", "line": 3, "message": "m"}
-    f = fake(Fake([pr(checks=GREEN)], sonar=sonar_clean([issue])))
-    with pytest.raises(pr_watch.Stop) as stop:
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
-    assert "issue python:S1 MAJOR scripts/a.py:3 m" in str(stop.value)
-    assert not any(c[:2] == ("pr", "merge") for c in f.calls)
-    (prod / "df-deploy.state").write_text(f"finished {MERGE} 0\n", encoding="utf-8")
-    fake(Fake([pr(checks=GREEN)], sonar=sonar_clean([issue])))
-    assert "Merged as" in pr_watch.follow(URL, accept_sonar=True, routes=[])
+def test_a_new_head_pushed_mid_wait_is_the_one_followed(fake):
+    other = "c" * 40
+    f = fake(Fake([pr(checks=[check("tests", "IN_PROGRESS", None)]),
+                   pr(checks=[check("tests", "QUEUED", None)], headRefOid=other),
+                   pr(checks=GREEN, headRefOid=other), pr("MERGED", GREEN, headRefOid=other)],
+                  sonar=sonar_clean(analysed=other)))
+    assert "Merged as" in pr_watch.follow(URL, routes=[])
+    assert ("run", "list", "-R", "owner/repo", "--commit", other, "--json", "status") in f.calls
+
+
+def test_sonar_left_open_is_said_after_the_auto_merge(fake):
+    fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)], sonar=sonar_clean([ISSUE])))
+    out = pr_watch.follow(URL, routes=[])
+    assert "issue python:S1 MAJOR scripts/a.py:3 m" in out
+    assert "fix it in a new PR, or open a bead" in out
 
 
 def test_sonar_not_yet_analysing_the_head_is_waited_for_then_said(fake):
-    fake(Fake([pr(checks=GREEN)], sonar=sonar_clean(analysed="c" * 40)))
-    with pytest.raises(pr_watch.Stop) as stop:
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
-    assert "not the head" in str(stop.value)
+    fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)], sonar=sonar_clean(analysed="c" * 40)))
+    assert "not the head" in pr_watch.follow(URL, routes=[])
 
 
-def test_a_pr_merged_by_auto_merge_still_gets_its_sonar_read(fake, prod):
-    (prod / "df-deploy.state").write_text(f"finished {MERGE} 0\n", encoding="utf-8")
-    issue = {"rule": "python:S1", "severity": "MAJOR", "component": "k:a.py", "message": "m"}
-    fake(Fake([pr("MERGED", GREEN)], sonar=sonar_clean([issue])))
-    out = pr_watch.follow(URL, accept_sonar=False, routes=[])
-    assert "merged before Sonar was read" in out
-    assert "a.py:?" in out
+def test_sonar_that_does_not_answer_is_said(fake, monkeypatch):
+    fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)]))
+    monkeypatch.setattr(pr_watch, "sonar", lambda path, **p: (_ for _ in ()).throw(TimeoutError("timed out")))
+    assert "Sonar: could not read (timed out)" in pr_watch.follow(URL, routes=[])
+
+
+@pytest.mark.parametrize("extra", [{"autoMergeRequest": None}, {"isDraft": True}])
+def test_a_green_pr_that_auto_merge_will_not_merge_is_said(fake, extra):
+    fake(Fake([pr(checks=GREEN, **extra)]))
+    assert "auto-merge is off. `gh pr merge 7 --auto --merge`" in stopped()
+
+
+def test_a_green_pr_that_stays_open_with_auto_merge_on_is_said(fake):
+    fake(Fake([pr(checks=GREEN, mergeStateStatus="BLOCKED")]))
+    assert "still open after 3 min (merge state BLOCKED)" in stopped()
 
 
 def test_a_conflict_with_the_base_stops_at_once(fake):
     fake(Fake([pr(mergeStateStatus="DIRTY")], runs=[()]))
-    with pytest.raises(pr_watch.Stop, match="conflicts with main"):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
+    assert "conflicts with main" in stopped()
 
 
-def test_a_draft_is_not_merged(fake):
-    fake(Fake([pr(checks=GREEN, isDraft=True)]))
-    with pytest.raises(pr_watch.Stop, match="draft"):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
+def test_a_closed_pr_stops(fake):
+    fake(Fake([pr("CLOSED")]))
+    assert "closed without a merge" in stopped()
 
 
-def test_a_refused_merge_says_why(fake):
-    fake(Fake([pr(checks=GREEN)], merge_error="Required status check is expected"))
-    with pytest.raises(pr_watch.Stop, match="Required status check"):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
-
-
-@pytest.mark.parametrize(("code", "expected"), [("3", "prod is busy"), ("1", "FAILED \\(exit 1\\)")])
+@pytest.mark.parametrize(("code", "expected"), [("3", "prod is busy"), ("1", "FAILED (exit 1)")])
 def test_a_busy_or_failed_deploy_of_the_merge_stops(fake, prod, code, expected):
     (prod / "df-deploy.state").write_text(f"finished {MERGE} {code}\n", encoding="utf-8")
     (prod / "df-deploy.log").write_text("step x broke\n", encoding="utf-8")
     fake(Fake([pr("MERGED", GREEN)]))
-    with pytest.raises(pr_watch.Stop, match=expected):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
+    text = stopped()
+    assert expected in text
+    assert code == "3" or "step x broke" in text
 
 
-def test_a_red_main_after_the_merge_stops(fake, prod):
+def test_a_red_main_after_the_merge_stops_unless_a_later_run_goes_on(fake, prod):
     (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
-    fake(Fake([pr("MERGED", GREEN)], main_runs=[{"conclusion": "failure", "url": "u"}], compare="behind"))
-    with pytest.raises(pr_watch.Stop, match="Main's CI is red"):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
+    fake(Fake([pr("MERGED", GREEN)], main_runs=[main_run(conclusion="failure", created="2")], compare="behind"))
+    assert "Main's CI is red on the merge bbbbbbb: u2" in stopped()
+    later = [main_run("in_progress", "", "d" * 40, "3"), main_run(conclusion="failure", created="2")]
+    assert pr_watch.main_red(later, MERGE) is None
 
 
-def test_the_deploy_waits_past_a_refusal_that_is_tried_again(fake, prod, monkeypatch):
+def test_the_deploy_waits_past_a_refusal_that_is_tried_again(prod, monkeypatch):
     state = prod / "df-deploy.state"
     state.write_text(f"finished {MERGE} 5\n", encoding="utf-8")
     monkeypatch.setattr(pr_watch.time, "sleep", lambda s: state.write_text(f"finished {MERGE} 0\n", encoding="utf-8"))
     monkeypatch.setattr(pr_watch, "gh", Fake([pr("MERGED", GREEN)]).gh)
-    assert pr_watch.wait_deploy(pr("MERGED", GREEN), pr_watch.time.monotonic()) == ["Deploy: prod runs bbbbbbb, which holds the merge bbbbbbb"]
-
-
-def test_the_routes_come_from_the_pr_body_and_give_the_close_line(fake, prod, monkeypatch):
-    (prod / "df-deploy.state").write_text(f"finished {MERGE} 0\n", encoding="utf-8")
-    fake(Fake([pr("MERGED", GREEN, body="x\nprod-routes: /api/eu /api/x\n")]))
-    asked = []
-    monkeypatch.setattr(pr_watch, "ask_routes", lambda routes: asked.extend(routes) or ["Servido pela prod: ok"])
-    assert "Servido pela prod: ok" in pr_watch.follow(URL, accept_sonar=False, routes=[])
-    assert asked == ["/api/eu", "/api/x"]
-
-
-def test_a_route_prod_does_not_serve_stops(monkeypatch):
-    done = subprocess.CompletedProcess([], 1, stdout="/api/eu 200\n/api/x 500\n", stderr="")
-    monkeypatch.setattr(pr_watch.subprocess, "run", lambda *a, **k: done)
-    with pytest.raises(pr_watch.Stop, match="/api/x 500"):
-        pr_watch.ask_routes(["/api/eu", "/api/x"])
-    done.returncode = 0
-    assert pr_watch.ask_routes(["/api/eu"]) == ["Servido pela prod: /api/eu 200; /api/x 500"]
+    assert pr_watch.wait_deploy(pr("MERGED", GREEN), pr_watch.time.monotonic()) == [
+        "Deploy: prod runs bbbbbbb, which holds the merge bbbbbbb"]
 
 
 def test_without_prod_config_the_deploy_is_not_followed(monkeypatch, tmp_path):
@@ -214,26 +225,75 @@ def test_without_prod_config_the_deploy_is_not_followed(monkeypatch, tmp_path):
     assert "not followed" in pr_watch.wait_deploy(pr("MERGED"), 0)[0]
 
 
-@pytest.mark.parametrize(("command", "printed", "found"), [
-    ("gh pr create --title t --body b", URL, URL),
-    ("cd .worktrees/x && GETFINANCE_DATA=/d gh pr create -t t", f"warn\n{URL}\n", URL),
-    ("git add . && GETFINANCE_DATA=/d git push -u origin feat/x", "", URL),
-    ("git -C /tmp push", "", URL),
-    ("gh pr view 7", URL, None),
-    ("echo gh pr create", URL, None),
-    ("git status", "", None),
+def test_the_routes_come_from_the_pr_body_and_give_the_close_line(fake, monkeypatch):
+    fake(Fake([pr("MERGED", GREEN, body="x\nprod-routes: /api/eu /api/x\n")]))
+    asked = []
+    monkeypatch.setattr(pr_watch, "ask_routes", lambda routes: asked.extend(routes) or ["Servido pela prod: ok"])
+    assert "Servido pela prod: ok" in pr_watch.follow(URL, routes=[])
+    assert asked == ["/api/eu", "/api/x"]
+
+
+def test_no_routes_is_said(fake):
+    fake(Fake([pr("MERGED", GREEN)]))
+    assert "No routes asked" in pr_watch.follow(URL, routes=[])
+
+
+def test_a_route_prod_does_not_serve_or_a_prod_that_hangs_stops(monkeypatch):
+    done = subprocess.CompletedProcess([], 1, stdout="/api/eu 200\n/api/x 500\n", stderr="")
+    monkeypatch.setattr(pr_watch.subprocess, "run", lambda *a, **k: done)
+    with pytest.raises(pr_watch.Stop, match="/api/x 500"):
+        pr_watch.ask_routes(["/api/eu", "/api/x"])
+    done.returncode = 0
+    assert pr_watch.ask_routes(["/api/eu"]) == ["Servido pela prod: /api/eu 200; /api/x 500"]
+    monkeypatch.setattr(pr_watch.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(subprocess.TimeoutExpired("x", 1)))
+    with pytest.raises(pr_watch.Stop, match="did not answer"):
+        pr_watch.ask_routes(["/api/eu"])
+
+
+@pytest.mark.parametrize(("command", "found"), [
+    # found: (what the command printed, the folder of a push, the branch it pushed)
+    ("gh pr create --title t --body b", (URL, None, None)),
+    ("python3 scripts/dev/pr_open.py --title t --body b", (f"pushed\n{URL}\n", None, None)),
+    ("scripts/dev/pr_open.py --title t --body b", (URL, None, None)),
+    ("cd .worktrees/x && GETFINANCE_DATA=/d gh pr create -t 'a && b'", (f"warn\n{URL}\n", None, None)),
+    ("git add . && GETFINANCE_DATA=/d git push -u origin feat/x", ("", "", "feat/x")),
+    ("cd wt\nGETFINANCE_DATA=/d git push -u origin feat/y", ("", "wt", "feat/y")),
+    ("  git push", ("", "", "current")),
+    ("cd wt; git push origin", ("", "wt", "current")),
+    ('git -C "a b" push origin HEAD:feat/z', ("", "a b", "feat/z")),
+    ("git -c k=v push origin +refs/heads/feat/w", ("", "", "feat/w")),
 ])
-def test_the_hook_finds_the_pr_of_a_create_or_a_push(monkeypatch, tmp_path, command, printed, found):
-    monkeypatch.setattr(pr_watch, "gh", Fake([pr()]).gh)
-    monkeypatch.setattr(pr_watch, "git", lambda *a: subprocess.CompletedProcess([], 0, stdout="feat/x\n"))
+def test_the_hook_finds_the_pr_of_a_create_or_of_the_branch_a_push_pushed(monkeypatch, tmp_path, command, found):
+    printed, folder, branch = found
+    f = Fake([pr()])
+    monkeypatch.setattr(pr_watch, "gh", f.gh)
+    asked = []
+    monkeypatch.setattr(pr_watch, "git", lambda d, *a: asked.append(d) or subprocess.CompletedProcess([], 0, stdout="current\n"))
+    for sub in ("wt", "a b"):
+        (tmp_path / sub).mkdir()
     event = {"tool_input": {"command": command}, "tool_response": {"stdout": printed, "stderr": ""}, "cwd": str(tmp_path)}
-    (tmp_path / ".worktrees/x").mkdir(parents=True)
-    assert pr_watch.hook_target(event) == found
+    assert pr_watch.hook_target(event) == URL
+    assert f.heads == ([branch] if branch else [])
+    if branch == "current":
+        assert asked == [str(tmp_path / folder) if folder else str(tmp_path)]
 
 
-def test_the_log_excerpt_keeps_error_marks_and_the_tail_without_prefixes():
-    log = "\n".join([f"j\ts\t2026-01-01T00:00:00.0Z line {i}" for i in range(100)] +
-                    ["j\ts\t2026-01-01T00:00:00.0Z \x1b[31mE   assert 1 == 2\x1b[0m"])
+@pytest.mark.parametrize("command", [
+    "gh pr view 7", "echo gh pr create", "git status", 'git commit -m "x && git push"', "echo 'a; git push'",
+    "git push --dry-run", "git push origin --delete feat/x", "git push 'unclosed",
+])
+def test_the_hook_ignores_what_creates_or_pushes_nothing(monkeypatch, command):
+    f = Fake([pr()])
+    monkeypatch.setattr(pr_watch, "gh", f.gh)
+    monkeypatch.setattr(pr_watch, "git", lambda d, *a: subprocess.CompletedProcess([], 0, stdout="feat/x\n"))
+    assert pr_watch.hook_target({"tool_input": {"command": command}, "tool_response": {"stdout": URL}}) is None
+    assert f.heads == []
+
+
+@pytest.mark.parametrize("prefix", ["", "job\tstep\t"])
+def test_the_log_excerpt_keeps_error_marks_and_the_tail_without_prefixes(prefix):
+    log = "\n".join([f"{prefix}2026-01-01T00:00:00.0Z line {i}" for i in range(100)] +
+                    [f"{prefix}2026-01-01T00:00:00.0Z \x1b[31mE   assert 1 == 2\x1b[0m"])
     lines = pr_watch.excerpt(log.replace("line 5\n", "Traceback here\n", 1))
     assert lines[-1] == "E   assert 1 == 2"
     assert "line 71" in lines
@@ -242,57 +302,18 @@ def test_the_log_excerpt_keeps_error_marks_and_the_tail_without_prefixes():
     assert len(lines) == pr_watch.LOG_TAIL + 2  # the mark and the "…" before the tail
 
 
-def test_main_wakes_the_session_with_a_report_or_with_its_own_failure(monkeypatch, capsys, tmp_path):
-    monkeypatch.setattr(pr_watch.tempfile, "gettempdir", lambda: str(tmp_path))
-    monkeypatch.setattr(pr_watch.os, "chdir", lambda p: None)
-    monkeypatch.setattr(pr_watch, "gh", Fake([pr()]).gh)
-    monkeypatch.setattr(pr_watch, "follow", lambda *a: (_ for _ in ()).throw(pr_watch.Stop("ci red")))
-    assert pr_watch.main(["7"]) == 2
-    err = capsys.readouterr().err
-    assert "ci red" in err
-    assert "Verdict: stopped" in err
-    assert "bead labeled pr-watch" in err
-    monkeypatch.setattr(pr_watch, "follow", lambda *a: 1 / 0)
-    assert pr_watch.main(["7"]) == 2
-    assert "ZeroDivisionError" in capsys.readouterr().err
-    assert not list(tmp_path.glob("pr-watch-*"))
-
-
-def test_a_second_watcher_of_the_same_pr_steps_aside(monkeypatch, tmp_path):
-    monkeypatch.setattr(pr_watch.tempfile, "gettempdir", lambda: str(tmp_path))
-    held = pr_watch.claim(URL)
-    assert held is not None
-    assert pr_watch.claim(URL) is None
-    held.write_text("999999999")  # a watcher that died
-    assert pr_watch.claim(URL) is not None
-
-
-def test_the_hook_without_a_pr_says_nothing(monkeypatch):
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_input": {"command": "ls"}})))
-    assert pr_watch.main(["--hook"]) == 0
-
-
-def test_cleanup_removes_only_a_clean_worktree_of_the_pr_branch(monkeypatch, tmp_path):
-    root = tmp_path / "repo"
-    monkeypatch.setattr(pr_watch, "main_checkout", lambda: root)
-    tree = root / ".worktrees" / "x"
-    listing = f"worktree {root}\nbranch refs/heads/main\n\nworktree {tree}\nbranch refs/heads/feat/x\n"
-    calls, dirty = [], [""]
-
-    def git(folder, *args):
-        calls.append(args)
-        out = listing if args[:2] == ("worktree", "list") else dirty[0] if args[0] == "status" else ""
-        return subprocess.CompletedProcess([], 0, stdout=out, stderr="")
-
-    monkeypatch.setattr(pr_watch, "git", git)
-    assert pr_watch.clean(pr("MERGED")) == [f"Cleanup: removed {tree}", "Cleanup: deleted the local branch feat/x"]
-    dirty[0] = " M a.py"
-    assert "uncommitted" in pr_watch.clean(pr("MERGED"))[0]
-
-
-def test_a_gh_that_fails_for_a_moment_is_asked_again_and_one_that_keeps_failing_is_reported(monkeypatch):
+def test_a_log_gh_cannot_give_is_said_in_its_place(monkeypatch):
     monkeypatch.setattr(pr_watch.time, "sleep", lambda s: None)
-    answers = [subprocess.CalledProcessError(1, "gh"), subprocess.CalledProcessError(1, "gh"), "ok"]
+    monkeypatch.setattr(pr_watch, "gh", lambda *a: (_ for _ in ()).throw(subprocess.CalledProcessError(1, "gh", stderr="gone")))
+    assert pr_watch.failed_log("o/r", check("t", job=3)) == ["(log not read: gone)"]
+    monkeypatch.setattr(pr_watch, "gh", lambda *a: (_ for _ in ()).throw(subprocess.TimeoutExpired("gh", 1)))
+    assert pr_watch.failed_log("o/r", check("t", job=3)) == ["(log not read: gh did not answer)"]
+    assert pr_watch.failed_log("o/r", check("t", conclusion="CANCELLED")) == []
+
+
+def test_a_gh_that_fails_or_hangs_for_a_moment_is_asked_again_and_one_that_keeps_at_it_is_reported(monkeypatch):
+    monkeypatch.setattr(pr_watch.time, "sleep", lambda s: None)
+    answers = [subprocess.CalledProcessError(1, "gh"), subprocess.TimeoutExpired("gh", 1), "ok"]
 
     def flaky(*args):
         answer = answers.pop(0)
@@ -301,18 +322,19 @@ def test_a_gh_that_fails_for_a_moment_is_asked_again_and_one_that_keeps_failing_
         return answer
 
     assert pr_watch.retried(flaky, "x") == "ok"
-    answers[:] = [subprocess.CalledProcessError(1, "gh")] * pr_watch.GH_RETRIES
-    with pytest.raises(subprocess.CalledProcessError):
+    answers[:] = [subprocess.TimeoutExpired("gh", 1)] * pr_watch.GH_RETRIES
+    with pytest.raises(subprocess.TimeoutExpired):
         pr_watch.retried(flaky, "x")
 
 
-@pytest.mark.parametrize(("runs", "expected"), [([()], "No CI run started"), ([("in_progress",), ("queued",)] * 500, "still running")])
+@pytest.mark.parametrize(("runs", "expected"), [
+    ([()], "No CI run started"),
+    ([("in_progress",), ("queued",)] * 500, "still running"),  # it keeps moving, so only the deadline ends it
+])
 def test_a_ci_that_never_starts_or_never_ends_stops_at_its_limit(fake, monkeypatch, runs, expected):
     fake(Fake([pr(checks=[check("tests", "IN_PROGRESS", None)])], runs=runs))
-    clock = iter(range(0, 10**6, 600))
-    monkeypatch.setattr(pr_watch.time, "monotonic", lambda: next(clock))
-    with pytest.raises(pr_watch.Stop, match=expected):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
+    clock(monkeypatch, 600)
+    assert expected in stopped()
 
 
 @pytest.mark.parametrize("rollup", [
@@ -321,17 +343,116 @@ def test_a_ci_that_never_starts_or_never_ends_stops_at_its_limit(fake, monkeypat
 ])
 def test_a_ci_stuck_in_an_unexpected_state_is_said_once_nothing_changes(fake, monkeypatch, rollup):
     fake(Fake([pr(checks=rollup)], runs=[("action_required",)]))
-    clock = iter(range(0, 10**6, 120))
-    monkeypatch.setattr(pr_watch.time, "monotonic", lambda: next(clock))
-    with pytest.raises(pr_watch.Stop, match="Nothing changed for 30 min") as stop:
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
-    assert "action_required" in str(stop.value)
+    clock(monkeypatch, 120)
+    text = stopped()
+    assert "Nothing changed for 50 min" in text
+    assert "action_required" in text
+
+
+def test_a_job_quiet_for_less_than_the_stall_limit_is_waited_for(fake, monkeypatch):
+    quiet = [pr(checks=[check("mutation 1", "IN_PROGRESS", None)])] * 40  # 40 polls of 60 s: 40 min, no change
+    fake(Fake([*quiet, pr(checks=GREEN), pr("MERGED", GREEN)], runs=[("in_progress",)] * 40 + [("completed",)]))
+    clock(monkeypatch, 20)  # two or three clock reads per poll: about a minute each
+    assert "Merged as" in pr_watch.follow(URL, routes=[])
 
 
 def test_a_deploy_left_running_is_said_once_nothing_changes(fake, prod, monkeypatch):
     (prod / "df-deploy.state").write_text(f"running {MERGE} 2026-01-01\n", encoding="utf-8")
-    fake(Fake([pr("MERGED", GREEN)], main_runs=[{"status": "completed", "conclusion": "success", "url": "u"}]))
-    clock = iter(range(0, 10**6, 120))
-    monkeypatch.setattr(pr_watch.time, "monotonic", lambda: next(clock))
-    with pytest.raises(pr_watch.Stop, match="(?s)Nothing changed .*running bbbbbbb"):
-        pr_watch.follow(URL, accept_sonar=False, routes=[])
+    fake(Fake([pr("MERGED", GREEN)], main_runs=[main_run()]))
+    clock(monkeypatch, 120)
+    text = stopped()
+    assert "Nothing changed for 50 min" in text
+    assert "running bbbbbbb" in text
+
+
+def test_a_signal_stops_the_watch_with_what_it_had(fake, monkeypatch):
+    fake(Fake([pr(checks=GREEN)]))
+    monkeypatch.setattr(pr_watch, "sonar_lines", lambda pull: pr_watch.interrupted(signal.SIGALRM, None))
+    text = stopped()
+    assert text.startswith("CI: 3 passed or skipped")
+    assert "Stopped by SIGALRM" in text
+
+
+@pytest.fixture
+def entry(monkeypatch, tmp_path):
+    """main() with gh faked, a lock folder of its own and no signals or chdir."""
+    monkeypatch.setattr(pr_watch.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(pr_watch.os, "chdir", lambda p: None)
+    monkeypatch.setattr(pr_watch.signal, "signal", lambda *a: None)
+    monkeypatch.setattr(pr_watch.signal, "alarm", lambda s: None)
+    monkeypatch.setattr(pr_watch, "gh", Fake([pr()]).gh)
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: tmp_path)
+    return tmp_path
+
+
+def test_main_wakes_the_session_with_a_report_or_with_its_own_failure(entry, monkeypatch, capsys):
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: (_ for _ in ()).throw(pr_watch.Stop("ci red")))
+    assert pr_watch.main(["7"]) == 2
+    err = capsys.readouterr().err
+    assert "ci red" in err
+    assert "Verdict: stopped" in err
+    assert "bead labeled pr-watch" in err
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: "all fine")
+    assert pr_watch.main(["7"]) == 2
+    assert "Verdict: merged and on prod" in capsys.readouterr().err
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: 1 / 0)
+    assert pr_watch.main(["7"]) == 2
+    assert "ZeroDivisionError" in capsys.readouterr().err
+
+
+def test_main_leaves_a_pr_of_another_repository_alone(entry, monkeypatch):
+    monkeypatch.setattr(pr_watch, "home_repo", lambda: "owner/other")
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: pytest.fail("followed a PR of another repository"))
+    assert pr_watch.main(["7"]) == 0
+
+
+def test_the_hook_without_a_pr_says_nothing(entry, monkeypatch):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_input": {"command": "ls"}})))
+    assert pr_watch.main(["--hook"]) == 0
+
+
+def test_a_second_watcher_of_the_same_pr_steps_aside_until_the_first_ends(entry, monkeypatch):
+    held = pr_watch.claim(URL)
+    assert held is not None
+    assert pr_watch.claim(URL) is None
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: pytest.fail("a second watcher ran"))
+    assert pr_watch.main(["7"]) == 0
+    held.close()  # the first one ended, or was killed: the kernel drops its lock
+    again = pr_watch.claim(URL)
+    assert again is not None
+    again.close()
+
+
+@pytest.mark.parametrize(("tip", "status", "removed"), [
+    (HEAD, "!! .venv/\n!! ninho/telas/node_modules/\n!! scripts/dev/__pycache__/\n!! dataforge.egg-info/\n!! .coverage\n", True),
+    ("c" * 40, "", False),  # a local commit the PR does not have
+    (HEAD, " M a.py\n", False),
+    (HEAD, "?? notes.txt\n", False),
+    (HEAD, "!! .venv/\n!! dataforge.db\n!! ninho-dados/\n", False),  # ignored, but not a cache
+])
+def test_cleanup_removes_the_worktree_and_branch_only_when_nothing_else_would_go(monkeypatch, tmp_path, tip, status, removed):
+    root = tmp_path / "repo"
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: root)
+    tree = root / ".worktrees" / "x"
+    listing = f"worktree {root}\nbranch refs/heads/main\n\nworktree {tree}\nbranch refs/heads/feat/x\n"
+    calls = []
+
+    def git(folder, *args):
+        calls.append(args)
+        out = {"rev-parse": tip, "worktree": listing, "status": status}.get(args[0], "")
+        return subprocess.CompletedProcess([], 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(pr_watch, "git", git)
+    lines = pr_watch.clean(pr("MERGED"))
+    assert (("worktree", "remove", str(tree)) in calls) is removed
+    assert (("branch", "-D", "feat/x") in calls) is removed
+    assert lines[0].startswith("Cleanup: removed") is removed
+    assert removed or "left as" in lines[0]
+
+
+def test_cleanup_leaves_a_branch_checked_out_outside_the_worktrees_folder(monkeypatch, tmp_path):
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: tmp_path)
+    listing = f"worktree {tmp_path}-other\nbranch refs/heads/feat/x\n"
+    out = {"rev-parse": HEAD, "worktree": listing}
+    monkeypatch.setattr(pr_watch, "git", lambda f, *a: subprocess.CompletedProcess([], 0, stdout=out.get(a[0], ""), stderr=""))
+    assert "outside .worktrees/" in pr_watch.clean(pr("MERGED"))[0]

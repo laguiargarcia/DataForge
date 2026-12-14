@@ -6,6 +6,7 @@ related_issues: [df-0lf, df-37a, df-3ul]
 code:
   - dataforge/testing.py
   - scripts/dev/pr_watch.py
+  - scripts/dev/pr_open.py
 status: pronto
 ---
 
@@ -23,22 +24,31 @@ status: pronto
   way") fails a PR with less than 80% coverage on new code, and the `sonar` check is required
   (`docs/quality-gate.md`).
 - Heavy runs are read from CI, not run here. `gh run download <run-id> -n testloop-results-<i>` brings each mutation target's `.testloop/` with the surviving mutants (their ids are already in the log of `mutation-ok`).
-- **One watcher follows every PR, from its CI to prod** (`scripts/dev/pr_watch.py`, df-6wq4j). No session writes its own wait
-  loop: they kept running after the CI had ended, waiting for an answer that never came in the form they
-  expected. A Claude Code hook (`.claude/settings.json`, PostToolUse on Bash, `asyncRewake`) starts it in the
-  background after a `gh pr create`, and after a `git push` of a branch that has an open PR; it wakes the
-  session once, with one report that needs no further call to gh or Sonar. It stops, with what it found, at
-  the first of: a check that failed (the lines of its log that matter: error marks, then the tail), a
-  conflict with the base, a Sonar gate, issue or hotspot left open (read once Sonar analysed the head), a
-  draft or a refused merge, main's CI red on the merge, a deploy that failed or was refused because prod is
-  busy, a route prod did not serve, and nothing that changed for 30 minutes (whatever state it is stuck in)
-  or 110 minutes in all. When all goes well it merges (`gh pr merge --merge`), waits until
-  `$PROD_TMP/df-deploy.state` says a deploy that holds the merge went through, asks the routes of
-  `--routes` or of a `prod-routes: /api/a /api/b` line in the PR body (giving the `Servido pela prod:` line
-  for the bead's close), and removes the PR's clean worktree under `.worktrees/` and its local branch. By
-  hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; again on a merged PR it follows it from
-  the deploy; `--accept-sonar` merges once the session justified each Sonar finding in the PR. Exit 2
-  always carries the report; 0 means nothing to watch, or another watcher of that PR already runs.
+- **One command opens every PR, one watcher follows it to prod** (df-6wq4j). `python3 scripts/dev/pr_open.py
+  --title T --body B [--routes /api/a ...]` (`--body-file F` in place of `--body`), from the worktree: it pushes the branch with
+  `GETFINANCE_DATA` (from prod.env), opens the PR to main (or reuses the open one), adds the `prod-routes:` line,
+  turns on auto-merge (`--merge`; a PR whose CI is green already is merged then), and refuses a title, body or
+  commit with a Co-Authored-By or "Generated with Claude Code". No session writes its own wait loop
+  (`scripts/dev/pr_watch.py`): theirs kept running after the CI had ended, waiting for an answer that never
+  came in the form they expected. A Claude Code hook (`.claude/settings.json`, PostToolUse on Bash,
+  `asyncRewake`) starts the watcher in the background after `pr_open.py` or a `gh pr create`, and after a
+  `git push` of a branch that has an open PR; it wakes the session once, with one report that needs no further
+  call to gh or Sonar. It stops, with what it found, at the first of: a check that failed (the lines of its
+  log that matter, read through the jobs API while the run goes on: error marks, then the tail), a conflict
+  with the base, a green PR that auto-merge does not merge (off, a draft, or still open after 3 minutes),
+  main's CI red on the merge with no later run, a deploy that failed or was refused because prod is busy, a
+  route prod did not serve, nothing that changed for 50 minutes (above the mutation job's 45; whatever state
+  it is stuck in), 100 minutes of waiting, or its alarm at 115. Every gh call has a timeout and is tried again
+  5 times. On the way it reads Sonar once it analysed the head (gate, issues, hotspots; what is left open
+  after the merge is said, to fix in a new PR or a bead), waits until `$PROD_TMP/df-deploy.state` says a
+  deploy that holds the merge went through, asks the routes of `--routes` or of the PR body's
+  `prod-routes: /api/a /api/b` line (giving the `Servido pela prod:` line for the bead's close), and removes
+  the PR's worktree under `.worktrees/` and its local branch only when its branch is at the merged head and it
+  holds nothing but rebuildable caches (`.venv/`, `node_modules/`, `__pycache__/`...): a local commit the PR
+  lacks, a change, an untracked file or another ignored one (a `dataforge.db`, `ninho-dados/`, `.testloop/`)
+  keeps both. By hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; on a merged PR it follows it
+  from the deploy. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
+  or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
 - Reading Sonar on a PR (every PR, even when its check is green): the issues, the security hotspots
   and the gate conditions; fix each issue, or justify it and mark it in Sonar. The watcher reads them;
   the public API it calls, no token:
