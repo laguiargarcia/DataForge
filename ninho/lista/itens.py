@@ -171,10 +171,10 @@ def adicionar(conn: sqlite3.Connection, texto: str, adicionado_por: str, lista_i
 
 
 def marcar(conn: sqlite3.Connection, id_: str, comprado: bool) -> dict:
-    """Mark an item bought (with the time) or not bought."""
+    """Mark an item bought (with the time) or not bought; one in the history is Ausente."""
     _tabelas(conn)
     with conn:
-        cursor = conn.execute("UPDATE lista_itens SET comprado = ?, comprado_em = ? WHERE id = ?",
+        cursor = conn.execute(f"UPDATE lista_itens SET comprado = ?, comprado_em = ? WHERE id = ? AND {_NA_LISTA}",  # noqa: S608 -- a constant
                               (int(comprado), _agora() if comprado else None, id_))
     if cursor.rowcount == 0:
         raise Ausente(id_)
@@ -182,9 +182,10 @@ def marcar(conn: sqlite3.Connection, id_: str, comprado: bool) -> dict:
 
 
 def apagar(conn: sqlite3.Connection, id_: str) -> None:
+    """Delete an item of a list; one in the history is Ausente."""
     _tabelas(conn)
     with conn:
-        cursor = conn.execute("DELETE FROM lista_itens WHERE id = ?", (id_,))
+        cursor = conn.execute(f"DELETE FROM lista_itens WHERE id = ? AND {_NA_LISTA}", (id_,))  # noqa: S608 -- a constant
     if cursor.rowcount == 0:
         raise Ausente(id_)
 
