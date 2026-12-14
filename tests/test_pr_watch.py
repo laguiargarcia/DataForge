@@ -137,6 +137,16 @@ def test_a_green_pr_is_followed_through_its_auto_merge_to_prod(fake):
     assert out.endswith("Cleanup: done")
 
 
+def test_a_job_still_running_when_auto_merge_merged_is_not_called_stuck(fake):
+    """df-8eylu: a job no required check waits for (report) may still run after the merge; it is not stuck."""
+    checks = [*GREEN, check("report", "IN_PROGRESS", None)]
+    fake(Fake([pr("MERGED", checks)], runs=[("in_progress",)]))
+    out = pr_watch.follow(URL, routes=[])
+    assert "… report: in_progress since t (not required: the merge did not wait for it)" in out
+    assert "force-cancel" not in out
+    assert "Merged as bbbbbbb" in out
+
+
 def test_the_first_failed_check_stops_with_its_log_read_while_the_run_goes_on(fake):
     f = fake(Fake([pr(checks=[check("arquitetura", conclusion="FAILURE", job=42), check("tests", "IN_PROGRESS", None)])]))
     text = stopped()

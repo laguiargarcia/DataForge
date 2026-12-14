@@ -41,7 +41,7 @@ status: pronto
   ended red (with its failed jobs and their logs; main's own Sonar gate shows as its `sonar` job), a deploy that failed or was refused because prod is busy, a
   route prod did not serve, nothing that changed for 50 minutes (above the mutation job's 45; whatever state
   it is stuck in), 100 minutes of waiting for the CI or for the deploy after the merge, or its alarm at 235
-  (the hook's timeout is 240). A new head gets its own 10 minutes for its CI to start. Every gh call has a timeout and is tried again
+  (the hook's timeout is 240). A new head gets its own 10 minutes for its CI to start. A job still running when auto-merge merged is not required and is said as such, without the force-cancel hint of a stuck job (df-8eylu). Every gh call has a timeout and is tried again
   5 times. On the way it reads Sonar once it analysed the head (gate, issues, hotspots; what is left open
   after the merge is said, to fix in a new PR or a bead; a gate NONE, a branch's first analysis, says to run the job again), waits until `$PROD_TMP/df-deploy.state` says a
   deploy that holds the merge went through, asks the routes of `--routes` or of the PR body's
