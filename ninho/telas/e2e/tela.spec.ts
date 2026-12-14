@@ -1260,11 +1260,11 @@ test('na Conferência, num PC o resumo e a lista ficam lado a lado, o cabeçalho
   await page.setViewportSize({ width: 1280, height: 800 })
   const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
   await page.goto('?parte=resumo')
-  const botaoAntes = await partes.getByRole('button', { name: 'Resumo' }).boundingBox()
+  const linhaAntes = await partes.boundingBox()
   await partes.getByRole('button', { name: 'Conferência' }).click()
   await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
-  const botaoDepois = await partes.getByRole('button', { name: 'Resumo' }).boundingBox()
-  expect(botaoDepois!.x).toBe(botaoAntes!.x)   // só o conteúdo abaixo alarga, o cabeçalho fica onde está
+  // Só o conteúdo abaixo alarga, o cabeçalho fica onde está; dentro dele a linha rola até a parte aberta.
+  expect(await partes.boundingBox()).toEqual(linhaAntes)
 
   const resumo = await page.getByRole('region', { name: 'Resumo da conferência' }).boundingBox()
   const lista = page.getByRole('region', { name: 'Intervalos entre coletas' })
@@ -1458,12 +1458,12 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   recusasDoServidor()
 })
 
-test('as cinco partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
+test('as seis partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('?parte=conferencia')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Categorias', 'Conferência', 'Extratos'])
+  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos', 'Categorias', 'Conferência', 'Extratos'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(await linha.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)   // não cabem: a linha anda
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
@@ -1472,7 +1472,7 @@ test('as cinco partes ficam numa linha que anda para o lado num iPhone de 320 px
     expect(caixa.width).toBeGreaterThanOrEqual(44)
     expect(caixa.height).toBeGreaterThanOrEqual(44)
   }
-  const aberta = (await botoes.nth(3).boundingBox())!   // a parte aberta já foi trazida à vista
+  const aberta = (await linha.getByRole('button', { name: 'Conferência' }).boundingBox())!   // a parte aberta já foi trazida à vista
   expect(aberta.x).toBeGreaterThanOrEqual(0)
   expect(aberta.x + aberta.width).toBeLessThanOrEqual(320)
   await linha.getByRole('button', { name: 'Transações' }).click()

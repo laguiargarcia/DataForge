@@ -23,8 +23,9 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,
   same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk waits until v2 is stable (Lucas,
   2026-12-01; `docs/architecture-v2/operations.md`, df-8x0m.19).
-- Restoring is unzipping by hand: the backup job writes the zips and `backup.json`, how its last run
-  ended (`backup_dados.py`, `registrar_backup.py`; df-fghwr), and restores nothing.
+- Restoring is unzipping by hand: the backup job only checks each new zip by restoring it into a temp
+  folder, never over the real data ([backup](casa.pipeline.backupDados.md), "Rules and invariants"; df-x53m1).
+  Besides the zips it writes `backup.json`, how its last run ended (`registrar_backup.py`; df-fghwr).
 
 ## Rules and invariants
 

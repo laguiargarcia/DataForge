@@ -1,17 +1,26 @@
-"""The shopping list (df-8x0m.23.20.1): its routes under /api/lista, behind the login, saving in
-the app database named by NINHO_BANCO. Items and people are invented."""
+"""The shopping lists (df-8x0m.23.20.1, df-jck71.1): their routes under /api/lista, behind the login,
+saving in the app database named by NINHO_BANCO. Items and people are invented."""
+import contextlib
+import itertools
 import sqlite3
+import threading
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from ninho.lista import itens
 from ninho.servidor import banco as banco_do_app
+from ninho.servidor import campos
 from ninho.servidor import pessoas
 from tests.ninho.conftest import AUTH, BETO, Cliente
 
 ROTAS = [("get", "/api/lista/itens", None), ("post", "/api/lista/itens", {"texto": "pão"}),
          ("patch", "/api/lista/itens/x", {"comprado": True}), ("delete", "/api/lista/itens/x", None),
-         ("post", "/api/lista/limpar-comprados", None)]
+         ("post", "/api/lista/limpar-comprados", None), ("get", "/api/lista/listas", None),
+         ("post", "/api/lista/listas", {"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"}),
+         ("patch", "/api/lista/listas/x", {"nome": "y"}), ("delete", "/api/lista/listas/x", None)]
+HORA = "2026-01-01T00:00:00+00:00"
 
 
 @pytest.fixture
@@ -148,7 +157,7 @@ def test_o_item_sobrevive_a_reabrir_o_banco(lista, banco):
         nomes = {linha[0] for linha in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     finally:
         conn.close()
-    assert nomes - {"pessoas", "sessoes"} == {"lista_itens"}   # the module's tables carry its prefix; the others are the server's
+    assert nomes - {"pessoas", "sessoes"} == {"lista_itens", "lista_listas"}   # the module's tables carry its prefix; the others are the server's
     assert _textos(Cliente()) == [("azeite", False)]
 
 
@@ -186,3 +195,246 @@ def test_ninho_banco_inutil_e_503_em_toda_rota(lista, banco, tmp_path, monkeypat
     for metodo, caminho, corpo in ROTAS:
         assert lista.request(metodo, caminho, json=corpo, auth=AUTH).status_code == 503
     assert lista.get("/api/eu", auth=AUTH).status_code == 503
+
+
+# The lists (df-jck71.1): every item on one list; the first use makes Mercado and Diversos.
+
+def _listas(lista):
+    r = lista.get("/api/lista/listas", auth=AUTH)
+    assert r.status_code == 200, r.text
+    return r.json()["listas"]
+
+
+def _criar_lista(lista, **campos):
+    r = lista.post("/api/lista/listas", json={"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"} | campos, auth=AUTH)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_o_primeiro_uso_cria_mercado_e_diversos(lista):
+    assert [(li["nome"], li["icone"], li["cor"], li["fixada"], li["arquivada"], li["ordem"]) for li in _listas(lista)] == [
+        ("Mercado", "🛒", "#addcaa", False, False, 0), ("Diversos", "📦", "#99b2d9", False, False, 1)]
+
+
+def test_sem_lista_id_o_item_vai_para_a_primeira_lista_aberta(lista):
+    mercado, diversos = _listas(lista)
+    assert _adicionar(lista, "pão")["lista_id"] == mercado["id"]
+    lista.patch(f"/api/lista/listas/{mercado['id']}", json={"arquivada": True}, auth=AUTH)
+    assert _adicionar(lista, "pilha")["lista_id"] == diversos["id"]
+    lista.patch(f"/api/lista/listas/{diversos['id']}", json={"arquivada": True}, auth=AUTH)
+    r = lista.post("/api/lista/itens", json={"texto": "sal"}, auth=AUTH)
+    assert (r.status_code, r.json()["detail"]) == (422, "não há lista aberta para o item")
+
+
+def test_com_lista_id_o_item_vai_para_ela_e_volta_com_ela(lista):
+    _mercado, diversos = _listas(lista)
+    r = lista.post("/api/lista/itens", json={"texto": "pilha", "lista_id": diversos["id"]}, auth=AUTH)
+    assert r.status_code == 201
+    assert r.json()["lista_id"] == diversos["id"]
+    assert [i["lista_id"] for i in lista.get("/api/lista/itens", auth=AUTH).json()["itens"]] == [diversos["id"]]
+
+
+def test_item_numa_lista_desconhecida_e_404_e_nada_entra(lista):
+    r = lista.post("/api/lista/itens", json={"texto": "pão", "lista_id": "nao-existe"}, auth=AUTH)
+    assert (r.status_code, r.json()["detail"]) == (404, "lista não encontrada")
+    assert _textos(lista) == []
+
+
+def test_limpar_comprados_de_uma_lista_so_limpa_ela(lista):
+    mercado, diversos = _listas(lista)
+    for texto, lista_id in (("leite", mercado["id"]), ("pilha", diversos["id"])):
+        item = lista.post("/api/lista/itens", json={"texto": texto, "lista_id": lista_id}, auth=AUTH).json()
+        lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH)
+    r = lista.post("/api/lista/limpar-comprados", json={"lista_id": diversos["id"]}, auth=AUTH)
+    assert r.json() == {"apagados": 1}
+    assert _textos(lista) == [("leite", True)]
+    r = lista.post("/api/lista/limpar-comprados", json={"lista_id": "nao-existe"}, auth=AUTH)
+    assert (r.status_code, r.json()["detail"]) == (404, "lista não encontrada")
+    assert _textos(lista) == [("leite", True)]
+
+
+def test_criar_uma_lista_vai_para_o_fim(lista):
+    nova = _criar_lista(lista, fixada=True)
+    assert {k: v for k, v in nova.items() if k not in ("id", "criada_em")} == {
+        "nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2", "fixada": True, "arquivada": False, "ordem": 2}
+    assert [li["nome"] for li in _listas(lista)] == ["Mercado", "Diversos", "Farmácia"]
+
+
+@pytest.mark.parametrize("campos", [
+    {"nome": ""}, {"nome": "  "}, {"nome": "x" * (itens.LIMITE_NOME + 1)}, {"nome": "a\nb"}, {"icone": ""},
+    {"icone": "x" * (itens.LIMITE_ICONE + 1)}, {"cor": "azul"}, {"cor": "#fff"}, {"fixada": "sim"}, {"fixada": 1},
+    {"ordem": 3}, {"dono": None}])
+def test_lista_invalida_e_422_e_nada_entra(lista, campos):
+    corpo = {"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"} | campos
+    assert lista.post("/api/lista/listas", json=corpo, auth=AUTH).status_code == 422
+    assert len(_listas(lista)) == 2
+
+
+@pytest.mark.parametrize("falta", ["nome", "icone", "cor"])
+def test_lista_sem_nome_icone_ou_cor_e_422(lista, falta):
+    corpo = {k: v for k, v in {"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"}.items() if k != falta}
+    assert lista.post("/api/lista/listas", json=corpo, auth=AUTH).status_code == 422
+
+
+def test_editar_muda_so_o_que_veio(lista):
+    mercado = _listas(lista)[0]
+    r = lista.patch(f"/api/lista/listas/{mercado['id']}", json={"nome": " Feira ", "cor": "#BFE0E3"}, auth=AUTH)
+    assert r.status_code == 200
+    assert r.json() == mercado | {"nome": "Feira", "cor": "#bfe0e3"}
+    r = lista.patch(f"/api/lista/listas/{mercado['id']}", json={"fixada": True, "arquivada": True, "ordem": -5}, auth=AUTH)
+    assert r.json() == mercado | {"nome": "Feira", "cor": "#bfe0e3", "fixada": True, "arquivada": True, "ordem": -5}
+    assert [li["nome"] for li in _listas(lista)] == ["Feira", "Diversos"]
+
+
+@pytest.mark.parametrize("corpo", [{"nome": ""}, {"cor": "x"}, {"ordem": campos.LIMITE_ORDEM + 1}, {"ordem": True},
+                                   {"arquivada": None}, {"tipo": "desejos"}])
+def test_edicao_invalida_e_422_e_nada_muda(lista, corpo):
+    mercado = _listas(lista)[0]
+    assert lista.patch(f"/api/lista/listas/{mercado['id']}", json=corpo, auth=AUTH).status_code == 422
+    assert _listas(lista)[0] == mercado
+
+
+def test_so_a_lista_vazia_se_apaga(lista):
+    mercado, diversos = _listas(lista)
+    item = _adicionar(lista, "pão")
+    lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH)
+    r = lista.delete(f"/api/lista/listas/{mercado['id']}", auth=AUTH)
+    assert (r.status_code, r.json()["detail"]) == (422, "a lista tem itens: só uma lista vazia se apaga")
+    assert lista.delete(f"/api/lista/listas/{diversos['id']}", auth=AUTH).status_code == 204
+    assert [li["id"] for li in _listas(lista)] == [mercado["id"]]
+
+
+@pytest.mark.parametrize(("metodo", "corpo"), [("PATCH", {"nome": "x"}), ("DELETE", None)])
+def test_lista_desconhecida_e_404(lista, metodo, corpo):
+    r = lista.request(metodo, "/api/lista/listas/nao-existe", json=corpo, auth=AUTH)
+    assert (r.status_code, r.json()["detail"]) == (404, "lista não encontrada")
+
+
+def _banco_de_antes_das_listas(conn, linhas):
+    conn.execute(itens._TABELA)
+    with conn:
+        conn.executemany("INSERT INTO lista_itens (id, texto, comprado, adicionado_por, criado_em, comprado_em) "
+                         "VALUES (?, ?, ?, ?, ?, ?)", linhas)
+
+
+def _itens_crus(conn):
+    return conn.execute("SELECT * FROM lista_itens ORDER BY rowid").fetchall()
+
+
+_LINHAS = st.lists(st.tuples(st.text(min_size=1, max_size=8), st.text(max_size=8), st.booleans(), st.text(max_size=5),
+                             st.just(HORA), st.none() | st.just(HORA)),
+                   max_size=6, unique_by=lambda linha: linha[0])
+
+
+@given(_LINHAS)
+def test_a_migracao_poe_todo_item_no_mercado_sem_perder_nem_mudar_nada(linhas):
+    """Whatever the list held before the lists, every row stays as it was, now in Mercado."""
+    with contextlib.closing(sqlite3.connect(":memory:")) as conn:
+        _banco_de_antes_das_listas(conn, [(i, t, int(c), q, h, e) for i, t, c, q, h, e in linhas])
+        antes = _itens_crus(conn)
+        listas = itens.listar_listas(conn)
+        assert [li["nome"] for li in listas] == ["Mercado", "Diversos"]
+        mercado = listas[0]
+        assert _itens_crus(conn) == [(*linha, mercado["id"]) for linha in antes]
+
+
+def test_a_migracao_roda_uma_vez_so(banco):
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None)])
+        itens.listar(conn)
+        migrado = (_itens_crus(conn), itens.listar_listas(conn))
+        assert [li["nome"] for li in migrado[1]] == ["Mercado", "Diversos"]
+    with banco_do_app.aberto(banco) as conn:
+        itens.listar(conn)
+        assert migrado == (_itens_crus(conn), itens.listar_listas(conn))
+
+
+def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch):
+    """Both connections find no lists before either migrates: the check inside the write transaction
+    lets the second one through without migrating again."""
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None)])
+    juntas = threading.Barrier(2, timeout=5)
+    com_listas, primeira = itens._com_listas, threading.local()
+
+    def com_listas_depois_da_outra(conn):
+        resposta = com_listas(conn)
+        if not getattr(primeira, "passou", False):
+            primeira.passou = True
+            with contextlib.suppress(threading.BrokenBarrierError):
+                juntas.wait()
+        return resposta
+
+    monkeypatch.setattr(itens, "_com_listas", com_listas_depois_da_outra)
+    erros: list[Exception] = []
+
+    def primeiro_uso():
+        with banco_do_app.aberto(banco) as conn:
+            try:
+                itens.listar(conn)
+            except Exception as erro:   # noqa: BLE001 -- handed to the main thread
+                erros.append(erro)
+
+    usos = [threading.Thread(target=primeiro_uso) for _ in range(2)]
+    for uso in usos:
+        uso.start()
+    for uso in usos:
+        uso.join(timeout=30)
+    assert erros == []
+    with banco_do_app.aberto(banco) as conn:   # read apart from the rules, whose check is held above
+        assert conn.execute("SELECT COUNT(*) FROM lista_listas").fetchone() == (2,)
+
+
+def test_a_migracao_que_falha_no_meio_deixa_o_banco_como_estava(banco, monkeypatch):
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None)])
+        antes = _itens_crus(conn)
+        inserir, chamadas = itens._inserir_lista, itertools.count()
+
+        def falha_na_segunda(*args):
+            if next(chamadas) == 1:
+                raise RuntimeError("queda no meio da migração")
+            return inserir(*args)
+
+        monkeypatch.setattr(itens, "_inserir_lista", falha_na_segunda)
+        with pytest.raises(RuntimeError):
+            itens.listar(conn)
+        assert not itens._com_listas(conn)
+        assert _itens_crus(conn) == antes
+
+
+def test_apagar_a_lista_enquanto_um_item_entra_nela_nao_deixa_item_sem_lista(lista, banco, monkeypatch):
+    """Adding checks the list and inserts in one write transaction: a delete that comes between the
+    check and the insert waits for it, finds the item and is refused."""
+    diversos = _listas(lista)[1]
+    checou, apagou = threading.Event(), threading.Event()
+    uma_lista, de_quem_adiciona = itens._uma_lista, threading.local()
+
+    def uma_lista_e_espera(conn, id_):
+        resposta = uma_lista(conn, id_)
+        if getattr(de_quem_adiciona, "sim", False):
+            checou.set()
+            apagou.wait(timeout=1)   # without the transaction, the delete ends here, before the insert
+        return resposta
+
+    monkeypatch.setattr(itens, "_uma_lista", uma_lista_e_espera)
+
+    def adicionar():
+        de_quem_adiciona.sim = True
+        with banco_do_app.aberto(banco) as conn:
+            itens.adicionar(conn, "pilha", "ana", diversos["id"])
+
+    def apagar():
+        checou.wait(timeout=5)
+        with banco_do_app.aberto(banco) as conn, contextlib.suppress(itens.Invalido):
+            itens.apagar_lista(conn, diversos["id"])
+        apagou.set()
+
+    threads = [threading.Thread(target=adicionar), threading.Thread(target=apagar)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert {i["lista_id"] for i in lista.get("/api/lista/itens", auth=AUTH).json()["itens"]} <= {
+        li["id"] for li in _listas(lista)}
+    assert diversos["id"] in {li["id"] for li in _listas(lista)}

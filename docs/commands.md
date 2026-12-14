@@ -718,20 +718,29 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   not of hers, 503 naming the table not published (df-5exw.9).
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
-**The shopping list** (`ninho/lista`, df-8x0m.23.20.1): one list shared by everyone, in the table
-`lista_itens` of `NINHO_BANCO`. Items are `{id, texto, comprado, adicionado_por, criado_em,
-comprado_em}` (times in UTC ISO); `adicionado_por` is the name of the person logged in, as it is
-stored. Every route needs a person with the module `lista`; 503 without `NINHO_BANCO`.
+**The shopping lists** (`ninho/lista`, df-8x0m.23.20.1, lists df-jck71): lists shared by everyone, in
+the tables `lista_listas` and `lista_itens` of `NINHO_BANCO`. A list is `{id, nome, icone, cor, fixada,
+arquivada, ordem, criada_em}`; the first use makes Mercado and Diversos and puts the items from before in
+Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id}` (times in
+UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored. Every route needs a
+person with the module `lista`; 503 without `NINHO_BANCO`.
 
 ```bash
 NINHO_BANCO=<a folder that exists>/ninho.db uvicorn ninho.servidor.app:app --port 8100
-curl -b ninho.cookies http://127.0.0.1:8100/api/lista/itens          # {"itens": [...]}: to buy first (newest on top), then the bought ones
-curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "pão"}' \
-  http://127.0.0.1:8100/api/lista/itens                                    # 201 with the item; empty or over 200 characters: 422
+curl -b ninho.cookies http://127.0.0.1:8100/api/lista/listas         # {"listas": [...]}: in their order
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"}' \
+  http://127.0.0.1:8100/api/lista/listas                                   # 201 at the end of the order (fixada, arquivada optional); bad field: 422
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"arquivada": true}' \
+  http://127.0.0.1:8100/api/lista/listas/<id>                              # nome, icone, cor, fixada, arquivada, ordem; unknown id: 404
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/listas/<id>        # 204; with items: 422; unknown id: 404
+curl -b ninho.cookies http://127.0.0.1:8100/api/lista/itens          # {"itens": [...]} of every list: to buy first (newest on top), then the bought ones
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "pão", "lista_id": "<id>"}' \
+  http://127.0.0.1:8100/api/lista/itens                                    # 201 with the item; no lista_id: the first list not archived; unknown list: 404; empty or over 200 characters: 422
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprado": true}' \
   http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
-curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/lista/limpar-comprados     # {"apagados": n}
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
+  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"apagados": n}, of that list (unknown: 404); no body: of every list
 ```
 
 - Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list
@@ -913,7 +922,9 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
 - CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py` (the page's
   files exist, its icons are the two expected) and uploads the build as artifact `telas-dist`; `windows-smoke`
   downloads it before `uv build` and checks the ninho wheel's copy with `--installed`. Prod's screens are built on
-  Linux too (`deploy.sh`, in WSL). The browser test stays local.
+  Linux too (`deploy.sh`, in WSL). CI job `e2e-telas` runs every browser test (`npm run test:e2e`, Chromium)
+  and `scripts/ci_e2e_telas.py`, which fails it on a failed, skipped or retried test, or none (df-t9lt);
+  only a docs-only PR and a push of a tested tree skip it.
 
 ### The Android shell (`ninho/celular`, df-8x0m.23.8.3)
 

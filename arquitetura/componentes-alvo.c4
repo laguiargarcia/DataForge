@@ -141,7 +141,7 @@ model {
     listaAlvo = componente 'Lista de compras' {
       #servidoPelaProd
       link ../docs/caixas/casa.ninho.lista.md 'doc'
-      description 'Rotas /api/lista e as regras dos itens (texto, comprado, quem adicionou) na tabela lista_itens do ninho.db, criada no primeiro uso'
+      description 'Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso'
       technology 'Python, FastAPI, SQLite'
       metadata {
         codigo ['ninho/lista']
@@ -209,7 +209,7 @@ model {
     financasTelasAlvo = componente 'Tela de finanças' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.financasTelas.md 'doc'
-      description 'As cinco partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)'
+      description 'As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)'
       technology 'React, TypeScript'
       metadata {
         codigo ['ninho/telas/src/financas']
@@ -464,9 +464,9 @@ model {
       codigo ['ninho/desejos/desejos.py']
     }
   }
-  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)' {
+  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
     metadata {
-      codigo ['ninho/desejos/rotas.py']
+      codigo ['ninho/desejos/rotas.py', 'ninho/desejos/desejos.py']
     }
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Pede o job (run --detach) e acompanha (run-state --wait) pela CLI' {
@@ -511,9 +511,9 @@ model {
       codigo ['ninho/financas/rotas.py']
     }
   }
-  casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias)' {
+  casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
     metadata {
-      codigo ['ninho/lista/rotas.py']
+      codigo ['ninho/lista/rotas.py', 'ninho/lista/itens.py']
     }
   }
   casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.bancoAppAlvo 'Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões' {

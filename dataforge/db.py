@@ -103,6 +103,10 @@ _ADDED_INDEXES = ("CREATE INDEX IF NOT EXISTS ix_execucoes_run_id ON execucoes (
 # CREATE/ALTER: the schema is there, so checking again is enough (df-n8ac.23).
 _CREATED_MEANWHILE = ("already exists", "duplicate column name")
 _SCHEMA_ATTEMPTS = 3
+# How long a statement waits for another connection's write lock before "database is locked". The
+# tasks of one level write their rows from parallel threads, and on a loaded disk one commit took
+# longer than sqlite3's default 5 s, which killed the whole run (df-9xz71).
+BUSY_TIMEOUT_SECONDS = 30
 
 
 def init_db(db_url: str):
@@ -118,7 +122,8 @@ def init_db(db_url: str):
     cannot be deleted or replaced meanwhile) and warning `unclosed database` (df-n8ac.19). An
     in-memory database lives in its connection, so it keeps SQLAlchemy's default pool."""
     in_memory = make_url(db_url).database in (None, "", ":memory:")
-    engine = create_engine(db_url, poolclass=None if in_memory else NullPool)
+    engine = create_engine(db_url, poolclass=None if in_memory else NullPool,
+                           connect_args={"timeout": BUSY_TIMEOUT_SECONDS})
     with _SCHEMA_LOCK:
         for attempt in range(_SCHEMA_ATTEMPTS):
             try:

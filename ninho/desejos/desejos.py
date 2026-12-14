@@ -26,7 +26,6 @@ of them is deleted when it is hidden or the wish moves onto it (df-q0f5n.8). Eve
 of a wish through its list, goes through ``_VISIVEIS``, which takes the person asking as its first
 parameter; the other reads of the lists (the migration, ``_lista_de``, the end of the order) never
 depend on a hidden list."""
-import re
 import sqlite3
 import unicodedata
 import uuid
@@ -36,11 +35,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
+from ninho.servidor import campos
+from ninho.servidor.campos import Invalido
+
 LIMITE_TITULO = 200
 LIMITE_ANOTACAO = 2000
 LIMITE_ANOTACOES = 50   # notes per wish
 LIMITE_NOME = 60
-LIMITE_ORDEM = 1_000_000   # a place in the order, either way: SQLite keeps it an integer
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 TIPOS = ("desejos", "simples")
 COR_DAS_MIGRADAS, ICONE_DAS_MIGRADAS = "#99b2d9", "\U0001F381"   # the brand blue and a gift
@@ -96,10 +97,6 @@ class Casa:
     """The people of the house, as the caller hands them."""
     nomes: Mapping[str, str]       # id -> name, of everyone
     com_modulo: Collection[str]    # the ids of who has the module ``desejos``
-
-
-class Invalido(ValueError):
-    """A title, note, owner or list field that cannot be kept, or a list that cannot be deleted."""
 
 
 class Ausente(LookupError):
@@ -446,33 +443,15 @@ def _tipo(tipo: object) -> str:
     return tipo
 
 
-def _cor(cor: object) -> str:
-    if not isinstance(cor, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", cor.strip()):
-        raise Invalido("a cor tem de ser #rrggbb")
-    return cor.strip().lower()
-
-
-def _marca(valor: object, campo: str) -> int:
-    if not isinstance(valor, bool):
-        raise Invalido(f"{campo} tem de ser verdadeiro ou falso")
-    return int(valor)
-
-
-def _ordem(ordem: object) -> int:
-    if not isinstance(ordem, int) or isinstance(ordem, bool) or abs(ordem) > LIMITE_ORDEM:
-        raise Invalido(f"ordem tem de ser um número inteiro entre -{LIMITE_ORDEM} e {LIMITE_ORDEM}")
-    return ordem
-
-
 # What a list may change, each with its check; the owner is fixed at creation.
 _EDITAVEIS: dict[str, Callable[[object], object]] = {
     "tipo": _tipo,
     "nome": lambda nome: _texto(nome, LIMITE_NOME, "o nome"),
     "icone": lambda icone: _texto(icone, LIMITE_ICONE, "o ícone"),
-    "cor": _cor,
-    "fixada": lambda fixada: _marca(fixada, "fixada"),
-    "arquivada": lambda arquivada: _marca(arquivada, "arquivada"),
-    "ordem": _ordem,
+    "cor": campos.cor,
+    "fixada": lambda fixada: campos.marca(fixada, "fixada"),
+    "arquivada": lambda arquivada: campos.marca(arquivada, "arquivada"),
+    "ordem": campos.ordem,
 }
 _NA_CRIACAO = ("nome", "icone", "cor", "tipo", "fixada", "arquivada")   # a new list goes at the end of the order
 

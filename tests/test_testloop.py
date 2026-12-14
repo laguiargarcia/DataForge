@@ -7,6 +7,10 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "testloop"))
+
+from diffcover_cmd import PRODUCT  # the test loop tools are scripts, not an installed package
+
 pytestmark = pytest.mark.integration
 
 CLI = Path(__file__).resolve().parent.parent / "scripts" / "testloop" / "cli.py"
@@ -584,6 +588,24 @@ def test_diff_cover_judges_a_workspaces_scripts_with_its_own_tests(change_repo):
     assert "workspaces/W/scripts/calc.py" in proc.stdout
 
     (ws / "tests" / "test_triple.py").write_text("from calc import triple\n\n\ndef test_triple():\n    assert triple(1) == 3\n")
+    proc = run(change_repo, "diff-cover", "--compare-branch", "main")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
+def test_diff_cover_judges_the_product_with_the_engine_tests(change_repo):
+    """df-0gtj.1: a new line of the product's package no test runs is listed, as tests-shard measures it in CI."""
+    pkg = PRODUCT[-1]  # the product's folder, by the tool's own list: these tooling tests name no product
+    (change_repo / pkg).mkdir()
+    (change_repo / pkg / "__init__.py").write_text("")
+    (change_repo / pkg / "casa.py").write_text("def nome():\n    return 'casa'\n")
+    _git(change_repo, "add", pkg)  # staged: diff-cover does not read untracked files
+    proc = run(change_repo, "diff-cover", "--compare-branch", "main")
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert f"{pkg}/casa.py" in proc.stdout
+
+    (change_repo / "tests" / "test_casa.py").write_text(
+        f"from {pkg}.casa import nome\n\n\ndef test_nome():\n    assert nome() == 'casa'\n"
+    )
     proc = run(change_repo, "diff-cover", "--compare-branch", "main")
     assert proc.returncode == 0, proc.stdout + proc.stderr
 

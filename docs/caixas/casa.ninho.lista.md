@@ -1,6 +1,6 @@
 ---
 topic: "Lista de compras"
-read_when: "When changing the shopping list's routes (/api/lista) or the rules and table of its items"
+read_when: "When changing the shopping lists' routes (/api/lista) or the rules and tables of the lists and their items"
 code:
   - ninho/lista
 status: pronto
@@ -8,32 +8,40 @@ status: pronto
 
 # Lista de compras
 
-One shopping list shared by everyone in the house (df-8x0m.23.20). It follows the module contract
-(`docs/architecture-v2/server-modules.md:14-17`); the agenda will take the same mould.
+Shopping lists shared by everyone in the house (df-8x0m.23.20; lists df-jck71.1): Mercado, Diversos
+and any the house makes. It follows the module contract (`docs/architecture-v2/server-modules.md:14-17`).
 
 ## What it does, and what not
 
 - Serves `/api/lista` (`ninho/lista/rotas.py::rotas`; what each route takes and answers:
-  `docs/commands.md`, "The shopping list"), with the rules in `ninho/lista/itens.py`, `::listar` to `::limpar_comprados`.
+  `docs/commands.md`, "The shopping lists"), with the rules in `ninho/lista/itens.py`: the items
+  (`::listar` to `::limpar_comprados`) and the lists (`::listar_listas` to `::apagar_lista`).
 - `rotas.py` only translates to HTTP; the rules have no FastAPI (`itens.py:1-2`).
 - Does not check who calls: the [núcleo](casa.ninho.servidor.md) mounts it behind the login and
-  the module `lista` (`ninho/servidor/app.py:88`). No item is anyone's: everyone sees all.
+  the module `lista` (`ninho/servidor/app.py:88`). No list or item is anyone's: everyone sees all.
 - Uses no lake and asks the engine for nothing.
 
 ## Rules and invariants
 
 - An item's text loses the spaces at its ends, must not be empty, has at most 200 characters and
   no line break, tab, NUL or other control character (an emoji's joiner stays)
-  (`ninho/lista/itens.py::LIMITE`, `::adicionar`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
+  (`ninho/lista/itens.py::LIMITE`, `::_texto`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
 - Marking bought keeps the time; unmarking clears it (`ninho/lista/itens.py::marcar`).
 - Order: items to buy, newest first; then bought ones, most recently bought first (`ninho/lista/itens.py::listar`).
-- Its table: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping list".
+- Every item is on one list (`lista_id`). A new item without `lista_id` goes to the first list not
+  archived, so a screen from before the lists keeps adding; with none, 422 (`ninho/lista/itens.py::_destino`).
+- A list has a name (at most 60 characters), an icon (at most 16), a colour `#rrggbb`, pinned,
+  archived and a place in the order; only an empty list is deleted (`ninho/lista/itens.py::_EDITAVEIS`, `::apagar_lista`).
+- The first use of a database from before the lists makes Mercado and Diversos and puts every item
+  in Mercado, once, in one write transaction checked again inside it (`ninho/lista/itens.py::_migrar`).
+- "Limpar comprados" clears one list (an unknown one is 404), or every list without `lista_id` (`ninho/lista/itens.py::limpar_comprados`).
+- Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 
 ## How to run and test
 
-Routes and run commands: `docs/commands.md`, "The shopping list".
+Routes and run commands: `docs/commands.md`, "The shopping lists".
 
 ```bash
 pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
@@ -51,7 +59,7 @@ pytest tests/ninho/test_lista.py   # fake people from tests/ninho/conftest.py
 | Screen of the list → here (`/api/lista`) | `docs/architecture-v2/server-modules.md` |
 | [Núcleo](casa.ninho.servidor.md) → here: mounts the router for module `lista` | `docs/architecture-v2/server-modules.md` |
 | Here → núcleo: person of the session, connection (`dependencias`) | `docs/architecture-v2/server-modules.md` |
-| Here → [ninho.db](casa.bancoNinho.md): `lista_itens` | `docs/architecture-v2/server-modules.md` (Tables) |
+| Here → [ninho.db](casa.bancoNinho.md): `lista_listas`, `lista_itens` | `docs/architecture-v2/server-modules.md` (Tables) |
 
 ## Target
 

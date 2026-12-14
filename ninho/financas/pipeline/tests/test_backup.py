@@ -5,12 +5,14 @@
 # under tmp_path: _workspace_root is that workspace, so connections.yaml and --destino resolve there
 # (a __file__ pointing there would do the same, but coverage then drops the script). Never touches
 # real data.
+import filecmp
 import shutil
 import sqlite3
 import sys
 import zipfile
 from pathlib import Path, PurePosixPath
 
+import pytest
 import yaml
 
 from tests import _delta_util
@@ -49,8 +51,8 @@ def _workspace(tmp_path: Path, with_app_db: bool = True) -> Path:
     return ws
 
 
-def _run(ws: Path, destino: str, manter: int, *mais: str, code: Path | None = None) -> int:
-    """The script's exit code: 0 when it ran to the end, 1 when it stopped with a SystemExit message.
+def _run(ws: Path, destino: str, manter: int, *mais: str, code: Path | None = None) -> int | str:
+    """0 when the script ran to the end; when it stopped, its SystemExit code or message.
     `code` is the workspace folder with connections.yaml when it is not `ws` itself."""
     ns = exec_functions({"__file__": str(_SCRIPT)})
     ns["_workspace_root"] = lambda: code or ws
@@ -58,7 +60,7 @@ def _run(ws: Path, destino: str, manter: int, *mais: str, code: Path | None = No
     try:
         exec(_CODE, ns)
     except SystemExit as fim:
-        return fim.code if isinstance(fim.code, int) else 1
+        return fim.code
     finally:
         sys.argv = old_argv
     return 0
@@ -221,11 +223,92 @@ def test_missing_raw_fails_and_creates_nothing(tmp_path):
     assert not (tmp_path / "backups").exists()
 
 
-def test_a_zip_that_fails_its_check_is_removed_and_nothing_is_kept(tmp_path, monkeypatch):
+def test_a_run_ends_with_the_restore_check_of_the_copy(tmp_path, capsys):
+    """df-x53m1: the zip is restored in a temp folder and compared with the origin; the output records it."""
     ws = _workspace(tmp_path)
-    monkeypatch.setattr(zipfile.ZipFile, "testzip", lambda self: "ninho.db")
-    assert _run(ws, "../backups", 3) != 0
-    assert list((tmp_path / "backups").iterdir()) == []   # neither the final zip nor the .parcial
+    assert _run(ws, "../backups", 3) == 0
+    assert ("conferência ok: restaurado numa pasta temporária, 2 arquivo(s) iguais à origem, "
+            "integrity_check do ninho.db ok") in capsys.readouterr().out
+
+
+def _corrupt_the_zip_after_writing(monkeypatch):
+    """Flips one byte in the middle of the compressed ninho.db once the zip is written: what a bad disk does."""
+    close = zipfile.ZipFile.close
+
+    def close_and_corrupt(self):
+        writing = self.mode == "w" and self.fp is not None
+        close(self)
+        if writing:
+            with zipfile.ZipFile(self.filename) as z:
+                info = z.getinfo("ninho.db")
+            alvo = info.header_offset + 30 + len(info.filename) + len(info.extra) + info.compress_size // 2
+            dados = bytearray(Path(self.filename).read_bytes())
+            dados[alvo] ^= 0xFF
+            Path(self.filename).write_bytes(dados)
+
+    monkeypatch.setattr(zipfile.ZipFile, "close", close_and_corrupt)
+
+
+def test_a_corrupted_zip_fails_its_check_and_nothing_is_kept(tmp_path, monkeypatch):
+    ws = _workspace(tmp_path)
+    _run(ws, "../backups", 3)
+    (bom,) = sorted((tmp_path / "backups").glob("getfinance-*.zip"))
+    _corrupt_the_zip_after_writing(monkeypatch)
+    fim = _run(ws, "../backups", 1)
+    assert "conferência da cópia falhou" in fim
+    assert "o zip não se restaura" in fim
+    assert list((tmp_path / "backups").iterdir()) == [bom]   # no new zip, no .parcial, and the good one is not rotated out
+
+
+def test_a_file_that_comes_back_different_from_the_origin_fails_the_check(tmp_path, monkeypatch):
+    ws = _workspace(tmp_path)
+    write = zipfile.ZipFile.write
+
+    def write_other_bytes(self, filename, arcname=None, *args, **kwargs):
+        if arcname and arcname.startswith("raw/"):
+            return self.writestr(arcname, b"other-bytes")
+        return write(self, filename, arcname, *args, **kwargs)
+
+    monkeypatch.setattr(zipfile.ZipFile, "write", write_other_bytes)
+    fim = _run(ws, "../backups", 3)
+    assert "raw/transactions/ingestion_date=2026-11-01/data.parquet não volta igual à origem" in fim
+    assert list((tmp_path / "backups").iterdir()) == []
+
+
+def test_an_unforeseen_error_during_the_check_leaves_no_partial_zip(tmp_path, monkeypatch):
+    """A failure outside the listed problems (an origin file gone, a full disk) still fails the job, and the
+    .parcial goes with it: the rotation only sees finished zips, so a leftover would stay forever."""
+    ws = _workspace(tmp_path)
+
+    def origin_gone(*_args, **_kwargs):
+        raise FileNotFoundError("origem sumiu")
+
+    monkeypatch.setattr(filecmp, "cmp", origin_gone)
+    with pytest.raises(FileNotFoundError):
+        _run(ws, "../backups", 3)
+    assert list((tmp_path / "backups").iterdir()) == []
+
+
+def test_an_app_database_that_fails_integrity_check_fails_the_backup(tmp_path):
+    """The backup API copies pages as they are: a damaged index in ninho.db reaches the copy, and the
+    integrity_check of the restored copy says so."""
+    ws = _workspace(tmp_path, with_app_db=False)
+    (tmp_path / "ninho-dados").mkdir()
+    banco = tmp_path / "ninho-dados" / "ninho.db"
+    conn = sqlite3.connect(banco)
+    conn.execute("CREATE TABLE lista_itens (texto TEXT)")
+    conn.execute("CREATE INDEX lista_texto ON lista_itens (texto)")
+    conn.executemany("INSERT INTO lista_itens VALUES (?)", [(f"item-{i}",) for i in range(50)])
+    conn.commit()
+    (raiz_do_indice,) = conn.execute("SELECT rootpage FROM sqlite_master WHERE name = 'lista_texto'").fetchone()
+    (pagina,) = conn.execute("PRAGMA page_size").fetchone()
+    conn.close()
+    dados = bytearray(banco.read_bytes())
+    dados[(raiz_do_indice - 1) * pagina + 100:(raiz_do_indice - 1) * pagina + 200] = b"\xff" * 100
+    banco.write_bytes(dados)
+    fim = _run(ws, "../backups", 3)
+    assert "ninho.db restaurado falha no integrity_check" in fim
+    assert list((tmp_path / "backups").iterdir()) == []
 
 
 def _dim_investments(ws: Path) -> dict:

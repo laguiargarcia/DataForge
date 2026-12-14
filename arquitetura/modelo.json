@@ -420,7 +420,7 @@
       "title": "Tela dos desejos"
     },
     {
-      "description": "As cinco partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
+      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
       "id": "casaAlvo.appCelularAlvo.financasTelasAlvo",
       "kind": "componente",
       "links": [
@@ -1098,7 +1098,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras dos itens (texto, comprado, quem adicionou) na tabela lista_itens do ninho.db, criada no primeiro uso",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso",
       "id": "casaAlvo.servidorAlvo.listaAlvo",
       "kind": "componente",
       "links": [
@@ -1602,7 +1602,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras dos itens (texto, comprado, quem adicionou) na tabela lista_itens do ninho.db, criada no primeiro uso",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso",
       "id": "casaHoje.ninhoHoje.listaHoje",
       "kind": "componente",
       "links": [
@@ -2097,7 +2097,7 @@
       "title": "Tela dos desejos"
     },
     {
-      "description": "As cinco partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
+      "description": "As seis partes das finanças: as transações de um mês, com a troca de mês, corrigir e desfazer a subcategoria; o resumo por categoria; os investimentos, com o apelido de cada holding; as categorias e as regras; a conferência de saldo com as explicações; e o envio de extratos em PDF. Mais o aviso de que há correções ainda não aplicadas e o aplicar, seguindo a execução até o fim (o run_id fica no navegador, para retomar depois de recarregar)",
       "id": "casaHoje.telasNinhoHoje.financasTelasHoje",
       "kind": "componente",
       "links": [
@@ -3575,17 +3575,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)",
+      "id": "casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/desejos/rotas.py"
+        "codigo": [
+          "ninho/desejos/rotas.py",
+          "ninho/desejos/desejos.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.desejosAlvo",
       "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)"
+      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
     },
     {
       "description": null,
@@ -3715,17 +3718,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão e a conexão do ninho.db (dependencias)",
+      "id": "casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo: Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/lista/rotas.py"
+        "codigo": [
+          "ninho/lista/rotas.py",
+          "ninho/lista/itens.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.listaAlvo",
       "tags": [],
       "target": "casaAlvo.servidorAlvo.nucleoAlvo",
       "technology": null,
-      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias)"
+      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
     },
     {
       "description": null,
@@ -5019,17 +5025,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)",
+      "id": "casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/desejos/rotas.py"
+        "codigo": [
+          "ninho/desejos/rotas.py",
+          "ninho/desejos/desejos.py"
+        ]
       },
       "source": "casaHoje.ninhoHoje.desejosHoje",
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)"
+      "title": "Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
     },
     {
       "description": null,
@@ -5175,17 +5184,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão e a conexão do ninho.db (dependencias)",
+      "id": "casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje: Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/lista/rotas.py"
+        "codigo": [
+          "ninho/lista/rotas.py",
+          "ninho/lista/itens.py"
+        ]
       },
       "source": "casaHoje.ninhoHoje.listaHoje",
       "tags": [],
       "target": "casaHoje.ninhoHoje.servidorHoje",
       "technology": null,
-      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias)"
+      "title": "Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)"
     },
     {
       "description": null,

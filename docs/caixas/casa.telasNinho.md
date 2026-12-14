@@ -64,8 +64,8 @@ status: pronto
 The commands (`npm ci`, `npm test`, `npm run build`, `npm run test:e2e`, `npm run dev`) and what the
 browser test needs are in [commands.md, "The ninho screen"](../commands.md). Unit tests sit next to
 the code (`src/**/*.test.ts`; a component test is a `.test.tsx` that renders it with Testing Library in
-jsdom against a fake `fetch`, e.g. `src/financas/Transacoes.test.tsx`); the browser tests are `e2e/entrar.spec.ts`, `e2e/painel.spec.ts`, `e2e/tela.spec.ts` and `e2e/agenda.spec.ts`,
-local only, against `scripts/dev/esqueleto.py` (`playwright.config.ts:51-53`).
+jsdom against a fake `fetch`, e.g. `src/financas/Transacoes.test.tsx`); the browser tests are every `e2e/*.spec.ts`, against `scripts/dev/esqueleto.py` (`playwright.config.ts`, its `webServer`),
+locally and in CI job `e2e-telas`, which also fails on a skipped test (df-t9lt).
 
 ## Known traps
 
