@@ -51,7 +51,8 @@ export const desfazerLimpeza = (ids: readonly string[]) => pedir<{ devolvidos: n
 /** O histórico de todas as listas: cada item uma vez, o comprado por último primeiro. */
 export const lerHistorico = () => pedir<{ itens: Comprado[] }>('GET', 'historico').then(c => c.itens)
 
-/** O texto comparado sem acento nem caixa: "Açúcar" e "acucar" são o mesmo item (`chave` de ninho/lista/itens.py). */
+/** O texto comparado sem acento nem caixa: "Açúcar" e "acucar" são o mesmo item. É a `chave` de
+ * ninho/lista/itens.py, salvo letras fora do português (o casefold de lá faz de "ß" "ss"). */
 export const chave = (texto: string) => texto.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** O histórico da lista <lista_id> sem o que já está nela (<naLista>), na ordem do servidor. */
