@@ -57,6 +57,34 @@ describe('linhasMudadas', () => {
   })
 })
 
+describe('linhasMudadas com linhas em branco', () => {
+  it('um teste novo com a linha em branco que o separa do vizinho marca só as linhas do teste', () => {
+    const diff = [
+      'diff --git a/e2e/a.spec.ts b/e2e/a.spec.ts',
+      '--- a/e2e/a.spec.ts',
+      '+++ b/e2e/a.spec.ts',
+      '@@ -8,0 +9,4 @@ test(',
+      "+test('novo', async () => {",
+      '+  expect(1).toBe(1)',
+      '+})',
+      '+',
+    ].join('\n')
+    expect(Object.fromEntries(linhasMudadas(diff))).toEqual({ 'e2e/a.spec.ts': [9, 10, 11] })
+  })
+
+  it('só linhas em branco acrescentadas não mudam nenhum teste', () => {
+    const diff = ['diff --git a/e2e/a.spec.ts b/e2e/a.spec.ts', '--- a/e2e/a.spec.ts', '+++ b/e2e/a.spec.ts',
+      '@@ -8,0 +9 @@', '+   '].join('\n')
+    expect(Object.fromEntries(linhasMudadas(diff))).toEqual({})
+  })
+
+  it('apagar uma linha em branco ainda marca onde ela estava', () => {
+    const diff = ['diff --git a/e2e/a.spec.ts b/e2e/a.spec.ts', '--- a/e2e/a.spec.ts', '+++ b/e2e/a.spec.ts',
+      '@@ -8 +7,0 @@', '-'].join('\n')
+    expect(Object.fromEntries(linhasMudadas(diff))).toEqual({ 'e2e/a.spec.ts': [7] })
+  })
+})
+
 describe('repeticoes', () => {
   it('reparte o orçamento entre os testes, entre 3 e 50 vezes', () => {
     expect([1, 3, 19, 1000].map(repeticoes)).toEqual([50, 50, 7, 3])

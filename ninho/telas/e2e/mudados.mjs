@@ -43,20 +43,34 @@ export function alvos(fonte, mudadas) {
 }
 
 /** As linhas mudadas, do lado novo, de cada arquivo de um `git diff --unified=0`. Uma remoção pura
- * marca a linha onde ela estava. */
+ * marca a linha onde ela estava. Uma linha acrescentada em branco não conta: é a que separa um teste novo
+ * do vizinho, e contaria como mudança fora de todo teste, repetindo o arquivo inteiro (df-27rx1). */
 export function linhasMudadas(diff) {
   const porArquivo = new Map()
   let arquivo = null, cabecalho = false   // o +++ do arquivo só vale entre o diff --git e o primeiro @@
+  let proxima = 0                          // a linha nova da próxima linha `+` do trecho
+  const emBranco = new Map()
   for (const l of diff.split('\n')) {
     if (l.startsWith('diff --git ')) cabecalho = true
     if (l.startsWith('@@')) cabecalho = false
     if (cabecalho && l.startsWith('+++ ')) arquivo = l === '+++ /dev/null' ? null : l.slice(6)
+    if (!cabecalho && arquivo && l.startsWith('+')) {
+      if (l.slice(1).trim() === '') emBranco.set(arquivo, [...(emBranco.get(arquivo) ?? []), proxima])
+      proxima++
+    }
     const trecho = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(l)
     if (!trecho || !arquivo) continue
     const inicio = Number(trecho[1]), quantas = trecho[2] === undefined ? 1 : Number(trecho[2])
+    proxima = inicio
     const linhas = porArquivo.get(arquivo) ?? []
     for (let i = 0; i < Math.max(quantas, 1); i++) linhas.push(Math.max(inicio + i, 1))
     porArquivo.set(arquivo, linhas)
+  }
+  for (const [nome, linhas] of porArquivo) {
+    const brancas = new Set(emBranco.get(nome))
+    const restam = linhas.filter(n => !brancas.has(n))
+    if (restam.length) porArquivo.set(nome, restam)
+    else porArquivo.delete(nome)
   }
   return porArquivo
 }
