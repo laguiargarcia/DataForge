@@ -248,6 +248,10 @@ relative_files = true
 patch = ["subprocess"]
 
 [tool.coverage.report]
+# A subprocess started in another folder (a workspace's, an old checkout's) records its files relative
+# to that folder, and the merged report finds no such file at the repo root (df-0gtj.2): skip them.
+# The repo's files are found, so their lines still count.
+ignore_errors = true
 # The line every workspace script starts with: it runs scripts/functions/functions.py in the script's
 # namespace. The tests load the functions themselves and drop that line (compile_script in the
 # workspace's tests/_delta_util.py), so no test can cover it.
