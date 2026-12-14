@@ -43,9 +43,10 @@ test('sem sessão a página mostra o formulário, que as Senhas do iCloud sabem 
   await expect(senha).toHaveAttribute('autocomplete', 'current-password')
   await expect(senha).toHaveAttribute('name', 'password')
   await expect(senha).toHaveAttribute('type', 'password')
-  // Um campo com letra menor que 16 px faz o Safari do iPhone dar zoom ao tocar.
+  // Um campo com letra menor que 16 px faz o Safari do iPhone dar zoom ao tocar; e o campo usa a Quicksand.
   for (const campo of [nome, senha]) {
     expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)
+    expect(await campo.evaluate(e => getComputedStyle(e).fontFamily)).toMatch(/^Quicksand/)
   }
   // O texto do botão fica no meio dele.
   const botao = page.getByRole('button', { name: 'Entrar', exact: true })
