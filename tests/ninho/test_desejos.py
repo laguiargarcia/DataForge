@@ -1018,29 +1018,34 @@ def test_virar_simples_apaga_as_marcas_da_lista_e_virar_desejos_nao_as_traz(serv
 _PASSOS = st.lists(st.one_of(
     st.tuples(st.just("mover"), st.integers(0, 4)),
     st.tuples(st.just("tipo"), st.integers(0, 4), st.sampled_from(desejos.TIPOS)),
+    st.tuples(st.just("esconder"), st.integers(0, 4), st.sampled_from(["b", "c", None])),
     st.tuples(st.just("marcar"), st.sampled_from("abc"))), max_size=12)
 
 
 @settings(max_examples=60, deadline=None)
 @given(passos=_PASSOS)
 def test_a_marca_so_fica_em_lista_desejos_de_outra_pessoa_e_o_dono_nunca_a_ve(passos):
-    """Whatever the moves, changes of type and marks, in any order: a mark is only ever on a wish of a
-    'desejos' list of a person other than who marked it, and the owner gets ``presente: None``."""
+    """Whatever the moves, changes of type, hidings and marks, in any order: a mark is only ever on a
+    wish of a 'desejos' list of a person other than who marked it and not hidden from them, and the
+    owner gets ``presente: None``."""
     with contextlib.closing(sqlite3.connect(":memory:")) as conn:
         listas = [lista["id"] for lista in desejos.listar_listas(conn, "c", CASA)]   # a, b, c and both
         listas.append(desejos.criar_lista(conn, LIVROS | {"dono": "a"}, "a", CASA)["id"])
         desejo = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": listas[0]}, "a", CASA)["id"]
         for passo in passos:
-            with contextlib.suppress(desejos.Invalido, desejos.DeOutraPessoa):
+            with contextlib.suppress(desejos.Invalido, desejos.DeOutraPessoa, desejos.Ausente):   # Ausente: marking a wish hidden from who marks
                 if passo[0] == "mover":
                     desejos.editar(conn, desejo, {"lista_id": listas[passo[1]]}, "a", CASA)
                 elif passo[0] == "tipo":
                     desejos.editar_lista(conn, listas[passo[1]], {"tipo": passo[2]}, "a", CASA)
+                elif passo[0] == "esconder":
+                    desejos.editar_lista(conn, listas[passo[1]], {"escondida_de": passo[2]}, "a", CASA)
                 else:
                     desejos.marcar(conn, desejo, passo[1], CASA)
-            marcas = conn.execute("SELECT l.dono, l.tipo, p.quem FROM desejos_presentes p JOIN desejos_desejos d "
+            marcas = conn.execute("SELECT l.dono, l.tipo, l.escondida_de, p.quem FROM desejos_presentes p JOIN desejos_desejos d "
                                   "ON d.id = p.desejo_id JOIN desejos_listas l ON l.id = d.lista_id").fetchall()
-            assert all(tipo == "desejos" and dono not in (None, quem) for dono, tipo, quem in marcas)
+            assert all(tipo == "desejos" and dono not in (None, quem) and escondida != quem
+                       for dono, tipo, escondida, quem in marcas)
             dono = desejos.listar(conn, "a", CASA)[0]["de_quem"]
             assert dono is None or desejos.listar(conn, dono, CASA)[0]["presente"] is None
 
