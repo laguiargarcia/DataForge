@@ -1774,6 +1774,31 @@ def test_an_expression_the_test_cannot_evaluate_fails_loudly(expr):
 
 
 @needs_bash
+@pytest.mark.parametrize("event", ["push", "pull_request"])
+def test_main_leaves_the_testloop_out_of_coverage_and_the_pr_judges_it(event, tmp_path):
+    """df-7gfec: testloop-tools runs on a PR only, so on a push the scan adds scripts/testloop/** to the
+    file's coverage exclusions (main must not fail what the PR passed); a PR scans with the file's list."""
+    sonar = _jobs()["sonar"]
+    step = next(s for s in sonar["steps"] if s.get("id") == "excl")
+    scan = next(s for s in sonar["steps"] if s.get("name") == "SonarQube Cloud scan")
+    assert sonar["steps"].index(step) < sonar["steps"].index(scan)
+    assert "${{ steps.excl.outputs.arg }}" in scan["with"]["args"]
+    shutil.copy(CI.parents[2] / "sonar-project.properties", tmp_path)
+    out = tmp_path / "output"
+    r = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path,
+                       env={**os.environ, "GITHUB_OUTPUT": str(out), "GITHUB_EVENT_NAME": event},
+                       capture_output=True, text=True, check=False)
+    assert r.returncode == 0, r.stderr
+    if event == "pull_request":
+        assert not out.exists()
+        return
+    excluded = out.read_text(encoding="utf-8").strip().removeprefix("arg=-Dsonar.coverage.exclusions=").split(",")
+    in_file = next(line.split("=", 1)[1] for line in (tmp_path / "sonar-project.properties").read_text(encoding="utf-8").splitlines()
+                   if line.startswith("sonar.coverage.exclusions=")).split(",")
+    assert excluded == [*in_file, "scripts/testloop/**"]
+
+
+@needs_bash
 @pytest.mark.parametrize("system", ["linux", "windows"])
 def test_a_merge_that_finds_no_durations_does_not_fail_the_job(system, tmp_path):
     """A docs-only run, a push of a tested tree (no Windows shard) and a run whose shards wrote nothing
