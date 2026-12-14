@@ -441,14 +441,6 @@ def test_esbocar_keeps_an_existing_doc(repo):
     assert (repo / "docs" / "engine.md").read_text(encoding="utf-8") == FM
 
 
-def test_the_ci_job_arquitetura_runs_conferir():
-    ci = yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
-    steps = [s for s in ci["jobs"]["arquitetura"]["steps"]
-             if "python3 -S scripts/arquitetura/docs.py conferir" in s.get("run", "")]
-    assert steps
-    assert all(s.get("shell") == "bash" for s in steps)  # bash: pipefail keeps the exit code through tee
-
-
 def _com_extra(m, url="../docs/contrato.md"):
     m["elements"][0]["links"].append({"url": url, "title": docs.EXTRA})
     return m

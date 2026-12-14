@@ -22,7 +22,7 @@ database lives in the clone's `.beads`, backed up to C: by the `dataforge-beads-
 # Once: the clone and its venv (uv; Python from .python-version, versions from uv.lock; ~2 s warm)
 git clone git@github.com:<owner>/DataForge.git ~/src/DataForge && cd ~/src/DataForge
 uv sync --frozen                                      # runtime + groups dev, quality and produto (ninho), both packages editable
-.venv/bin/pre-commit install                          # gitleaks, leakguard (files and commit message), quality gate, target marks, component model; post-merge: the prod deploy ("Updating prod")
+.venv/bin/pre-commit install                          # gitleaks, leakguard (files and commit message), quality gate, target marks, the C4 checks (`scripts/arquitetura/conferir.py`); post-merge: the prod deploy ("Updating prod")
 printf '%s\n' <win>/workspaces/GetFinance > .leakguard-workspaces   # commits checked against its real values
 
 # Per task: a worktree with its own venv (uv sync --frozen of its own uv.lock; ~1 s + fetch)

@@ -46,14 +46,16 @@ repos:
         pass_filenames: false
         files: '^arquitetura/.*\.(c4|json)$'
         verbose: true
-      - id: componentes
-        name: component model against the code (componentes.py, df-9tuos)
-        # The CI job `arquitetura` runs it too; here a new code file with no owner in the model fails
-        # the commit instead of the PR. A commit that only deletes a file does not trigger it.
-        entry: uv run --no-project python scripts/arquitetura/componentes.py
+      - id: arquitetura
+        name: C4 model, docs and INDEX against the code (scripts/arquitetura/conferir.py, df-ktv7a)
+        # The checks of the CI job `arquitetura`, from the same list: a new code file with no owner in
+        # the model, or a doc no element links, fails the commit instead of the PR. --gerar rewrites
+        # arquitetura/modelo.json (when a .c4 is staged) and docs/INDEX.md first and stages them.
+        # A commit that only deletes a file does not trigger it.
+        entry: uv run --no-project python scripts/arquitetura/conferir.py --gerar
         language: unsupported
-        pass_filenames: false
-        files: '\.(py|tsx?|jsx?|mjs|cjs|sh|ps1)$|^arquitetura/.*\.(c4|json)$'
+        require_serial: true   # one process: it stages the files it rewrites
+        files: '\.(py|tsx?|jsx?|mjs|cjs|sh|ps1)$|^arquitetura/.*\.(c4|json)$|^docs/.*\.md$'
       - id: deploy-prod
         name: deploy main to prod (scripts/prod/deploy.sh, df-n8ac.11)
         entry: scripts/prod/deploy.sh
