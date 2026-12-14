@@ -5,6 +5,7 @@ import { SEM_DONO } from './deQuem'
 import { categoriasDe, contasDe, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
 import { rotuloMes, tipoConta } from './formato'
 import { Linha } from './Linha'
+import { useVoltar } from '../voltar'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
 // transações do mês que a casca do módulo (Financas.tsx) escolheu, busca e filtros no aparelho,
@@ -37,6 +38,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   const [aberta, setAberta] = useState<string | null>(null)
+  useVoltar(aberta !== null, () => setAberta(null))
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
   const [execucao, setExecucao] = useState<Execucao | null>(null)

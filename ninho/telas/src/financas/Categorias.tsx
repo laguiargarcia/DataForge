@@ -4,6 +4,7 @@ import { mensagem } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { textoEfeito } from './efeito'
 import { useLeitura } from './leitura'
+import { useVoltar } from '../voltar'
 
 // A parte Categorias do módulo finanças (df-8x0m.23.19.5): as regras
 // (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
@@ -39,6 +40,7 @@ type SecaoProps<T extends Record<string, string>> = Readonly<{
 
 function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
   const [aberta, setAberta] = useState<string | null>(null)   // a chave da linha aberta, ou NOVO
+  useVoltar(aberta !== null, () => setAberta(null))
   const [rascunho, setRascunho] = useState<T>(p.novo)
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)

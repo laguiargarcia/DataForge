@@ -13,6 +13,7 @@ import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Logo } from '../Logo'
+import { mudarEndereco } from '../voltar'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
 // Resumo, Investimentos, Categorias, Conferência e Extratos) e a troca
@@ -72,14 +73,15 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
 
   useEffect(() => {
     // Só o ?mes=, o ?parte= e o ?pessoa= são desta tela: o resto do endereço (o ?tela= da casca) fica como está.
-    // Um ?pessoa= que não vale (de quem não é admin, ou de quem a casa não tem) sai do endereço.
-    const endereco = new URLSearchParams(location.search)
-    endereco.set('mes', mes)
-    if (parte === PARTE_INICIAL) endereco.delete('parte')
-    else endereco.set('parte', parte)
-    if (deQuem === null) endereco.delete('pessoa')
-    else endereco.set('pessoa', deQuem)
-    history.replaceState(null, '', `?${endereco}`)
+    // Um ?pessoa= que não vale (de quem não é admin, ou de quem a casa não tem) sai do endereço. Nenhum
+    // deles entra no histórico: o voltar do celular não anda por meses nem por partes (src/voltar.ts).
+    mudarEndereco(endereco => {
+      endereco.set('mes', mes)
+      if (parte === PARTE_INICIAL) endereco.delete('parte')
+      else endereco.set('parte', parte)
+      if (deQuem === null) endereco.delete('pessoa')
+      else endereco.set('pessoa', deQuem)
+    })
   }, [mes, parte, deQuem])
   useEffect(() => {
     if (!eu.admin) return

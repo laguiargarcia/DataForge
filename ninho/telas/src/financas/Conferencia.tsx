@@ -2,6 +2,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { desfazerExplicacao, explicar, lerConferencia, type DeQuem } from './api'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
+import { useVoltar } from '../voltar'
 
 // A parte Conferência do módulo finanças (df-8x0m.23.19.7), com as regras de conferencia.ts:
 // a diferença acumulada de cada conta, os intervalos entre coletas (os que não fecham primeiro), os
@@ -221,6 +222,8 @@ export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
     voltarPara.current = null
     alvo?.focus({ preventScroll: true })
   }, [ativo])
+  const voltar = () => { voltarPara.current = ativo; setAtivo(null) }
+  useVoltar(ativo !== null, voltar)
   // Gravou: a faixa de pendência e a conferência relêem, sem voltar ao "Carregando".
   const aoMudar = useCallback(async () => {
     aoGravar()
@@ -238,7 +241,6 @@ export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
   }
 
   const c = carga.valor
-  const voltar = () => { voltarPara.current = ativo; setAtivo(null) }
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">

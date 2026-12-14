@@ -8,6 +8,7 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
 import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
+import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
@@ -205,6 +206,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       .then(([desejos, listas, pessoas]) => ({ desejos, listas, pessoas })), [doIndice.id])
   const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
   const [aberto, setAberto] = useState<string | null>(null)
+  useVoltar(aberto !== null, () => setAberto(null))
   const [texto, setTexto] = useState('')
   const campo = useRef<HTMLInputElement>(null)
   // As mudanças otimistas dos cartões mexem só nos desejos.

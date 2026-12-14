@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Carga } from './dados'
 import { Logo } from './Logo'
+import { useVoltar } from './voltar'
 
 // O que o índice de listas de Desejos (src/desejos/Listas.tsx) e o de Compras (src/lista/Indice.tsx)
 // têm igual (df-jck71.2): a página do índice, a linha de uma lista com o lápis, o formulário da lista
@@ -222,6 +223,7 @@ type IndiceProps<L extends ListaBase> = Readonly<{
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
   const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista } = props
   const [editando, setEditando] = useState<string | null>(null)
+  useVoltar(editando !== null, () => setEditando(null))
 
   const linhas = (listas: readonly L[], chave: string, rotulo: string) => (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">

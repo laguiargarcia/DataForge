@@ -1,0 +1,98 @@
+import { test, expect, type Page } from '@playwright/test'
+import { login } from '../playwright.config'
+
+// O voltar do celular (decisão df-c0vna, df-ezrzv; src/voltar.ts): o page.goBack() faz o que o botão
+// do Android e o gesto do iPhone fazem. Cada voltar desfaz um passo (uma camada aberta, depois o módulo
+// que não é o inicial) e só então sai do app, para a página de antes (about:blank no teste). O mês e a
+// parte de Finanças não são passos.
+
+let problemas: string[] = []
+
+test.beforeEach(async ({ page }) => {
+  problemas = []
+  const r = await page.context().request.post('api/entrar', { data: login })
+  expect(r.status()).toBe(204)
+  page.on('console', m => { if (m.type() === 'error') problemas.push(`console: ${m.text()}`) })
+  page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
+})
+
+test.afterEach(() => {
+  expect(problemas).toEqual([])
+})
+
+const MES = '2026-06'
+const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
+const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true })
+const totais = (page: Page) => page.getByRole('region', { name: 'Totais do mês' })
+
+async function voltar(page: Page) {
+  await page.goBack()
+}
+
+async function saiuDoApp(page: Page) {
+  await voltar(page)
+  await expect(page).toHaveURL('about:blank')
+}
+
+test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por meses nem partes, e só então sai', async ({ page }) => {
+  await page.goto(`?mes=${MES}`)
+  await expect(titulo(page, 'Transações')).toBeVisible()
+  // Mês e parte trocam o endereço sem entrar no histórico.
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
+  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+  await expect(totais(page)).toBeVisible()
+
+  // O detalhe de uma categoria do Resumo fecha com o voltar, e o Resumo fica no mesmo mês.
+  await page.getByRole('region', { name: 'Para onde foi' }).getByRole('button').first().click()
+  await expect(totais(page)).toBeHidden()
+  await voltar(page)
+  await expect(totais(page)).toBeVisible()
+  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+
+  // Compras: a lista aberta volta ao índice, o índice volta a Finanças.
+  await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
+  await expect(titulo(page, 'Compras')).toBeVisible()
+  await page.getByRole('button', { name: 'Mercado', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Voltar para as listas' })).toBeVisible()
+  await expect(page).toHaveURL(/tela=lista/)
+  await voltar(page)
+  await expect(titulo(page, 'Compras')).toBeVisible()
+  await expect(page).toHaveURL(/tela=lista/)
+  await voltar(page)
+  await expect(titulo(page, 'Resumo')).toBeVisible()
+  await expect(page).toHaveURL(/\?mes=2026-05&parte=resumo$/)
+
+  await saiuDoApp(page)
+})
+
+test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar e o endereço direto abre a tela', async ({ page }) => {
+  await page.goto(`?tela=desejos&mes=${MES}`)
+  await expect(titulo(page, 'Listas')).toBeVisible()
+  await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
+  await expect(titulo(page, 'Compras')).toBeVisible()
+  await page.getByRole('button', { name: 'Editar Mercado' }).click()
+  const edicao = page.getByRole('form', { name: 'Editar Mercado' })
+  await expect(edicao).toBeVisible()
+  await voltar(page)
+  await expect(edicao).toBeHidden()
+  await expect(titulo(page, 'Compras')).toBeVisible()
+
+  await barra(page).getByRole('button', { name: 'Agenda', exact: true }).click()
+  await expect(page).toHaveURL(/tela=agenda/)
+  // Três módulos depois, um voltar só leva ao inicial.
+  await voltar(page)
+  await expect(titulo(page, 'Transações')).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`\\?mes=${MES}$`))
+  await saiuDoApp(page)
+})
+
+test('no módulo inicial, sem nada aberto, o primeiro voltar sai do app; voltar ao inicial pela barra também tira o passo', async ({ page }) => {
+  await page.goto(`?mes=${MES}`)
+  await expect(titulo(page, 'Transações')).toBeVisible()
+  await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
+  await expect(titulo(page, 'Listas')).toBeVisible()
+  await barra(page).getByRole('button', { name: 'Finanças', exact: true }).click()
+  await expect(titulo(page, 'Transações')).toBeVisible()
+  await saiuDoApp(page)
+})
