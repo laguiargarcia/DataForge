@@ -33,7 +33,7 @@ class GoogleFalso:
     def acesso(self, client_id, client_secret, refresh_token, cliente=None):
         self.tokens.append(client_id)
         if client_id in self.sem_acesso:
-            raise google.ErroGoogle(400, "invalid_grant")
+            raise google.ErroGoogle(400, "invalid_grant", reautorizar=True)
         return f"token-de-{client_id}"
 
     def eventos(self, token, id_agenda, de, ate, cliente=None):
@@ -111,7 +111,18 @@ def test_falha_do_token_marca_as_fontes_da_conta_e_guarda_as_linhas_antigas(conn
                                                      "Google respondeu 400: invalid_grant")
     resultado = eventos.listar(conn, "2026-12-01", "2026-12-31")
     assert resultado["desatualizada"] is True
+    assert resultado["reautorizar"] == [ANA]
     assert resultado["copiado_em"] == AGORA.isoformat()
+    g.sem_acesso.clear()
+    eventos.atualizar(conn, AGORA + timedelta(minutes=20))
+    assert eventos.listar(conn, "2026-12-01", "2026-12-31")["reautorizar"] == []
+
+
+def test_copias_de_antes_ganham_a_coluna_reautorizar_e_guardam_o_que_tinham(conn, g):
+    conn.execute("CREATE TABLE agenda_copias (fonte TEXT PRIMARY KEY, copiado_em TEXT, tentado_em TEXT NOT NULL, erro TEXT)")
+    conn.execute("INSERT INTO agenda_copias VALUES (?, ?, ?, 'caiu')", (A1, AGORA.isoformat(), AGORA.isoformat()))
+    resultado = eventos.listar(conn, "2026-12-01", "2026-12-31")
+    assert (resultado["desatualizada"], resultado["reautorizar"]) == (True, [])
 
 
 def test_falha_de_uma_fonte_nao_para_as_outras_e_o_erro_sai_ao_dar_certo(conn, g):
@@ -122,6 +133,7 @@ def test_falha_de_uma_fonte_nao_para_as_outras_e_o_erro_sai_ao_dar_certo(conn, g
     assert _linhas(conn, A2) == _esperado(g.agendas[A2])
     assert conn.execute("SELECT erro FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone()[0].count("desativada")
     assert eventos.listar(conn, "2026-12-01", "2026-12-31")["desatualizada"] is True
+    assert eventos.listar(conn, "2026-12-01", "2026-12-31")["reautorizar"] == []
     g.agendas[A1] = [_evento("e1")]
     eventos.atualizar(conn, AGORA + timedelta(minutes=5, seconds=1))
     assert conn.execute("SELECT erro FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone()[0] is None
@@ -145,7 +157,7 @@ def test_uma_fonte_que_falhou_espera_os_cinco_minutos_como_as_outras(conn, g):
 def test_uma_falha_que_comecou_antes_nao_cobre_uma_copia_mais_nova(conn, g):
     g.agendas[A1] = [_evento("e1")]
     eventos.atualizar(conn, AGORA + timedelta(seconds=1))   # the request that began later ended first
-    eventos._anotar_erro(conn, A1, "Google respondeu 0: sem resposta (ReadTimeout)", AGORA)
+    eventos._anotar_erro(conn, A1, "Google respondeu 0: sem resposta (ReadTimeout)", False, AGORA)
     assert conn.execute("SELECT copiado_em, erro FROM agenda_copias WHERE fonte = ?", (A1,)).fetchone() == (
         (AGORA + timedelta(seconds=1)).isoformat(), None)
 
@@ -265,7 +277,7 @@ def test_evento_que_acaba_a_meia_noite_em_ponto_nao_toca_o_dia_seguinte(conn, g,
 
 def test_listar_sem_copia_nao_tem_data_e_com_copias_traz_a_mais_antiga(conn, g):
     assert eventos.listar(conn, "2026-12-01", "2026-12-31") == {"eventos": [], "copiado_em": None,
-                                                                "desatualizada": False}
+                                                                "desatualizada": False, "reautorizar": []}
     eventos.atualizar(conn, AGORA)
     g.agendas[A1] = [_evento("e1")]
     contas.desmarcar_fonte(conn, A2)
