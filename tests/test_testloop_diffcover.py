@@ -3,6 +3,7 @@
 pytest and diff-cover are replaced by canned results; tests/test_testloop.py runs the real ones.
 """
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -61,12 +62,21 @@ def test_commands_run_the_engine_tests_with_branch_coverage_and_judge_every_line
     diffcover_cmd.main(fake["config"], "main")
     (tests, env), (diff, _) = fake["calls"]
     assert tests[:5] == ["py", "-m", "pytest", "-p", "no:randomly"]
-    assert {"tests", "--ignore-glob=tests/test_gui_*", "--cov=dataforge", "--cov=ninho", "--cov-branch"} <= set(tests)
+    assert {"tests", "--ignore-glob=tests/test_gui_*", "--cov-branch"} <= set(tests)
+    assert {f"--cov={folder}" for folder in diffcover_cmd.PRODUCT} <= set(tests)
     assert tests[tests.index("-m", 3) + 1] == "not integration"
     assert diff[:3] == ["py", "-m", "diff_cover.diff_cover_tool"]
     assert {"--compare-branch=main", "--branch-coverage", "--fail-under=100"} <= set(diff)
     assert env["QT"] == "offscreen"
     assert Path(env["COVERAGE_FILE"]).parent == Path(diff[3]).parent  # the data stays in the temp dir
+
+
+def test_the_engine_suite_measures_what_the_ci_shards_measure():
+    """df-0gtj.1: PRODUCT is the --cov list of the tests-shard job, so the local answer is CI's."""
+    ci = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    shard = ci[ci.index("\n  tests-shard:"):]
+    shard = shard[:shard.index("--cov-report=")]
+    assert re.findall(r"--cov=(\S+)", shard) == diffcover_cmd.PRODUCT
 
 
 def test_a_workspace_with_its_own_pytest_ini_runs_in_its_own_process_and_its_report_is_judged_too(fake):
@@ -80,8 +90,9 @@ def test_a_workspace_with_its_own_pytest_ini_runs_in_its_own_process_and_its_rep
     assert "--cov=dataforge" in engine
     assert "workspaces/W" not in engine
     assert workspace[:5] == ["py", "-m", "pytest", "-p", "no:randomly"]
-    # df-0gtj.1: the finance workspace's tests reach ninho/financas/, as tests-getfinance measures
-    assert {"workspaces/W", "--cov=workspaces/W/scripts", "--cov=ninho", "--cov-branch"} <= set(workspace)
+    # df-0gtj.1: a workspace's tests reach the product too, as its CI job measures
+    assert {"workspaces/W", "--cov=workspaces/W/scripts", "--cov-branch"} <= set(workspace)
+    assert {f"--cov={folder}" for folder in diffcover_cmd.PRODUCT} <= set(workspace)
     assert workspace[workspace.index("-m", 3) + 1] == "not integration"
     reports = [a for a in diff if a.endswith(".xml")]
     assert reports == [a.split(":", 1)[1] for a in (engine[-1], workspace[-1])]
