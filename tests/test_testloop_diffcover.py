@@ -61,7 +61,7 @@ def test_commands_run_the_engine_tests_with_branch_coverage_and_judge_every_line
     diffcover_cmd.main(fake["config"], "main")
     (tests, env), (diff, _) = fake["calls"]
     assert tests[:5] == ["py", "-m", "pytest", "-p", "no:randomly"]
-    assert {"tests", "--ignore-glob=tests/test_gui_*", "--cov=dataforge", "--cov-branch"} <= set(tests)
+    assert {"tests", "--ignore-glob=tests/test_gui_*", "--cov=dataforge", "--cov=ninho", "--cov-branch"} <= set(tests)
     assert tests[tests.index("-m", 3) + 1] == "not integration"
     assert diff[:3] == ["py", "-m", "diff_cover.diff_cover_tool"]
     assert {"--compare-branch=main", "--branch-coverage", "--fail-under=100"} <= set(diff)
@@ -80,7 +80,8 @@ def test_a_workspace_with_its_own_pytest_ini_runs_in_its_own_process_and_its_rep
     assert "--cov=dataforge" in engine
     assert "workspaces/W" not in engine
     assert workspace[:5] == ["py", "-m", "pytest", "-p", "no:randomly"]
-    assert {"workspaces/W", "--cov=workspaces/W/scripts", "--cov-branch"} <= set(workspace)
+    # df-0gtj.1: the finance workspace's tests reach ninho/financas/, as tests-getfinance measures
+    assert {"workspaces/W", "--cov=workspaces/W/scripts", "--cov=ninho", "--cov-branch"} <= set(workspace)
     assert workspace[workspace.index("-m", 3) + 1] == "not integration"
     reports = [a for a in diff if a.endswith(".xml")]
     assert reports == [a.split(":", 1)[1] for a in (engine[-1], workspace[-1])]
@@ -95,8 +96,8 @@ def test_the_workspace_out_of_workspaces_is_a_suite_too(fake, monkeypatch):
         (fake["config"].repo / folder / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     assert [name for name, *_ in diffcover_cmd.suites(fake["config"])] == [
         "engine", "produto/pipeline", "workspaces/W"]
-    _, args, source = diffcover_cmd.suites(fake["config"])[1]
-    assert (args[0], source) == ("produto/pipeline", "produto/pipeline/scripts")
+    _, args, sources = diffcover_cmd.suites(fake["config"])[1]
+    assert (args[0], sources[0]) == ("produto/pipeline", "produto/pipeline/scripts")
 
 
 def test_a_failing_workspace_suite_names_the_workspace(fake, monkeypatch):

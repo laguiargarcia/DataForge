@@ -588,6 +588,23 @@ def test_diff_cover_judges_a_workspaces_scripts_with_its_own_tests(change_repo):
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+def test_diff_cover_judges_ninho_with_the_engine_tests(change_repo):
+    """df-0gtj.1: a new ninho/ line no test runs is listed, as tests-shard measures ninho/ in CI."""
+    (change_repo / "ninho").mkdir()
+    (change_repo / "ninho" / "__init__.py").write_text("")
+    (change_repo / "ninho" / "casa.py").write_text("def nome():\n    return 'casa'\n")
+    _git(change_repo, "add", "ninho")  # staged: diff-cover does not read untracked files
+    proc = run(change_repo, "diff-cover", "--compare-branch", "main")
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "ninho/casa.py" in proc.stdout
+
+    (change_repo / "tests" / "test_casa.py").write_text(
+        "from ninho.casa import nome\n\n\ndef test_nome():\n    assert nome() == 'casa'\n"
+    )
+    proc = run(change_repo, "diff-cover", "--compare-branch", "main")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+
+
 def test_diff_cover_with_failing_tests_exits_2(change_repo):
     (change_repo / "tests" / "test_broken.py").write_text("def test_broken():\n    assert False\n")
     proc = run(change_repo, "diff-cover", "--compare-branch", "main")
