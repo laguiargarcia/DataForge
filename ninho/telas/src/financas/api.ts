@@ -208,3 +208,7 @@ export const enviarPdf = (pdf: Blob, nome: string) => pedir<Aceite>('POST', `ext
 export const pedirJobExtrato = () => pedir<Execucao>('POST', 'extratos/job')
 export const andamentoExtrato = (runId: string, esperar: number) =>
   pedir<Execucao>('GET', `extratos/${segmento(runId)}?esperar=${esperar}`)
+
+/** Quantos lançamentos da pessoa esperam revisão (df-8ghce.5). */
+export const lerParaRevisar = (pessoa: DeQuem) =>
+  pedir<{ para_revisar: number }>('GET', comPessoa('revisoes', pessoa)).then(c => c.para_revisar)

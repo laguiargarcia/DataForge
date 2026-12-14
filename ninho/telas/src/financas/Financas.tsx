@@ -3,6 +3,7 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
 import { lerMeses } from './api'
 import { Avisos } from './Avisos'
+import { Revisar } from './Revisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
@@ -193,6 +194,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} />
+          <Revisar pessoa={deQuem} aplicados={aplicados} />
           <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
