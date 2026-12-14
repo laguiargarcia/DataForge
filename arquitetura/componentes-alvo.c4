@@ -624,7 +624,7 @@ model {
   }
   casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {
     metadata {
-      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
+      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
     }
   }
   casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)' {

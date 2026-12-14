@@ -911,7 +911,8 @@ in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_
 
 The Desejos module opens on its index, "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
-shows the pinned lists on top, then a group per person ("De <name>") and "Dos dois", the archived
+shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
+opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived
 ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" asks name, icon, colour, type
 ("Desejos" or "Simples"), owner and, on a person's list, whom it is hidden from. The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty

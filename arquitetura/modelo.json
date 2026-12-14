@@ -2523,7 +2523,8 @@
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/desejos/Desejos.tsx",
-          "ninho/telas/src/desejos/Listas.tsx"
+          "ninho/telas/src/desejos/Listas.tsx",
+          "ninho/telas/src/desejos/MeusPresentes.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
@@ -6253,7 +6254,8 @@
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/desejos/Desejos.tsx",
-          "ninho/telas/src/desejos/Listas.tsx"
+          "ninho/telas/src/desejos/Listas.tsx",
+          "ninho/telas/src/desejos/MeusPresentes.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
