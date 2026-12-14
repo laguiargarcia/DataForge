@@ -26,11 +26,8 @@ NEEDS_BD = pytest.mark.skipif(not HAS_BD, reason="needs the bd CLI (not installe
 
 @pytest.fixture(autouse=True)
 def no_prod(monkeypatch, tmp_path):
-    """No prod.env and no GETFINANCE_DATA from the machine running the tests; a test writes its own."""
-    config = tmp_path / "prod.env"
-    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(config))
-    monkeypatch.delenv("GETFINANCE_DATA", raising=False)
-    return config
+    """No prod.env from the machine running the tests: what start exports from it is tested apart."""
+    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
 
 
 @pytest.fixture
@@ -78,20 +75,6 @@ def test_start_registers_the_session_and_exports_its_identity(repo, tmp_path):
     assert env["DF_SESSION_BEAD"] == "df-sess-aaaaaaaa"
     assert env["CLAUDE_SESSION_ID"] == ME
     assert all(line.startswith("export ") for line in env_file.read_text(encoding="utf-8").splitlines())
-    assert "GETFINANCE_DATA" not in env  # no prod.env: the leak guard refuses as before
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="sources the env file with bash, as Claude Code does")
-def test_start_exports_the_leak_guards_data_from_prod_env(repo, tmp_path, no_prod):
-    no_prod.write_text("export PROD_HOME='/mnt/c/a prod'\nPROD_TMP=/tmp/x\n", encoding="utf-8")
-    _, env_file = start(repo, start_event(repo), tmp_path)
-    assert exported(env_file)["GETFINANCE_DATA"] == "/mnt/c/a prod/ninho-dados/financas/data"
-
-
-def test_start_keeps_a_getfinance_data_the_session_already_has(repo, tmp_path, no_prod):
-    no_prod.write_text("PROD_HOME=/mnt/c/prod\n", encoding="utf-8")
-    _, env_file = start(repo, start_event(repo), tmp_path, env={"GETFINANCE_DATA": "/elsewhere"})
-    assert "GETFINANCE_DATA" not in env_file.read_text(encoding="utf-8")
 
 
 def test_start_inside_a_worktree_claims_it_and_resume_keeps_the_start_time(repo, tmp_path):
