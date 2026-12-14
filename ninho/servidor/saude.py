@@ -5,7 +5,7 @@ Two files written elsewhere and only read here, each on every request:
 - ``NINHO_DEPLOY``, the ``deploy.json`` that ``scripts/prod/deploy.sh`` rewrites at the start and the end of
   each deploy (``scripts/prod/deploy_status.py record``); ``start-ninho.ps1`` sets it in prod.
 
-The route hands out what each file says; how old is too old is the screen's (``ninho/telas/src/admin/saude.ts``).
+The route hands out what each file says; how old is too old is the screen's (``ninho/telas/src/admin/saudeLogica.ts``).
 A file that is missing or not readable right now is ``null``, never an error: the panel still shows the rest.
 """
 import json
@@ -23,8 +23,9 @@ TAMANHO_SHA = 40
 
 
 def _sha(texto: object) -> str | None:
-    ok = isinstance(texto, str) and len(texto) == TAMANHO_SHA and all(c in "0123456789abcdef" for c in texto)
-    return texto if ok else None
+    if not isinstance(texto, str) or len(texto) != TAMANHO_SHA:
+        return None
+    return texto if all(c in "0123456789abcdef" for c in texto) else None
 
 
 def _momento(gravado: object) -> dict | None:

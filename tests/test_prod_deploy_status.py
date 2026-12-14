@@ -220,10 +220,18 @@ def test_a_later_try_that_does_not_go_through_keeps_the_failure(code):
     assert saude["tentativa"]["codigo"] == (None if code == "running" else int(code))
 
 
-def test_record_rewrites_the_file_and_reads_a_broken_one_as_nothing(tmp_path):
-    arquivo, pendente = tmp_path / "deploy.json", tmp_path / "df-deploy.pending"
-    arquivo.write_text("{meio", encoding="utf-8")
-    pendente.write_text(f"{NOW}\n", encoding="utf-8")
-    subprocess.run([sys.executable, str(SCRIPT), "record", str(arquivo), HEAD, "1", str(pendente)], check=True)
+@pytest.mark.parametrize("antes", ["{meio", "[1]", None])
+def test_record_rewrites_the_file_of_the_config_and_reads_a_broken_one_as_nothing(tmp_path, monkeypatch, antes):
+    config = tmp_path / "prod.env"
+    config.write_text(f"PROD_HOME={tmp_path / 'home'}\nPROD_TMP={tmp_path / 'tmp'}\n", encoding="utf-8")
+    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(config))
+    for pasta in ("home", "tmp"):
+        (tmp_path / pasta).mkdir()
+    arquivo = tmp_path / "home" / "deploy.json"
+    if antes is not None:
+        arquivo.write_text(antes, encoding="utf-8")
+    (tmp_path / "tmp" / "df-deploy.pending").write_text(f"{NOW}\n", encoding="utf-8")
+    ds.record(HEAD, "1")
     saude = json.loads(arquivo.read_text(encoding="utf-8"))
     assert (saude["sucesso"], saude["falha"]["codigo"], saude["pendente_desde"]) == (None, 1, "2027-01-15T08:00:00+00:00")
+    assert not (tmp_path / "home" / "deploy.json.tmp").exists()

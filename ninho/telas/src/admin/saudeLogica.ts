@@ -33,8 +33,8 @@ function haQuanto(instante: number, agora: Date): string {
   const dias = Math.floor(Math.max(0, agora.getTime() - instante) / (24 * HORA_EM_MS))
   const quando = new Date(instante)
   const dia = `${doisDigitos(quando.getDate())}/${doisDigitos(quando.getMonth() + 1)}`
-  const ha = dias === 0 ? 'há menos de um dia' : dias === 1 ? 'há 1 dia' : `há ${dias} dias`
-  return `${ha} (${dia})`
+  if (dias === 0) return `há menos de um dia (${dia})`
+  return dias === 1 ? `há 1 dia (${dia})` : `há ${dias} dias (${dia})`
 }
 
 const megas = (bytes: number) => `${(bytes / 1_000_000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`

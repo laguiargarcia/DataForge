@@ -1,9 +1,9 @@
 import { useDados } from '../dados'
-import { lerSaude, linhaBackup, linhaDeploy, type Linha } from './saude'
+import { lerSaude, linhaBackup, linhaDeploy, type Linha } from './saudeLogica'
 
 // O último backup e o último deploy no topo do painel do admin (df-fghwr). Uma pendência (falha, ou sucesso
 // velho demais) fica em destaque até o próximo sucesso a limpar; o painel não limpa nada, só mostra o que
-// o job backup e o deploy gravaram (src/admin/saude.ts). Relê quando a página volta a aparecer.
+// o job backup e o deploy gravaram (src/admin/saudeLogica.ts). Relê quando a página volta a aparecer.
 
 function Item({ nome, linha }: Readonly<{ nome: string; linha: Linha }>) {
   return (

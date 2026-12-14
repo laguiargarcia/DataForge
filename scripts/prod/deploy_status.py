@@ -23,9 +23,10 @@ Without the config (a clone that is not the prod machine) it says nothing. It ne
 session: any error or a command slower than five seconds ends it silently with exit 0. Standard
 library only: the hook runs it with `python3 -S`.
 
-    python3 scripts/prod/deploy_status.py record <deploy.json> <sha> <exit|running> <df-deploy.pending>
+    python3 scripts/prod/deploy_status.py record <sha> <exit|running>
 
-deploy.sh runs this at the start and at the end of each deploy (df-fghwr): it rewrites $PROD_HOME/deploy.json,
+deploy.sh runs this at the start and at the end of each deploy (df-fghwr): with the same config, it reads
+$PROD_TMP/df-deploy.pending and rewrites $PROD_HOME/deploy.json,
 which the ninho admin panel reads (ninho/servidor/saude.py) to say when prod last deployed and to show a
 deploy that failed or prod that has not followed main for LATE_SECONDS, the same two notices as above.
 """
@@ -133,7 +134,13 @@ def recorded(before: dict, sha: str, code: str, pending_since: int | None, now: 
             "pendente_desde": None if pending_since is None else _instant(pending_since)}
 
 
-def record(path: Path, sha: str, code: str, pending_file: Path) -> None:
+def _config() -> Path:
+    return Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
+
+
+def record(sha: str, code: str) -> None:
+    config = read_config(_config())
+    path, pending_file = Path(config["PROD_HOME"]) / "deploy.json", Path(config["PROD_TMP"]) / "df-deploy.pending"
     try:
         before = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -146,7 +153,7 @@ def record(path: Path, sha: str, code: str, pending_file: Path) -> None:
 
 
 def main() -> None:
-    config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
+    config = _config()
     if not config.is_file():
         return
     tmp = Path(read_config(config)["PROD_TMP"])
@@ -170,7 +177,7 @@ def main() -> None:
 
 
 if __name__ == "__main__" and sys.argv[1:2] == ["record"]:
-    record(Path(sys.argv[2]), sys.argv[3], sys.argv[4], Path(sys.argv[5]))
+    record(sys.argv[2], sys.argv[3])
 elif __name__ == "__main__":
     with contextlib.suppress(Exception):   # a SessionStart hook never fails the session
         main()

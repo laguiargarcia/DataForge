@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DIAS_SEM_BACKUP, linhaBackup, linhaDeploy, type Deploy } from './saude'
+import { DIAS_SEM_BACKUP, linhaBackup, linhaDeploy, type Deploy } from './saudeLogica'
 
 const AGORA = new Date('2026-12-13T15:00:00Z')
 const antes = (horas: number) => new Date(AGORA.getTime() - horas * 3600_000).toISOString()
