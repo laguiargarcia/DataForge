@@ -267,6 +267,11 @@ df = df.with_columns(
 # BANK debit and an untagged BANK credit on another account, equal |amount| within the window, each the other's
 # only candidate: with two candidates neither leg is tagged. The owner does not matter, a transfer between two
 # people of the house is neutral too; the rows tagged above (bill payment, another's card, investment) stay.
+# Known limitation, as in the mirrors above: the pair looks at no category nor counterparty, so an expense and an
+# unrelated income of the same |amount| on two accounts within the window, with no third candidate, become a
+# transfer (both leave the Saúde; a correction of either leg undoes it). A later row of the same |amount| in the
+# window makes the pair ambiguous and both legs count again. On the real data (2026-12) every pair found was
+# filed by Pluggy as a transfer.
 _bank_untagged = df.filter((pl.col("account_type") == "BANK") & pl.col("etl_tag").is_null()).select(
     "id", "account_uuid", "txn_type", "date", pl.col("amount").abs().round(2).alias("_pay_abs"))
 _transfers = (

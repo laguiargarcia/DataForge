@@ -165,7 +165,10 @@ children of df-8x0m.23.6.8.
   hers (decided by Lucas, 2026-12-03; df-8x0m.23.6.8.19): a bank leg its category tags as a card
   payment, with no card leg of its owner but one of another person, gets the tag
   `paid_anothers_card` and is classified like any untagged row. The other person's card leg stays
-  a payment, and the leg-without-pair warning takes the two as a pair.
+  a payment, and the leg-without-pair warning takes the two as a pair. One pairing crosses people on
+  purpose: a transfer between two BANK accounts of the house (`_transfers`, tag `transferencia`;
+  df-83m8o, decided by Lucas, 2026-12-14) is neutral whoever owns each account, since the money only
+  changes place.
 
 ### How accounts arrive today
 
@@ -198,7 +201,7 @@ children of df-8x0m.23.6.8.
 - **Pipeline:** `dim_account` gains `pessoa`; every published table carries it (facts, `extrato*`,
   `conferencia_saldo`, `lancamentos_suspeitos`, investments by item); `classify` runs per person
   with that person's dictionary, rules and corrections; every `report_*` sums per
-  `(anomes_key, pessoa)` instead of per month; the mirror pairing stays within one person; the
+  `(anomes_key, pessoa)` instead of per month; the bill-payment mirror pairing stays within one person; the
   statements folder (`extrato`) needs to know whose a PDF is (its account says it).
 - **Published tables:** a `pessoa` column in each, declared in the schema (`published-tables.md`).
   Rows without an owner are written (nothing is dropped); only the admin's control panel shows them.

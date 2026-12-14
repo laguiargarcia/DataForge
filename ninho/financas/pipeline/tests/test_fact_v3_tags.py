@@ -504,7 +504,7 @@ def test_the_debit_that_paid_anothers_card_is_the_bank_side_of_the_pair_for_the_
 # get the tag transferencia: an untagged BANK debit and an untagged BANK credit on another account, equal |amount|
 # within the mirror window, each the other's only candidate. The owner does not matter.
 _HOUSE = {"acc-bank-ana": "pessoa-ana", "acc-bank-ana2": "pessoa-ana", "acc-bank-bia": "pessoa-bia",
-          "acc-bank-sem": None, "acc-card-ana": "pessoa-ana"}
+          "acc-bank-sem": None, "acc-card-ana": "pessoa-ana", "acc-card-bia": "pessoa-bia"}
 
 
 def _move(id_, account, txn_type, amount=-137.42, day=10, **extra):
@@ -545,15 +545,27 @@ def test_no_leg_is_tagged_without_one_sure_pair(tmp_path, legs):
     assert "transferencia" not in _tags(tmp_path).values()
 
 
-def test_a_leg_already_tagged_is_not_a_transfer_leg(tmp_path):
-    # The bill payment keeps its tag; the credit of the same amount on another bank account finds no pair.
-    _seed_owned(tmp_path, [
-        _move("bill", "acc-bank-ana", "DEBIT", categoryId="05100000", operation_type="OUTROS"),
-        _move("card-leg", "acc-card-ana", "CREDIT", categoryId="05100000"),
-        _move("in", "acc-bank-ana2", "CREDIT"),
-    ], _HOUSE)
+_PAYMENT_CATEGORY = {"categoryId": "05100000", "operation_type": "OUTROS"}
+# Each tag a rule above gives a BANK debit, with what makes it: a credit of the same amount on another BANK
+# account in the window finds no pair, and the debit keeps its tag.
+_TAGGED_DEBITS = {
+    "card_payment_bank": [_move("tagged", "acc-bank-ana", "DEBIT", **_PAYMENT_CATEGORY),
+                          _move("card-leg", "acc-card-ana", "CREDIT", **_PAYMENT_CATEGORY)],
+    "paid_anothers_card": [_move("tagged", "acc-bank-ana", "DEBIT", **_PAYMENT_CATEGORY),
+                           _move("card-leg", "acc-card-bia", "CREDIT", **_PAYMENT_CATEGORY)],
+    "investment": [_move("tagged", "acc-bank-ana", "DEBIT", categoryId="03020000", operation_type="OUTROS")],
+    "aplicacao_automatica": [_move("tagged", "acc-bank-ana", "DEBIT", categoryId="03010000",
+                                   operation_type="OUTROS", description="APL APLIC AUT FICT")],
+}
+
+
+@pytest.mark.parametrize("tag", list(_TAGGED_DEBITS))
+def test_a_leg_already_tagged_is_not_a_transfer_leg(tmp_path, tag):
+    _seed_owned(tmp_path, [*_TAGGED_DEBITS[tag], _move("in", "acc-bank-ana2", "CREDIT")], _HOUSE)
     _run_c2c(tmp_path)
-    assert _tags(tmp_path) == {"bill": "card_payment_bank", "card-leg": "card_payment_card", "in": None}
+    tags = _tags(tmp_path)
+    assert tags["tagged"] == tag
+    assert tags["in"] is None
 
 
 _TRANSFER_ROW = st.fixed_dictionaries({
@@ -567,16 +579,16 @@ _TRANSFER_ROW = st.fixed_dictionaries({
 @settings(max_examples=25, deadline=None)
 @given(rows=st.lists(_TRANSFER_ROW, min_size=1, max_size=8))
 def test_transfer_legs_come_in_whole_pairs_whoever_owns_the_accounts(rows):
+    # The model: every BANK debit x BANK credit on another account, same |amount|, within the window; a pair is
+    # an edge whose two legs have no other edge. Exactly the legs of those pairs get the tag.
     txns = [_move(f"t{i}", r["account"], r["txn_type"], r["amount"], r["day"]) for i, r in enumerate(rows)]
+    bank = [t for t in txns if t["account_type"] == "BANK"]
+    edges = [(d["id"], c["id"]) for d in bank if d["txn_type"] == "DEBIT" for c in bank if c["txn_type"] == "CREDIT"
+             if abs(d["amount"]) == abs(c["amount"]) and d["accountId"] != c["accountId"]
+             and abs(int(d["date"][-2:]) - int(c["date"][-2:])) <= F["MIRROR_WINDOW_DAYS"]]
+    legs = [leg for edge in edges for leg in edge]
+    expected = {leg for d, c in edges if legs.count(d) == 1 and legs.count(c) == 1 for leg in (d, c)}
     tags = _tags_of(txns, _HOUSE)
-    legs = [t for t in txns if tags[t["id"]] == "transferencia"]
-    # Each tagged debit has exactly one tagged credit of its |amount| on another BANK account in the window.
-    for leg in legs:
-        others = [o for o in legs if o["txn_type"] != leg["txn_type"] and abs(o["amount"]) == abs(leg["amount"])
-                  and o["accountId"] != leg["accountId"]
-                  and abs(int(o["date"][-2:]) - int(leg["date"][-2:])) <= F["MIRROR_WINDOW_DAYS"]]
-        assert len(others) == 1
-        assert leg["account_type"] == "BANK"
-    assert sum(t["txn_type"] == "DEBIT" for t in legs) == sum(t["txn_type"] == "CREDIT" for t in legs)
+    assert {i for i, tag in tags.items() if tag == "transferencia"} == expected
     # The owner does not matter: with nobody owning anything the tags are the same.
     assert _tags_of(txns, dict.fromkeys(_HOUSE)) == tags
