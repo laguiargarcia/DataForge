@@ -46,14 +46,17 @@ def gerar(arquivos: list[str]) -> int:
 
 def conferir(arquivos: list[str], passos=PASSOS) -> int:
     exportar = not arquivos or any(a.startswith("arquitetura/") for a in arquivos)
-    falhas = []
+    falhas = {}
     for nome, argv, conserto in passos:
         if nome in NPX and not exportar:
             continue
         print(f"== {nome}", flush=True)
         if subprocess.run([sys.executable, *argv], cwd=REPO, check=False).returncode:
-            falhas.append(f"arquitetura: {nome} falhou. Conserta: {conserto}")
-    print("\n".join(falhas) or "arquitetura: ok")
+            falhas[nome] = conserto
+    for nome, conserto in falhas.items():
+        print(f"arquitetura: {nome} falhou. Conserta: {conserto}")
+    # The last line is the one the CI report shows (scripts/ci_report.py): it names every failed step.
+    print(f"arquitetura: falhou em {', '.join(falhas)}" if falhas else "arquitetura: ok")
     return 1 if falhas else 0
 
 

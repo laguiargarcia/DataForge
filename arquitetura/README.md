@@ -96,7 +96,7 @@ Quando o bead fecha, a marca sai, ou passa para o bead que continua a mudança (
 passa para os beads de implementação que criou). A conferência tem duas metades, porque o CI não tem
 bd:
 
-- `python3 scripts/arquitetura/marcas.py` (no CI): falha num item marcado sem bead, com id
+- `python3 scripts/arquitetura/marcas.py` (no `conferir.py`): falha num item marcado sem bead, com id
   malformado ou com duas das três marcas, e num `bead` sem marca. Falha também numa marca no modelo
   de hoje (df-8x0m.23.46): todo elemento de topo tem id terminado em `Hoje` (o que descreve hoje, em
   `hoje.c4` ou em qualquer arquivo que estende seus elementos) ou em `Alvo`; um elemento marcado sob
@@ -261,7 +261,7 @@ O endereço é o arquivo do teste, relativo a `arquitetura/` (onde ficam todos o
 recusa `metadata` numa vista; o nome vai no título porque o endereço de um link não aceita espaço.
 Mais de um link `e2e:` na mesma vista vale: cada um é conferido.
 
-`python3 scripts/arquitetura/fluxos.py` (no CI, depois do `componentes.py`) falha numa vista
+`python3 scripts/arquitetura/fluxos.py` (no `conferir.py`, depois do `componentes.py`) falha numa vista
 dinâmica sem link `e2e:`, com endereço fora da forma `../<caminho do repositório>`, com um arquivo
 que não é teste de ponta a ponta (sem pasta `e2e/` no caminho e sem nome `*_e2e.py`), que não
 existe, ou que não declara o teste do título (`def test_...` no Python, `test('...')` no
@@ -309,7 +309,7 @@ Elemento novo: `python3 scripts/arquitetura/modelo.py gerar` (o `esbocar` lê o 
 `docs/caixas/<id sem Hoje/Alvo>.md` (status `esboço`), só com o que o modelo diz; depois,
 `modelo.py gerar`. Ele não reescreve doc nem link que já existem. Quando o elemento tem doc de
 referência, troque o endereço do link por ele e acrescente o `codigo` ao `code:` do doc.
-`python3 scripts/arquitetura/docs.py conferir` (no CI, depois do `marcas.py`) falha, com o id do
+`python3 scripts/arquitetura/docs.py conferir` (no `conferir.py`, depois do `marcas.py`) falha, com o id do
 elemento, num elemento sem link `doc` ou com dois, num endereço fora de `../docs/<caminho>.md`, num
 doc que não existe, sem front matter ou com front matter incompleto, num `code:` que não cobre o
 `codigo` ou que nomeia um caminho que não existe, e num arquivo de `docs/caixas/` que nenhum
@@ -351,7 +351,7 @@ uv run --no-project python scripts/arquitetura/conferir.py [--gerar]
 
 Ele roda todos os passos, mesmo depois de uma falha, e diz embaixo de cada falha o que a conserta.
 O hook de pre-commit `arquitetura` roda o mesmo comando com `--gerar` quando o commit toca arquivo
-de código, `arquitetura/*.c4|json` ou `docs/*.md`: antes de conferir, ele reescreve o `modelo.json`
+de código, `arquitetura/*.c4|json`, `.md`, `.yaml` ou `.toml`: antes de conferir, ele reescreve o `modelo.json`
 (quando um `.c4` está no commit) e o `docs/INDEX.md` e põe os dois no commit. Sem `.c4` nem
 `modelo.json` no commit, ele pula o passo `modelo`, o único que chama o `npx`.
 

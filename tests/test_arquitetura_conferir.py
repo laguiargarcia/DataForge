@@ -26,6 +26,11 @@ def test_every_step_names_a_script_of_the_repo():
     assert conferir.NPX.issubset(nome for nome, _, _ in conferir.PASSOS)
 
 
+def test_docs_and_indice_run_without_site_packages():
+    """-S: docs.py and indice_docs.py stay standard library only, as the CI steps that ran them asked."""
+    assert {nome for nome, argv, _ in conferir.PASSOS if argv[0] == "-S"} == {"docs", "indice"}
+
+
 def test_the_readme_lists_every_step_in_order_and_commands_md_only_points_to_it():
     """df-8ppz: one place lists the steps; docs/commands.md repeats none of them."""
     readme = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")
@@ -48,6 +53,7 @@ def test_every_step_runs_after_a_failure_and_each_failure_says_its_fix(capsys):
     assert [line for line in out.splitlines() if line.startswith("== ")] == ["== um", "== dois", "== tres"]
     assert "arquitetura: um falhou. Conserta: conserte um" in out
     assert "arquitetura: tres falhou. Conserta: conserte tres" in out
+    assert out.splitlines()[-1] == "arquitetura: falhou em um, tres"   # the line the CI report shows
 
 
 def test_all_steps_passing_exits_0(capsys):

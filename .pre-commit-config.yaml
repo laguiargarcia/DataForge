@@ -51,11 +51,12 @@ repos:
         # The checks of the CI job `arquitetura`, from the same list: a new code file with no owner in
         # the model, or a doc no element links, fails the commit instead of the PR. --gerar rewrites
         # arquitetura/modelo.json (when a .c4 is staged) and docs/INDEX.md first and stages them.
-        # A commit that only deletes a file does not trigger it.
+        # .md, .yaml and .toml: docs.py reads every doc's citations, and a doc may cite a .yaml or
+        # .toml. A commit that only deletes a file does not trigger it (an INDEX left stale too): CI catches it.
         entry: uv run --no-project python scripts/arquitetura/conferir.py --gerar
         language: unsupported
         require_serial: true   # one process: it stages the files it rewrites
-        files: '\.(py|tsx?|jsx?|mjs|cjs|sh|ps1)$|^arquitetura/.*\.(c4|json)$|^docs/.*\.md$'
+        files: '\.(py|tsx?|jsx?|mjs|cjs|sh|ps1|md|ya?ml|toml)$|^arquitetura/.*\.(c4|json)$'
       - id: deploy-prod
         name: deploy main to prod (scripts/prod/deploy.sh, df-n8ac.11)
         entry: scripts/prod/deploy.sh
