@@ -139,6 +139,14 @@ def test_the_engine_of_a_database_file_leaves_no_connection_open(db_url):
     assert [str(w.message) for w in caught if issubclass(w.category, ResourceWarning)] == []
 
 
+def test_a_statement_waits_longer_than_sqlite3s_default_for_another_writer(db_url):
+    """Parallel tasks of one run write the same file; a commit slower than sqlite3's default 5 s
+    must make the others wait, not fail the run (df-9xz71)."""
+    with init_db(db_url).connect() as conn:
+        waits_ms = conn.execute(text("PRAGMA busy_timeout")).scalar()
+    assert waits_ms == db.BUSY_TIMEOUT_SECONDS * 1000 > 5000
+
+
 @pytest.mark.parametrize("url", ["sqlite://", "sqlite:///", "sqlite:///:memory:"])
 def test_an_in_memory_database_keeps_its_one_connection(url):
     """The database is the connection: a second session still finds the schema and the first one's
