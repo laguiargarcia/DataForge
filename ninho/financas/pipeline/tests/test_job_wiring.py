@@ -401,3 +401,59 @@ def test_the_published_table_writers_are_found():
     # the regexes above would otherwise find nothing and let every job pass
     assert _published_tables_written("report/report_curated.py") >= {"report_saude", "report_investimentos_holdings"}
     assert _published_tables_written("report/classify.py") == {"fact_transaction_classified", "edicao_aplicada"}
+
+
+# The backup job (df-fghwr): a failed zip fails the run, and registrar runs at the end of every run.
+@pytest.mark.parametrize("rc", [0, 1])
+def test_backup_job_fails_only_when_the_zip_fails_and_always_records(tmp_path, db_url, global_engine, outcomes, rc):
+    outcomes["backup"] = rc
+    status, results = _run("backup", tmp_path, db_url, global_engine)
+    assert status == ("failed" if rc else "success")
+    assert results["registrar"] == 0
+
+
+# The whole path with the real engine, the real job.yaml and the real registrar: the backup task's script
+# is a stand-in that makes a zip of a given size or fails. A failure keeps the last success and is
+# recorded until the next good run clears it.
+def _run_backup(tmp_path, db_url, global_engine, run_id, tamanho):
+    ws = tmp_path / "ws"
+    (ws / "connections").mkdir(parents=True, exist_ok=True)
+    (ws / "connections" / "connections.yaml").write_bytes(b"connections:\n  avisos:\n    type: jsonl_dir\n    path: data/avisos/\n")
+    for script in ("functions/functions.py", "backup/registrar_backup.py"):
+        (ws / "scripts" / script).parent.mkdir(parents=True, exist_ok=True)
+        (ws / "scripts" / script).write_bytes((WORKSPACE / "scripts" / script).read_bytes())
+    falso = ("import sys\nfrom pathlib import Path\n"
+             f"tamanho = {tamanho}\n"
+             "if tamanho is None:\n    raise SystemExit(1)\n"
+             "destino = Path(__file__).parents[2] / sys.argv[sys.argv.index('--destino') + 1]\n"
+             "destino.mkdir(exist_ok=True)\n"
+             f"(destino / 'getfinance-{run_id}.zip').write_bytes(bytes(tamanho))\n")
+    (ws / "scripts" / "backup" / "backup_dados.py").write_text(falso, encoding="utf-8")
+    job = load_job(WORKSPACE, "backup")
+    for t in job.tasks:
+        t.retry = NO_RETRY
+        if "destino" in t.params:
+            t.params = {**t.params, "destino": "zips"}   # the real one is outside the workspace
+    with Session(global_engine) as s:
+        s.add(JobRunORM(id=run_id, workspace="ws", job="backup", status="pending"))
+        s.commit()
+    run_job(job, ws, db_url, run_id)
+    with Session(global_engine) as s:
+        status = s.get(JobRunORM, run_id).status
+    return status, json.loads((ws / "data" / "avisos" / "backup.json").read_text(encoding="utf-8"))
+
+
+def test_a_failed_backup_stays_recorded_until_the_next_good_one(tmp_path, db_url, global_engine):
+    status, gravado = _run_backup(tmp_path, db_url, global_engine, "run-1", tamanho=10)
+    assert status == "success"
+    assert gravado["falha"] is None
+    assert gravado["ultimo_sucesso"]["bytes"] == 10
+    sucesso = gravado["ultimo_sucesso"]
+
+    status, gravado = _run_backup(tmp_path, db_url, global_engine, "run-2", tamanho=None)
+    assert status == "failed"
+    assert gravado["ultimo_sucesso"] == sucesso
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00", gravado["falha"]["em"])
+
+    status, gravado = _run_backup(tmp_path, db_url, global_engine, "run-3", tamanho=30)
+    assert (status, gravado["falha"], gravado["ultimo_sucesso"]["bytes"]) == ("success", None, 30)

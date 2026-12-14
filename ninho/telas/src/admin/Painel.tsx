@@ -2,13 +2,15 @@ import { useState } from 'react'
 import { comDono, lerPainel, marcarDono, semDono, type Conta } from './api'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
+import { Saude } from './Saude'
 import type { Pessoa } from '../desejos/api'
 
 // O painel de controle do admin (df-8x0m.23.6.8.9): lista as contas que o pipeline publicou e diz de
 // quem é cada uma. Só quem tem a marca de admin o vê na barra (src/eu.ts::permitidos), e as rotas
 // recusam os outros com 403 (docs/architecture-v2/people-and-visibility.md, "Finances per person").
 // Marcar é uma edição das finanças: vale na próxima rodada do pipeline, e o painel diz isso depois de
-// salvar. Ele não diz se ainda falta aplicar, que a rota não conta (df-8x0m.23.6.8.12).
+// salvar. Ele não diz se ainda falta aplicar, que a rota não conta (df-8x0m.23.6.8.12). No topo, o último
+// backup e o último deploy, com a falha em destaque até um sucesso a limpar (src/admin/Saude.tsx, df-fghwr).
 
 type Props = Readonly<{ aberta: boolean }>
 
@@ -54,6 +56,7 @@ export function Painel({ aberta }: Props) {
       </header>
 
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+        <Saude aberta={aberta} />
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {salvou && (
           <output className="block rounded-[20px] bg-ativa px-4 py-3">

@@ -56,7 +56,37 @@ def ultima_rodada_boa(workspace: Path) -> str | None:
     if not arquivo.is_file():
         return None
     try:
-        instante = datetime.fromisoformat(json.loads(arquivo.read_text(encoding="utf-8", errors="replace"))["finished_at"])
-    except (OSError, ValueError, KeyError, TypeError):
+        gravado = json.loads(arquivo.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
         return None
-    return instante.isoformat() if instante.tzinfo else None
+    return instante(gravado.get("finished_at")) if isinstance(gravado, dict) else None
+
+
+BACKUP = "backup.json"   # beside them: how the backup job last ended (df-fghwr)
+
+
+def instante(texto: object) -> str | None:
+    """ISO text of an instant with its time zone, or None for anything else."""
+    try:
+        lido = datetime.fromisoformat(texto) if isinstance(texto, str) else None
+    except ValueError:
+        return None
+    return lido.isoformat() if lido and lido.tzinfo else None
+
+
+def backup(workspace: Path) -> dict:
+    """How the backup job last ended, as its task ``registrar`` records it: ``ultimo_sucesso`` (when the
+    last good backup ended and the size of its zip in bytes) and ``falha`` (when a backup failed after it,
+    until the next good one clears it). Each is None when not recorded or not readable right now."""
+    try:
+        gravado = json.loads(caminho(workspace, BACKUP).read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError):
+        gravado = None
+    gravado = gravado if isinstance(gravado, dict) else {}
+    sucesso, falha = gravado.get("ultimo_sucesso"), gravado.get("falha")
+    em = instante(sucesso.get("em")) if isinstance(sucesso, dict) else None
+    tamanho = sucesso.get("bytes") if isinstance(sucesso, dict) else None
+    tamanho = tamanho if isinstance(tamanho, int) and not isinstance(tamanho, bool) else None
+    falhou = instante(falha.get("em")) if isinstance(falha, dict) else None
+    return {"ultimo_sucesso": {"em": em, "bytes": tamanho} if em else None,
+            "falha": {"em": falhou} if falhou else None}

@@ -42,6 +42,13 @@ status: pronto
   lost the account). It claims nothing about what is still pending: the route does not say
   (df-8x0m.23.6.8.12).
   Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
+- **Backup and deploy, at the top of the panel** (df-fghwr). `src/admin/Saude.tsx` reads
+  `GET /api/admin/saude` and shows the last backup and the last deploy that went through, how long ago.
+  A pending item stays highlighted until a success clears it (`src/admin/saude.ts::linhaBackup`,
+  `::linhaDeploy`): a backup that failed, none recorded, or the last good one more than `DIAS_SEM_BACKUP`
+  (8) days old (weekly on Sunday, plus a day); a deploy that failed and is not tried again, or prod behind
+  main for more than `HORAS_SEM_DEPLOY` (2) hours, the limit of `scripts/prod/deploy_status.py`. Without
+  `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
 - **Sair.** Two taps (the second within 4 s), then the page leaves at once, with or without the
   server's answer, and drops the screen and month of who left (`src/App.tsx::PRAZO_SAIR`, `::App`).
 - It does not read any module's data; each screen does.
@@ -71,9 +78,9 @@ status: pronto
 
 ## How to run and test
 
-Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts` and
-`src/admin/api.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
-nobody else sees the panel),
+Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
+`src/admin/api.test.ts` and `src/admin/saude.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
+nobody else sees the panel, the backup and deploy lines),
 `e2e/entrar.spec.ts` (login, Sair, session ended on the server, the sliding bar at the iPhone widths), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…" and "quem só tem a lista vê a barra…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
@@ -92,6 +99,7 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | --- | --- |
 | Casca → ninho server (`/`, `/api/entrar`, `/api/sair`, `/api/eu`) | [people-and-visibility](../architecture-v2/people-and-visibility.md), "The session" |
 | Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
+| Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
 | Casca → Comum às telas (request, 401, Logo) | none; TS import |
 | Casca → Compras, Desejos, Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |

@@ -281,11 +281,22 @@ the first of these:
 
 It prints nothing while prod follows main. The session that sees the notice runs `bd search deploy`
 first and opens a bead only when none is open for it, then fixes the cause. By hand:
-`python3 scripts/prod/deploy_status.py`. To see it:
+`python3 scripts/prod/deploy_status.py`.
+
+**The ninho admin panel shows it too** (df-fghwr). `deploy.sh` rewrites `$PROD_HOME/deploy.json` at its
+start and at its end (`deploy_status.py record`): the last deploy that went through (kept until another
+does), the last try and its exit, the last try that failed (the first notice above) and since when prod has
+not followed main (`df-deploy.pending`). The server reads it through `NINHO_DEPLOY`, which `start-ninho.ps1`
+sets to that file. The panel highlights a failed deploy, or prod more than two hours behind, until a deploy
+goes through: a later try that starts, is refused or dies keeps the failure. A deploy killed midway leaves
+the file of its start (no exit code).
+
+To see the state of the deploys:
 
 ```bash
 cat ~/.cache/dataforge-auto-deploy.last                    # what the last run of the task said
 cat "$PROD_TMP/df-deploy.state"                            # finished <sha> <exit> (PROD_TMP of prod.env)
+cat "$PROD_HOME/deploy.json"                               # what the ninho admin panel reads
 gh run list --workflow deploy --limit 5                    # the runner's deploys
 gh api repos/{owner}/{repo}/actions/runners -q '.runners[]|"\(.name) \(.status)"'   # online, as GitHub sees it
 powershell.exe -NoProfile -Command "Get-ScheduledTask -TaskPath '\dataforge\' | Get-ScheduledTaskInfo"   # last and next run

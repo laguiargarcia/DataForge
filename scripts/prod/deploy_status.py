@@ -22,12 +22,20 @@ scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and the state of 
 Without the config (a clone that is not the prod machine) it says nothing. It never fails a
 session: any error or a command slower than five seconds ends it silently with exit 0. Standard
 library only: the hook runs it with `python3 -S`.
+
+    python3 scripts/prod/deploy_status.py record <deploy.json> <sha> <exit|running> <df-deploy.pending>
+
+deploy.sh runs this at the start and at the end of each deploy (df-fghwr): it rewrites $PROD_HOME/deploy.json,
+which the ninho admin panel reads (ninho/servidor/saude.py) to say when prod last deployed and to show a
+deploy that failed or prod that has not followed main for LATE_SECONDS, the same two notices as above.
 """
 import contextlib
+import json
 import os
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import NamedTuple
 
@@ -106,6 +114,37 @@ def retry_is_off() -> bool:
     return _run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", ask).stdout.strip() == "Disabled"
 
 
+def _instant(seconds: float) -> str:
+    return datetime.fromtimestamp(seconds, timezone.utc).isoformat(timespec="seconds")
+
+
+def recorded(before: dict, sha: str, code: str, pending_since: int | None, now: int) -> dict:
+    """deploy.json after a deploy of `sha` starts (`code` "running") or ends with `code`: the last
+    deploy that went through, this try, the last FAILED one (an exit that is not tried again: the first
+    notice above) and since when prod has not followed main. The success and the failure are kept until
+    a deploy goes through: a later start, refusal or killed try clears neither."""
+    tentativa = {"sha": sha, "codigo": None if code == "running" else int(code), "em": _instant(now)}
+    sucesso, falha = before.get("sucesso"), before.get("falha")
+    if code == "0":
+        sucesso, falha = {"sha": sha, "em": tentativa["em"]}, None
+    elif code not in ("running", *TRIED_AGAIN):
+        falha = tentativa
+    return {"sucesso": sucesso, "tentativa": tentativa, "falha": falha,
+            "pendente_desde": None if pending_since is None else _instant(pending_since)}
+
+
+def record(path: Path, sha: str, code: str, pending_file: Path) -> None:
+    try:
+        before = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        before = {}
+    pending_since = int(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else None
+    after = recorded(before if isinstance(before, dict) else {}, sha, code, pending_since, int(time.time()))
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(after) + "\n", encoding="utf-8")
+    os.replace(temp, path)   # the server never reads half a file
+
+
 def main() -> None:
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
     if not config.is_file():
@@ -130,7 +169,9 @@ def main() -> None:
         print(f"Automatic deploy (scripts/prod/deploy_status.py): {text}")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:2] == ["record"]:
+    record(Path(sys.argv[2]), sys.argv[3], sys.argv[4], Path(sys.argv[5]))
+elif __name__ == "__main__":
     with contextlib.suppress(Exception):   # a SessionStart hook never fails the session
         main()
     sys.exit(0)

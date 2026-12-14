@@ -1,4 +1,5 @@
 """scripts/prod/deploy_status.py (df-yxaly): when a session is told that the automatic deploy is stuck."""
+import json
 import os
 import subprocess
 import sys
@@ -190,3 +191,39 @@ def test_the_hook_never_fails_a_session(checkout, config):
     (checkout["tmp"] / "broken.env").write_text("NOTHING=here\n", encoding="utf-8")
     r = checkout["run"](DATAFORGE_PROD_CONFIG=str(checkout["tmp"] / config))
     assert (r.returncode, r.stdout) == (0, "")
+
+
+# deploy.json (df-fghwr), what the ninho admin panel reads.
+def test_a_deploy_that_went_through_is_the_new_success_and_clears_the_failure_and_the_pending_time():
+    antes = {"sucesso": {"sha": OTHER, "em": "x"}, "falha": {"sha": OTHER, "codigo": 6, "em": "x"}}
+    saude = ds.recorded(antes, HEAD, "0", None, NOW)
+    assert saude == {"sucesso": {"sha": HEAD, "em": "2027-01-15T08:00:00+00:00"},
+                     "tentativa": {"sha": HEAD, "codigo": 0, "em": "2027-01-15T08:00:00+00:00"},
+                     "falha": None, "pendente_desde": None}
+
+
+@pytest.mark.parametrize("code", ["1", "6", "9"])
+def test_an_exit_that_is_not_tried_again_is_the_new_failure_and_the_success_stays(code):
+    antes = {"sucesso": {"sha": OTHER, "em": "x"}}
+    saude = ds.recorded(antes, HEAD, code, NOW - HOUR, NOW)
+    assert (saude["sucesso"], saude["falha"]) == (antes["sucesso"], saude["tentativa"])
+    assert saude["falha"]["codigo"] == int(code)
+    assert saude["pendente_desde"] == "2027-01-15T07:00:00+00:00"
+
+
+# Only a deploy that goes through clears a failure: the next try starting, being refused or dying keeps it.
+@pytest.mark.parametrize("code", ["running", "3", "5", "8"])
+def test_a_later_try_that_does_not_go_through_keeps_the_failure(code):
+    antes = {"sucesso": None, "falha": {"sha": OTHER, "codigo": 6, "em": "x"}}
+    saude = ds.recorded(antes, HEAD, code, NOW - HOUR, NOW)
+    assert saude["falha"] == antes["falha"]
+    assert saude["tentativa"]["codigo"] == (None if code == "running" else int(code))
+
+
+def test_record_rewrites_the_file_and_reads_a_broken_one_as_nothing(tmp_path):
+    arquivo, pendente = tmp_path / "deploy.json", tmp_path / "df-deploy.pending"
+    arquivo.write_text("{meio", encoding="utf-8")
+    pendente.write_text(f"{NOW}\n", encoding="utf-8")
+    subprocess.run([sys.executable, str(SCRIPT), "record", str(arquivo), HEAD, "1", str(pendente)], check=True)
+    saude = json.loads(arquivo.read_text(encoding="utf-8"))
+    assert (saude["sucesso"], saude["falha"]["codigo"], saude["pendente_desde"]) == (None, 1, "2027-01-15T08:00:00+00:00")

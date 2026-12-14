@@ -41,13 +41,20 @@ cannot be rebuilt.
   always complete (`scripts/backup/backup_dados.py::parcial`).
 - Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the newest `--manter`
   (`::antigos`).
+- After it, the job records how the run ended (df-fghwr): the trip-wire `backup_falhou` (`type: error`)
+  makes the run `failed` when the zip failed, and `scripts/backup/registrar_backup.py` runs at the end of
+  every run and rewrites `backup.json` under the `avisos` connection. A good run sets `ultimo_sucesso`
+  (when, and the size of the newest zip of `--destino`) and clears `falha`; a failed one keeps the last
+  success and sets `falha`, which stays until the next good run. The ninho admin panel reads it
+  ([Casca](casa.telasNinho.casca.md)).
 - `--destino` is relative to the workspace root, not the cwd. The job sets
   `manter: 8` and the prod path (`jobs/backup/job.yaml`).
 
 ## How to run and test
 
 `dataforge run GetFinance backup` (job comment, `jobs/backup/job.yaml`). Tests:
-`pytest ninho/financas/pipeline/tests/test_backup.py`.
+`pytest ninho/financas/pipeline/tests/test_backup.py`; the recording with the real engine:
+`tests/test_job_wiring.py::test_a_failed_backup_stays_recorded_until_the_next_good_one`.
 
 ## Known traps
 
@@ -62,3 +69,4 @@ cannot be rebuilt.
 | loads [functions](casa.pipeline.functions.md) by exec (connections) | `arquitetura/componentes-pipeline.c4::backupDadosHoje->functionsHoje` | none |
 | reads lake raw and `cleansed/holding_identities`, `ninho.db`, statements | the three `-[leitura]->` arrows of `arquitetura/componentes-pipeline.c4::backupDadosHoje` | none (read-only copies) |
 | writes the [zips](casa.backup.md) and deletes the oldest | `arquitetura/componentes-pipeline.c4::backupDadosHoje->backupHoje` | none |
+| writes `backup.json` beside the notices; the ninho admin panel reads it | none | the fields: `functions.py::write_backup_status`, `ninho/financas/avisos.py::backup` |

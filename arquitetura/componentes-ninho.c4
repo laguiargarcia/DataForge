@@ -93,9 +93,9 @@ model {
       codigo ['ninho/servidor/app.py']
     }
   }
-  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Inclui o router /api/financas (só para quem tem o módulo financas)' {
+  casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Inclui o router /api/financas (só para quem tem o módulo financas); a rota /api/admin/saude lê o backup.json pelo leitor de avisos' {
     metadata {
-      codigo ['ninho/servidor/app.py']
+      codigo ['ninho/servidor/app.py', 'ninho/servidor/saude.py']
     }
   }
   casaHoje.ninhoHoje.financasNinhoHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)' {
