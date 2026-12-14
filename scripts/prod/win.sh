@@ -30,6 +30,7 @@ case $1 in
         if [[ -f $config ]]; then
             # shellcheck source=/dev/null
             source "$config"
+            : "${PROD_HOME:?set PROD_HOME in $config}"
             export DATAFORGE_HOME=$PROD_HOME
             export WSLENV="DATAFORGE_HOME/p${WSLENV:+:$WSLENV}"
         fi

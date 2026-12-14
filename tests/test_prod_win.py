@@ -84,3 +84,12 @@ def test_a_usage_error_calls_nothing(casa, args):
     assert r.returncode == 2
     assert r.stderr.startswith("uso:")
     assert not casa["log"].exists()
+
+
+def test_ps_with_a_prod_config_without_prod_home_names_the_file(casa):
+    sem_home = casa["c"] / "prod.env"
+    sem_home.write_text("PROD_TMP=/x\n", encoding="utf-8")
+    r = _run(casa, "ps", "Get-Date", DATAFORGE_PROD_CONFIG=str(sem_home))
+    assert r.returncode != 0
+    assert f"set PROD_HOME in {sem_home}" in r.stderr
+    assert not casa["log"].exists()
