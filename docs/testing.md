@@ -27,7 +27,9 @@ status: pronto
   --title T --body B [--routes /api/a ...]` (`--body-file F` in place of `--body`), from the worktree: it pushes the branch with
   `GETFINANCE_DATA` (from prod.env), opens the PR to main (or reuses the open one), adds the `prod-routes:` line,
   turns on auto-merge (`--merge`; asked again while GitHub answers "unstable status"; a PR whose CI is green already is merged then), and refuses a title, body or
-  commit with a Co-Authored-By or "Generated with Claude Code". Before the push it says on stderr, without
+  commit with a Co-Authored-By or "Generated with Claude Code", and a branch with no commit ahead of
+  `origin/main` (a commit not made, or stopped by the pre-commit hook: pushed, it would leave an empty branch
+  and no PR; df-110em). Its last line on stdout is the PR's URL, which the watcher's hook reads. Before the push it says on stderr, without
   stopping it, what CI would say a round later, in the checkout pushed (the current directory's): the
   mutation targets whose module or tests the branch edited, each with the commands that mutate and gate it
   here, and how many others CI mutates (`affected.py`, below; df-est99); and the changed lines no test of the
@@ -56,7 +58,7 @@ status: pronto
   lacks, a change, an untracked file or another ignored one (a `dataforge.db`, `ninho-dados/`, `.testloop/`)
   keeps both; when the session's shell was in the removed worktree, the report says to `cd` out first. By hand, in the background: `python3 scripts/dev/pr_watch.py <n>`; on a merged PR it follows it
   from the deploy; every stopped report ends with that command. On a branch that has its PR, `pr_open.py`
-  pushes, adds the `--routes` to the PR body and turns auto-merge on again. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
+  pushes, adds the `--routes` to the PR body and turns auto-merge on again; a title or body given then is said to be left aside. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
   or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
 - Reading Sonar on a PR (every PR, even when its check is green): the issues, the security hotspots
   and the gate conditions; fix each issue, or justify it and mark it in Sonar. The watcher reads them;

@@ -3,16 +3,7 @@
     pr_open.py --title T (--body B | --body-file F) [--routes ROUTE...]    the first time
     pr_open.py [--routes ROUTE...]                                         a branch that has its PR already
 
-What every session typed by hand, with the parts it forgot: the push carries GETFINANCE_DATA (from
-prod.env, for the leak guard); the PR goes to main; the body gets the `prod-routes:` line the watcher
-asks prod for; auto-merge (`--merge`) is turned on. Title, body and the branch's commits are refused when
-they carry a Co-Authored-By trailer or a "Generated with Claude Code" line (CLAUDE.md). Run on a branch that
-has its PR already, it pushes, adds the routes to its body and turns auto-merge on again; a title or body
-given then is said to be left aside. The last line printed is the PR's URL: the hook of scripts/dev/pr_watch.py
-reads it and starts the watcher.
-
-Before the push it warns on stderr, never stopping it, of the mutation targets the branch edited and the
-changed lines no test of the changed files runs (df-est99, df-1rwtd; docs/testing.md says how).
+What it does, refuses, checks before the push and prints: docs/testing.md, "One command opens every PR".
 """
 
 from __future__ import annotations
@@ -132,6 +123,17 @@ def auto_merge(url: str) -> None:
         sys.exit(f"Auto-merge not turned on for {url}:\n{merged.stderr}")
 
 
+def feature_branch() -> str:
+    """The branch to push; refused when it is main or a detached HEAD, or has no commit ahead of main."""
+    branch = run("git", "branch", "--show-current")
+    if branch in ("", BASE):
+        sys.exit(f"pr_open.py opens the PR of a feature branch, not of {branch or 'a detached HEAD'}.")
+    if run("git", "rev-list", "--count", f"origin/{BASE}..HEAD") == "0":
+        sys.exit(f"Refused: {branch} has no commit ahead of origin/{BASE}: the commit was not made, or the "
+                 "pre-commit hook stopped it (its output says why).")
+    return branch
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--title")
@@ -140,9 +142,7 @@ def main(argv: list[str]) -> int:
     body.add_argument("--body-file", type=Path)
     parser.add_argument("--routes", nargs="+", default=[], help="what prod must serve once the merge is there")
     args = parser.parse_args(argv)
-    branch = run("git", "branch", "--show-current")
-    if branch in ("", BASE):
-        sys.exit(f"pr_open.py opens the PR of a feature branch, not of {branch or 'a detached HEAD'}.")
+    branch = feature_branch()
     url = run("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url", "-q", ".[0].url")
     given = args.body is not None or args.body_file is not None
     if not url and not (args.title and given):
