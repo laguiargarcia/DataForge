@@ -18,7 +18,7 @@ type Casca = { tela: string | null; inicial: string | undefined; irAoInicio: () 
 
 const camadas: Camada[] = []
 let casca: Casca = { tela: null, inicial: undefined, irAoInicio: () => undefined }
-let busca = location.search   // o endereço como a tela o escreveu por último, que vale para qualquer entrada
+let busca = globalThis.location?.search ?? ''   // o endereço como a tela o escreveu por último, que vale para qualquer entrada
 let tirandoGuarda = false     // um history.back() nosso a caminho: o popstate dele não é um voltar da pessoa
 let esperandoToque = false
 
