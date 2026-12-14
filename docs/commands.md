@@ -746,14 +746,20 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   answers the case (the entry under that `motivo` in `lancamentos_suspeitos`) and `DELETE` (body `{"transacao_id",
   "motivo"}`) undoes that answer: 404 for a case not in her queue, 422 for a decision outside the list or a `mesmo_que`
   not of hers, 503 naming the table not published (df-5exw.9).
+- `PUT /api/financas/divisoes` (body `{"transacao_id", "modo", "outra_pessoa"}`, `modo` one of `metade`, `tudo_do_outro`)
+  splits an expense of the logged person with another person who has finances, at once (no apply); `DELETE` (body
+  `{"transacao_id"}`) undoes it: 404 for a transaction not hers or not split, 422 for an income or a wrong
+  `outra_pessoa` (df-rzldh.2).
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping lists** (`ninho/lista`, df-8x0m.23.20.1, lists df-jck71): lists shared by everyone, in
 the tables `lista_listas` and `lista_itens` of `NINHO_BANCO`. A list is `{id, nome, icone, cor, fixada,
 arquivada, ordem, criada_em}`; the first use makes Mercado and Diversos and puts the items from before in
 Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id}` (times in
-UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored. Every route needs a
-person with the module `lista`; 503 without `NINHO_BANCO`.
+UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored. Clearing the bought
+items moves them to the history (column `limpo_em`, df-ah1t0): they leave `/itens`, show in
+`/historico` and come back with `/desfazer-limpeza`. Every route needs a person with the module
+`lista`; 503 without `NINHO_BANCO`.
 
 ```bash
 NINHO_BANCO=<a folder that exists>/ninho.db uvicorn ninho.servidor.app:app --port 8100
@@ -770,7 +776,10 @@ curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprad
   http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
-  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"apagados": n}, of that list (unknown: 404); no body: of every list
+  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list
+curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"ids": ["<id>"]}' \
+  http://127.0.0.1:8100/api/lista/desfazer-limpeza                         # {"devolvidos": n}: back on their lists, bought; an id not in the history is skipped
+curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens": [{lista_id, texto, comprado_em}]}: each text once per list, last bought first, 30 per list
 ```
 
 - Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list
