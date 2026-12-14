@@ -233,7 +233,8 @@ def failed_log(repo: str, check: dict) -> list[str]:
         return ["(log not read: gh did not answer)"]
 
 
-def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
+def checks_lines(repo: str, rollup: list[dict], merged: bool = False) -> list[str]:
+    """The checks of a head; `merged`: auto-merge merged without waiting for the jobs still pending, none required."""
     bad, still = [c for c in rollup if failed(c)], [c for c in rollup if pending(c)]
     lines = [f"CI: {len(rollup) - len(bad) - len(still)} passed or skipped, {len(bad)} not passed, {len(still)} pending"]
     for check in bad:
@@ -245,14 +246,15 @@ def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
                          "that passed in `tests` and fails here depends on the order or on a new example. Reproduce: "
                          f"`pytest <the test's file> -p randomly --randomly-seed={seed.group(1)} "
                          f"--hypothesis-profile=explore --hypothesis-seed={seed.group(1)}`.")
-    lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}" for c in still]
+    lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}"
+              f"{' (not required: the merge did not wait for it)' if merged else ''}" for c in still]
     reruns = sorted({m.group(1) for c in bad if (m := JOB_URL.search(c.get("detailsUrl") or ""))})
     if reruns and not still and only_orders(bad):
         lines.append("  The run ended with only `orders` red. A failure this branch did not cause (it fails on main "
                      "too, or no change here touches it) gets its bead (docs/testing.md), then: "
                      + "; ".join(f"`gh run rerun {run} --failed -R {repo}`" for run in reruns)
                      + ", and the Verdict's command follows the rerun.")
-    if still:
+    if still and not merged:
         lines.append("  A job stuck in progress ignores `gh run cancel`: `gh api -X POST repos/<repo>/actions/runs/<id>/"
                      "force-cancel`, then `gh run rerun <id> --failed`.")
     return lines
@@ -492,7 +494,7 @@ def follow(pr: str, routes: list[str], session_cwd: str = "") -> str:
         pull = wait_ci(pr, start)
         if pull["state"] == "CLOSED":
             raise Stop("The PR was closed without a merge.")
-        lines += checks_lines(repo_of(pull), pull["statusCheckRollup"])
+        lines += checks_lines(repo_of(pull), pull["statusCheckRollup"], merged=pull["state"] == "MERGED")
         found, open_ = sonar_lines(pull)
         lines += found
         pull = wait_merged(pull)
