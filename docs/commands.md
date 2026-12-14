@@ -287,8 +287,11 @@ the first of these:
   green CI (main is red, the runs ahead wait or were cancelled, or GitHub does not answer), or the merge fails (the checkout is off main or
   cannot fast-forward).
 
-It prints nothing while prod follows main. The session that sees the notice runs `bd search deploy`
-first and opens a bead only when none is open for it, then fixes the cause. By hand:
+It prints nothing while prod follows main. Each notice comes with its bead (df-686ra): each cause
+has a key (`falhou-<exit>`, `retry-desligado`, `prod-atrasada`, `checkout-atras`) and the bead the
+label `aviso:deploy-<key>`; with none of that label open the script creates one (a P1 bug), and the
+sessions after it name the same id. The session that sees it works on that bead. When bd fails or
+takes more than 20 s, the notice says so and names the label to open one by hand. By hand:
 `python3 scripts/prod/deploy_status.py`.
 
 **The ninho admin panel shows it too** (df-fghwr). `deploy.sh` rewrites `$PROD_HOME/deploy.json` at its

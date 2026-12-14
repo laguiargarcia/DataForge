@@ -20,10 +20,47 @@ HOUR = 3600
 OK = f"finished {HEAD} 0\n"
 
 
-def _notice(state: str, *, pending: int | None = None, behind: int | None = None, retry_off: bool = False):
+def _found(state: str, *, pending: int | None = None, behind: int | None = None, retry_off: bool = False):
     """`pending` and `behind` are ages in seconds."""
     return ds.notice(ds.Seen(state, HEAD, None if pending is None else NOW - pending,
                              None if behind is None else NOW - behind, retry_off), NOW)
+
+
+def _notice(state: str, **ages):
+    found = _found(state, **ages)
+    return None if found is None else found.text
+
+
+def test_each_cause_has_its_own_key():
+    """df-686ra: the key is the bead's label, so a later session finds the same bead."""
+    assert _found(f"finished {HEAD} 6\n").key == "falhou-6"
+    assert _found(OK, retry_off=True).key == "retry-desligado"
+    assert _found(f"finished {HEAD} 3\n", pending=3 * HOUR).key == "prod-atrasada"
+    assert _found(OK, behind=2 * HOUR).key == "checkout-atras"
+
+
+class FakeBd:
+    def __init__(self, beads=()):
+        self.beads, self.calls = list(beads), []
+
+    def __call__(self, *args):
+        self.calls.append(args)
+        return json.dumps(self.beads) if args[0] == "list" else "df-novo\n"
+
+
+def test_a_notice_without_an_open_bead_creates_one_with_its_label():
+    fake = FakeBd([{"id": "df-velho", "status": "closed"}])
+    assert ds.bead_of(ds.Notice("falhou-6", "texto"), fake) == "Bead: df-novo (created now for this notice)."
+    create = fake.calls[-1]
+    assert create[:2] == ("create", "-t")
+    assert "origem:defeito,vol:1,inc:2,c4:transversal,aviso:deploy-falhou-6" in create
+    assert fake.calls[0][:4] == ("list", "--all", "--label", "aviso:deploy-falhou-6")
+
+
+def test_a_notice_with_an_open_bead_names_it_and_creates_nothing():
+    fake = FakeBd([{"id": "df-velho", "status": "closed"}, {"id": "df-aberto", "status": "open"}])
+    assert ds.bead_of(ds.Notice("falhou-6", "texto"), fake).startswith("Bead: df-aberto (already open")
+    assert [c[0] for c in fake.calls] == ["list"]
 
 
 def test_prod_on_head_with_the_retry_task_on_says_nothing():
@@ -100,6 +137,9 @@ def test_read_config_takes_plain_and_exported_and_quoted_assignments(tmp_path):
 
 
 _POWERSHELL = '#!/usr/bin/env bash\necho "$*" >> "$STUB_LOG"\necho "${STUB_TASK-Ready}"\r\n'
+# The hook must never write to the real bd: a fake one logs its calls and answers list and create.
+_BD = ('#!/usr/bin/env bash\necho "$*" >> "$STUB_BD_LOG"\n[ -n "$STUB_BD_FAIL" ] && exit 1\n'
+       'case "$1" in list) echo "${STUB_BD_LIST-[]}";; create) echo df-novo;; esac\n')
 
 
 @pytest.fixture
@@ -119,10 +159,13 @@ def checkout(tmp_path):
     bin_dir.mkdir()
     (bin_dir / "powershell.exe").write_text(_POWERSHELL, encoding="utf-8")
     (bin_dir / "powershell.exe").chmod(0o755)
+    (bin_dir / "bd").write_text(_BD, encoding="utf-8")
+    (bin_dir / "bd").chmod(0o755)
     home = tmp_path / "home"
     home.mkdir()
     env = {**os.environ, "DATAFORGE_PROD_CONFIG": str(config), "HOME": str(home),
-           "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "STUB_LOG": str(tmp_path / "powershell.log")}
+           "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "STUB_LOG": str(tmp_path / "powershell.log"),
+           "STUB_BD_LOG": str(tmp_path / "bd.log")}
 
     def run(script_in: Path = repo, **more: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-S", str(script_in / "scripts" / "prod" / "deploy_status.py")],
@@ -144,6 +187,24 @@ def test_the_hook_prints_the_failure_of_the_commit_checked_out(checkout):
     assert r.returncode == 0
     assert r.stdout.startswith("Automatic deploy (scripts/prod/deploy_status.py): ")
     assert f"deploy of {checkout['head'][:12]} FAILED (exit 6)" in r.stdout
+    assert r.stdout.rstrip().endswith("Bead: df-novo (created now for this notice).")
+
+
+def test_the_hook_names_the_open_bead_and_says_when_bd_fails(checkout):
+    checkout["state"].write_text(f"finished {checkout['head']} 6\n", encoding="utf-8")
+    opened = json.dumps([{"id": "df-aberto", "status": "open"}])
+    assert "Bead: df-aberto (already open" in checkout["run"](STUB_BD_LIST=opened).stdout
+    assert "create" not in (checkout["tmp"] / "bd.log").read_text(encoding="utf-8")
+    r = checkout["run"](STUB_BD_FAIL="1")
+    assert r.returncode == 0
+    assert "FAILED (exit 6)" in r.stdout
+    assert "No bead: bd failed (CalledProcessError); open one with label aviso:deploy-falhou-6." in r.stdout
+
+
+def test_the_hook_calls_no_bd_while_prod_follows_main(checkout):
+    checkout["state"].write_text(f"finished {checkout['head']} 0\n", encoding="utf-8")
+    checkout["run"]()
+    assert not (checkout["tmp"] / "bd.log").exists()
 
 
 def test_the_hook_reads_the_main_checkout_from_a_worktree(checkout):

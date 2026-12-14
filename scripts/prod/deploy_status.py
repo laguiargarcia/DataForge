@@ -3,7 +3,9 @@
     python3 scripts/prod/deploy_status.py
 
 The SessionStart hook runs it (.claude/settings.json); what it prints reaches the session as
-context. It prints nothing while prod follows main, and one notice for the first of these:
+context. It prints nothing while prod follows main, and one notice for the first of these, with
+the bead that tracks it (df-686ra): one key per cause, a label aviso:deploy-<cause> on the bead,
+and a new bead only when none of that label is open, so the sessions after it name the same id:
 
 - the last deploy of the commit checked out FAILED (any exit but 0, 3, 5, 8; 9 is a failed screens build): it is not tried again;
 - the Windows task \\dataforge\\deploy-retry, which tries a deploy again every 5 minutes, is disabled;
@@ -20,8 +22,9 @@ context. It prints nothing while prod follows main, and one notice for the first
 It reads only: ~/.config/dataforge/prod.env (DATAFORGE_PROD_CONFIG overrides), the two files of
 scripts/prod/deploy.sh in $PROD_TMP, git's own refs (no fetch) and the state of that task (powershell.exe).
 Without the config (a clone that is not the prod machine) it says nothing. It never fails a
-session: any error or a command slower than five seconds ends it silently with exit 0. Standard
-library only: the hook runs it with `python3 -S`.
+session: any error or a git or powershell.exe call slower than five seconds ends it silently with
+exit 0; a bd that fails or is slower than twenty seconds leaves the notice without its bead, saying
+so. Standard library only: the hook runs it with `python3 -S`.
 
     python3 scripts/prod/deploy_status.py record <sha> <exit|running>
 
@@ -47,6 +50,13 @@ BEHIND_SECONDS = 3600
 TASK = ("\\dataforge\\", "deploy-retry")   # scripts/prod/register-deploy-tasks.ps1
 HOW = ("docs/commands.md, 'The automatic deploy'; the last deploy's output: $PROD_TMP/df-deploy.log; "
        "run it now: scripts/prod/auto-deploy.sh in the main checkout")
+BD_TIMEOUT = 20
+
+
+class Notice(NamedTuple):
+    """One notice: `key` names its cause (the bead's label is aviso:deploy-<key>), `text` says it."""
+    key: str
+    text: str
 
 
 def _run(*command: str) -> subprocess.CompletedProcess:
@@ -83,29 +93,49 @@ class Seen(NamedTuple):
     retry_off: bool = False
 
 
-def notice(seen: Seen, now: int) -> str | None:
-    """The one line to show, or None."""
+def notice(seen: Seen, now: int) -> Notice | None:
+    """The one notice to show, or None."""
     head, pending_since, behind_time, retry_off = seen.head, seen.pending_since, seen.behind_time, seen.retry_off
     what, which, code = (seen.state.split() + ["", "", ""])[:3]
     if what == "finished" and which == head and code != "0" and code not in TRIED_AGAIN:
-        return (f"The automatic deploy of {head[:12]} FAILED (exit {code}) and is not tried again: prod is on the "
-                f"release before. Find the cause and merge a fix, or run scripts/prod/deploy.sh. {HOW}")
+        return Notice(f"falhou-{code}", f"The automatic deploy of {head[:12]} FAILED (exit {code}) and is not tried "
+                      f"again: prod is on the release before. Find the cause and merge a fix, or run "
+                      f"scripts/prod/deploy.sh. {HOW}")
     if retry_off:
-        return (f"The Windows task {''.join(TASK)} is disabled, so a refused deploy is not tried again and nothing "
-                f"deploys what the runner misses. If nobody turned it off on purpose: powershell.exe -Command "
-                f"\"Enable-ScheduledTask -TaskPath '{TASK[0]}' -TaskName '{TASK[1]}'\". {HOW}")
+        return Notice("retry-desligado", f"The Windows task {''.join(TASK)} is disabled, so a refused deploy is not "
+                      f"tried again and nothing deploys what the runner misses. If nobody turned it off on purpose: "
+                      f"powershell.exe -Command \"Enable-ScheduledTask -TaskPath '{TASK[0]}' -TaskName '{TASK[1]}'\". "
+                      f"{HOW}")
     if pending_since is not None and now - pending_since > LATE_SECONDS:
         tried = TRIED_AGAIN.get(code, f"exit {code}") if what == "finished" else "did not end, or runs now"
         why = f"the last try: {tried}"
         seen = f"{what} {which[:12]} {code}".strip() or "no state file"
-        return (f"Prod has not followed main for {(now - pending_since) // 3600} h (df-deploy.state: {seen}; {why}). "
-                f"{HOW}")
+        return Notice("prod-atrasada", f"Prod has not followed main for {(now - pending_since) // 3600} h "
+                      f"(df-deploy.state: {seen}; {why}). {HOW}")
     if behind_time is not None and now - behind_time > BEHIND_SECONDS:
-        return (f"The main checkout is behind origin/main for {(now - behind_time) // 60} min: no run of main's CI "
-                f"that holds its commits is green (red, cancelled or still queued: gh run list --branch main --event "
-                f"push --limit 8), or the merge of the automatic deploy "
-                f"fails (~/.cache/dataforge-auto-deploy.last says what the last run saw). {HOW}")
+        return Notice("checkout-atras", f"The main checkout is behind origin/main for {(now - behind_time) // 60} "
+                      f"min: no run of main's CI that holds its commits is green (red, cancelled or still queued: "
+                      f"gh run list --branch main --event push --limit 8), or the merge of the automatic deploy "
+                      f"fails (~/.cache/dataforge-auto-deploy.last says what the last run saw). {HOW}")
     return None
+
+
+def bd(*args: str) -> str:
+    return subprocess.run(["bd", *args], capture_output=True, text=True, check=True, timeout=BD_TIMEOUT).stdout
+
+
+def bead_of(found: Notice, run=bd) -> str:
+    """The words on the bead of a notice: the open one of its label, or a new one."""
+    tag = f"aviso:deploy-{found.key}"
+    beads = json.loads(run("list", "--all", "--label", tag, "--json", "--limit", "0", "--readonly") or "[]")
+    live = [b["id"] for b in beads if b.get("status") != "closed"]
+    if live:
+        return f"Bead: {live[0]} (already open; work on it, do not open another)."
+    new = run("create", "-t", "bug", "-p", "1", "--silent", "--title", f"Deploy automático travado: {found.key}",
+              "--description", f"Aberto sozinho pelo SessionStart (scripts/prod/deploy_status.py, df-686ra): {found.text}",
+              "-l", f"origem:defeito,vol:1,inc:2,c4:transversal,{tag}",
+              "--acceptance", "A causa entendida e tratada, e a sessão seguinte começa sem este aviso").strip()
+    return f"Bead: {new} (created now for this notice)."
 
 
 def retry_is_off() -> bool:
@@ -174,14 +204,19 @@ def main() -> None:
     state = state_file.read_text(encoding="utf-8") if state_file.is_file() else ""
     pending_since = int(pending_file.read_text(encoding="utf-8")) if pending_file.is_file() else None
     now = int(time.time())
-    text = notice(Seen(state, head, None, None), now)   # a failed deploy is said without asking Windows
-    if text is None:
+    found = notice(Seen(state, head, None, None), now)   # a failed deploy is said without asking Windows
+    if found is None:
         off = False
         with contextlib.suppress(Exception):   # no powershell.exe here, or it is slow: nothing is known
             off = retry_is_off()
-        text = notice(Seen(state, head, pending_since, behind_time, off), now)
-    if text:
-        print(f"Automatic deploy (scripts/prod/deploy_status.py): {text}")
+        found = notice(Seen(state, head, pending_since, behind_time, off), now)
+    if found is None:
+        return
+    try:
+        bead = bead_of(found)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+        bead = f"No bead: bd failed ({type(error).__name__}); open one with label aviso:deploy-{found.key}."
+    print(f"Automatic deploy (scripts/prod/deploy_status.py): {found.text} {bead}")
 
 
 if __name__ == "__main__" and sys.argv[1:2] == ["record"]:
