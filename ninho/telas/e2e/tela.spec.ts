@@ -594,16 +594,20 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
 
 type DesejoVisto = { titulo: string; de_quem: string | null; presente: unknown }
 
-test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
+test('o presente-surpresa: caio marca "Vou dar este" e depois "Dei" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
   // Tudo o que /api/desejos responde à página da ana, para conferir no fim que nenhum desejo dela traz a marca.
   const respostasDaAna: Promise<{ desejos?: DesejoVisto[] } & Partial<DesejoVisto>>[] = []
   page.on('response', r => {
     if (new URL(r.url()).pathname.startsWith('/api/desejos') && r.status() !== 204) respostasDaAna.push(r.json())
   })
   const idDaAna = (await (await page.request.get('api/eu')).json()).id as string
-  const regiaoDe = itensDaLista
+  // Títulos desta rodada: o CI repete o teste no mesmo banco, e cada conferência olha só o cartão do item.
+  const rodada = Math.random().toString(36).slice(2, 8)
+  const [bicicleta, viagem, livro] = ['bicicleta', 'viagem', 'livro'].map(t => `${t} ${rodada}`)
   const desejoEm = (p: Page, titulo: string) => abertosDe(p).getByRole('button', { name: titulo, exact: true })
-  const botoesDoPresente = (p: Page) => p.getByRole('button', { name: /^(Vou dar este|Não vou mais dar)$/ })
+  const cartaoDe = (p: Page, titulo: string) => abertosDe(p).getByRole('listitem').filter({ has: p.getByRole('button', { name: titulo, exact: true }) })
+  const botoesDoPresente = (p: Page, titulo: string) =>
+    cartaoDe(p, titulo).getByRole('button', { name: /^(Vou dar este|Dei|Ainda não dei|Não vou mais dar)$/ })
   const criar = async (p: Page, grupo: string, titulo: string) => {
     await abrirLista(p, grupo)
     await p.getByRole('textbox', { name: 'Novo desejo' }).fill(titulo)
@@ -613,18 +617,18 @@ test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a pág
 
   // A ana cria um desejo dela, um dos dois e um do beto. No dela e no dos dois não há botão; no do beto, ela marca.
   await page.goto('?tela=desejos')
-  await criar(page, 'De ana', 'bicicleta')
-  await desejoEm(page, 'bicicleta').click()
+  await criar(page, 'De ana', bicicleta)
+  await desejoEm(page, bicicleta).click()
   await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
-  await expect(botoesDoPresente(page)).toHaveCount(0)
-  await criar(page, 'Dos dois', 'viagem')
-  await desejoEm(page, 'viagem').click()
+  await expect(botoesDoPresente(page, bicicleta)).toHaveCount(0)
+  await criar(page, 'Dos dois', viagem)
+  await desejoEm(page, viagem).click()
   await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
-  await expect(botoesDoPresente(page)).toHaveCount(0)
-  await criar(page, 'De beto', 'livro')
-  await desejoEm(page, 'livro').click()
-  await page.getByRole('button', { name: 'Vou dar este' }).click()
-  await expect(regiaoDe(page).getByText('Você vai dar')).toBeVisible()
+  await expect(botoesDoPresente(page, viagem)).toHaveCount(0)
+  await criar(page, 'De beto', livro)
+  await desejoEm(page, livro).click()
+  await cartaoDe(page, livro).getByRole('button', { name: 'Vou dar este' }).click()
+  await expect(cartaoDe(page, livro).getByText('Você vai dar')).toBeVisible()
 
   // O caio, no contexto dele, marca o desejo da ana.
   const contexto = await browser.newContext({ baseURL })
@@ -634,55 +638,67 @@ test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a pág
   await caio.goto('?tela=desejos')
   await expect(linhaDaLista(caio, 'De caio')).toBeVisible()
   await abrirLista(caio, 'De ana')
-  await desejoEm(caio, 'bicicleta').click()
-  await expect(regiaoDe(caio).getByText(/vai dar/)).toHaveCount(0)
-  const vouDar = caio.getByRole('button', { name: 'Vou dar este' })
+  await desejoEm(caio, bicicleta).click()
+  await expect(cartaoDe(caio, bicicleta).getByText(/vai dar/)).toHaveCount(0)
+  const vouDar = cartaoDe(caio, bicicleta).getByRole('button', { name: 'Vou dar este' })
   const caixa = (await vouDar.boundingBox())!
   expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44)
   await vouDar.click()
-  await expect(regiaoDe(caio).getByText('Você vai dar')).toBeVisible()
-  await expect(caio.getByRole('button', { name: 'Não vou mais dar' })).toBeVisible()
+  await expect(cartaoDe(caio, bicicleta).getByText('Você vai dar')).toBeVisible()
+  await expect(cartaoDe(caio, bicicleta).getByRole('button', { name: 'Não vou mais dar' })).toBeVisible()
   await expect(vouDar).toHaveCount(0)
   await caio.reload()
   await abrirLista(caio, 'De ana')
-  await expect(desejoEm(caio, 'bicicleta')).toBeVisible()
-  await expect(regiaoDe(caio).getByText('Você vai dar')).toBeVisible()
+  await expect(desejoEm(caio, bicicleta)).toBeVisible()
+  await expect(cartaoDe(caio, bicicleta).getByText('Você vai dar')).toBeVisible()
+
+  // O segundo passo: o caio deu o presente; "Dei" fica guardado e só volta por "Ainda não dei".
+  await desejoEm(caio, bicicleta).click()
+  await cartaoDe(caio, bicicleta).getByRole('button', { name: 'Dei', exact: true }).click()
+  await expect(cartaoDe(caio, bicicleta).getByText('Você deu')).toBeVisible()
+  await expect(cartaoDe(caio, bicicleta).getByRole('button', { name: 'Ainda não dei' })).toBeVisible()
+  await expect(cartaoDe(caio, bicicleta).getByRole('button', { name: 'Não vou mais dar' })).toHaveCount(0)
+  await caio.reload()
+  await abrirLista(caio, 'De ana')
+  await expect(cartaoDe(caio, bicicleta).getByText('Você deu')).toBeVisible()
 
   // A marca da ana no desejo do beto: o caio vê quem vai dar e não tem como desmarcar nem marcar.
   await abrirLista(caio, 'De beto')
-  await desejoEm(caio, 'livro').click()
-  await expect(regiaoDe(caio).getByText('ana vai dar')).toBeVisible()
+  await desejoEm(caio, livro).click()
+  await expect(cartaoDe(caio, livro).getByText('ana vai dar')).toBeVisible()
   await expect(caio.getByRole('button', { name: 'Realizado' })).toBeVisible()
-  await expect(botoesDoPresente(caio)).toHaveCount(0)
+  await expect(botoesDoPresente(caio, livro)).toHaveCount(0)
   // Num desejo dos dois, também nenhum botão.
   await abrirLista(caio, 'Dos dois')
-  await desejoEm(caio, 'viagem').click()
+  await desejoEm(caio, viagem).click()
   await expect(caio.getByRole('button', { name: 'Realizado' })).toBeVisible()
-  await expect(botoesDoPresente(caio)).toHaveCount(0)
+  await expect(botoesDoPresente(caio, viagem)).toHaveCount(0)
 
   // A ana recarrega: o desejo dela está lá, sem marca e sem botão.
   await page.reload()
   await abrirLista(page, 'De ana')
-  await desejoEm(page, 'bicicleta').click()
+  await desejoEm(page, bicicleta).click()
   await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
-  await expect(regiaoDe(page).getByText(/vai dar/)).toHaveCount(0)
-  await expect(botoesDoPresente(page)).toHaveCount(0)
+  await expect(cartaoDe(page, bicicleta).getByText(/vai dar|deu/)).toHaveCount(0)
+  await expect(botoesDoPresente(page, bicicleta)).toHaveCount(0)
 
-  // O caio desmarca: a marca some e o botão volta.
+  // O caio volta a "vou dar" e desmarca: a marca some e o botão volta.
   await abrirLista(caio, 'De ana')
-  await desejoEm(caio, 'bicicleta').click()
-  await caio.getByRole('button', { name: 'Não vou mais dar' }).click()
+  await desejoEm(caio, bicicleta).click()
+  await cartaoDe(caio, bicicleta).getByRole('button', { name: 'Ainda não dei' }).click()
+  await expect(cartaoDe(caio, bicicleta).getByText('Você vai dar')).toBeVisible()
+  await cartaoDe(caio, bicicleta).getByRole('button', { name: 'Não vou mais dar' }).click()
   await expect(vouDar).toBeVisible()
-  await expect(regiaoDe(caio).getByText(/vai dar/)).toHaveCount(0)
+  await expect(cartaoDe(caio, bicicleta).getByText(/vai dar|deu/)).toHaveCount(0)
   await expect(caio.getByRole('alert')).toHaveCount(0)
   await contexto.close()
 
   // Nenhuma resposta que a página da ana recebeu traz a marca num desejo dela (nem num dos dois).
   const vistos = (await Promise.all(respostasDaAna)).flatMap(c => c.desejos ?? [c as DesejoVisto])
   const dela = vistos.filter(d => d.de_quem === idDaAna || d.de_quem === null)
-  expect(dela.map(d => d.titulo)).toContain('bicicleta')
+  expect(dela.map(d => d.titulo)).toContain(bicicleta)
   expect(dela.filter(d => d.presente !== null)).toEqual([])
-  expect(vistos.some(d => d.titulo === 'livro' && d.presente !== null)).toBe(true)
+  expect(vistos.some(d => d.titulo === livro && d.presente !== null)).toBe(true)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 

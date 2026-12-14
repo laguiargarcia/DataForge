@@ -36,7 +36,9 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   `lista_id` that does not exist). The contract: `docs/architecture-v2/people-and-visibility.md`,
   "Lists hidden from one person".
 - At most one mark per wish (`desejos_presentes.desejo_id` is the key, `ninho/desejos/desejos.py::_TABELAS`); marking
-  a wish someone else marked, or unmarking theirs, is refused (`::marcar`, `::desmarcar`).
+  a wish someone else marked, or unmarking theirs, is refused (`::marcar`, `::desmarcar`). The mark has two
+  steps, "vou dar" and "dei" (`desejos_presentes.dado_em`, `::dar`, df-yataq), both hidden from the owner
+  alike; a database from before gets the column on first use, its marks still "vou dar" (`::_migrar_dado`).
 - The mark of a person who no longer has the module `desejos` counts as no mark: nobody sees it,
   another person marks over it, and it counts again if the person gets the module back first
   (`desejos.py::Casa`, filled by `ninho/desejos/rotas.py::_casa`).
