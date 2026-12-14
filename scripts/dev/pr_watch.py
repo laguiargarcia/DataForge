@@ -77,7 +77,6 @@ REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cac
                      r"node_modules|dist)/$|(?:^|/)\.coverage$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SEED = re.compile(r"--randomly-seed=(\d+)")
-FAILED_TEST = re.compile(r"^FAILED (.+?)(?: - .*)?$")  # pytest's summary: `FAILED tests/test_a.py::test_b - why`
 MARK = re.compile(r"##\[error\]|^E\s|^FAILED |^ERROR |Error:|error:|Traceback|AssertionError|What went wrong|surviving")
 FOOTER = ("This report comes from scripts/dev/pr_watch.py, the one PR watcher every session shares. If it broke, "
           "missed something, or you had to ask gh, Sonar or prod again for something it should have said: fix it "
@@ -239,7 +238,8 @@ def failed_log(repo: str, check: dict) -> list[str]:
 def orders_lines(check: dict, log: list[str], seed: str) -> list[str]:
     """How to reproduce a failed `orders` job and, when its log names the tests, the bead the failure becomes
     (docs/testing.md: an order-dependent failure or a new counterexample is a real finding; df-n8tr8)."""
-    tests = list(dict.fromkeys(m.group(1) for m in map(FAILED_TEST.match, log) if m))
+    # pytest's short summary: `FAILED tests/test_a.py::test_b - why`
+    tests = list(dict.fromkeys(line.removeprefix("FAILED ").split(" - ", 1)[0] for line in log if line.startswith("FAILED ")))
     files = " ".join(dict.fromkeys(shlex.quote(t.split("::")[0]) for t in tests)) or "<the test's file>"
     reproduce = (f"pytest {files} -p randomly --randomly-seed={seed} --hypothesis-profile=explore "
                  f"--hypothesis-seed={seed}")
