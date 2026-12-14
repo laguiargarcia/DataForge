@@ -244,6 +244,16 @@ def test_pr_hands_the_docs_to_review_after_gh_pr_create(clone):
     assert "gh pr comment" in context["additionalContext"]
 
 
+@pytest.mark.parametrize("command", ["python3 scripts/dev/pr_open.py --title t --body b",
+                                     "git add . && FOO=x scripts/dev/pr_open.py --title t --body b",
+                                     "uv run python3 -u scripts/dev/pr_open.py"])
+def test_pr_hands_the_docs_to_review_after_pr_open(clone, command):
+    """df-6wq4j: the house command that opens a PR counts as `gh pr create`."""
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
+    _, out = _pr(clone, command, clone)
+    assert "review: docs/x.md" in json.loads(out)["hookSpecificOutput"]["additionalContext"]
+
+
 def test_pr_asks_the_checkout_of_a_leading_cd(clone):
     wt = clone / ".worktrees" / "wt"
     (wt / "scripts" / "quality").mkdir(parents=True, exist_ok=True)
@@ -265,7 +275,8 @@ def test_pr_drops_the_quotes_of_the_cd_and_falls_back_to_the_cwd(clone):
 
 @pytest.mark.parametrize("command", ["gh pr view 3", "git push -u origin wt", "echo nogh pr create",
                                      'git commit -m "runs after gh pr create"',
-                                     'gh pr comment 3 --body "then gh pr create"'])
+                                     'gh pr comment 3 --body "then gh pr create"',
+                                     'git commit -m "x then pr_open.py"', "scripts/dev/pr_open.py.bak --x", "cat scripts/dev/pr_open.py"])
 def test_pr_is_silent_for_other_commands(clone, command):
     (clone / "scripts" / "quality" / "docs_parados.py").write_text(STUB_REVIEW, encoding="utf-8")
     assert _pr(clone, command, clone) == (0, "")

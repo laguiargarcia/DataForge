@@ -1,0 +1,558 @@
+"""Follow one pull request from its CI to prod, doing what every session did by hand after `gh pr create` (df-6wq4j).
+
+    pr_watch.py [<pr number or url>] [--routes ROUTE...]
+    pr_watch.py --hook    Claude Code PostToolUse hook (asyncRewake, .claude/settings.json): reads the hook's
+                          JSON on stdin and follows the PR a `gh pr create` or scripts/dev/pr_open.py made,
+                          or the open PR of the branch a `git push` pushed
+
+Steps, each one stopping the watch with a report when it goes wrong:
+1. the CI of the PR's head, following each new head: it stops at the first check that fails, with the
+   lines of its log that matter (a conflict with the base stops it too: no CI runs then);
+2. Sonar, once it analysed the head: the gate, each open issue and hotspot;
+3. the merge that auto-merge makes (a PR left open with auto-merge off is said);
+4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red with nothing after it, a
+   failed deploy or one refused because prod is busy stop it; another refusal is tried again by itself;
+5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a /api/b`, asked through
+   scripts/prod/ninho-com-login.sh; the report gives the `Servido pela prod:` line;
+6. the cleanup of the PR's worktree under .worktrees/ and its local branch, when nothing but the merged
+   commits and rebuildable caches would go.
+
+It never ends silent: every call has a timeout, nothing that changes for STILL stops it, and an alarm
+(or a SIGTERM) stops it with what it has. Run it again on a merged PR to follow it from step 4. Exit 2
+always carries a report (asyncRewake wakes the session only on 2); exit 0: nothing to watch, a PR of
+another repository, or another watcher of this PR already runs. Linux only (fcntl, SIGALRM): it runs in WSL.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import traceback
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))  # scripts/: shellwords
+sys.path.insert(0, str(SCRIPTS / "prod"))  # scripts/prod: deploy_status
+from deploy_status import TRIED_AGAIN, read_config
+from shellwords import split_commands, strip_prefix
+
+POLL = 30
+DEADLINE = 100 * 60  # each wait (the PR's CI, the deploy after the merge) gives up here, with what it saw
+HARD_LIMIT = 235 * 60  # SIGALRM: the whole watch, under the hook's timeout of 240 min
+STILL = 50 * 60  # nothing watched changed for this long, above the longest job's timeout (mutation, 45 min)
+NO_RUN_LIMIT = 10 * 60
+SONAR_WAIT = 5 * 60
+MERGE_WAIT = 3 * 60
+GH_RETRIES = 5
+GH_TIMEOUT = 90
+ROUTES_TIMEOUT = 180
+SONAR = "https://sonarcloud.io/api"
+LOG_TAIL = 30
+LOG_MARKS = 20
+OK = {"SUCCESS", "SKIPPED", "NEUTRAL"}
+BUSY = "3"
+PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
+JOB_URL = re.compile(r"/actions/runs/\d+/job/(\d+)")
+ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
+ROUTE = re.compile(r"/[\w/.?=&-]*")
+NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
+# A log line: `job<TAB>step<TAB>` (gh run view) or nothing (the jobs API), then the timestamp.
+LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
+# Ignored paths a worktree may lose: caches and builds a command makes again.
+REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.hypothesis|"
+                     r"node_modules|dist)/$|(?:^|/)\.coverage$")
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+SEED = re.compile(r"--randomly-seed=(\d+)")
+MARK = re.compile(r"##\[error\]|^E\s|^FAILED |^ERROR |Error:|error:|Traceback|AssertionError|What went wrong|surviving")
+FOOTER = ("This report comes from scripts/dev/pr_watch.py, the one PR watcher every session shares. If it broke, "
+          "missed something, or you had to ask gh, Sonar or prod again for something it should have said: fix it "
+          "in this PR when the fix is small, else open a bead labeled pr-watch (CLAUDE.md, Git and pull requests).")
+
+
+class Stop(Exception):
+    """A step that ends the watch, with what it found."""
+
+
+def gh(*args: str, cwd: str | None = None) -> str:
+    return subprocess.run(["gh", *args], capture_output=True, check=True, encoding="utf-8", cwd=cwd,
+                          timeout=GH_TIMEOUT).stdout
+
+
+def git(folder: str | Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-C", str(folder), *args], capture_output=True, check=False, encoding="utf-8",
+                          timeout=GH_TIMEOUT)
+
+
+def sonar(path: str, **params: str) -> dict:
+    with urllib.request.urlopen(f"{SONAR}/{path}?{urllib.parse.urlencode(params)}", timeout=20) as answer:
+        return json.load(answer)
+
+
+def retried(read, *args: str):
+    """`read(*args)`, tried again on a gh that fails or hangs for a moment, up to GH_RETRIES times."""
+    for attempt in range(GH_RETRIES):
+        try:
+            return read(*args)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == GH_RETRIES - 1:
+                raise
+            time.sleep(POLL)
+    return None
+
+
+def main_checkout() -> Path:
+    """The clone's own folder, also when this script runs from one of its worktrees."""
+    common = git(SCRIPTS, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()
+    return Path(common).parent
+
+
+def home_repo() -> str:
+    return gh("repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner", cwd=str(main_checkout())).strip()
+
+
+def pushed_branch(words: list[str], cwd: str) -> tuple[str, str] | None:
+    """(folder, branch) a `git … push …` pushes, or None when the words are no push of a branch."""
+    folder, i = cwd, 1
+    while i < len(words) and words[i].startswith("-"):
+        if words[i] == "-C" and i + 1 < len(words):
+            folder = os.path.join(folder, os.path.expanduser(words[i + 1]))
+        i += 2 if words[i] in ("-C", "-c") else 1
+    if words[:1] != ["git"] or words[i:i + 1] != ["push"] or NOT_A_PUSH & set(words[i + 1:]):
+        return None
+    refs = [w for w in words[i + 1:] if not w.startswith("-")][1:]  # after the remote
+    branch = refs[-1].split(":")[-1].removeprefix("+").removeprefix("refs/heads/") if refs else "HEAD"
+    if branch == "HEAD":
+        branch = git(folder, "branch", "--show-current").stdout.strip()  # nothing when folder is no checkout
+    return (folder, branch) if branch else None
+
+
+def printed_by(event: dict) -> str:
+    response = event.get("tool_response") or {}
+    return f"{response.get('stdout', '')}\n{response.get('stderr', '')}" if isinstance(response, dict) else str(response)
+
+
+def opens_a_pr(words: list[str]) -> bool:
+    return words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words)
+
+
+def hook_target(event: dict) -> str | None:
+    """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed."""
+    try:
+        commands = [strip_prefix(words) for words in split_commands((event.get("tool_input") or {}).get("command") or "")]
+    except ValueError:
+        return None
+    if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
+        return url.group(0)
+    cwd = event.get("cwd") or os.getcwd()
+    for words in commands:
+        if words[:1] == ["cd"] and len(words) > 1:
+            cwd = os.path.join(cwd, os.path.expanduser(words[1]))
+        elif pushed := pushed_branch(words, cwd):
+            found = json.loads(gh("pr", "list", "--head", pushed[1], "--state", "open", "--json", "url", cwd=pushed[0]) or "[]")
+            return found[0]["url"] if found else None
+    return None
+
+
+def view(pr: str) -> dict:
+    fields = ("number,url,state,isDraft,headRefOid,headRefName,baseRefName,mergeStateStatus,autoMergeRequest,"
+              "mergeCommit,body,statusCheckRollup")
+    return json.loads(gh("pr", "view", pr, "--json", fields))
+
+
+def repo_of(pull: dict) -> str:
+    return PR_URL.match(pull["url"]).group(1)
+
+
+def name(check: dict) -> str:
+    return check.get("name") or check.get("context")  # a CheckRun or a StatusContext
+
+
+def result(check: dict) -> str:
+    return check.get("conclusion") or check.get("state") or check.get("status")
+
+
+def pending(check: dict) -> bool:
+    if check.get("__typename") == "StatusContext":
+        return check.get("state") in ("PENDING", "EXPECTED")
+    return check.get("status") != "COMPLETED"
+
+
+def failed(check: dict) -> bool:
+    return not pending(check) and result(check) not in OK
+
+
+class Moving:
+    """Stops a wait whose watched state has not changed for STILL: an answer nobody expected must not
+    keep a watcher silent (a required check that never reports, a run awaiting approval, a deploy left running)."""
+
+    def __init__(self) -> None:
+        self.seen, self.since = None, time.monotonic()
+
+    def check(self, state: object, said: str) -> None:
+        if state != self.seen:
+            self.seen, self.since = state, time.monotonic()
+        elif time.monotonic() - self.since > STILL:
+            raise Stop(f"Nothing changed for {STILL // 60} min, so the watch stops here.\n{said}")
+
+
+def excerpt(log: str) -> list[str]:
+    """The lines of a failed log that matter: its error marks, then its tail up to its last `##[error]` (what
+    comes after is the job's own cleanup), without prefixes or colours."""
+    lines = [ANSI.sub("", LOG_LINE.sub("", line)).rstrip() for line in log.splitlines()]
+    last = max((i for i, line in enumerate(lines) if line.startswith("##[error]")), default=len(lines) - 1)
+    lines = lines[:last + 1]
+    tail = lines[-LOG_TAIL:]
+    marks = [line for line in lines[:-LOG_TAIL] if MARK.search(line)][-LOG_MARKS:]
+    seed = [line for line in lines if SEED.search(line)][:1]  # pytest-randomly's header: the order to reproduce
+    return [*seed, *marks, *(["…"] if marks or seed else []), *tail]
+
+
+def failed_log(repo: str, check: dict) -> list[str]:
+    """The log of a failed job, read through the jobs API: `gh run view --log-failed` refuses while the
+    run's other jobs still go, which is when the watch stops."""
+    job = JOB_URL.search(check.get("detailsUrl") or "")
+    if not job or check.get("conclusion") == "CANCELLED":
+        return []
+    try:
+        return excerpt(retried(gh, "api", f"repos/{repo}/actions/jobs/{job.group(1)}/logs"))
+    except subprocess.CalledProcessError as error:
+        return [f"(log not read: {error.stderr.strip()})"]
+    except subprocess.TimeoutExpired:
+        return ["(log not read: gh did not answer)"]
+
+
+def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
+    bad, still = [c for c in rollup if failed(c)], [c for c in rollup if pending(c)]
+    lines = [f"CI: {len(rollup) - len(bad) - len(still)} passed or skipped, {len(bad)} not passed, {len(still)} pending"]
+    for check in bad:
+        lines.append(f"✗ {name(check)}: {result(check).lower()}  {check.get('detailsUrl') or check.get('targetUrl') or ''}")
+        log = failed_log(repo, check)
+        lines.extend(f"    {line}" for line in log)
+        if name(check).startswith("orders") and (seed := next((m for m in map(SEED.search, log) if m), None)):
+            lines.append(f"  `orders` runs the suite in another random order (and Hypothesis' explore profile): a test "
+                         "that passed in `tests` and fails here depends on the order or on a new example. Reproduce: "
+                         f"`pytest <the test's file> -p randomly --randomly-seed={seed.group(1)} "
+                         f"--hypothesis-profile=explore --hypothesis-seed={seed.group(1)}`.")
+    lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}" for c in still]
+    if still:
+        lines.append("  A job stuck in progress ignores `gh run cancel`: `gh api -X POST repos/<repo>/actions/runs/<id>/"
+                     "force-cancel`, then `gh run rerun <id> --failed`.")
+    return lines
+
+
+def stop_on_red(pull: dict) -> None:
+    """Stop at a conflict with the base or at the first check that failed (a failed sonar says why)."""
+    rollup = pull["statusCheckRollup"]
+    if pull["mergeStateStatus"] == "DIRTY":
+        raise Stop(f"The branch conflicts with {pull['baseRefName']}: merge origin/{pull['baseRefName']} into "
+                   "it and push (no CI runs on a PR that conflicts).")
+    if any(failed(c) for c in rollup):
+        sonar_failed = any(failed(c) and name(c) == "sonar" for c in rollup)
+        raise Stop("\n".join(checks_lines(repo_of(pull), rollup) + (sonar_lines(pull)[0] if sonar_failed else [])))
+
+
+def ci_ended(runs: list[dict], rollup: list[dict]) -> bool:
+    return bool(runs) and all(r["status"] == "completed" for r in runs) and not any(pending(c) for c in rollup)
+
+
+def wait_ci(pr: str, start: float) -> dict:
+    """Step 1: the PR once its head's CI ended green, or once it closed."""
+    moving, heads = Moving(), {}
+    while True:
+        pull = retried(view, pr)
+        if pull["state"] != "OPEN":
+            return pull
+        head_since = heads.setdefault(pull["headRefOid"], time.monotonic())  # a new head gets its run in its own time
+        repo, rollup = repo_of(pull), pull["statusCheckRollup"]
+        stop_on_red(pull)
+        runs = json.loads(retried(gh, "run", "list", "-R", repo, "--commit", pull["headRefOid"], "--json", "status"))
+        if ci_ended(runs, rollup):
+            return pull
+        statuses = sorted(r["status"] for r in runs)
+        moving.check((pull["headRefOid"], statuses, sorted(f"{name(c)} {result(c)}" for c in rollup)),
+                     "\n".join([f"Runs of the head: {', '.join(statuses) or 'none'}", *checks_lines(repo, rollup)]))
+        if not runs and time.monotonic() - head_since > NO_RUN_LIMIT:
+            raise Stop(f"No CI run started for the head in {NO_RUN_LIMIT // 60} min.")
+        if time.monotonic() - start > DEADLINE:
+            raise Stop(f"CI still running after {DEADLINE // 60} min.\n" + "\n".join(checks_lines(repo, rollup)))
+        time.sleep(POLL)
+
+
+def where(item: dict) -> str:
+    return f"{item['component'].split(':', 1)[-1]}:{item.get('line', '?')}"
+
+
+def sonar_lines(pull: dict) -> tuple[list[str], bool]:
+    """Step 2: what Sonar says of the head, and whether anything is open."""
+    scan = next((c for c in pull["statusCheckRollup"] if c.get("name") == "sonar"), None)
+    if scan is None or scan.get("conclusion") == "SKIPPED":
+        return ["Sonar: did not run on this head"], False
+    key, pr, sha = repo_of(pull).replace("/", "_"), str(pull["number"]), pull["headRefOid"]
+    try:
+        analysed = None
+        for _ in range(SONAR_WAIT // POLL + 1):
+            pulls = sonar("project_pull_requests/list", project=key)["pullRequests"]
+            analysed = next((p["commit"]["sha"] for p in pulls if p["key"] == pr), None)
+            if analysed == sha:
+                break
+            time.sleep(POLL)
+        gate = sonar("qualitygates/project_status", projectKey=key, pullRequest=pr)["projectStatus"]
+        found = sonar("issues/search", componentKeys=key, pullRequest=pr, resolved="false", ps="100")
+        spots = sonar("hotspots/search", projectKey=key, pullRequest=pr, status="TO_REVIEW", ps="100")
+        issues, hotspots = found["issues"], spots["hotspots"]
+    except (OSError, ValueError, KeyError) as error:
+        return [f"Sonar: could not read ({error})"], True
+    counts = [(found.get("paging", {}).get("total", len(issues)), len(issues)),
+              (spots.get("paging", {}).get("total", len(hotspots)), len(hotspots))]
+    cut = "" if all(total == listed for total, listed in counts) else " (only the first 100 of each are listed)"
+    stale = "" if analysed == sha else f" (its last analysis is of {str(analysed)[:7]}, not the head)"
+    lines = [f"Sonar: gate {gate['status']}{stale}, {counts[0][0]} open issue(s), {counts[1][0]} hotspot(s) to "
+             f"review{cut}"]
+    lines += [f"  gate {c['metricKey']}: {c.get('actualValue')} against {c['comparator']} {c['errorThreshold']}"
+              for c in gate.get("conditions", []) if c["status"] != "OK"]
+    lines += [f"  issue {i['rule']} {i['severity']} {where(i)} {i['message']}" for i in issues]
+    lines += [f"  hotspot {h.get('ruleKey', '')} {where(h)} {h['message']}" for h in hotspots]
+    return lines, bool(stale or issues or hotspots or gate["status"] != "OK")
+
+
+def wait_merged(pull: dict) -> dict:
+    """Step 3: the merge auto-merge makes seconds after the CI went green."""
+    for _ in range(MERGE_WAIT // 10):
+        if pull["state"] == "MERGED":
+            return pull
+        if pull["state"] == "CLOSED":
+            raise Stop("The PR was closed without a merge.")
+        if pull["isDraft"] or not pull.get("autoMergeRequest"):
+            raise Stop(f"CI is green and the PR waits{' (a draft)' if pull['isDraft'] else ''}: auto-merge is off. "
+                       f"`gh pr merge {pull['number']} --auto --merge` (`--merge` when gh says it is in clean "
+                       "status), then run the watcher again to follow the deploy.")
+        time.sleep(10)
+        pull = retried(view, pull["url"])
+    raise Stop(f"CI is green and auto-merge is on, yet the PR is still open after {MERGE_WAIT // 60} min "
+               f"(merge state {pull['mergeStateStatus']}).")
+
+
+def contains(repo: str, sha: str, commit: str) -> bool:
+    """True when `sha` is `commit` or comes after it on its history."""
+    status = gh("api", f"repos/{repo}/compare/{commit}...{sha}", "-q", ".status").strip()
+    return status in ("identical", "ahead")
+
+
+def deploy_state(tmp: Path) -> tuple[str, str, str]:
+    path = tmp / "df-deploy.state"
+    words = path.read_text(encoding="utf-8").split() if path.is_file() else []
+    return (*words, "", "", "")[:3]
+
+
+def main_red(runs: list[dict], commit: str) -> dict | None:
+    """The newest CI run of main from the merge's own on, when it ended red: nothing that holds the merge
+    deploys until a fix lands. A newer run that goes on or went green (it holds the merge, and maybe the fix)
+    is waited for; the merge's own run may have been cancelled by the queue."""
+    mine = next((r for r in runs if r["headSha"] == commit), None)
+    if mine is None:
+        return None
+    newest = max((r for r in runs if r["createdAt"] >= mine["createdAt"]), key=lambda r: r["createdAt"])
+    return newest if newest["status"] == "completed" and newest["conclusion"] == "failure" else None
+
+
+def deployed(tmp: Path, sha: str, code: str) -> str | None:
+    """What a finished deploy that holds the merge says: went through, or a stop; None for a refusal tried again."""
+    if code == "0":
+        return f"Deploy: prod runs {sha[:7]}, which holds the merge"
+    if code == BUSY:
+        raise Stop(f"Deploy of {sha[:7]} refused: prod is busy (exit 3). Close the app as docs/commands.md, "
+                   "'Prod is busy', says, then run the watcher again.")
+    if code in TRIED_AGAIN:
+        return None
+    log = tmp / "df-deploy.log"
+    tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_TAIL:] if log.is_file() else []
+    raise Stop("\n".join([f"Deploy of {sha[:7]} FAILED (exit {code}); prod is on the release before and "
+                          "it is not tried again. The end of $PROD_TMP/df-deploy.log:", *tail]))
+
+
+def red_jobs(repo: str, run: dict) -> list[str]:
+    """The failed jobs of a run of main, each with the lines of its log that matter (a gate of main's own
+    Sonar shows as its `sonar` job)."""
+    jobs = json.loads(retried(gh, "api", f"repos/{repo}/actions/runs/{run['databaseId']}/jobs?per_page=100"))["jobs"]
+    lines = []
+    for job in (j for j in jobs if j["conclusion"] == "failure"):
+        lines.append(f"✗ {job['name']}: failure  {job['html_url']}")
+        lines.extend(f"    {line}" for line in failed_log(repo, {"conclusion": "FAILURE", "detailsUrl": job["html_url"]}))
+    return lines
+
+
+def wait_deploy(pull: dict, start: float) -> list[str]:
+    """Step 4: the merge on prod, or why not."""
+    config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
+    if not config.is_file():
+        return ["Deploy: not followed (no prod.env: this is not the prod machine)"]
+    tmp = Path(read_config(config)["PROD_TMP"])
+    repo, commit = repo_of(pull), pull["mergeCommit"]["oid"]
+    moving = Moving()
+    while True:
+        what, sha, code = deploy_state(tmp)
+        if what == "finished" and sha and retried(contains, repo, sha, commit) and (done := deployed(tmp, sha, code)):
+            return [f"{done} {commit[:7]}"]
+        runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
+                                  "--workflow", "ci", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,url,createdAt"))
+        if red := main_red(runs, commit):
+            raise Stop("\n".join([f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: "
+                                  f"{red['url']}; nothing deploys until a fix is merged.", *red_jobs(repo, red)]))
+        seen = f"df-deploy.state: {what} {sha[:7]} {code}; main's last runs: " + (
+            ", ".join(f"{r['headSha'][:7]} {r['status']} {r['conclusion']}".strip() for r in runs[:3]) or "none")
+        moving.check(seen, f"{seen}. docs/commands.md, 'The automatic deploy'.")
+        if time.monotonic() - start > DEADLINE:
+            raise Stop(f"The merge {commit[:7]} is not on prod after {DEADLINE // 60} min ({seen}).")
+        time.sleep(POLL)
+
+
+def ask_routes(routes: list[str]) -> list[str]:
+    """Step 5: each route prod must serve, through Lucas's session. A word of the PR body that is no route
+    (an option, a URL, a shell word) stops the watch instead of reaching the script."""
+    if not routes:
+        return []
+    if bad := [route for route in routes if not ROUTE.fullmatch(route)]:
+        raise Stop(f"Not a route: {' '.join(bad)} (a route starts with / and holds letters, digits and /_.-?=&).")
+    safe = [ROUTE.fullmatch(route).group(0) for route in routes]
+    try:
+        done = subprocess.run([str(SCRIPTS / "prod/ninho-com-login.sh"), *safe], capture_output=True,
+                              check=False, encoding="utf-8", timeout=ROUTES_TIMEOUT)
+    except subprocess.TimeoutExpired as error:
+        raise Stop(f"Prod did not answer the routes in {ROUTES_TIMEOUT} s.") from error
+    answers = done.stdout.strip().splitlines()
+    if done.returncode != 0:
+        raise Stop("\n".join(["Prod did not serve every route:", *answers, done.stderr.strip()]))
+    return [f"Servido pela prod: {'; '.join(answers)}"]
+
+
+def clean(pull: dict, session_cwd: str = "") -> list[str]:
+    """Step 6: the PR's worktree under .worktrees/ and its local branch, only when nothing but the merged
+    commits and rebuildable caches would go: a local commit the PR does not have, a change, an untracked
+    file or an ignored one outside REBUILT (a dataforge.db, ninho-dados/, .testloop/) keeps both."""
+    root, branch, head = main_checkout(), pull["headRefName"], pull["headRefOid"]
+    tip = git(root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").stdout.strip()
+    if not tip:
+        return []
+    if tip != head:
+        return [f"Cleanup: the local branch {branch} is at {tip[:7]}, not at the merged head {head[:7]} (a commit "
+                "the PR does not have?): its worktree and branch are left as they are"]
+    listed = git(root, "worktree", "list", "--porcelain").stdout.split("\n\n")
+    trees = [b.splitlines()[0].removeprefix("worktree ") for b in listed if f"branch refs/heads/{branch}" in b.splitlines()]
+    lines = []
+    for tree in trees:
+        if not tree.startswith(f"{root / '.worktrees'}/"):
+            return [*lines, f"Cleanup: {branch} is checked out at {tree}, outside .worktrees/: left as it is"]
+        entries = git(tree, "status", "--porcelain", "--ignored").stdout.splitlines()
+        kept = [e[3:] for e in entries if not (e.startswith("!! ") and REBUILT.search(e[3:]))]
+        if kept:
+            return [*lines, f"Cleanup: {tree} is left as it is; it holds {', '.join(kept[:8])}"]
+        gone = git(root, "worktree", "remove", tree)
+        if gone.returncode != 0:
+            return [*lines, f"Cleanup: {tree} not removed: {gone.stderr.strip()}"]
+        lines.append(f"Cleanup: removed {tree}")
+        if session_cwd == tree or session_cwd.startswith(f"{tree}/"):
+            lines.append(f"Cleanup: YOUR SHELL WAS IN {tree}: run `cd {root}` before any other command, or each "
+                         "one fails with 'Working directory no longer exists'.")
+    if git(root, "update-ref", "-d", f"refs/heads/{branch}", head).returncode == 0:  # only while it is still the head
+        lines.append(f"Cleanup: deleted the local branch {branch} (its commits are in the merge)")
+    return lines
+
+
+def follow(pr: str, routes: list[str], session_cwd: str = "") -> str:
+    start, lines = time.monotonic(), []  # the CI's deadline; the deploy's starts at the merge
+    try:
+        pull = wait_ci(pr, start)
+        if pull["state"] == "CLOSED":
+            raise Stop("The PR was closed without a merge.")
+        lines += checks_lines(repo_of(pull), pull["statusCheckRollup"])
+        found, open_ = sonar_lines(pull)
+        lines += found
+        pull = wait_merged(pull)
+        lines.append(f"Merged as {pull['mergeCommit']['oid'][:7]}")
+        if open_:
+            lines.append("Sonar left the above open: fix it in a new PR, or open a bead for it.")
+        lines += wait_deploy(pull, time.monotonic())
+        routes = routes or (m.group(1).split() if (m := ROUTES_LINE.search(pull.get("body") or "")) else [])
+        lines += ask_routes(routes) or ["No routes asked (--routes, or a `prod-routes:` line in the PR body): when "
+                                        "the bead changes what a screen or the API reads, ask them with "
+                                        "scripts/prod/ninho-com-login.sh."]
+        lines += clean(pull, session_cwd)
+    except Stop as stop:
+        raise Stop("\n".join([*lines, str(stop)])) from None
+    except Exception:  # noqa: BLE001 -- keep what was found before the watcher broke
+        raise Stop("\n".join([*lines, f"pr_watch.py broke here:\n{traceback.format_exc()}"])) from None
+    return "\n".join(lines)
+
+
+def headline(pr: str) -> str:
+    try:
+        pull = view(pr)
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        return f"PR {pr}"
+    return f"PR #{pull['number']} {pull['state'].lower()}, head {pull['headRefOid'][:7]}  {pull['url']}"
+
+
+def claim(pr: str):
+    """A lock on this PR held until this process ends (the kernel drops it even on a kill), or None when
+    a live watcher holds it."""
+    handle = (Path(tempfile.gettempdir()) / f"pr-watch-{re.sub(r'[^\w]+', '_', pr)}.lock").open("a")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    return handle
+
+
+def interrupted(signum: int, _frame: object) -> None:
+    raise Stop(f"Stopped by {signal.Signals(signum).name}: the watch ran out of time (hard limit "
+               f"{HARD_LIMIT // 60} min) or was killed.")
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("pr", nargs="?")
+    parser.add_argument("--hook", action="store_true")
+    parser.add_argument("--routes", nargs="+", default=[])
+    args = parser.parse_args(argv)
+    if not args.hook and not args.pr:
+        parser.error("give a PR number or url")
+    try:
+        event = json.load(sys.stdin) if args.hook else {}
+        pr = hook_target(event) if args.hook else gh("pr", "view", args.pr, "--json", "url", "-q", ".url").strip()
+        session_cwd = os.path.realpath(event.get("cwd") or os.getcwd())  # where the session's shell was
+        if not pr or PR_URL.match(pr).group(1) != home_repo():
+            return 0
+        held = claim(pr)
+        if held is None:
+            return 0
+        os.chdir(main_checkout())  # the session may remove the worktree it ran from while this waits
+        signal.signal(signal.SIGALRM, interrupted)
+        signal.signal(signal.SIGTERM, interrupted)
+        signal.alarm(HARD_LIMIT)
+        try:
+            body, ending = follow(pr, args.routes, session_cwd), "Verdict: merged and on prod; close the bead."
+        except Stop as stop:
+            body, ending = str(stop), (f"Verdict: stopped, act on what is above. `python3 scripts/dev/pr_watch.py "
+                                       f"{pr}` follows it again from where it is.")
+        finally:
+            signal.alarm(0)
+            held.close()
+        print("\n".join([headline(pr), body, ending, "", FOOTER]), file=sys.stderr)
+    except Exception:  # noqa: BLE001 -- any failure must reach the session so it fixes the watcher
+        print(f"pr_watch.py failed:\n{traceback.format_exc()}\n{FOOTER}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

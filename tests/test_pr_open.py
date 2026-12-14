@@ -1,0 +1,119 @@
+"""scripts/dev/pr_open.py: push and open the PR with the house defaults, with git and gh faked (df-6wq4j)."""
+import importlib.util
+import subprocess
+from pathlib import Path
+
+import pytest
+
+_SPEC = importlib.util.spec_from_file_location(
+    "pr_open", Path(__file__).resolve().parent.parent / "scripts" / "dev" / "pr_open.py")
+pr_open = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(pr_open)
+
+URL = "https://github.com/owner/repo/pull/7"
+
+
+@pytest.fixture
+def world(monkeypatch, tmp_path):
+    """git and gh answering from `answers`; every call lands in `calls`, the push's environment in `env`."""
+    (tmp_path / "prod.env").write_text("PROD_HOME=/mnt/c/prod\n", encoding="utf-8")
+    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
+    monkeypatch.delenv("GETFINANCE_DATA", raising=False)
+    state = {"calls": [], "env": None, "branch": "feat/x", "commits": "a commit\n", "listed": "", "merge": (0, ""),
+             "body": "old body"}
+
+    def fake(args, **kwargs):
+        args = list(args)
+        state["calls"].append(args)
+        if args[:2] == ["git", "push"]:
+            state["env"] = kwargs["env"]
+        out = {("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
+               ("pr", "create"): f"{URL}\n", ("pr", "view"): state["body"]}.get((args[0], args[1]) if args[0] == "git" else (args[1], args[2]), "")
+        code, err = state["merge"] if args[1:3] == ["pr", "merge"] and "--auto" in args else (0, "")
+        return subprocess.CompletedProcess(args, code, stdout=out, stderr=err)
+
+    monkeypatch.setattr(pr_open.subprocess, "run", fake)
+    return state
+
+
+def test_it_pushes_with_the_leak_guard_data_opens_the_pr_with_its_routes_and_turns_auto_merge_on(world, capsys):
+    assert pr_open.main(["--title", "t", "--body", "b", "--routes", "/api/a", "/api/b"]) == 0
+    assert world["env"]["GETFINANCE_DATA"] == "/mnt/c/prod/ninho-dados/financas/data"
+    create = next(c for c in world["calls"] if c[1:3] == ["pr", "create"])
+    assert create[create.index("--body") + 1] == "b\n\nprod-routes: /api/a /api/b\n"
+    assert create[create.index("--base") + 1] == "main"
+    assert ["gh", "pr", "merge", URL, "--auto", "--merge"] in world["calls"]
+    assert capsys.readouterr().out.strip().splitlines()[-1] == URL
+
+
+def test_a_branch_with_its_pr_is_pushed_and_its_pr_not_opened_again(world, tmp_path, capsys):
+    world["listed"] = URL
+    (tmp_path / "body.md").write_text("b", encoding="utf-8")
+    assert pr_open.main(["--title", "t", "--body-file", str(tmp_path / "body.md")]) == 0
+    assert not any(c[1:3] == ["pr", "create"] for c in world["calls"])
+    assert ["gh", "pr", "merge", URL, "--auto", "--merge"] in world["calls"]
+    assert "left as they are" in capsys.readouterr().err
+
+
+def test_routes_given_later_are_added_to_the_body_of_the_open_pr_once(world):
+    world["listed"] = URL
+    assert pr_open.main(["--routes", "/api/a"]) == 0
+    patch = next(c for c in world["calls"] if c[1:2] == ["api"])
+    assert patch[patch.index("-f") + 1] == "body=old body\n\nprod-routes: /api/a\n"
+    world["body"], world["calls"] = "old body\n\nprod-routes: /api/a\n", []
+    assert pr_open.main(["--routes", "/api/a"]) == 0
+    assert not any(c[1:2] == ["api"] for c in world["calls"])
+
+
+def test_a_new_pr_needs_a_title_and_a_body(world):
+    with pytest.raises(SystemExit, match="needs --title"):
+        pr_open.main(["--title", "t"])
+    assert not any(c[:2] == ["git", "push"] for c in world["calls"])
+
+
+def test_a_pr_whose_ci_is_green_already_is_merged_now(world):
+    world["merge"] = (1, "Pull request is in clean status")
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert ["gh", "pr", "merge", f"{URL}", "--merge"] in world["calls"]
+
+
+def test_auto_merge_refused_for_another_reason_is_said(world):
+    world["merge"] = (1, "auto-merge is not allowed")
+    with pytest.raises(SystemExit, match="Auto-merge not turned on"):
+        pr_open.main(["--title", "t", "--body", "b"])
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("body", "b\n\n🤖 Generated with [Claude Code](https://claude.com)"), ("body", "b\n\nCo-Authored-By: someone"),
+    ("commits", "x\n\nCo-authored-by: y <y@example.com>"),
+])
+def test_an_attribution_line_is_refused_before_anything_is_pushed(world, field, value):
+    world["commits"] = value if field == "commits" else "ok"
+    args = {"title": "t", "body": "b", field: value}
+    with pytest.raises(SystemExit, match="Refused"):
+        pr_open.main(["--title", args["title"], "--body", args["body"]])
+    assert not any(c[:2] == ["git", "push"] for c in world["calls"])
+
+
+def test_a_text_that_only_names_the_forbidden_lines_passes(world):
+    assert pr_open.main(["--title", "Refuse Co-Authored-By", "--body", "It refuses a Co-Authored-By trailer."]) == 0
+
+
+@pytest.mark.parametrize("branch", ["main", ""])
+def test_main_or_a_detached_head_is_refused(world, branch):
+    world["branch"] = branch
+    with pytest.raises(SystemExit, match="feature branch"):
+        pr_open.main(["--title", "t", "--body", "b"])
+
+
+def test_a_command_that_fails_stops_with_its_output(world, monkeypatch):
+    monkeypatch.setattr(pr_open.subprocess, "run",
+                        lambda args, **k: subprocess.CompletedProcess(args, 1, stdout="", stderr="no remote"))
+    with pytest.raises(SystemExit, match="no remote"):
+        pr_open.main(["--title", "t", "--body", "b"])
+
+
+def test_a_getfinance_data_already_set_is_kept(world, monkeypatch):
+    monkeypatch.setenv("GETFINANCE_DATA", "/elsewhere")
+    pr_open.main(["--title", "t", "--body", "b"])
+    assert world["env"]["GETFINANCE_DATA"] == "/elsewhere"

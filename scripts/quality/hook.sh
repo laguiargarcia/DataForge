@@ -4,7 +4,7 @@
 #   stop: when Claude ends a turn, run the full gate judging only the files this session edited,
 #         so another session's work in progress never blocks this one; when it passes, hand back
 #         once the doc lines that cite the code those files changed.
-#   pr:   after a Bash call that ran `gh pr create`, hand Claude the docs whose code: covers a file the
+#   pr:   after a Bash call that ran `gh pr create` or scripts/dev/pr_open.py, hand Claude the docs whose code: covers a file the
 #         branch changed and that the branch left as they were, to judge and say in the PR (df-quc8b).
 # Exit 2 feeds the gate's output back to Claude, which then fixes the findings.
 #
@@ -66,7 +66,7 @@ pr_checkout() {
 
 case "${1:-}" in
   pr)
-    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[;&|][[:space:]]*)([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*gh[[:space:]]+pr[[:space:]]+create\b' || exit 0
+    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[;&|][[:space:]]*)([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*(gh[[:space:]]+pr[[:space:]]+create\b|((uv[[:space:]]+run[[:space:]]+)?python3?([[:space:]]+-[[:alnum:]]+)*[[:space:]]+)?[^[:space:];&|"'\'']*pr_open\.py([[:space:]]|$))' || exit 0
     top=$(pr_checkout) || exit 0
     [[ -f "$top/scripts/quality/docs_parados.py" ]] || exit 0
     py="$top/.venv/bin/python"
