@@ -40,7 +40,7 @@ model {
       technology 'Web app instalada no iPhone; APK com casca Capacitor no Android'
       description 'As telas do ninho (ninho/telas), abertas como app na tela de início. Muda: cópia local do que mostra e fila de mudanças enviada ao servidor quando a rede volta. No Android, as mesmas telas dentro de uma casca Capacitor'
       metadata {
-        bead ['df-8x0m.23.8']
+        bead ['df-4x4ht']
         codigo ['ninho/telas', 'ninho/identidade', 'ninho/celular']
       }
     }
@@ -118,7 +118,7 @@ model {
   casaAlvo.appCelularAlvo -> casaAlvo.servidorAlvo 'Lê e envia a fila de mudanças (HTTPS pela Tailscale)' {
     #muda
     metadata {
-      bead 'df-8x0m.23.8'
+      bead 'df-4x4ht'
     }
   }
   donoAlvo -> casaAlvo.dataforgeAlvo 'Administra pela tela de admin e pela CLI'

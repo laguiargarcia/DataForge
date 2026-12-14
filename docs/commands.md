@@ -876,7 +876,7 @@ is the shell: a bottom bar switches between the modules, each with its screen in
 (a new module is one entry in `MODULOS`); `?tela=<modulo>` opens one, else the first
 (df-8x0m.23.20.2). The shell first asks `GET /api/eu` who is logged in: the bar shows, and the page
 mounts, only the modules that person has (df-8x0m.23.6.3; the browser test logs in a second person,
-list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA`). The Finanças screen: the month's transactions, correct one category, "Há edições
+list only, created by the skeleton from `NINHO_ESQUELETO_NOME_LISTA` / `NINHO_ESQUELETO_SENHA_LISTA`). The Finanças screen: the month's transactions by day, correct one category or several at once, "Há edições
 não aplicadas", apply while following the run, reload. The server above hands out its built `dist/` at `/` to anyone, the page, its
 scripts and the icons alike: the login form is in it, and Safari fetches the home-screen icon without
 cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29); `?mes=AAAA-MM` opens a month, else today's.

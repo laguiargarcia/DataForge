@@ -160,19 +160,23 @@ def opens_a_pr(words: list[str]) -> bool:
     return words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words)
 
 
-def hook_target(event: dict) -> str | None:
-    """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed.
-    A command it cannot read that may have opened or pushed a PR stops with that, so the session
-    starts the watcher itself instead of learning nothing (df-2c0aq)."""
-    command = (event.get("tool_input") or {}).get("command") or ""
+def hook_commands(command: str) -> list[list[str]]:
+    """The simple commands of the hook's Bash call; none when it cannot be read. One it cannot read
+    that may have opened or pushed a PR stops with that, so the session starts the watcher itself
+    instead of learning nothing (df-2c0aq)."""
     try:
-        commands = [strip_prefix(words) for words in split_commands(command)]
+        return [strip_prefix(words) for words in split_commands(command)]
     except ValueError as unreadable:
         if MAY_OPEN.search(command):
             raise Stop(f"The PR watcher's hook could not read this Bash command as shell ({unreadable}), so no "
                        "watcher started. If the command opened a PR or pushed to one, follow it in the background: "
                        "`python3 scripts/dev/pr_watch.py <number>`.") from unreadable
-        return None
+        return []
+
+
+def hook_target(event: dict) -> str | None:
+    """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed."""
+    commands = hook_commands((event.get("tool_input") or {}).get("command") or "")
     if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
         return url.group(0)
     cwd = event.get("cwd") or os.getcwd()

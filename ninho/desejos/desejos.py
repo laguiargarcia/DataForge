@@ -51,6 +51,7 @@ LIMITE_NOME = 60
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 TIPOS = ("desejos", "simples")
 PRIORIDADES = (1, 2, 3)   # "Em dúvida", "Seria bom", "Quero muito"
+_QUEM_MARCOU = "SELECT quem FROM desejos_presentes WHERE desejo_id = ?"
 COR_DAS_MIGRADAS, ICONE_DAS_MIGRADAS = "#99b2d9", "\U0001F381"   # the brand blue and a gift
 
 _TABELAS = ("""
@@ -473,7 +474,7 @@ def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
     _tabelas(conn, casa)
     with _escrita(conn):
         _marcavel(conn, id_, eu)
-        marca = conn.execute("SELECT quem FROM desejos_presentes WHERE desejo_id = ?", (id_,)).fetchone()
+        marca = conn.execute(_QUEM_MARCOU, (id_,)).fetchone()
         if marca is None or marca[0] not in casa.com_modulo:
             conn.execute("INSERT OR REPLACE INTO desejos_presentes (desejo_id, quem, marcado_em) VALUES (?, ?, ?)",
                          (id_, eu, _agora()))
@@ -490,7 +491,7 @@ def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa) -> 
     _tabelas(conn, casa)
     with _escrita(conn):
         _marcavel(conn, id_, eu)
-        marca = conn.execute("SELECT quem FROM desejos_presentes WHERE desejo_id = ?", (id_,)).fetchone()
+        marca = conn.execute(_QUEM_MARCOU, (id_,)).fetchone()
         if marca is not None and marca[0] != eu and marca[0] in casa.com_modulo:
             raise DeOutraPessoa("só quem vai dar marca que deu")
         if marca is None or marca[0] != eu:
@@ -510,7 +511,7 @@ def desmarcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> None:
     with _escrita(conn):
         _marcavel(conn, id_, eu)
         cursor = conn.execute("DELETE FROM desejos_presentes WHERE desejo_id = ? AND quem = ?", (id_, eu))
-        marca = conn.execute("SELECT quem FROM desejos_presentes WHERE desejo_id = ?", (id_,)).fetchone()
+        marca = conn.execute(_QUEM_MARCOU, (id_,)).fetchone()
         if cursor.rowcount == 0 and marca is not None and marca[0] in casa.com_modulo:
             raise DeOutraPessoa("só quem marcou desmarca")
 
