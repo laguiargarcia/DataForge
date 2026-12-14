@@ -80,6 +80,31 @@ def test_bd_runs_bd_with_a_timeout_and_fails_on_an_error(monkeypatch):
     assert (seen["check"], seen["timeout"]) == (True, ds.BD_TIMEOUT)
 
 
+@pytest.mark.parametrize(("code", "said"), [("6", "FAILED (exit 6)"), ("0", None)])
+def test_main_prints_the_notice_with_its_bead_and_nothing_while_prod_follows_main(
+        tmp_path, monkeypatch, capsys, code, said):
+    config = tmp_path / "prod.env"
+    config.write_text(f"PROD_HOME={tmp_path}\nPROD_TMP={tmp_path}\n", encoding="utf-8")
+    (tmp_path / "df-deploy.state").write_text(f"finished {HEAD} {code}\n", encoding="utf-8")
+    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(config))
+    monkeypatch.setattr(ds, "_git", lambda _repo, *args: (
+        str(tmp_path / ".git") if "--git-common-dir" in args else HEAD if args[-1] == "HEAD" else ""))
+    monkeypatch.setattr(ds, "retry_is_off", lambda: False)
+    calls = []
+
+    def run(command, **_kw):
+        calls.append(command)
+        return subprocess.CompletedProcess(command, 0, "[]" if command[1] == "list" else "df-novo\n", "")
+    monkeypatch.setattr(ds.subprocess, "run", run)
+    ds.main()
+    out = capsys.readouterr().out
+    if said is None:
+        assert (out, calls) == ("", [])
+    else:
+        assert said in out
+        assert out.rstrip().endswith("Bead: df-novo (created now for this notice).")
+
+
 def test_a_notice_with_an_open_bead_names_it_and_creates_nothing():
     fake = FakeBd([{"id": "df-velho", "status": "closed"}, {"id": "df-aberto", "status": "open"}])
     assert ds.bead_of(ds.Notice("falhou-6", "texto"), fake).startswith("Bead: df-aberto (already open")
