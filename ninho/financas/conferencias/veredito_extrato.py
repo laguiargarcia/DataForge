@@ -60,16 +60,20 @@ def _centavos(col: str) -> pl.Expr:
     return (pl.col(col) * 100).round().cast(pl.Int64).alias("centavos")
 
 
+def dia_do_banco() -> pl.Expr:
+    # O dia do lançamento no fuso do banco, das colunas instante (UTC) e date. Um instante à meia-noite UTC é
+    # um lançamento só com o dia: o dia é o date.
+    meia_noite = pl.col("date").cast(pl.Datetime("us")).dt.replace_time_zone("UTC")
+    return (pl.when(pl.col("instante") == meia_noite).then(pl.col("date"))
+            .otherwise(pl.col("instante").dt.convert_time_zone(FUSO).dt.date()))
+
+
 def _dias_do_banco(transactions: pl.DataFrame, raw_transactions: pl.DataFrame) -> pl.DataFrame:
     # id, account_id, dia_banco, amount, status de cada lançamento de cleansed.
-    meia_noite = pl.col("date").cast(pl.Datetime("us")).dt.replace_time_zone("UTC")
     return (
         instantes(transactions, raw_transactions)
         .join(transactions.select("id", "date", "status"), on="id", how="left")
-        .select("id", "account_id",
-                pl.when(pl.col("instante") == meia_noite).then(pl.col("date"))
-                .otherwise(pl.col("instante").dt.convert_time_zone(FUSO).dt.date()).alias("dia_banco"),
-                "amount", "status")
+        .select("id", "account_id", dia_do_banco().alias("dia_banco"), "amount", "status")
     )
 
 
