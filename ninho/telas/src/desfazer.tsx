@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { classeBotao } from './listas'
 
 // Desfazer no lugar de confirmar (df-ah1t0): a ação acontece no toque e um aviso embaixo, acima da
-// barra dos módulos, oferece desfazê-la por alguns segundos. Comum às telas: a Lista (limpar os
-// comprados) e as que trocarem uma confirmação por ele (df-d0b9v). Uma ação que o servidor não sabe
+// barra dos módulos e do que fica perto do polegar (src/listas.tsx::PertoDoPolegar, que publica a sua
+// altura em --altura-do-polegar), oferece desfazê-la por alguns segundos. Comum às telas: a Lista (limpar
+// os comprados) e as que trocarem uma confirmação por ele (df-d0b9v). Uma ação que o servidor não sabe
 // desfazer (apagar de vez) vai como `fazer`: a tela a mostra feita no toque e ela só vai ao servidor
 // quando o aviso termina sem Desfazer.
 
@@ -37,7 +38,7 @@ export function useDesfazer() {
     trocar({ mensagem, desfazer, fazer }), [trocar])
 
   const aviso = (
-    <output className="block fixed inset-x-0 z-30 px-4 pointer-events-none bottom-[calc(68px+env(safe-area-inset-bottom))]">
+    <output className="block fixed inset-x-0 z-30 px-4 pointer-events-none bottom-[calc(68px+var(--altura-do-polegar,0px)+env(safe-area-inset-bottom))]">
       {oferta && (
         <div onFocus={() => setPausado(true)} onBlur={() => setPausado(false)}
           onPointerEnter={() => setPausado(true)} onPointerLeave={() => setPausado(false)}

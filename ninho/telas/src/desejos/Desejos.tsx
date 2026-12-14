@@ -10,7 +10,7 @@ import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
@@ -270,16 +270,19 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
             </div>
             <Canto />
           </div>
-          <form className="flex gap-2" onSubmit={enviar}>
-            <input ref={campo} type="text" aria-label={`Novo ${nome}`} placeholder={`Novo ${nome}`} value={texto}
-              maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
-              className={`${classeCampo} bg-cartao`} />
-            <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
-          </form>
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+      <PertoDoPolegar>
+        <form className="flex gap-2" onSubmit={enviar}>
+          <input ref={campo} type="text" aria-label={`Novo ${nome}`} placeholder={`Novo ${nome}`} value={texto}
+            maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
+            className={`${classeCampo} bg-cartao`} />
+          <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
+        </form>
+      </PertoDoPolegar>
+
+      <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">

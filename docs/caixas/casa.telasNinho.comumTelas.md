@@ -44,8 +44,14 @@ status: pronto
   and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
   (`topo`: Desejos' "Meus presentes").
+- **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
+  of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar
+  and, with the keyboard open, just above it (`::folgaDoTeclado`, from `visualViewport`); the page leaves
+  `::classeFolgaDoPolegar` at its end so the last row is not under it. Its height changes (Compras' suggestions
+  come and go), so it publishes it as `--altura-do-polegar` on the screen, which that padding and the
+  Desfazer notice (below) read.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
-  desfazer, fazer?)` shows a notice above the bottom bar with "Desfazer" for `::DURACAO` (8 s); a new one
+  desfazer, fazer?)` shows a notice above the bottom bar and what is near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
   replaces it. Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
   (clearing the bought items). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
   `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer

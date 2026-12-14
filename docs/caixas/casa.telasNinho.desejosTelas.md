@@ -14,7 +14,7 @@ status: pronto
   module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
   ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
   person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
-  "+ Nova lista" asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
+  "+ Nova lista" (at the bottom, near the thumb) asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
   never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
   colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
   is open and re-reads on coming back. The page, the row, the form and the edit are shared with
