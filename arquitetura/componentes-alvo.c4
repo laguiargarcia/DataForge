@@ -739,9 +739,9 @@ model {
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
-  casaAlvo.pipelineAlvo.conferenciasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao' {
+  casaAlvo.pipelineAlvo.conferenciasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e os nomes das decisões de edicao' {
     metadata {
-      codigo ['ninho/financas/conferencias/conferencia_saldo.py', 'ninho/financas/conferencias/lancamentos_suspeitos.py']
+      codigo ['ninho/financas/conferencias/conferencia_saldo.py', 'ninho/financas/conferencias/julgamento.py', 'ninho/financas/conferencias/lancamentos_suspeitos.py']
     }
   }
   casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {

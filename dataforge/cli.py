@@ -307,8 +307,9 @@ def _say_waiting() -> None:
     rprint("[yellow]aguardando outro job do workspace terminar…[/yellow]")
 
 
-def _report_results(results: dict, status: str) -> None:
-    """Print each task's outcome; exit 1 when the run failed, so an OS scheduler sees it (df-h864)."""
+def _report_results(results: dict, status: str, run_id: str | None = None) -> None:
+    """Print each task's outcome; exit 1 when the run failed, so an OS scheduler sees it (df-h864).
+    With the run's id, a failed run also prints the first failed task and the end of its output."""
     for tname, rc in results.items():
         if rc == 0:
             label = "[green]OK[/green]"
@@ -321,6 +322,12 @@ def _report_results(results: dict, status: str) -> None:
         rprint(f"  {tname}: {label}")
 
     if status == "failed":
+        if run_id:
+            from dataforge import run_request  # noqa: PLC0415 -- lazy: keeps CLI startup fast
+            state = run_request.run_state(run_id) or {}
+            if state.get("failed_task"):
+                rprint(f"[red]--- {rich_escape(state['failed_task'])}: fim da saída ---[/red]")
+                typer.echo(state.get("reason") or "(sem saída gravada)")   # as stored: not rich markup
         raise typer.Exit(1)
 
 
@@ -441,7 +448,7 @@ def run(
         run_request.record_refused(workspace, run_id)
         rprint(f"[red]Refused: {(run_request.run_state(run_id) or {}).get('reason')}[/red]")
         raise typer.Exit(run_request.EXIT_BUSY) from None
-    _report_results(results, run_status(loaded_job, results))
+    _report_results(results, run_status(loaded_job, results), run_id)
 
 
 @app.command()

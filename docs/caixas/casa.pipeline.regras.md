@@ -69,7 +69,7 @@ ninho/financas/pipeline/tests/test_classificacao_propriedades.py`; ninho's side:
 
 | From | Arrow | Contract |
 | --- | --- | --- |
-| cleansed2curated, report, conferencias import them | `arquitetura/componentes-pipeline.c4::cleansed2curatedHoje->regrasHoje`, `::reportHoje->regrasHoje`, `::conferenciasHoje->regrasHoje` | none |
+| raw2cleansed, cleansed2curated, report, conferencias import them | `arquitetura/componentes-pipeline.c4::raw2cleansedHoje->regrasHoje`, `::cleansed2curatedHoje->regrasHoje`, `::reportHoje->regrasHoje`, `::conferenciasHoje->regrasHoje` | none |
 | ninho's finance module imports `edicao` and `classificacao` and writes corrections | `arquitetura/componentes-ninho.c4::financasNinhoHoje->regrasHoje` | `docs/architecture-v2/edits.md` |
 
 ## Target

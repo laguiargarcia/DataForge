@@ -1,12 +1,14 @@
 import hashlib
 import json
 import shutil
+from contextlib import closing
 
 import polars as pl
 import pytest
 from datetime import date
 from pathlib import Path
 
+from ninho.financas.regras import edicao
 from tests import _delta_util
 
 # df-s65 (A5 freeze) is now PROMOTED to prod: raw2cleansed derives + freezes
@@ -162,6 +164,7 @@ def test_output_columns_exact(tmp_path):
     # v3 columns promoted to prod 2026-11-09 (df-668)
     expected_cols += ["status", "txn_type", "operation_type"]
     expected_cols += ["ingested_at", "instante", "primeira_coleta", "ultima_coleta", "n_coletas"]
+    expected_cols += ["conflito_decisao"]   # df-5exw.10: a "não é real" that lapsed, for the queue
     assert cols == expected_cols
 
 
@@ -512,6 +515,36 @@ def test_bank_rows_are_never_judged_by_a_bill(tmp_path):
     _seed_bill(tmp_path)
     _run(tmp_path)
     assert _ids(tmp_path) == {"A", "B", "C"}
+
+
+# ── df-5exw.10: the person's decisions, read from the app database by transacao_id (read only) ──────────────
+
+def _decide(tmp_path, id_, decisao, seen, motivo):
+    # The person's answer to the case of id_ under motivo, having seen it as seen (status, amount).
+    with closing(edicao.abrir(tmp_path / "banco_app")) as conn:
+        edicao.salvar_decisao(conn, "pessoa-ana", id_, decisao, None, motivo, *seen)
+
+
+def test_a_copy_the_person_says_is_real_stays_and_the_bill_takes_no_other(tmp_path):
+    _seed_card_fetch(tmp_path, [A, B, C], "2026-04-20")
+    _seed_bill(tmp_path)
+    _decide(tmp_path, "C", edicao.E_REAL, ("POSTED", 140.0), "copia_na_fatura")
+    _run(tmp_path)
+    assert _ids(tmp_path) == {"A", "B", "C"}
+    assert _saidas(tmp_path) == {}
+
+
+def test_not_real_takes_the_pending_out_and_once_it_posts_the_decision_lapses_into_the_queue(tmp_path):
+    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING")], "2026-02-01")
+    _decide(tmp_path, "P", edicao.NAO_E_REAL, ("PENDING", -5.0), "pendente_vencido")
+    app_db = (tmp_path / "banco_app").read_bytes()
+    _run(tmp_path)
+    assert _ids(tmp_path) == {"A"}
+    assert _saidas(tmp_path) == {"P": ("nao_e_real", None)}
+    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15")], "2026-02-02")
+    _run(tmp_path)
+    assert {r["id"]: r["conflito_decisao"] for r in _read_cleansed(tmp_path)} == {"A": False, "P": True}
+    assert (tmp_path / "banco_app").read_bytes() == app_db
 
 
 def _cp_row(tmp_path, txn_type, payment_data):

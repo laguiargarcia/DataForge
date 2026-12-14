@@ -87,7 +87,8 @@ the current id, and so are its transactions (below, "Twin of a re-created accoun
 ```
 id VARCHAR, date DATE, amount DOUBLE, category VARCHAR,
 description VARCHAR, account VARCHAR, ingested_at,
-instante TIMESTAMP (UTC), primeira_coleta VARCHAR, ultima_coleta VARCHAR, n_coletas BIGINT
+instante TIMESTAMP (UTC), primeira_coleta VARCHAR, ultima_coleta VARCHAR, n_coletas BIGINT,
+conflito_decisao BOOLEAN
 ```
 - Rebuilt on every run from all of raw (DataForge df-5exw), as two disjoint tables whose union is every id
   of raw: `cleansed.transactions` holds the ids that count, each at its latest version (the newest
@@ -107,9 +108,21 @@ instante TIMESTAMP (UTC), primeira_coleta VARCHAR, ultima_coleta VARCHAR, n_cole
   - `substituido`: a PENDING row that stopped coming is replaced by the one (any status, same account and
     amount) that first came after it, dated from the day before to 8 days after it, when the pair is unique
     both ways.
+  - `mesmo_que`: the person said the entry is the same as another one (`sao_o_mesmo`, DataForge df-5exw.10);
+    the two join one group. A POSTED row of the group counts first (posted never goes back to pending, not
+    even by her choice); among the rest, the one she chose counts unless a row that replaced it does.
+  - `nao_e_real`: the person said the entry does not exist; the whole group leaves (a pending recreated under
+    a new id too), with `vale_como` null, while the counting row has the status and amount she saw. Once it
+    changed (the pending posted), the decision no longer holds: the row counts and carries
+    `conflito_decisao`, for the queue.
   - `pendente_vencido`: a PENDING row that has not come for 8 days and was missing from fetches of the
-    account on at least 2 days leaves, with `vale_como` null.
-  - `copia_na_fatura`: copied by Pluggy, proven by the bill (DataForge df-mk25).
+    account on at least 2 days leaves, with `vale_como` null, unless the person said it is real (`e_real`
+    answering `pendente_vencido`) and it is still as she saw it.
+  - `copia_na_fatura`: copied by Pluggy, proven by the bill (DataForge df-mk25); a copy the person said is
+    real (`e_real` answering `copia_na_fatura`) stays, and the bill takes no other in its place.
+  The person's decisions come from the app database (`banco_app`, table `decisoes`), read only and by
+  `transacao_id`, every person's (only an account's owner can decide); a decision on any id of a group holds
+  for the group.
 - Copied by Pluggy, proven by the bill (DataForge df-mk25, df-75ol): Pluggy may return a card entry, a
   purchase or a bill payment, under two ids. On the card rows that still count after `julgar()`,
   `copias_pela_fatura` (`ninho/financas/conferencias/conferencia_fatura.py`) checks each side of a closed bill

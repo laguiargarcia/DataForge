@@ -24,10 +24,12 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 - Reads every raw partition, types the text columns and keeps the latest state of each id.
 - `transform` also freezes `description_normalized` and the merchant key from
   `config/merchant_normalization.yaml` (`raw2cleansed.py::_norm_config_path`, df-s65), judges every id with
-  `julgar()` (`::saidas`: twins of a re-created account, a pending replaced under a new id, an expired pending)
-  and moves the card copies that the bill proves, purchases and bill payments (`::copies`, df-mk25, rule in
-  [conferencias](casa.pipeline.conferencias.md)), to `transactions_saidas`. Gone from the latest fetch alone
-  removes nothing (R1 of df-5exw).
+  `julgar()` (`::saidas`: twins of a re-created account, a pending replaced under a new id, the person's
+  "same as" and "not real", an expired pending) and moves the card copies that the bill proves, purchases and
+  bill payments (`::copies`, df-mk25, rule in [conferencias](casa.pipeline.conferencias.md)), to
+  `transactions_saidas`. Gone from the latest fetch alone removes nothing (R1 of df-5exw).
+- The person's decisions (`::decisions`, df-5exw.10) are read from the app database (`banco_app`), read only,
+  every person's, by `transacao_id`; a "não é real" that stopped holding marks the row `conflito_decisao`.
 - It does not build dimensions or facts ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
 
 ## Rules and invariants
@@ -71,3 +73,4 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 | raw2cleansed → lake: reads raw, writes cleansed | none written yet (df-8x0m.23.10 for raw) |
 | raw2cleansed → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | raw2cleansed → arquivosWorkspace: reads `config/merchant_normalization.yaml` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
+| raw2cleansed → app database: reads the person's `decisoes` (read only) | [edits.md](../architecture-v2/edits.md), "The decisions on the queue" |
