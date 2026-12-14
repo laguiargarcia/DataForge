@@ -625,7 +625,7 @@ def test_cc_metadata_null_none_or_malformed_yields_all_null(tmp_path):
 
 
 def test_cc_metadata_column_absent_from_raw_projects_null(tmp_path):
-    # Simulates reprocess over partitions that predate creditCardMetadata capture:
+    # Simulates a run over partitions that predate creditCardMetadata capture:
     # seed WITHOUT the column (build the partition with the pre-change TXN_COLS).
     cols_without = [c for c in TXN_COLS if c != "creditCardMetadata"]
     _write_partition(tmp_path / "raw", "transactions",

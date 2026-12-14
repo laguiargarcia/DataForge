@@ -1,10 +1,10 @@
 // Componentes do contêiner Pipeline GetFinance no HOJE (df-8x0m.23.47.6): uma camada de
-// ninho/financas/pipeline/scripts por componente, as bibliotecas que elas carregam, o reprocess manual e
+// ninho/financas/pipeline/scripts por componente, as bibliotecas que elas carregam e
 // a sobra de bin/.
 //
 // Decisões (as razões estão nas notas do bead):
 // - Cada script de camada é uma task de job (jobs/<job>/job.yaml, campo script) que o DataForge lança
-//   como processo Python; reprocess.py roda à mão, fora dos jobs, e bin/ é sobra sem uso (df-o0cc).
+//   como processo Python, e bin/ é sobra sem uso (df-o0cc).
 //   jobs/, connections/, config/ e o workspace.yaml são YAML e CSV, não código: não são componentes, são
 //   um banco (arquivosWorkspaceHoje) que o DataForge, as camadas e o ninho leem. Os
 //   triggers/ existem só na prod, fora do git: ficam na descrição.
@@ -106,18 +106,10 @@ model {
     }
     functionsHoje = componente 'functions' {
       link ../docs/caixas/casa.pipeline.functions.md 'doc'
-      description 'Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta, regras de validação e o subprocesso do reprocess'
+      description 'Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta e regras de validação'
       technology 'Python, requests, polars, deltalake'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/functions']
-      }
-    }
-    reprocessHoje = componente 'reprocess' {
-      link ../docs/caixas/casa.pipeline.reprocess.md 'doc'
-      description 'Script manual, fora dos jobs: apaga uma tabela do cleansed e roda de novo a transformação dela sobre todo o raw'
-      technology 'Python'
-      metadata {
-        codigo ['ninho/financas/pipeline/scripts/reprocess.py']
       }
     }
     arquivosWorkspaceHoje = banco 'Arquivos do workspace: workspace.yaml, jobs, conexões e config' {
@@ -267,11 +259,6 @@ model {
       codigo ['ninho/financas/pipeline/scripts/validation/clear_findings.py', 'ninho/financas/pipeline/scripts/validation/data_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_warnings.py', 'ninho/financas/pipeline/scripts/validation/alert_failure.py']
     }
   }
-  casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: Delta e o subprocesso da transformação' {
-    metadata {
-      codigo ['ninho/financas/pipeline/scripts/reprocess.py']
-    }
-  }
 
   // Imports das regras: os pacotes de ninho.financas, pelo nome.
   casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa conferencia_fatura' {
@@ -322,19 +309,6 @@ model {
         'ninho/financas/conferencias/conferencia_saldo.py',
         'ninho/financas/conferencias/lancamentos_suspeitos.py'
       ]
-    }
-  }
-
-  // Processos lançados.
-  donoHoje -> casaHoje.pipelineHoje.reprocessHoje 'Roda à mão para refazer tabelas do cleansed (scripts/reprocess.py)' {
-    metadata {
-      codigo ['ninho/financas/pipeline/scripts/reprocess.py']
-    }
-  }
-  casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.raw2cleansedHoje 'Roda a transformação como processo Python (run_transform_subprocess)' {
-    metadata {
-      chamada 'processo'
-      codigo ['ninho/financas/pipeline/scripts/reprocess.py', 'ninho/financas/pipeline/scripts/functions/functions.py']
     }
   }
 
@@ -390,11 +364,6 @@ model {
   casaHoje.pipelineHoje.reportHoje -> casaHoje.bancoNinhoHoje 'A semente cria as tabelas e grava categorias e regras do config/edicao quando vazias, a cada finance_demo; não roda na prod' {
     metadata {
       codigo ['ninho/financas/pipeline/scripts/report/carga_inicial_edicao.py']
-    }
-  }
-  casaHoje.pipelineHoje.reprocessHoje -> casaHoje.lagoHoje 'Conta e apaga a tabela do cleansed (Delta)' {
-    metadata {
-      codigo ['ninho/financas/pipeline/scripts/reprocess.py']
     }
   }
   casaHoje.pipelineHoje.publicadasHoje -[leitura]-> casaHoje.lagoHoje 'Compara as tabelas publicadas com o esquema declarado' {

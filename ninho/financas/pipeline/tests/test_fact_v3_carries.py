@@ -54,7 +54,7 @@ def test_carries_status_txn_type_operation_type(tmp_path):
 
 def test_old_partition_without_new_raw_columns_projects_null(tmp_path):
     # Pre-carry raw partitions lack status/type/operationType entirely — the defensive
-    # projection guard must emit typed NULLs, not crash (reprocess over full history).
+    # projection guard must emit typed NULLs, not crash (every run reads the full raw history).
     _seed_raw(
         tmp_path,
         [{"id": "t1", "date": "2026-06-05", "amount": "-50.0", "ingested_at": "2026-07-01T00:00:00"}],

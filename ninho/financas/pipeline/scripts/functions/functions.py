@@ -2,8 +2,6 @@ import ast
 import json
 import os
 import re
-import subprocess
-import sys
 import time
 import unicodedata
 from datetime import date, datetime, timedelta, timezone
@@ -200,17 +198,8 @@ def list_investments(item_id):
 
 
 def _workspace_root() -> Path:
-    # Scripts at scripts/<layer>/x.py (depth 2) sit two dirs under the workspace root. Keep that
-    # as the fast path (unchanged behaviour). Scripts directly under scripts/ (e.g. reprocess.py,
-    # depth 1) are one dir shallower, so fall back to walking up to the ancestor that actually
-    # holds connections/connections.yaml — making path resolution depth-agnostic.
-    base = Path(__file__).parent.parent.parent
-    if (base / CONNECTIONS_FILE).exists():
-        return base
-    for anc in Path(__file__).resolve().parents:
-        if (anc / CONNECTIONS_FILE).exists():
-            return anc
-    return base
+    # Every script sits at scripts/<layer>/x.py, two dirs under the workspace root.
+    return Path(__file__).parent.parent.parent
 
 
 def _connection_config(name: str) -> dict:
@@ -1401,16 +1390,6 @@ FACT_TRANSACTION_CLASSIFIED_RULES = [
     null_rule("id"),
     ("id is not unique", IMPOSSIBLE, duplicated("id")),
 ]
-
-
-def run_transform_subprocess(transform_path, source, target):
-    # Run a sibling transform in its own process with the standard --source/--target argv —
-    # exactly as the daily job invokes it. sys.executable is the active (.venv) interpreter, so
-    # no hardcoded venv path. Used by reprocess.py (df-fmc) to re-derive a layer from upstream.
-    subprocess.run(
-        [sys.executable, str(transform_path), "--source", source, "--target", target],
-        check=True,
-    )
 
 
 def delta_table_path(layer, table):

@@ -1782,7 +1782,7 @@
       "title": "Regras de conferência e extrato"
     },
     {
-      "description": "Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta, regras de validação e o subprocesso do reprocess",
+      "description": "Biblioteca que toda task carrega por exec: cliente HTTP do Pluggy (com o .env), conexões do connections.yaml, leitura e gravação do raw (parquet) e do Delta e regras de validação",
       "id": "casaHoje.pipelineHoje.functionsHoje",
       "kind": "componente",
       "links": [
@@ -1912,23 +1912,6 @@
       "tags": [],
       "technology": "Python, polars, deltalake",
       "title": "report"
-    },
-    {
-      "description": "Script manual, fora dos jobs: apaga uma tabela do cleansed e roda de novo a transformação dela sobre todo o raw",
-      "id": "casaHoje.pipelineHoje.reprocessHoje",
-      "kind": "componente",
-      "links": [
-        {
-          "title": "doc",
-          "url": "../docs/caixas/casa.pipeline.reprocess.md"
-        }
-      ],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
-      },
-      "tags": [],
-      "technology": "Python",
-      "title": "reprocess"
     },
     {
       "description": "Task fetch do finance_demo, que roda só no dev e no CI, nunca na prod: gera dados sintéticos no formato do Pluggy e grava no raw, sem credencial",
@@ -2152,7 +2135,7 @@
       "title": "Dono da casa"
     },
     {
-      "description": "Administra o DataForge, o pipeline (o reprocess, à mão) e o ninho no PC; usa o ninho (lista, desejos, correções) no celular",
+      "description": "Administra o DataForge, o pipeline e o ninho no PC; usa o ninho (lista, desejos, correções) no celular",
       "id": "donoHoje",
       "kind": "pessoa",
       "links": [
@@ -5886,52 +5869,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.reprocessHoje -> casaHoje.lagoHoje: Conta e apaga a tabela do cleansed (Delta)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
-      },
-      "source": "casaHoje.pipelineHoje.reprocessHoje",
-      "tags": [],
-      "target": "casaHoje.lagoHoje",
-      "technology": null,
-      "title": "Conta e apaga a tabela do cleansed (Delta)"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: Delta e o subprocesso da transformação",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
-      },
-      "source": "casaHoje.pipelineHoje.reprocessHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.functionsHoje",
-      "technology": null,
-      "title": "Carrega por exec: Delta e o subprocesso da transformação"
-    },
-    {
-      "description": null,
-      "id": "casaHoje.pipelineHoje.reprocessHoje -> casaHoje.pipelineHoje.raw2cleansedHoje: Roda a transformação como processo Python (run_transform_subprocess)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "chamada": "processo",
-        "codigo": [
-          "ninho/financas/pipeline/scripts/reprocess.py",
-          "ninho/financas/pipeline/scripts/functions/functions.py"
-        ]
-      },
-      "source": "casaHoje.pipelineHoje.reprocessHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.raw2cleansedHoje",
-      "technology": null,
-      "title": "Roda a transformação como processo Python (run_transform_subprocess)"
-    },
-    {
-      "description": null,
       "id": "casaHoje.pipelineHoje.syntheticHoje -> casaHoje.lagoHoje: Grava o raw sintético (parquet; finance_demo, só dev e CI)",
       "kind": null,
       "links": [],
@@ -6515,20 +6452,6 @@
       "target": "casaHoje.ninhoHoje.pessoasCliHoje",
       "technology": null,
       "title": "Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)"
-    },
-    {
-      "description": null,
-      "id": "donoHoje -> casaHoje.pipelineHoje.reprocessHoje: Roda à mão para refazer tabelas do cleansed (scripts/reprocess.py)",
-      "kind": null,
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/reprocess.py"
-      },
-      "source": "donoHoje",
-      "tags": [],
-      "target": "casaHoje.pipelineHoje.reprocessHoje",
-      "technology": null,
-      "title": "Roda à mão para refazer tabelas do cleansed (scripts/reprocess.py)"
     },
     {
       "description": null,

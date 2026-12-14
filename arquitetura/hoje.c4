@@ -2,7 +2,7 @@
 model {
   donoHoje = pessoa 'Dono da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'
-    description 'Administra o DataForge, o pipeline (o reprocess, à mão) e o ninho no PC; usa o ninho (lista, desejos, correções) no celular'
+    description 'Administra o DataForge, o pipeline e o ninho no PC; usa o ninho (lista, desejos, correções) no celular'
   }
   outraHoje = pessoa 'Outra pessoa da casa' {
     link ../docs/architecture-v2/people-and-visibility.md 'doc'

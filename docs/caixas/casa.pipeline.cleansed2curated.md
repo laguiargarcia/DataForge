@@ -29,11 +29,11 @@ where to look up the script that writes a table; what each curated table holds:
 ## Rules and invariants
 
 - **Curated is rebuilt every run** (`scripts/functions/functions.py::write_delta_overwrite`),
-  so it needs no reprocess (the comment over `scripts/reprocess.py::ROUTING`). The one exception accumulates:
+  so it never needs a rebuild by hand. The one exception accumulates:
   `fact_investment_position` merges by `holding_uuid, snapshot_date` (`fact_investment_position.py`)
   and is never dropped (the code comment says a past position has no source, but the raw
   daily `investments` partitions hold it, `landing/landing2raw.py::all_investments`). No code rebuilds
-  it from them (df-0xtw): `reprocess.py` does not, the backup leaves it out (df-nuyz), and losing it
+  it from them (df-0xtw): the backup leaves it out (df-nuyz), and losing it
   loses that history. `dim_investment` is overwritten like the rest; the identity of every holding
   is kept in `cleansed.holding_identities`, merged by Pluggy id and never dropped
   (`cleansed2curated_investments.py::stored`, df-jppv.1): an id keeps the `holding_uuid` it got and a

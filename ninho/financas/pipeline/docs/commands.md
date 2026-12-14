@@ -137,8 +137,6 @@ python scripts/validation/alert_warnings.py
 python scripts/validation/alert_failure.py   # by hand nothing failed: it clears the failed run's notice
 ```
 
-Rebuild cleansed from raw: `python scripts/reprocess.py --source raw --target cleansed --entity all`.
-
 `dim_calendar.py` is the job's `calendar` task; what its `--start` and `--end` set: `architecture.md`,
 "dim_calendar".
 

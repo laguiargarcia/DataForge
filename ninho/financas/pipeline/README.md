@@ -80,7 +80,7 @@ The state folder must sit at the same depth as the workspace, so `../../ninho-da
 | `data/raw/` | **No.** Pluggy only returns a short window of history | Backed up weekly by the `backup` job |
 | `../../ninho-dados/extratos/` (the bank statement PDFs, beside the house app's database; outside the workspace) | **No.** The bank's app exports them | Same backup |
 | `../../ninho-dados/ninho.db` (the house app's database: people, shopping list, wishes and the finance edits, that is, the categories, rules and corrections you edit; outside the workspace) | **No** | Same backup |
-| `data/cleansed/` | Yes | `scripts/reprocess.py --source raw --target cleansed --entity all` |
+| `data/cleansed/` | Yes | Rebuilt from all of `data/raw/` on every run (`finance_daily`) |
 | `data/cleansed/holding_identities/` (the identity of each investment holding; DataForge df-jppv.1) | **No.** Never delete it with the rest of cleansed | Same backup (DataForge df-jppv.9) |
 | `data/curated/` | Yes | Dropped and recreated on every run (`finance_daily` or `reclassificar`) |
 | `data/validation/`, `data/avisos/` (the checks' findings, the pending notices and when the last good run ended) | Yes | Rewritten on every `finance_daily` run; `avisos/ultima_rodada_boa.json` only on a run where nothing failed |
@@ -105,8 +105,8 @@ database (`../../ninho-dados/ninho.db`, the `banco_app` connection, with the fin
 `projects/_backups/GetFinance/` on the same disk, outside every repo) and keeps the newest few. The
 destination and how many to keep are params in `jobs/backup/job.yaml`. To restore, unzip `raw/` over
 `data/raw/`, `extratos/` over `../../ninho-dados/extratos/` and
-`cleansed/holding_identities/` over `data/cleansed/holding_identities/`, then rebuild the rest of cleansed
-with `reprocess.py` (it does not bring back `holding_identities`: without it a holding whose identity
+`cleansed/holding_identities/` over `data/cleansed/holding_identities/`, then run `finance_daily`, which rebuilds the rest of
+cleansed (it does not bring back `holding_identities`: without it a holding whose identity
 was given by hand gets a new one, DataForge df-jppv.9). To restore the house app's database, stop the ninho server, put the zip's `ninho.db`
 at the path `NINHO_BANCO` names (removing a `ninho.db-wal` and a `ninho.db-shm` left beside it) and start
 the server again; sessions older than the copy are still valid, newer ones log in again.
