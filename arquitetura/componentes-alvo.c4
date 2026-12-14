@@ -498,7 +498,7 @@ model {
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa o pacote de regras de edição e classificação' {
     metadata {
-      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py']
+      codigo ['ninho/banco.py', 'ninho/financas/donos.py', 'ninho/financas/edicoes.py', 'ninho/financas/investimentos.py', 'ninho/financas/revisoes.py']
     }
   }
   casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.bancoAppAlvo 'Lê e escreve os itens da lista' {
