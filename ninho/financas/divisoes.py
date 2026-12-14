@@ -6,6 +6,7 @@ in the table ``financas_divisoes`` of the app database, made on first use: the p
 so it is not an edit (no version, no "apply") and counts the moment it is written (Lucas, df-rzldh.1).
 """
 import sqlite3
+from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -59,3 +60,37 @@ def desfazer(conn: sqlite3.Connection, pessoa: str, transacao_id: str) -> None:
                                 (pessoa, transacao_id)).rowcount
     if not apagadas:
         raise Recusa("ausente", "esta transação não está dividida")
+
+
+def ver(conn: sqlite3.Connection, workspace: Path, pessoa: str) -> dict:
+    """What <pessoa> sees of the splits she is in, as who paid or as the other (the admin too: only his own).
+
+    ``transacoes``, newest first: date, description, ``valor`` (what went out, positive), ``parte`` (the other's:
+    half or all of it), who ``pagou``, and ``transacao_id`` only for who paid: the other receives nothing else of
+    the payer's accounts. ``saldos``: for each person she has splits with and whose sum is not zero, who ``deve`` how
+    much (``valor``) to whom (``a``). A split whose transaction is no longer published as the payer's counts for
+    nobody. A read: it never creates the table."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_divisoes'").fetchone() is None:
+        return {"saldos": [], "transacoes": []}
+    registros = conn.execute("SELECT pessoa, transacao_id, modo, outra_pessoa FROM financas_divisoes "
+                             "WHERE ? IN (pessoa, outra_pessoa)", (pessoa,)).fetchall()
+    publicadas = leitura.divididas(workspace, {(pagou, t) for pagou, t, _, _ in registros}) if registros else {}
+    liquido: defaultdict[str, int] = defaultdict(int)   # by the other person: half-cents she owes the one viewing; exact
+    transacoes = []
+    for pagou, transacao_id, modo, outra in registros:
+        linha = publicadas.get((pagou, transacao_id))
+        if linha is None:
+            continue
+        centavos = round(-linha["amount_signed"] * 100)
+        meios = centavos if modo == "metade" else 2 * centavos
+        if pagou == pessoa:
+            liquido[outra] += meios
+        else:
+            liquido[pagou] -= meios
+        transacoes.append({"data": linha["date"], "descricao": linha["description_normalized"], "valor": centavos / 100,
+                           "parte": meios / 200, "pagou": pagou} | ({"transacao_id": transacao_id} if pagou == pessoa else {}))
+    centavos = {outra: round(meios / 2) for outra, meios in sorted(liquido.items())}   # half to even: the same for both
+    saldos = [{"deve": outra, "a": pessoa, "valor": c / 100} if c > 0 else {"deve": pessoa, "a": outra, "valor": -c / 100}
+              for outra, c in centavos.items() if c]
+    transacoes.sort(key=lambda t: t["data"], reverse=True)
+    return {"saldos": saldos, "transacoes": transacoes}

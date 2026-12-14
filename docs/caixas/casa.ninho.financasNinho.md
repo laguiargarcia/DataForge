@@ -113,6 +113,13 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   Refusals: 404 a transaction she did not publish (another person's is the same bytes as one that does not exist) or,
   on `DELETE`, one she has not split; 422 an income, an `outra_pessoa` who is herself, does not exist or has no
   finances, and a fixed 422 that does not say the body back; 503 while `fact_transaction_classified` is not published.
+- Answers the splits the person logged in is in, as who paid or as the other (`GET /api/financas/divisoes`,
+  `{"saldos": [{"deve", "a", "valor"}], "transacoes": [{"data", "descricao", "valor", "parte", "pagou"}]}`, newest first;
+  `transacao_id` only on the payer's lines; `ninho/financas/divisoes.py::ver`, `leitura.py::divididas`; df-rzldh.3). The
+  published rows are read by (payer, id), whoever owns them, so a split whose id left the table or whose account
+  changed owner counts for nobody. What the other person sees and why: [people-and-visibility.md](../architecture-v2/people-and-visibility.md),
+  "The first finance data both people see". Only her own, the admin's too (`?pessoa=` of another is 403); no table
+  yet is no split, and the read never creates it; 503 while `fact_transaction_classified` is not published.
 - Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...], "ultima_rodada_boa": ...}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The

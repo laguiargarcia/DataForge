@@ -1,18 +1,24 @@
 """The split of an expense between two people of the house (df-rzldh.2): who paid marks it on an expense of
 her own, with another person who has finances; it is data of ninho only, so no version goes up
-(docs/caixas/casa.ninho.financasNinho.md)."""
+(docs/caixas/casa.ninho.financasNinho.md). Both people see it, and what each owes (df-rzldh.3): the other only
+the date, description, value, her part and who paid (docs/architecture-v2/people-and-visibility.md)."""
 import os
 import shutil
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import polars as pl
 import pytest
+from hypothesis import given, strategies as st
 
 from ninho.financas import divisoes, leitura
+from ninho.financas.rotas import DIVISOES, rotas
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from tests.ninho.conftest import AUTH, BETO, IDS
 from tests.ninho.test_edicoes import _dar_financas_ao_beto, _versao
+from tests.ninho.test_por_pessoa import _mes, lagos  # noqa: F401 -- lagos is a fixture of the byte check
 
 ROTA = "/api/financas/divisoes"
 
@@ -110,3 +116,120 @@ def test_corpo_fora_da_forma_e_um_422_fixo_que_nao_repete_o_corpo(cliente, corpo
 
     assert r.status_code == 422
     assert r.json() == {"detail": "transação, divisão e outra pessoa fora da forma esperada"}
+
+
+def _publicar(workspace, transacao_id: str, **colunas) -> None:
+    """The published row of <transacao_id> with <colunas> changed (an amount, its owner, its id)."""
+    tabela = str(workspace / "data" / "curated" / leitura.TABELA)
+    pl.read_delta(tabela).with_columns(**{c: pl.when(pl.col("id") == transacao_id).then(pl.lit(v)).otherwise(pl.col(c))
+                                          for c, v in colunas.items()}).write_delta(tabela, mode="overwrite")
+
+
+def _dividir(cliente, transacao_id: str, modo: str) -> None:
+    r = cliente.put(ROTA, json={"transacao_id": transacao_id, "modo": modo, "outra_pessoa": IDS["beto"]}, auth=AUTH)
+    assert r.status_code == 200, r.text
+
+
+@pytest.fixture
+def de_100(workspace, beto_com_financas) -> str:
+    """An expense of ana's of R$ 100, published."""
+    gasto = _da_ana(workspace, gasto=True)
+    _publicar(workspace, gasto, amount_signed=-100.0)
+    return gasto
+
+
+@pytest.mark.parametrize(("modo", "parte"), [("metade", 50.0), ("tudo_do_outro", 100.0)])
+def test_o_gasto_de_ana_dividido_da_o_mesmo_saldo_as_duas(cliente, de_100, modo, parte):
+    _dividir(cliente, de_100, modo)
+
+    ana, beto = (cliente.get(ROTA, auth=quem).json() for quem in (AUTH, BETO))
+
+    saldo = [{"deve": IDS["beto"], "a": IDS["ana"], "valor": parte}]
+    assert (ana["saldos"], beto["saldos"]) == (saldo, saldo)
+    linha = {k: v for k, v in ana["transacoes"][0].items() if k not in ("data", "descricao")}
+    assert linha == {"valor": 100.0, "parte": parte, "pagou": IDS["ana"], "transacao_id": de_100}
+
+
+def test_a_outra_recebe_so_data_descricao_valor_parte_e_quem_pagou(cliente, de_100):
+    _dividir(cliente, de_100, "metade")
+
+    r = cliente.get(ROTA, auth=BETO)
+
+    [linha] = r.json()["transacoes"]
+    assert set(linha) == {"data", "descricao", "valor", "parte", "pagou"}
+    assert de_100.encode() not in r.content
+    dela = cliente.get(ROTA, auth=AUTH).json()["transacoes"][0]
+    assert linha == {k: v for k, v in dela.items() if k != "transacao_id"}
+
+
+@pytest.mark.parametrize("mudanca", [{"id": "t-com-outro-id"}, {"pessoa": IDS["beto"]}], ids=["id-mudou", "conta-mudou-de-dono"])
+def test_a_divisao_cuja_transacao_nao_e_mais_publicada_como_de_quem_pagou_nao_conta(cliente, workspace, de_100, mudanca):
+    _dividir(cliente, de_100, "metade")
+    _publicar(workspace, de_100, **mudanca)
+
+    for quem in (AUTH, BETO):
+        assert cliente.get(ROTA, auth=quem).json() == {"saldos": [], "transacoes": []}
+
+
+def test_sem_divisao_nenhuma_e_vazio_e_a_leitura_nao_cria_a_tabela(cliente, beto_com_financas):
+    assert cliente.get(ROTA, auth=BETO).json() == {"saldos": [], "transacoes": []}
+    with banco_do_app.aberto(os.environ["NINHO_BANCO"]) as conn:
+        assert conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_divisoes'").fetchone() is None
+
+
+def test_o_admin_ve_so_as_proprias_e_pedir_as_de_outra_e_403(cliente, banco, de_100):
+    with banco_do_app.aberto(banco) as conn:
+        pessoas.definir_admin(conn, "beto", True)
+    _dividir(cliente, de_100, "metade")
+
+    assert cliente.get(ROTA, params={"pessoa": IDS["ana"]}, auth=BETO).status_code == 403
+    assert cliente.get(ROTA, params={"pessoa": IDS["beto"]}, auth=BETO).json() == cliente.get(ROTA, auth=BETO).json()
+
+
+DIVISAO = st.tuples(st.sampled_from(["ana", "beto"]), st.sampled_from(["metade", "tudo_do_outro"]),
+                    st.integers(min_value=1, max_value=10**7))
+
+
+@given(st.lists(DIVISAO, max_size=8))
+def test_o_saldo_e_o_mesmo_para_as_duas_e_e_a_soma_das_partes(lista):
+    """Any splits between ana and beto (who paid, how, cents): both see the same balance, the net of the parts."""
+    publicadas = {}
+    with closing(sqlite3.connect(":memory:")) as conn, pytest.MonkeyPatch.context() as mp:
+        conn.execute(divisoes._TABELA)
+        for n, (pagou, modo, centavos) in enumerate(lista):
+            outra = "beto" if pagou == "ana" else "ana"
+            conn.execute("INSERT INTO financas_divisoes VALUES (?, ?, ?, ?, 'x')", (pagou, f"t{n}", modo, outra))
+            publicadas[(pagou, f"t{n}")] = {"date": n, "description_normalized": "LOJA", "amount_signed": -centavos / 100}
+        mp.setattr(leitura, "divididas", lambda _w, pares: {p: publicadas[p] for p in pares})
+        ana, beto = (divisoes.ver(conn, Path("ws"), quem) for quem in ("ana", "beto"))
+
+    meios = sum((c if m == "metade" else 2 * c) * (1 if p == "ana" else -1) for p, m, c in lista)
+    liquido = round(meios / 2)   # cents; an odd half-cent goes to the even cent
+    assert ana["saldos"] == beto["saldos"]
+    esperado = [] if not liquido else [
+        {"deve": "beto", "a": "ana", "valor": liquido / 100} if liquido > 0 else {"deve": "ana", "a": "beto", "valor": -liquido / 100}]
+    assert ana["saldos"] == esperado
+    assert len(ana["transacoes"]) == len(beto["transacoes"]) == len(lista)
+
+
+def _outras_leituras(cliente, workspace, monkeypatch) -> dict[str, tuple[int, bytes]]:
+    """Every other GET of /api/financas without a path parameter, as beto (the month for those that take it)."""
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    caminhos = sorted(r.path for r in rotas.routes if "GET" in r.methods and "{" not in r.path and r.path != DIVISOES)
+    respostas = {c: cliente.get(c, params={"mes": _mes(workspace)}, auth=BETO) for c in caminhos}
+    return {c: (r.status_code, r.content) for c, r in respostas.items()}
+
+
+def test_as_outras_rotas_respondem_a_beto_o_mesmo_com_e_sem_as_transacoes_e_divisoes_de_ana(cliente, lagos, monkeypatch):  # noqa: F811 -- the fixture imported above
+    """The surprise gift's check (people-and-visibility.md): ana's rows and her split with beto change nothing beto
+    receives elsewhere."""
+    _dar_financas_ao_beto()
+    sem_ana = _outras_leituras(cliente, lagos["sem_ana"], monkeypatch)
+    assert {status for status, _ in sem_ana.values()} == {200}, sem_ana
+    monkeypatch.setenv("NINHO_WORKSPACE", str(lagos["todos"]))
+    gasto = pl.read_delta(str(lagos["todos"] / "data" / "curated" / leitura.TABELA)).filter(
+        (pl.col("pessoa") == IDS["ana"]) & (pl.col("amount_signed") < 0))["id"][0]
+    _dividir(cliente, gasto, "metade")
+    assert cliente.get(ROTA, auth=BETO).json()["transacoes"]
+
+    assert _outras_leituras(cliente, lagos["todos"], monkeypatch) == sem_ana
