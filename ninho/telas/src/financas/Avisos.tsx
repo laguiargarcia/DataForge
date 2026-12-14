@@ -49,11 +49,15 @@ export function Avisos({ aplicados, paraRevisar }: Readonly<{ aplicados: number;
           </ul>
         </section>
       )}
-      {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
-      <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
-        className={idade.velho
-          ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
-          : 'm-0 px-1 text-[14px] text-secundario order-last'}>{idade.texto}{revisar}</p>
+      {/* A contagem fica ao lado do parágrafo, não dentro dele: o alerta continua dizendo só a frase dele. */}
+      <div className={`flex flex-wrap items-baseline gap-x-2 ${idade.velho ? '' : 'order-last'}`}>
+        {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
+        <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
+          className={idade.velho
+            ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
+            : 'm-0 px-1 text-[14px] text-secundario'}>{idade.texto}</p>
+        {revisar && <span className="text-[14px] font-medium text-secundario">{revisar}</span>}
+      </div>
     </>
   )
 }

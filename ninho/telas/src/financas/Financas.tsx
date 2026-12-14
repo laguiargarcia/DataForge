@@ -76,7 +76,6 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   // As pessoas da casa, só para o admin: undefined enquanto não veio, null quando não veio.
   const [pessoas, setPessoas] = useState<Pessoa[] | null | undefined>(undefined)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
-  const paraRevisar = useParaRevisar(deQuem, aplicados)
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
@@ -114,6 +113,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   }, [eu.admin])
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
+  const paraRevisar = useParaRevisar(deQuem, aplicados, esperando)
   useEffect(() => {
     if (esperando) return
     let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
