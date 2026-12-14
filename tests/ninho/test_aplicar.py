@@ -100,9 +100,13 @@ def test_job_que_falha_responde_200_com_o_estado_a_tarefa_e_o_motivo(cliente, wo
 
 
 def test_espera_que_acaba_antes_do_job_responde_o_estado_em_andamento(cliente, workspace):
-    _trocar_job(workspace, "import time\ntime.sleep(4)\n")
+    # The job ends when the test lets it, not after a fixed sleep: on a busy Windows runner one engine
+    # call took longer than the sleep (df-lv8p6).
+    script, sinal = _espera_o_sinal(workspace)
+    _trocar_job(workspace, script)
     run_id = cliente.post(ROTA, auth=AUTH).json()["run_id"]
     cedo = cliente.get(f"{ROTA}/{run_id}", params={"esperar": 0.3}, auth=AUTH)
+    sinal.touch()
     assert cedo.status_code == 200
     assert cedo.json()["finished_at"] is None
     fim = cliente.get(f"{ROTA}/{run_id}", params={"esperar": 60}, auth=AUTH)
