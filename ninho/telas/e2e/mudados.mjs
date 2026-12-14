@@ -46,9 +46,11 @@ export function alvos(fonte, mudadas) {
  * marca a linha onde ela estava. */
 export function linhasMudadas(diff) {
   const porArquivo = new Map()
-  let arquivo = null
+  let arquivo = null, cabecalho = false   // o +++ do arquivo só vale entre o diff --git e o primeiro @@
   for (const l of diff.split('\n')) {
-    if (l.startsWith('+++ ')) arquivo = l === '+++ /dev/null' ? null : l.slice(6)
+    if (l.startsWith('diff --git ')) cabecalho = true
+    if (l.startsWith('@@')) cabecalho = false
+    if (cabecalho && l.startsWith('+++ ')) arquivo = l === '+++ /dev/null' ? null : l.slice(6)
     const trecho = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(l)
     if (!trecho || !arquivo) continue
     const inicio = Number(trecho[1]), quantas = trecho[2] === undefined ? 1 : Number(trecho[2])
