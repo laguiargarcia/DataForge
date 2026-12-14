@@ -5,6 +5,7 @@
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const reaisComSinal = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', signDisplay: 'exceptZero' })
 const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const diaDaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' })
 
 /** R$ com 2 casas; o número vem em reais (amount_signed) e só é arredondado aqui. */
 export const brl = (valor: number) => (valor < 0 ? reaisComSinal : reais).format(valor === 0 ? 0 : valor)
@@ -17,6 +18,9 @@ export const brlComSinal = (valor: number | null) => (valor === null ? '—' : r
 
 /** "2026-06-30" vira "30/06". */
 export const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`
+
+/** "2026-06-30" vira "ter., 30/06": o cabeçalho de um dia da lista. */
+export const rotuloDia = (data: string) => `${diaDaSemana.format(new Date(`${data.slice(0, 10)}T00:00:00Z`))}, ${diaMes(data)}`
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/
 

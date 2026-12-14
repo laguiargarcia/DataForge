@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Edicoes, Execucao, Transacao } from './api'
+import type { Correcao, Edicoes, Execucao, Transacao } from './api'
 import { Transacoes } from './Transacoes'
 
 // A parte Transações renderizada contra um servidor falso: os três avisos do aplicar (andamento, falha,
-// edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado.
+// edições pendentes), que nunca aparecem juntos, a execução que falha e a retomada do id guardado; e a lista em
+// grupos por dia, com a seleção que o dedo segurado liga, a mudança de categoria de várias e o desfazer (df-66255).
 
 const transacao: Transacao = {
   id: 'a', date: '2026-06-30', anomes_key: 202606, description_normalized: 'Mercado Central',
@@ -136,5 +137,140 @@ describe('Transacoes: o aplicar', () => {
     expect(screen.queryByRole('button', { name: 'Aplicar' })).toBeNull()
     expect(andamento()).toBeNull()
     expect(screen.queryByRole('button', { name: /Mercado Central/ })).toBeNull()
+  })
+})
+
+describe('Transacoes: os dias e o lote', () => {
+  const b: Transacao = { ...transacao, id: 'b', description_normalized: 'Farmácia', amount_signed: 4.5 }
+  const c: Transacao = { ...transacao, id: 'c', date: '2026-06-29', description_normalized: 'Padaria', amount_signed: -1 }
+  const CORRECOES = 'api/financas/correcoes'
+  const categorias = [
+    { subcategoria: 'Mercado', categoria: 'Essencial', tipo: 'saida' },
+    { subcategoria: 'Saúde', categoria: 'Essencial', tipo: 'saida' },
+  ]
+  const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
+  const selecao = () => screen.findByRole('region', { name: 'Seleção' })
+
+  /** O servidor que guarda as correções: cada PUT e DELETE muda o que a leitura das edições devolve. */
+  function comCorrecoes(iniciais: Correcao[], recusar?: string) {
+    let correcoes = iniciais
+    const gravados: string[] = []
+    const gravar = (metodo: string) => async (opcoes?: RequestInit) => {
+      const { transacao_id, subcategoria } = JSON.parse(String(opcoes?.body))
+      if (transacao_id === recusar) return Response.json({ detail: 'essa transação não existe' }, { status: 404 })
+      gravados.push(`${metodo} ${transacao_id} ${subcategoria ?? ''}`.trim())
+      correcoes = correcoes.filter(x => x.transacao_id !== transacao_id).concat(metodo === 'PUT' ? [{ transacao_id, subcategoria }] : [])
+      return metodo === 'PUT' ? Response.json({ transacao_id, subcategoria }) : new Response(null, { status: 204 })
+    }
+    const rotas: Record<string, (opcoes?: RequestInit) => Response | Promise<Response>> = {
+      [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao, b, c] }),
+      [EDICOES]: () => Response.json({ ...edicoes(false), correcoes, categorias }),
+      [`PUT ${CORRECOES}`]: gravar('PUT'),
+      [`DELETE ${CORRECOES}`]: gravar('DELETE'),
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => rotas[`${opcoes?.method} ${url}`](opcoes)))
+    return gravados
+  }
+
+  it('cada dia tem o seu cabeçalho com a soma das linhas que os filtros mostram', async () => {
+    comCorrecoes([])
+    mostrar()
+    await screen.findByText('Mercado Central')
+    const dias = () => screen.getAllByRole('heading').map(h => h.textContent?.replace(/\xa0/g, ' '))
+    expect(dias()).toEqual(['ter., 30/06-R$ 5,50', 'seg., 29/06-R$ 1,00'])
+    expect(screen.getByRole('list', { name: /30\/06/ }).children).toHaveLength(2)
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'farm' } })
+    expect(dias()).toEqual(['ter., 30/06R$ 4,50'])
+  })
+
+  it('o toque abre a linha; o dedo segurado liga a seleção, muda a categoria das marcadas e o aviso desfaz', async () => {
+    const gravados = comCorrecoes([{ transacao_id: 'b', subcategoria: 'Mercado' }])
+    mostrar()
+    await screen.findByText('Mercado Central')
+
+    // Um toque curto abre a correção da linha, como antes.
+    fireEvent.pointerDown(linha('Padaria'))
+    fireEvent.pointerUp(linha('Padaria'))
+    fireEvent.click(linha('Padaria'))
+    expect(linha('Padaria').getAttribute('aria-expanded')).toBe('true')
+
+    fireEvent.pointerDown(linha('Mercado Central'))
+    const barra = await selecao()
+    // O clique que chega quando o dedo sai não desmarca a linha, e a linha que estava aberta fechou.
+    fireEvent.pointerUp(linha('Mercado Central'))
+    fireEvent.click(linha('Mercado Central'))
+    expect(barra.textContent).toContain('1 selecionada')
+    expect(linha('Mercado Central').getAttribute('aria-pressed')).toBe('true')
+    expect(linha('Padaria').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.queryByRole('button', { name: 'Salvar' })).toBeNull()
+
+    // Com a seleção ligada o toque marca e desmarca.
+    fireEvent.click(linha('Padaria'))
+    fireEvent.click(linha('Farmácia'))
+    fireEvent.click(linha('Padaria'))
+    expect(barra.textContent).toContain('2 selecionadas')
+    const mudar = screen.getByRole('button', { name: 'Mudar' }) as HTMLButtonElement
+    expect(mudar.disabled).toBe(true)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
+    fireEvent.click(mudar)
+
+    const aviso = await screen.findByRole('region', { name: 'Lote' })
+    expect(aviso.textContent).toContain('2 transações mudadas para Saúde.')
+    expect(gravados).toEqual(['PUT a Saúde', 'PUT b Saúde'])
+    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
+    expect(screen.getAllByText('→ Saúde (falta aplicar)')).toHaveLength(2)
+
+    // Desfazer devolve a cada uma o que tinha: a sem correção fica sem, a outra volta à dela.
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
+    expect(gravados.slice(2)).toEqual(['DELETE a', 'PUT b Mercado'])
+    expect(screen.queryByText('→ Saúde (falta aplicar)')).toBeNull()
+  })
+
+  it('"Selecionar" liga a seleção sem o dedo, "Todas" marca o que os filtros mostram e "Cancelar" a desliga', async () => {
+    comCorrecoes([])
+    mostrar()
+    await screen.findByText('Mercado Central')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'a' } })   // Mercado Central, Farmácia e Padaria
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
+    const barra = await selecao()
+    expect(barra.textContent).toContain('0 selecionadas')
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    expect(barra.textContent).toContain('3 selecionadas')
+    // A marcada que um filtro esconde não conta, nem muda.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar' }), { target: { value: 'farm' } })
+    expect(barra.textContent).toContain('1 selecionada')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
+    expect(linha('Farmácia').getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('o lote que para no meio diz quantas mudou e por quê, e desfaz as que mudou', async () => {
+    const gravados = comCorrecoes([], 'b')
+    mostrar()
+    await screen.findByText('Mercado Central')
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
+
+    const aviso = await screen.findByRole('region', { name: 'Lote' })
+    expect(aviso.textContent).toContain('1 de 3 mudadas para Saúde: essa transação não existe')
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
+    expect(gravados).toEqual(['PUT a Saúde', 'DELETE a'])
+  })
+
+  it('com os dados de outra pessoa não há seleção: nem o botão, nem o dedo segurado', async () => {
+    servidor({
+      'GET api/financas/transacoes?mes=2026-06&pessoa=p2': () => Response.json({ mes: '2026-06', transacoes: [transacao] }),
+      'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
+    })
+    mostrar('p2')
+    fireEvent.pointerDown(await screen.findByText('Mercado Central'))
+    await new Promise(passou => setTimeout(passou, 600))
+    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Selecionar' })).toBeNull()
   })
 })

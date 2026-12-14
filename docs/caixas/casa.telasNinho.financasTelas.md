@@ -52,8 +52,21 @@ status: pronto
   noon. This is the only sign of a run that never started. With no good run recorded it says "Ainda sem registro de
   uma rodada boa do pipeline." without alarm: before the first good run after df-8x0m.23.69, or if `data/avisos/` is
   lost, which no backup holds, a run that never starts still passes with only that grey line (df-8x0m.23.73).
-- Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to
-  correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
+- Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`), in groups by day, newest first:
+  each day has a header with the weekday, the day and the sum of its rows that the filters show
+  (`src/financas/lote.ts::porDia`, `src/financas/formato.ts::rotuloDia`), so a row no longer repeats the date. `Linha`
+  opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
+- Several at once (df-66255): holding the finger still on a row for half a second (`src/financas/segurar.ts::useSegurar`; a
+  finger that moves is scrolling and selects nothing), or "Selecionar" beside the count, turns the selection on. Then a
+  tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
+  "Todas" (every row the filters show), "Cancelar", the select "Nova categoria" and "Mudar". Only marked rows that the
+  filters show count. "Mudar" writes one correction per row through the same `PUT /correcoes` of a single row, one at
+  a time (there is no batch route), skipping a row that already has that correction (`src/financas/lote.ts::passosPara`,
+  `::gravarLote`), and stops at the first refusal. The notice that takes the bar's place says "N transações mudadas
+  para X." or, stopped halfway, "K de N mudadas para X: <the server's text>" (`::textoDoLote`), with "Desfazer", which
+  gives each written row back the correction it had before (none: `DELETE`; another: `PUT` of that one), and
+  "Fechar". An undo that fails keeps the notice with what is left to undo. The notice goes away with "Fechar", a new
+  selection, a single row saved or another month. Nothing of this exists on another person's data.
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
   "Próxima fatura", and "Para onde foi", the categories biggest first; tapping one opens its detail (its
   cash transactions, its share of what went out) and "Resumo do mês" goes back
@@ -162,8 +175,10 @@ status: pronto
 
 `npm test` runs `src/financas/{api,aplicar,avisos,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
 component tests `src/financas/{Linha,Transacoes}.test.tsx` (save, refused save and undo of a row; the three exclusive
-apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person); browser tests
-`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category) and `e2e/entrar.spec.ts`
+apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
+headers and their sums, the held finger and "Selecionar", the batch, its undo and the batch that stops halfway), with
+`src/financas/lote.test.ts` for the rules; browser tests
+`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
 "depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as seis partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
