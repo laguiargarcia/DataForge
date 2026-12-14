@@ -13,12 +13,17 @@ from ninho.financas import edicoes, leitura
 from ninho.financas.regras import edicao
 
 
-def listar(workspace: Path, financistas: list[str]) -> list[dict]:
-    """Every published account with ``pessoa_id``, the id of its owner, or None when nobody was marked."""
+def listar(workspace: Path, financistas: list[str]) -> dict:
+    """``contas``: every published account with ``pessoa_id``, the id of its owner, or None when nobody
+    was marked; ``pendente``: some account's mark differs from the owner the pipeline last stamped on
+    it, so it waits for a run (the daily one, or an "apply")."""
     contas = leitura.contas_publicadas(workspace)
+    publicados = leitura.donos_publicados(workspace)
     with edicoes.aberto(workspace, financistas) as conn:
         donos = edicao.ler_donos(conn)
-    return [{**conta, "pessoa_id": donos.get(conta["account_uuid"])} for conta in contas]
+    listadas = [{**conta, "pessoa_id": donos.get(conta["account_uuid"])} for conta in contas]
+    return {"contas": listadas,
+            "pendente": any(c["pessoa_id"] != publicados.get(c["account_uuid"]) for c in listadas)}
 
 
 def marcar(workspace: Path, financistas: list[str], conta: str, pessoa: str | None) -> None:

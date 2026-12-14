@@ -17,8 +17,8 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('api do painel', () => {
   it('lê as contas e as pessoas da casa', async () => {
-    const f = falso(resposta(200, { contas: [conta('c1')] }), resposta(200, { pessoas: [{ id: 'p1', nome: 'ana' }] }))
-    expect(await lerPainel()).toEqual({ contas: [conta('c1')], pessoas: [{ id: 'p1', nome: 'ana' }] })
+    const f = falso(resposta(200, { contas: [conta('c1')], pendente: true }), resposta(200, { pessoas: [{ id: 'p1', nome: 'ana' }] }))
+    expect(await lerPainel()).toEqual({ contas: [conta('c1')], pendente: true, pessoas: [{ id: 'p1', nome: 'ana' }] })
     expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes!.method])).toEqual([
       ['api/admin/contas', 'GET'], ['api/pessoas', 'GET']])
   })

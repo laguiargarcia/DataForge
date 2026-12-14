@@ -219,6 +219,12 @@ def contas_publicadas(workspace: Path) -> list[dict]:
         t.select(list(COLUNAS_CONTAS)).rename(COLUNAS_CONTAS).sort(["instituicao", "nome", "account_uuid"]))).to_dicts()
 
 
+def donos_publicados(workspace: Path) -> dict[str, str | None]:
+    """The owner the pipeline last stamped on each account of the published ``dim_account`` (its
+    ``pessoa``, None when nobody's), by ``account_uuid``: what the marks looked like at the last run."""
+    return dict(_ler(workspace, CONTAS, lambda t: t.select("account_uuid", "pessoa")).iter_rows())
+
+
 def donos_pelo_id_pluggy(workspace: Path) -> dict[str, str | None] | None:
     """The owner of each account of the published ``dim_account`` (its ``pessoa``, None when nobody's), by
     ``pluggy_account_id``, the ``id`` the account has in ``cleansed.accounts`` (not ``account_uuid``). None

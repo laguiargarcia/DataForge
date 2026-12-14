@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { comDono, lerPainel, marcarDono, semDono, type Conta } from './api'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
@@ -8,9 +7,9 @@ import type { Pessoa } from '../desejos/api'
 // O painel de controle do admin (df-8x0m.23.6.8.9): lista as contas que o pipeline publicou e diz de
 // quem é cada uma. Só quem tem a marca de admin o vê na barra (src/eu.ts::permitidos), e as rotas
 // recusam os outros com 403 (docs/architecture-v2/people-and-visibility.md, "Finances per person").
-// Marcar é uma edição das finanças: vale na próxima rodada do pipeline, e o painel diz isso depois de
-// salvar. Ele não diz se ainda falta aplicar, que a rota não conta (df-8x0m.23.6.8.12). No topo, o último
-// backup e o último deploy, com a falha em destaque até um sucesso a limpar (src/admin/Saude.tsx, df-fghwr).
+// Marcar é uma edição das finanças: vale na próxima rodada do pipeline. Enquanto alguma marca difere do
+// dono publicado, a rota diz `pendente` e o painel avisa, também depois de recarregar (df-8x0m.23.6.8.12).
+// No topo, o último backup e o último deploy, com a falha em destaque até um sucesso a limpar (src/admin/Saude.tsx, df-fghwr).
 
 type Props = Readonly<{ aberta: boolean }>
 
@@ -38,10 +37,9 @@ function Linha({ conta, pessoas, ocupado, marcar }: Readonly<{
 
 export function Painel({ aberta }: Props) {
   const { carga, ocupado, falha, alterar, tentar } = useDados(aberta, lerPainel, 'as contas')
-  const [salvou, setSalvou] = useState(false)
 
   const marcar = (conta: Conta, pessoa: string | null) =>
-    alterar(() => marcarDono(conta.account_uuid, pessoa).then(() => setSalvou(true)),
+    alterar(() => marcarDono(conta.account_uuid, pessoa),
       d => ({ ...d, contas: comDono(d.contas, conta.account_uuid, pessoa) }))
 
   const sem = carga.fase === 'ok' ? semDono(carga.valor.contas).length : 0
@@ -58,9 +56,9 @@ export function Painel({ aberta }: Props) {
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
         <Saude aberta={aberta} />
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
-        {salvou && (
+        {carga.fase === 'ok' && carga.valor.pendente && (
           <output className="block rounded-[20px] bg-ativa px-4 py-3">
-            Marca salva. Vale na próxima rodada das finanças: a diária, ou um Aplicar de quem ganhou ou perdeu a conta.
+            Há marcas que ainda não valem. Valem na próxima rodada das finanças: a diária, ou um Aplicar de quem ganhou ou perdeu a conta.
           </output>
         )}
 

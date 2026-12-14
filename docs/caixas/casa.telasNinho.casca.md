@@ -37,9 +37,10 @@ status: pronto
   every published account (`GET /api/admin/contas`) with a select of the people of the house
   (`/api/pessoas`, through `src/desejos/api.ts::lerPessoas`) plus "Sem dono"; changing it sends
   `PUT /api/admin/contas` with the account in the body, never in the path
-  (`src/admin/api.ts::marcarDono`). A mark is an edit: after one is saved, the panel says so and
-  that it takes effect on the next pipeline run (the daily one, or an Aplicar by whoever gained or
-  lost the account). It claims nothing about what is still pending: the route does not say
+  (`src/admin/api.ts::marcarDono`). A mark is an edit: while the route says `pendente` (some mark
+  differs from the owner the last run published), the panel says marks are not in effect yet and that
+  they take effect on the next pipeline run (the daily one, or an Aplicar by whoever gained or lost
+  the account). The notice comes from the route, so it survives a reload or another device
   (df-8x0m.23.6.8.12).
   Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
 - **Backup and deploy, at the top of the panel** (df-fghwr). `src/admin/Saude.tsx` reads
