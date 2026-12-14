@@ -266,7 +266,8 @@ native box slowly, and the iCloud Passwords cannot fill it (df-8x0m.23.31).
 ## Check
 
 - Route tests with two people: each module answers 200 to a person who has it, 403 to one who does
-  not, 401 without a valid login, for every route of the module.
+  not, 401 without a valid login. `tests/ninho/test_rotas_protegidas.py` checks, from the app's own
+  routes, the 401 and 403 of every module and admin route and the 401 of `/api/eu` and `/api/pessoas`.
 - A wrong password, an unknown name and an empty field all answer the same 401 at `/api/entrar`.
 - No answer of the server carries `WWW-Authenticate`; an `Authorization: Basic` header with a right
   name and password gets 401.
