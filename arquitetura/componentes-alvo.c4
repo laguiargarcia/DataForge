@@ -191,10 +191,10 @@ model {
     comumTelasAlvo = componente 'Comum às telas' {
       #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.comumTelas.md 'doc'
-      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam'
+      description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, e o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição)'
       technology 'React, TypeScript'
       metadata {
-        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts']
+        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx']
       }
     }
     desejosTelasAlvo = componente 'Tela dos desejos' {
@@ -218,7 +218,7 @@ model {
     listaTelasAlvo = componente 'Tela da lista de compras' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.listaTelas.md 'doc'
-      description 'Os itens da lista: acrescentar um item (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-8x0m.23.8)'
+      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-8x0m.23.8)'
       technology 'React, TypeScript'
       metadata {
         bead 'df-8x0m.23.8'
@@ -622,7 +622,7 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo' {
+  casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {
     metadata {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
@@ -637,14 +637,14 @@ model {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts']
     }
   }
-  casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)' {
+  casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)' {
     metadata {
       codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê os itens ao abrir e ao voltar, mostra o Logo' {
+  casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor, lê e relê as listas e os itens ao abrir e ao voltar, mostra o índice de listas e o Logo' {
     metadata {
-      codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx']
+      codigo ['ninho/telas/src/lista/api.ts', 'ninho/telas/src/lista/Lista.tsx', 'ninho/telas/src/lista/Indice.tsx']
     }
   }
   casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.agendaTelasAlvo 'Monta a tela da agenda' {

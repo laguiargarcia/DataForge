@@ -5,7 +5,7 @@ import { Listas } from './desejos/Listas'
 import { Entrar } from './Entrar'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
 import { Financas } from './financas/Financas'
-import { Lista } from './lista/Lista'
+import { Indice as Compras } from './lista/Indice'
 import { aoFicarSemSessao, sessaoMudou } from './pedido'
 
 // A casca do ninho (df-8x0m.23.20.2): a barra embaixo troca entre os módulos, cada um com a sua tela
@@ -24,7 +24,7 @@ type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensage
 
 const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
-  { id: 'lista', rotulo: 'Compras', Tela: Lista },
+  { id: 'lista', rotulo: 'Compras', Tela: Compras },
   { id: 'desejos', rotulo: 'Listas', Tela: Listas },
   { id: 'agenda', rotulo: 'Agenda', Tela: Agenda },
   { id: 'admin', rotulo: 'Painel', Tela: Painel, soAdmin: true },

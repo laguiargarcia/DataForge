@@ -1,0 +1,271 @@
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import type { Carga } from './dados'
+import { Logo } from './Logo'
+
+// O que o índice de listas de Desejos (src/desejos/Listas.tsx) e o de Compras (src/lista/Indice.tsx)
+// têm igual (df-jck71.2): a página do índice, a linha de uma lista com o lápis, o formulário da lista
+// nova, a edição (nome, ícone e cor, fixar, arquivar, apagar a vazia), o ícone da lista, as cores.
+// Cada módulo dá as suas seções, os seus ícones e as chamadas ao seu servidor.
+
+/** O que toda lista tem, como o servidor de cada módulo a manda. */
+export type ListaBase = { id: string; nome: string; icone: string; cor: string; fixada: boolean; arquivada: boolean }
+export type Aparencia = Pick<ListaBase, 'nome' | 'icone' | 'cor'>
+export type Marcas = Partial<Pick<ListaBase, 'fixada' | 'arquivada'>>
+
+/** O tamanho máximo do nome de uma lista (LIMITE_NOME dos dois servidores). */
+export const LIMITE_NOME = 60
+
+/** As cores para escolher numa lista: as de ninho/identidade/README.md, claras, de fundo, com o texto
+ * escuro por cima. */
+export const CORES = [
+  { cor: '#99b2d9', nome: 'Azul' }, { cor: '#addcaa', nome: 'Verde' }, { cor: '#f2c6c2', nome: 'Rosa' },
+  { cor: '#f3dc9b', nome: 'Amarelo' }, { cor: '#cfc3e8', nome: 'Lilás' }, { cor: '#bfe0e3', nome: 'Água' },
+] as const
+
+export const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
+export const classeDiscreto = 'h-11 px-4 rounded-[999px] font-medium shrink-0 disabled:opacity-40'
+const classeCampo = 'w-full min-w-0 h-11 px-4 rounded-[999px] bg-fundo font-sans text-[16px] text-texto placeholder:text-secundario'
+
+const Lapis = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
+)
+const SetaVoltar = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+)
+
+/** O botão que volta da tela de uma lista para o índice. */
+export const Voltar = ({ aoVoltar }: Readonly<{ aoVoltar: () => void }>) => (
+  <button type="button" aria-label="Voltar para as listas" onClick={aoVoltar}
+    className="w-11 h-11 -ml-2 shrink-0 rounded-[999px] flex items-center justify-center text-acento">
+    <SetaVoltar />
+  </button>
+)
+
+/** O ícone da lista num quadrado arredondado da cor dela (a do índice e a do alto da lista). */
+export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<ListaBase, 'icone' | 'cor'> }>) => (
+  <span aria-hidden="true" style={{ backgroundColor: lista.cor }}
+    className="w-9 h-9 shrink-0 rounded-[12px] flex items-center justify-center text-[20px]">{lista.icone}</span>
+)
+
+const CAMPOS = ['nome', 'icone', 'cor'] as const
+const aparenciaDe = (lista: Aparencia): Aparencia => ({ nome: lista.nome, icone: lista.icone, cor: lista.cor })
+
+type CamposProps = Readonly<{ valor: Aparencia; mudar: (v: Aparencia) => void; icones: readonly string[] }>
+
+/** Nome, ícone e cor: o que a lista nova pede e a edição muda. Ícone e cor são botões que ficam
+ * marcados, com o nome da cor para quem não a vê. */
+function CamposDaAparencia({ valor, mudar, icones }: CamposProps) {
+  return (
+    <>
+      <input type="text" aria-label="Nome da lista" placeholder="Nome da lista" value={valor.nome} maxLength={LIMITE_NOME}
+        enterKeyHint="done" autoComplete="off" onChange={e => mudar({ ...valor, nome: e.target.value })} className={classeCampo} />
+      <fieldset aria-label="Ícone" className="m-0 p-0 border-0 min-w-0 flex flex-wrap gap-1">
+        {icones.map(icone => (
+          <button key={icone} type="button" aria-pressed={valor.icone === icone} onClick={() => mudar({ ...valor, icone })}
+            className={`w-11 h-11 rounded-[12px] text-[20px] ${valor.icone === icone ? 'bg-marca' : 'bg-fundo'}`}>
+            {icone}
+          </button>
+        ))}
+      </fieldset>
+      <fieldset aria-label="Cor" className="m-0 p-0 border-0 min-w-0 flex flex-wrap gap-1">
+        {CORES.map(({ cor, nome }) => (
+          <button key={cor} type="button" aria-label={nome} aria-pressed={valor.cor === cor} onClick={() => mudar({ ...valor, cor })}
+            style={{ backgroundColor: cor }}
+            className={`w-11 h-11 rounded-[999px] border-[3px] ${valor.cor === cor ? 'border-texto' : 'border-transparent'}`} />
+        ))}
+      </fieldset>
+    </>
+  )
+}
+
+type NovaProps = Readonly<{
+  icones: readonly string[]; ocupado: boolean; criar: (aparencia: Aparencia) => void; fechar: () => void; children?: ReactNode
+}>
+
+/** A lista nova: nome, ícone e cor, e o que o módulo pede a mais (children). `criar` recebe o nome sem
+ * os espaços das pontas e fecha o formulário só quando o servidor criou. */
+export function FormularioNovaLista({ icones, ocupado, criar, fechar, children }: NovaProps) {
+  const [aparencia, setAparencia] = useState<Aparencia>({ nome: '', icone: icones[0], cor: CORES[0].cor })
+  const nome = aparencia.nome.trim()
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    if (nome) criar({ ...aparencia, nome })
+  }
+  return (
+    <form aria-label="Nova lista" onSubmit={enviar} className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3">
+      <CamposDaAparencia valor={aparencia} mudar={setAparencia} icones={icones} />
+      {children}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={fechar} className={`${classeDiscreto} text-secundario`}>Cancelar</button>
+        <button type="submit" disabled={ocupado || !nome} className={classeBotao}>Criar lista</button>
+      </div>
+    </form>
+  )
+}
+
+type EdicaoProps = Readonly<{
+  lista: ListaBase; vazia: boolean; ocupado: boolean; icones: readonly string[]
+  salvar: (mudancas: Partial<Aparencia>) => void; marcar: (marcas: Marcas) => void; apagar: () => void
+}>
+
+/** A edição de uma lista: nome, ícone e cor (salvar manda só o que mudou), fixar e arquivar (já no
+ * toque) e apagar, que só aparece na lista vazia. */
+function EdicaoDaLista({ lista, vazia, ocupado, icones, salvar, marcar, apagar }: EdicaoProps) {
+  const [aparencia, setAparencia] = useState(() => aparenciaDe(lista))
+  // Cada campo segue o servidor enquanto a pessoa não mexeu nele (a outra pode ter renomeado a lista):
+  // salvar manda só o que ela mudou, nunca desfaz a mudança da outra.
+  const vista = useRef(aparenciaDe(lista))
+  useEffect(() => {
+    const agora = aparenciaDe(lista)
+    setAparencia(atual => Object.fromEntries(CAMPOS.map(campo =>
+      [campo, atual[campo].trim() === vista.current[campo] ? agora[campo] : atual[campo]])) as Aparencia)
+    vista.current = agora
+  }, [lista])
+  const nome = aparencia.nome.trim()
+  const nova = { ...aparencia, nome }
+  const mudancas = CAMPOS.filter(campo => nova[campo] !== lista[campo])
+    .reduce<Partial<Aparencia>>((m, campo) => ({ ...m, [campo]: nova[campo] }), {})
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    if (nome && Object.keys(mudancas).length > 0) salvar(mudancas)
+  }
+
+  return (
+    <form aria-label={`Editar ${lista.nome}`} onSubmit={enviar} className="px-4 pb-4 pt-1 flex flex-col gap-3">
+      <CamposDaAparencia valor={aparencia} mudar={setAparencia} icones={icones} />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" disabled={ocupado || !nome || Object.keys(mudancas).length === 0} className={classeBotao}>Salvar</button>
+        <button type="button" disabled={ocupado} onClick={() => marcar({ fixada: !lista.fixada })} className={`${classeDiscreto} bg-fundo text-texto`}>
+          {lista.fixada ? 'Desafixar' : 'Fixar no alto'}
+        </button>
+        <button type="button" disabled={ocupado} onClick={() => marcar({ arquivada: !lista.arquivada })} className={`${classeDiscreto} bg-fundo text-texto`}>
+          {lista.arquivada ? 'Desarquivar' : 'Arquivar'}
+        </button>
+        {/* Só a lista vazia se apaga (o servidor recusa as outras): nada se perde, sem pedir confirmação. */}
+        {vazia && (
+          <button type="button" disabled={ocupado} className={`${classeDiscreto} text-alerta`} onClick={apagar}>
+            Apagar lista
+          </button>
+        )}
+      </div>
+    </form>
+  )
+}
+
+/** O que o índice faz com uma lista: as chamadas ao servidor do módulo, cada uma com a mudança
+ * otimista que o índice já mostra. */
+export type AcoesDaLista<L extends ListaBase> = {
+  salvar: (lista: L, mudancas: Partial<Aparencia>) => void
+  marcar: (lista: L, marcas: Marcas) => void
+  apagar: (lista: L) => void
+}
+
+/** Uma lista no índice: o que o módulo mostra dela (a contagem em aberto e o que mais quiser). */
+export type Linha = { abertos: number; todos: number; rotulo?: string; sub?: string; selo?: string }
+
+type LinhaProps<L extends ListaBase> = Readonly<{
+  lista: L; linha: Linha; editando: boolean; alternar: () => void; fechar: () => void; abrir: () => void
+  ocupado: boolean; icones: readonly string[]; acoes: AcoesDaLista<L>
+}>
+
+function LinhaDaLista<L extends ListaBase>({ lista, linha, editando, alternar, fechar, abrir, ocupado, icones, acoes }: LinhaProps<L>) {
+  const descricao = useId()
+  // O nome do botão é o da lista (com o que o módulo põe nele, como o dono); o selo e quantos itens
+  // tem em aberto vão na descrição.
+  return (
+    <li className="border-b border-linha last:border-b-0">
+      <div className="flex items-center">
+        <button type="button" onClick={abrir} aria-label={linha.rotulo ?? lista.nome} aria-describedby={descricao}
+          className="flex-1 min-w-0 min-h-14 pl-4 pr-2 py-2 flex items-center gap-3 text-left">
+          <IconeDaLista lista={lista} />
+          <span className="flex-1 min-w-0 flex flex-col">
+            <span className="break-words font-semibold">{lista.nome}</span>
+            {linha.sub && <span className="text-[14px] text-secundario truncate">{linha.sub}</span>}
+          </span>
+          <span id={descricao} className="shrink-0 flex items-center gap-2 text-secundario">
+            {linha.selo && <span className="rounded-[8px] bg-faixa px-2 text-[13px]">{linha.selo}</span>}
+            <span>{linha.abertos}<span className="sr-only"> em aberto</span></span>
+          </span>
+        </button>
+        <button type="button" aria-label={`Editar ${lista.nome}`} aria-expanded={editando} onClick={alternar}
+          className="w-11 h-11 mr-2 shrink-0 rounded-[999px] flex items-center justify-center text-secundario">
+          <Lapis />
+        </button>
+      </div>
+      {editando && (
+        <EdicaoDaLista lista={lista} vazia={linha.todos === 0} ocupado={ocupado} icones={icones}
+          salvar={mudancas => acoes.salvar(lista, mudancas)}
+          marcar={marcas => { fechar(); acoes.marcar(lista, marcas) }}
+          apagar={() => { fechar(); acoes.apagar(lista) }} />
+      )}
+    </li>
+  )
+}
+
+/** Uma seção do índice: as fixadas, um grupo, as soltas. `chave` volta a `linha`. */
+export type Secao<L> = { chave: string; rotulo: string; listas: L[] }
+
+type IndiceProps<L extends ListaBase> = Readonly<{
+  titulo: string; oculto: boolean; carga: Carga<unknown>; falha: string | null; ocupado: boolean; tentar: () => void
+  secoes: Secao<L>[]; arquivadas: L[]; linha: (lista: L, chave: string) => Linha; icones: readonly string[]
+  acoes: AcoesDaLista<L>; abrir: (lista: L) => void; novaLista: (fechar: () => void) => ReactNode
+}>
+
+/** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
+ * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição. */
+export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
+  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, novaLista } = props
+  const [editando, setEditando] = useState<string | null>(null)
+  const [criando, setCriando] = useState(false)
+
+  const linhas = (listas: readonly L[], chave: string, rotulo: string) => (
+    <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
+      {listas.map(l => (
+        <LinhaDaLista key={l.id} lista={l} linha={linha(l, chave)} editando={editando === l.id}
+          alternar={() => setEditando(e => (e === l.id ? null : l.id))} fechar={() => setEditando(null)}
+          abrir={() => { setEditando(null); abrir(l) }} ocupado={ocupado} icones={icones} acoes={acoes} />
+      ))}
+    </ul>
+  )
+
+  return (
+    <div hidden={oculto} className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
+      <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
+        <div className="max-w-[480px] mx-auto flex items-center justify-between gap-3">
+          <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">{titulo}</h1>
+          <Logo />
+        </div>
+      </header>
+
+      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-4">
+        {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
+        {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+        {carga.fase === 'erro' && (
+          <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
+            <p className="m-0 break-words">Não foi possível carregar as listas: {carga.mensagem}</p>
+            <button type="button" className={classeBotao} onClick={tentar}>Tentar de novo</button>
+          </div>
+        )}
+        {secoes.filter(s => s.listas.length > 0).map(s => (
+          <section key={s.chave} aria-label={s.rotulo} className="flex flex-col gap-1">
+            <h2 className="m-0 px-1 text-[14px] font-semibold text-secundario">{s.rotulo}</h2>
+            {linhas(s.listas, s.chave, s.rotulo)}
+          </section>
+        ))}
+        {carga.fase === 'ok' && (criando
+          ? novaLista(() => setCriando(false))
+          : (
+            <button type="button" onClick={() => { setCriando(true); setEditando(null) }} className={`${classeBotao} self-start`}>
+              + Nova lista
+            </button>
+          ))}
+        {arquivadas.length > 0 && (
+          <details className="flex flex-col gap-3">
+            <summary className="cursor-pointer py-3 font-semibold text-secundario">Arquivadas ({arquivadas.length})</summary>
+            {linhas(arquivadas, 'arquivadas', 'Arquivadas')}
+          </details>
+        )}
+      </main>
+    </div>
+  )
+}

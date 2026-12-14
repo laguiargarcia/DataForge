@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { adicionar, apagar, lerItens, LIMITE, limparComprados, marcar, separar, type Item } from './api'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { adicionar, apagar, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
+import { IconeDaLista, Voltar } from '../listas'
 
-// A tela do módulo lista (df-8x0m.23.20.3), para a tela de um iPhone: adicionar um item, marcar e
-// desmarcar comprado, apagar um e limpar os comprados. A lista é dos dois: ela é lida ao abrir a tela
-// e de novo cada vez que a tela ou a página volta a aparecer (src/dados.ts).
+// A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
+// para o índice, o ícone e o nome da lista no alto; adicionar um item nela, marcar e desmarcar
+// comprado, apagar um e limpar os comprados dela. As listas são de todos: a tela é lida ao abrir e de
+// novo cada vez que ela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id
+// da lista: a tela de outra lista começa do zero.
 
-type Props = Readonly<{ aberta: boolean }>
+type Dados = { itens: Item[]; listas: ListaDeCompras[] }
+type Props = Readonly<{ aberta: boolean; lista: ListaDeCompras; aoVoltar: () => void }>
 
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 
@@ -16,6 +20,9 @@ const Xis = () => (
 )
 
 type Alterar = (acao: () => Promise<unknown>, antes?: (itens: Item[]) => Item[]) => void
+
+// Uma função do módulo, estável: a releitura da tela depende dela.
+const lerDados = (): Promise<Dados> => Promise.all([lerItens(), lerListas()]).then(([itens, listas]) => ({ itens, listas }))
 
 function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boolean; alterar: Alterar }>) {
   return (
@@ -39,8 +46,11 @@ function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boole
   )
 }
 
-export function Lista({ aberta }: Props) {
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta, lerItens, 'a lista')
+export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
+  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
+  // As mudanças otimistas das linhas mexem só nos itens.
+  const alterar = useCallback<Alterar>((acao, antes) =>
+    alterarDados(acao, antes && (v => ({ ...v, itens: antes(v.itens) }))), [alterarDados])
   const [texto, setTexto] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const campo = useRef<HTMLInputElement>(null)
@@ -54,13 +64,16 @@ export function Lista({ aberta }: Props) {
     // terminar (não olha `ocupado`): quem vai ditando a compra põe um item atrás do outro.
     campo.current?.focus()
     setTexto('')
-    alterar(() => adicionar(novo).catch((e: unknown) => {
+    alterar(() => adicionar(novo, lista.id).catch((e: unknown) => {
       setTexto(atual => atual || novo)
       throw e
     }))
   }
 
-  const { faltam, comprados } = separar(carga.fase === 'ok' ? carga.valor : [])
+  const dados = carga.fase === 'ok' ? carga.valor : null
+  // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu.
+  const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
+  const { faltam, comprados } = separar(dados?.itens ?? [], lista.id)
   // Sem comprados não há o que confirmar: a pergunta não volta sozinha quando um item for marcado depois.
   const semComprados = comprados.length === 0
   useEffect(() => { if (semComprados) setConfirmando(false) }, [semComprados])
@@ -69,8 +82,10 @@ export function Lista({ aberta }: Props) {
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">Compras</h1>
+          <div className="flex items-center gap-2">
+            <Voltar aoVoltar={aoVoltar} />
+            <IconeDaLista lista={lista} />
+            <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
             <Logo />
           </div>
           <form className="flex gap-2" onSubmit={enviar}>
@@ -95,7 +110,7 @@ export function Lista({ aberta }: Props) {
               </button>
             </div>
           )}
-          {carga.fase === 'ok' && carga.valor.length === 0 && (
+          {dados && faltam.length + comprados.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia.</p>
           )}
           {faltam.length > 0 && (
@@ -126,7 +141,7 @@ export function Lista({ aberta }: Props) {
                       Cancelar
                     </button>
                     <button type="button" disabled={ocupado} className={classeBotao}
-                      onClick={() => { setConfirmando(false); alterar(limparComprados) }}>
+                      onClick={() => { setConfirmando(false); alterar(() => limparComprados(lista.id)) }}>
                       Apagar
                     </button>
                   </div>

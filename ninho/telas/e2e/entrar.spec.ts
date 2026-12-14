@@ -367,6 +367,7 @@ test('uma sessão encerrada no servidor leva a tela aberta de volta ao formulár
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Mercado', exact: true }).click()
 
   // Como uma troca de senha ou um 'pessoas sair' faria: a sessão acaba sem a tela saber.
   expect((await context.request.post('api/sair')).status()).toBe(204)

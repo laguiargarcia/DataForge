@@ -1,9 +1,10 @@
 ---
 topic: "Comum às telas"
-read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, shows the logo, or the index of lists that Compras and Desejos share"
 code:
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
+  - ninho/telas/src/listas.tsx
   - ninho/telas/src/pedido.ts
   - ninho/telas/src/pessoas.ts
 status: pronto
@@ -27,6 +28,12 @@ status: pronto
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
   (the admin's "De quem"). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
+- **The index of lists** (`src/listas.tsx`, df-jck71.2), shared by [Compras](casa.telasNinho.listaTelas.md)
+  and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
+  archived ones collapsed, one list edited at a time), the row with its open count and pencil, the new-list
+  form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit (name, icon
+  and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
+  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`).
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
 - No local store, no queue: needs the network (`src/dados.ts:3-6`).

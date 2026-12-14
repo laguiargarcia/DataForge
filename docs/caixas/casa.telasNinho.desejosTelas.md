@@ -17,7 +17,8 @@ status: pronto
   "+ Nova lista" asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
   never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
   colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
-  is open and re-reads on coming back.
+  is open and re-reads on coming back. The page, the row, the form and the edit are shared with
+  Compras (`src/listas.tsx`, [Comum às telas](casa.telasNinho.comumTelas.md)).
 - The screen of one list (`src/desejos/Desejos.tsx::Desejos`) gets the list the index opened and
   `aoVoltar`; it reads that list's wishes, the lists and the people together (`/api/desejos?lista=`,
   `/api/desejos/listas`, `/api/pessoas`) and shows the list as the server sends it now, else as the
