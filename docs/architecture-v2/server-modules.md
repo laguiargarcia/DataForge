@@ -86,5 +86,6 @@ Lucas, 2026-11-24:
 - Each person logs in with their own password (`people-and-visibility.md`); the server knows who
   is calling from the session.
 
-Still open: what the thin calendar has (df-8x0m.23.21), and working without a network
-(`mobile-client.md`, df-8x0m.23.8: list and calendar are the first candidates for the phone's queue).
+Still open: what the thin calendar has (df-8x0m.23.21). Working without a network is decided in
+`mobile-client.md`: the shopping list and the wishes queue their changes, the calendar is read-only
+without a network.
