@@ -8,6 +8,7 @@
 // Brasil já é amanhã) nem por new Date('AAAA-MM-DD') (meia-noite UTC: no Brasil é o dia anterior).
 
 import { pedir } from '../pedido'
+import { diaEHora, horaLocal } from '../quando'
 import type { Pessoa } from '../pessoas'
 
 /** Um evento, como ninho/agenda/eventos.py o devolve. `inicio` e `fim`: AAAA-MM-DD num evento de dia
@@ -93,11 +94,6 @@ export type Dia = { dia: string; eventos: EventoDoDia[] }
 export const DIA_INTEIRO = 'dia inteiro'
 export const CONTINUA = 'continua'
 
-/** A hora de um instante ISO no fuso do aparelho, HH:MM. */
-export function horaLocal(instante: Date): string {
-  return `${dois(instante.getHours())}:${dois(instante.getMinutes())}`
-}
-
 function eventoNoDia(evento: Evento, dia: string): EventoDoDia {
   if (evento.dia_inteiro) return { evento, quando: DIA_INTEIRO, ordem: -Infinity }
   const inicio = new Date(evento.inicio)
@@ -169,5 +165,5 @@ export function tituloDoDia(dia: string, hoje: string): string {
 export function copiadoEm(iso: string | null): string | null {
   const instante = iso ? new Date(iso) : null
   if (!instante || Number.isNaN(instante.getTime())) return null
-  return `${dois(instante.getDate())}/${dois(instante.getMonth() + 1)} às ${horaLocal(instante)}`
+  return diaEHora(instante)
 }

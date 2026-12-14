@@ -128,14 +128,14 @@ test('o painel mostra o último backup e o último deploy, e a falha fica em des
   } }))
   await page.reload()
   const backup = saude(page).filter({ hasText: 'Backup' })
-  await expect(backup).toContainText('O backup falhou há menos de um dia')
+  await expect(backup).toContainText(/O backup falhou em \d{2}\/\d{2} às \d{2}:\d{2}/)
   await expect(backup).toHaveClass(/bg-alerta-fundo/)
-  await expect(saude(page).filter({ hasText: 'Deploy' })).toContainText('Último deploy há menos de um dia')
+  await expect(saude(page).filter({ hasText: 'Deploy' })).toContainText(/Último deploy em \d{2}\/\d{2} às \d{2}:\d{2}/)
   await expect(contas(page).first()).toBeVisible()   // as contas continuam abaixo
 
   falhou = false
   await page.reload()
-  await expect(backup).toContainText('Último backup há menos de um dia')
+  await expect(backup).toContainText(/Último backup em \d{2}\/\d{2} às \d{2}:\d{2}/)
   await expect(backup).toContainText('2,5 MB')
   await expect(backup).not.toHaveClass(/bg-alerta-fundo/)
 })

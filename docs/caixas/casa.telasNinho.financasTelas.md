@@ -45,10 +45,10 @@ status: pronto
   good run. It reads when the screen opens, when the page becomes visible again (an app left open sees the morning run's notice) and when an apply or a statement job ends; a read that fails says
   "Não foi possível ler os avisos do pipeline" and the rest of the screen goes on.
 - How old the data is (same component, below the notices; `src/financas/avisosLogica.ts::idadeDoDado`, df-8x0m.23.69): from
-  `ultima_rodada_boa` of the same answer, a quiet line "Última rodada boa há menos de um dia (15/01)." or "há 1 dia";
-  from 30 hours (`HORAS_PARA_VELHO`: the daily run's day plus 6 h for a late one; df-8x0m.23.72, left to the session by
-  Lucas on 2026-12-02) an alert in the notice's colours, "A última rodada boa foi há mais de um dia (15/01): os dados
-  podem estar velhos.", and "há N dias" from 2 whole days. So the day the 06:00 run did not happen alerts from about
+  `ultima_rodada_boa` of the same answer, a quiet line "Última rodada boa em 15/01 às 06:03." (day and time on the
+  device, `src/quando.ts::diaEHora`; df-xca50); from 30 hours (`HORAS_PARA_VELHO`: the daily run's day plus 6 h for a
+  late one; df-8x0m.23.72, left to the session by Lucas on 2026-12-02) an alert in the notice's colours, "A última
+  rodada boa foi em 15/01 às 06:03: os dados podem estar velhos.". So the day the 06:00 run did not happen alerts from about
   noon. This is the only sign of a run that never started. With no good run recorded it says "Ainda sem registro de
   uma rodada boa do pipeline." without alarm: before the first good run after df-8x0m.23.69, or if `data/avisos/` is
   lost, which no backup holds, a run that never starts still passes with only that grey line (df-8x0m.23.73).

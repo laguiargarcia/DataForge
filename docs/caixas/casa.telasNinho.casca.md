@@ -44,7 +44,8 @@ status: pronto
   (df-8x0m.23.6.8.12).
   Contract: [edits](../architecture-v2/edits.md), "The owner of each account".
 - **Backup and deploy, at the top of the panel** (df-fghwr). `src/admin/Saude.tsx` reads
-  `GET /api/admin/saude` and shows the last backup and the last deploy that went through, how long ago.
+  `GET /api/admin/saude` and shows the last backup and the last deploy that went through, by day and time
+  ("Último backup em 13/12 às 10:02, 12,3 MB."; prod behind main: "desde 14/12 às 08:10"; df-xca50).
   A pending item stays highlighted until a success clears it (`src/admin/saudeLogica.ts::linhaBackup`,
   `::linhaDeploy`): a backup that failed, none recorded, or the last good one more than `DIAS_SEM_BACKUP`
   (8) days old (weekly on Sunday, plus a day); a deploy that failed and is not tried again, or prod behind
