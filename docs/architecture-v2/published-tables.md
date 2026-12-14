@@ -182,7 +182,9 @@ the lists are of each person's own last card month. With one owner every table i
   with `sem-dono`, only nobody's rows; correcting, explaining or naming another person's row is refused; with one
   owner each answer equals the read without the filter.
 - a column the route hands out that the pipeline stops writing fails the read, not a smaller answer
-  (`COLUNAS` in `ninho/financas/leitura.py`); no test pins it by name yet.
+  (`COLUNAS` in `ninho/financas/leitura.py`); each (table, column) of `leitura.py`'s constants is declared in
+  `PUBLICADAS`: `tests/ninho/test_publicadas.py::test_cada_coluna_que_a_leitura_nomeia_esta_declarada_em_publicadas`,
+  which names the table and the column.
 
 The check at the end of each job: `ninho/financas/pipeline/tests/test_conferir_publicadas.py` (a column
 more or less fails the task and the run, naming table and column) and
