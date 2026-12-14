@@ -38,7 +38,7 @@ uv sync                                              # the pinned tools (`qualit
 | When | What | Notes |
 | --- | --- | --- |
 | Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; a gate that passes with a warning hands it back as context, once a turn; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
-| Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed ("Stale docs" below; df-k0gc3) |
+| Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed and that no edit of the turn handed back already ("Stale docs" below; df-k0gc3, df-9d1gl.10) |
 | Claude Code, after a Bash call that ran `gh pr create` or `scripts/dev/pr_open.py` | the docs to review of the branch | context for Claude, never a block: judge each doc and say in the PR what was decided ("Stale docs" below; df-quc8b) |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |
 | `pre-commit` hook `arquitetura` | the C4 checks of the CI job `arquitetura` (`scripts/arquitetura/conferir.py --gerar`, df-ktv7a) | not the gate: rewrites and stages `arquitetura/modelo.json` and `docs/INDEX.md`, then fails a commit with a code file that has no owner in the model or a doc out of the INDEX, naming the fix (`arquitetura/README.md`, "Comandos") |
@@ -118,7 +118,7 @@ Who sees it: the CI report, whoever runs `gate.py check`, and the session that m
 each edit, as context of the passing gate ("The Claude Code hook" below), and at the end of a turn whose
 gate passed, when the hook asks `python scripts/quality/docs_parados.py FILE...` (the files the session edited,
 `scripts/quality/docs_parados.py::citacoes_dos_arquivos`) and, when a doc cites a symbol those files
-changed, hands those lines back once (exit 2); the next stop runs the full gate again, so an edit made after reading them is still judged, and ends the turn when it passes (df-k0gc3). A worktree
+changed, hands those lines back once (exit 2), but for the ones an edit of the same turn already handed back as context (df-9d1gl.10); the next stop runs the full gate again, so an edit made after reading them is still judged, and ends the turn when it passes (df-k0gc3). A worktree
 made before this check has an older `docs_parados.py`, which prints nothing: it gets the warning
 after it takes `origin/main` in.
 

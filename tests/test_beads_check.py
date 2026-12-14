@@ -122,6 +122,18 @@ def test_a_checked_verb_behind_a_wrapper_is_refused(command):
     assert any(WRAPPER in m for m in refusals(command))
 
 
+TEXT_IN_FILE = ['claude --bg "$(cat prompt.md)"', 'bd update df-x --append-notes "$(cat nota.md)"']
+
+
+@pytest.mark.parametrize("command", TEXT_IN_FILE)
+def test_the_workaround_the_refusal_gives_passes(command):
+    """df-rdl75: a verb cited in a text is refused, and the refusal itself says how to pass the text,
+    so no memory has to teach it; each form it gives must pass."""
+    message = refusals('claude --bg "rode bd close df-x"')[0]
+    assert all(form.replace("df-x", "<id>") in message for form in TEXT_IN_FILE)
+    assert refusals(command) == []
+
+
 @pytest.mark.parametrize("command", ['"bd" close df-x --reason r', "'bd' close df-x --reason r",
                                      "\\bd close df-x --reason r"])
 def test_a_quoted_or_escaped_bd_is_checked_as_a_direct_call(command):
@@ -1310,12 +1322,54 @@ def test_end_to_end_close_of_a_bug(bdrepo):
     assert run_hook(bdrepo, f"bd close {bead} --reason feito") is None
 
 
+@NEEDS_BD
+def test_end_to_end_an_unknown_id_reads_as_missing(bdrepo):
+    bd = check.Bd(bdrepo)
+    assert bd.show("df-zzzz") is None
+    assert bd.missing(), bd.error
+
+
 @pytest.mark.parametrize("bead", ["--db=/tmp/other", "-x", "df x", "DF-1", ""])
 def test_a_word_that_is_not_a_bead_id_never_reaches_bd(bead, monkeypatch, tmp_path):
     def no_run(*_a, **_k):
         raise AssertionError("bd was called")
     monkeypatch.setattr(check.subprocess, "run", no_run)
-    assert check.Bd(tmp_path).show(bead) is None
+    bd = check.Bd(tmp_path)
+    assert bd.show(bead) is None
+    assert bd.missing()
+
+
+def answer(rc=0, out="[]", err=""):
+    return lambda argv, **_k: subprocess.CompletedProcess(argv, rc, out, err)
+
+
+def timeout(argv, **kw):
+    raise subprocess.TimeoutExpired(argv, kw["timeout"])
+
+
+@pytest.mark.parametrize(("run", "missing", "error"), [
+    (answer(1, '{"error": "x"}', 'Error fetching df-x: no issue found matching "df-x"'), True, "no issue found"),
+    (answer(1, "", "database is locked"), False, "database is locked"),
+    (answer(3), False, "o bd saiu com 3"),
+    (answer(0, "not json"), False, "JSON ilegível"),
+    (timeout, False, f"o bd demorou mais de {check.BD_TIMEOUT} s"),
+])
+def test_bd_says_why_a_read_got_no_bead(run, missing, error, monkeypatch, tmp_path):
+    """df-qze4k: a slow or failing bd is not an unknown id."""
+    monkeypatch.setattr(check.subprocess, "run", run)
+    bd = check.Bd(tmp_path)
+    assert bd.show("df-x") is None
+    assert bd.missing() is missing
+    assert error in bd.error
+
+
+def test_a_read_that_answers_clears_the_last_error(monkeypatch, tmp_path):
+    bd = check.Bd(tmp_path)
+    monkeypatch.setattr(check.subprocess, "run", timeout)
+    bd.show("df-x")
+    monkeypatch.setattr(check.subprocess, "run", answer(out='[{"id": "df-x"}]'))
+    assert bd.show("df-x") == {"id": "df-x"}
+    assert bd.error == ""
 
 
 @pytest.mark.parametrize("bead", ["df-m60c", "df-ahua.23.4", "df-sess-1a2b3c4d"])

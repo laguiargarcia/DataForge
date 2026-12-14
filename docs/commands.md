@@ -287,8 +287,11 @@ the first of these:
   green CI (main is red, the runs ahead wait or were cancelled, or GitHub does not answer), or the merge fails (the checkout is off main or
   cannot fast-forward).
 
-It prints nothing while prod follows main. The session that sees the notice runs `bd search deploy`
-first and opens a bead only when none is open for it, then fixes the cause. By hand:
+It prints nothing while prod follows main. Each notice comes with its bead (df-686ra): each cause
+has a key (`falhou-<exit>`, `retry-desligado`, `prod-atrasada`, `checkout-atras`) and the bead the
+label `aviso:deploy-<key>`; with none of that label open the script creates one (a P1 bug), and the
+sessions after it name the same id. The session that sees it works on that bead. When bd fails or
+takes more than 20 s, the notice says so and names the label to open one by hand. By hand:
 `python3 scripts/prod/deploy_status.py`.
 
 **The ninho admin panel shows it too** (df-fghwr). `deploy.sh` rewrites `$PROD_HOME/deploy.json` at its
@@ -307,7 +310,7 @@ cat "$PROD_TMP/df-deploy.state"                            # finished <sha> <exi
 cat "$PROD_HOME/deploy.json"                               # what the ninho admin panel reads
 gh run list --workflow deploy --limit 5                    # the runner's deploys
 gh api repos/{owner}/{repo}/actions/runners -q '.runners[]|"\(.name) \(.status)"'   # online, as GitHub sees it
-powershell.exe -NoProfile -Command "Get-ScheduledTask -TaskPath '\dataforge\' | Get-ScheduledTaskInfo"   # last and next run
+scripts/prod/win.sh ps "Get-ScheduledTask -TaskPath '\dataforge\' | Get-ScheduledTaskInfo"   # last and next run
 scripts/prod/auto-deploy.sh                                # run it now, in the main checkout (it waits for the deploy)
 ```
 
@@ -318,7 +321,7 @@ next green one: df-n8ac.77) and the `deploy` run after it; it never runs `git pu
 checkout, which would deploy a commit whose CI has not passed.
 
 To stop it (a risky change is about to merge, prod must stay as it is): both ways in, or the other
-one deploys: `gh workflow disable deploy` and `powershell.exe -NoProfile -Command
+one deploys: `gh workflow disable deploy` and `scripts/prod/win.sh ps
 "Disable-ScheduledTask -TaskPath '\dataforge\' -TaskName 'deploy-retry'"`; `gh workflow enable
 deploy` and `Enable-ScheduledTask` turn them on. The runner itself stays up: `Stop-ScheduledTask`
 on `deploy-runner` would end only the task's own process and leave the runner listening.
@@ -364,7 +367,7 @@ it is "DataForge em segundo plano" (`pythonw.exe -m dataforge background`, the A
 tray icon), which stays up after the admin window closes until its grace period runs out. When the
 deploy of a change the session needs on prod keeps stopping here, the session closes it itself,
 without asking Lucas (Lucas, 2026-11-21; df-u6st), never while a job runs: (1) no `job_runs` row of the Windows `dataforge.db` is `running` or `pending`; (2)
-`powershell.exe -NoProfile -Command "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' stop"`
+`scripts/prod/win.sh ps '& "$env:DATAFORGE_HOME\.venv-prod\Scripts\dataforge.exe" stop'`
 (no `--force`: it answers `há job rodando` and stops nothing while a job runs); (3) an admin
 window still open (`dataforge gui`)
 is closed with `Stop-Process -Id <pid>`; (4) the listing below shows nothing, and
@@ -387,7 +390,7 @@ install -m 600 /dev/null ~/.config/dataforge/ninho-login.env && read -rp 'usuár
 
 Without the file the script exits 2 and says so; a session never asks for the password in the chat, never reads the file aloud and never puts its values on a command line.
 To see who holds prod:
-`powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
+`scripts/prod/win.sh ps "Get-CimInstance Win32_Process | ? ExecutablePath -like '*DataForge\.venv-prod*' | Select ProcessId,ParentProcessId,CreationDate,CommandLine | Format-List"`.
 A crash of the server shows in the Windows Application log (event 1000, `pythonw.exe`) and in
 `<win>/logs/background.log` as a `Started server process` with no `Shutting down` before it.
 
@@ -423,8 +426,19 @@ codes are `dataforge run`'s: 0 success, 1 failed, 2 invalid request (or no prod 
 <route>...` ("The ninho server holds prod too" above); a route is `/api/rota` (a GET that must
 answer 200) or `METHOD[=STATUS]:/api/rota`, as in `POST=202:/api/financas/aplicar` (no body is sent,
 and a POST does on prod what the route does: this one runs the job). A route with no login (the DataForge admin API, port 8000, with
-`dataforge serve` of `.venv-prod` up): `curl.exe -s -o NUL -w '%{http_code}\n'
-'http://127.0.0.1:<port><route>'`. A bead that deletes a served part shows the opposite: after the
+`dataforge serve` of `.venv-prod` up): `scripts/prod/win.sh http <port> <route>`
+prints the status Windows sees.
+
+**Calling Windows from WSL** (df-9d1gl.6): `scripts/prod/win.sh ps '<command>'` runs a PowerShell
+command from `C:\` (from a WSL folder the current directory is a `\\wsl.localhost` path, and the
+python of `.venv-prod` then imports the WSL checkout), with stdin closed, `$env:DATAFORGE_HOME` at
+prod and a timeout (`WIN_TIMEOUT`, 60 s; exit 124): a `Start-Process` with
+`-RedirectStandardOutput` keeps `powershell.exe` from returning until its child ends, so check what
+it started with a second call. `scripts/prod/win.sh http <port> <route>` asks with Windows' curl:
+the curl of WSL does not reach Windows' `127.0.0.1` and answers `000`. To see a screen without a
+browser in WSL: `scripts/prod/win.sh ps "& 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+--headless=new --window-size=1280,500 --virtual-time-budget=8000 --screenshot=<C-TMP>\tela.png <url>"`;
+crop it and delete it, since it shows real data. A bead that deletes a served part shows the opposite: after the
 deploy the deleted route answers 404 and the screens that stay still answer 200.
 
 **The job's notices become beads** (df-mdug). `finance_daily` keeps its pending notices in

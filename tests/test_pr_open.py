@@ -21,7 +21,7 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
     monkeypatch.delenv("GETFINANCE_DATA", raising=False)
     state = {"calls": [], "env": None, "branch": "feat/x", "commits": "a commit\n", "listed": "", "merge": (0, ""),
-             "body": "old body", "affected": (0, "[]", ""), "cover": (0, "", ""), "top": tmp_path / "checkout"}
+             "body": "old body", "affected": (0, "[]", ""), "cover": (0, "", ""), "top": tmp_path / "checkout", "ahead": "1"}
 
     def fake(args, **kwargs):
         args = list(args)
@@ -32,7 +32,7 @@ def world(monkeypatch, tmp_path):
                 return subprocess.CompletedProcess(args, *state[check])
         if args[:2] == ["git", "push"]:
             state["env"] = kwargs["env"]
-        out = {("git", "rev-parse"): str(state["top"]), ("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
+        out = {("git", "rev-parse"): str(state["top"]), ("git", "rev-list"): state["ahead"], ("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
                ("pr", "create"): f"{URL}\n", ("pr", "view"): state["body"]}.get((args[0], args[1]) if args[0] == "git" else (args[1], args[2]), "")
         code, err = state["merge"] if args[1:3] == ["pr", "merge"] and "--auto" in args else (0, "")
         return subprocess.CompletedProcess(args, code, stdout=out, stderr=err)
@@ -117,6 +117,15 @@ def test_main_or_a_detached_head_is_refused(world, branch):
     world["branch"] = branch
     with pytest.raises(SystemExit, match="feature branch"):
         pr_open.main(["--title", "t", "--body", "b"])
+
+
+def test_a_branch_with_no_commit_ahead_of_main_is_refused_before_anything_runs(world):
+    """df-110em: a commit the pre-commit hook stopped left the branch at main; pushed, it gave an empty branch and no PR."""
+    world["ahead"] = "0"
+    with pytest.raises(SystemExit, match="no commit ahead of origin/main"):
+        pr_open.main(["--title", "t", "--body", "b"])
+    assert ["git", "rev-list", "--count", "origin/main..HEAD"] in world["calls"]
+    assert not any(c[:2] == ["git", "push"] or c[1].endswith(CHECKS["affected"]) for c in world["calls"])
 
 
 def test_a_command_that_fails_stops_with_its_output(world, monkeypatch):

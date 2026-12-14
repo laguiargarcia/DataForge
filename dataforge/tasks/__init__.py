@@ -9,7 +9,7 @@ class Handler(Protocol):
     required_fields: ClassVar[tuple[str, ...]]
     forces_run_failure: ClassVar[bool]
 
-    def run(self, task, job, workspace_dir: Path, db_url: str, run_id: str | None) -> int:
+    def run(self, task, job, workspace_dir: Path, db_url: str, run_id: str) -> int:
         ...
 
 

@@ -13,7 +13,8 @@ Steps, each one stopping the watch with a report when it goes wrong:
 2. Sonar, once it analysed the head: the gate, each open issue and hotspot;
 3. the merge that auto-merge makes (a PR left open with auto-merge off is said; a clean one left open with it
    on gets it turned off and on again once);
-4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red with nothing after it, a
+4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red on the merge's own run
+   (even with a newer run going on) or on the newest run after it, a
    failed deploy or one refused because prod is busy stop it; another refusal is tried again by itself;
 5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a /api/b`, asked through
    scripts/prod/ninho-com-login.sh; the report gives the `Servido pela prod:` line;
@@ -74,7 +75,7 @@ NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
 LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 # Ignored paths a worktree may lose: caches and builds a command makes again.
 REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.hypothesis|"
-                     r"node_modules|dist)/$|(?:^|/)\.coverage$")
+                     r"node_modules|dist|test-results|playwright-report|\.vitest)/$|(?:^|/)\.coverage$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SEED = re.compile(r"--randomly-seed=(\d+)")
 MARK = re.compile(r"##\[error\]|^E\s|^FAILED |^ERROR |Error:|error:|Traceback|AssertionError|What went wrong|surviving")
@@ -235,17 +236,27 @@ def failed_log(repo: str, check: dict) -> list[str]:
         return ["(log not read: gh did not answer)"]
 
 
-def orders_lines(check: dict, log: list[str], seed: str) -> list[str]:
+def failed_tests(log: list[str]) -> list[str]:
+    """The tests a job's log names in pytest's short summary: `FAILED tests/test_a.py::test_b - why`."""
+    return list(dict.fromkeys(line.removeprefix("FAILED ").split(" - ", 1)[0] for line in log if line.startswith("FAILED ")))
+
+
+def orders_lines(check: dict, log: list[str], seed: str, elsewhere: dict[str, str]) -> list[str]:
     """How to reproduce a failed `orders` job and, when its log names the tests, the bead the failure becomes
-    (docs/testing.md: an order-dependent failure or a new counterexample is a real finding; df-n8tr8)."""
-    # pytest's short summary: `FAILED tests/test_a.py::test_b - why`
-    tests = list(dict.fromkeys(line.removeprefix("FAILED ").split(" - ", 1)[0] for line in log if line.startswith("FAILED ")))
+    (docs/testing.md: an order-dependent failure or a new counterexample is a real finding; df-n8tr8).
+    `elsewhere`: a test that failed in another job too (test -> that job) fails in any order, so it is the
+    branch's failure, never an instability bead (df-015fn)."""
+    tests = failed_tests(log)
     files = " ".join(dict.fromkeys(shlex.quote(t.split("::")[0]) for t in tests)) or "<the test's file>"
     reproduce = (f"pytest {files} -p randomly --randomly-seed={seed} --hypothesis-profile=explore "
                  f"--hypothesis-seed={seed}")
     lines = [f"  `orders` runs the suite in another random order (and Hypothesis' explore profile): a test that "
              f"passed in `tests` and fails here depends on the order or on a new example. Reproduce: `{reproduce}`."]
-    if tests:
+    if shared := [t for t in tests if t in elsewhere]:
+        jobs = ", ".join(dict.fromkeys(elsewhere[t] for t in shared))
+        lines.append(f"  {', '.join(shared)} failed in {jobs} too, in its own order: the failure is this branch's, "
+                     "not the order's. Fix it; it is no instability bead.")
+    if tests := [t for t in tests if t not in elsewhere]:
         more = f" (+{len(tests) - 1})" if len(tests) > 1 else ""
         title = f"Instável: {tests[0]}{more} falha no {name(check)} com a seed {seed}"
         about = (f"O job {name(check)} ({check.get('detailsUrl') or '?'}) falhou com --randomly-seed={seed} e o perfil "
@@ -262,12 +273,14 @@ def checks_lines(repo: str, rollup: list[dict], merged: bool = False) -> list[st
     """The checks of a head; `merged`: auto-merge merged without waiting for the jobs still pending, none required."""
     bad, still = [c for c in rollup if failed(c)], [c for c in rollup if pending(c)]
     lines = [f"CI: {len(rollup) - len(bad) - len(still)} passed or skipped, {len(bad)} not passed, {len(still)} pending"]
-    for check in bad:
+    logged = [(check, failed_log(repo, check)) for check in bad]
+    elsewhere = {test: name(check) for check, log in logged if not name(check).startswith("orders")
+                 for test in failed_tests(log)}
+    for check, log in logged:
         lines.append(f"✗ {name(check)}: {result(check).lower()}  {check.get('detailsUrl') or check.get('targetUrl') or ''}")
-        log = failed_log(repo, check)
         lines.extend(f"    {line}" for line in log)
         if name(check).startswith("orders") and (seed := next((m for m in map(SEED.search, log) if m), None)):
-            lines += orders_lines(check, log, seed.group(1))
+            lines += orders_lines(check, log, seed.group(1), elsewhere)
     lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}"
               f"{' (not required: the merge did not wait for it)' if merged else ''}" for c in still]
     reruns = sorted({m.group(1) for c in bad if (m := JOB_URL.search(c.get("detailsUrl") or ""))})
@@ -425,14 +438,16 @@ def deploy_state(tmp: Path) -> tuple[str, str, str]:
 
 
 def main_red(runs: list[dict], commit: str) -> dict | None:
-    """The newest CI run of main from the merge's own on, when it ended red: nothing that holds the merge
-    deploys until a fix lands. A newer run that goes on or went green (it holds the merge, and maybe the fix)
-    is waited for; the merge's own run may have been cancelled by the queue."""
+    """The CI run of main that stops the watch: the merge's own run when it ended red (the session hears of it
+    now, even while a newer run that may bring a fix goes on: df-wrtw7), and the newest run since it when that
+    one ended red (the queue may have cancelled the merge's own). A newer run that went green holds the merge."""
     mine = next((r for r in runs if r["headSha"] == commit), None)
     if mine is None:
         return None
     newest = max((r for r in runs if r["createdAt"] >= mine["createdAt"]), key=lambda r: r["createdAt"])
-    return newest if newest["status"] == "completed" and newest["conclusion"] == "failure" else None
+    if newest["status"] == "completed":
+        return newest if newest["conclusion"] == "failure" else None
+    return mine if mine["status"] == "completed" and mine["conclusion"] == "failure" else None
 
 
 def deployed(tmp: Path, sha: str, code: str) -> str | None:
@@ -476,8 +491,12 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
                                   "--workflow", "ci", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,url,createdAt"))
         if red := main_red(runs, commit):
+            later = [r for r in runs if r["createdAt"] > red["createdAt"]]
+            after = (f"; a newer run of main ({later[0]['headSha'][:7]} {later[0]['status']})"
+                     " may still deploy it: run the watcher again on this PR to follow it" if later
+                     else "; nothing deploys until a fix is merged")
             raise Stop("\n".join([f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: "
-                                  f"{red['url']}; nothing deploys until a fix is merged.", *red_jobs(repo, red)]))
+                                  f"{red['url']}{after}.", *red_jobs(repo, red)]))
         seen = f"df-deploy.state: {what} {sha[:7]} {code}; main's last runs: " + (
             ", ".join(f"{r['headSha'][:7]} {r['status']} {r['conclusion']}".strip() for r in runs[:3]) or "none")
         moving.check(seen, f"{seen}. docs/commands.md, 'The automatic deploy'.")

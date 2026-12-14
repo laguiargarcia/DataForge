@@ -88,6 +88,18 @@ Reports:
   or pytest with its directory (hook `cwd`, `cd`, `git -C`) in the main checkout or in another live
   session's worktree; `git worktree remove|move` of such a worktree.
 
+Refuses, in every mode but `off` (df-h5wja): a Bash `claude` that starts a session (no argument,
+a flag first other than `--help`/`--version`, or a prompt with a space; a single word first is a
+subcommand, such as `agents`, `logs <id>`, `stop <id>` or `mcp list`) with its directory (hook `cwd`, `cd`) inside a worktree. Measured in df-ej50u: such a
+session loads none of the project's hooks, because `.claude/` lives only in the main checkout and
+Claude Code does not look for project settings in the folders above (`CLAUDE.md` it does find). The
+refusal says to start it from the main checkout (`cd ~/src/DataForge && claude --bg ...`) and, for
+it to work in the parent's worktree, to say in the prompt that the worktree's owner asked. Known
+limits: only `claude` as the program word (not behind `timeout`, `setsid`, `xargs` or `bash -c`,
+nor in a quoted `"$(claude -p ...)"`); a one-word prompt passes; a heredoc line that starts with
+`claude` is read as a command and refused (write that file with the Write tool); `DF_GUARD_ALLOW=1`
+passes it like any finding.
+
 Not reported (exceptions, and why):
 
 | Exception | Why |
@@ -101,7 +113,7 @@ Not reported (exceptions, and why):
 | `git pull --ff-only` in the main checkout | the checkout follows origin/main; the post-merge hook deploys (`scripts/sessions/guard.py::Guard.follows_origin`; df-n8ac.15) |
 | A command with `DF_GUARD_ALLOW=1` | the owner asked for it explicitly |
 
-Modes: `DF_GUARD_MODE=warn` (default: the call goes ahead; Claude gets the reason as
+Modes (for the reports; the refusal above denies in both `warn` and `block`): `DF_GUARD_MODE=warn` (default: the call goes ahead; Claude gets the reason as
 `additionalContext`, the user a `systemMessage`), `block` (deny), `off`. Set it in the shell before
 `claude`, or under `env` in `.claude/settings.json`. Fails open: any error, timeout or odd input
 allows silently (exit 0). Never calls bd; calls git once (`check-ignore`) only for a main-checkout path.

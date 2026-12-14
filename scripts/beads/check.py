@@ -122,6 +122,7 @@ MAX_CANDIDATES = 5
 COMMITS_PER_FILE = 3
 MAX_FILES = 40
 BD_TIMEOUT = 20
+BD_NOT_FOUND = "no issue found"  # in bd's stderr for an id it does not know
 GIT_TIMEOUT = 10
 MODEL_ON_MAIN = "origin/main:arquitetura/modelo.json"
 
@@ -162,7 +163,7 @@ NEGATED = re.compile(r"\bn[ãa]o\s*$", re.IGNORECASE)  # "Não servido pela prod
 NO_PROD_TYPES = frozenset({"decision"})  # a decision serves nothing
 DESIGN_ONLY = "arquitetura/"  # a bead that changed only the drawing serves nothing either
 PROD_CHECK = "scripts/prod/ninho-com-login.sh <rota>..."  # a ninho data route, with Lucas's session
-PROD_STATUS = "curl.exe -s -o NUL -w '%{http_code}\\n' 'http://127.0.0.1:<porta><rota>'"  # no login, any status
+PROD_STATUS = "scripts/prod/win.sh http <porta> <rota>"  # no login, any status
 SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier in the line can fill
 # closes whose reason bd writes itself: the flag naming the other bead, and the reason read here, a
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
@@ -634,7 +635,10 @@ def read_line(command: str) -> list[Step]:
     if hidden_mentions(commands) or max(raw, mentions(" ".join(line_tokens(command)))) > spare:
         line.refuse("a linha tem um `bd <verbo>` conferido que o hook não lê como chamada direta "
                     "(wrapper como timeout, xargs, sh -c, ou o bd citado num texto). Rode o bd direto, "
-                    "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`.")
+                    "sem wrapper, num comando só dele: `bd close <id> --reason \"...\"`. Se o verbo "
+                    "está só num texto (prompt, nota, descrição), escreva o texto num arquivo e passe-o "
+                    "com `\"$(cat arquivo)\"`, um bd por chamada: `claude --bg \"$(cat prompt.md)\"`, "
+                    "`bd update <id> --append-notes \"$(cat nota.md)\"` (df-rdl75).")
     return read_commands(commands, line)
 
 
@@ -1183,7 +1187,7 @@ def prod_problems(model: dict | None, issue: dict, reason: str, extra_labels, ch
             "servido confere o contrário: depois do deploy, a rota apagada responde 404 no servidor da "
             "prod (o mesmo comando sem login) e as telas que ficam seguem em 200. Escreva no `--reason` "
             "`Servido pela prod:` com o que rodou e o status (ex.: `Servido pela prod: ninho-com-login.sh "
-            "/api/lista/itens 200`, ou `Servido pela prod: curl.exe .../api/rota-apagada 404 depois do "
+            "/api/lista/itens 200`, ou `Servido pela prod: win.sh http .../api/rota-apagada 404 depois do "
             "deploy`)."]
 
 
@@ -1191,25 +1195,38 @@ def prod_problems(model: dict | None, issue: dict, reason: str, extra_labels, ch
 
 
 class Bd:
-    """The few bd reads the checks need. Each returns None when bd cannot answer."""
+    """The few bd reads the checks need. Each returns None when bd cannot answer, and `error` says why."""
 
     def __init__(self, cwd: Path):
         self.cwd = cwd
+        self.error = ""
 
     def _json(self, sub: str, bead: str):
+        self.error = ""
         if not BEAD_ID.match(bead):
-            return None  # not an id bd could know; never passed on, so it cannot read as a flag
+            self.error = f'{BD_NOT_FOUND} matching "{bead}"'  # never passed on, so it cannot read as a flag
+            return None
         try:
             r = subprocess.run(["bd", sub, "--json", "--readonly", "--", bead], cwd=self.cwd, capture_output=True,
                                text=True, timeout=BD_TIMEOUT, check=False)
-        except (OSError, subprocess.SubprocessError):
+        except subprocess.TimeoutExpired:
+            self.error = f"o bd demorou mais de {BD_TIMEOUT} s"
+            return None
+        except (OSError, subprocess.SubprocessError) as e:
+            self.error = str(e)
             return None
         if r.returncode != 0:
+            self.error = r.stderr.strip() or f"o bd saiu com {r.returncode}"
             return None
         try:
             return json.loads(r.stdout)
         except ValueError:
+            self.error = f"o bd devolveu JSON ilegível: {r.stdout[:200]!r}"
             return None
+
+    def missing(self) -> bool:
+        """The last read had no answer because the bead does not exist, not because bd failed."""
+        return BD_NOT_FOUND in self.error
 
     def show(self, bead: str) -> dict | None:
         data = self._json("show", bead)

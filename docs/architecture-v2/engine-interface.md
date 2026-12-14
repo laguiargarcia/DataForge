@@ -62,8 +62,8 @@ the caller's (it carries `DATAFORGE_HOME` only when the caller set it) plus the 
 `env_file` (`dataforge/tasks/python_handler.py::PythonHandler.run`). One addition (Lucas, 2026-12-02;
 df-ahua.3.2): the engine sets `DATAFORGE_FAILED_TASKS` for every script, over the caller's and the
 `env_file`'s value: the names of the job's other tasks whose last attempt in this run so far failed, comma-joined in
-the order they last ran; empty when none failed and when the script runs outside a run
-(`dataforge/tasks/python_handler.py::_failed_tasks`). Left out: the script's own task (an earlier
+the order they last ran; empty when none failed
+(`dataforge/tasks/python_handler.py::_failed_tasks`; every run has a run id, df-finae). Left out: the script's own task (an earlier
 attempt of it), the `error` tasks (they are the run's verdict, not a cause), a `job` task and the
 tasks of the sub-job it runs (a script inside a sub-job sees only that sub-job's tasks). It is how a script at the end of a job says
 what failed without reading the engine's database. And the engine sets `PYTHONIOENCODING=utf-8`,

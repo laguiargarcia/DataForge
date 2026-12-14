@@ -279,6 +279,32 @@ def test_o_pendente_da_conta_velha_e_gemeo_do_pendente_recriado_e_nao_do_lancado
                                "p": (SUBSTITUIDO, "l")}
 
 
+def test_o_pendente_que_ja_tinha_parado_na_conta_velha_nao_e_gemeo_do_lancado_que_veio_depois():
+    # Contra-exemplo do CI (df-iymta): na conta velha, a (pendente) virou b (pendente, id novo); a recriação
+    # trouxe b de novo (br) e depois veio o lançado l. a já tinha parado: a recriação não o traz, então ele não
+    # é gêmeo de l e se liga pela substituição (a -> b -> br -> l); a compra conta uma vez, como l.
+    linhas = (_fundo(range(6)) + _vem("f-velho", [0, 1], 0, amount=-999.0, original_account=VELHA)
+              + _vem("a", [0], 0, "PENDING", original_account=VELHA) + _vem("b", [1], 0, "PENDING", original_account=VELHA)
+              + _vem("br", [2], 0, "PENDING") + _vem("l", [3, 4, 5], 0))
+    assert _saidas(linhas) == {"f-velho": (GEMEO_DE_CONTA, "fundo"), "a": (SUBSTITUIDO, "l"),
+                               "b": (GEMEO_DE_CONTA, "l"), "br": (SUBSTITUIDO, "l")}
+
+
+def test_o_lancado_que_o_pluggy_largou_na_conta_velha_segue_gemeo_da_copia_da_recriacao():
+    # Revisão de df-iymta: o Pluggy largou l-velho (lançado) antes da última coleta da conta velha, e a
+    # recriação o trouxe de novo (q). Só o pendente que parou fica sem gêmeo (a substituição o liga); o lançado
+    # parado segue gêmeo, senão contaria duas vezes para sempre (a substituição não liga lançado).
+    linhas = (_vem("f-velho", [0, 1], 0, amount=-999.0, original_account=VELHA) + _fundo([2, 3, 6, 13])
+              + _vem("l-velho", [0], 1, original_account=VELHA) + _vem("q", [2, 3, 6, 13], 1))
+    assert _saidas(linhas) == {"f-velho": (GEMEO_DE_CONTA, "fundo"), "l-velho": (GEMEO_DE_CONTA, "q")}
+
+
+def test_o_pendente_que_o_pluggy_largou_na_conta_velha_se_liga_ao_recriado_pela_substituicao():
+    linhas = (_vem("f-velho", [0, 1], 0, amount=-999.0, original_account=VELHA) + _fundo([2, 3, 6, 13])
+              + _vem("p-velho", [0], 1, "PENDING", original_account=VELHA) + _vem("p", [2, 3, 6, 13], 1, "PENDING"))
+    assert _saidas(linhas) == {"f-velho": (GEMEO_DE_CONTA, "fundo"), "p-velho": (SUBSTITUIDO, "p")}
+
+
 # --- decisões da pessoa (df-5exw.10) ---------------------------------------------------------------------
 
 def _vivo(vivos, id_):

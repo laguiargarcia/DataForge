@@ -166,12 +166,12 @@ The refusal gives how to check (df-8x0m.23.64):
   which asks each route with Lucas's session and prints `<route> <status>`, or the screen opened on
   the phone or the PC (`docs/commands.md`, "Prod is busy").
 - **A route with no login** (the DataForge admin API, port 8000, with `dataforge serve` of
-  `.venv-prod` up), from WSL: `curl.exe -s -o NUL -w '%{http_code}\n' 'http://127.0.0.1:<port><route>'`.
+  `.venv-prod` up), from WSL: `scripts/prod/win.sh http <port> <route>`.
   It prints the status whatever it is.
 - **A bead that deletes a served part** shows the opposite: after the deploy, the deleted route
   answers 404 on the prod server (the command with no login: a route that does not exist answers
   404 before any login is asked), and the screens that stay still answer 200. E.g. `Servido pela
-  prod: curl.exe .../api/rota-apagada 404 depois do deploy; ninho-com-login.sh /api/eu 200`.
+  prod: win.sh http .../api/rota-apagada 404 depois do deploy; ninho-com-login.sh /api/eu 200`.
 
 A bead that changed only docs on a covered box still writes the mark, saying why nothing was
 served: `Servido pela prod: não se aplica, só docs` (Lucas, 2026-11-30; df-fdy5). The rule keeps no
@@ -212,7 +212,11 @@ message of `git commit -m` (`--message`, `-am`, `-qm`; git's `-C`/`-c` before th
 skipped), `git tag -m`, the `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and
 `gh pr merge`, the `--grep` of `git log`, the pattern of `grep`, `rg` and `git grep`, and the text
 flags of `scripts/beads/fechar.py` (`--motivo`, `--conferi`, `--nao-conferi`, `--assumi`, `--servido`). `echo`,
-`printf`, `sh -c`, `xargs` and wrappers stay refused. No hit gets credit from the first `$(`,
+`printf`, `sh -c`, `xargs` and wrappers stay refused, and so does a verb cited in any other text
+(the prompt of `claude --bg "..."`, a note): every rule that gave such a text credit had a way
+around it (df-rdl75), so the refusal says how to pass it instead: write the text to a file and pass
+it with `"$(cat arquivo)"`, one bd per call (`claude --bg "$(cat prompt.md)"`, `bd update <id>
+--append-notes "$(cat nota.md)"`). No hit gets credit from the first `$(`,
 backtick, process substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end
 of the line (it runs, even inside a commit message, and where it ends is not parsed): `$(bd create
 ...)` and everything after a substitution are refused, a single-quoted citation of one passes; a
@@ -311,12 +315,13 @@ runs `bd memories getfinance` by hand: a theme label is one without `:` (`getfin
 memory goes when one of the `-` words of its key is that label (`getfinance-saldo` for
 `getfinance`; `decisao-getfinanceira` does not match). Each line is the key and the first 160
 characters of the text; at most 40 lines plus `... e mais N`. A bead without a theme label skips the
-`bd memories` call, and the memories come even when the model or `docs.py` is missing.
+`bd memories` call, and the memories come even when the model or `docs.py` is missing. Two bd calls
+of up to 20 s each (`BD_TIMEOUT`) fit in the hook's 60 s; past it the hook gives nothing.
 
 In `.claude/settings.json`, under `hooks.PostToolUse`:
 
 ```json
-{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 30, "command": "f=\"$CLAUDE_PROJECT_DIR/scripts/beads/check.py\"; [ -f \"$f\" ] && python3 -S \"$f\" contexto; exit 0"}]}
+{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 60, "command": "f=\"$CLAUDE_PROJECT_DIR/scripts/beads/check.py\"; [ -f \"$f\" ] && python3 -S \"$f\" contexto; exit 0"}]}
 ```
 
 An older `check.py` without the mode reads `contexto` as a bd subcommand and prints `ok`: harmless.

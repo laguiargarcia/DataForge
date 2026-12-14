@@ -16,7 +16,7 @@ pytest_plugins = ["dataforge.testing"]
 
 
 def pytest_configure(config):
-    # Registered here so a clone without the local pytest.ini (as in CI) knows the marker.
+    # The marker's only registration: pyproject.toml's [tool.pytest.ini_options] declares no markers.
     config.addinivalue_line(
         "markers",
         "integration: slow end-to-end tests (deselect with -m 'not integration')",

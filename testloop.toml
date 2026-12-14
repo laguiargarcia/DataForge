@@ -144,7 +144,8 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # called at the insert a moment later), the env file read with encoding "UTF-8" (one codec), and
 # order_by(None) on the failed-task rows (SQLite returns them in insert order, which is id order).
 # Declined: the wording of the missing-row log line (2; the test checks it names the row).
-min_score = 0.9605
+# df-finae removed the no-run-id branch of _failed_tasks, whose mutants were killed: 144 of 150.
+min_score = 0.96
 
 [targets."dataforge/tasks/job_handler.py"]
 tests = ["tests/test_job_handler*.py"]
@@ -175,8 +176,9 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # task's rc is rendered, in {failed_tasks_summary}), and the env file read with encoding "UTF-8" (one
 # codec). Declined: the wording of the success output and of the no-channel
 # error (tests check they name the channels). Mutants that time out (Hypothesis shrinks the failing
-# example) are caught, and the score leaves them out: 232 killed of 242 judged, 10 timeouts.
-min_score = 0.9586
+# example) are caught, and the score leaves them out: 227 killed of 237 judged, 9 timeouts. df-finae
+# removed the no-run-id branches, whose mutants were all killed: 232/242 -> 227/237, same survivors.
+min_score = 0.9578
 # Timeouts come after (tests' seconds + 1) x 15 by default; 3 ends them sooner (df-n8ac.42), and
 # turns 6 slow kills into timeouts, so the score went 219/229 -> 213/223 with the same survivors.
 timeout_multiplier = 3

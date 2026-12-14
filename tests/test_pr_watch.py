@@ -296,17 +296,28 @@ def test_a_red_main_after_the_merge_stops(fake, prod):
     assert "quality" not in text
 
 
+def test_a_red_run_of_the_merge_stops_at_once_while_a_newer_run_goes_on(fake, prod):
+    (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
+    runs = [main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")]
+    fake(Fake([pr("MERGED", GREEN)], main_runs=runs, compare="behind"))
+    text = stopped()
+    assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2; a newer run of main (ddddddd in_progress)" in text
+    assert "run the watcher again on this PR" in text
+    assert "✗ sonar: failure" in text
+
+
 NEXT = "d" * 40
 
 
 @pytest.mark.parametrize(("runs", "red"), [
-    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")], None),  # a fix may come
+    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")], "u2"),  # said now, though a fix may come
+    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="cancelled")], None),  # the newer run holds the merge
     ([main_run(sha=NEXT, created="3"), main_run(conclusion="failure")], None),  # it came: the next deploy holds the merge
     ([main_run(conclusion="failure", sha=NEXT, created="3"), main_run(conclusion="cancelled")], "u3"),  # queue cancelled ours
     ([main_run(conclusion="failure", sha=NEXT, created="1"), main_run()], None),  # red before the merge
     ([main_run(sha=NEXT)], None),  # the merge's run not there yet
 ])
-def test_main_is_red_for_the_merge_only_when_its_newest_run_since_the_merge_failed(runs, red):
+def test_main_is_red_for_the_merge_when_its_own_run_or_the_newest_since_failed(runs, red):
     found = pr_watch.main_red(runs, MERGE)
     assert (found and found["url"]) == red
 
@@ -443,6 +454,22 @@ def test_a_failed_orders_job_gives_the_bead_its_failure_becomes(fake, monkeypatc
     assert "tests/test_a.py::test_b[x y], tests/test_c.py::test_d" in about
     assert "pytest tests/test_a.py tests/test_c.py -p randomly --randomly-seed=4242" in about
     assert "--acceptance" in words
+
+
+def test_a_test_that_failed_in_tests_too_is_the_branchs_failure_not_an_instability(fake, monkeypatch):
+    """df-015fn: only the tests that failed in `orders` alone become the instability bead."""
+    logs = {"6": ["FAILED tests/test_a.py::test_b - E"],
+            "8": ["Using --randomly-seed=4242", "FAILED tests/test_a.py::test_b - E", "FAILED tests/test_c.py::test_d - E"]}
+    f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE", job=8),
+                              check("tests-shard (1/2)", conclusion="FAILURE", job=6)])]))
+    monkeypatch.setattr(f, "_api", lambda args: "\n".join(f"2026-01-01T00:00:00.0Z {line}"
+                                                         for line in logs[args[1].split("/")[-2]]))
+    text = stopped()
+    assert "tests/test_a.py::test_b failed in tests-shard (1/2) too, in its own order" in text
+    command = next(line for line in text.splitlines() if line.startswith("    bd create "))
+    assert shlex.split(command)[2] == "Instável: tests/test_c.py::test_d falha no orders (1/2) com a seed 4242"
+    logs["8"].pop()
+    assert "bd create" not in stopped()
 
 
 def test_a_failed_orders_log_without_a_failed_test_gives_no_bead(fake, monkeypatch):
@@ -607,6 +634,7 @@ def test_a_second_watcher_of_the_same_pr_steps_aside_until_the_first_ends(entry,
 
 @pytest.mark.parametrize(("tip", "status", "removed"), [
     (HEAD, "!! .venv/\n!! ninho/telas/node_modules/\n!! scripts/dev/__pycache__/\n!! dataforge.egg-info/\n!! .coverage\n", True),
+    (HEAD, "!! ninho/telas/test-results/\n!! ninho/telas/playwright-report/\n!! ninho/telas/.vitest/\n", True),  # test runs' output (df-d14c1)
     ("c" * 40, "", False),  # a local commit the PR does not have
     (HEAD, " M a.py\n", False),
     (HEAD, "?? notes.txt\n", False),

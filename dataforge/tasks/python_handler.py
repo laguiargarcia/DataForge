@@ -38,14 +38,12 @@ def _is_verdict(task: Task) -> bool:
         return False
 
 
-def _failed_tasks(session: Session, job: Job, task: Task, run_id: str | None) -> str:
+def _failed_tasks(session: Session, job: Job, task: Task, run_id: str) -> str:
     """The job's other tasks whose last attempt in this run so far failed, comma-joined in the
-    order they last ran; empty outside a run. Left out: `task` itself (an earlier attempt of the
+    order they last ran. Left out: `task` itself (an earlier attempt of the
     script that asks is not news to it), a task that failed and then passed on a retry, and the
     verdict tasks. A `job` task writes no row of its own and a sub-job's rows carry its own name,
     so neither is seen from here."""
-    if run_id is None:
-        return ""
     left_out = {t.name for t in job.tasks if _is_verdict(t)} | {task.name}
     last: dict[str, str] = {}
     rows = session.query(ExecucaoORM.task, ExecucaoORM.status).filter(
@@ -61,7 +59,7 @@ class PythonHandler:
     required_fields = ("script",)
     forces_run_failure = False
 
-    def run(self, task: Task, job: Job, workspace_dir: Path, db_url: str, run_id: str | None) -> int:
+    def run(self, task: Task, job: Job, workspace_dir: Path, db_url: str, run_id: str) -> int:
         if not task.script:
             raise ValueError(f"Task '{task.name}' type=python requires 'script:'")
 

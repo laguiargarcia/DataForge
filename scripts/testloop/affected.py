@@ -282,6 +282,20 @@ def _shared(repo: Path, rel: str) -> bool:
     return rel.startswith(SHARED_DIRS) and rel not in NOT_MUTATE
 
 
+def _reason(config, module: str, changed: list[str], shared: list[str], retuned: set[str]) -> str | None:
+    """Why `module` is mutated for this change, or None: its own module or test file changed, a shared
+    file changed, its table in testloop.toml changed, or something it imports changed."""
+    tests = resolve_tests(config, module)
+    if own := sorted({module, *tests}.intersection(changed)):
+        return f"{EDITED} {own[0]}"
+    if shared:
+        return f"shared or unmapped file changed: {shared[0]}"
+    if module in retuned:
+        return f"its table in {CONFIG} changed"
+    hits = sorted(dependencies(config.repo, [module, *tests]).intersection(changed))
+    return f"depends on changed {hits[0]}" if hits else None
+
+
 def select(config, changed: list[str], base_toml: str | None = None,
            base_ci: str | None = None) -> tuple[list[str], dict[str, str]]:
     """(targets to mutate, reason per target, or why it was skipped). `base_toml` and `base_ci` are
@@ -301,25 +315,10 @@ def select(config, changed: list[str], base_toml: str | None = None,
     reasons: dict[str, str] = {}
     picked = []
     for module in config.targets:
-        if own := sorted({module, *resolve_tests(config, module)}.intersection(changed)):
+        reason = _reason(config, module, changed, shared, retuned)
+        if reason:
             picked.append(module)
-            reasons[module] = f"{EDITED} {own[0]}"
-            continue
-        if shared:
-            picked.append(module)
-            reasons[module] = f"shared or unmapped file changed: {shared[0]}"
-            continue
-        if module in retuned:
-            picked.append(module)
-            reasons[module] = f"its table in {CONFIG} changed"
-            continue
-        deps = dependencies(repo, [module, *resolve_tests(config, module)])
-        hits = sorted(deps.intersection(changed))
-        if hits:
-            picked.append(module)
-            reasons[module] = f"depends on changed {hits[0]}"
-        else:
-            reasons[module] = "skipped: no changed file in its module, tests or their imports"
+        reasons[module] = reason or "skipped: no changed file in its module, tests or their imports"
     return picked, reasons
 
 

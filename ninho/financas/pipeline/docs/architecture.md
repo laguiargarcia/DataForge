@@ -263,7 +263,7 @@ intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval wi
 
 ### cleansed and curated — `extrato`, `extrato_saldos` and `extrato_arquivos` (built by `raw2cleansed_extrato.py` and `cleansed2curated_extrato.py`)
 The bank only exports the checking-account statement as a PDF. The owner uploads each one through the
-Finanças screen of ninho (`POST /api/financas/extratos` checks it and saves it as `extrato_<from>_<to>.pdf`)
+Finanças screen of ninho (`POST /api/financas/extratos` checks it and saves it under the name it was sent with)
 or drops it by hand in `../../ninho-dados/extratos/` (connection `extratos`, beside the house app's database; not versioned, and the `backup`
 job zips the folder with raw, since a statement has no rebuild). The task `transform_extrato` reads every `.pdf`
 there with `pypdf`, before the transactions' `transform` (DataForge df-5exw.8), and writes to cleansed, by
