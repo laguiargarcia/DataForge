@@ -116,6 +116,22 @@ test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async (
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
 })
 
+test('enquanto o Resumo não chega, a tela mostra o esqueleto anunciado como Carregando…, e depois o dado', async ({ page }) => {
+  let soltar = () => {}
+  const solto = new Promise<void>(ok => { soltar = ok })
+  await page.route('**/api/financas/resumo?*', async r => {
+    await solto
+    return r.fulfill({ json: resumoDe(MES, 'Mercado', 0.5) })
+  })
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  // Depois do título: antes dele, o esqueleto na tela pode ser o da casca, não o do Resumo.
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Carregando…' })).toBeVisible()
+  soltar()
+  await expect(page.getByRole('button', { name: /Mercado/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando…' })).toHaveCount(0)
+})
+
 test('no Resumo, o Na conta calculado pelos lançamentos diz isso, e o do banco não diz nada', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
   await page.goto(`?mes=${MES}&parte=resumo`)
@@ -1645,4 +1661,29 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.getByText('Ainda sem registro de uma rodada boa do pipeline.')).toBeVisible()
   await expect(velho).toHaveCount(0)
+})
+
+// Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6).
+const camposPequenos = (page: Page) => page.locator('input:visible, textarea:visible, select:visible')
+  .evaluateAll(campos => campos.filter(c => Number.parseFloat(getComputedStyle(c).fontSize) < 16).map(c => c.outerHTML))
+
+test('todo campo das telas tem fonte de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
+  for (const endereco of ['?parte=resumo', '?parte=investimentos', '?parte=conferencia', '?parte=extratos',
+    '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']) {
+    await page.goto(endereco)
+    await page.waitForLoadState('networkidle')
+    expect(await camposPequenos(page), endereco).toEqual([])
+  }
+  await page.goto(`?mes=${MES}`)
+  await expect(page.getByRole('searchbox', { name: 'Buscar' })).toBeVisible()
+  expect(await camposPequenos(page)).toEqual([])
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  await expect(page.getByRole('textbox', { name: 'Novo item' })).toBeVisible()
+  expect(await camposPequenos(page)).toEqual([])
+  await page.goto('?parte=categorias')
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
+  await expect(dicionario.getByLabel('Subcategoria')).toBeVisible()
+  expect(await camposPequenos(page)).toEqual([])
 })

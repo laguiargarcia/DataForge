@@ -12,6 +12,7 @@ import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
+import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 import { mudarEndereco } from '../voltar'
 
@@ -169,7 +170,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
           </div>
         </section>
       )}
-      {esperando ? <p className={`${LARGURA_PADRAO} mx-auto m-0 px-4 py-6 text-secundario`}>Carregando…</p> : (
+      {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} />
           <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Carga } from './dados'
+import { Esqueleto } from './Esqueleto'
 import { Logo } from './Logo'
 import { useVoltar } from './voltar'
 
@@ -246,7 +247,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
 
       <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-4">
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
-        {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+        {carga.fase === 'carregando' && <Esqueleto />}
         {carga.fase === 'erro' && (
           <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
             <p className="m-0 break-words">Não foi possível carregar as listas: {carga.mensagem}</p>

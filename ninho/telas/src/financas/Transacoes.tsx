@@ -5,6 +5,7 @@ import { SEM_DONO } from './deQuem'
 import { categoriasDe, contasDe, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
 import { rotuloMes, tipoConta } from './formato'
 import { Linha } from './Linha'
+import { Esqueleto } from '../Esqueleto'
 import { useVoltar } from '../voltar'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
@@ -155,7 +156,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
         )}
 
         <section className="rounded-[20px] bg-cartao overflow-hidden" aria-label="Transações do mês">
-          {transacoes.fase === 'carregando' && <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>}
+          {transacoes.fase === 'carregando' && <Esqueleto linhas={6} className="" />}
           {transacoes.fase === 'erro' && (
             <div className="px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0">Não foi possível carregar as transações: {transacoes.mensagem}</p>

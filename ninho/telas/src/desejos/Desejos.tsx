@@ -6,6 +6,7 @@ import {
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
@@ -274,7 +275,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
-          {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+          {carga.fase === 'carregando' && <Esqueleto />}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0 break-words">Não foi possível carregar a lista: {carga.mensagem}</p>
