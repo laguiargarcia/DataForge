@@ -75,7 +75,7 @@ NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
 LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
 # Ignored paths a worktree may lose: caches and builds a command makes again.
 REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cache|\.ruff_cache|\.mypy_cache|\.hypothesis|"
-                     r"node_modules|dist)/$|(?:^|/)\.coverage$")
+                     r"node_modules|dist|test-results|playwright-report|\.vitest)/$|(?:^|/)\.coverage$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SEED = re.compile(r"--randomly-seed=(\d+)")
 MARK = re.compile(r"##\[error\]|^E\s|^FAILED |^ERROR |Error:|error:|Traceback|AssertionError|What went wrong|surviving")

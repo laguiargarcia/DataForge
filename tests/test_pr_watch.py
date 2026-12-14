@@ -634,6 +634,7 @@ def test_a_second_watcher_of_the_same_pr_steps_aside_until_the_first_ends(entry,
 
 @pytest.mark.parametrize(("tip", "status", "removed"), [
     (HEAD, "!! .venv/\n!! ninho/telas/node_modules/\n!! scripts/dev/__pycache__/\n!! dataforge.egg-info/\n!! .coverage\n", True),
+    (HEAD, "!! ninho/telas/test-results/\n!! ninho/telas/playwright-report/\n!! ninho/telas/.vitest/\n", True),  # test runs' output (df-d14c1)
     ("c" * 40, "", False),  # a local commit the PR does not have
     (HEAD, " M a.py\n", False),
     (HEAD, "?? notes.txt\n", False),
