@@ -312,12 +312,13 @@ EXIT = re.compile(r"\bexit\b")
 # calls in $STUB_CALLS, and the call number $STUB_FAIL fails alone (df-qn1u.1; failing them all, an
 # earlier command stopped the script under -e before the pipe that had lost pipefail): it exits 1,
 # except git, which reports a changed file (dist differs).
-STUBBED = ("uv", "npm", "npx", "pytest", "python", "python3", "jq", "git")
+STUBBED = ("uv", "npm", "npx", "node", "pytest", "python", "python3", "jq", "git")
 STUB = """#!/bin/bash
 tool="${0##*/}"
 if [ "$tool" = jq ]; then echo target; exit 0; fi
 echo "$tool" >> "$STUB_CALLS"
-[ "$(wc -l < "$STUB_CALLS")" -eq "$STUB_FAIL" ] || exit 0
+# node lists the browser tests a PR changed (e2e/mudados.mjs): some, so the step that repeats them runs them.
+[ "$(wc -l < "$STUB_CALLS")" -eq "$STUB_FAIL" ] || { [ "$tool" != node ] || printf -- '--repeat-each=3\ne2e/x.spec.ts\n'; exit 0; }
 if [ "$tool" = git ]; then echo " M dist/index.html"; else exit 1; fi
 """
 # The actions that are a gate themselves: the step fails the job when the scan finds something.
@@ -1351,6 +1352,7 @@ def test_the_checks_cover_the_steps_that_matter():
     assert {"mutation-ok / Gate each target on its shards", "mutation / Mutate",
             "telas-ninho / The build holds the page and the files it asks for", "tests-shard / Engine tests",
             "e2e-telas / Browser tests", "e2e-telas / No test failed, was skipped or ran none",
+            "e2e-telas / The tests this PR changed, again and again",
             "arquitetura / Validate the model", "arquitetura / The model, its marks, docs, INDEX, components and flows",
             "tests-docs / Tests that read the docs and the model"} <= steps["command"]
     assert steps["action"] == {"leak-scan / gitleaks", "sonar / SonarQube Cloud scan"}

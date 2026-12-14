@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && vite build",
-    "test": "vitest run --dir src",
+    "test": "vitest run src/ e2e/mudados.test.mjs",
     "test:e2e": "npm run build && playwright test"
   },
   "dependencies": {

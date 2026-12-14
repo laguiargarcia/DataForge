@@ -411,6 +411,7 @@ jobs:
     defaults: { run: { working-directory: ninho/telas } }
     steps:
       - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }   # the merge base: the step that repeats the tests the PR changed
       - uses: astral-sh/setup-uv@v10.4.2
         with: { enable-cache: true, cache-python: true }
       - name: Install the Python side
@@ -441,6 +442,23 @@ jobs:
         run: |
           mkdir -p report
           python3 scripts/ci_e2e_telas.py 2>&1 | tee -a report/e2e-telas.txt
+      - name: The tests this PR changed, again and again
+        # df-dht4f: a test that fails now and then passes once on its PR and turns main red later
+        # (df-h3lyp: 4 failures in 100 runs on this runner). e2e/mudados.mjs lists the tests the PR
+        # changed, as file:line, or the whole file when a change falls outside every test, and how
+        # many times to run them (--repeat-each, from 3 to 50, about 150 runs in all). Nothing
+        # changed: nothing runs. A push or a manual run has no PR to compare with (BASE_REF empty, as in
+        # classify) and passes saying so. The screens are built above.
+        shell: bash   # pipefail: the exit code survives the tee
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/report"
+          if [ -z "$BASE_REF" ]; then echo "e2e repeated: not a pull request" | tee -a "$GITHUB_WORKSPACE/report/e2e-telas.txt"; exit 0; fi
+          alvos=$(node e2e/mudados.mjs "$BASE_REF")
+          if [ -z "$alvos" ]; then echo "e2e repeated: the PR changed no test" | tee -a "$GITHUB_WORKSPACE/report/e2e-telas.txt"; exit 0; fi
+          mapfile -t args <<< "$alvos"
+          npx playwright test "${args[@]}" --reporter=list 2>&1 | tee -a "$GITHUB_WORKSPACE/report/e2e-telas.txt"
       - uses: actions/upload-artifact@v7
         if: always()
         # Read by the report job, which comments on the PR.

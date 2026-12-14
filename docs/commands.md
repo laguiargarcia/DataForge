@@ -939,7 +939,11 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   downloads it before `uv build` and checks the ninho wheel's copy with `--installed`. Prod's screens are built on
   Linux too (`deploy.sh`, in WSL). CI job `e2e-telas` runs every browser test (`npm run test:e2e`, Chromium)
   and `scripts/ci_e2e_telas.py`, which fails it on a failed, skipped or retried test, or none (df-t9lt);
-  only a docs-only PR and a push of a tested tree skip it.
+  only a docs-only PR and a push of a tested tree skip it. On a PR it then runs again, with
+  `--repeat-each`, the tests the PR changed (`e2e/mudados.mjs`, df-dht4f): each test whose lines changed,
+  or the whole file when a change falls outside every test (an import, a helper), from 3 to 50 times
+  within about 150 runs. A test that fails now and then shows up there, not on main later (df-h3lyp).
+  `npm test` runs the tests of `src/` and of `e2e/mudados.mjs`.
 
 ### The Android shell (`ninho/celular`, df-8x0m.23.8.3)
 
