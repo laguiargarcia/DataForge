@@ -35,15 +35,15 @@ for _frozen in ("description_normalized", "etl_merchant_key"):
     if _frozen not in transactions.columns:
         raise RuntimeError(
             "cleansed.transactions missing frozen columns "
-            "(description_normalized/etl_merchant_key) — run reprocess.py --entity "
-            "transactions to backfill (df-s65)."
+            "(description_normalized/etl_merchant_key) — run raw2cleansed.py, which rebuilds it "
+            "from all of raw (df-s65)."
         )
 
 for _carried in ("status", "txn_type", "operation_type"):
     if _carried not in transactions.columns:
         raise RuntimeError(
             "cleansed.transactions missing v3 carried columns (status/txn_type/"
-            "operation_type) — run reprocess.py --entity transactions to backfill (df-668.1)."
+            "operation_type) — run raw2cleansed.py, which rebuilds it from all of raw (df-668.1)."
         )
 
 joined = transactions.join(

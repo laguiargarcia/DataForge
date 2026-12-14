@@ -80,7 +80,7 @@ SUPPRESSIBLE = {"DF006", "DF007"}
 NOQA_CODES = re.compile(r"#\s*noqa:\s*(?P<codes>[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+)*)")
 # A workspace script (<workspace>/scripts/**, finance_workspace.split) is alive when a job.yaml runs it or
 # another file of the workspace outside its tests names it: imports it, or spells "<name>.py" in a string (the
-# exec(...) loader, a "run reprocess.py" message). A script kept to be run by hand says so on a line of its own
+# exec(...) loader, a "run raw2cleansed.py" message). A script kept to be run by hand says so on a line of its own
 # (df-aq85).
 WORKSPACE_SCRIPT = re.compile(r"scripts/(?P<rel>.+\.py)")
 JOB_SCRIPT = re.compile(r"^\s*script:\s*['\"]?(?P<rel>[^'\"\s#]+\.py)", re.MULTILINE)

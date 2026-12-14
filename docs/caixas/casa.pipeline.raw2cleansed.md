@@ -47,12 +47,11 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
   `scripts/cleansed2curated/fact_card_statement.py` reads too; `cleansed.bills` itself keeps every bill. Every
   `vale_como` chain must end on a kept id or on a saída without `vale_como` (`scripts/functions/functions.py::VALE_COMO_RULES`).
-- `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`;
-  the comment over the entity map of `scripts/reprocess.py`).
+- `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`).
 
 ## How to run and test
 
-- Inside the jobs, or rebuilt over all of raw with [reprocess](casa.pipeline.reprocess.md).
+- Inside the jobs; every run rebuilds cleansed from all of raw.
 - Tests: `tests/test_raw2cleansed.py`, `tests/test_raw2cleansed_accounts.py`,
   `tests/test_raw2cleansed_bills.py`, `tests/test_raw2cleansed_investments.py`,
   `tests/test_validation.py` (the rules), `tests/test_latest_by_key.py`.
@@ -72,4 +71,3 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 | raw2cleansed → lake: reads raw, writes cleansed | none written yet (df-8x0m.23.10 for raw) |
 | raw2cleansed → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | raw2cleansed → arquivosWorkspace: reads `config/merchant_normalization.yaml` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
-| reprocess → raw2cleansed: runs a transform as a process | [reprocess](casa.pipeline.reprocess.md) |

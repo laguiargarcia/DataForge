@@ -267,7 +267,7 @@ def test_frozen_merchant_columns_carried_verbatim(tmp_path, etl_merchant_key, de
 
 def test_curated_fails_fast_when_frozen_columns_absent(tmp_path):
     # A5 guard: if cleansed predates the freeze (no description_normalized/etl_merchant_key),
-    # curated must NOT silently re-derive — it must raise and point at reprocess.py (df-s65).
+    # curated must NOT silently re-derive — it must raise and point at raw2cleansed.py (df-s65).
     df = pl.DataFrame(
         {
             "id": ["A"], "date": [date(2026, 1, 1)], "amount": [5.0], "category": ["Food"],
