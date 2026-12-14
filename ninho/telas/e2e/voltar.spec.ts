@@ -113,3 +113,13 @@ test('a linha aberta de Transações fecha com o voltar e, escondida por outra p
   await saiuDoApp(page)
 })
 
+test('nas Categorias, a linha aberta fecha com o voltar', async ({ page }) => {
+  await page.goto('?parte=categorias')
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await dicionario.getByRole('listitem').first().getByRole('button').click()
+  await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeVisible()
+  await voltar(page)
+  await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeHidden()
+  await saiuDoApp(page)
+})
+

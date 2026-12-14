@@ -47,7 +47,8 @@ status: pronto
   replaces it. Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
   (clearing the bought items). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
   `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer
-  loses nothing, not even what another person wrote on the item; a page killed inside the 8 s keeps the item. Used by
+  loses nothing, not even what another person wrote on the item; a page killed inside the 8 s keeps the item, and a
+  refusal that comes after the screen left is not shown (the item is back the next time it opens). Used by
   [Desejos](casa.telasNinho.desejosTelas.md) (deleting a wish) and [Categorias](casa.telasNinho.financasTelas.md)
   (deleting a rule or a category).
 - **`Esqueleto`** (`src/Esqueleto.tsx::Esqueleto`, df-3it6m): what every screen shows while its first read is on the way,

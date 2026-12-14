@@ -524,7 +524,8 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await realizado.click()
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
-  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
+  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'),
+    { timeout: 3000 })   // bem antes do fim do aviso (8 s): é a saída que manda
   await voltar(page).click()
   expect((await apagou).status()).toBe(204)
   await page.reload()

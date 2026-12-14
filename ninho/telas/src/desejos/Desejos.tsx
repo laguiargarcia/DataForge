@@ -24,7 +24,9 @@ import { useVoltar } from '../voltar'
 // dá `key` com o id da lista: a tela de outra lista começa do zero.
 
 type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
-type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void }>
+/** aoApagar: um desejo foi apagado no servidor, talvez já fora desta tela (o apagar espera o aviso de
+ * Desfazer): o índice relê as suas contagens. */
+type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void; aoApagar: () => void }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (desejos: Desejo[]) => Desejo[]) => void
 
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
@@ -195,7 +197,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
 /** Como se chama um item da lista: "desejo" numa lista de desejos, "item" numa simples. */
 const nomeDoItem = (lista: Lista) => (lista.tipo === 'desejos' ? 'desejo' : 'item')
 
-export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
+export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Props) {
   // Estável por lista: a releitura da tela depende dela.
   const lerDados = useCallback((): Promise<Dados> =>
     Promise.all([lerDesejos(doIndice.id), lerListas(), lerPessoas()])
@@ -227,7 +229,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const apagarDesejo = (d: Desejo) => {
     setApagados(s => new Set(s).add(d.id))
     oferecer(`“${d.titulo}” foi apagado`, () => voltar(d.id),
-      () => alterar(() => apagar(d.id).finally(() => voltar(d.id)), ds => ds.filter(x => x.id !== d.id)))
+      () => alterar(() => apagar(d.id).finally(() => { voltar(d.id); aoApagar() }), ds => ds.filter(x => x.id !== d.id)))
   }
   const visiveis = dados?.desejos.filter(d => !apagados.has(d.id)) ?? []
   const abertos = visiveis.filter(d => !d.realizado)

@@ -82,7 +82,7 @@ function NovaListaDeDesejos({ pessoas, eu, ocupado, alterar, fechar }: NovaProps
 export function Listas({ aberta, eu }: Props) {
   const [listaAberta, setListaAberta] = useState<Lista | null>(null)
   const [criando, setCriando] = useState(false)
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
+  const { carga, ocupado, falha, reler, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   const pessoas = dados?.pessoas ?? []
@@ -117,7 +117,7 @@ export function Listas({ aberta, eu }: Props) {
         linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
         criando={criando} aoCriar={() => setCriando(true)}
         novaLista={<NovaListaDeDesejos pessoas={pessoas} eu={eu.id} ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />} />
-      {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} />}
+      {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} aoApagar={reler} />}
     </>
   )
 }
