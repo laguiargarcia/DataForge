@@ -122,6 +122,18 @@ def test_a_checked_verb_behind_a_wrapper_is_refused(command):
     assert any(WRAPPER in m for m in refusals(command))
 
 
+TEXT_IN_FILE = ['claude --bg "$(cat prompt.md)"', 'bd update df-x --append-notes "$(cat nota.md)"']
+
+
+@pytest.mark.parametrize("command", TEXT_IN_FILE)
+def test_the_workaround_the_refusal_gives_passes(command):
+    """df-rdl75: a verb cited in a text is refused, and the refusal itself says how to pass the text,
+    so no memory has to teach it; each form it gives must pass."""
+    message = refusals('claude --bg "rode bd close df-x"')[0]
+    assert all(form.replace("df-x", "<id>") in message for form in TEXT_IN_FILE)
+    assert refusals(command) == []
+
+
 @pytest.mark.parametrize("command", ['"bd" close df-x --reason r', "'bd' close df-x --reason r",
                                      "\\bd close df-x --reason r"])
 def test_a_quoted_or_escaped_bd_is_checked_as_a_direct_call(command):
