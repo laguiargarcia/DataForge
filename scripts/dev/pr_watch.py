@@ -235,17 +235,27 @@ def failed_log(repo: str, check: dict) -> list[str]:
         return ["(log not read: gh did not answer)"]
 
 
-def orders_lines(check: dict, log: list[str], seed: str) -> list[str]:
+def failed_tests(log: list[str]) -> list[str]:
+    """The tests a job's log names in pytest's short summary: `FAILED tests/test_a.py::test_b - why`."""
+    return list(dict.fromkeys(line.removeprefix("FAILED ").split(" - ", 1)[0] for line in log if line.startswith("FAILED ")))
+
+
+def orders_lines(check: dict, log: list[str], seed: str, elsewhere: dict[str, str]) -> list[str]:
     """How to reproduce a failed `orders` job and, when its log names the tests, the bead the failure becomes
-    (docs/testing.md: an order-dependent failure or a new counterexample is a real finding; df-n8tr8)."""
-    # pytest's short summary: `FAILED tests/test_a.py::test_b - why`
-    tests = list(dict.fromkeys(line.removeprefix("FAILED ").split(" - ", 1)[0] for line in log if line.startswith("FAILED ")))
+    (docs/testing.md: an order-dependent failure or a new counterexample is a real finding; df-n8tr8).
+    `elsewhere`: a test that failed in another job too (test -> that job) fails in any order, so it is the
+    branch's failure, never an instability bead (df-015fn)."""
+    tests = failed_tests(log)
     files = " ".join(dict.fromkeys(shlex.quote(t.split("::")[0]) for t in tests)) or "<the test's file>"
     reproduce = (f"pytest {files} -p randomly --randomly-seed={seed} --hypothesis-profile=explore "
                  f"--hypothesis-seed={seed}")
     lines = [f"  `orders` runs the suite in another random order (and Hypothesis' explore profile): a test that "
              f"passed in `tests` and fails here depends on the order or on a new example. Reproduce: `{reproduce}`."]
-    if tests:
+    if shared := [t for t in tests if t in elsewhere]:
+        jobs = ", ".join(dict.fromkeys(elsewhere[t] for t in shared))
+        lines.append(f"  {', '.join(shared)} failed in {jobs} too, in its own order: the failure is this branch's, "
+                     "not the order's. Fix it; it is no instability bead.")
+    if tests := [t for t in tests if t not in elsewhere]:
         more = f" (+{len(tests) - 1})" if len(tests) > 1 else ""
         title = f"Instável: {tests[0]}{more} falha no {name(check)} com a seed {seed}"
         about = (f"O job {name(check)} ({check.get('detailsUrl') or '?'}) falhou com --randomly-seed={seed} e o perfil "
@@ -262,12 +272,14 @@ def checks_lines(repo: str, rollup: list[dict], merged: bool = False) -> list[st
     """The checks of a head; `merged`: auto-merge merged without waiting for the jobs still pending, none required."""
     bad, still = [c for c in rollup if failed(c)], [c for c in rollup if pending(c)]
     lines = [f"CI: {len(rollup) - len(bad) - len(still)} passed or skipped, {len(bad)} not passed, {len(still)} pending"]
-    for check in bad:
+    logged = [(check, failed_log(repo, check)) for check in bad]
+    elsewhere = {test: name(check) for check, log in logged if not name(check).startswith("orders")
+                 for test in failed_tests(log)}
+    for check, log in logged:
         lines.append(f"✗ {name(check)}: {result(check).lower()}  {check.get('detailsUrl') or check.get('targetUrl') or ''}")
-        log = failed_log(repo, check)
         lines.extend(f"    {line}" for line in log)
         if name(check).startswith("orders") and (seed := next((m for m in map(SEED.search, log) if m), None)):
-            lines += orders_lines(check, log, seed.group(1))
+            lines += orders_lines(check, log, seed.group(1), elsewhere)
     lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}"
               f"{' (not required: the merge did not wait for it)' if merged else ''}" for c in still]
     reruns = sorted({m.group(1) for c in bad if (m := JOB_URL.search(c.get("detailsUrl") or ""))})

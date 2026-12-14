@@ -445,6 +445,22 @@ def test_a_failed_orders_job_gives_the_bead_its_failure_becomes(fake, monkeypatc
     assert "--acceptance" in words
 
 
+def test_a_test_that_failed_in_tests_too_is_the_branchs_failure_not_an_instability(fake, monkeypatch):
+    """df-015fn: only the tests that failed in `orders` alone become the instability bead."""
+    logs = {"6": ["FAILED tests/test_a.py::test_b - E"],
+            "8": ["Using --randomly-seed=4242", "FAILED tests/test_a.py::test_b - E", "FAILED tests/test_c.py::test_d - E"]}
+    f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE", job=8),
+                              check("tests-shard (1/2)", conclusion="FAILURE", job=6)])]))
+    monkeypatch.setattr(f, "_api", lambda args: "\n".join(f"2026-01-01T00:00:00.0Z {line}"
+                                                         for line in logs[args[1].split("/")[-2]]))
+    text = stopped()
+    assert "tests/test_a.py::test_b failed in tests-shard (1/2) too, in its own order" in text
+    command = next(line for line in text.splitlines() if line.startswith("    bd create "))
+    assert shlex.split(command)[2] == "Instável: tests/test_c.py::test_d falha no orders (1/2) com a seed 4242"
+    logs["8"].pop()
+    assert "bd create" not in stopped()
+
+
 def test_a_failed_orders_log_without_a_failed_test_gives_no_bead(fake, monkeypatch):
     f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE")])]))
     monkeypatch.setattr(f, "_api", lambda args: "2026-01-01T00:00:00.0Z Using --randomly-seed=7\n2026-01-01T00:00:00.0Z ##[error]x")
