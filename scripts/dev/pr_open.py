@@ -51,9 +51,11 @@ def body_of(args: argparse.Namespace) -> str:
     return args.body_file.read_text(encoding="utf-8") if args.body_file else ""
 
 
-def add_routes(url: str, routes: str) -> None:
+def add_routes(url: str, routes: str, kept: bool) -> None:
     """The `prod-routes:` line on the body of a PR that exists, through the REST API (gh pr edit fails on
-    this repository's GraphQL)."""
+    this repository's GraphQL); a title or body given is said to be left aside."""
+    if kept:
+        print(f"{url} exists: its title and body are left as they are.", file=sys.stderr)
     old = run("gh", "pr", "view", url, "--json", "body", "-q", ".body")
     if routes and routes not in old:
         run("gh", "api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/pulls/{url.rsplit('/', 1)[-1]}",
@@ -94,9 +96,7 @@ def main(argv: list[str]) -> int:
         url = run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", args.title, "--body",
                   f"{text.rstrip()}\n\n{routes}\n" if routes else text)
     else:
-        if args.title or given:
-            print(f"{url} exists: its title and body are left as they are.", file=sys.stderr)
-        add_routes(url, routes)
+        add_routes(url, routes, kept=args.title or given)
     auto_merge(url)
     print(url)
     return 0
