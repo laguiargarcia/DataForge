@@ -118,9 +118,9 @@ def clock(monkeypatch, step):
     monkeypatch.setattr(pr_watch.time, "monotonic", lambda: next(ticks))
 
 
-def stopped(**kwargs) -> str:
+def stopped() -> str:
     with pytest.raises(pr_watch.Stop) as stop:
-        pr_watch.follow(URL, routes=kwargs.get("routes", []))
+        pr_watch.follow(URL, routes=[])
     return str(stop.value)
 
 
@@ -280,6 +280,13 @@ def test_a_route_prod_does_not_serve_or_a_prod_that_hangs_stops(monkeypatch):
     monkeypatch.setattr(pr_watch.subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(subprocess.TimeoutExpired("x", 1)))
     with pytest.raises(pr_watch.Stop, match="did not answer"):
         pr_watch.ask_routes(["/api/eu"])
+
+
+@pytest.mark.parametrize("word", ["--force", "https://x/api", "/api/x;rm", "api/x", "/api/$(id)"])
+def test_a_word_of_the_pr_body_that_is_no_route_never_reaches_the_script(monkeypatch, word):
+    monkeypatch.setattr(pr_watch.subprocess, "run", lambda *a, **k: pytest.fail("the script ran"))
+    with pytest.raises(pr_watch.Stop, match="Not a route"):
+        pr_watch.ask_routes(["/api/eu", word])
 
 
 @pytest.mark.parametrize(("command", "found"), [

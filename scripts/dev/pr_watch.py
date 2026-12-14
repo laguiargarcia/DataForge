@@ -64,6 +64,7 @@ BUSY = "3"
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 JOB_URL = re.compile(r"/actions/runs/\d+/job/(\d+)")
 ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
+ROUTE = re.compile(r"/[\w/.?=&-]*")
 NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
 # A log line: `job<TAB>step<TAB>` (gh run view) or nothing (the jobs API), then the timestamp.
 LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -130,22 +131,26 @@ def pushed_branch(words: list[str], cwd: str) -> tuple[str, str] | None:
     refs = [w for w in words[i + 1:] if not w.startswith("-")][1:]  # after the remote
     branch = refs[-1].split(":")[-1].removeprefix("+").removeprefix("refs/heads/") if refs else "HEAD"
     if branch == "HEAD":
-        branch = git(folder, "branch", "--show-current").stdout.strip() if os.path.isdir(folder) else ""
+        branch = git(folder, "branch", "--show-current").stdout.strip()  # nothing when folder is no checkout
     return (folder, branch) if branch else None
+
+
+def printed_by(event: dict) -> str:
+    response = event.get("tool_response") or {}
+    return f"{response.get('stdout', '')}\n{response.get('stderr', '')}" if isinstance(response, dict) else str(response)
+
+
+def opens_a_pr(words: list[str]) -> bool:
+    return words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words)
 
 
 def hook_target(event: dict) -> str | None:
     """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed."""
-    command = (event.get("tool_input") or {}).get("command") or ""
-    response = event.get("tool_response") or {}
-    printed = f"{response.get('stdout', '')}\n{response.get('stderr', '')}" if isinstance(response, dict) else str(response)
     try:
-        commands = [strip_prefix(words) for words in split_commands(command)]
+        commands = [strip_prefix(words) for words in split_commands((event.get("tool_input") or {}).get("command") or "")]
     except ValueError:
         return None
-    opened = any(words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words)
-                 for words in commands)
-    if opened and (url := PR_URL.search(printed)):
+    if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
         return url.group(0)
     cwd = event.get("cwd") or os.getcwd()
     for words in commands:
@@ -237,6 +242,21 @@ def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
     return lines
 
 
+def stop_on_red(pull: dict) -> None:
+    """Stop at a conflict with the base or at the first check that failed (a failed sonar says why)."""
+    rollup = pull["statusCheckRollup"]
+    if pull["mergeStateStatus"] == "DIRTY":
+        raise Stop(f"The branch conflicts with {pull['baseRefName']}: merge origin/{pull['baseRefName']} into "
+                   "it and push (no CI runs on a PR that conflicts).")
+    if any(failed(c) for c in rollup):
+        sonar_failed = any(failed(c) and name(c) == "sonar" for c in rollup)
+        raise Stop("\n".join(checks_lines(repo_of(pull), rollup) + (sonar_lines(pull)[0] if sonar_failed else [])))
+
+
+def ci_ended(runs: list[dict], rollup: list[dict]) -> bool:
+    return bool(runs) and all(r["status"] == "completed" for r in runs) and not any(pending(c) for c in rollup)
+
+
 def wait_ci(pr: str, start: float) -> dict:
     """Step 1: the PR once its head's CI ended green, or once it closed."""
     moving, heads = Moving(), {}
@@ -246,14 +266,9 @@ def wait_ci(pr: str, start: float) -> dict:
             return pull
         head_since = heads.setdefault(pull["headRefOid"], time.monotonic())  # a new head gets its run in its own time
         repo, rollup = repo_of(pull), pull["statusCheckRollup"]
-        if pull["mergeStateStatus"] == "DIRTY":
-            raise Stop(f"The branch conflicts with {pull['baseRefName']}: merge origin/{pull['baseRefName']} into "
-                       "it and push (no CI runs on a PR that conflicts).")
-        if any(failed(c) for c in rollup):
-            sonar_failed = any(failed(c) and name(c) == "sonar" for c in rollup)  # its gate failed: say why
-            raise Stop("\n".join(checks_lines(repo, rollup) + (sonar_lines(pull)[0] if sonar_failed else [])))
+        stop_on_red(pull)
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--commit", pull["headRefOid"], "--json", "status"))
-        if runs and all(r["status"] == "completed" for r in runs) and not any(pending(c) for c in rollup):
+        if ci_ended(runs, rollup):
             return pull
         statuses = sorted(r["status"] for r in runs)
         moving.check((pull["headRefOid"], statuses, sorted(f"{name(c)} {result(c)}" for c in rollup)),
@@ -342,6 +357,21 @@ def main_red(runs: list[dict], commit: str) -> dict | None:
     return newest if newest["status"] == "completed" and newest["conclusion"] == "failure" else None
 
 
+def deployed(tmp: Path, sha: str, code: str) -> str | None:
+    """What a finished deploy that holds the merge says: went through, or a stop; None for a refusal tried again."""
+    if code == "0":
+        return f"Deploy: prod runs {sha[:7]}, which holds the merge"
+    if code == BUSY:
+        raise Stop(f"Deploy of {sha[:7]} refused: prod is busy (exit 3). Close the app as docs/commands.md, "
+                   "'Prod is busy', says, then run the watcher again.")
+    if code in TRIED_AGAIN:
+        return None
+    log = tmp / "df-deploy.log"
+    tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_TAIL:] if log.is_file() else []
+    raise Stop("\n".join([f"Deploy of {sha[:7]} FAILED (exit {code}); prod is on the release before and "
+                          "it is not tried again. The end of $PROD_TMP/df-deploy.log:", *tail]))
+
+
 def wait_deploy(pull: dict, start: float) -> list[str]:
     """Step 4: the merge on prod, or why not."""
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
@@ -352,17 +382,8 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
     moving = Moving()
     while True:
         what, sha, code = deploy_state(tmp)
-        if what == "finished" and sha and retried(contains, repo, sha, commit):
-            if code == "0":
-                return [f"Deploy: prod runs {sha[:7]}, which holds the merge {commit[:7]}"]
-            if code == BUSY:
-                raise Stop(f"Deploy of {sha[:7]} refused: prod is busy (exit 3). Close the app as docs/commands.md, "
-                           "'Prod is busy', says, then run the watcher again.")
-            if code not in TRIED_AGAIN:
-                log = tmp / "df-deploy.log"
-                tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-LOG_TAIL:] if log.is_file() else []
-                raise Stop("\n".join([f"Deploy of {sha[:7]} FAILED (exit {code}); prod is on the release before and "
-                                      "it is not tried again. The end of $PROD_TMP/df-deploy.log:", *tail]))
+        if what == "finished" and sha and retried(contains, repo, sha, commit) and (done := deployed(tmp, sha, code)):
+            return [f"{done} {commit[:7]}"]
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
                                   "--workflow", "ci", "--limit", "10", "--json", "headSha,status,conclusion,url,createdAt"))
         if red := main_red(runs, commit):
@@ -377,11 +398,15 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
 
 
 def ask_routes(routes: list[str]) -> list[str]:
-    """Step 5: each route prod must serve, through Lucas's session."""
+    """Step 5: each route prod must serve, through Lucas's session. A word of the PR body that is no route
+    (an option, a URL, a shell word) stops the watch instead of reaching the script."""
     if not routes:
         return []
+    if bad := [route for route in routes if not ROUTE.fullmatch(route)]:
+        raise Stop(f"Not a route: {' '.join(bad)} (a route starts with / and holds letters, digits and /_.-?=&).")
+    safe = [ROUTE.fullmatch(route).group(0) for route in routes]
     try:
-        done = subprocess.run([str(SCRIPTS / "prod/ninho-com-login.sh"), *routes], capture_output=True,
+        done = subprocess.run([str(SCRIPTS / "prod/ninho-com-login.sh"), *safe], capture_output=True,
                               check=False, encoding="utf-8", timeout=ROUTES_TIMEOUT)
     except subprocess.TimeoutExpired as error:
         raise Stop(f"Prod did not answer the routes in {ROUTES_TIMEOUT} s.") from error

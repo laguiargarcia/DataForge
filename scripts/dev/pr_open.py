@@ -45,6 +45,30 @@ def push_env() -> dict:
     return env
 
 
+def body_of(args: argparse.Namespace) -> str:
+    if args.body is not None:
+        return args.body
+    return args.body_file.read_text(encoding="utf-8") if args.body_file else ""
+
+
+def add_routes(url: str, routes: str) -> None:
+    """The `prod-routes:` line on the body of a PR that exists, through the REST API (gh pr edit fails on
+    this repository's GraphQL)."""
+    old = run("gh", "pr", "view", url, "--json", "body", "-q", ".body")
+    if routes and routes not in old:
+        run("gh", "api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/pulls/{url.rsplit('/', 1)[-1]}",
+            "-f", f"body={old.rstrip()}\n\n{routes}\n")
+
+
+def auto_merge(url: str) -> None:
+    merged = subprocess.run(["gh", "pr", "merge", url, "--auto", "--merge"], capture_output=True, check=False,
+                            encoding="utf-8", timeout=120)
+    if merged.returncode != 0 and "clean status" in merged.stderr:  # its CI is green already: merge it now
+        run("gh", "pr", "merge", url, "--merge")
+    elif merged.returncode != 0:
+        sys.exit(f"Auto-merge not turned on for {url}:\n{merged.stderr}")
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--title")
@@ -60,10 +84,9 @@ def main(argv: list[str]) -> int:
     given = args.body is not None or args.body_file is not None
     if not url and not (args.title and given):
         sys.exit("A new PR needs --title and --body (or --body-file).")
-    text = args.body if args.body is not None else args.body_file.read_text(encoding="utf-8") if given else ""
+    text = body_of(args)
     routes = f"prod-routes: {' '.join(args.routes)}" if args.routes else ""
-    commits = run("git", "log", f"origin/{BASE}..HEAD", "--format=%B")
-    if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{commits}"):
+    if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
                  "(CLAUDE.md forbids them).")
     run("git", "push", "-u", "origin", branch, env=push_env())
@@ -73,19 +96,10 @@ def main(argv: list[str]) -> int:
     else:
         if args.title or given:
             print(f"{url} exists: its title and body are left as they are.", file=sys.stderr)
-        old = run("gh", "pr", "view", url, "--json", "body", "-q", ".body")
-        if routes and routes not in old:  # through the REST API: gh pr edit fails on this repository's GraphQL
-            run("gh", "api", "-X", "PATCH", f"repos/{{owner}}/{{repo}}/pulls/{url.rsplit('/', 1)[-1]}",
-                "-f", f"body={old.rstrip()}\n\n{routes}\n")
-    merged = subprocess.run(["gh", "pr", "merge", url, "--auto", "--merge"], capture_output=True, check=False,
-                            encoding="utf-8", timeout=120)
-    if merged.returncode != 0 and "clean status" in merged.stderr:  # its CI is green already: merge it now
-        run("gh", "pr", "merge", url, "--merge")
-    elif merged.returncode != 0:
-        sys.exit(f"Auto-merge not turned on for {url}:\n{merged.stderr}")
+        add_routes(url, routes)
+    auto_merge(url)
     print(url)
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
