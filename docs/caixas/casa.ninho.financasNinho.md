@@ -54,7 +54,8 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   database, then asks for the job `extrato` (`ninho/financas/extratos.py::guardar`, `::pedir`, `aplicar.py::pedir_job`).
   The answer has `execucao` (the run to follow at `GET /api/financas/extratos/<run id>`) or, when another job holds the
   workspace, `execucao: null` and `aviso`; `POST /api/financas/extratos/job` asks again. Refusals: 413 over 20 MB (the
-  declared length first, then what arrives), 415 not `application/pdf`, 422 a name that is not a plain `.pdf` file
+  declared length first, then what arrives), 415 not `application/pdf` (a name ending in `.ofx` is an OFX statement,
+  read with `extrato.py::ler_ofx`, and its type is `application/x-ofx`: `ninho/financas/extratos.py::TIPOS`, df-maqba.2), 422 a name that is not a plain `.pdf` file
   name (no device name such as `con.x.pdf`, ASCII only), content that does not start `%PDF-` and end `%%EOF`,
   that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one of her (for the admin, also nobody's) BANK
   account of `cleansed.accounts`, 409 same bytes under any name, a name already taken or the same period of the same

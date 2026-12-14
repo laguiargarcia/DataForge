@@ -28,7 +28,15 @@ menos o saldo do dia. Só mede: nada aqui mexe em lançamento do Pluggy (df-z4fh
 
 O upload pela tela de finanças do ninho (ninho/financas/extratos.py) usa as mesmas: a leitura, o período do PDF e
 as contas que casam com o cabeçalho.
+
+O extrato em OFX (df-maqba.2, `ler_ofx`): o Nubank manda por e-mail, a pedido no app, o extrato da conta em OFX
+(forma medida na df-maqba.1). O texto tem um cabeçalho SGML e um corpo de tags todas fechadas, com uma conta só:
+BRANCHID e ACCTID (agência e conta), DTSERVER (quando foi gerado, em GMT), um STMTTRN por lançamento (DTPOSTED
+no dia do banco, TRNAMT com ponto e sinal, MEMO) e LEDGERBAL (BALAMT, o saldo do fim do dia DTASOF, que é o
+último dia do período). Não há saldo por dia: o único saldo é esse, e a conferência por dia só fecha a conta
+entre os saldos finais de dois arquivos.
 """
+import html
 import re
 from datetime import date, datetime
 from typing import NamedTuple
@@ -143,6 +151,13 @@ class _Leitura:
         self.aberto = None
 
 
+def _lancamentos(linhas: list[tuple]) -> pl.DataFrame:
+    # (dia, descrição, valor) na ordem do arquivo -> LANCAMENTOS, com a ordem dentro do dia.
+    frame = pl.DataFrame(linhas, schema={k: LANCAMENTOS[k] for k in ("dia", "descricao", "valor")}, orient="row")
+    return (frame.with_columns(pl.int_range(1, pl.len() + 1, dtype=pl.Int64).over("dia").alias("ordem"))
+            .select(list(LANCAMENTOS)))
+
+
 def ler(paginas: list[str]) -> Extrato:
     """O texto de cada página (na ordem do PDF) -> o extrato: cabeçalho, lançamentos e saldos do dia."""
     if not paginas:
@@ -158,11 +173,50 @@ def ler(paginas: list[str]) -> Extrato:
         raise leitura.sem_valor()
     if not fechou:
         raise LayoutDesconhecido(f"sem a linha {FIM!r} que fecha a lista (documento cortado?)")
-    frame = pl.DataFrame(leitura.lancamentos, schema={k: LANCAMENTOS[k] for k in ("dia", "descricao", "valor")},
-                         orient="row")
-    frame = frame.with_columns(pl.int_range(1, pl.len() + 1, dtype=pl.Int64).over("dia").alias("ordem"))
-    return Extrato(agencia, conta, emitido_em, frame.select(list(LANCAMENTOS)),
+    return Extrato(agencia, conta, emitido_em, _lancamentos(leitura.lancamentos),
                    pl.DataFrame(leitura.saldos, schema=SALDOS, orient="row"), leitura.ignoradas)
+
+
+def _tags(texto: str, *tags: str) -> list[str]:
+    # O valor de cada tag, que o texto precisa ter exatamente uma vez.
+    valores = []
+    for tag in tags:
+        achados = re.findall(rf"<{tag}>([^<]*)</{tag}>", texto)
+        if len(achados) != 1:
+            raise LayoutDesconhecido(f"OFX com {len(achados)} <{tag}> (precisa ser 1)")
+        valores.append(html.unescape(achados[0]).strip())
+    return valores
+
+
+def _instante_ofx(texto: str) -> datetime:
+    # AAAAMMDDhhmmss, sem o fuso que vem depois entre colchetes.
+    try:
+        return datetime.strptime(texto[:14], "%Y%m%d%H%M%S")   # noqa: DTZ007 -- kept as the file prints it as the PDF's is
+    except ValueError as erro:
+        raise LayoutDesconhecido(f"data impossível {texto[:14]}") from erro
+
+
+def _numero_ofx(texto: str) -> float:
+    if not re.fullmatch(r"-?\d+\.\d{2}", texto):
+        raise LayoutDesconhecido("valor fora do formato 0.00")
+    return float(texto)
+
+
+def ler_ofx(texto: str) -> Extrato:
+    """O texto de um extrato em OFX -> o extrato: agência e conta, lançamentos e o saldo do último dia."""
+    if "</OFX>" not in texto:
+        raise LayoutDesconhecido("sem a tag </OFX> que fecha o documento (documento cortado?)")
+    agencia, conta, gerado = _tags(texto, "BRANCHID", "ACCTID", "DTSERVER")
+    saldo = re.search(r"<LEDGERBAL>(.*?)</LEDGERBAL>", texto, re.DOTALL)
+    if saldo is None:
+        raise LayoutDesconhecido("sem o saldo final (LEDGERBAL)")
+    valor, em = _tags(saldo.group(1), "BALAMT", "DTASOF")
+    linhas = []
+    for lancamento in re.findall(r"<STMTTRN>(.*?)</STMTTRN>", texto, re.DOTALL):
+        dia, quanto, descricao = _tags(lancamento, "DTPOSTED", "TRNAMT", "MEMO")
+        linhas.append((_instante_ofx(dia).date(), descricao, _numero_ofx(quanto)))
+    return Extrato(agencia, re.sub(r"\D", "", conta), _instante_ofx(gerado), _lancamentos(linhas),
+                   pl.DataFrame([(_instante_ofx(em).date(), _numero_ofx(valor))], schema=SALDOS, orient="row"), 0)
 
 
 def _digitos(col: pl.Expr) -> pl.Expr:

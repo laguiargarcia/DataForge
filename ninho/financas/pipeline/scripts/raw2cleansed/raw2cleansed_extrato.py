@@ -1,4 +1,4 @@
-# raw2cleansed_extrato.py — task `transform_extrato` (df-z4fh.5, df-5exw.8): os extratos do banco em PDF deixados
+# raw2cleansed_extrato.py — task `transform_extrato` (df-z4fh.5, df-5exw.8): os extratos do banco em PDF, e em OFX (*.ofx, df-maqba.2), deixados
 # na pasta da conexão `extratos` (ninho-dados/extratos, fora do workspace) viram cleansed.extrato (um lançamento
 # por linha), cleansed.extrato_saldos (um saldo do dia por linha, com a conferência: saldo anterior + lançamentos -
 # saldo do dia) e cleansed.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou), todas
@@ -8,7 +8,7 @@
 # um PDF lido antes fica ruim, as três tabelas que ela mesma gravou na rodada anterior; só grava essas três
 # tabelas (inteiras). A leitura está em ninho/financas/conferencias/extrato.py.
 # - Pasta vazia ou ausente: grava as tabelas vazias.
-# - PDF na pasta e a biblioteca pypdf não instalada: avisa, não mexe nas tabelas (as que já existem ficam como
+# - PDF na pasta e a biblioteca pypdf não instalada (o OFX não precisa dela): avisa, não mexe nas tabelas (as que já existem ficam como
 #   estão, e o que o extrato provou não volta numa rodada) e não falha.
 # - Um PDF que não deu para ler (qualquer erro: cifrado, quebrado, outro layout, data impossível) ou cuja
 #   agência e conta não casam com exatamente uma conta BANK de cleansed.accounts fica de fora com um aviso (um
@@ -31,7 +31,7 @@ from pathlib import Path
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.conferencias.extrato import LANCAMENTOS, SALDOS, contas_do_extrato, juntar, ler
+from ninho.financas.conferencias.extrato import LANCAMENTOS, SALDOS, contas_do_extrato, juntar, ler, ler_ofx
 
 try:
     from pypdf import PdfReader
@@ -44,9 +44,10 @@ parser.add_argument("--target", required=True)   # cleansed
 args = parser.parse_args()
 
 pasta = _connection_root(args.source)
-arquivos = sorted(f for f in pasta.iterdir() if f.is_file() and f.suffix.lower() == ".pdf") if pasta.is_dir() else []
-if arquivos and PdfReader is None:
-    print(f"extrato: AVISO: {len(arquivos)} PDF(s) na pasta, mas a biblioteca pypdf não está instalada neste "
+arquivos = sorted(f for f in pasta.iterdir() if f.is_file() and f.suffix.lower() in (".pdf", ".ofx")) if pasta.is_dir() else []
+pdfs = sum(f.suffix.lower() == ".pdf" for f in arquivos)
+if pdfs and PdfReader is None:
+    print(f"extrato: AVISO: {pdfs} PDF(s) na pasta, mas a biblioteca pypdf não está instalada neste "
           "Python: nenhum foi lido e nenhuma tabela foi mexida (é dependência do DataForge: uv sync, ou o deploy "
           "na prod)")
     sys.exit(0)
@@ -62,7 +63,8 @@ nomes_ruins = {}   # nome do arquivo -> posição, dos ruins
 for posicao, arquivo in enumerate(arquivos, start=1):
     nome = f"arquivo {posicao} de {len(arquivos)}"
     try:
-        lido = ler([pagina.extract_text() for pagina in PdfReader(arquivo).pages])
+        lido = (ler_ofx(arquivo.read_text(encoding="utf-8")) if arquivo.suffix.lower() == ".ofx"
+                else ler([pagina.extract_text() for pagina in PdfReader(arquivo).pages]))
     except Exception as erro:   # noqa: BLE001 -- any error reading one PDF leaves only that file out and names it
         motivo = f"{type(erro).__name__}: {erro}".replace(str(arquivo), "<arquivo>").replace(arquivo.name, "<arquivo>")
         ruins.append((nome, f"não deu para ler: {motivo}"))

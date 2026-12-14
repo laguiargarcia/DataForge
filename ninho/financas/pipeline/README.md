@@ -121,7 +121,9 @@ the new verdict. If the file was saved
 but the job could not be asked for (502), the verdict comes with the next daily run: sending the same
 file again would be refused as already stored. The screen also lists the stored statements
 (`GET /api/financas/extratos`). Saving the PDF by hand still works: as the bank's app exports it, in `ninho-dados/extratos/`
-of prod, beside `workspaces/` (create the folder the first time; any file name ending in `.pdf`). The upload refuses a file whose bytes are already in the folder under any name, and a
+of prod, beside `workspaces/` (create the folder the first time; any file name ending in `.pdf`). A bank that sends
+its statement as OFX (Nubank, by e-mail, when asked in its app: "Pedir extrato") is read from the `.ofx` file, saved the same
+way; an OFX has only the balance of its last day, so the daily check closes between the last days of two files (df-maqba.2). The upload refuses a file whose bytes are already in the folder under any name, and a
 statement of the same account and period that an earlier upload saved; a file saved by hand under another
 name with different bytes (another export of the same period) is not seen as the same one, so it is
 accepted and both stay (no entry is counted twice: each day's entries come from one file). The next

@@ -449,11 +449,13 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
                          conn: Conexao,
                          pasta: Annotated[Path, Depends(_pasta_extratos)],
                          workspace: Workspace) -> dict:
-    """Keep the PDF of a bank statement (the raw body, ``Content-Type: application/pdf``, its file name in
-    ``nome``) as sent by the person, and ask the engine for the ``extrato`` job. The PDF stays even
+    """Keep a bank statement (the raw body, a PDF with ``Content-Type: application/pdf`` or, when the name
+    ends in .ofx, an OFX with ``application/x-ofx``; its file name in ``nome``) as sent by the person, and ask
+    the engine for the ``extrato`` job. The file stays even
     when the job cannot be asked: ``execucao`` is then null and ``aviso`` says why (502 when the engine fails)."""
-    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/pdf":
-        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "o corpo deve ser o PDF (Content-Type: application/pdf)")
+    tipo = extratos.TIPOS.get(Path(nome).suffix.lower(), extratos.TIPOS[".pdf"])
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != tipo:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, f"o corpo deve ser o arquivo (Content-Type: {tipo})")
     try:
         dados = await extratos.ler_corpo(request.stream(), request.headers.get("content-length", ""))
         guardado = await run_in_threadpool(extratos.guardar, conn, pasta, workspace, pessoa, nome, dados)
@@ -464,7 +466,7 @@ async def enviar_extrato(request: Request, nome: Annotated[str, Query()],  # noq
     except HTTPException as erro:
         if erro.status_code == status.HTTP_409_CONFLICT:
             return {**guardado, "execucao": None, "aviso": erro.detail}
-        raise HTTPException(erro.status_code, f"o PDF foi guardado como {guardado['arquivo']}, mas o job extrato "
+        raise HTTPException(erro.status_code, f"o arquivo foi guardado como {guardado['arquivo']}, mas o job extrato "
                                               f"não foi pedido: {erro.detail}") from erro
 
 

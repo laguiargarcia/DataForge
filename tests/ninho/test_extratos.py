@@ -77,6 +77,20 @@ def _pdf(linhas=None, **opcoes) -> bytes:
     return _pdf_de(_texto(A_LINHAS if linhas is None else linhas, **opcoes))
 
 
+def _ofx(lancamentos=(("20260605", "100.00"), ("20260606", "-30.50")), conta="1234567-8", ate="20260630") -> bytes:
+    """A made-up statement in the OFX shape the pipeline's reader knows (df-maqba.2), for the agency 1."""
+    corpo = "".join(f"<STMTTRN><DTPOSTED>{dia}000000[-3:BRT]</DTPOSTED><TRNAMT>{valor}</TRNAMT>"
+                    "<MEMO>COMPRA FICTICIA</MEMO></STMTTRN>" for dia, valor in lancamentos)
+    return ("OFXHEADER:100\n<OFX><DTSERVER>20260701120000[0:GMT]</DTSERVER><BANKACCTFROM><BRANCHID>1</BRANCHID>"
+            f"<ACCTID>{conta}</ACCTID></BANKACCTFROM><BANKTRANLIST>{corpo}</BANKTRANLIST><LEDGERBAL>"
+            f"<BALAMT>69.50</BALAMT><DTASOF>{ate}000000[-3:BRT]</DTASOF></LEDGERBAL></OFX>\n").encode()
+
+
+def _enviar_ofx(cliente, nome="extrato-2026-06.ofx", corpo=None, tipo="application/x-ofx"):
+    return cliente.post(ROTA, params={"nome": nome}, content=_ofx() if corpo is None else corpo,
+                        headers={"Content-Type": tipo}, auth=AUTH)
+
+
 def _enviar(cliente, nome="extrato-2026-01.pdf", corpo=None, auth=AUTH, cabecalhos=PDF_TIPO):
     return cliente.post(ROTA, params={"nome": nome}, content=_pdf() if corpo is None else corpo,
                         headers=cabecalhos, auth=auth)
@@ -494,3 +508,41 @@ def test_sem_os_donos_publicados_nenhum_extrato_e_aceito(cliente, workspace, pas
     assert (r.status_code, r.json()["detail"]) == (
         503, "o dono das contas não está publicado (dim_account): nenhum extrato é aceito até o pipeline rodar")
     assert not pasta.exists()
+
+
+# --- the statement in OFX (df-maqba.2) ---------------------------------------------------------------
+
+def test_envio_de_ofx_aceito_guarda_o_arquivo_com_o_periodo_e_a_lista_o_traz(cliente, workspace, pasta, banco):
+    _trocar_job(workspace)
+    r = _enviar_ofx(cliente)
+    assert r.status_code == 201, r.text
+    assert (pasta / "extrato-2026-06.ofx").read_bytes() == _ofx()
+    assert r.json()["periodo"] == {"de": "2026-06-05", "ate": "2026-06-30"}
+    assert _banco_diz(banco, "SELECT conta_id FROM financas_extratos_enviados") == [(BANCO_A,)]
+    assert [a["arquivo"] for a in cliente.get(ROTA, auth=AUTH).json()["arquivos"]] == ["extrato-2026-06.ofx"]
+
+
+@pytest.mark.parametrize(("nome", "tipo"), [("a.ofx", "application/pdf"), ("a.pdf", "application/x-ofx"),
+                                            ("a.ofx", "text/plain")])
+def test_tipo_que_nao_e_o_do_nome_e_415(cliente, pasta, nome, tipo):
+    assert _enviar_ofx(cliente, nome, tipo=tipo).status_code == 415
+    assert not pasta.exists()
+
+
+@pytest.mark.parametrize("corpo", [b"", b"\xff\xfe nao e utf-8", _pdf(), _ofx().replace(b"</OFX>", b""),
+                                   _ofx(conta="7654321-0"), _ofx((("20260231", "1.00"),))],
+                         ids=["vazio", "nao-utf8", "um-pdf", "cortado", "outra-conta", "data-impossivel"])
+def test_ofx_que_nao_se_le_ou_de_conta_que_nao_casa_e_422_sem_gravar(cliente, pasta, corpo):
+    r = _enviar_ofx(cliente, corpo=corpo)
+    assert r.status_code == 422, r.text
+    assert not pasta.exists()
+
+
+def test_ofx_repetido_ou_do_mesmo_periodo_e_conta_e_409(cliente, workspace, pasta):
+    _trocar_job(workspace)
+    assert _enviar_ofx(cliente, "a.ofx").status_code == 201
+    assert _enviar_ofx(cliente, "igual.ofx").status_code == 409
+    r = _enviar_ofx(cliente, "outro.ofx", _ofx((("20260605", "100.00"), ("20260606", "-30.00"))))
+    assert (r.status_code, "período" in r.json()["detail"]) == (409, True)
+    assert _enviar_ofx(cliente, "julho.ofx", _ofx((("20260702", "-9.50"),), ate="20260731")).status_code == 201
+    assert sorted(p.name for p in pasta.iterdir()) == ["a.ofx", "julho.ofx"]
