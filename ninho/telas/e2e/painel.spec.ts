@@ -39,7 +39,9 @@ test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro
   const marcas: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/admin/')) marcas.push(`${r.method()} ${new URL(r.url()).pathname}`) })
   await page.goto('')
-  await barra(page).getByRole('button', { name: 'Painel', exact: true }).click()
+  await expect(barra(page).getByRole('button', { name: 'Painel', exact: true })).toHaveCount(0)   // fica nos Ajustes (df-kzeez)
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  await page.getByRole('region', { name: 'Casa' }).getByRole('button', { name: 'Painel', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Painel', exact: true })).toBeVisible()
   await expect(page).toHaveURL(/[?&]tela=admin$/)
   await expect(contas(page).first()).toBeVisible()
@@ -89,7 +91,7 @@ test('o painel cabe numa tela grande, com o dono ao lado da conta', async ({ pag
   expect(Math.abs(dono!.y - nome!.y)).toBeLessThan(dono!.height)
 })
 
-test('quem não é admin não vê o Painel na barra, nem pelo endereço, e a rota o recusa', async ({ browser, baseURL }) => {
+test('quem não é admin não vê o Painel nos Ajustes, nem pelo endereço, e a rota o recusa', async ({ browser, baseURL }) => {
   const contexto = await browser.newContext({ baseURL })
   await entrar(contexto, soLista)
   const page = await contexto.newPage()
@@ -98,11 +100,28 @@ test('quem não é admin não vê o Painel na barra, nem pelo endereço, e a rot
   page.on('request', r => pedidos.push(new URL(r.url()).pathname))
   await page.goto('?tela=admin')
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
-  await expect(barra(page).getByRole('button', { name: 'Painel', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Painel', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Casa' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Finanças' })).toHaveCount(0)
   expect(pedidos.filter(p => p.startsWith('/api/admin/'))).toEqual([])
   expect((await contexto.request.get('api/admin/contas')).status()).toBe(403)
   await contexto.close()
+})
+
+test('para o admin sem módulos o Painel é a tela inicial: sem voltar para os Ajustes, que ainda o oferecem', async ({ page }) => {
+  await entrar(page.context(), login)
+  vigiar(page)
+  const eu = await (await page.request.get('api/eu')).json()
+  await page.route('**/api/eu', r => r.fulfill({ json: { ...eu, modulos: [] } }))
+  await page.goto('')
+  await expect(page.getByRole('heading', { name: 'Painel', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Voltar para os ajustes' })).toHaveCount(0)
+  await expect(barra(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Casa' }).getByRole('button', { name: 'Painel', exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Finanças' })).toHaveCount(0)
 })
 
 // O último backup e o último deploy no topo do painel (df-fghwr). O esqueleto não tem backup.json nem

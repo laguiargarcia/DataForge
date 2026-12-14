@@ -20,6 +20,17 @@ test.afterEach(() => {
 
 const formulario = (page: Page) => page.getByRole('form', { name: 'Entrar no ninho' })
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
+// O Sair fica na Conta dos Ajustes, que a engrenagem do cabeçalho abre (df-kzeez).
+const conta = (page: Page) => page.getByRole('region', { name: 'Conta' })
+async function abrirAjustes(page: Page) {
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible()
+}
+async function sair(page: Page) {
+  await abrirAjustes(page)
+  await conta(page).getByRole('button', { name: 'Sair', exact: true }).click()
+  await conta(page).getByRole('button', { name: 'Sair?', exact: true }).click()
+}
 
 async function preencher(page: Page, nome: string, senha: string) {
   await page.getByLabel('Nome').fill(nome)
@@ -112,9 +123,11 @@ test('Sair pede confirmação no segundo toque, volta ao formulário e recarrega
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
 
-  await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // um toque só não sai
-  await barra(page).getByRole('button', { name: 'Sair?', exact: true }).click()
+  await abrirAjustes(page)
+  await expect(conta(page)).toContainText(`Entrou como ${login.nome}`)
+  await conta(page).getByRole('button', { name: 'Sair', exact: true }).click()
+  await expect(conta(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()   // um toque só não sai
+  await conta(page).getByRole('button', { name: 'Sair?', exact: true }).click()
   await expect(formulario(page)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
   await expect(page.getByLabel('Senha')).toHaveValue('')
@@ -128,15 +141,17 @@ test('o "Sair?" volta a "Sair" sozinho, e quem ouve a tela é avisado do segundo
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  const dica = barra(page).getByText('Toque em Sair de novo para confirmar.')
+  await abrirAjustes(page)
+  await conta(page).getByRole('button', { name: 'Sair', exact: true }).click()
+  const dica = conta(page).getByText('Toque em Sair de novo para confirmar.')
   await expect(dica).toHaveCount(1)
   await expect(dica).toHaveAttribute('aria-live', 'polite')
   await page.clock.fastForward(3900)
-  await expect(barra(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()
+  await expect(conta(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()
   await page.clock.fastForward(200)
-  await expect(barra(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()
+  await expect(conta(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()
   await expect(dica).toHaveCount(0)
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // ninguém saiu
 })
 
@@ -146,15 +161,19 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
   await expect(page).toHaveURL(/tela=desejos/)
-  await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  await barra(page).getByRole('button', { name: 'Sair?', exact: true }).click()
+  // Uma parte pedida pelos Ajustes também fica com quem saiu.
+  await abrirAjustes(page)
+  await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: 'Categorias', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
+  await sair(page)
   await expect(formulario(page)).toBeVisible()
   expect(new URL(page.url()).search).toBe('')
 
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // a primeira tela, não Listas
-  await expect(barra(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()   // e não "Sair?"
+  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()   // a primeira tela, não Listas, nem os Ajustes
+  await abrirAjustes(page)
+  await expect(conta(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible()   // e não "Sair?"
 })
 
 test('quem não tem módulo nenhum vê o aviso e consegue sair', async ({ page }) => {
@@ -200,8 +219,7 @@ test('depois de sair com um aplicar em curso, nada mais pergunta por ele ao serv
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByText('Aplicando: recalculando as categorias…')).toBeVisible()
-  await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  await barra(page).getByRole('button', { name: 'Sair?', exact: true }).click()
+  await sair(page)
   await expect(formulario(page)).toBeVisible()
   const aoSair = andamentos
   // A rede sossega: com alguém ainda acompanhando, cada resposta puxaria outro pedido e ela nunca pararia.
@@ -209,17 +227,12 @@ test('depois de sair com um aplicar em curso, nada mais pergunta por ele ao serv
   expect(andamentos).toBeLessThanOrEqual(aoSair + 1)   // no máximo o pedido que já estava em voo
 })
 
-// A barra deslizante: cada item tem a largura natural e a letra de 16 px; o que não cabe rola de lado
-// dentro da lista, e o Sair fica fora dela, sempre à vista. A lista de itens vem da página, então um
-// módulo novo na barra não pede mudança aqui.
+// A barra deslizante: só os módulos (df-kzeez), cada item na largura natural e com a letra de 16 px; o
+// que não cabe rola de lado dentro da lista. A lista de itens vem da página, então um módulo novo na
+// barra não pede mudança aqui.
 const itensDaBarra = (page: Page) => barra(page).getByRole('listitem').getByRole('button')
-const sairDaBarra = (page: Page) => barra(page).getByRole('button', { name: /^Sair\??$/ })
 
 async function conferirBarra(page: Page, largura: number) {
-  const sair = (await sairDaBarra(page).boundingBox())!
-  expect(sair.x, 'Sair começa dentro da tela').toBeGreaterThanOrEqual(0)
-  expect(sair.x + sair.width, 'Sair termina dentro da tela').toBeLessThanOrEqual(largura)
-  expect(sair.width).toBeGreaterThanOrEqual(44)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   for (const item of await itensDaBarra(page).all()) {
     const nome = `${await item.textContent()} a ${largura} px`
@@ -236,7 +249,7 @@ async function esmaecido(page: Page) {
   return { esquerda: mascara.includes(`rgb(0, 0, 0) ${FAIXA}px`), direita: mascara.includes(`calc(100% - ${FAIXA}px)`) }
 }
 
-// O item cabe inteiro na parte nítida da lista: a que o Sair não cobre nem o esmaecido de uma borda.
+// O item cabe inteiro na parte nítida da lista: a que o esmaecido de uma borda não cobre.
 async function dentroDaLista(page: Page, item: Locator) {
   const dentro = (await item.boundingBox())!, fora = (await barra(page).getByRole('list').boundingBox())!
   const borda = await esmaecido(page)
@@ -244,18 +257,20 @@ async function dentroDaLista(page: Page, item: Locator) {
   return dentro.x >= inicio - 0.5 && dentro.x + dentro.width <= fim + 0.5
 }
 
-test('a barra do admin desliza: cada item na sua largura, o ativo sempre à vista e o Sair fixo', async ({ page }) => {
+test('a barra do admin tem só os módulos, desliza no iPhone de 320 px, cabe sem rolar a partir de 375 px e o ativo fica sempre à vista', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Listas', 'Agenda', 'Painel', 'Sair'])
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Listas', 'Agenda'])
   const lista = barra(page).getByRole('list')
   let rolou = false
   for (const largura of [320, 360, 375, 393, 430]) {
     await page.setViewportSize({ width: largura, height: 700 })
     await conferirBarra(page, largura)
-    rolou ||= await lista.evaluate(n => n.scrollWidth > n.clientWidth)
+    const naoCabe = await lista.evaluate(n => n.scrollWidth > n.clientWidth)
+    if (largura >= 375) expect(naoCabe, `a ${largura} px os módulos cabem sem rolar`).toBe(false)
+    rolou ||= naoCabe
     for (const item of await itensDaBarra(page).all()) {   // abre cada tela, a última também
       // O clique do Playwright rolaria até o item por conta própria: este não rola, então quem traz o
       // item à vista é a barra.
@@ -263,13 +278,8 @@ test('a barra do admin desliza: cada item na sua largura, o ativo sempre à vist
       await expect(item).toHaveAttribute('aria-current', 'page')
       await expect.poll(() => dentroDaLista(page, item), { message: `${await item.textContent()} a ${largura} px` }).toBe(true)
     }
-    await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
-    await expect(barra(page).getByRole('button', { name: 'Sair?', exact: true })).toBeVisible()
-    await conferirBarra(page, largura)
-    await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()   // o "Sair?" volta a "Sair"
-    await expect(barra(page).getByRole('button', { name: 'Sair', exact: true })).toBeVisible({ timeout: 6000 })
   }
-  expect(rolou, 'em alguma largura os itens não cabem e a lista rola').toBe(true)
+  expect(rolou, 'no iPhone de 320 px os itens não cabem e a lista rola').toBe(true)
 })
 
 test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que esconde', async ({ page }) => {
@@ -312,17 +322,63 @@ test('pelo teclado, o item focado vem à vista com o anel de foco inteiro', asyn
 
 test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?tela=admin')
+  await page.goto('?tela=agenda')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  const painel = barra(page).getByRole('button', { name: 'Painel', exact: true })
-  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
+  const agenda = barra(page).getByRole('button', { name: 'Agenda', exact: true })
+  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
   await girar(page, 568, 320)   // deitado, a lista alarga e o que estava rolado muda
-  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
-  // Em pé de novo, com a lista no começo: sem a barra trazer o ativo, o Painel ficaria além da borda.
+  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
+  // Em pé de novo, com a lista no começo: sem a barra trazer o ativo, a Agenda ficaria além da borda.
   await barra(page).getByRole('list').evaluate(n => { n.scrollLeft = 0 })
   await girar(page, 320, 568)
-  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
+  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
+})
+
+// O canto do cabeçalho (a engrenagem e o logo) fica inteiro na tela, à direita do título, em cada tela e
+// parte, do iPhone de 320 px para cima (df-kzeez). As medidas são das caixas: na emulação do celular a
+// janela cresce junto com o que passa dela, e comparar com innerWidth não pegaria nada.
+test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPhone de 320 px para cima', async ({ page }) => {
+  await page.goto('')
+  await preencher(page, login.nome, login.senha)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  const enderecos = ['?parte=transacoes', '?parte=resumo', '?parte=investimentos', '?parte=categorias', '?parte=conferencia',
+    '?parte=extratos', '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']
+  for (const largura of [320, 360, 375, 390]) {
+    await page.setViewportSize({ width: largura, height: 700 })
+    for (const endereco of enderecos) {
+      await page.goto(endereco)
+      const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
+      const titulo = page.getByRole('heading', { level: 1 })
+      await expect(titulo).toBeVisible()
+      const canto = (await engrenagem.locator('..').boundingBox())!, h1 = (await titulo.boundingBox())!
+      const onde = `${endereco} a ${largura} px`
+      expect(canto.x + canto.width, onde).toBeLessThanOrEqual(largura)
+      expect(await titulo.evaluate(n => n.scrollWidth <= n.clientWidth), `o texto do título cabe na caixa dele, ${onde}`).toBe(true)
+      expect(h1.x, onde).toBeGreaterThanOrEqual(0)
+      // Na mesma linha, o título termina antes do canto; numa página dos Ajustes, ele fica na linha de baixo.
+      if (h1.y < canto.y + canto.height) expect(h1.x + h1.width, onde).toBeLessThanOrEqual(canto.x)
+      else expect(h1.x + h1.width, onde).toBeLessThanOrEqual(largura)
+    }
+  }
+})
+
+test('fechar os Ajustes devolve a tela no ponto em que estava', async ({ page }) => {
+  await page.goto('')
+  await preencher(page, login.nome, login.senha)
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
+  await page.goto('?tela=agenda')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+  // Um conteúdo alto o bastante para rolar, onde quer que a agenda do esqueleto termine.
+  await page.evaluate(() => { document.body.style.minHeight = '3000px' })
+  await page.evaluate(() => window.scrollTo(0, 400))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400)
+  await abrirAjustes(page)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400)
 })
 
 // A barra só vê a largura nova num quadro desenhado (ResizeObserver). Deitar e voltar sem quadro no meio
@@ -334,12 +390,12 @@ async function girar(page: Page, width: number, height: number) {
 
 test('abrir com ?tela= de um item além da borda rola a barra até ele', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?tela=admin')
+  await page.goto('?tela=agenda')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  const painel = barra(page).getByRole('button', { name: 'Painel', exact: true })
-  await expect(painel).toHaveAttribute('aria-current', 'page')
-  await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
+  const agenda = barra(page).getByRole('button', { name: 'Agenda', exact: true })
+  await expect(agenda).toHaveAttribute('aria-current', 'page')
+  await expect.poll(() => dentroDaLista(page, agenda)).toBe(true)
 })
 
 test('quem tem um item só vê a barra como antes: no meio da lista, com a letra de 16 px, sem esmaecido', async ({ page }) => {
@@ -359,8 +415,7 @@ test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é d
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await barra(page).getByRole('button', { name: 'Sair', exact: true }).click()
-  await barra(page).getByRole('button', { name: 'Sair?', exact: true }).click()
+  await sair(page)
 
   await preencher(page, soLista.nome, soLista.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
