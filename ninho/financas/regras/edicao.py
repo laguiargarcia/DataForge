@@ -150,7 +150,7 @@ _NOMES = (T_CATEGORIAS, T_MAPEAMENTO, T_CORRECOES, T_EXPLICACOES, T_VERSAO)
 _TODAS = (*_NOMES, T_DONOS, T_APELIDOS)
 # As tabelas com as edições de uma pessoa: ter linha numa delas faz dela dona de edições.
 _EDITAVEIS = (*_NOMES[:-1], T_APELIDOS, T_DECISOES)
-# O que a adoção passa do dono provisório para a pessoa (a versão se soma à parte).
+# O que a adoção passa do dono provisório para a pessoa (a versão, à parte: a soma mais 1).
 _ADOTADAS = (*_EDITAVEIS, T_DONOS)
 # As colunas de cada tabela no esquema de antes das pessoas, na ordem em que eram lidas.
 _ANTIGAS = {
@@ -239,10 +239,12 @@ def _migrar(conn: sqlite3.Connection, herdeiro: str) -> None:
 
 
 def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
-    """As linhas do dono provisório passam para `herdeiro`, numa transação só. As versões se somam (nunca
-    volta: a soma é maior que cada uma, e as edições juntas não são as de nenhuma das duas, então
-    a versão aplicada deixa de valer). Se ele já tem linhas com a mesma chave não há como juntar sem
-    escolher, e recusa."""
+    """As linhas do dono provisório passam para `herdeiro`, numa transação só. A versão dele vira a soma
+    das duas mais 1: maior que a de antes dele, então nunca igual à que o pipeline aplicou para ele, e as
+    edições juntas não são as de nenhuma das duas, então a aplicada deixa de valer. Sem o mais 1, uma
+    semente do provisório (versão 0, a do finance_demo) deixaria a versão dele igual à aplicada e nada
+    pediria aplicar, com as tabelas publicadas ainda do provisório (df-8x0m.23.6.8.26). Se ele já tem
+    linhas com a mesma chave não há como juntar sem escolher, e recusa."""
     try:
         with conn:
             conn.execute(_ESCRITA)
@@ -250,7 +252,7 @@ def _adotar(conn: sqlite3.Connection, herdeiro: str) -> None:
                 conn.execute(f"UPDATE {tabela} SET pessoa = ? WHERE pessoa = ?", (herdeiro, DONO_PROVISORIO))  # noqa: S608 -- tabela é constante do módulo
             conn.execute(
                 f"INSERT INTO {T_VERSAO} (pessoa, numero, editado_em) "  # noqa: S608 -- tabela é constante do módulo
-                f"SELECT ?, numero, editado_em FROM {T_VERSAO} WHERE pessoa = ? "
+                f"SELECT ?, coalesce(max(numero), 0) + 1, max(editado_em) FROM {T_VERSAO} WHERE pessoa = ? "
                 "ON CONFLICT(pessoa) DO UPDATE SET numero = numero + excluded.numero, "
                 "editado_em = coalesce(max(editado_em, excluded.editado_em), editado_em, excluded.editado_em)",
                 (herdeiro, DONO_PROVISORIO))

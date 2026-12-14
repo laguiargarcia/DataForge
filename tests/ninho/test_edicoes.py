@@ -230,6 +230,16 @@ def test_com_duas_pessoas_com_financas_o_banco_sem_dono_nao_abre_e_diz_por_que(c
     assert banco.caminho(workspace).read_bytes() == antes
 
 
+def test_o_demo_adotado_pelo_servidor_sem_aplicar_depois_fica_pendente(cliente, workspace):
+    """df-8x0m.23.6.8.26: um servidor rodado à mão sobre um finance_demo. O lago foi aplicado só para o
+    dono provisório; a primeira leitura adota a semente (versão 0) para a ana, e ela tem que ver que falta
+    aplicar, porque as tabelas publicadas ainda dizem o provisório."""
+    tabela = workspace / "data" / "curated" / leitura.APLICADA
+    pl.read_delta(str(tabela)).with_columns(pessoa=pl.lit(edicao.DONO_PROVISORIO)).write_delta(str(tabela), mode="overwrite")
+    ana = cliente.get("/api/financas/edicoes", auth=AUTH).json()
+    assert (ana["versao"], ana["versao_aplicada"], ana["pendente"]) == (1, 0, True)
+
+
 def test_a_edicao_de_uma_pessoa_nao_aparece_nem_vira_pendente_para_a_outra(cliente, workspace):
     transacao, nova = _alvo(cliente, workspace)   # ana tem o dicionario semeado
     _dar_financas_ao_beto()

@@ -74,8 +74,8 @@ def preparar(home: Path) -> Path:
 def entregar_o_demo(workspace: Path, arquivo: Path) -> None:
     """The demo's edits and accounts, seeded for the placeholder owner, become the one person with the
     finance module in the app database at <arquivo>, and the apply job stamps her on the published
-    tables. The seed has version 0, so the adoption alone leaves her version equal to the applied one:
-    nothing would show pending while the tables still said the placeholder."""
+    tables, so the skeleton starts with nothing pending (the adoption alone would leave it pending:
+    df-8x0m.23.6.8.26)."""
     with banco.aberto(arquivo) as conn:
         financistas = [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
     with edicoes.aberto(workspace, financistas):   # opening with the list is what adopts

@@ -85,17 +85,17 @@ The decision is in [people-and-visibility.md](people-and-visibility.md), "Financ
   it writes as the only owner the database has, chosen inside the write's own transaction (`None` as
   the person: `_gravacao`), so a server adoption cannot fall between the choice and the write; with two
   it refuses (`Recusa`, "conflito"). The first server open with a list of exactly one person moves the
-  placeholder's rows to her; the two versions are added (never goes back, and it differs from the
-  applied one, since the merged edits are those of neither), so a database that got rows of both
-  heals on that open. With more than one person with the module the refusal says the way out that
+  placeholder's rows to her; her version becomes the two added plus 1 (above hers before, so never the
+  one applied for her, and the merged edits are those of neither), so a database that got rows of both
+  heals on that open and she sees that an apply is due. With more than one person with the module the refusal says the way out that
   exists: leave only one with the module (`python -m ninho pessoas modulos`) until the database is adopted.
   The seed of `finance_demo` (`carga_inicial`, and `semear_donos` for the synthetic accounts' owner) is
   written under the placeholder too, without raising its version (a seed is the starting point, not an
   edit); the adoption moves the placeholder's accounts (`contas_donos`) with its edits, so the
-  dictionary and the accounts stay one person's. A seed alone has version 0, so its adoption leaves
-  the adopter's version as it was and nothing shows pending, while the published tables still say the
-  placeholder until the next apply: the skeleton applies right after adopting (`scripts/dev/esqueleto.py`,
-  df-8x0m.23.6.8.14). With no placeholder row the open changes nothing (a test pins it: the adoption
+  dictionary and the accounts stay one person's. A seed alone has version 0; the plus 1 is what makes
+  its adoption show pending, since the published tables still say the placeholder until the next apply
+  (df-8x0m.23.6.8.26). The skeleton applies right after adopting (`scripts/dev/esqueleto.py`,
+  df-8x0m.23.6.8.14), so it starts with nothing pending. With no placeholder row the open changes nothing (a test pins it: the adoption
   once ran on the real database).
 - The pipeline opens read-only and migrates nothing. Per person (df-8x0m.23.6.8.5): `classify`
   classifies each account's transactions with the dictionary, rules and corrections of the account's
