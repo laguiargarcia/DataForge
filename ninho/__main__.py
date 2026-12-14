@@ -1,5 +1,5 @@
 """The ninho command, run on the server machine: ``python -m ninho pessoas <criar|senha|modulos|admin|sair|listar>``
-``python -m ninho financas contas-sem-dono <nome>`` and
+``python -m ninho financas <contas-sem-dono|triagem> <nome>`` and
 ``python -m ninho agenda <autorizar|agendas|marcar|desmarcar|contas>``.
 
 The only way to create a person or change a password (docs/architecture-v2/people-and-visibility.md):
@@ -11,6 +11,11 @@ command refuses when its input is not a terminal). The app database is
 (people-and-visibility.md, "Finances per person"): every published account nobody owns becomes
 <nome>'s. It says how many, never which: an account's id carries real digits. The workspace is
 ``--workspace`` or ``NINHO_WORKSPACE``; its lake is in ``NINHO_FINANCAS_ESTADO`` when set (``ninho.financas.pastas``).
+
+``financas triagem <nome> --relatorio <arquivo>`` marks as reviewed, with origin "triagem", the person's
+published transactions that pass the criteria of docs/caixas/casa.ninho.financasNinho.md and leaves the
+rest in the queue. It prints counts only; the detail goes to the report, which holds real values, so a
+path inside a git repository is refused.
 
 ``agenda`` authorizes a person's Google account and marks which calendars enter ninho and whose each
 one is (docs/caixas/casa.servidor.agenda.md). It never prints a secret, a code or a token.
@@ -24,7 +29,7 @@ import sys
 from pathlib import Path
 
 from ninho.agenda import contas, google
-from ninho.financas import donos, edicoes, leitura, pastas
+from ninho.financas import donos, edicoes, leitura, pastas, revisoes
 from ninho.servidor import banco, pessoas
 
 
@@ -102,6 +107,12 @@ def _parser() -> argparse.ArgumentParser:
                                    help="toda conta publicada que ainda não tem dono passa a ser da pessoa")
     sem_dono.add_argument("nome")
     sem_dono.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE; o lago fica em NINHO_FINANCAS_ESTADO, se definida)")
+    triagem = financas.add_parser("triagem", parents=[comum],
+                                  help="marca como conferidos pela checagem os lançamentos da pessoa que passam nos critérios")
+    triagem.add_argument("nome")
+    triagem.add_argument("--relatorio", required=True,
+                         help="o arquivo do relatório, sobrescrito se existir (tem valores reais: fora de qualquer repositório git)")
+    triagem.add_argument("--workspace", help="a pasta do workspace GetFinance (padrão: NINHO_WORKSPACE; o lago fica em NINHO_FINANCAS_ESTADO, se definida)")
     agenda = grupos.add_parser("agenda", help="as agendas do Google").add_subparsers(dest="acao", required=True)
     autorizar = agenda.add_parser("autorizar", parents=[comum], help="autoriza a conta do Google da pessoa (só leitura)")
     autorizar.add_argument("nome")
@@ -134,6 +145,56 @@ def _contas_sem_dono(args: argparse.Namespace) -> None:
     except edicoes.Recusa as erro:
         raise Erro(f"{erro}; nada mudou") from erro
     print(f"contas que ganharam dono: {marcadas} (de {achada[0]['nome']})" + ("; falta aplicar" if marcadas else ""))
+
+
+def _dentro_de_repositorio(caminho: Path) -> bool:
+    """Whether the path is inside a git repository: some folder above it holds a ``.git`` (a folder, or the
+    file of a worktree)."""
+    return any((pasta / ".git").exists() for pasta in caminho.resolve().parents)
+
+
+def _abrir_relatorio(texto: str):
+    """The report's file open for writing (an existing one is overwritten), before any mark is made, so a
+    path that cannot be written is refused with nothing changed."""
+    if not texto.strip():
+        raise Erro("--relatorio está vazio; nada mudou")
+    relatorio = Path(texto)
+    if relatorio.is_dir():
+        raise Erro("--relatorio é uma pasta; nada mudou")
+    if _dentro_de_repositorio(relatorio):
+        raise Erro("o relatório tem valores reais e não pode ficar dentro de um repositório; nada mudou")
+    try:
+        return relatorio.open("w", encoding="utf-8")
+    except OSError as erro:
+        raise Erro(f"não deu para abrir o relatório para escrita ({type(erro).__name__}); nada mudou") from erro
+
+
+def _triagem(args: argparse.Namespace) -> None:
+    with _abrir_relatorio(args.relatorio) as saida:
+        workspace = _workspace(args.workspace)
+        arquivo = _arquivo(args.banco)
+        if motivo := pastas.recusa(workspace, arquivo):
+            raise Erro(f"{motivo}; nada mudou")
+        with banco.aberto(arquivo) as conn:
+            pessoa = _pessoa(conn, args.nome)
+            financistas = [p["id"] for p in pessoas.listar(conn) if "financas" in p["modulos"]]
+        try:
+            linhas, suspeitos = revisoes.ler_do_lago(workspace, pessoa["id"])   # before any edits database is opened or created
+            dicionario = {c["subcategoria"] for c in edicoes.ler(workspace, pessoa["id"], financistas)["categorias"]}
+            with edicoes.aberto(workspace, financistas) as conn:   # the marks live with the edits, in the workspace's banco_app
+                resultado = revisoes.triar(conn, pessoa["id"], linhas, suspeitos, dicionario)
+        except leitura.TabelaAusente as erro:
+            raise Erro(f"o pipeline ainda não publicou {Path(str(erro)).name} neste workspace; nada mudou") from erro
+        except edicoes.Recusa as erro:
+            raise Erro(f"{erro}; nada mudou") from erro
+        try:
+            saida.write(revisoes.relatorio(resultado))
+        except OSError as erro:
+            raise Erro(f"as marcas foram feitas ({resultado.marcadas}), mas o relatório não foi escrito "
+                       f"({type(erro).__name__}); rode de novo: o relatório lista o que ficou na fila") from erro
+        por = ", ".join(f"{c}: {n}" for c, n in resultado.por_criterio().items())
+        print(f"marcadas agora: {resultado.marcadas}; já marcadas: {resultado.ja_marcadas}; "
+              f"ficaram na fila: {len(resultado.na_fila)} ({por}); relatório escrito")
 
 
 def _pessoa(conn: sqlite3.Connection, nome: str) -> dict:
@@ -219,7 +280,7 @@ def _agenda(args: argparse.Namespace) -> None:
 
 def _executar(args: argparse.Namespace) -> None:
     if args.grupo == "financas":
-        _contas_sem_dono(args)
+        (_triagem if args.acao == "triagem" else _contas_sem_dono)(args)
     elif args.grupo == "agenda":
         _executar_agenda(args)
     else:

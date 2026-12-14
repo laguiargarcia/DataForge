@@ -434,6 +434,16 @@ class Divisao(Transacao):
     outra_pessoa: str
 
 
+@rotas.get(_DIVISOES)
+def ver_divisoes(pessoa: Propria, conn: Conexao, workspace: Workspace) -> dict:
+    """The splits the person logged in is in, as who paid or as the other, and what each owes (``divisoes.ver``).
+    Only her own, the admin's too: ``?pessoa=`` of anyone else is 403."""
+    try:
+        return divisoes.ver(conn, workspace, pessoa["id"])
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+
+
 @rotas.put(_DIVISOES)
 def dividir(corpo: Divisao, pessoa: Propria, conn: Conexao, workspace: Workspace) -> dict:
     """Split an expense of the person logged in with another person of the house who has finances. Not an

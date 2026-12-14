@@ -2,27 +2,32 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   adicionar, anotar, apagar, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
   lerDesejos, lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, passoDoPresente,
-  type Anotacao, type Desejo, type Lista,
+  PRIORIDADES, type Anotacao, type Desejo, type Lista, type Prioridade,
 } from './api'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Canto } from '../Canto'
-import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
 // anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
 // recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
-// para outra lista, marcar realizado e apagar; numa lista de desejos de outra pessoa, "Vou dar este"
-// e depois "Dei" (o presente-surpresa em dois passos, df-8x0m.23.23.2, df-yataq). A lista é lida ao
-// abrir a tela e de novo cada vez que a tela ou a página volta a aparecer (src/dados.ts). Quem a monta
-// dá `key` com o id da lista: a tela de outra lista começa do zero.
+// para outra lista, marcar realizado e apagar (sem perguntar: o aviso oferece Desfazer, e o apagar só
+// vai ao servidor quando ele termina, df-d0b9v); numa lista de desejos, dar a prioridade (df-j8t5v), e
+// numa de outra pessoa, "Vou dar este" e depois "Dei" (o presente-surpresa em dois passos,
+// df-8x0m.23.23.2, df-yataq). A lista é lida ao abrir a tela e de novo cada vez que a tela ou a página
+// volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id da lista: a tela de outra lista
+// começa do zero.
 
 type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
-type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void }>
+/** aoApagar: um desejo foi apagado no servidor, talvez já fora desta tela (o apagar espera o aviso de
+ * Desfazer): o índice relê as suas contagens. */
+type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void; aoApagar: () => void }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (desejos: Desejo[]) => Desejo[]) => void
 
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
@@ -52,6 +57,17 @@ const mudado = (desejo: Desejo, mudancas: Partial<Desejo>) =>
 
 // A marca e o botão do presente seguem só o que o servidor manda: para o dono `presente` vem sempre
 // null, e a tela nunca adivinha (sem mudança otimista: uma suposição poderia piscar a marca errada).
+// A prioridade, com ícone e rótulo em texto: o servidor só a manda numa lista de desejos.
+function MarcaDaPrioridade({ desejo }: Readonly<{ desejo: Desejo }>) {
+  const prioridade = PRIORIDADES.find(p => p.valor === desejo.prioridade)
+  if (!prioridade) return null
+  return (
+    <p className="m-0 px-4 pb-2 text-[14px] text-secundario">
+      <span aria-hidden="true" className="text-texto">{prioridade.icone}</span> {prioridade.rotulo}
+    </p>
+  )
+}
+
 function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
   if (!desejo.presente) return null
   return (
@@ -63,7 +79,7 @@ function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
 
 type CartaoProps = Readonly<{
   desejo: Desejo; lista: Lista; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
-  opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar
+  opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar; apagar: () => void
 }>
 
 // Os botões de cada passo da marca: o que leva adiante, cheio; o que volta, discreto.
@@ -74,10 +90,9 @@ const BOTOES_DO_PRESENTE = {
   dei: [{ rotulo: 'Ainda não dei', acao: desfazerDado, classe: classeDesmarcar }],
 } as const
 
-function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar }: CartaoProps) {
+function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar, apagar }: CartaoProps) {
   const [nota, setNota] = useState('')
   const [titulo, setTitulo] = useState(desejo.titulo)
-  const [confirmando, setConfirmando] = useState(false)
   const campoNota = useRef<HTMLInputElement>(null)
   // O campo do título segue o título do servidor enquanto a pessoa não mexeu nele (a outra pode
   // tê-lo mudado); o que ela digitou e ainda não salvou fica, também quando salvar falha.
@@ -87,7 +102,6 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
     tituloVisto.current = desejo.titulo
   }, [desejo.titulo])
   useEffect(() => { if (aberto) setTitulo(tituloVisto.current) }, [aberto])
-  useEffect(() => { if (!aberto) setConfirmando(false) }, [aberto])
 
   const enviarNota = (evento: FormEvent) => {
     evento.preventDefault()
@@ -116,6 +130,11 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
     fechar()
     alterar(() => editar(desejo.id, { realizado: !desejo.realizado }), mudado(desejo, { realizado: !desejo.realizado }))
   }
+  // Sobe ou desce na lista: a ordem vem do servidor, na releitura.
+  const priorizar = (valor: string) => {
+    const prioridade = valor === '' ? null : Number(valor) as Prioridade
+    alterar(() => editar(desejo.id, { prioridade }), mudado(desejo, { prioridade }))
+  }
   const cheio = desejo.anotacoes.length >= LIMITE_ANOTACOES
   const passo = passoDoPresente(desejo, lista, eu)
 
@@ -128,6 +147,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
         </span>
         <Seta aberto={aberto} />
       </button>
+      <MarcaDaPrioridade desejo={desejo} />
       <MarcaDoPresente desejo={desejo} />
       {desejo.anotacoes.length > 0 && (
         <ul aria-label={`Anotações de ${desejo.titulo}`} className="m-0 px-4 pb-2 list-none flex flex-col">
@@ -167,6 +187,16 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
               {opcoes.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
             </select>
           </label>
+          {lista.tipo === 'desejos' && (
+            <label className="flex items-center gap-3">
+              <span className="shrink-0 text-secundario">Prioridade</span>
+              <select value={desejo.prioridade ?? ''} disabled={ocupado} onChange={e => priorizar(e.target.value)}
+                className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40">
+                <option value="">Sem prioridade</option>
+                {PRIORIDADES.map(p => <option key={p.valor} value={p.valor}>{p.icone} {p.rotulo}</option>)}
+              </select>
+            </label>
+          )}
           {passo && (
             <div className="flex flex-wrap items-center gap-2">
               {BOTOES_DO_PRESENTE[passo].map(b => (
@@ -181,28 +211,11 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
             <button type="button" disabled={ocupado} onClick={realizar} className={classeBotao}>
               {desejo.realizado ? 'Desmarcar realizado' : 'Realizado'}
             </button>
-            {!confirmando && (
-              <button type="button" disabled={ocupado} onClick={() => setConfirmando(true)}
-                className={`${classeDiscreto} text-alerta`}>
-                Apagar {nome}
-              </button>
-            )}
+            <button type="button" disabled={ocupado} onClick={() => { fechar(); apagar() }}
+              className={`${classeDiscreto} text-alerta`}>
+              Apagar {nome}
+            </button>
           </div>
-          {/* Apagar leva o item e as anotações de vez, também os da outra pessoa: só depois de confirmar. */}
-          {confirmando && (
-            <fieldset aria-label="Confirmar apagar" className="m-0 p-0 border-0 min-w-0">
-              <div className="rounded-[20px] bg-fundo px-4 py-3 flex flex-wrap items-center justify-end gap-2">
-                <p className="m-0 basis-full min-w-0 break-words">Apagar “{desejo.titulo}”?</p>
-                <button type="button" onClick={() => setConfirmando(false)} className={`${classeDiscreto} text-secundario`}>
-                  Cancelar
-                </button>
-                <button type="button" disabled={ocupado} className={classeBotao}
-                  onClick={() => { fechar(); alterar(() => apagar(desejo.id), ds => ds.filter(d => d.id !== desejo.id)) }}>
-                  Apagar
-                </button>
-              </div>
-            </fieldset>
-          )}
         </div>
       )}
     </li>
@@ -212,7 +225,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
 /** Como se chama um item da lista: "desejo" numa lista de desejos, "item" numa simples. */
 const nomeDoItem = (lista: Lista) => (lista.tipo === 'desejos' ? 'desejo' : 'item')
 
-export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
+export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Props) {
   // Estável por lista: a releitura da tela depende dela.
   const lerDados = useCallback((): Promise<Dados> =>
     Promise.all([lerDesejos(doIndice.id), lerListas(), lerPessoas()])
@@ -236,8 +249,19 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
     const de = donoDaLista(l, pessoas)
     return { id: l.id, rotulo: de ? `${l.nome} · ${de}` : l.nome }
   })
-  const abertos = dados?.desejos.filter(d => !d.realizado) ?? []
-  const realizados = dados?.desejos.filter(d => d.realizado) ?? []
+  // Apagar some na hora e só vai ao servidor quando o aviso termina sem Desfazer (df-d0b9v): o servidor
+  // apaga de vez, com as anotações e a marca de presente da outra pessoa, e o Desfazer devolve tudo.
+  const { aviso, oferecer } = useDesfazer()
+  const [apagados, setApagados] = useState<ReadonlySet<string>>(new Set())
+  const voltar = (id: string) => setApagados(s => new Set([...s].filter(x => x !== id)))
+  const apagarDesejo = (d: Desejo) => {
+    setApagados(s => new Set(s).add(d.id))
+    oferecer(`“${d.titulo}” foi apagado`, () => voltar(d.id),
+      () => alterar(() => apagar(d.id).finally(() => { voltar(d.id); aoApagar() }), ds => ds.filter(x => x.id !== d.id)))
+  }
+  const visiveis = dados?.desejos.filter(d => !apagados.has(d.id)) ?? []
+  const abertos = visiveis.filter(d => !d.realizado)
+  const realizados = visiveis.filter(d => d.realizado)
 
   // O item vai para esta lista mesmo antes de ela chegar; recusado, o texto volta ao campo.
   const enviar = (evento: FormEvent) => {
@@ -257,7 +281,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const chave = (d: Desejo) => `${d.id}:${d.realizado}`
   const cartao = (d: Desejo) => (
     <Cartao key={d.id} desejo={d} lista={lista} eu={eu.id} aberto={aberto === chave(d)} opcoes={opcoes} nome={nome}
-      ocupado={ocupado} alterar={alterar}
+      ocupado={ocupado} alterar={alterar} apagar={() => apagarDesejo(d)}
       alternar={() => setAberto(a => (a === chave(d) ? null : chave(d)))} fechar={() => setAberto(null)} />
   )
 
@@ -274,16 +298,19 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
             </div>
             <Canto />
           </div>
-          <form className="flex gap-2" onSubmit={enviar}>
-            <input ref={campo} type="text" aria-label={`Novo ${nome}`} placeholder={`Novo ${nome}`} value={texto}
-              maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
-              className={`${classeCampo} bg-cartao`} />
-            <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
-          </form>
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+      <PertoDoPolegar>
+        <form className="flex gap-2" onSubmit={enviar}>
+          <input ref={campo} type="text" aria-label={`Novo ${nome}`} placeholder={`Novo ${nome}`} value={texto}
+            maxLength={LIMITE_TITULO} enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
+            className={`${classeCampo} bg-cartao`} />
+          <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
+        </form>
+      </PertoDoPolegar>
+
+      <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
@@ -317,6 +344,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
           )}
         </section>
       </main>
+      {aviso}
     </div>
   )
 }

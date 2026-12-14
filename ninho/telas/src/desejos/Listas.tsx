@@ -98,7 +98,7 @@ export function Listas({ aberta, eu }: Props) {
   const [listaAberta, setListaAberta] = useState<Lista | null>(null)
   const [criando, setCriando] = useState(false)
   const [vendoPresentes, setVendoPresentes] = useState(false)
-  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
+  const { carga, ocupado, falha, reler, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   const pessoas = dados?.pessoas ?? []
@@ -144,7 +144,7 @@ export function Listas({ aberta, eu }: Props) {
         <MeusPresentes grupos={presentes.grupos} faltam={presentes.faltam} ocupado={ocupado} aoVoltar={() => verPresentes(false)}
           alterar={(acao, antes) => alterar(acao, antes && (v => ({ ...v, desejos: antes(v.desejos) })))} />
       )}
-      {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} />}
+      {listaAberta && <Desejos key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} aoApagar={reler} />}
     </>
   )
 }

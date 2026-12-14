@@ -29,6 +29,7 @@ class Edicao(BaseModel, extra="forbid"):
     titulo: str | None = None
     lista_id: str | None = None
     realizado: StrictBool | None = None   # only JSON true or false
+    prioridade: StrictInt | None = None   # 1, 2 or 3; null clears it
 
 
 class NovaAnotacao(BaseModel, extra="forbid"):
@@ -134,7 +135,8 @@ def adicionar(corpo: NovoDesejo, conn: Conexao, quem: Pessoa, casa: DaCasa) -> d
 
 @rotas.patch("/{id_}")
 def editar(id_: str, corpo: Edicao, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
-    """Change the title, its list (moving it) or whether it is fulfilled; only the fields sent change."""
+    """Change the title, its list (moving it), whether it is fulfilled or its priority; only the fields
+    sent change."""
     try:
         return desejos.editar(conn, id_, corpo.model_dump(exclude_unset=True), quem["id"], casa)
     except desejos.Invalido as erro:

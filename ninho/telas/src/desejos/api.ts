@@ -26,9 +26,22 @@ export type Desejo = {
   criado_em: string
   anotacoes: Anotacao[]
   presente: Presente | null
+  /** null sem prioridade, e sempre numa lista simples (o servidor guarda a de antes e não a manda). */
+  prioridade: Prioridade | null
 }
 
-export type Edicao = { titulo?: string; lista_id?: string; realizado?: boolean }
+/** A prioridade de um desejo numa lista de desejos (df-j8t5v): 1 "Em dúvida", 2 "Seria bom", 3 "Quero muito". */
+export type Prioridade = 1 | 2 | 3
+
+/** Cada prioridade com o seu rótulo e o seu ícone (estrelas: quantas, tanto quer), da maior para a menor:
+ * a marca nunca é só cor. */
+export const PRIORIDADES: readonly { valor: Prioridade; rotulo: string; icone: string }[] = [
+  { valor: 3, rotulo: 'Quero muito', icone: '★★★' },
+  { valor: 2, rotulo: 'Seria bom', icone: '★★' },
+  { valor: 1, rotulo: 'Em dúvida', icone: '★' },
+]
+
+export type Edicao = { titulo?: string; lista_id?: string; realizado?: boolean; prioridade?: Prioridade | null }
 
 /** Uma lista, como o servidor a manda a quem a vê (uma lista escondida de alguém nunca chega a essa
  * pessoa). `dono` é o id de uma pessoa, ou null para os dois; `escondida_de`, o de quem não a vê. */

@@ -17,7 +17,7 @@ function falso(...respostas: Response[]) {
 const desejo = (titulo: string, lista_id = 'l1', realizado = false): Desejo => ({
   id: titulo, titulo, lista_id, adicionado_por: 'ana', realizado,
   realizado_em: realizado ? '2026-11-24T11:00:00+00:00' : null, criado_em: '2026-11-24T10:00:00+00:00',
-  anotacoes: [{ id: 'n1', texto: 'https://exemplo.invalid/a', link: true }], presente: null,
+  anotacoes: [{ id: 'n1', texto: 'https://exemplo.invalid/a', link: true }], presente: null, prioridade: null,
 })
 
 const lista = (id: string, mudancas: Partial<Lista> = {}): Lista => ({
