@@ -175,8 +175,9 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # task's rc is rendered, in {failed_tasks_summary}), and the env file read with encoding "UTF-8" (one
 # codec). Declined: the wording of the success output and of the no-channel
 # error (tests check they name the channels). Mutants that time out (Hypothesis shrinks the failing
-# example) are caught, and the score leaves them out: 232 killed of 242 judged, 10 timeouts.
-min_score = 0.9586
+# example) are caught, and the score leaves them out: 227 killed of 237 judged, 9 timeouts. df-finae
+# removed the no-run-id branches, whose mutants were all killed: 232/242 -> 227/237, same survivors.
+min_score = 0.9578
 # Timeouts come after (tests' seconds + 1) x 15 by default; 3 ends them sooner (df-n8ac.42), and
 # turns 6 slow kills into timeouts, so the score went 219/229 -> 213/223 with the same survivors.
 timeout_multiplier = 3
