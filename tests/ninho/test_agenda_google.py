@@ -58,6 +58,18 @@ def test_acesso_renova_com_o_refresh_token():
         "grant_type": "refresh_token", "refresh_token": "refresh-falso", "client_id": ID, "client_secret": SEGREDO}
 
 
+@pytest.mark.parametrize("status, corpo, reautorizar", [
+    (400, {"error": "invalid_grant", "error_description": "Token has been expired or revoked."}, True),
+    (400, {"error": "invalid_request"}, False),
+    (500, {"error": {"message": "Backend Error"}}, False),
+    (503, None, False)])
+def test_so_o_token_morto_pede_para_reautorizar(status, corpo, reautorizar):
+    cliente, _ = _cliente(_json(corpo, status) if corpo else lambda _p: httpx.Response(status, text="fora"))
+    with pytest.raises(google.ErroGoogle) as erro:
+        google.acesso(ID, SEGREDO, "refresh-falso", cliente)
+    assert (erro.value.status, erro.value.reautorizar) == (status, reautorizar)
+
+
 def test_agendas_junta_todas_as_paginas_e_manda_o_acesso():
     paginas = {None: {"items": [{"id": "a@example.test", "summary": "Casa", "accessRole": "owner"}],
                       "nextPageToken": "p2"},

@@ -37,8 +37,8 @@ that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
   - No command prints the secret, the code or a token.
 - `ninho/agenda/eventos.py`, the copy of the events, in the app database, tables created on first use:
   `agenda_eventos` (calendar, event id, title, start, end, all-day, place; key calendar + event id)
-  and `agenda_copias` (one row per calendar: when it was copied, when it was last tried and the error
-  of that try).
+  and `agenda_copias` (one row per calendar: when it was copied, when it was last tried, the error
+  of that try and `reautorizar`, whether that error asks to authorize the account again).
   - `atualizar(conn, agora)` (`agora` a timezone-aware UTC datetime) remakes the copy of each marked
     calendar never tried or last tried, with success or not, more than five minutes ago, with the window from seven
     days before to ninety days after `agora`. One access token is asked per account per call. The
@@ -47,10 +47,11 @@ that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
     old copy time, gets the error text noted and waits the five minutes like any other, so a Google
     that hangs is not asked again by every request; the other calendars go on. A successful copy clears the error. An unmarked calendar loses its rows on the
     next call.
-  - `listar(conn, de, ate)` (`AAAA-MM-DD`) returns `{eventos, copiado_em, desatualizada}`: the events
+  - `listar(conn, de, ate)` (`AAAA-MM-DD`) returns `{eventos, copiado_em, desatualizada, reautorizar}`: the events
     that touch those days, each with the `de_quem` of its calendar, `copiado_em` the oldest copy
     among the calendars (None while one was never copied) and `desatualizada` true when a calendar's
-    last try failed. Days are compared as the first ten characters Google wrote (the end is exclusive: an
+    last try failed; `reautorizar` the ids of the people whose account failed that way on the last try (df-5zh6l).
+    Days are compared as the first ten characters Google wrote (the end is exclusive: an
     all-day event's end date and an end at midnight sharp do not touch that day); the order is by the written start text.
 - `ninho/agenda/rotas.py`, the route `GET /api/agenda/eventos?de=AAAA-MM-DD&ate=AAAA-MM-DD`, mounted
   behind the login and the module `agenda` (403 without it, 401 without a session, 503 without
@@ -63,7 +64,7 @@ that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
   - **Only the copied window has events**: 7 days back to 90 ahead of the last copy. A request
     outside it is answered 200 with an empty list and `desatualizada` false, which does not tell
     "nothing scheduled" from "not copied"; the 400-day limit only bounds the query.
-  - The answer is `{eventos, copiado_em, desatualizada, sem_conta}`: `eventos` and the two keys in the middle are what
+  - The answer is `{eventos, copiado_em, desatualizada, reautorizar, sem_conta}`: all but `sem_conta` are what
     `listar` returns (each event keeps `fonte`, `id`, `titulo`, `inicio`, `fim`, `dia_inteiro`, `local`
     and `de_quem`, the id of a person or `conjunto`; the screen has the names from `GET /api/pessoas`).
     `fonte` is the Google id of the calendar, often an e-mail address of someone of the house: with
@@ -74,7 +75,7 @@ that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
     waits (up to ~20 s per account or calendar). The handler is a plain `def`, so FastAPI runs it in
     its thread pool.
   - With nobody authorized (`contas.contas` empty) the answer is 200 with `eventos: []`,
-    `copiado_em: null`, `desatualizada: false` and `sem_conta: true`, and Google is not called; in
+    `copiado_em: null`, `desatualizada: false`, `reautorizar: []` and `sem_conta: true`, and Google is not called; in
     every other case `sem_conta` is false.
   - A `sqlite3.OperationalError` out of `atualizar` (the database locked by another writer for more
     than five seconds) is not a 500: the route still reads the copy and answers it with
@@ -109,7 +110,11 @@ browser's return is a request to the local server on `127.0.0.1`. None talks to 
 - Without the Google Calendar API enabled in the Google Cloud project, Google answers 403 even
   when the scope was granted. `ErroGoogle` says so in its message.
 - Every failure of a call (an error status, the network, an answer that is not what was expected)
-  is an `ErroGoogle`; its `status` is 0 when Google gave no answer.
+  is an `ErroGoogle`; its `status` is 0 when Google gave no answer. Only `invalid_grant` (the refresh
+  token expired or was revoked) sets its `reautorizar`: retrying cannot help, so the screen asks for
+  `agenda autorizar` on the server; any other failure (Google down, a 5xx) is retried after five
+  minutes and the screen shows the copy as outdated (df-5zh6l). An account with no credentials counts as
+  `reautorizar` too.
 - The link of authorization must be copied whole: a terminal can cut its last parameter, and
   without `state` the return is refused.
 - `conjunto` is a word of the command: a person with that name cannot be marked as the owner of a
