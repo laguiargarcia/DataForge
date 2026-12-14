@@ -1,10 +1,12 @@
 """`diff-cover`: changed lines that no test runs, before a PR (df-ahua.7).
 
-Runs each suite as CI does, each in its own pytest process: the engine tests with branch coverage of
-dataforge/ (the tests job), and the tests of each workspace that has its own pytest.ini with branch
-coverage of its scripts/ (tests-getfinance; df-xkhx.3: a workspace's `tests` package cannot share a
-process with the engine's). Then diff-cover on the change against a branch, over all their reports
-(default origin/main; committed, staged and unstaged edits).
+Runs each suite as CI does, each in its own pytest process: the engine tests (tests-shard), and the
+tests of each workspace that has its own pytest.ini (tests-getfinance; df-xkhx.3: a workspace's `tests`
+package cannot share a process with the engine's). Each measures branch coverage of dataforge/ and
+ninho/ (df-0gtj.1), and a workspace's also of its scripts/. Then diff-cover on the change against a
+branch, over all their reports (default origin/main; committed, staged and unstaged edits): a line
+is listed only when every report that measures it says it was not run, so measuring a folder in
+more than one suite adds no false finding.
 Exit 0 every changed line and branch is covered, 1 some are not (listed), 2 the tests failed or a
 tool broke. SonarQube Cloud judges the same on the PR; this is the local, earlier answer.
 """
@@ -21,6 +23,7 @@ import finance_workspace as workspaces  # where the workspaces are: every folder
 from common import Config, ToolError
 
 ENGINE_TESTS = ["tests", "-m", "not integration", "--ignore-glob=tests/test_gui_*", "-q"]
+PRODUCT = ["dataforge", "ninho"]  # what CI measures: the finance workspace's tests also reach ninho/financas/
 WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (workspaces.folders): it has its own suite
 BELOW = "Coverage is below"  # diff-cover's message when --fail-under is not met; any other exit 1 is an error
 
@@ -32,23 +35,23 @@ def _run(cmd: list[str], config: Config, env: dict[str, str]) -> subprocess.Comp
         raise ToolError(f"cannot run {cmd[0]}: {exc}") from exc
 
 
-def suites(config: Config) -> list[tuple[str, list[str], str]]:
-    """(name, pytest arguments, coverage source) of each suite: the engine's, then each workspace's."""
-    return [("engine", ENGINE_TESTS, "dataforge")] + [
-        (ws, [ws, "-m", "not integration", "-q"], f"{ws}/scripts")
+def suites(config: Config) -> list[tuple[str, list[str], list[str]]]:
+    """(name, pytest arguments, coverage sources) of each suite: the engine's, then each workspace's."""
+    return [("engine", ENGINE_TESTS, PRODUCT)] + [
+        (ws, [ws, "-m", "not integration", "-q"], [f"{ws}/scripts", *PRODUCT])
         for ws in workspaces.folders(config.repo) if (config.repo / ws / WORKSPACE_INI).is_file()]
 
 
 def main(config: Config, compare_branch: str) -> int:
     with tempfile.TemporaryDirectory(prefix="testloop-") as tmp:
         reports = []
-        for i, (name, args, source) in enumerate(suites(config)):
+        for i, (name, args, sources) in enumerate(suites(config)):
             xml = Path(tmp) / f"coverage-{i}.xml"
             # The coverage data stays in tmp, so a .coverage the developer keeps is not overwritten.
             env = {**os.environ, **config.env, "COVERAGE_FILE": str(Path(tmp) / f".coverage-{i}")}
             tests = _run([
                 config.python, "-m", "pytest", *config.pytest_args, *args,
-                f"--cov={source}", "--cov-branch", f"--cov-report=xml:{xml}",
+                *(f"--cov={source}" for source in sources), "--cov-branch", f"--cov-report=xml:{xml}",
             ], config, env)
             if tests.returncode != 0 or not xml.is_file():
                 raise ToolError(f"{name} tests failed (pytest exit {tests.returncode}):\n{(tests.stdout + tests.stderr)[-2000:]}")
