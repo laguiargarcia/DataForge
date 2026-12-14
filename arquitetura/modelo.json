@@ -2525,7 +2525,8 @@
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/desejos/Desejos.tsx",
-          "ninho/telas/src/desejos/Listas.tsx"
+          "ninho/telas/src/desejos/Listas.tsx",
+          "ninho/telas/src/desejos/MeusPresentes.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.desejosTelasAlvo",
@@ -2586,7 +2587,8 @@
           "ninho/telas/src/financas/Extratos.tsx",
           "ninho/telas/src/financas/Investimentos.tsx",
           "ninho/telas/src/financas/Resumo.tsx",
-          "ninho/telas/src/financas/Transacoes.tsx"
+          "ninho/telas/src/financas/Transacoes.tsx",
+          "ninho/telas/src/financas/Historico.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
@@ -2597,7 +2599,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2610,7 +2612,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "technology": null,
-      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)"
+      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)"
     },
     {
       "description": null,
@@ -3695,7 +3697,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/rotas.py"
+        "codigo": [
+          "ninho/financas/rotas.py",
+          "ninho/financas/divisoes.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "tags": [],
@@ -5107,7 +5112,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/rotas.py"
+        "codigo": [
+          "ninho/financas/rotas.py",
+          "ninho/financas/divisoes.py"
+        ]
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",
       "tags": [],
@@ -6255,7 +6263,8 @@
         "codigo": [
           "ninho/telas/src/desejos/api.ts",
           "ninho/telas/src/desejos/Desejos.tsx",
-          "ninho/telas/src/desejos/Listas.tsx"
+          "ninho/telas/src/desejos/Listas.tsx",
+          "ninho/telas/src/desejos/MeusPresentes.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.desejosTelasHoje",
@@ -6266,7 +6275,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6280,7 +6289,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.financasNinhoHoje",
       "technology": null,
-      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)"
+      "title": "Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)"
     },
     {
       "description": null,
@@ -6317,7 +6326,8 @@
           "ninho/telas/src/financas/Extratos.tsx",
           "ninho/telas/src/financas/Investimentos.tsx",
           "ninho/telas/src/financas/Resumo.tsx",
-          "ninho/telas/src/financas/Transacoes.tsx"
+          "ninho/telas/src/financas/Transacoes.tsx",
+          "ninho/telas/src/financas/Historico.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.financasTelasHoje",

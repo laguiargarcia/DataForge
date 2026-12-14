@@ -782,7 +782,7 @@ def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_apelidos_na_migracao(tmp_p
 # ---------------------------------------------------------------------------- o prefixo do módulo (df-oh8va)
 _SETE = ["apelidos_investimento", "categorias", "contas_donos", "correcoes", "explicacoes", "mapeamento", "versao"]
 # As de um banco aberto agora: as sete e as que já nasceram com o prefixo (df-5exw.9).
-_PREFIXADAS = sorted(f"financas_{t}" for t in [*_SETE, "decisoes"])
+_PREFIXADAS = sorted(f"financas_{t}" for t in [*_SETE, "decisoes", "historico"])
 
 
 def _tabelas(caminho):

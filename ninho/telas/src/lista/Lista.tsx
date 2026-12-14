@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, desfazerLimpeza, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar,
+  adicionar, apagar, desfazerLimpeza, foraDaLista, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, sugerir,
   type Comprado, type Item, type Lista as ListaDeCompras,
 } from './api'
 import { useDados } from '../dados'
@@ -17,6 +17,9 @@ import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 // da lista: a tela de outra lista começa do zero.
 
 type Dados = { itens: Item[]; listas: ListaDeCompras[]; historico: Comprado[] }
+
+const LIMITE_HISTORICO = 30   // os comprados por último que o histórico mostra
+const LIMITE_SUGESTOES = 8
 type Props = Readonly<{ aberta: boolean; lista: ListaDeCompras; aoVoltar: () => void }>
 
 
@@ -61,37 +64,41 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
   const { aviso, oferecer } = useDesfazer()
   const campo = useRef<HTMLInputElement>(null)
 
-  const enviar = (evento: FormEvent) => {
-    evento.preventDefault()
-    const novo = texto.trim()
-    if (!novo) return
-    // O campo limpa na hora e fica com o foco (também pelo botão, que se desabilita com o campo vazio)
-    // para o próximo item; se o servidor recusar, o texto volta. Adicionar não espera outra mudança
-    // terminar (não olha `ocupado`): quem vai ditando a compra põe um item atrás do outro.
-    campo.current?.focus()
+  // O campo limpa na hora e, quando a pessoa digitava, fica com o foco para o próximo item (também pelo
+  // botão, que se desabilita com o campo vazio); um toque num frequente não abre o teclado. Se o servidor
+  // recusar, o texto volta. Adicionar não espera outra mudança terminar (não olha `ocupado`): quem vai
+  // ditando a compra põe um item atrás do outro.
+  const acrescentar = (novo: string) => {
+    if (texto.trim()) campo.current?.focus()
     setTexto('')
     alterar(() => adicionar(novo, lista.id).catch((e: unknown) => {
       setTexto(atual => atual || novo)
       throw e
     }))
   }
+  const enviar = (evento: FormEvent) => {
+    evento.preventDefault()
+    if (texto.trim()) acrescentar(texto.trim())
+  }
 
   const dados = carga.fase === 'ok' ? carga.valor : null
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu.
   const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
   const { faltam, comprados } = separar(dados?.itens ?? [], lista.id)
-  // O histórico desta lista, sem o que já está nela de novo.
-  const naLista = new Set([...faltam, ...comprados].map(i => i.texto.toLocaleLowerCase()))
-  const historico = (dados?.historico ?? []).filter(c => c.lista_id === lista.id && !naLista.has(c.texto.toLocaleLowerCase()))
+  // O histórico desta lista sem o que já está nela de novo; dele vêm os frequentes (campo vazio) e as
+  // sugestões ao digitar, comparando sem acento nem caixa (df-w96xp).
+  const historico = foraDaLista(dados?.historico ?? [], lista.id, [...faltam, ...comprados])
+  const sugeridos = sugerir(historico, texto, LIMITE_SUGESTOES)
+  const recentes = historico.slice(0, LIMITE_HISTORICO)
 
   // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer.
+  const oferecerDevolver = (ids: string[]) => {
+    if (ids.length === 0) return
+    oferecer(ids.length === 1 ? '1 item foi para o histórico' : `${ids.length} itens foram para o histórico`,
+      () => alterar(() => desfazerLimpeza(ids)))
+  }
   const limpar = () => alterar(
-    () => limparComprados(lista.id).then(ids => {
-      if (ids.length > 0) {
-        oferecer(ids.length === 1 ? '1 item foi para o histórico' : `${ids.length} itens foram para o histórico`,
-          () => alterar(() => desfazerLimpeza(ids)))
-      }
-    }),
+    () => limparComprados(lista.id).then(oferecerDevolver),
     itens => itens.filter(i => !(i.lista_id === lista.id && i.comprado)))
 
   return (
@@ -110,6 +117,19 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
               className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario" />
             <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
           </form>
+          {sugeridos.length > 0 && (
+            <ul aria-label={texto.trim() ? 'Sugestões' : 'Frequentes'} className="m-0 -mx-4 px-4 list-none flex gap-2 overflow-x-auto">
+              {sugeridos.map(c => (
+                <li key={c.texto} className="shrink-0">
+                  {/* Ocupado, o toque espera: dois toques rápidos não põem o item duas vezes. */}
+                  <button type="button" disabled={ocupado} onClick={() => acrescentar(c.texto)}
+                    className="h-11 px-4 rounded-[999px] bg-cartao border border-linha text-texto disabled:opacity-40">
+                    {c.texto}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </header>
 
@@ -147,11 +167,11 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
               </ul>
             </>
           )}
-          {historico.length > 0 && (
+          {recentes.length > 0 && (
             <details className="flex flex-col gap-3">
-              <summary className="cursor-pointer py-3 font-semibold text-secundario">Histórico ({historico.length})</summary>
+              <summary className="cursor-pointer py-3 font-semibold text-secundario">Histórico ({recentes.length})</summary>
               <ul aria-label="Histórico" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
-                {historico.map(c => (
+                {recentes.map(c => (
                   <li key={c.texto} className="flex items-center gap-2 min-h-14 pl-4 pr-1 border-b border-linha last:border-b-0">
                     <span className="flex-1 min-w-0 break-words">{c.texto}</span>
                     <button type="button" aria-label={`Comprar de novo ${c.texto}`} disabled={ocupado}

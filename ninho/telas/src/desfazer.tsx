@@ -37,7 +37,7 @@ export function useDesfazer() {
     trocar({ mensagem, desfazer, fazer }), [trocar])
 
   const aviso = (
-    <div role="status" className="fixed inset-x-0 z-30 px-4 pointer-events-none bottom-[calc(68px+env(safe-area-inset-bottom))]">
+    <output className="block fixed inset-x-0 z-30 px-4 pointer-events-none bottom-[calc(68px+env(safe-area-inset-bottom))]">
       {oferta && (
         <div onFocus={() => setPausado(true)} onBlur={() => setPausado(false)}
           onPointerEnter={() => setPausado(true)} onPointerLeave={() => setPausado(false)}
@@ -48,7 +48,7 @@ export function useDesfazer() {
           </button>
         </div>
       )}
-    </div>
+    </output>
   )
   return { aviso, oferecer }
 }
