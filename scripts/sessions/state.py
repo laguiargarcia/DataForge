@@ -364,6 +364,20 @@ def own_transcript(transcript: str | None) -> str | None:
     return path if path.startswith(root) and path.endswith(".jsonl") else None
 
 
+def transcript_tail(transcript: str | None) -> str:
+    """The last TRANSCRIPT_TAIL bytes of a Claude Code transcript, or "" (not one, or unreadable)."""
+    path = own_transcript(transcript)
+    if path is None:
+        return ""
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - TRANSCRIPT_TAIL))
+            return f.read().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
 def continued_in(transcript: str | None) -> str | None:
     """The session that took this conversation over, or None.
 
@@ -372,18 +386,8 @@ def continued_in(transcript: str | None) -> str | None:
     `continued-in` record naming the new session (df-5ra8k). A turn after that record means the old
     session was resumed and the conversation went on there: then nothing took it over.
     """
-    path = own_transcript(transcript)
-    if path is None:
-        return None
-    try:
-        with open(path, "rb") as f:
-            f.seek(0, os.SEEK_END)
-            f.seek(max(0, f.tell() - TRANSCRIPT_TAIL))
-            tail = f.read().decode("utf-8", "replace")
-    except OSError:
-        return None
     found, since = None, ""
-    for line in tail.splitlines():
+    for line in transcript_tail(transcript).splitlines():
         if not any(f'"{kind}"' in line for kind in ("continued-in", *TURN_TYPES)):
             continue
         with contextlib.suppress(ValueError):
