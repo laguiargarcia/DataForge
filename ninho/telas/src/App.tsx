@@ -3,6 +3,7 @@ import { Painel } from './admin/Painel'
 import { Agenda } from './agenda/Agenda'
 import { Listas } from './desejos/Listas'
 import { Entrar } from './Entrar'
+import { Esqueleto } from './Esqueleto'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
 import { Financas } from './financas/Financas'
 import { Indice as Compras } from './lista/Indice'
@@ -183,7 +184,13 @@ export function App() {
     history.replaceState(null, '', busca ? `?${busca}` : location.pathname)
   }, [tela, inicial])
 
-  if (carga.fase === 'carregando') return <Aviso texto="Carregando…" />
+  if (carga.fase === 'carregando') {
+    return (
+      <main className="min-h-dvh bg-fundo px-4 pt-[max(24px,env(safe-area-inset-top))]">
+        <Esqueleto className="max-w-[480px] mx-auto rounded-[14px] bg-cartao" />
+      </main>
+    )
+  }
   if (carga.fase === 'fora') return <Entrar aoEntrar={entrar} />
   if (carga.fase === 'erro') return <Aviso texto={`Não foi possível saber quem entrou: ${carga.mensagem}`} botao={{ rotulo: 'Tentar de novo', aoTocar: entrar }} />
   if (tela === null) {

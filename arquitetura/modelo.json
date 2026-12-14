@@ -368,6 +368,7 @@
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
           "ninho/telas/src/desfazer.tsx",
+          "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
@@ -2051,6 +2052,7 @@
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
           "ninho/telas/src/desfazer.tsx",
+          "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
@@ -2576,7 +2578,13 @@
           "ninho/telas/src/financas/extratosLogica.ts",
           "ninho/telas/src/financas/Financas.tsx",
           "ninho/telas/src/financas/deQuem.ts",
-          "ninho/telas/src/financas/avisosLogica.ts"
+          "ninho/telas/src/financas/avisosLogica.ts",
+          "ninho/telas/src/financas/Categorias.tsx",
+          "ninho/telas/src/financas/Conferencia.tsx",
+          "ninho/telas/src/financas/Extratos.tsx",
+          "ninho/telas/src/financas/Investimentos.tsx",
+          "ninho/telas/src/financas/Resumo.tsx",
+          "ninho/telas/src/financas/Transacoes.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
@@ -6287,7 +6295,13 @@
           "ninho/telas/src/financas/extratosLogica.ts",
           "ninho/telas/src/financas/Financas.tsx",
           "ninho/telas/src/financas/deQuem.ts",
-          "ninho/telas/src/financas/avisosLogica.ts"
+          "ninho/telas/src/financas/avisosLogica.ts",
+          "ninho/telas/src/financas/Categorias.tsx",
+          "ninho/telas/src/financas/Conferencia.tsx",
+          "ninho/telas/src/financas/Extratos.tsx",
+          "ninho/telas/src/financas/Investimentos.tsx",
+          "ninho/telas/src/financas/Resumo.tsx",
+          "ninho/telas/src/financas/Transacoes.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.financasTelasHoje",
