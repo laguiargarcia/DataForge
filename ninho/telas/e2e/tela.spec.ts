@@ -557,7 +557,7 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
 
 type DesejoVisto = { titulo: string; de_quem: string | null; presente: unknown }
 
-test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
+test('o presente-surpresa: caio marca "Vou dar este" e depois "Dei" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
   // Tudo o que /api/desejos responde à página da ana, para conferir no fim que nenhum desejo dela traz a marca.
   const respostasDaAna: Promise<{ desejos?: DesejoVisto[] } & Partial<DesejoVisto>>[] = []
   page.on('response', r => {
@@ -566,7 +566,7 @@ test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a pág
   const idDaAna = (await (await page.request.get('api/eu')).json()).id as string
   const regiaoDe = itensDaLista
   const desejoEm = (p: Page, titulo: string) => abertosDe(p).getByRole('button', { name: titulo, exact: true })
-  const botoesDoPresente = (p: Page) => p.getByRole('button', { name: /^(Vou dar este|Não vou mais dar)$/ })
+  const botoesDoPresente = (p: Page) => p.getByRole('button', { name: /^(Vou dar este|Dei|Ainda não dei|Não vou mais dar)$/ })
   const criar = async (p: Page, grupo: string, titulo: string) => {
     await abrirLista(p, grupo)
     await p.getByRole('textbox', { name: 'Novo desejo' }).fill(titulo)
@@ -611,6 +611,16 @@ test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a pág
   await expect(desejoEm(caio, 'bicicleta')).toBeVisible()
   await expect(regiaoDe(caio).getByText('Você vai dar')).toBeVisible()
 
+  // O segundo passo: o caio deu o presente; "Dei" fica guardado e só volta por "Ainda não dei".
+  await desejoEm(caio, 'bicicleta').click()
+  await caio.getByRole('button', { name: 'Dei', exact: true }).click()
+  await expect(regiaoDe(caio).getByText('Você deu')).toBeVisible()
+  await expect(caio.getByRole('button', { name: 'Ainda não dei' })).toBeVisible()
+  await expect(caio.getByRole('button', { name: 'Não vou mais dar' })).toHaveCount(0)
+  await caio.reload()
+  await abrirLista(caio, 'De ana')
+  await expect(regiaoDe(caio).getByText('Você deu')).toBeVisible()
+
   // A marca da ana no desejo do beto: o caio vê quem vai dar e não tem como desmarcar nem marcar.
   await abrirLista(caio, 'De beto')
   await desejoEm(caio, 'livro').click()
@@ -631,9 +641,11 @@ test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a pág
   await expect(regiaoDe(page).getByText(/vai dar/)).toHaveCount(0)
   await expect(botoesDoPresente(page)).toHaveCount(0)
 
-  // O caio desmarca: a marca some e o botão volta.
+  // O caio volta a "vou dar" e desmarca: a marca some e o botão volta.
   await abrirLista(caio, 'De ana')
   await desejoEm(caio, 'bicicleta').click()
+  await caio.getByRole('button', { name: 'Ainda não dei' }).click()
+  await expect(regiaoDe(caio).getByText('Você vai dar')).toBeVisible()
   await caio.getByRole('button', { name: 'Não vou mais dar' }).click()
   await expect(vouDar).toBeVisible()
   await expect(regiaoDe(caio).getByText(/vai dar/)).toHaveCount(0)

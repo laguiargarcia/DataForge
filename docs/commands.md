@@ -792,12 +792,14 @@ its notes. Every route needs a person with the module `desejos`; 503 without `NI
 The surprise gift (df-8x0m.23.23.1): a person who is not the owner marks "vou dar" on a wish of one
 person on a 'desejos' list (table `desejos_presentes`, at most one mark per wish). Every wish answered
 carries `presente`: always `null` for its owner, for a wish of both and for one of a 'simples' list;
-for the others `null` or `{de: <name of who will give it>, meu: <is it me>}`. The owner's own wish, a
-wish of both and one of a 'simples' list are 422 on both gift routes, checked before the mark is
+for the others `null` or `{de: <name of who will give it>, meu: <is it me>, dado: <already given>}`. The
+mark has two steps (df-yataq): "vou dar", then "dei" (`PUT .../presente/dado`), which goes back to
+"vou dar" with `DELETE .../presente/dado`; the owner's "recebi" is still `realizado`. The owner's own wish, a
+wish of both and one of a 'simples' list are 422 on every gift route, checked before the mark is
 read, so the owner gets the same answer marked or not. Moving the wish to a list that is not a
 'desejos' list of the same owner deletes the mark, and so does turning its list 'simples'; deleting
 the wish deletes it; fulfilling does not.
-Only who marked unmarks (anyone else not the owner: 409, as is marking a wish someone else marked).
+Only who marked unmarks or moves the step (anyone else not the owner: 409, as is marking a wish someone else marked).
 
 ```bash
 curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (newest on top), then fulfilled (most recent on top); notes in the order written; ?lista=<id> only that list's (unknown list: 404)
@@ -807,7 +809,9 @@ curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>          
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "a cor azul"}'   http://127.0.0.1:8100/api/desejos/<id>/anotacoes                        # 201 with the wish, the note at the end
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/anotacoes/<anotacao_id>  # 204; a note of another wish: 404
 curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente                 # 200 with the wish, presente {de, meu: true}; again: no change; own wish, both's or of a 'simples' list: 422
-curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark; own wish, both's or of a 'simples' list: 422; someone else's mark: 409
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente              # 204, also with no mark (and from "dei"); own wish, both's or of a 'simples' list: 422; someone else's mark: 409
+curl -b ninho.cookies -X PUT http://127.0.0.1:8100/api/desejos/<id>/presente/dado            # 200 with the wish, presente {de, meu: true, dado: true}; with no mark it marks it given; again: keeps the first time; the same 422 and 409
+curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/presente/dado         # 200 with the wish, back to "vou dar"; with no mark: no change; the same 422 and 409
 ```
 
 The lists (df-q0f5n.1): a list is `{id, nome, icone, cor,
@@ -924,10 +928,11 @@ A person without the module `desejos` does not see it in the bar and the page ne
 `/api/desejos` (browser test: `beto`).
 The surprise gift (df-8x0m.23.23.2): an open wish on a 'desejos' list of another person (not one's
 own, not of "Nós dois", not a 'simples' list) shows "Vou dar este" (`PUT /api/desejos/{id}/presente`); once marked, the wish shows "Você vai dar"
-under its title and the open wish "Não vou mais dar" (`DELETE`); a mark of someone else shows
-"<name> vai dar" with no button. The screen only shows the `presente` the server sends (always null
+under its title and the open wish "Dei" (`PUT .../presente/dado`) and "Não vou mais dar" (`DELETE`); once
+given, "Você deu" and "Ainda não dei" (`DELETE .../presente/dado`, back to "vou dar", df-yataq); a mark
+of someone else shows "<name> vai dar" or "<name> deu" with no button. The screen only shows the `presente` the server sends (always null
 for the owner) and has no optimistic mark; a refused mark (409, 422) shows the server's message like
-any failed change. Browser test: `caio` (wishlist only) marks a wish of `ana` in a context of his
+any failed change. Browser test: `caio` (wishlist only) marks a wish of `ana` and then gives it in a context of his
 own, and every `/api/desejos` answer `ana`'s page gets has `presente` null on her wishes.
 
 ```bash
