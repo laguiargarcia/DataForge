@@ -85,38 +85,45 @@ function fecho(helpers, nomes) {
 
 /** Os alvos de um arquivo: a linha de cada teste que uma linha mudada toca, direto ou por um helper
  * mudado, ou o arquivo todo (null); com quantos testes isso dá. Do lado velho (o arquivo na base e as
- * linhas que saíram), um teste não conta (o lado novo o acha), um helper dá seus nomes, e outro código
- * de topo manda o arquivo todo: um beforeEach trocado por um helper. */
+ * linhas que saíram), uma linha em código de topo que não é teste nem helper manda o arquivo todo (um
+ * beforeEach trocado por um helper); o resto, o lado novo já acha. */
 export function alvos(fonte, { novas = [], velhas = [] }, velha = '') {
   const lido = ler(fonte)
   const todos = { linhas: null, quantos: lido.testes.length }
-  const novo = tocados(lido, novas), antigo = velhas.length ? tocados(ler(velha), velhas) : { nomes: [] }
-  if (!novo || !antigo) return todos
-  const nomes = fecho(lido.helpers, new Set([...novo.nomes, ...antigo.nomes]))
+  const novo = tocados(lido, novas)
+  if (!novo || (velhas.length && !tocados(ler(velha), velhas))) return todos
+  const nomes = fecho(lido.helpers, novo.nomes)
   if (usaAlgum(lido.solto, nomes)) return todos
   const escolhidos = [...novo.testes, ...lido.testes.filter(t => usaAlgum(t.usa, nomes))]
   const linhas = [...new Set(escolhidos.map(t => t.faixa[0]))].sort((a, b) => a - b)
   return { linhas, quantos: linhas.length }
 }
 
+/** As linhas de um trecho `@@ -velha,saiu +nova,entrou @@`, ou null se a linha não é um. Uma remoção
+ * pura depois da linha n marca nas novas o ponto entre ela e a seguinte, n + 0,5. */
+function trecho(linha) {
+  const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(linha)
+  if (!m) return null
+  const [velha, saiu, nova, entrou] = [1, 2, 3, 4].map(i => Number(m[i] ?? 1))
+  const contar = (inicio, quantas) => Array.from({ length: quantas }, (_, i) => inicio + i)
+  return { novas: entrou ? contar(nova, entrou) : [nova + 0.5], velhas: contar(velha, saiu) }
+}
+
 /** As linhas mudadas de cada arquivo de um `git diff --unified=0`: as novas, do lado novo, e as velhas,
- * as que saíram, do lado velho. Uma remoção pura depois da linha n marca nas novas o ponto entre ela e
- * a seguinte, n + 0,5. */
+ * as que saíram, do lado velho (`trecho`). */
 export function linhasMudadas(diff) {
   const porArquivo = new Map()
   let arquivo = null, cabecalho = false   // o +++ do arquivo só vale entre o diff --git e o primeiro @@
   for (const l of diff.split('\n')) {
-    if (l.startsWith('diff --git ')) cabecalho = true
+    if (l.startsWith('diff --git ')) [cabecalho, arquivo] = [true, null]
     if (l.startsWith('@@')) cabecalho = false
-    if (cabecalho && l.startsWith('+++ ')) arquivo = l === '+++ /dev/null' ? null : l.slice(6)
-    const trecho = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(l)
-    if (!trecho || !arquivo) continue
-    const [velha, saiu, nova, entrou] = [1, 2, 3, 4].map(i => Number(trecho[i] ?? 1))
-    const { novas, velhas } = porArquivo.get(arquivo) ?? { novas: [], velhas: [] }
-    if (entrou === 0) novas.push(nova + 0.5)
-    for (let i = 0; i < entrou; i++) novas.push(nova + i)
-    for (let i = 0; i < saiu; i++) velhas.push(velha + i)
-    porArquivo.set(arquivo, { novas, velhas })
+    if (cabecalho && l.startsWith('+++ b/')) arquivo = l.slice(6)
+    const t = trecho(l)
+    if (!t || !arquivo) continue
+    const linhas = porArquivo.get(arquivo) ?? { novas: [], velhas: [] }
+    linhas.novas.push(...t.novas)
+    linhas.velhas.push(...t.velhas)
+    porArquivo.set(arquivo, linhas)
   }
   return porArquivo
 }

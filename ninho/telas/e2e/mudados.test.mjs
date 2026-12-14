@@ -100,7 +100,7 @@ test('a', async ({ page }) => { barra({ x: 1 }) })
       "async function abrir(page) { await page.goto('/x') }")
     expect(alvos(NOVA, { novas: [3], velhas: [3] }, VELHA)).toEqual({ linhas: null, quantos: 1 })
   })
-  it('um helper que saiu ou mudou do lado velho repete os testes que usam o nome', () => {
+  it('um helper mudado, com a linha velha também num helper, repete só os testes que o usam', () => {
     const NOVA = VELHA.replace('p.x', 'p.x + 0')
     expect(alvos(NOVA, { novas: [4], velhas: [4] }, VELHA)).toEqual({ linhas: [6], quantos: 1 })
   })
