@@ -22,7 +22,8 @@ cannot be rebuilt.
   `scripts/backup/backup_dados.py`). The one curated table that accumulates and no job rebuilds is
   in [cleansed2curated](casa.pipeline.cleansed2curated.md): a restore loses its history (df-0xtw; zip it
   or rebuild it from raw is df-nuyz).
-- Does not restore and does not copy off this disk: the zips stay on the same disk
+- Restores each new zip into a temp folder to check it, never over the real data; it does not restore
+  the data itself and does not copy off this disk: the zips stay on the same disk
   ([Zips do backup](casa.backup.md); a copy off this disk waits until v2 is stable: df-8x0m.19).
 
 ## Rules and invariants
@@ -37,8 +38,13 @@ cannot be rebuilt.
   (`scripts/backup/backup_dados.py::arquivos_identidades`).
 - Skips the temp file of a partition write that died (`RAW_PARTITION_TEMP`, `scripts/backup/backup_dados.py::arquivos_raw`;
   df-ahua.10.5).
-- Writes `<name>.zip.parcial`, checks it with `testzip`, then renames: a zip with the final name is
-  always complete (`scripts/backup/backup_dados.py::parcial`).
+- Writes `<name>.zip.parcial`, checks it, then renames: a zip with the final name is always complete
+  and checked (`scripts/backup/backup_dados.py::parcial`). The check (df-x53m1) extracts the zip into a
+  temp folder (which verifies each entry's CRC), compares every file with its origin byte for byte, and
+  runs `PRAGMA integrity_check` on the restored `ninho.db`; the zip and its origin come from one map
+  (`::conteudo`). The run's output records `conferência ok`; a failure keeps the older zips and fails the job
+  with the cause (`::problemas`). Any exit before the rename, foreseen or not, deletes the `.parcial`
+  (the `finally` around it): the rotation only sees finished zips.
 - Names in UTC (`getfinance-<timestamp>Z.zip`, `scripts/backup/backup_dados.py::nome`) and keeps the newest `--manter`
   (`::antigos`).
 - `--destino` is relative to the workspace root, not the cwd. The job sets
