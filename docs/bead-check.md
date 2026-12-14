@@ -311,12 +311,13 @@ runs `bd memories getfinance` by hand: a theme label is one without `:` (`getfin
 memory goes when one of the `-` words of its key is that label (`getfinance-saldo` for
 `getfinance`; `decisao-getfinanceira` does not match). Each line is the key and the first 160
 characters of the text; at most 40 lines plus `... e mais N`. A bead without a theme label skips the
-`bd memories` call, and the memories come even when the model or `docs.py` is missing.
+`bd memories` call, and the memories come even when the model or `docs.py` is missing. Two bd calls
+of up to 20 s each (`BD_TIMEOUT`) fit in the hook's 60 s; past it the hook gives nothing.
 
 In `.claude/settings.json`, under `hooks.PostToolUse`:
 
 ```json
-{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 30, "command": "f=\"$CLAUDE_PROJECT_DIR/scripts/beads/check.py\"; [ -f \"$f\" ] && python3 -S \"$f\" contexto; exit 0"}]}
+{"matcher": "Bash", "hooks": [{"type": "command", "timeout": 60, "command": "f=\"$CLAUDE_PROJECT_DIR/scripts/beads/check.py\"; [ -f \"$f\" ] && python3 -S \"$f\" contexto; exit 0"}]}
 ```
 
 An older `check.py` without the mode reads `contexto` as a bd subcommand and prints `ok`: harmless.
