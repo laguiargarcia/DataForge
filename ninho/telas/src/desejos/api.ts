@@ -124,6 +124,41 @@ export function contagem(desejos: readonly Desejo[], lista: string): { abertos: 
   return { abertos: da.filter(d => !d.realizado).length, todos: da.length }
 }
 
+/** Um presente que <eu> marcou, com a lista onde o desejo mora. */
+export type Promessa = { desejo: Desejo; lista: Lista }
+export type PresentesPara = { chave: string; rotulo: string; promessas: Promessa[] }
+
+/** "Meus presentes" (df-pgm5t): os desejos em que <eu> marcou "Vou dar este" ou "Dei", por pessoa (o
+ * dono da lista, na ordem das pessoas; quem saiu da casa no fim), os que faltam dar antes dos dados, e
+ * quantos faltam dar ao todo. Só chega aqui o que o servidor manda: a marca de outra pessoa não é minha,
+ * e uma lista escondida de mim não vem. */
+export function meusPresentes(desejos: readonly Desejo[], listas: readonly Lista[], pessoas: readonly Pessoa[]):
+  { grupos: PresentesPara[]; faltam: number } {
+  const porId = new Map(listas.map(l => [l.id, l]))
+  const promessas = desejos.flatMap(d => {
+    const lista = porId.get(d.lista_id)
+    return d.presente?.meu && lista?.dono ? [{ desejo: d, lista }] : []
+  })
+  const faltaAntes = (a: Promessa, b: Promessa) => Number(a.desejo.presente?.dado) - Number(b.desejo.presente?.dado)
+  const naCasa = new Set(pessoas.map(p => p.id))
+  const grupos = [
+    ...pessoas.map(p => ({ chave: p.id, rotulo: `Para ${p.nome}`, promessas: promessas.filter(x => x.lista.dono === p.id) })),
+    { chave: 'de-quem-saiu', rotulo: 'Para quem saiu da casa', promessas: promessas.filter(x => !naCasa.has(x.lista.dono ?? '')) },
+  ]
+  return {
+    grupos: grupos.filter(g => g.promessas.length > 0).map(g => ({ ...g, promessas: [...g.promessas].sort(faltaAntes) })),
+    faltam: promessas.filter(x => !x.desejo.presente?.dado).length,
+  }
+}
+
+/** O resumo do alto de "Meus presentes": quantos faltam dar, ou como começar. */
+export function resumoDosPresentes(grupos: readonly PresentesPara[], faltam: number): string {
+  const todos = grupos.reduce((n, g) => n + g.promessas.length, 0)
+  if (todos === 0) return 'Nenhum presente marcado. Num desejo de outra pessoa, toque em "Vou dar este".'
+  if (faltam === 0) return todos === 1 ? 'Você já deu o presente que marcou.' : `Você já deu os ${todos} presentes que marcou.`
+  return `Falta${faltam === 1 ? '' : 'm'} dar ${faltam} de ${todos}.`
+}
+
 /** Os ícones para escolher numa lista de Desejos (as cores são CORES de src/listas.tsx). */
 export const ICONES = ['🎁', '📚', '🎬', '🍽️', '✈️', '💡', '🏠', '🎵', '🛍️', '⭐'] as const
 

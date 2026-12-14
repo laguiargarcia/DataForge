@@ -597,6 +597,66 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e conta quantos faltam dar', async ({ page }) => {
+  const rodada = Math.random().toString(36).slice(2, 8)
+  const relogio = `relógio ${rodada}`
+  const entrada = page.getByRole('button', { name: 'Meus presentes', exact: true })
+  // Quantos faltam dar segundo a entrada: o CI repete o teste no mesmo banco, então conta a diferença.
+  const aDar = async () => {
+    const texto = (await entrada.textContent()) ?? ''
+    return texto.includes('nada a dar') ? 0 : Number(/(\d+) a dar/.exec(texto)![1])
+  }
+
+  // A ana marca "Vou dar este" num desejo do beto.
+  await page.goto('?tela=desejos')
+  await expect(entrada).toBeVisible()
+  const antes = await aDar()
+  await abrirLista(page, 'De beto')
+  await page.getByRole('textbox', { name: 'Novo desejo' }).fill(relogio)
+  await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+  await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
+  const cartao = abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: relogio, exact: true }) })
+  await cartao.getByRole('button', { name: 'Vou dar este' }).click()
+  await expect(cartao.getByText('Você vai dar')).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+
+  // A entrada fica no alto, antes das seções, e conta um a mais.
+  await expect.poll(aDar).toBe(antes + 1)
+  const alto = (await entrada.boundingBox())!.y
+  expect(alto).toBeLessThan((await page.getByRole('heading', { level: 2 }).first().boundingBox())!.y)
+  expect((await entrada.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  // A tela: o presente na seção do beto, falta dar; "Dei" o passa a dado e a conta desce.
+  await entrada.click()
+  await expect(page.getByRole('heading', { name: 'Meus presentes', level: 1 })).toBeVisible()
+  const doBeto = page.getByRole('list', { name: 'Para beto' })
+  const item = doBeto.getByRole('listitem').filter({ hasText: relogio })
+  await expect(item).toContainText('Falta dar')
+  await item.getByRole('button', { name: `Dei ${relogio}` }).click()
+  await expect(item).toContainText('Dei ·')
+  await expect(item.getByRole('button', { name: `Ainda não dei ${relogio}` })).toBeVisible()
+  expect(await cabeNaLargura(page)).toBe(true)
+  await page.reload()
+  await expect(entrada).toBeVisible()
+  await expect.poll(aDar).toBe(antes)
+  await entrada.click()
+  await expect(item).toContainText('Dei ·')
+
+  // "Ainda não dei" volta; o voltar leva ao índice, que conta de novo.
+  await item.getByRole('button', { name: `Ainda não dei ${relogio}` }).click()
+  await expect(item).toContainText('Falta dar')
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  await expect.poll(aDar).toBe(antes + 1)
+
+  // Some da conta quando o desejo é apagado (limpa a rodada).
+  const desejos = (await (await page.request.get('api/desejos')).json()).desejos as { id: string; titulo: string }[]
+  expect((await page.request.delete(`api/desejos/${desejos.find(d => d.titulo === relogio)!.id}`)).status()).toBe(204)
+  await page.reload()
+  await expect(entrada).toBeVisible()
+  await expect.poll(aDar).toBe(antes)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 type DesejoVisto = { titulo: string; de_quem: string | null; presente: unknown }
 
 test('o presente-surpresa: caio marca "Vou dar este" e depois "Dei" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
