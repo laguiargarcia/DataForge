@@ -357,7 +357,7 @@ class Lancamentos(BaseModel):
 def _lancamentos_dela(workspace: Path, pessoa: str, ids: list[str]) -> None:
     """404 when any of the transactions is not one of hers the pipeline published (then none is changed)."""
     try:
-        ausentes = [i for i in dict.fromkeys(ids) if not leitura.existe(workspace, i, pessoa)]
+        ausentes = set(ids) - leitura.existentes(workspace, ids, pessoa)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
     if ausentes:

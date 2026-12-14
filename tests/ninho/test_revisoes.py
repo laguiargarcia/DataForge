@@ -126,6 +126,17 @@ def test_corpo_fora_da_forma_e_422_fixo_que_nao_devolve_o_corpo(cliente, metodo,
     assert r.json() == {"detail": "lançamentos fora da forma esperada"}
 
 
+def test_varios_ids_leem_o_lago_uma_vez_so(cliente, workspace, monkeypatch):
+    tres = _ids(workspace, IDS["ana"], 3)
+    leituras = []
+    original = leitura._ler
+    monkeypatch.setattr(leitura, "_ler", lambda *args: leituras.append(args[1]) or original(*args))
+
+    assert cliente.put(ROTA, json={"transacao_ids": tres}, auth=AUTH).status_code == 204
+
+    assert leituras == [leitura.TABELA]
+
+
 def test_a_leitura_de_quem_nao_tem_a_tabela_e_vazia_e_nao_a_cria(tmp_path):
     with closing(sqlite3.connect(tmp_path / "x.db")) as conn:
         assert revisoes.revisados(conn, "p") == set()

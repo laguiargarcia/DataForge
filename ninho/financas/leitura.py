@@ -167,6 +167,12 @@ def existe(workspace: Path, transacao_id: str, dono: str) -> bool:
     return _ler(workspace, TABELA, lambda t: t.filter((pl.col("id") == transacao_id) & _de(dono)).select("id")).height > 0
 
 
+def existentes(workspace: Path, transacao_ids: list[str], dono: str) -> set[str]:
+    """Which of ``transacao_ids`` the pipeline published for ``dono``: ``existe`` for many ids, one read."""
+    achadas = _ler(workspace, TABELA, lambda t: t.filter(pl.col("id").is_in(transacao_ids) & _de(dono)).select("id"))
+    return set(achadas["id"].to_list())
+
+
 def caso_da_fila(workspace: Path, transacao_id: str, motivo: str, dono: str) -> dict | None:
     """The row of ``dono`` in the published ``lancamentos_suspeitos`` for this entry and reason (its
     ``status`` and ``amount``), or None when the queue has no such case of hers."""
