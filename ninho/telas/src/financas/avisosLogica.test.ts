@@ -46,17 +46,17 @@ describe('idadeDoDado', () => {
   const idade = (horas: number) => idadeDoDado(FIM.toISOString(), depois(horas))
 
   it('até 30 horas, diz o dia e a hora da rodada sem alarmar', () => {
-    const recente = { texto: 'Última rodada boa em 15/01 às 06:03.', velho: false }
+    const recente = { texto: 'Atualizado em 15/01 às 06:03.', velho: false }
     expect(idade(0)).toEqual(recente)
     expect(idade(29.9)).toEqual(recente)
   })
   it('30 horas sem rodada boa (a rodada diária não aconteceu), avisa que o dado pode estar velho', () => {
-    const velho = { texto: 'A última rodada boa foi em 15/01 às 06:03: os dados podem estar velhos.', velho: true }
+    const velho = { texto: 'Atualizado em 15/01 às 06:03: os dados podem estar velhos.', velho: true }
     expect(idade(30)).toEqual(velho)
     expect(idade(24 * 9 + 5)).toEqual(velho)
   })
   it('um relógio atrasado em relação ao servidor não alarma', () => {
-    expect(idade(-3)).toEqual({ texto: 'Última rodada boa em 15/01 às 06:03.', velho: false })
+    expect(idade(-3)).toEqual({ texto: 'Atualizado em 15/01 às 06:03.', velho: false })
   })
   it('sem rodada boa registrada, ou com um texto que não é um instante, diz que não há registro', () => {
     const semRegistro = { texto: 'Ainda sem registro de uma rodada boa do pipeline.', velho: false }

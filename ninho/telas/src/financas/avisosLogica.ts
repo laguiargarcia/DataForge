@@ -44,6 +44,6 @@ export function idadeDoDado(ultima: string | null, agora: Date): { texto: string
   const fim = ultima === null ? Number.NaN : Date.parse(ultima)
   if (Number.isNaN(fim)) return { texto: 'Ainda sem registro de uma rodada boa do pipeline.', velho: false }
   const quando = diaEHora(new Date(fim))
-  if (agora.getTime() - fim < HORAS_PARA_VELHO * HORA_EM_MS) return { texto: `Última rodada boa em ${quando}.`, velho: false }
-  return { texto: `A última rodada boa foi em ${quando}: os dados podem estar velhos.`, velho: true }
+  if (agora.getTime() - fim < HORAS_PARA_VELHO * HORA_EM_MS) return { texto: `Atualizado em ${quando}.`, velho: false }
+  return { texto: `Atualizado em ${quando}: os dados podem estar velhos.`, velho: true }
 }

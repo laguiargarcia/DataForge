@@ -1562,7 +1562,7 @@ test('depois de uma rodada boa, nenhum aviso do pipeline aparece nas telas de fi
   expect(corpo.avisos).toEqual([])
   // O finance_demo que o servidor do teste rodou terminou bem agora há pouco: a tela diz de quando é o dado, sem alarmar.
   expect(Date.now() - Date.parse(corpo.ultima_rodada_boa)).toBeLessThan(60 * 60 * 1000)
-  await expect(page.getByText(/^Última rodada boa em \d{2}\/\d{2} às \d{2}:\d{2}\.$/)).toBeVisible()
+  await expect(page.getByText(/^Atualizado em \d{2}\/\d{2} às \d{2}:\d{2}\.$/)).toBeVisible()
   await expect(linhas(page).first()).toBeVisible()
   await expect(avisosDoPipeline(page)).toHaveCount(0)
 })
@@ -1617,7 +1617,7 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   let ultima: string | null = haTresDias
   await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [], ultima_rodada_boa: ultima } }))
   await page.goto(`?mes=${MES}`)
-  const velho = page.getByRole('alert').filter({ hasText: /^A última rodada boa foi em \d{2}\/\d{2} às \d{2}:\d{2}: os dados podem estar velhos\.$/ })
+  const velho = page.getByRole('alert').filter({ hasText: /^Atualizado em \d{2}\/\d{2} às \d{2}:\d{2}: os dados podem estar velhos\.$/ })
   await expect(velho).toBeVisible()
   await expect(avisosDoPipeline(page)).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -1629,7 +1629,7 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   ultima = new Date().toISOString()
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(velho).toHaveCount(0)
-  await expect(page.getByText(/^Última rodada boa em \d{2}\/\d{2} às/)).toBeVisible()
+  await expect(page.getByText(/^Atualizado em \d{2}\/\d{2} às/)).toBeVisible()
   // Sem registro nenhum (o pipeline ainda não rodou depois de ganhar o registro): diz isso, sem alarmar.
   ultima = null
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
