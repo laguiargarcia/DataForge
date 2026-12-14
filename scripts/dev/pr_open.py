@@ -71,8 +71,9 @@ def mutation_targets(top: Path) -> list[str]:
         picked = None
     if picked is None:
         return [f"mutation: the targets are unknown, affected.py failed: {done if isinstance(done, str) else done.stderr.strip()[-1000:]}"]
-    reasons = dict(line.removeprefix("affected: ").split(": ", 1) for line in done.stderr.splitlines()
-                   if line.startswith("affected: ") and line.count(": ") > 1)
+    reasons = {module: reason for module, reason in (
+        line.removeprefix("affected: ").split(": ", 1) for line in done.stderr.splitlines()
+        if line.startswith("affected: ") and line.count(": ") > 1)}
     edited = [module for module in picked if reasons.get(module, "").startswith(EDITED)]
     lines = [f"mutation: this branch edited the module or tests of {len(edited)} target(s); mutate and gate them here "
              "before CI does (docs/testing.md):"] if edited else []
