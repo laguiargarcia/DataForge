@@ -387,7 +387,12 @@ def test_a_cd_into_a_worktree_before_claude_is_followed(repo):
     "claude --version",
     "claude mcp list",
     "claude plugin install x",
+    "claude agents",
+    "claude logs abc123",
+    "claude stop abc123",
+    "claude attach abc123",
     "grep -rn claude docs",
+    "DF_GUARD_ALLOW=1 claude -p x",
 ])
 def test_a_session_from_the_main_checkout_and_claude_without_a_session_pass(repo, command):
     wt = add_worktree(repo, "df-abc1")
@@ -397,3 +402,11 @@ def test_a_session_from_the_main_checkout_and_claude_without_a_session_pass(repo
 def test_off_mode_skips_the_session_start_check(repo):
     wt = add_worktree(repo, "df-abc1")
     assert run(bash("claude -p x", wt), repo, "off") is None
+
+
+@given(st.text(alphabet="abcdefghijklmnopqrstuvwxyz-", min_size=1, max_size=12).filter(lambda w: w[0] != "-"))
+def test_a_single_word_first_is_a_subcommand_and_starts_no_session(word):
+    """df-h5wja: no list of subcommands to keep up with the CLI; flags and prompts start a session."""
+    assert not guard.starts_session([word, "abc123"])
+    assert guard.starts_session([f"{word} {word}"])
+    assert guard.starts_session([f"--{word}"]) == (f"--{word}" not in guard.CLAUDE_INFO_FLAGS)

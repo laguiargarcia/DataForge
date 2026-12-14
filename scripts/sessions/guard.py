@@ -10,12 +10,15 @@ call and reports two kinds of trespass:
   pytest, in the main checkout or in another live session's worktree; and `git worktree remove` of a
   worktree another live session works in.
 
-Refused in any mode but `off` (df-h5wja): a `claude` that starts a session (not `--help`,
-`--version` or a management subcommand such as `mcp`) with its directory inside a worktree. That
+Refused in any mode but `off` (df-h5wja): a `claude` that starts a session (`starts_session`: no
+argument, a flag first other than help or version, or a prompt with a space; a single word first is
+a subcommand) with its directory inside a worktree. That
 session loads none of the project's hooks: `.claude/` lives only in the main checkout, and Claude
 Code does not look for project settings in the folders above. Started from the main checkout, it
-loads them and then works in the worktree like any session. Known limit: only `claude` as the
-program word (after `cd`, `env` and the like), not behind `timeout` or `xargs`; and, like every
+loads them and then works in the worktree like any session. Known limits: only `claude` as the
+program word (after `cd`, `env`, `nohup` and the like): not behind `timeout`, `setsid`, `xargs` or
+`bash -c`, nor inside a quoted `"$(claude -p ...)"`; a one-word prompt; a heredoc line that starts
+with `claude` is read as a command (write such a file with the Write tool); and, like every
 finding, `DF_GUARD_ALLOW=1` on the line passes it.
 
 Not reported: `git pull --ff-only` in the main checkout, which keeps it equal to origin/main and
@@ -57,10 +60,7 @@ FILE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 GIT_OPTS_WITH_VALUE = frozenset({"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"})
 WORKTREE_ADD_OPTS_WITH_VALUE = frozenset({"-b", "-B", "--reason", "--orphan"})
 CHECK_IGNORE_TIMEOUT = 3
-# `claude` calls that start no session (df-h5wja): help, version and the management subcommands.
-CLAUDE_NO_SESSION = frozenset({"-h", "--help", "-v", "--version", "mcp", "plugin", "plugins", "config",
-                               "doctor", "update", "upgrade", "install", "setup-token", "migrate-installer",
-                               "auth", "login", "logout"})
+CLAUDE_INFO_FLAGS = frozenset({"-h", "--help", "-v", "--version"})  # print and exit (df-h5wja)
 
 
 def git_check_ignore(main: Path, path: Path) -> bool | None:
@@ -110,6 +110,19 @@ def first_positional(args: list[str], with_value: frozenset[str]) -> str | None:
             continue
         return args[i]
     return None
+
+
+def starts_session(args: list[str]) -> bool:
+    """Whether `claude <args>` opens a session (df-h5wja): no argument, a flag first (`--bg`, `-p`,
+    `-c`) other than help or version, or a prompt with a space. A single word first is taken for a
+    subcommand (`agents`, `logs <id>`, `mcp list`), so the list does not have to follow the CLI's
+    versions; a one-word prompt (`claude oi`) is the cost."""
+    if not args:
+        return True
+    first = args[0]
+    if first.startswith("-"):
+        return first not in CLAUDE_INFO_FLAGS
+    return any(c.isspace() for c in first)
 
 
 def resolve(path: str, cwd: Path) -> Path:
@@ -237,7 +250,7 @@ class Guard:
             found.append(self.check_git(words, cwd))
         elif is_pytest(words):
             found.append(self.check_dir(cwd, "pytest"))
-        elif os.path.basename(words[0]) == "claude" and not CLAUDE_NO_SESSION.intersection(words[1:2]):
+        elif os.path.basename(words[0]) == "claude" and starts_session(words[1:]):
             self.check_session_start(cwd)
         return cwd
 
