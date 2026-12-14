@@ -5,6 +5,7 @@ import { mensagem } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { textoEfeito } from './efeito'
 import { useLeitura } from './leitura'
+import { useVoltar } from '../voltar'
 
 // A parte Categorias do módulo finanças (df-8x0m.23.19.5): as regras
 // (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
@@ -40,10 +41,13 @@ type SecaoProps<T extends Record<string, string>> = Readonly<{
 
 function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
   const [aberta, setAberta] = useState<string | null>(null)   // a chave da linha aberta, ou NOVO
+  useVoltar(aberta !== null, () => setAberta(null))
   const [rascunho, setRascunho] = useState<T>(p.novo)
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState(false)
+  // Na confirmação de apagar, o voltar do celular faz o que o "Voltar" dela faz: volta ao formulário.
+  useVoltar(aberta !== null && confirmando, () => setConfirmando(false))
   const [aviso, setAviso] = useState<Aviso | null>(null)
 
   const abrir = (chave: string, item: T) => {
@@ -112,7 +116,7 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
           {aviso.aviso && <span className="block mt-1 text-alerta">{aviso.aviso}</span>}
         </output>
       )}
-      {p.itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}</p>}
+      {p.itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}{!p.soLeitura && ` Toque em ${p.adicionar}.`}</p>}
       <ul className="m-0 p-0 list-none">
         {p.itens.map(item => {
           const chave = p.chave(item)
