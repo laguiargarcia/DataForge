@@ -102,8 +102,10 @@ status: pronto
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
   category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
   opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
-  `::salvarRegra`, `::apagarRegra`); delete asks "Apagar esta regra?" / "Apagar esta categoria?" with
-  "Confirmar apagar" and "Voltar". A refusal of the server (422, 409, 404) shows in the form with the
+  `::salvarRegra`, `::apagarRegra`); delete does not ask: the row hides and the
+  [Desfazer](casa.telasNinho.comumTelas.md) notice ("Regra apagada: <padrão>") brings it back; the request goes when the notice
+  ends (df-d0b9v; the hidden rows live above the sections, `src/financas/Categorias.tsx::useApagarDepois`, so a re-read after an
+  Aplicar does not show them again), and a refusal then brings the row back with "Não foi possível apagar: …" in its section. A refusal of the server (422, 409, 404) shows in the form with the
   row kept. Saving a rule shows what it does to the published transactions
   (`src/financas/efeito.ts::textoEfeito`); null effect (no published table) shows nothing. An empty list
   is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda.", followed, for whoever can edit, by "Toque em Adicionar categoria." / "Toque em Adicionar regra."). A write
