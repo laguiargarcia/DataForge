@@ -89,7 +89,9 @@ whether something passed.
   workspace's `scripts/`; CI's `tests-shard` jobs measure `dataforge/`, `ninho/` and `scripts/`
   (`--cov=dataforge --cov=ninho --cov=scripts`), `tests-ninho` `ninho/` in their place on a PR that
   touches only the product, `tests-gui` `dataforge/`, `tests-getfinance` the workspace's `scripts/`,
-  and `testloop-tools` `scripts/` (the only job that runs `scripts/testloop/`'s tests, on a PR only).
+  and `testloop-tools` `scripts/` (the only job that runs `scripts/testloop/`'s tests, on a PR only:
+  so on a push to main the scan leaves `scripts/testloop/**` out of coverage, and the PR is where that
+  coverage is judged; df-7gfec).
   The tools' tests run each script as a subprocess, which coverage follows (`patch = subprocess` in
   `pyproject.toml`; df-0gtj.2, decision df-jeo7p). Sonar leaves out of coverage only the ninho
   screens and the Android shell (`sonar-project.properties:24`), which run Node tests: there the

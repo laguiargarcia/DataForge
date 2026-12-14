@@ -909,6 +909,17 @@ jobs:
           tip=$(git ls-remote origin "$GITHUB_REF" | cut -f1)
           echo "main is at $tip, this run is $GITHUB_SHA"
           if [ "$tip" != "$GITHUB_SHA" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Coverage left out on a push to main
+        # testloop-tools does not run on a push (df-n8ac.77), so main would count scripts/testloop/ as
+        # untested and its 80% gate could fail what the PR passed, stopping the deploy (df-7gfec). The PR,
+        # where testloop-tools runs, keeps judging that coverage. The list is the file's plus that folder.
+        id: excl
+        shell: bash
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base=$(sed -n 's/^sonar\.coverage\.exclusions=//p' sonar-project.properties)
+            echo "arg=-Dsonar.coverage.exclusions=$base,scripts/testloop/**" >> "$GITHUB_OUTPUT"
+          fi
       - name: SonarQube Cloud scan
         # No token on fork PRs: skip instead of failing.
         if: env.SONAR_TOKEN != '' && steps.tip.outputs.stale != 'true'
@@ -919,6 +930,7 @@ jobs:
             -Dsonar.organization=${{ github.repository_owner }}
             -Dsonar.projectKey=${{ github.repository_owner }}_${{ github.event.repository.name }}
             -Dsonar.qualitygate.wait=true
+            ${{ steps.excl.outputs.arg }}
   mutation-targets:
     # Which testloop.toml targets to mutate (df-gqke). On a PR and on a push to main, only those
     # whose module, tests or first-party imports changed, or every one when a shared file changed
