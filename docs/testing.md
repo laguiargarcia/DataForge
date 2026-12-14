@@ -37,7 +37,7 @@ status: pronto
   log that matter, read through the jobs API while the run goes on: error marks, then the tail), a conflict
   with the base, a failed `sonar` check (with the gate's conditions, issues and hotspots), a green PR that
   auto-merge does not merge (off, a draft, or still open after 3 minutes), main's newest CI run since the merge
-  ended red, a deploy that failed or was refused because prod is busy, a
+  ended red (with its failed jobs and their logs; main's own Sonar gate shows as its `sonar` job), a deploy that failed or was refused because prod is busy, a
   route prod did not serve, nothing that changed for 50 minutes (above the mutation job's 45; whatever state
   it is stuck in), 100 minutes of waiting for the CI or for the deploy after the merge, or its alarm at 235
   (the hook's timeout is 240). A new head gets its own 10 minutes for its CI to start. Every gh call has a timeout and is tried again

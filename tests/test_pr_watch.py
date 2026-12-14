@@ -37,7 +37,7 @@ def pr(state="OPEN", checks=(), **extra):
 
 
 def main_run(status="completed", conclusion="success", sha=MERGE, created="2"):
-    return {"headSha": sha, "status": status, "conclusion": conclusion, "url": f"u{created}", "createdAt": created}
+    return {"databaseId": int(created), "headSha": sha, "status": status, "conclusion": conclusion, "url": f"u{created}", "createdAt": created}
 
 
 class Fake:
@@ -71,6 +71,10 @@ class Fake:
     def _api(self, args):
         if "/actions/jobs/" in args[1]:
             return LOG
+        if args[1].endswith("/jobs?per_page=100"):
+            return json.dumps({"jobs": [
+                {"name": "sonar", "conclusion": "failure", "html_url": "https://github.com/owner/repo/actions/runs/2/job/77"},
+                {"name": "quality", "conclusion": "success", "html_url": "https://github.com/owner/repo/actions/runs/2/job/78"}]})
         return self.compare + "\n"
 
     def _list(self, args):
@@ -225,7 +229,10 @@ def test_a_busy_or_failed_deploy_of_the_merge_stops(fake, prod, code, expected):
 def test_a_red_main_after_the_merge_stops(fake, prod):
     (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
     fake(Fake([pr("MERGED", GREEN)], main_runs=[main_run(conclusion="failure", created="2")], compare="behind"))
-    assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2" in stopped()
+    text = stopped()
+    assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2" in text
+    assert "✗ sonar: failure  https://github.com/owner/repo/actions/runs/2/job/77\n    FAILED tests/test_x.py::test_y" in text
+    assert "quality" not in text
 
 
 NEXT = "d" * 40

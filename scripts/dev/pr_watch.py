@@ -372,6 +372,17 @@ def deployed(tmp: Path, sha: str, code: str) -> str | None:
                           "it is not tried again. The end of $PROD_TMP/df-deploy.log:", *tail]))
 
 
+def red_jobs(repo: str, run: dict) -> list[str]:
+    """The failed jobs of a run of main, each with the lines of its log that matter (a gate of main's own
+    Sonar shows as its `sonar` job)."""
+    jobs = json.loads(retried(gh, "api", f"repos/{repo}/actions/runs/{run['databaseId']}/jobs?per_page=100"))["jobs"]
+    lines = []
+    for job in (j for j in jobs if j["conclusion"] == "failure"):
+        lines.append(f"✗ {job['name']}: failure  {job['html_url']}")
+        lines.extend(f"    {line}" for line in failed_log(repo, {"conclusion": "FAILURE", "detailsUrl": job["html_url"]}))
+    return lines
+
+
 def wait_deploy(pull: dict, start: float) -> list[str]:
     """Step 4: the merge on prod, or why not."""
     config = Path(os.environ.get("DATAFORGE_PROD_CONFIG") or Path.home() / ".config/dataforge/prod.env")
@@ -385,10 +396,10 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
         if what == "finished" and sha and retried(contains, repo, sha, commit) and (done := deployed(tmp, sha, code)):
             return [f"{done} {commit[:7]}"]
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
-                                  "--workflow", "ci", "--limit", "10", "--json", "headSha,status,conclusion,url,createdAt"))
+                                  "--workflow", "ci", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,url,createdAt"))
         if red := main_red(runs, commit):
-            raise Stop(f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: {red['url']}; "
-                       "nothing deploys until a fix is merged.")
+            raise Stop("\n".join([f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: "
+                                  f"{red['url']}; nothing deploys until a fix is merged.", *red_jobs(repo, red)]))
         seen = f"df-deploy.state: {what} {sha[:7]} {code}; main's last runs: " + (
             ", ".join(f"{r['headSha'][:7]} {r['status']} {r['conclusion']}".strip() for r in runs[:3]) or "none")
         moving.check(seen, f"{seen}. docs/commands.md, 'The automatic deploy'.")
