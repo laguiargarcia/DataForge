@@ -198,8 +198,10 @@ Where the real values come from (any of them; the guard reads them all):
   machine prod's `ninho-dados/financas/data`. A Claude session gets it from the SessionStart hook,
   which reads prod.env (DataForge's `docs/commands.md`, "Setup"); a shell outside one sets it on
   the command (`GETFINANCE_DATA=<state folder>/data git commit ...`).
-- DataForge's gitignored `.leakguard-workspaces` at the main checkout's root: one workspace
-  directory per line.
+- DataForge's gitignored `.leakguard-workspaces` at the main checkout's root: one state folder per
+  line, each with `data/raw` (on this machine prod's `ninho-dados/financas`). A listed folder
+  without `data/raw` fails the guard: prod's `workspaces/GetFinance` is a code-only mirror, and
+  the app database it still reaches would pass a check that read almost nothing.
 - This folder's `data/` in the main checkout, found with nothing set, when it holds `raw/`
   and is not the demo's synthetic data (`data/raw/SYNTHETIC`).
 

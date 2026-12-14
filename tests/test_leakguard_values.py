@@ -484,12 +484,20 @@ def test_a_listed_entry_may_be_relative_to_the_root_or_start_with_a_tilde(repo, 
     assert [f.rsplit(" from ", 1)[1] for f in failures] == ["rel)", "Ws)"]
 
 
-def test_a_listed_directory_without_data_fails_closed(repo, capsys, tmp_path):
-    repo(".leakguard-workspaces", f"{tmp_path / 'gone'}\n")
+@pytest.mark.parametrize("layout", ["gone", "only an app database"])
+def test_a_listed_directory_without_data_raw_fails_closed(repo, capsys, tmp_path, layout):
+    """The code-only mirror of a workspace still reaches the app database (../../ninho-dados/ninho.db):
+    read as a source, it passed while checking a handful of rules (df-gq2e5.3)."""
+    ws = tmp_path / "prod" / "workspaces" / "Fin"
+    if layout == "only an app database":
+        ws.mkdir(parents=True)
+        _app_db(ws, "CREATE TABLE financas_mapeamento (padrao TEXT)", "INSERT INTO financas_mapeamento VALUES ('MERCADO DO BAIRRO')")
+    repo(".leakguard-workspaces", f"{ws}\n")
     code, _, failures = run(capsys, repo("a.py", "x = 1\n"))
     assert code == 1
-    assert failures == [f"REAL-VALUES: {tmp_path / 'gone'} (listed in .leakguard-workspaces) yields no real value "
-                        "(no data/raw, app database rules or .env there); nothing was checked against it"]
+    assert failures == [f"REAL-VALUES: {ws} (listed in .leakguard-workspaces) has no data/raw: not the folder of the "
+                        f"real data (the finance workspace's state folder, {finance_workspace.STATE}); nothing was "
+                        "checked against it"]
 
 
 def test_data_that_cannot_be_read_fails_closed_and_does_not_stop_the_others(repo, capsys, tmp_path, workspace):
@@ -537,7 +545,7 @@ def test_the_owner_exemption_does_not_depend_on_which_source_came_first(repo, ca
 
 def test_a_value_of_exactly_the_minimum_length_is_kept(repo, capsys, tmp_path):
     ws = tmp_path / "W"
-    ws.mkdir()
+    (ws / "data" / "raw").mkdir(parents=True)
     (ws / ".env").write_text("A=ab" + "c123\nB=xy" + "z12\n", encoding="utf-8")
     repo(".leakguard-workspaces", "W\n")
     code, _, failures = run(capsys, repo("a.py", "x = 'abc123'\ny = 'xyz12'\n"))
@@ -619,7 +627,7 @@ def test_a_listing_with_a_duplicate_and_one_without_values_does_not_stop_at_them
     sources, failures = leakguard_values.load_real_values()
     assert [name for name, _ in sources] == ["ws", "other"]
     assert len(failures) == 1
-    assert failures[0].startswith(f"REAL-VALUES: {empty} (listed in .leakguard-workspaces) yields no real value")
+    assert failures[0].startswith(f"REAL-VALUES: {empty} (listed in .leakguard-workspaces) has no data/raw")
 
 
 def test_data_that_cannot_be_read_names_the_kind_of_error(repo, tmp_path):

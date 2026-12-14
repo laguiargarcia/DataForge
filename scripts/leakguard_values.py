@@ -394,12 +394,18 @@ NO_SOURCE = (f"REAL-VALUES: no real values to check against: neither {DATA_VARIA
 def load_real_values():
     """([(workspace name, its real values)], failures) for GETFINANCE_DATA, the listed workspaces and
     the data/ directories of the main checkout's workspaces. With none of them, outside CI and without
-    the waiver, the run fails: an absent variable or listing must not pass as "no real data"."""
+    the waiver, the run fails: an absent variable or listing must not pass as "no real data". A listed
+    folder without data/raw fails like GETFINANCE_DATA without it: its app database or .env alone would
+    pass a check that read almost nothing (df-gq2e5.3)."""
     failures = [f"REAL-VALUES: {leakguard_checkout.MAIN_ROOT_ERROR}"] if leakguard_checkout.MAIN_ROOT_ERROR else []
     named, named_failures = _named_workspace()
-    failures += named_failures
-    candidates = named + _listed_workspaces() + _found_workspaces()
-    if not candidates and not named_failures and _no_data_waiver() is None:
+    listed = _listed_workspaces()
+    listed_failures = [f"REAL-VALUES: {how} has no data/raw: not the folder of the real data (the finance "
+                       f"workspace's state folder, {finance_workspace.STATE}); nothing was checked against it"
+                       for ws, how in listed if not (ws / "data" / "raw").is_dir()]
+    failures += named_failures + listed_failures
+    candidates = named + [(ws, how) for ws, how in listed if (ws / "data" / "raw").is_dir()] + _found_workspaces()
+    if not candidates and not named_failures + listed_failures and _no_data_waiver() is None:
         failures.append(NO_SOURCE)
     sources, seen = [], set()
     for ws, how in candidates:
