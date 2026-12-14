@@ -35,6 +35,10 @@ status: pronto
   archived ones collapsed, one list edited at a time), the row with its open count and pencil, the new-list
   form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit (name, icon
   and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
+- **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
+  of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar
+  and, with the keyboard open, just above it (`::folgaDoTeclado`, from `visualViewport`); the page leaves
+  `::classeFolgaDoPolegar` at its end so the last row is not under it.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`).
 - **`Esqueleto`** (`src/Esqueleto.tsx::Esqueleto`, df-3it6m): what every screen shows while its first read is on the way,
   the shell and each part of Finanças included: cream bars the size of the rows to come, in an `output` (role=status) whose

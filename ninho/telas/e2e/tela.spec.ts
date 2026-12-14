@@ -281,6 +281,55 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   await contexto.close()
 })
 
+test('em Compras e nas Listas, o campo de novo item fica embaixo, perto do polegar, e o nome de quem pôs vai na mesma linha', async ({ page, browser, baseURL }) => {
+  await page.goto('?tela=lista')
+  await expect(page.getByRole('button', { name: 'Mercado', exact: true })).toBeVisible()
+  const altura = page.viewportSize()!.height
+  const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
+  // Na metade de baixo da tela, logo acima da barra dos módulos, sem ficar por baixo dela.
+  const pertoDoPolegar = async (alvo: Locator) => {
+    const caixa = (await alvo.boundingBox())!
+    expect(caixa.y).toBeGreaterThan(altura / 2)
+    expect(caixa.y + caixa.height).toBeLessThanOrEqual(barra.y)
+  }
+  await pertoDoPolegar(page.getByRole('button', { name: '+ Nova lista' }))
+
+  // O beto põe um item no Mercado; a ana põe outro.
+  const doBeto = await browser.newContext({ baseURL })
+  await entrar(doBeto, soLista)
+  const listas = (await (await doBeto.request.get('api/lista/listas')).json()).listas as { id: string; nome: string }[]
+  const mercado = listas.find(l => l.nome === 'Mercado')!
+  expect((await doBeto.request.post('api/lista/itens', { data: { texto: 'pão de queijo', lista_id: mercado.id } })).status()).toBe(201)
+  await doBeto.close()
+  await abrirCompras(page)
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await pertoDoPolegar(campo)
+  await campo.fill('café')
+  await campo.press('Enter')
+  const aComprar = page.getByRole('list', { name: 'A comprar' })
+  const linhaDe = (texto: string) => aComprar.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: texto, exact: true }) })
+  await expect(linhaDe('café')).toBeVisible()
+  // O nome do beto na mesma linha do item dele: a linha não cresce; no item da ana, nome nenhum.
+  await expect(linhaDe('pão de queijo')).toContainText(soLista.nome)
+  await expect(linhaDe('café')).not.toContainText(login.nome)
+  for (const texto of ['pão de queijo', 'café']) {   // uma linha de 56 px, mais o 1 px do divisor
+    expect((await linhaDe(texto).boundingBox())!.height).toBeLessThanOrEqual(57)
+  }
+  // O último item, rolado até o fim, não fica por baixo do campo.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const ultimo = (await aComprar.getByRole('listitem').last().boundingBox())!
+  expect(ultimo.y + ultimo.height).toBeLessThanOrEqual((await campo.boundingBox())!.y)
+  await pertoDoPolegar(campo)
+
+  // Nas Listas: o "+ Nova lista" do índice e o campo de novo desejo, também embaixo.
+  await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Listas', exact: true }).click()
+  await expect(linhaDaLista(page, 'Dos dois')).toBeVisible()
+  await pertoDoPolegar(page.getByRole('button', { name: '+ Nova lista' }))
+  await abrirLista(page, 'Dos dois')
+  await pertoDoPolegar(page.getByRole('textbox', { name: 'Novo desejo' }))
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados', async ({ page }) => {
   // A Lista fica montada e escondida atrás de Finanças: ela só pede /api/lista quando é aberta.
   const pedidosLista: string[] = []
@@ -300,7 +349,7 @@ test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comp
   await expect(campo).toBeFocused()
   const aComprar = page.getByRole('list', { name: 'A comprar' })
   await expect(aComprar.getByRole('checkbox', { name: 'biscoito de polvilho' })).toBeVisible()
-  await expect(aComprar).toContainText('ana')   // quem adicionou: a pessoa que entrou
+  await expect(aComprar).not.toContainText('ana')   // quem adicionou foi quem vê: o nome não ocupa espaço
   await expect(page.getByRole('button', { name: 'Limpar comprados' })).toHaveCount(0)
 
   // Os alvos de toque têm pelo menos 44 px e a tela cabe na largura do iPhone.

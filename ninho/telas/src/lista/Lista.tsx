@@ -3,16 +3,18 @@ import { adicionar, apagar, lerItens, lerListas, LIMITE, limparComprados, marcar
 import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
-import { classeBotao, IconeDaLista, Voltar } from '../listas'
+import { classeBotao, classeFolgaDoPolegar, IconeDaLista, PertoDoPolegar, Voltar } from '../listas'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
-// para o índice, o ícone e o nome da lista no alto; adicionar um item nela, marcar e desmarcar
-// comprado, apagar um e limpar os comprados dela. As listas são de todos: a tela é lida ao abrir e de
+// para o índice, o ícone e o nome da lista no alto; adicionar um item nela (o campo fica embaixo, perto
+// do polegar, df-8p78f), marcar e desmarcar comprado, apagar um e limpar os comprados dela. As listas são de todos: a tela é lida ao abrir e de
 // novo cada vez que ela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id
 // da lista: a tela de outra lista começa do zero.
 
 type Dados = { itens: Item[]; listas: ListaDeCompras[] }
-type Props = Readonly<{ aberta: boolean; lista: ListaDeCompras; aoVoltar: () => void }>
+// Quem entrou, só o que a lista usa: o nome, para não repetir o de quem vê em cada item.
+type Quem = Readonly<{ nome: string }>
+type Props = Readonly<{ aberta: boolean; eu: Quem; lista: ListaDeCompras; aoVoltar: () => void }>
 
 
 const Xis = () => (
@@ -24,7 +26,11 @@ type Alterar = (acao: () => Promise<unknown>, antes?: (itens: Item[]) => Item[])
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> => Promise.all([lerItens(), lerListas()]).then(([itens, listas]) => ({ itens, listas }))
 
-function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boolean; alterar: Alterar }>) {
+type LinhaProps = Readonly<{ item: Item; eu: Quem; ocupado: boolean; alterar: Alterar }>
+
+// Quem pôs o item vai na mesma linha, menor, e só quando não foi quem está vendo: cabem mais itens na tela.
+function Linha({ item, eu, ocupado, alterar }: LinhaProps) {
+  const deOutro = item.adicionado_por && item.adicionado_por !== eu.nome
   return (
     <li className="flex items-center border-b border-linha last:border-b-0">
       <label className="flex-1 min-w-0 flex items-center gap-3 pl-4 py-2 min-h-14 cursor-pointer">
@@ -32,9 +38,9 @@ function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boole
           onChange={() => alterar(() => marcar(item.id, !item.comprado),
             itens => itens.map(i => (i.id === item.id ? { ...i, comprado: !item.comprado } : i)))}
           className="w-6 h-6 shrink-0 accent-entrada" />
-        <span className="min-w-0">
-          <span className={`block break-words ${item.comprado ? 'line-through text-secundario' : ''}`}>{item.texto}</span>
-          {item.adicionado_por && <span className="block text-[13px] text-secundario">{item.adicionado_por}</span>}
+        <span className="min-w-0 break-words">
+          <span className={item.comprado ? 'line-through text-secundario' : ''}>{item.texto}</span>
+          {deOutro && <span className="ml-2 text-[13px] text-secundario">{item.adicionado_por}</span>}
         </span>
       </label>
       <button type="button" aria-label={`Apagar ${item.texto}`} disabled={ocupado}
@@ -46,7 +52,7 @@ function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boole
   )
 }
 
-export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
+export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
   // As mudanças otimistas das linhas mexem só nos itens.
   const alterar = useCallback<Alterar>((acao, antes) =>
@@ -88,16 +94,19 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
             <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
             <Logo />
           </div>
-          <form className="flex gap-2" onSubmit={enviar}>
-            <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto} maxLength={LIMITE}
-              enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
-              className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario" />
-            <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
-          </form>
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3">
+      <PertoDoPolegar>
+        <form className="flex gap-2" onSubmit={enviar}>
+          <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto} maxLength={LIMITE}
+            enterKeyHint="done" autoComplete="off" onChange={e => setTexto(e.target.value)}
+            className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-cartao font-sans text-[16px] text-texto placeholder:text-secundario" />
+          <button type="submit" className={classeBotao} disabled={!texto.trim()}>Adicionar</button>
+        </form>
+      </PertoDoPolegar>
+
+      <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-3`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
@@ -115,7 +124,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
           )}
           {faltam.length > 0 && (
             <ul aria-label="A comprar" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
-              {faltam.map(i => <Linha key={i.id} item={i} ocupado={ocupado} alterar={alterar} />)}
+              {faltam.map(i => <Linha key={i.id} item={i} eu={eu} ocupado={ocupado} alterar={alterar} />)}
             </ul>
           )}
           {comprados.length > 0 && (
@@ -148,7 +157,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
                 </fieldset>
               )}
               <ul aria-label="Comprados" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
-                {comprados.map(i => <Linha key={i.id} item={i} ocupado={ocupado} alterar={alterar} />)}
+                {comprados.map(i => <Linha key={i.id} item={i} eu={eu} ocupado={ocupado} alterar={alterar} />)}
               </ul>
             </>
           )}

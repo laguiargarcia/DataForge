@@ -34,6 +34,44 @@ const SetaVoltar = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
 )
 
+/** Quanto do fundo da janela o teclado (ou outra coisa do navegador) cobre: a altura da janela menos
+ * o que a parte visível mostra (`visualViewport`); 0 sem nada cobrindo. */
+export const folgaDoTeclado = (alturaDaJanela: number, visivel: { height: number; offsetTop: number }) =>
+  Math.max(0, Math.round(alturaDaJanela - visivel.height - visivel.offsetTop))
+
+function useFolgaDoTeclado() {
+  const [folga, setFolga] = useState(0)
+  useEffect(() => {
+    const visivel = window.visualViewport
+    if (!visivel) return
+    const medir = () => setFolga(folgaDoTeclado(window.innerHeight, visivel))
+    medir()
+    visivel.addEventListener('resize', medir)
+    visivel.addEventListener('scroll', medir)
+    return () => {
+      visivel.removeEventListener('resize', medir)
+      visivel.removeEventListener('scroll', medir)
+    }
+  }, [])
+  return folga
+}
+
+/** Quanto a página de uma lista deixa livre embaixo para o que fica preso perto do polegar. */
+export const classeFolgaDoPolegar = 'pb-[88px]'
+
+/** O que fica perto do polegar (df-8p78f): preso logo acima da barra dos módulos e, com o teclado aberto,
+ * logo acima dele, para continuar à vista enquanto se digita. Quem o usa deixa `classeFolgaDoPolegar`
+ * no fim da página, para o último item não ficar por baixo. */
+export function PertoDoPolegar({ children, oculto = false }: Readonly<{ children: ReactNode; oculto?: boolean }>) {
+  const folga = useFolgaDoTeclado()
+  return (
+    <div hidden={oculto} style={{ bottom: `max(calc(56px + env(safe-area-inset-bottom)), ${folga}px)` }}
+      className="fixed inset-x-0 z-10 bg-fundo border-t border-linha px-4 py-2">
+      <div className="max-w-[480px] mx-auto">{children}</div>
+    </div>
+  )
+}
+
 /** O botão que volta da tela de uma lista para o índice. */
 export const Voltar = ({ aoVoltar }: Readonly<{ aoVoltar: () => void }>) => (
   <button type="button" aria-label="Voltar para as listas" onClick={aoVoltar}
@@ -234,6 +272,10 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
     </ul>
   )
 
+  // Aberta, a lista nova vem à vista: o botão que a abre fica embaixo, longe de onde ela aparece.
+  const formulario = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (criando) formulario.current?.scrollIntoView({ block: 'nearest' }) }, [criando])
+
   return (
     <div hidden={oculto} className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
@@ -243,7 +285,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
         </div>
       </header>
 
-      <main className="max-w-[480px] mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-4">
+      <main className={`max-w-[480px] mx-auto px-4 ${classeFolgaDoPolegar} flex flex-col gap-4`}>
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
         {carga.fase === 'carregando' && <Esqueleto />}
         {carga.fase === 'erro' && (
@@ -258,13 +300,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
             {linhas(s.listas, s.chave, s.rotulo)}
           </section>
         ))}
-        {carga.fase === 'ok' && (criando
-          ? novaLista
-          : (
-            <button type="button" onClick={() => { aoCriar(); setEditando(null) }} className={`${classeBotao} self-start`}>
-              + Nova lista
-            </button>
-          ))}
+        {carga.fase === 'ok' && criando && <div ref={formulario}>{novaLista}</div>}
         {arquivadas.length > 0 && (
           <details className="flex flex-col gap-3">
             <summary className="cursor-pointer py-3 font-semibold text-secundario">Arquivadas ({arquivadas.length})</summary>
@@ -272,6 +308,11 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
           </details>
         )}
       </main>
+      <PertoDoPolegar oculto={oculto || carga.fase !== 'ok' || criando}>
+        <button type="button" onClick={() => { aoCriar(); setEditando(null) }} className={`${classeBotao} w-full`}>
+          + Nova lista
+        </button>
+      </PertoDoPolegar>
     </div>
   )
 }

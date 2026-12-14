@@ -14,7 +14,7 @@ import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista } fro
 type Dados = { listas: ListaDeCompras[]; itens: Item[] }
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> => Promise.all([lerListas(), lerItens()]).then(([listas, itens]) => ({ listas, itens }))
-type Props = Readonly<{ aberta: boolean }>
+type Props = Readonly<{ aberta: boolean; eu: Readonly<{ nome: string }> }>
 type Alterar = (acao: () => Promise<unknown>) => void
 
 /** A lista nova de Compras: nome, ícone e cor. Fecha só quando o servidor criou: recusada, a lista
@@ -26,7 +26,7 @@ function NovaListaDeCompras({ ocupado, alterar, fechar }: Readonly<{ ocupado: bo
   )
 }
 
-export function Indice({ aberta }: Props) {
+export function Indice({ aberta, eu }: Props) {
   const [listaAberta, setListaAberta] = useState<ListaDeCompras | null>(null)
   const [criando, setCriando] = useState(false)
   const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
@@ -55,7 +55,7 @@ export function Indice({ aberta }: Props) {
         arquivadas={arquivadas} linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
         criando={criando} aoCriar={() => setCriando(true)}
         novaLista={<NovaListaDeCompras ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />} />
-      {listaAberta && <Lista key={listaAberta.id} aberta={aberta} lista={listaAberta} aoVoltar={() => trocar(null)} />}
+      {listaAberta && <Lista key={listaAberta.id} aberta={aberta} eu={eu} lista={listaAberta} aoVoltar={() => trocar(null)} />}
     </>
   )
 }

@@ -18,11 +18,13 @@ status: pronto
   the form and the edit are shared with Desejos ([Comum às telas](casa.telasNinho.comumTelas.md),
   `src/listas.tsx`). The index stays mounted and hidden while a list is open and re-reads on coming back.
 - A tap on a list opens its screen (`src/lista/Lista.tsx::Lista`): "Voltar para as listas", its icon
-  and name on top (as the server sends it now, else as the index gave it); a field with "Adicionar",
-  the items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
+  and name on top (as the server sends it now, else as the index gave it); a field with "Adicionar" at the
+  bottom, near the thumb (`src/listas.tsx::PertoDoPolegar`, df-8p78f), the items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
   "Limpar comprados" asks once on screen and clears only this list (`src/lista/Lista.tsx::Linha`, `::Lista`).
 - The field clears at once and keeps the focus for the next item; a refusal puts the text back
   (`src/lista/Lista.tsx::Lista`).
+- Who added an item goes on the item's own line, smaller, and only when it is not the person looking
+  (`src/lista/Lista.tsx::Linha`): every row is one line, so more items fit on the first screen.
 - `src/lista/api.ts`, `::lerListas` to `::limparComprados`, is the client of `/api/lista`; `::separar` keeps one
   list's items and splits to-buy and bought in the server's order.
 - Loading, re-reading on open and on page visible, and the optimistic mark/delete come from
