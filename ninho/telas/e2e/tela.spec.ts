@@ -1546,43 +1546,47 @@ test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async 
   await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
 })
 
-test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }) => {
+// O servidor do teste guarda o PDF de cada rodada e recusa o mesmo arquivo ou o mesmo período: cada repetição
+// (o CI repete o caso mudado) manda o extrato de outro ano e olha só a linha dela.
+test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }, testInfo) => {
+  const ano = String(2026 - testInfo.repeatEachIndex)
+  const nome = `extrato-falso-${ano}.pdf`
   let pdfs = 0
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
   await page.goto('?parte=extratos')
   await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
-  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
   const seletor = page.locator('input[type=file]')
   await expect(seletor).toHaveAttribute('accept', 'application/pdf')
   const botao = page.getByRole('button', { name: 'Escolher PDF' })
   expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
-  const pdf = pdfFalso(EXTRATO_A)
+  // Trocar 2026 por outro ano de 4 dígitos não muda o tamanho de nada: o PDF segue válido.
+  const pdf = Buffer.from(pdfFalso(EXTRATO_A).toString('latin1').replaceAll('2026', ano), 'latin1')
   const [pedido] = await Promise.all([
     page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')),
-    escolherPdf(page, 'extrato-falso-1.pdf', pdf),
+    escolherPdf(page, nome, pdf),
   ])
-  expect(new URL(pedido.url()).searchParams.get('nome')).toBe('extrato-falso-1.pdf')
+  expect(new URL(pedido.url()).searchParams.get('nome')).toBe(nome)
   expect(await pedido.headerValue('content-type')).toBe('application/pdf')
 
-  await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
-  const linha = extratos(page).getByRole('listitem')
+  await expect(page.getByText(`Extrato aceito: 31/05/${ano} a 05/06/${ano}.`)).toBeVisible()
+  const linha = extratos(page).getByRole('listitem').filter({ hasText: nome })
   await expect(linha).toHaveCount(1)
-  await expect(linha.first()).toContainText('31/05/2026 a 05/06/2026')
-  await expect(linha.first()).toContainText('extrato-falso-1.pdf')
+  await expect(linha).toContainText(`31/05/${ano} a 05/06/${ano}`)
   // O corpo que o servidor guardou é o PDF inteiro, byte a byte (o tamanho vem da lista dele).
-  const guardados = (await (await page.request.get('api/financas/extratos')).json()).arquivos
-  expect(guardados.map((g: { arquivo: string; tamanho: number }) => [g.arquivo, g.tamanho])).toEqual([['extrato-falso-1.pdf', pdf.length]])
+  const guardados: { arquivo: string; tamanho: number }[] = (await (await page.request.get('api/financas/extratos')).json()).arquivos
+  expect(guardados.filter(g => g.arquivo === nome).map(g => g.tamanho)).toEqual([pdf.length])
   // O job extrato do finance_demo roda de verdade e termina com o veredito refeito.
   await expect(page.getByText(/Veredito refeito/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.
   await page.reload()
-  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await expect(linha).toHaveCount(1)
+  const antes = await extratos(page).getByRole('listitem').count()
   await escolherPdf(page, 'extrato-falso-copia.pdf', pdf)
   await expect(page.getByRole('alert')).toContainText('Extrato recusado: este arquivo já está guardado')
-  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await expect(extratos(page).getByRole('listitem')).toHaveCount(antes)
   expect(pdfs).toBe(2)
   recusasDoServidor()
 })
