@@ -145,7 +145,7 @@ def test_a_abertura_do_pipeline_sem_arquivo_le_vazio_e_nao_cria_nada(workspace, 
 
 
 @pytest.mark.parametrize("script", ["report/classify.py", "cleansed2curated/cleansed2curated_conferencia_saldo.py",
-                                    "cleansed2curated/cleansed2curated_investments.py"])
+                                    "cleansed2curated/cleansed2curated_investments.py", "raw2cleansed/raw2cleansed.py"])
 def test_os_scripts_do_pipeline_abrem_o_banco_de_edicoes_so_para_leitura(script):
     """Until a gate rule says it (docs/architecture-v2/edits.md): no pipeline script that reads the
     edits goes back to the open that creates and can write."""
@@ -158,7 +158,8 @@ def test_os_scripts_do_pipeline_abrem_o_banco_de_edicoes_so_para_leitura(script)
 SCRIPTS_QUE_ABREM_AS_EDICOES = ["report/classify.py", "report/carga_inicial_edicao.py",
                                 "cleansed2curated/cleansed2curated_accounts.py",
                                 "cleansed2curated/cleansed2curated_conferencia_saldo.py",
-                                "cleansed2curated/cleansed2curated_investments.py"]
+                                "cleansed2curated/cleansed2curated_investments.py",
+                                "raw2cleansed/raw2cleansed.py"]
 
 
 def test_todo_script_do_pipeline_que_abre_as_edicoes_as_acha_pela_conexao_banco_app():
