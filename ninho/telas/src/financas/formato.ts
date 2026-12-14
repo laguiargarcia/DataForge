@@ -20,7 +20,10 @@ export const brlComSinal = (valor: number | null) => (valor === null ? '—' : r
 export const diaMes = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`
 
 /** "2026-06-30" vira "ter., 30/06": o cabeçalho de um dia da lista. */
-export const rotuloDia = (data: string) => `${diaDaSemana.format(new Date(`${data.slice(0, 10)}T00:00:00Z`))}, ${diaMes(data)}`
+export function rotuloDia(data: string): string {
+  const dia = new Date(data.slice(0, 10) + 'T00:00:00Z')
+  return `${diaDaSemana.format(dia)}, ${diaMes(data)}`
+}
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/
 

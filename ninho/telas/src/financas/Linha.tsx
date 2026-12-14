@@ -83,7 +83,12 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
     <li className="border-b border-linha last:border-b-0">
       {/* Sem seleção de texto nem o balão do iPhone: segurar o dedo aqui liga a seleção das linhas. */}
       <button type="button" {...(marcada === undefined ? { 'aria-expanded': aberta } : { 'aria-pressed': marcada })} {...toques}
-        onClick={() => { if (segurou()) return; setEscolhida(atual); setErro(null); alternar() }}
+        onClick={() => {
+          if (segurou()) return
+          setEscolhida(atual)
+          setErro(null)
+          alternar()
+        }}
         className={`${classeResumo} select-none [-webkit-touch-callout:none] ${marcada ? 'bg-ativa' : ''}`}>
         {marcada !== undefined && <Marca marcada={marcada} />}
         {resumo}

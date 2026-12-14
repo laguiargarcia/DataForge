@@ -130,6 +130,11 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const escolhidas = marcadas ? visiveis.filter(t => marcadas.has(t.id)) : []
 
   const ligarSelecao = (ids: string[]) => { setAberta(null); setLote(null); setParaOnde(''); setMarcadas(new Set(ids)) }
+  // O toque numa linha: com a seleção ligada marca ou desmarca; senão abre ou fecha a correção dela.
+  const tocar = (id: string) => {
+    if (marcadas) marcar(id)
+    else setAberta(aberta === id ? null : id)
+  }
   const marcar = (id: string) => setMarcadas(atuais => {
     const novas = new Set(atuais)
     if (!novas.delete(id)) novas.add(id)
@@ -140,7 +145,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const gravar = (passos: Passo[], aviso: (volta: Passo[], erro: string | null) => Lote | null) => {
     const doMes = mesAtual.current
     setGravandoLote(true)
-    gravarLote(passos, valorEdicoes?.correcoes ?? [], { corrigir, desfazer })
+    void gravarLote(passos, valorEdicoes?.correcoes ?? [], { corrigir, desfazer })
       .then(gravado => carregarEdicoes().then(() => {
         setGravandoLote(false)
         if (mesAtual.current !== doMes) return
@@ -239,7 +244,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
                 {doDia.map(t => (
                   <Linha key={t.id} transacao={t} correcao={correcao(t.id)} categorias={valorEdicoes?.categorias ?? []} soLeitura={soLeitura}
                     aberta={aberta === t.id} marcada={marcadas?.has(t.id)}
-                    alternar={() => (marcadas ? marcar(t.id) : setAberta(aberta === t.id ? null : t.id))}
+                    alternar={() => tocar(t.id)}
                     segurar={soLeitura || marcadas || gravandoLote ? undefined : () => ligarSelecao([t.id])}
                     gravado={() => { setAberta(null); setLote(null); carregarEdicoes() }} />
                 ))}
