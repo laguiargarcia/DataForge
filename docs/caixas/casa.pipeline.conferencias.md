@@ -20,16 +20,16 @@ module's docstring states its rule in full; read it before changing one.
 | `ninho/financas/conferencias/conferencia_fatura.py` | card: each closed bill's total vs its transactions and payments (df-acz4); also `copias_pela_fatura`, the card-copy rule for purchases (df-mk25) and bill payments (df-75ol) | docstring, `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` |
 | `ninho/financas/conferencias/lancamentos_suspeitos.py` | marks transactions by named reasons (df-z4fh.2) | `ninho/financas/conferencias/lancamentos_suspeitos.py::MOTIVOS` |
 | `ninho/financas/conferencias/extrato.py` | reads the text of the bank's PDF statement into transactions and daily balances (df-z4fh.5) | docstring; `ninho/financas/conferencias/extrato.py::LayoutDesconhecido` |
-| `ninho/financas/conferencias/julgamento.py` | every Pluggy id: alive or out with a reason, by identity groups (twins of a re-created account, a pending replaced) and the expired pending (df-5exw.2); raw2cleansed uses only `gemeos` until df-5exw.4 wires `julgar` | docstring; `ninho/financas/conferencias/julgamento.py::JANELA_SUBSTITUICAO`, `::VENCE_DIAS`, `::VENCE_COLETAS` |
+| `ninho/financas/conferencias/julgamento.py` | every Pluggy id: alive or out with a reason, by identity groups (twins of a re-created account, a pending replaced) and the expired pending (df-5exw.2); raw2cleansed judges every id with `julgar` (df-5exw.4) | docstring; `ninho/financas/conferencias/julgamento.py::JANELA_SUBSTITUICAO`, `::VENCE_DIAS`, `::VENCE_COLETAS` |
 | `ninho/financas/conferencias/veredito_extrato.py` | pairs every transaction with a statement line, then gives each suspect a verdict (df-z4fh.3) | docstring; `ninho/financas/conferencias/veredito_extrato.py::TOLERANCIA_DIAS`, `::FUSO` |
 
 ## What it does, and what not
 
 - Measures and marks only: nothing here changes a transaction (docstrings of `ninho/financas/conferencias/conferencia_saldo.py` and
   `ninho/financas/conferencias/lancamentos_suspeitos.py`). The exceptions in effect are `copias_pela_fatura`, whose
-  answer `raw2cleansed` uses to drop card copies (the df-mk25 block of `scripts/raw2cleansed/raw2cleansed.py`, at `copies`),
-  and `julgamento.gemeos`, whose twins it drops (at `twins`). `julgamento.julgar` decides what stays and what leaves
-  the cleansed table: that is its job, and df-5exw.4 makes raw2cleansed use it.
+  answer `raw2cleansed` uses to move card copies out (the df-mk25 block of `scripts/raw2cleansed/raw2cleansed.py`, at `copies`),
+  and `julgamento.julgar`, which decides what stays in `cleansed.transactions` and what goes to
+  `cleansed.transactions_saidas` (at `saidas`).
 - Reads no file and no PDF: `extrato.ler` takes the page texts (`ninho/financas/conferencias/extrato.py::ler`); the PDF is opened
   by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py::lido`,
   `ninho/financas/extratos.py::_ler_extrato`).
@@ -54,9 +54,11 @@ module's docstring states its rule in full; read it before changing one.
   example is fake: no account, amount, description or person (memory
   `getfinance-banco-pode-ser-identificado`). How extrato and veredito
   fit: memory `getfinance-extrato-e-veredito-como-funciona`.
-- Transaction times come from raw (`ninho/financas/conferencias/conferencia_saldo.py::instantes`): cleansed keeps only the day, and
-  without the hour a late transaction falls on the wrong side of a same-day sync
-  (the module's docstring).
+- Transaction times come from raw (`ninho/financas/conferencias/conferencia_saldo.py::instantes`): without the hour a late
+  transaction falls on the wrong side of a same-day sync (the module's docstring). cleansed now has the same
+  `instante`, and df-5exw.7 moves these readers to it. Every ISO text of Pluggy is read with
+  `ninho/financas/conferencias/conferencia_saldo.py::instante`, whose explicit format does not depend on the
+  other values of the column.
 - A change to a rule changes tables the Finanças screens read (`conferencia_saldo`,
   `lancamentos_suspeitos`): check them served by prod (CLAUDE.md, df-p0pu).
 

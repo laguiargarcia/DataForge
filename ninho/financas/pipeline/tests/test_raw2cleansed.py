@@ -86,9 +86,9 @@ def _read_cleansed(tmp_path: Path) -> list[dict]:
     return _delta_util.read(tmp_path, "cleansed", "transactions").sort("id").to_dicts()
 
 
-def _run(tmp_path: Path) -> None:
+def _run(tmp_path: Path, *extra: str) -> None:
     _delta_util.run_script("raw2cleansed", "raw2cleansed",
-                           ["--source", "raw", "--target", "cleansed"], tmp_path)
+                           ["--source", "raw", "--target", "cleansed", *extra], tmp_path)
 
 
 def test_raw2cleansed_deduplicates_by_id(tmp_path):
@@ -161,33 +161,31 @@ def test_output_columns_exact(tmp_path):
     ]
     # v3 columns promoted to prod 2026-11-09 (df-668)
     expected_cols += ["status", "txn_type", "operation_type"]
-    expected_cols.append("ingested_at")
+    expected_cols += ["ingested_at", "instante", "primeira_coleta", "ultima_coleta", "n_coletas"]
     assert cols == expected_cols
 
 
-def test_accumulation_refreshes_and_preserves(tmp_path):
-    # Run 1: raw window has A, B (partition).
+def test_every_run_rebuilds_from_raw_and_an_id_raw_lost_stops_it(tmp_path):
+    # P3 (df-5exw): the same-day file rewritten without A is raw losing A. The run stops before any write, and
+    # --aceitar-ids-perdidos lets it through, warned; B is refreshed and C is new, from raw.
     _seed_raw(tmp_path / "raw", transactions=[
         {"id": "A", "date": "2026-01-01", "amount": "10.0", "ingested_at": "2026-01-01T00:00:00Z"},
         {"id": "B", "date": "2026-01-02", "amount": "20.0", "ingested_at": "2026-01-01T00:00:00Z"},
     ], ingestion_date="2026-01-01")
     _run(tmp_path)
-    assert {r["id"] for r in _read_cleansed(tmp_path)} == {"A", "B"}
-
-    # Run 2: SAME-day re-fetch OVERWRITES the partition — A has aged out of the Pluggy window,
-    # raw now returns only B (changed) and C (new). A survives solely via the cleansed-accumulate
-    # MERGE (non-matched target rows are untouched). B's amount is updated; C is inserted.
+    before = _read_cleansed(tmp_path)
     _seed_raw(tmp_path / "raw", transactions=[
         {"id": "B", "date": "2026-01-02", "amount": "999.0", "ingested_at": "2026-01-01T12:00:00Z"},
         {"id": "C", "date": "2026-01-03", "amount": "30.0", "ingested_at": "2026-01-01T12:00:00Z"},
     ], ingestion_date="2026-01-01")
-    _run(tmp_path)
+    with pytest.raises(Exception, match="id of the last run is not in raw: 1 \\(e.g. A\\)"):
+        _run(tmp_path)
+    assert _read_cleansed(tmp_path) == before
 
-    rows = {r["id"]: r for r in _read_cleansed(tmp_path)}
-    assert set(rows) == {"A", "B", "C"}, f"final table must be A,B,C; got {set(rows)}"
-    assert rows["A"]["amount"] == 10.0, "A (aged out of raw) must persist with original value"
-    assert rows["B"]["amount"] == 999.0, "B must be refreshed to the updated value"
-    assert rows["C"]["amount"] == 30.0, "C must be inserted"
+    _run(tmp_path, "--aceitar-ids-perdidos")
+    assert _amounts(tmp_path) == {"B": 999.0, "C": 30.0}
+    findings = json.loads((tmp_path / "validation" / "cleansed.transactions_vs_last_run.json").read_text())
+    assert [f["rule"] for f in findings["findings"]] == ["id of the last run is not in raw"]
 
 
 def test_account_type_joined_from_raw_accounts(tmp_path):
@@ -205,37 +203,27 @@ def test_account_type_joined_from_raw_accounts(tmp_path):
     assert rows["T2"]["account_type"] == "CREDIT"
 
 
-def test_empty_glob_is_noop_preserving_prior_rows(tmp_path):
-    # No raw transactions partition → the glob matches nothing. Transactions ACCUMULATE, so an
-    # empty fetch must be a NO-OP (pl.concat([]) would crash; an empty overwrite would wipe
-    # history — A11). A pre-seeded cleansed.transactions row must survive intact.
-    import datetime
-    prior = pl.DataFrame(
-        {
-            "id": ["keep-me"],
-            "date": [datetime.date(2026, 1, 1)],
-            "amount": [42.0],
-            "category": ["Food"], "categoryId": ["c1"], "description": ["d"],
-            "descriptionRaw": ["dr"], "merchant": ["m"], "account": ["Checking"],
-            "accountId": ["acc-1"], "account_type": ["BANK"],
-            "ingested_at": ["2026-01-01T00:00:00Z"],
-        },
-        schema={
-            "id": pl.Utf8, "date": pl.Date, "amount": pl.Float64, "category": pl.Utf8,
-            "categoryId": pl.Utf8, "description": pl.Utf8, "descriptionRaw": pl.Utf8,
-            "merchant": pl.Utf8, "account": pl.Utf8, "accountId": pl.Utf8,
-            "account_type": pl.Utf8, "ingested_at": pl.Utf8,
-        },
-    )
-    _delta_util.seed(tmp_path, "cleansed", "transactions", prior)
+def test_no_raw_partition_stops_before_any_write(tmp_path):
+    _seed_raw(tmp_path / "raw")
+    _run(tmp_path)
+    before = _read_cleansed(tmp_path)
+    shutil.rmtree(tmp_path / "raw" / "transactions")
+    with pytest.raises(FileNotFoundError, match="raw has no transactions partition"):
+        _run(tmp_path)
+    assert _read_cleansed(tmp_path) == before
 
-    (tmp_path / "raw").mkdir(parents=True, exist_ok=True)
-    _run(tmp_path)  # must not crash on the empty glob
 
-    rows = _read_cleansed(tmp_path)
-    assert len(rows) == 1, "empty fetch must be a no-op; prior cleansed row must survive"
-    assert rows[0]["id"] == "keep-me"
-    assert rows[0]["amount"] == 42.0
+def test_a_run_killed_between_the_two_writes_does_not_stop_the_next(tmp_path):
+    # An id that moved between the tables is in both when the run dies after the first write: still one id
+    # of raw, not one lost (P3).
+    _seed_raw(tmp_path / "raw")
+    _run(tmp_path)
+    before = _read_cleansed(tmp_path)
+    pl.DataFrame({"id": ["txn-1"]}).write_delta(tmp_path / "cleansed" / "transactions_saidas", mode="overwrite",
+                                                delta_write_options={"schema_mode": "overwrite"})
+    _run(tmp_path)
+    assert _read_cleansed(tmp_path) == before
+    assert _delta_util.read(tmp_path, "cleansed", "transactions_saidas").is_empty()
 
 
 def test_no_exported_at_column(tmp_path):
@@ -290,7 +278,6 @@ def test_foreign_row_without_the_converted_amount_warns_and_keeps_amount(tmp_pat
 # Partitions older than the currency fields: in the combined raw with a newer one (diagonal concat
 # fills the column with null), and alone (the script projects the absent column as null).
 def test_partition_without_the_currency_columns(tmp_path):
-    # "old" is dated before the latest fetch's window, so it is not gone from that fetch (df-75ol).
     _seed_raw(tmp_path / "raw", transactions=[_card("old", "20.0", date="2026-01-05")], accounts=CARD,
               ingestion_date="2026-01-01")
     _seed_raw(tmp_path / "raw", transactions=[_card("new", "10.0", "USD", "52.5")], accounts=CARD,
@@ -306,10 +293,9 @@ def test_only_partitions_without_the_currency_columns(tmp_path):
     assert FOREIGN_UNCONVERTED not in _findings(tmp_path)
 
 
-# How prod is corrected: cleansed.transactions already holds the foreign value for an id (written
-# before df-ahua.3.1); the next run's MERGE updates the matched row with the converted value and leaves
-# the other rows as they were.
-def test_merge_corrects_a_row_cleansed_holds_with_the_foreign_amount(tmp_path):
+# A row cleansed holds with a wrong value (the foreign amount, written before df-ahua.3.1) is put right by the
+# next run, which rebuilds the table from raw, and the other rows stay as they were.
+def test_the_next_run_corrects_a_row_cleansed_holds_with_the_foreign_amount(tmp_path):
     from deltalake import DeltaTable
     _seed_raw(tmp_path / "raw", transactions=[_card("brl", "35.9"), _card("usd", "10.0", "USD", "52.5")],
               accounts=CARD, extra_cols=CURRENCY_COLS)
@@ -323,18 +309,11 @@ def test_merge_corrects_a_row_cleansed_holds_with_the_foreign_amount(tmp_path):
     after = _delta_util.read(tmp_path, "cleansed", "transactions").sort("id")
     assert after["amount"].to_list() == [35.9, 52.5]
     assert after.drop("amount").equals(before.drop("amount"))
-    assert next(iter(DeltaTable(str(table)).history(1)))["operation"] == "MERGE"
 
 
-# ── df-75ol, rule of df-7twv: what a transaction gone from the latest fetch means ─────────
-# The latest fetch (the raw partition with the greatest ingestion_date) covers, for each account in it,
-# the days from its earliest date on. An id of that account dated inside that window and absent from
-# that fetch is gone. It leaves cleansed on a card, and on a bank account only when it was PENDING; a
-# POSTED bank row that vanishes is money that really moved, and stays. Raw stays as it was. When the
-# run would remove more than GONE_MIN ids and more than GONE_PERCENT % of an account's window, the
-# fetch is taken as incomplete: nothing leaves that account and the check records a suspicious finding.
-GONE_CHECK_FILE = "cleansed.transactions_vs_latest_fetch.json"
-GONE_RULE = "too many ids to remove from the latest fetch: none removed from the account"
+# ── df-5exw: julgar() decides, and gone from the latest fetch alone removes nothing (R1) ──────────
+# Every run rebuilds two disjoint tables from all of raw: cleansed.transactions (the ids that count) and
+# cleansed.transactions_saidas (the ids that left, each with saida and vale_como). Raw stays as it was.
 STATUS = ("status",)
 BANK_AND_CARD = [{"id": "acc-1", "type": "BANK"}, {"id": "acc-2", "type": "BANK"},
                  {"id": "acc-card", "type": "CREDIT"}]
@@ -353,162 +332,79 @@ def _ids(tmp_path):
     return {r["id"] for r in _read_cleansed(tmp_path)}
 
 
+def _saidas(tmp_path):
+    return {r["id"]: (r["saida"], r["vale_como"])
+            for r in _delta_util.read(tmp_path, "cleansed", "transactions_saidas").to_dicts()}
+
+
 def _raw_bytes(tmp_path):
     return {str(p): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted((tmp_path / "raw").rglob("*")) if p.is_file()}
 
 
-def _gone_findings(tmp_path):
-    path = tmp_path / "validation" / GONE_CHECK_FILE
-    return [f["rule"] for f in json.loads(path.read_text(encoding="utf-8"))["findings"]]
-
-
-def test_gone_pending_bank_row_leaves_and_gone_posted_bank_row_stays(tmp_path, capsys):
+def test_gone_from_the_latest_fetch_removes_nothing(tmp_path):
     _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING"),
-                           _txn("Q", "2026-01-16"), _txn("C", "2026-01-20")], "2026-02-01")
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("C", "2026-01-20")], "2026-02-02")
+                           _txn("Q", "2026-01-16"), _txn("K", "2026-01-15", "acc-card"),
+                           _txn("K2", "2026-01-16", "acc-card", status="PENDING")], "2026-02-01")
+    _seed_fetch(tmp_path, [_txn("A", "2026-01-10")], "2026-02-02")
     raw_before = _raw_bytes(tmp_path)
     _run(tmp_path)
-    assert _ids(tmp_path) == {"A", "Q", "C"}
+    assert _ids(tmp_path) == {"A", "P", "Q", "K", "K2"}
+    assert _saidas(tmp_path) == {}
     assert _raw_bytes(tmp_path) == raw_before
-    out = capsys.readouterr().out
-    assert "transactions: account acc-1: 1 ids gone from the latest fetch removed" in out
-    assert _gone_findings(tmp_path) == []
 
 
-def test_gone_card_row_leaves_whatever_its_status(tmp_path):
-    _seed_fetch(tmp_path, [_txn("K1", "2026-01-10", "acc-card"), _txn("K2", "2026-01-15", "acc-card"),
-                           _txn("K3", "2026-01-16", "acc-card", status="PENDING")], "2026-02-01")
-    _seed_fetch(tmp_path, [_txn("K1", "2026-01-10", "acc-card")], "2026-02-02")
+def test_a_posted_row_under_a_new_id_replaces_the_pending_that_stopped_coming(tmp_path):
+    _seed_fetch(tmp_path, [_txn("P", "2026-01-15", status="PENDING")], "2026-02-01")
+    _seed_fetch(tmp_path, [_txn("L", "2026-01-16")], "2026-02-02")
     _run(tmp_path)
-    assert _ids(tmp_path) == {"K1"}
+    assert _ids(tmp_path) == {"L"}
+    assert _saidas(tmp_path) == {"P": ("substituido", "L")}
 
 
-def test_gone_row_already_in_cleansed_is_deleted_and_does_not_come_back(tmp_path, capsys):
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING"),
-                           _txn("K", "2026-01-15", "acc-card"), _txn("L", "2026-01-12", "acc-card")],
-                "2026-02-01")
-    _run(tmp_path)
-    assert _ids(tmp_path) == {"A", "P", "K", "L"}
-
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("L", "2026-01-12", "acc-card")], "2026-02-02")
-    _run(tmp_path)
-    assert _ids(tmp_path) == {"A", "L"}
-    capsys.readouterr()
-    _run(tmp_path)   # the next run neither puts them back nor fails, and has nothing new to say
-    assert _ids(tmp_path) == {"A", "L"}
-    assert "ids gone from the latest fetch removed" not in capsys.readouterr().out
-
-
-def test_row_only_in_cleansed_is_judged_by_its_cleansed_state(tmp_path):
-    # Ids cleansed holds but no raw partition has (raw restored from an older backup) are judged too.
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING"),
-                           _txn("Q", "2026-01-16")], "2026-02-01")
-    _run(tmp_path)
-    shutil.rmtree(tmp_path / "raw")
+def test_a_pending_that_stopped_coming_expires_after_eight_days_and_two_fetches(tmp_path):
+    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING")], "2026-02-01")
     _seed_fetch(tmp_path, [_txn("A", "2026-01-10")], "2026-02-02")
     _run(tmp_path)
-    assert _ids(tmp_path) == {"A", "Q"}
-
-
-def test_pending_that_posted_under_the_same_id_stays(tmp_path):
-    # The state that decides is the latest one: P was PENDING, came back POSTED, then vanished.
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING")], "2026-02-01")
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15")], "2026-02-02")
-    _seed_fetch(tmp_path, [_txn("A", "2026-01-10")], "2026-02-03")
-    _run(tmp_path)
     assert _ids(tmp_path) == {"A", "P"}
-
-
-def test_id_dated_before_the_window_and_account_absent_from_the_fetch_stay(tmp_path):
-    _seed_fetch(tmp_path, [_txn("OLD", "2026-01-05", "acc-card"), _txn("B", "2026-01-15", "acc-card"),
-                           _txn("X", "2026-01-20", "acc-2", status="PENDING")], "2026-02-01")
-    _seed_fetch(tmp_path, [_txn("B", "2026-01-15", "acc-card"), _txn("C", "2026-01-20", "acc-card")],
-                "2026-02-02")
+    _seed_fetch(tmp_path, [_txn("A", "2026-01-10")], "2026-02-09")
     _run(tmp_path)
-    assert _ids(tmp_path) == {"OLD", "B", "C", "X"}
+    assert _ids(tmp_path) == {"A"}
+    assert _saidas(tmp_path) == {"P": ("pendente_vencido", None)}
 
 
-def test_incomplete_fetch_removes_nothing_from_the_account_and_warns(tmp_path, capsys):
-    full = [_txn(f"T{n:02d}", f"2026-01-{n + 1:02d}", "acc-card") for n in range(30)]
-    other = [_txn("Y1", "2026-01-10", "acc-2", "PENDING"), _txn("Y2", "2026-01-20", "acc-2", "PENDING")]
-    _seed_fetch(tmp_path, full + other, "2026-02-01")
+def _tables(tmp_path):
+    return {t: _delta_util.read(tmp_path, "cleansed", t).sort("id") for t in ("transactions", "transactions_saidas")}
+
+
+def test_on_the_synthetic_raw_the_two_tables_split_raw_and_running_every_day_gives_the_rebuild(tmp_path):
+    rebuilt, daily = tmp_path / "rebuilt", tmp_path / "daily"
+    _delta_util.run_script("synthetic", "generate_synthetic_data", ["--target", "raw"], rebuilt)
+    _run(rebuilt)
+    tables = _tables(rebuilt)
+    kept, out = (set(t["id"]) for t in tables.values())
+    assert not kept & out
+    assert kept | out == {i for p in (rebuilt / "raw" / "transactions").glob("*/data.parquet")
+                          for i in pl.read_parquet(p, columns=["id"])["id"]}
+    assert set(tables["transactions_saidas"]["saida"]) == {"substituido", "pendente_vencido"}
+
+    # The demo fetches the accounts once, with the newest fetch: every day reads them from the start.
+    shutil.copytree(rebuilt / "raw" / "accounts", daily / "raw" / "accounts")
+    for day in sorted((rebuilt / "raw" / "transactions").iterdir()):
+        shutil.copytree(day, daily / "raw" / "transactions" / day.name)
+        _run(daily)
+    assert all(_tables(daily)[t].equals(tables[t]) for t in tables)
+
+
+def test_the_rows_keep_their_fetches(tmp_path):
+    _seed_fetch(tmp_path, [_txn("A", "2026-01-10T15:00:00.000Z")], "2026-02-01")
+    _seed_raw(tmp_path / "raw", [{**_txn("A", "2026-01-10T15:00:00.000Z"), "ingested_at": "2026-02-02T09:00:00Z"},
+                                 {**_txn("A", "2026-01-10T15:00:00.000Z"), "ingested_at": "2026-02-02T18:00:00Z"}],
+              BANK_AND_CARD, "2026-02-02", extra_cols=STATUS)
     _run(tmp_path)
-    _seed_fetch(tmp_path, full[:5] + other[:1], "2026-02-02")   # 25 of 30 gone from the card
-    _run(tmp_path)
-    assert _ids(tmp_path) == {r["id"] for r in full} | {"Y1"}   # acc-2 still loses its one gone id
-    assert _gone_findings(tmp_path) == [GONE_RULE]
-    out = capsys.readouterr().out
-    assert "account acc-card:" not in out
-    assert "transactions: account acc-2: 1 ids gone from the latest fetch removed" in out
-
-    _run(tmp_path)   # the same incomplete fetch tomorrow: still held, still warned
-    assert _ids(tmp_path) == {r["id"] for r in full} | {"Y1"}
-    assert _gone_findings(tmp_path) == [GONE_RULE]
-
-
-def _gone(known_rows, latest_rows, in_cleansed):
-    F = _delta_util.exec_functions({})
-    known = pl.DataFrame(known_rows, schema=["id", "accountId", "date", "status", "account_type"],
-                         orient="row")
-    latest = pl.DataFrame(latest_rows, schema=["id", "accountId", "date"], orient="row")
-    return F["gone_from_latest_fetch"](known, latest, pl.Series("id", in_cleansed, dtype=pl.Utf8))
-
-
-# The guard holds an account only when BOTH limits are passed: more than 20 ids newly removed AND more
-# than 10% of the account's ids inside the window. With an empty cleansed (first run, reprocess.py) every
-# removal is new.
-@pytest.mark.parametrize("in_window,gone,held", [
-    (100, 20, False),    # 20 is not more than 20
-    (100, 21, True),
-    (210, 21, False),    # exactly 10%
-    (209, 21, True),
-    (1000, 25, False),
-    (5, 4, False),       # most ids of a small account gone: below the absolute limit
-])
-def test_guard_needs_both_limits(in_window, gone, held):
-    known = [(f"t{n}", "a", "2026-01-10", "POSTED", "CREDIT") for n in range(in_window)]
-    latest = [(i, a, d) for i, a, d, _, _ in known[gone:]]
-    per_account, removed = _gone(known, latest, [])
-    assert per_account.rows(named=True) == [{"accountId": "a", "ids_in_window": in_window, "ids_gone": gone,
-                                             "ids_newly_removed": gone, "ids_removed": 0 if held else gone}]
-    assert removed.height == (0 if held else gone)
-
-
-def test_guard_does_not_count_removals_already_applied():
-    # 25 card ids gone, but only 3 of them are still in cleansed: the other 22 left on earlier runs.
-    known = [(f"t{n}", "a", "2026-01-10", "POSTED", "CREDIT") for n in range(100)]
-    latest = [(i, a, d) for i, a, d, _, _ in known[25:]]
-    still_there = [f"t{n}" for n in range(22, 100)]
-    per_account, removed = _gone(known, latest, still_there)
-    assert per_account.select("ids_gone", "ids_newly_removed", "ids_removed").row(0) == (25, 3, 25)
-    assert removed.height == 25
-
-
-def test_only_card_rows_and_pending_bank_rows_are_removed():
-    known = [("card-posted", "c", "2026-01-10", "POSTED", "CREDIT"),
-             ("card-pending", "c", "2026-01-10", "PENDING", "CREDIT"),
-             ("bank-posted", "b", "2026-01-10", "POSTED", "BANK"),
-             ("bank-pending", "b", "2026-01-10", "PENDING", "BANK"),
-             ("bank-no-status", "b", "2026-01-10", None, "BANK"),
-             ("other-pending", "o", "2026-01-10", "PENDING", None)]
-    latest = [("c-now", "c", "2026-01-10"), ("b-now", "b", "2026-01-10"), ("o-now", "o", "2026-01-10")]
-    per_account, removed = _gone(known, latest, [])
-    assert sorted(removed["id"].to_list()) == ["bank-pending", "card-pending", "card-posted"]
-    assert dict(per_account.select("accountId", "ids_gone").rows()) == {"b": 3, "c": 2, "o": 1}
-
-
-# The window is per account and starts at the earliest date (the first 10 characters, as raw holds
-# full timestamps and cleansed holds dates) of that account in the latest fetch.
-def test_window_is_per_account_and_reads_timestamps_and_dates():
-    known = [("a-in", "a", "2026-01-12T10:00:00.000Z", "POSTED", "CREDIT"),
-             ("a-edge", "a", "2026-01-10T00:00:00.000Z", "POSTED", "CREDIT"),
-             ("a-before", "a", "2026-01-09T23:59:59.000Z", "POSTED", "CREDIT"),
-             ("b-in", "b", "2026-01-02", "POSTED", "CREDIT"),
-             ("c-in", "c", "2026-01-30", "POSTED", "CREDIT")]
-    latest = [("a-now", "a", "2026-01-10T03:00:00.000Z"), ("b-now", "b", "2026-01-01")]
-    _, removed = _gone(known, latest, [])
-    assert sorted(removed["id"].to_list()) == ["a-edge", "a-in", "b-in"]
+    row = _read_cleansed(tmp_path)[0]
+    assert (row["instante"].isoformat(), row["primeira_coleta"], row["ultima_coleta"], row["n_coletas"]) == (
+        "2026-01-10T15:00:00+00:00", "2026-02-01T00:00:00Z", "2026-02-02T18:00:00Z", 2)
 
 
 # ── df-pzu: paymentData -> 4 frozen counterparty columns ──────────────────────────────────
@@ -517,11 +413,10 @@ def test_window_is_per_account_and_reads_timestamps_and_dates():
 # (the other side is our own account holder).
 
 # ── df-mk25: a card entry Pluggy returns under two ids, and the bill proves it ───────────────────────────
-# The rule (ninho/financas/conferencias/conferencia_fatura.py, copias_pela_fatura) runs on the card after the gone ids left: a copy
-# leaves cleansed only when its bill has more entries than its total and removing it closes the bill. Raw keeps
-# both ids, so the copy is judged, removed and said again on every run.
-COPIES_CHECK_FILE = "cleansed.transactions_vs_bills.json"
-COPIES_RULE = "card entries that look copied and the bill does not tell which: none removed"
+# The rule (ninho/financas/conferencias/conferencia_fatura.py, copias_pela_fatura) runs on the card's ids that
+# still count: a copy leaves cleansed (to transactions_saidas, counting as the id kept) only when its bill has
+# more entries than its total and removing it closes the bill. Raw keeps both ids, so the copy is judged,
+# removed and said again on every run.
 EARLY, LATE = "2026-03-20T10:00:00.000Z", "2026-05-02T08:30:00.000Z"
 CARD_COLS = ("status", "createdAt")
 
@@ -545,11 +440,6 @@ def _seed_bill(tmp_path, total=150.0):
         "totalAmount": [total], "updatedAt": ["2026-04-10T00:00:00.000Z"]}))
 
 
-def _copies_findings(tmp_path):
-    path = tmp_path / "validation" / COPIES_CHECK_FILE
-    return [(f["rule"], f["keys"]) for f in json.loads(path.read_text(encoding="utf-8"))["findings"]]
-
-
 KEPT_LINE = "transactions: card entry copied under two ids, the bill settles it: kept B, removed C"
 
 
@@ -561,11 +451,11 @@ def test_copy_the_bill_proves_leaves_cleansed_on_every_run(tmp_path, capsys):
         _run(tmp_path)
         assert _ids(tmp_path) == {"A", "B"}
         assert KEPT_LINE in capsys.readouterr().out
-        assert _copies_findings(tmp_path) == []
+        assert _saidas(tmp_path) == {"C": ("copia_na_fatura", "B")}
     assert _raw_bytes(tmp_path) == raw_before
 
 
-def test_copy_already_in_cleansed_is_deleted(tmp_path):
+def test_copy_leaves_once_the_bill_arrives(tmp_path):
     _seed_card_fetch(tmp_path, [A, B, C], "2026-04-20")
     _run(tmp_path)   # no cleansed.bills yet: the rule has no judge and removes nothing
     assert _ids(tmp_path) == {"A", "B", "C"}
@@ -575,8 +465,8 @@ def test_copy_already_in_cleansed_is_deleted(tmp_path):
 
 
 def test_a_pair_whose_first_id_is_gone_keeps_the_second(tmp_path):
-    # B stops coming back: the gone rule removes it before the copy rule runs, C is alone and stays. In the
-    # other order the purchase would be lost twice (C as the copy, B as gone).
+    # B stops coming back: the bill keeps the id that still comes, so B is the copy now and the purchase is
+    # counted once.
     _seed_bill(tmp_path)
     _seed_card_fetch(tmp_path, [A, B, C], "2026-04-20")
     _run(tmp_path)
@@ -585,14 +475,26 @@ def test_a_pair_whose_first_id_is_gone_keeps_the_second(tmp_path):
     for _ in range(2):
         _run(tmp_path)
         assert _ids(tmp_path) == {"A", "C"}
+        assert _saidas(tmp_path) == {"B": ("copia_na_fatura", "C")}
 
 
-def test_bill_that_cannot_tell_which_keeps_everything_and_warns(tmp_path, capsys):
+def test_an_incomplete_fetch_brings_back_nothing_that_left(tmp_path):
+    # df-w25il: a fetch that misses most of an account held it, and what had left came back. Now nothing leaves
+    # by absence, so nothing is held: the copy the bill proved stays out.
+    _seed_bill(tmp_path)
+    _seed_card_fetch(tmp_path, [A, B, C], "2026-04-20")
+    _run(tmp_path)
+    _seed_card_fetch(tmp_path, [A], "2026-04-21")
+    _run(tmp_path)
+    assert _ids(tmp_path) == {"A", "B"}
+    assert _saidas(tmp_path) == {"C": ("copia_na_fatura", "B")}
+
+
+def test_bill_that_cannot_tell_which_keeps_everything(tmp_path, capsys):
     _seed_card_fetch(tmp_path, [A, B, {**C, "createdAt": EARLY}], "2026-04-20")
     _seed_bill(tmp_path)
     _run(tmp_path)
     assert _ids(tmp_path) == {"A", "B", "C"}
-    assert _copies_findings(tmp_path) == [(COPIES_RULE, ["bill-04"])]
     assert "card entry copied" not in capsys.readouterr().out
 
 
@@ -601,7 +503,6 @@ def test_repeated_purchase_in_a_bill_that_closes_stays(tmp_path):
     _seed_bill(tmp_path, total=290.0)
     _run(tmp_path)
     assert _ids(tmp_path) == {"A", "B", "C"}
-    assert _copies_findings(tmp_path) == []
 
 
 def test_bank_rows_are_never_judged_by_a_bill(tmp_path):
@@ -970,9 +871,10 @@ def _seed_reconnect(raw_root: Path) -> None:
 
 # What stays after the reconnect: one row of each purchase the new item brought again (the second
 # coffee of the day exists under the old id only: it is not a twin), the day before the new window,
-# and the POSTED row Pluggy did not bring again (df-7twv: a POSTED bank row that vanishes is real).
-# The PENDING one that vanished leaves, as on any day.
-_AFTER_RECONNECT = ["t-new-cafe", "t-new-novo", "t-new-uber", "t-old-antes", "t-old-cafe-2", "t-old-so-no-velho"]
+# and the rows Pluggy did not bring again (R1: gone alone removes nothing; the PENDING one counts until it
+# expires).
+_AFTER_RECONNECT = ["t-new-cafe", "t-new-novo", "t-new-uber", "t-old-antes", "t-old-cafe-2", "t-old-pendente",
+                    "t-old-so-no-velho"]
 
 
 def test_reconnect_counts_no_transaction_twice(tmp_path):
@@ -981,7 +883,7 @@ def test_reconnect_counts_no_transaction_twice(tmp_path):
     rows = _read_cleansed(tmp_path)
     assert [r["id"] for r in rows] == _AFTER_RECONNECT
     assert {r["accountId"] for r in rows} == {"bank-new"}, "every row is of the current account id"
-    assert sum(r["amount"] for r in rows) == pytest.approx(-152.0)
+    assert sum(r["amount"] for r in rows) == pytest.approx(-161.0)
 
 
 def test_reconnect_after_the_old_rows_were_already_in_cleansed(tmp_path):
@@ -1026,31 +928,7 @@ def test_reconnect_twin_stays_out_when_pluggy_rewrites_the_new_row(tmp_path):
     _run(tmp_path)
     rows = _read_cleansed(tmp_path)
     assert [r["id"] for r in rows] == _AFTER_RECONNECT
-    assert sum(r["amount"] for r in rows) == pytest.approx(-152.0)
-
-
-def test_twins_of_a_recreated_account_do_not_make_the_fetch_look_incomplete(tmp_path):
-    # 40 purchases under the old id, all brought again under new ids: every old id is "gone from the
-    # latest fetch", far above the guard of an incomplete fetch. They are twins, not removals: the
-    # guard must not hold the account, and no finding is recorded.
-    raw = tmp_path / "raw"
-    _seed_reconnect(raw)
-    dias = [f"2026-01-{d:02d}" for d in range(1, 9)] * 5
-    for day, prefix, account in (("2026-01-10", "o", "bank-old"), ("2026-01-11", "n", "bank-new")):
-        _seed_raw(raw, ingestion_date=day, extra_cols=("status",), accounts=[{"id": account, "type": "BANK"}],
-                  transactions=[{"id": f"{prefix}-{n:02d}", "date": dia, "amount": f"-{n + 1}.0",
-                                 "description": "Compra", "accountId": account, "status": "POSTED"}
-                                for n, dia in enumerate(dias)])
-    for day, account in (("2026-01-10", "bank-old"), ("2026-01-11", "bank-new")):
-        _write_partition(raw, "accounts", [
-            {"id": account, "itemId": f"item-{account}", "type": "BANK", "subtype": "CHECKING_ACCOUNT",
-             "name": "Conta", "number": "12345123-6", "balance": "1.0", "currencyCode": "BRL",
-             "bankData": "{'transferNumber': '901/0001/12345123-6'}", "ingested_at": f"{day}T00:00:00Z"}],
-            _RECONNECT_ACC_COLS, day)
-    _run(tmp_path)
-    assert [r["id"] for r in _read_cleansed(tmp_path)] == [f"n-{n:02d}" for n in range(40)]
-    findings = json.loads((tmp_path / "validation" / "cleansed.transactions_vs_latest_fetch.json").read_text())
-    assert findings["findings"] == []
+    assert sum(r["amount"] for r in rows) == pytest.approx(-161.0)
 
 
 def test_reconnect_whole_chain_runs_and_sums_each_transaction_once(tmp_path):

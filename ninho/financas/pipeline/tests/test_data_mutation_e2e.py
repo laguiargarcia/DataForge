@@ -1,5 +1,5 @@
 """Data mutation end to end on the highest-risk path (ADR 0004, df-ahua.4): raw2cleansed.py, the
-script that MERGEs into the one accumulating cleansed table, run as a subprocess the way the job runs
+script that rebuilds cleansed.transactions and cleansed.transactions_saidas from all of raw, run as a subprocess the way the job runs
 it, over a temp workspace built from generated raw partitions (made-up values only).
 
 A good run writes cleansed.transactions first. Then each scenario lands one more raw partition and

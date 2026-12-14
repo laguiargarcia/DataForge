@@ -128,7 +128,7 @@ def explicacoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[di
 def _instante(ate: str) -> datetime:
     """The end of an interval as the balance check holds it (UTC), read the way the pipeline reads it,
     or a refusal if the text is not an instant."""
-    valor = pl.DataFrame({"ate": [ate]}).select(conferencia_saldo._instante("ate"))["ate"][0]  # the pipeline's one reading of an instant, not copied here
+    valor = pl.DataFrame({"ate": [ate]}).select(conferencia_saldo.instante("ate"))["ate"][0]  # the pipeline's one reading of an instant, not copied here
     if valor is None:
         raise Recusa("invalido", "o fim do intervalo não é um instante")
     return valor

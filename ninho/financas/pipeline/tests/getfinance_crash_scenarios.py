@@ -18,8 +18,8 @@ class Conn(sqlite3.Connection):
 
 
 def raw2cleansed(workdir: Path) -> None:
-    """One run of raw2cleansed.py on <workdir>'s raw/ and cleansed/: the transactions table is a Delta
-    MERGE that accumulates (a DELETE of the ids gone from the latest fetch, then an upsert)."""
+    """One run of raw2cleansed.py on <workdir>'s raw/ and cleansed/: it rebuilds cleansed.transactions and
+    cleansed.transactions_saidas from all of raw, one overwrite each (df-5exw)."""
     _delta_util.run_script("raw2cleansed", "raw2cleansed", ["--source", "raw", "--target", "cleansed"], workdir)
 
 

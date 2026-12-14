@@ -37,6 +37,7 @@ from ninho.financas.conferencias.veredito_extrato import dia_do_banco
 GEMEO_DE_CONTA = "gemeo_de_conta"
 SUBSTITUIDO = "substituido"
 PENDENTE_VENCIDO = "pendente_vencido"
+COPIA_NA_FATURA = "copia_na_fatura"   # a cópia que a fatura prova (copias_pela_fatura, aplicada pelo raw2cleansed)
 
 # O lançado cai no dia do pendente até 8 dias depois; -1 porque o pendente pode levar o dia seguinte.
 JANELA_SUBSTITUICAO = (-1, 8)

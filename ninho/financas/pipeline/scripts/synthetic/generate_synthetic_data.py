@@ -133,14 +133,14 @@ bank, card = accounts
 charges = dict.fromkeys([*range(MONTHS_BACK), None], 0.0)
 
 
-def card_charge(d, amount, description, cat_index, meta=None):
+def card_charge(d, amount, description, cat_index, meta=None, **extra):
     amount = round(amount, 2)                 # the bill totals the same cents the charges carry
     m = bill_of(d)
     charges[m] += amount
     meta = dict(meta or {})
     if m is not None:
         meta["billId"] = f"bill-{m:03d}"
-    add(card, d, amount, "DEBIT", description, cat_index=cat_index, creditCardMetadata=meta or None)
+    return add(card, d, amount, "DEBIT", description, cat_index=cat_index, creditCardMetadata=meta or None, **extra)
 
 
 d = ANCHOR - timedelta(days=MONTHS_BACK * 30)
@@ -202,6 +202,27 @@ for m, due in enumerate(DUES):
             creditCardMetadata={"billId": bill["id"]})
     bills.append(bill)
 
+# Three histories over two earlier fetches (df-5exw), which raw2cleansed's judgement of each id settles. An
+# earlier fetch holds only the rows of its histories, with explicit ids (txn-hist-*).
+earlier_fetches = {ANCHOR - timedelta(days=12): [], ANCHOR - timedelta(days=3): []}
+
+
+def fetched_earlier(day, rec):
+    transactions.remove(rec)
+    earlier_fetches[day].append(rec)
+
+
+# A pending row that stopped coming, posted under a new id the next day: the posted one replaces it.
+add(bank, ANCHOR - timedelta(days=3), -42.0, "DEBIT", MERCHANTS[0], cat_index=0)
+fetched_earlier(ANCHOR - timedelta(days=3), add(bank, ANCHOR - timedelta(days=4), -42.0, "DEBIT", MERCHANTS[0],
+                                                cat_index=0, id="txn-hist-0001", status="PENDING"))
+# A pending row that never posted: twelve days and two fetches without it, it expires.
+fetched_earlier(ANCHOR - timedelta(days=12), add(bank, ANCHOR - timedelta(days=12), -19.9, "DEBIT", MERCHANTS[1],
+                                                 cat_index=1, id="txn-hist-0002", status="PENDING"))
+# A card purchase of the open cycle that Pluggy stopped sending: gone alone removes nothing, it still counts.
+fetched_earlier(ANCHOR - timedelta(days=3), card_charge(ANCHOR - timedelta(days=5), 55.0, MERCHANTS[3], 3,
+                                                        id="txn-hist-0003"))
+
 # The card balance is what is still owed: the unpaid current bill plus the open cycle.
 card_owed = round(charges[0] + charges[None], 2)
 card["balance"] = card_owed
@@ -234,10 +255,17 @@ items = [{"id": "item-show-0001", "item": "1", "status": "UPDATED", "lastUpdated
 for rec in accounts + transactions + bills + investments + items:
     rec["ingested_at"] = ingested_at
 
-for entity, records in [("accounts", accounts), ("transactions", transactions),
-                        ("bills", bills), ("investments", investments), ("items", items)]:
-    # The demo is one fixed fetch: a rerun replaces it, where a real second fetch of the day would be
-    # appended to the day's file (write_parquet_partition).
-    (raw_root / entity / f"ingestion_date={ingestion_date.isoformat()}" / "data.parquet").unlink(missing_ok=True)
-    out = write_parquet_partition(args.target, entity, records, ingestion_date)
-    print(f"{entity}: {len(records)} -> {out}")
+fetches = [(ingestion_date, [("accounts", accounts), ("transactions", transactions), ("bills", bills),
+                              ("investments", investments), ("items", items)])]
+for day, records in earlier_fetches.items():
+    for rec in records:
+        rec["ingested_at"] = f"{day.isoformat()}T06:00:00.000000Z"
+    fetches.append((day, [("transactions", records)]))
+
+for day, entities in fetches:
+    for entity, records in entities:
+        # The demo is fixed fetches: a rerun replaces them, where a real second fetch of the day would be
+        # appended to the day's file (write_parquet_partition).
+        (raw_root / entity / f"ingestion_date={day.isoformat()}" / "data.parquet").unlink(missing_ok=True)
+        out = write_parquet_partition(args.target, entity, records, day)
+        print(f"{entity}: {len(records)} -> {out}")
