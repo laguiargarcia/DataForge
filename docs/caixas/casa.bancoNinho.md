@@ -19,6 +19,7 @@ rebuilt.
 | `pessoas`, `sessoes` | [núcleo](casa.ninho.servidor.md) (`ninho/servidor/pessoas.py::_TABELA`, `ninho/servidor/sessoes.py::_TABELA`) |
 | `lista_listas`, `lista_itens` | [lista](casa.ninho.lista.md) (`ninho/lista/itens.py::_TABELA_LISTAS`, `::_TABELA`) |
 | `desejos_desejos`, `desejos_anotacoes`, `desejos_presentes`, `desejos_listas` | [desejos](casa.ninho.desejos.md) (`ninho/desejos/desejos.py::_TABELAS`, `::_TABELA_LISTAS`) |
+| `financas_extratos_enviados`, `financas_divisoes` | [finanças](casa.ninho.financasNinho.md) (`ninho/financas/extratos.py::_TABELA`, `ninho/financas/divisoes.py::_TABELA`); not edits, the pipeline reads neither |
 
 - The finance edits are tables of this file too, each named `financas_<table>` (df-oh8va); the
   server and the pipeline find it by the workspace's `banco_app` connection

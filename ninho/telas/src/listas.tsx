@@ -216,13 +216,15 @@ type IndiceProps<L extends ListaBase> = Readonly<{
   secoes: Secao<L>[]; arquivadas: L[]; linha: (lista: L, chave: string) => Linha; icones: readonly string[]
   acoes: AcoesDaLista<L>; abrir: (lista: L) => void
   criando: boolean; aoCriar: () => void; novaLista: ReactNode
+  /** O que o módulo põe no alto, antes das seções, quando as listas chegaram (em Desejos, "Meus presentes"). */
+  topo?: ReactNode
 }>
 
 /** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
  * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
  * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista } = props
+  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo } = props
   const [editando, setEditando] = useState<string | null>(null)
   useVoltar(editando !== null, () => setEditando(null))
 
@@ -254,6 +256,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
             <button type="button" className={classeBotao} onClick={tentar}>Tentar de novo</button>
           </div>
         )}
+        {carga.fase === 'ok' && topo}
         {secoes.filter(s => s.listas.length > 0).map(s => (
           <section key={s.chave} aria-label={s.rotulo} className="flex flex-col gap-1">
             <h2 className="m-0 px-1 text-[14px] font-semibold text-secundario">{s.rotulo}</h2>

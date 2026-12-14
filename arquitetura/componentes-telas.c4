@@ -114,7 +114,7 @@ model {
   }
   casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo' {
     metadata {
-      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
+      codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx', 'ninho/telas/src/desejos/MeusPresentes.tsx']
     }
   }
   casaHoje.telasNinhoHoje.agendaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor, lê e relê os eventos ao abrir e ao voltar, mostra o Logo' {
@@ -134,7 +134,7 @@ model {
   }
   casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje 'Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular' {
     metadata {
-      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx']
+      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx']
     }
   }
 
@@ -187,7 +187,7 @@ model {
       codigo ['ninho/telas/src/agenda/Agenda.tsx', 'ninho/telas/src/pessoas.ts']
     }
   }
-  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)' {
+  casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
     metadata {
       chamada 'http'
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
