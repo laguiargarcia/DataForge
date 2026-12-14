@@ -9,7 +9,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "testloop"))
 
-from diffcover_cmd import PRODUCT  # the test loop tools are scripts, not an installed package
+from diffcover_cmd import PRODUCT, TOOLING  # the test loop tools are scripts, not an installed package
 
 pytestmark = pytest.mark.integration
 
@@ -592,9 +592,11 @@ def test_diff_cover_judges_a_workspaces_scripts_with_its_own_tests(change_repo):
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_diff_cover_judges_the_product_with_the_engine_tests(change_repo):
-    """df-0gtj.1: a new line of the product's package no test runs is listed, as tests-shard measures it in CI."""
-    pkg = PRODUCT[-1]  # the product's folder, by the tool's own list: these tooling tests name no product
+# The product's folder (df-0gtj.1) and the repo tooling's (df-0gtj.2), by the tool's own lists: these
+# tooling tests name no product.
+@pytest.mark.parametrize("pkg", [PRODUCT[-1], TOOLING])
+def test_diff_cover_judges_the_product_and_the_tools_with_the_engine_tests(change_repo, pkg):
+    """A new line of the folder no test runs is listed, as tests-shard measures it in CI."""
     (change_repo / pkg).mkdir()
     (change_repo / pkg / "__init__.py").write_text("")
     (change_repo / pkg / "casa.py").write_text("def nome():\n    return 'casa'\n")

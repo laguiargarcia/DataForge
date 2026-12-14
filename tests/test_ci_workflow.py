@@ -202,14 +202,17 @@ def test_runs_of_main_queue_one_running_and_one_pending_and_their_sonar_scans_qu
 
 
 def test_sonar_merges_the_coverage_itself_and_runs_after_the_test_jobs_whatever_they_did():
-    """df-n8ac.52.4: no job `coverage`; sonar needs the three jobs that write coverage parts and
-    classify, and runs after them failed or not (their failure fails `tests`). The combine step has no
+    """df-n8ac.52.4: no job `coverage`; sonar needs every job that uploads a coverage part (df-0gtj.2:
+    a new one cannot be left out of the merge) and classify, and runs after them failed or not (their failure fails `tests`). The combine step has no
     `if:`: it fails the required sonar even when the scan is skipped (no token, stale tip), so a broken
     merge never reads as green. With no part at all it only says so, and the scan goes on."""
     jobs = _jobs()
     sonar = jobs["sonar"]
     assert "coverage" not in jobs
-    assert sorted(_needs(sonar)) == ["classify", "tests-getfinance", "tests-gui", "tests-ninho", "tests-shard"]
+    writers = {name for name, job in jobs.items() for step in _uses(job.get("steps", []), "actions/upload-artifact")
+               if str(step["with"]["name"]).startswith("coverage-part-")}
+    assert {"tests-shard", "testloop-tools"} <= writers
+    assert sorted(_needs(sonar)) == sorted(writers | {"classify"})
     for failed in (None, *_needs(sonar)):
         names, status = _scenario(jobs, sonar, failed, "pull_request")
         assert _why_skipped(sonar["if"], names, status) is None, failed

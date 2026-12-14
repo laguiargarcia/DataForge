@@ -243,6 +243,9 @@ testpaths = ["tests"]
 [tool.coverage.run]
 # Repo-relative paths in coverage.xml, so SonarQube Cloud matches them to its checkout (df-ahua.1.1).
 relative_files = true
+# Measures the Python subprocesses a test starts too: the repo tools' tests run each script that way
+# (df-0gtj.2). pytest-cov merges their data into the run's own .coverage.
+patch = ["subprocess"]
 
 [tool.coverage.report]
 # The line every workspace script starts with: it runs scripts/functions/functions.py in the script's

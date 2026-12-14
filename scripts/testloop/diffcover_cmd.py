@@ -3,7 +3,7 @@
 Runs each suite as CI does, each in its own pytest process: the engine tests (tests-shard), and the
 tests of each workspace that has its own pytest.ini (tests-getfinance; df-xkhx.3: a workspace's `tests`
 package cannot share a process with the engine's). Each measures branch coverage of dataforge/ and
-ninho/ (df-0gtj.1), and a workspace's also of its scripts/. Then diff-cover on the change against a
+ninho/ (df-0gtj.1); the engine's also of the repo's scripts/ (df-0gtj.2), a workspace's of its own. Then diff-cover on the change against a
 branch, over all their reports (default origin/main; committed, staged and unstaged edits): a line
 is listed only when every report that measures it says it was not run, so measuring a folder in
 more than one suite adds no false finding.
@@ -24,6 +24,7 @@ from common import Config, ToolError
 
 ENGINE_TESTS = ["tests", "-m", "not integration", "--ignore-glob=tests/test_gui_*", "-q"]
 PRODUCT = ["dataforge", "ninho"]  # what CI measures: the finance workspace's tests also reach ninho/financas/
+TOOLING = "scripts"  # the repo's own tools, which the engine tests run (df-0gtj.2)
 WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (workspaces.folders): it has its own suite
 BELOW = "Coverage is below"  # diff-cover's message when --fail-under is not met; any other exit 1 is an error
 
@@ -37,7 +38,7 @@ def _run(cmd: list[str], config: Config, env: dict[str, str]) -> subprocess.Comp
 
 def suites(config: Config) -> list[tuple[str, list[str], list[str]]]:
     """(name, pytest arguments, coverage sources) of each suite: the engine's, then each workspace's."""
-    return [("engine", ENGINE_TESTS, PRODUCT)] + [
+    return [("engine", ENGINE_TESTS, [*PRODUCT, TOOLING])] + [
         (ws, [ws, "-m", "not integration", "-q"], [f"{ws}/scripts", *PRODUCT])
         for ws in workspaces.folders(config.repo) if (config.repo / ws / WORKSPACE_INI).is_file()]
 
