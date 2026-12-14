@@ -83,6 +83,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -172,6 +173,14 @@ TAG_WORDS = 2  # `tag <id> <label>`
 # (`bd mol pour`, `bd promote`; df-5gto).
 C4_CUTOFF = "2026-11-28T10:49:16Z"  # the merge time of #270; earlier beads' backfill is df-ylfe
 FALSE_WORDS = frozenset({"false", "0", "f", "no"})
+# Closing in one command (df-9s6fw): fechar.py sets each of these labels from a flag of the same name
+# (values: None is free text) and writes the reason from `--motivo` and one flag per part, in order.
+FECHAR = "python3 scripts/beads/fechar.py"
+FECHAR_LABELS = {"vol-real": LEVELS, "inc-real": LEVELS, "origem": ORIGENS, "camada": CAMADAS, "erro": None,
+                 "achado-por": ACHADO_POR, "furo-de": None, "etapa": ETAPAS}
+REASON_PARTS = {"conferi": "Conferi:", "nao-conferi": "Não conferi:", "assumi": "Assumi:",
+                "servido": "Servido pela prod:"}
+FECHAR_TEXT_FLAGS = ("--motivo", *(f"--{k}" for k in REASON_PARTS))
 
 
 def state_key_is_box(arg: str) -> bool:
@@ -766,10 +775,12 @@ def _pattern(words: list[str], value_flags: frozenset[str] = GREP_VALUE_FLAGS) -
 
 
 def message_args(words: list[str]) -> list[str]:
-    """The text arguments of a git commit/tag/log/grep, gh pr|issue create|edit|comment|merge or a
-    grep/rg: a message, a title, a body or a pattern."""
+    """The text arguments of a git commit/tag/log/grep, gh pr|issue create|edit|comment|merge, a
+    grep/rg or scripts/beads/fechar.py: a message, a title, a body, a pattern or a reason's text."""
     if not words:
         return []
+    if os.path.basename(words[0]).startswith("python") and words[1:2] and words[1].endswith("beads/fechar.py"):
+        return _flag_values(words[2:], FECHAR_TEXT_FLAGS)  # the reason's text, which bd never runs
     if words[0] in GREP_PROGRAMS:
         return _pattern(words[1:], RG_VALUE_FLAGS if words[0] == "rg" else GREP_VALUE_FLAGS)
     if words[0] == "gh":
@@ -854,12 +865,78 @@ def note_problem(reason: str) -> str | None:
             f"com texto (pode ser \"nada\"). Falta: {', '.join(missing)}. Reescreva o `--reason`.")
 
 
-def difficulty_problems(labels, bead: str) -> list[str]:
+def difficulty_problems(labels, bead: str, reason: str = "") -> list[str | None]:
+    """`vol-real:`/`inc-real:` for each axis the bead was estimated on. Written in the reason's text
+    instead of as a label, the refusal says so: it was the cause of most refused closes (df-gz7ve)."""
     out = []
     for axis, what in (("vol", "quanto trabalho deu de fato"), ("inc", "quanto precisou investigar de fato")):
-        if label_values(labels, axis):
-            out.append(need(labels, f"{axis}-real", LEVELS, bead, what))
+        gap = need(labels, f"{axis}-real", LEVELS, bead, what) if label_values(labels, axis) else None
+        if gap and re.search(rf"\b{axis}-real\s*:", reason):
+            gap += " (escrito no texto do `--reason` não conta: é etiqueta)"
+        out.append(gap)
     return out
+
+
+def reason_parts(reason: str) -> dict[str, str]:
+    """The reason split as fechar.py writes it: `motivo`, the free text before the first mark, then
+    the text after each mark of REASON_PARTS (`Não servido pela prod:` is text, not a mark)."""
+    marks = [(m.start(), m.end(), re.sub(r"\s+", "-", m.group(1).lower()).replace("ã", "a"))
+             for m in NOTE_MARK.finditer(reason)]
+    marks += [(m.start(), m.end(), "servido") for m in SERVED_MARK.finditer(reason)
+              if not NEGATED.search(reason[:m.start()])]
+    marks.sort()
+    parts = {"motivo": reason[:marks[0][0]].strip() if marks else reason.strip()}
+    for i, (_, end, key) in enumerate(marks):
+        text = reason[end:marks[i + 1][0] if i + 1 < len(marks) else len(reason)].strip()
+        parts[key] = f"{parts[key]} {text}".strip() if key in parts else text
+    return parts
+
+
+def reason_text(motivo: str, parts: dict[str, str]) -> str:
+    """The reason fechar.py writes: the free text, then each part of REASON_PARTS that has text."""
+    pieces = [motivo.strip(), *(f"{mark} {parts[k].strip()}" for k, mark in REASON_PARTS.items()
+                                if (parts.get(k) or "").strip())]
+    return " ".join(p for p in pieces if p)
+
+
+NEED_GAP = re.compile(r"^`([a-z-]+):` — ")  # what `need` and `need_free` write: a label that is missing
+
+
+def fechar_line(bead: str, reason: str, gaps: list[str]) -> str | None:
+    """The fechar.py command that closes this bead with what the gaps ask (df-9s6fw), or None when no
+    gap is a label it sets, the note or the prod check. A label's value comes from the reason's text
+    when written there (`vol-real:1`), else a placeholder; the reason's parts are carried over."""
+    keys = {m.group(1) for g in gaps if (m := NEED_GAP.match(g))} & set(FECHAR_LABELS)
+    note = any(g.startswith("nota de fechamento") for g in gaps)
+    served = any("`Servido pela prod:`" in g[:40] for g in gaps)
+    if not (keys or note or served):
+        return None
+    parts = reason_parts(reason)
+    words = [bead]
+    for key in (k for k in FECHAR_LABELS if k in keys):
+        value, parts["motivo"] = _label_from_text(key, parts["motivo"])
+        words += [f"--{key}", value]
+    motivo = " ".join(parts["motivo"].split())
+    words += ["--motivo", motivo] if motivo else []
+    for key in REASON_PARTS:
+        if parts.get(key) or key != "servido" or served:
+            words += [f"--{key}", parts.get(key) or _PLACEHOLDERS.get(key, "<texto>")]
+    return f"{FECHAR} {shlex.join(words)}"
+
+
+_PLACEHOLDERS = {"servido": "<comando e status>"}
+
+
+def _label_from_text(key: str, text: str) -> tuple[str, str]:
+    """(the value for `--key`, the text without it). Only a value of a closed list is taken from the
+    text: `erro: agora` is prose, `vol-real:2` is not. Else a placeholder, and the text stays."""
+    values = FECHAR_LABELS[key]
+    if not values:
+        return "<valor>", text
+    written = re.search(rf"(?<![\w-]){key}\s*:\s*({'|'.join(values)})(?![\w-])", text)
+    if not written:
+        return f"<{'|'.join(values)}>", text
+    return written.group(1), text.replace(written.group(0), "", 1)
 
 
 def estimate_problems(labels, bead: str) -> list[str | None]:
@@ -900,7 +977,7 @@ def close_problems(issue: dict, reason: str, extra_labels, exists, candidates) -
         return []
     bead = issue["id"]
     bug = issue.get("issue_type") == "bug"
-    found = duplicate_problems(labels, bead) + difficulty_problems(labels, bead)
+    found = duplicate_problems(labels, bead) + difficulty_problems(labels, bead, reason)
     found.append(need(labels, "origem", ORIGENS, bead, "de onde veio o bead"))
     if bug:
         found.append(need(labels, "camada", CAMADAS, bead,
@@ -1269,11 +1346,20 @@ def claim_step_gaps(issue: dict, step: Step, bd: Bd, model: dict | None) -> list
     return [f"[bd update {step.bead} --claim] {f}" for f in found]
 
 
-def close_step_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) -> list[str]:
+def close_step_problems(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) -> list[str]:
+    """Every gap of one close, unprefixed: what fechar.py asks before it writes anything."""
     found = close_gaps(issue, step, bd, repo, model)
     if not close_exempt(issue, {*(issue.get("labels") or ()), *step.labels}, step.reason):
         found += box_gaps(issue, step, box_ids(model))
-    return [f"[bd close {step.bead}] {f}" for f in found]
+    return found
+
+
+def close_step_gaps(issue: dict, step: Step, bd: Bd, repo: Path, model: dict | None) -> list[str]:
+    """The gaps of one close and, when fechar.py can fill them, the command that does it."""
+    found = close_step_problems(issue, step, bd, repo, model)
+    line = fechar_line(step.bead, step.reason, found) if found else None
+    tail = [f"num comando só, que põe as etiquetas e escreve o `--reason` (troque cada <...>): `{line}`"] if line else []
+    return [f"[bd close {step.bead}] {f}" for f in found + tail]
 
 
 def step_gaps(step: Step, bd: Bd, repo: Path, model: Callable[[], dict | None]) -> list[str]:

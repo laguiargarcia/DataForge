@@ -1,7 +1,7 @@
 ---
 topic: Bead check (a create names its C4 box; a child is created without the parent's labels; claim needs an acceptance criterion; close needs the outcome labels and the note, no architecture mark left on the bead, and the prod check of a box prod serves)
-read_when: "A \"Conferência do bead\" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a \"Subagente sem bead\" refusal (participants hook); what each priority P0-P4 means; which ready bead to pick next; a \"Prioridade herdada\" notice"
-related_issues: [df-7zrsq, df-m60c, df-b89w, df-081f, df-ugnz, df-8x0m.23.37, df-8x0m.23.36, df-8x0m.23.42, df-8x0m.23.40]
+read_when: "Closing a bead (scripts/beads/fechar.py, one command); a \"Conferência do bead\" refusal on bd create/new/q, bd update --claim or bd close; which c4: box a new bead gets; changing which labels a close needs; the cutoff date; the escape hatch; a close refused because arquitetura/ still marks the bead; a close refused for a missing `Servido pela prod:`; the docs a claim hands the session; a \"Subagente sem bead\" refusal (participants hook); what each priority P0-P4 means; which ready bead to pick next; a \"Prioridade herdada\" notice"
+related_issues: [df-9s6fw, df-gz7ve, df-7zrsq, df-m60c, df-b89w, df-081f, df-ugnz, df-8x0m.23.37, df-8x0m.23.36, df-8x0m.23.42, df-8x0m.23.40]
 transversal: true
 ---
 
@@ -27,6 +27,34 @@ Design: `~/claudemain/docs/superpowers/specs/2026-11-16-fechamento-do-bead-desig
 | claim and close | at most one value of each of `vol:`, `inc:`, `origem:`, `vol-real:`, `inc-real:` | every bead; not session beads at claim |
 | `bd close <id>` | no `#novo`/`#muda`/`#sai` mark of `arquitetura/modelo.json` on `origin/main` still names the bead | every bead, `descartado:`/`duplicado:` closes too |
 | `bd close <id> --reason "..."` | `Servido pela prod:` with text in the reason (the command used and its status) | a bead whose `c4:` box is tagged `servidoPelaProd` on `origin/main`, sits under a tagged element, or (below the top level) holds one; beads created on or after the cutoff; not decisions, nor beads whose changes are all under `arquitetura/` |
+
+**Close in one command (df-9s6fw):** `scripts/beads/fechar.py` takes every label of the close and
+every part of the reason as a flag, checks them with this script's own rules before writing
+anything, adds each new label in a bd call of its own and runs `bd close`:
+
+```bash
+python3 scripts/beads/fechar.py df-x --vol-real 1 --inc-real 2 --motivo "O que foi feito." \
+    --conferi "..." --nao-conferi "..." --assumi "..." [--servido "ninho-com-login.sh /api/x 200"] \
+    [--camada teste --erro dados --achado-por revisao --furo-de nenhum [--etapa revisao]]
+```
+
+A gap is listed as the flag that fills it, with the valid values (from `FECHAR_LABELS` here), and
+the exit is 1 with nothing written; so is a flag still holding a `<...>` of the suggested line
+below, and a label the bead already has with another value (remove it first). `--dry-run` only
+checks. A label the bead already has with the same value is not added again, so a rerun with the
+same values after a failure halfway is safe. The reason it writes is `--motivo`, then
+`Conferi:`, `Não conferi:`, `Assumi:` and `Servido pela prod:` with their texts (`reason_text`; the
+hook reads it back with `reason_parts`). Its `bd close` runs as a subprocess, which the PreToolUse
+hook never sees: the check it would make is the one fechar.py already made. The text flags
+(`--motivo`, `--conferi`...) are text to the hook, so a reason citing `bd close` passes.
+
+Why: from 2026-12-11 to 12-14, 52 of 124 `bd close` were refused (37 of 39 sessions), and in 39 of
+them `vol-real:`/`inc-real:` were written in the reason's text instead of as labels (df-gz7ve). So a
+refused `bd close` now ends with the fechar.py line that closes it, with the values the reason
+already wrote for a label of a closed list (`vol-real:2` in the text becomes `--vol-real 2`;
+`erro: agora` stays prose), its parts carried over and a
+`<...>` for each one still to fill; and a `vol-real:`/`inc-real:` gap whose text is in the reason
+says that the text does not count.
 
 **Every bead points at a C4 box (df-8x0m.23.36):** the architecture model (`arquitetura/*.c4`,
 exported to `arquitetura/modelo.json`; `arquitetura/README.md`) is the map of the system, and each
@@ -182,7 +210,8 @@ with "rode o bd direto, sem wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`,
 of a direct bd call (its reason) counts as read, and so does one in a text that never runs: the
 message of `git commit -m` (`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are
 skipped), `git tag -m`, the `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and
-`gh pr merge`, the `--grep` of `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`,
+`gh pr merge`, the `--grep` of `git log`, the pattern of `grep`, `rg` and `git grep`, and the text
+flags of `scripts/beads/fechar.py` (`--motivo`, `--conferi`, `--nao-conferi`, `--assumi`, `--servido`). `echo`,
 `printf`, `sh -c`, `xargs` and wrappers stay refused. No hit gets credit from the first `$(`,
 backtick, process substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end
 of the line (it runs, even inside a commit message, and where it ends is not parsed): `$(bd create

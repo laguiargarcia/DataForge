@@ -938,7 +938,8 @@ def test_check_line_prefixes_each_gap_with_its_command(tmp_path):
     bd = FakeBd(issue(labels=without(BUG_LABELS, "achado-por:")), issue("df-f", "feature", ESTIMATE),
                 lint={"df-f": CRITERIA})
     found = check.check_line(f"bd close df-bug --reason {shlex.quote(NOTE)}; bd update df-f --claim", bd, tmp_path)
-    assert [f.split("]")[0] for f in found] == ["[bd close df-bug", "[bd update df-f --claim"]
+    assert list(dict.fromkeys(f.split("]")[0] for f in found)) == ["[bd close df-bug", "[bd update df-f --claim"]
+    assert "--achado-por '<teste|portao|ci|sonar|revisao|leitura|lucas|uso>'" in found[1]  # the fechar.py line
 
 
 def test_an_unknown_bead_is_left_to_bd(tmp_path):
@@ -1247,8 +1248,9 @@ def test_a_close_line_without_the_prod_check_is_refused_and_with_it_passes(monke
     monkeypatch.setattr(check, "changed_files", lambda _repo, _bead: set(CODE_CHANGED))
     bd = FakeBd(served_task("casaHoje.lagoHoje"), issue("df-u", "task", [*TASK_DONE, "c4:casaHoje.lagoHoje"]))
     found = check.check_steps(check.read_line(f'bd close df-t df-u --reason "{NOTE}"'), bd, Path("."))
-    assert [f.split("]")[0] for f in found] == ["[bd close df-t", "[bd close df-u"]
+    assert list(dict.fromkeys(f.split("]")[0] for f in found)) == ["[bd close df-t", "[bd close df-u"]
     assert "scripts/prod/ninho-com-login.sh" in found[0]
+    assert "--servido '<comando e status>'" in found[1]  # the fechar.py line
     assert len(reads) == 1  # one git show for the whole line, marks and prod check together
     proof = f'bd close df-t --reason "{NOTE} {SERVED_PROOF}"'
     assert check.check_steps(check.read_line(proof), bd, Path(".")) == []
