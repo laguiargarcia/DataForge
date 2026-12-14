@@ -271,3 +271,20 @@ def test_a_entrada_da_conta_sem_dono_fica_fora_das_pessoas(tmp_path):
 
     entradas = dict(depois["report_saude"].filter(pl.col("anomes_key") == 202606).select("pessoa", "entradas").rows())
     assert entradas == {"pessoa-ana": 1000.0, "pessoa-bia": 2000.0, None: 300.0}
+
+
+def test_pessoa_sem_investimento_tem_posicao_zero_e_patrimonio_de_caixa_menos_cartao(tmp_path):
+    """Só a ana tem investimento: a posição da bia é conhecida, zero, e o patrimônio dela é caixa menos cartão
+    em todo mês, em vez de nulo (df-8x0m.23.6.8.28)."""
+    tabelas = _tabelas_de_tres_donos()
+    for t in ("fact_investment_position", "dim_investment"):
+        tabelas[t] = tabelas[t].filter(pl.col("pessoa") == "pessoa-ana")
+    _, depois = _rodar(tmp_path, tabelas, _donos_das_contas())
+
+    liquidez = depois["report_liquidity"]
+    bia = liquidez.filter(pl.col("pessoa") == "pessoa-bia")
+    assert bia["investimentos_posicao"].to_list() == [0.0, 0.0]
+    assert bia["patrimonio"].to_list() == (bia["caixa_saldo"] - bia["card_outstanding"]).to_list()
+    assert liquidez.filter(pl.col("pessoa") == "pessoa-ana")["investimentos_posicao"].to_list() == [207.0, 208.0]
+    invest_bia = depois["report_investimentos"].filter(pl.col("pessoa") == "pessoa-bia")
+    assert invest_bia["posicao"].to_list() == [0.0, 0.0]

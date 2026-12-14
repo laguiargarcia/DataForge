@@ -45,13 +45,15 @@ def test_propriedade_investimentos_fluxo_estrutural_e_posicao_do_ultimo_snapshot
         assert r["rendimento_conta"] == sum(
             f[2] for f in do_mes if f[2] > 0 and f[5] == "RENDIMENTO_APLIC_FINANCEIRA")
         assert r["liquido"] == r["aplicado"] - r["resgatado"]
-        # Posição: o último snapshot de cada aplicação no mês; mês sem snapshot fica nulo, sem carregar o anterior.
+        # Posição: o último snapshot de cada aplicação no mês; mês sem snapshot fica nulo, sem carregar o anterior;
+        # sem snapshot nenhum não há aplicação, e a posição é zero (df-8x0m.23.6.8.28).
         ultimo = {}
         for (h, d), (valor, retorno) in sorted(snapshots.items()):
             if _anomes(d) == r["anomes_key"]:
                 ultimo[h] = (valor or 0.0, retorno or 0.0)
         if not ultimo:
-            assert (r["posicao"], r["principal"], r["rentabilidade"]) == (None, None, None)
+            vazio = (0.0, 0.0, 0.0) if not snapshots else (None, None, None)
+            assert (r["posicao"], r["principal"], r["rentabilidade"]) == vazio
             continue
         assert r["posicao"] == sum(valor for valor, _ in ultimo.values())
         assert r["rentabilidade"] == sum(retorno for _, retorno in ultimo.values())
