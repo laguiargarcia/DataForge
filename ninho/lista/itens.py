@@ -3,7 +3,6 @@
 
 Every item lives on one list (``lista_id``, df-jck71). The first use of a database from before the
 lists migrates it, once: it makes the lists Mercado and Diversos and puts every item in Mercado."""
-import re
 import sqlite3
 import unicodedata
 import uuid
@@ -11,10 +10,12 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
+from ninho.servidor import campos
+from ninho.servidor.campos import Invalido
+
 LIMITE = 200
 LIMITE_NOME = 60
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
-LIMITE_ORDEM = 1_000_000
 MIGRADAS = (("Mercado", "🛒", "#addcaa"), ("Diversos", "📦", "#99b2d9"))   # the first takes the items from before
 
 _TABELA = """
@@ -40,10 +41,6 @@ CREATE TABLE lista_listas (
 _COLUNAS = "id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id"
 _CAMPOS_LISTA = ("id", "nome", "icone", "cor", "fixada", "arquivada", "ordem", "criada_em")
 _LEITURA_LISTAS = f"SELECT {', '.join(_CAMPOS_LISTA)} FROM lista_listas"  # noqa: S608 -- fixed column names
-
-
-class Invalido(ValueError):
-    """A text, name, icon or list field that cannot be kept, or a list that cannot be deleted."""
 
 
 class Ausente(LookupError):
@@ -191,32 +188,14 @@ def limpar_comprados(conn: sqlite3.Connection, lista_id: str | None = None) -> i
     return cursor.rowcount
 
 
-def _cor(cor: object) -> str:
-    if not isinstance(cor, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", cor.strip()):
-        raise Invalido("a cor tem de ser #rrggbb")
-    return cor.strip().lower()
-
-
-def _marca(valor: object, campo: str) -> int:
-    if not isinstance(valor, bool):
-        raise Invalido(f"{campo} tem de ser verdadeiro ou falso")
-    return int(valor)
-
-
-def _ordem(ordem: object) -> int:
-    if not isinstance(ordem, int) or isinstance(ordem, bool) or abs(ordem) > LIMITE_ORDEM:
-        raise Invalido(f"ordem tem de ser um número inteiro entre -{LIMITE_ORDEM} e {LIMITE_ORDEM}")
-    return ordem
-
-
 # What a list may change, each with its check.
 _EDITAVEIS: dict[str, Callable[[object], object]] = {
     "nome": lambda nome: _texto(nome, LIMITE_NOME, "o nome"),
     "icone": lambda icone: _texto(icone, LIMITE_ICONE, "o ícone"),
-    "cor": _cor,
-    "fixada": lambda fixada: _marca(fixada, "fixada"),
-    "arquivada": lambda arquivada: _marca(arquivada, "arquivada"),
-    "ordem": _ordem,
+    "cor": campos.cor,
+    "fixada": lambda fixada: campos.marca(fixada, "fixada"),
+    "arquivada": lambda arquivada: campos.marca(arquivada, "arquivada"),
+    "ordem": campos.ordem,
 }
 _NA_CRIACAO = ("nome", "icone", "cor", "fixada", "arquivada")   # a new list goes at the end of the order
 

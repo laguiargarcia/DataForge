@@ -11,6 +11,7 @@ from hypothesis import strategies as st
 
 from ninho.lista import itens
 from ninho.servidor import banco as banco_do_app
+from ninho.servidor import campos
 from ninho.servidor import pessoas
 from tests.ninho.conftest import AUTH, BETO, Cliente
 
@@ -285,7 +286,7 @@ def test_editar_muda_so_o_que_veio(lista):
     assert [li["nome"] for li in _listas(lista)] == ["Feira", "Diversos"]
 
 
-@pytest.mark.parametrize("corpo", [{"nome": ""}, {"cor": "x"}, {"ordem": itens.LIMITE_ORDEM + 1}, {"ordem": True},
+@pytest.mark.parametrize("corpo", [{"nome": ""}, {"cor": "x"}, {"ordem": campos.LIMITE_ORDEM + 1}, {"ordem": True},
                                    {"arquivada": None}, {"tipo": "desejos"}])
 def test_edicao_invalida_e_422_e_nada_muda(lista, corpo):
     mercado = _listas(lista)[0]
@@ -345,7 +346,7 @@ def test_a_migracao_roda_uma_vez_so(banco):
         assert [li["nome"] for li in migrado[1]] == ["Mercado", "Diversos"]
     with banco_do_app.aberto(banco) as conn:
         itens.listar(conn)
-        assert (_itens_crus(conn), itens.listar_listas(conn)) == migrado
+        assert migrado == (_itens_crus(conn), itens.listar_listas(conn))
 
 
 def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch):

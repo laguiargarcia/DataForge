@@ -464,9 +464,9 @@ model {
       codigo ['ninho/desejos/desejos.py']
     }
   }
-  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)' {
+  casaAlvo.servidorAlvo.desejosAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
     metadata {
-      codigo ['ninho/desejos/rotas.py']
+      codigo ['ninho/desejos/rotas.py', 'ninho/desejos/desejos.py']
     }
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.dataforgeAlvo.cliAlvo 'Pede o job (run --detach) e acompanha (run-state --wait) pela CLI' {
@@ -511,9 +511,9 @@ model {
       codigo ['ninho/financas/rotas.py']
     }
   }
-  casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias)' {
+  casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
     metadata {
-      codigo ['ninho/lista/rotas.py']
+      codigo ['ninho/lista/rotas.py', 'ninho/lista/itens.py']
     }
   }
   casaAlvo.servidorAlvo.pessoasCliAlvo -> casaAlvo.bancoAppAlvo 'Abre direto, sem o servidor: cria pessoas, troca senhas e módulos, encerra sessões' {

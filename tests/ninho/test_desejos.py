@@ -14,6 +14,7 @@ from hypothesis import given, settings, strategies as st
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_dos_desejos
 from ninho.servidor import banco as banco_do_app
+from ninho.servidor import campos
 from ninho.servidor import pessoas
 from tests.ninho.conftest import ANA, BETO, MODULOS, Cliente
 
@@ -752,7 +753,7 @@ def test_editar_lista(servidor, ids):
 
 @pytest.mark.parametrize("corpo", [{"tipo": "compras"}, {"tipo": None}, {"dono": None}, {"nome": None}, {"nome": ""}, {"cor": "#fff"},
                                    {"fixada": None}, {"arquivada": "true"}, {"ordem": 1.5}, {"ordem": True},
-                                   {"ordem": desejos.LIMITE_ORDEM + 1}, {"ordem": -desejos.LIMITE_ORDEM - 1},
+                                   {"ordem": campos.LIMITE_ORDEM + 1}, {"ordem": -campos.LIMITE_ORDEM - 1},
                                    {"ordem": 10**24},
                                    {"escondida_de": "ninguem"}, {"nomee": "x"}])
 def test_edicao_de_lista_invalida_e_422_e_nao_muda_nada(servidor, corpo):

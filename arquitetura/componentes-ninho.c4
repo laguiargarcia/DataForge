@@ -103,14 +103,14 @@ model {
       codigo ['ninho/financas/rotas.py']
     }
   }
-  casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias)' {
+  casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
     metadata {
-      codigo ['ninho/lista/rotas.py']
+      codigo ['ninho/lista/rotas.py', 'ninho/lista/itens.py']
     }
   }
-  casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias)' {
+  casaHoje.ninhoHoje.desejosHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão, as pessoas da casa e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
     metadata {
-      codigo ['ninho/desejos/rotas.py']
+      codigo ['ninho/desejos/rotas.py', 'ninho/desejos/desejos.py']
     }
   }
   casaHoje.ninhoHoje.pessoasCliHoje -> casaHoje.ninhoHoje.financasNinhoHoje 'Marca como de uma pessoa toda conta publicada sem dono (financas contas-sem-dono)' {

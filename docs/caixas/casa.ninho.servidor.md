@@ -19,6 +19,9 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 - A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, mounted behind it at `ninho/servidor/app.py:72`; the routes are `ninho/financas/rotas.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)).
 - Gives every module's route the person of the session, the module check and a connection to the
   app database (`ninho/servidor/dependencias.py::entrar`, `::exigir`, `::conexao`).
+- Holds the checks of the list fields the list and wishlist modules share (a colour `#rrggbb`, a
+  true-or-false mark, a place in the order within ±1 000 000) and their error `Invalido`, which each
+  of those modules takes as its own (`ninho/servidor/campos.py`): the modules may not import each other.
 - Mounts the finance, list and wishlist routers behind their module (`app.py:71-74`); the finance
   routes and the work behind them are [Finanças](casa.ninho.financasNinho.md).
 - Serves the built screen `ninho/telas/dist` (not versioned; built by the deploy and CI) at `/` to anyone (`ninho/servidor/app.py::tela`).
