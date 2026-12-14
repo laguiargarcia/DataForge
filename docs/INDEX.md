@@ -77,7 +77,7 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/caixas/casa.servidor.agenda.md | Agenda | When building or changing the agenda module of ninho (the Google Calendar client, /api/agenda) |
 | docs/caixas/casa.ninho.desejos.md | Lista de desejos | When changing the wishlist's routes (/api/desejos), its notes, or the surprise gift and what the owner of a wish may see |
 | docs/caixas/casa.ninho.financasNinho.md | Finanças | When changing what the /api/financas routes do: reading the published transactions, the category corrections, the pending-edit check or the apply job |
-| docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping list's routes (/api/lista) or the rules and table of its items |
+| docs/caixas/casa.ninho.lista.md | Lista de compras | When changing the shopping lists' routes (/api/lista) or the rules and tables of the lists and their items |
 | docs/architecture-v2/people-and-visibility.md | CLI de pessoas | Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift) |
 | docs/caixas/casa.ninho.servidor.md | Núcleo do servidor | When changing login, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served |
 | docs/architecture-v2/operations.md | Servidor da casa (ninho) | Changing how the ninho server starts on the prod machine, what a deploy does to a running server, where a backup is written, or how a failed job or a data warning reaches a person; building the automatic deploy |

@@ -43,7 +43,9 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
 - Moving a wish (`lista_id`) keeps its mark only on a 'desejos' list of the same owner; to any other
   list it deletes it: the giver may be the new owner (`desejos.py::_mover`). Turning a list 'simples'
   deletes the marks of its wishes, which do not come back when it turns 'desejos' again
-  (`::editar_lista`).
+  (`::editar_lista`). The mark of a person goes too when the wish's list is hidden from that person,
+  or the wish moves onto such a list (df-q0f5n.8, `::editar_lista`, `::_mover`): that person could
+  neither see it nor undo it, while the others kept seeing it.
 - The list order never looks at the marks (`desejos.py::listar`).
 - **The lists** (`desejos_listas`): name, icon, colour, a type ('desejos' or 'simples', it may
   change both ways), an owner fixed at creation (a person or None for both), `escondida_de` (only on a list of a
@@ -58,9 +60,8 @@ live on one list (df-q0f5n.2), seen and edited by everyone but the person a list
   they were before the lists. One write transaction, checked again inside it: it runs once, even
   with two first uses at once, changes no wish, note or mark, and a failure halfway leaves the
   database as it was. It needs SQLite 3.35 (`DROP COLUMN`); prod's Python had 3.53.1 on 2026-12-13.
-- Until df-q0f5n.6, adding a wish or moving it by `de_quem` (the screen of today) puts it on the first
-  'desejos' list of that owner that is neither archived nor hidden (created when the owner has none,
-  `desejos.py::_lista_de`); a move to the same owner leaves it where it is.
+- A wish is added and moved by `lista_id` only; `de_quem` in a body is 422 (df-q0f5n.6). It is only
+  in what a wish answers: the owner of its list.
 - What `de_quem`, a link and the limits of title and notes are: `docs/commands.md`, "The wishlist".
   The tables: [ninho.db](casa.bancoNinho.md).
 

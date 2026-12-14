@@ -171,8 +171,9 @@ Convenções:
   pedem seta como os outros.
 
 `uv run --no-project python scripts/arquitetura/componentes.py` (o Python do `.python-version`; um
-mais velho recusa sintaxe nova do código, e o script sai 2 dizendo isso) confere, com a numeração
-da docstring dele:
+mais velho recusa sintaxe nova do código, e o script sai 2 dizendo isso) roda no CI e no
+pre-commit (hook `componentes`, quando o commit toca arquivo de código ou `arquitetura/*.c4|json`)
+e confere, com a numeração da docstring dele:
 
 1. Todo caminho de `codigo`, de elemento, seta ou item de implantação, do hoje e do alvo, está em
    forma normal (sem `./`, `..` nem `/` nas pontas) e é arquivo versionado ou pasta com arquivo

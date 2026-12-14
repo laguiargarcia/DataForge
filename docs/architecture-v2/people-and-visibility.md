@@ -79,22 +79,26 @@ in df-q0f5n.3), for things such as a list of gift ideas for the other person.
 - **How it is kept hidden.** Every read by id of a list, and of a wish through its list, goes
   through one subquery of `ninho/desejos/desejos.py` (`_VISIVEIS`) that takes the person asking as its
   first parameter; a query built on it cannot run without the person. The few reads of the table
-  that do not use it (the migration, the list an old-style wish goes to, which skips every hidden
-  list, and the end of the order) never answer differently for a hidden list. Nothing stops a new
+  that do not use it (the migration, whose list for a wish skips every hidden list, and the end of
+  the order) never answer differently for a hidden list. Nothing stops a new
   direct read of `desejos_listas`: the tests below are the check. To the hidden person the list
   and its wishes are ids that do not exist: `GET /api/desejos/listas` and `GET /api/desejos` leave them
   out, every route by their id answers the same 404 (same bytes) as an id that does not exist, and a
   `lista_id` pointing at the list is the same 422 as one that does not exist. So only who is not
   hidden from a list changes `escondida_de`.
 - **What still shows.** A gap in `ordem` (a new list goes after the largest one, hidden or not); a
-  deleted list leaves the same gap. The mark "vou dar" the hidden person put on a wish before it moved
-  to such a list stays, and the others see it; that person can no longer undo it until the list is
-  shown again. Whoever operates the server machine reads the database (as with the gift).
+  deleted list leaves the same gap. Whoever operates the server machine reads the database (as with
+  the gift).
+- **The hidden person's gift mark goes.** A mark "vou dar" the person put on a wish is deleted when
+  its list is hidden from that person or the wish moves onto such a list, in the same transaction;
+  it does not come back when the list is shown again (Lucas, 2026-12-13, df-q0f5n.8). Kept, the others
+  would see "X vai dar" on a wish X no longer sees nor can unmark. The marks of the others stay. Refusing
+  the hiding instead would tell the owner, who hides their own list, that someone marked a gift.
 - **Check.** `tests/ninho/test_desejos.py`: a Hypothesis property starts from a list hidden from `a`
-  with a wish on it, runs any sequence of the others' steps (create, hide, add, add the old way,
-  move, mark, and `a` marking) and checks that `a` never gets a list hidden from `a` nor a
-  wish of one, and that every call by id on them gives `a` the error of an id that does not exist and
-  changes nothing; a route test compares, status and bytes, each route by id on a hidden list with the
+  with a wish on it, runs any sequence of the others' steps (create, hide, add, move, mark, and `a`
+  marking) and checks that `a` never gets a list hidden from `a` nor a wish of one, that every call
+  by id on them gives `a` the error of an id that does not exist and changes nothing, and that no wish
+  keeps a mark of someone its list is hidden from; a route test compares, status and bytes, each route by id on a hidden list with the
   same route on an id that does not exist, and another fails when a new route that takes an id of a
   list, a wish or a note (in its path, query or body) is left out.
 

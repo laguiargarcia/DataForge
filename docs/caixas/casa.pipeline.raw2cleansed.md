@@ -41,6 +41,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 - **What leaves cleansed** (df-75ol, df-mk25, df-hog): the rule is in the workspace's
   `docs/architecture.md`, "cleansed"; its code is `scripts/functions/functions.py::gone_from_latest_fetch`,
   `::FETCH_REMOVALS_RULES` (an account whose fetch looks incomplete is held),
+  `ninho/financas/conferencias/julgamento.py::gemeos` (twins of a re-created account),
   `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
   `scripts/cleansed2curated/fact_card_statement.py` reads too; `cleansed.bills` itself keeps every bill.
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`;
@@ -67,7 +68,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 | --- | --- |
 | DataForge tasks → raw2cleansed: launches `transform*` | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | raw2cleansed → functions: `exec` | [scripts-conventions.md](../scripts-conventions.md) |
-| raw2cleansed → conferencias: imports `copias_pela_fatura` | none (same workspace) |
+| raw2cleansed → conferencias: imports `copias_pela_fatura` and `gemeos` | none (same workspace) |
 | raw2cleansed → lake: reads raw, writes cleansed | none written yet (df-8x0m.23.10 for raw) |
 | raw2cleansed → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | raw2cleansed → arquivosWorkspace: reads `config/merchant_normalization.yaml` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
