@@ -29,6 +29,14 @@ function Faixa({ rotulo, valor, nota }: Readonly<{ rotulo: string; valor: number
 
 // O saldo que o banco mandou se contradisse e o número é o calculado pelos lançamentos (df-27rx1).
 const NOTA_SALDO_CALCULADO = 'Calculado pelos lançamentos: o saldo que o banco mandou não fecha com eles.'
+// Um saldo não fecha com os lançamentos e não se sabe qual lado errou: o número é o do banco (df-19vnu).
+const NOTA_SALDO_NAO_FECHA = 'O saldo de uma conta não fecha com os lançamentos: pode faltar um lançamento ou o banco pode ter errado.'
+
+// As duas valem juntas quando uma conta foi corrigida e outra não fecha no mesmo mês.
+function notaNaConta(r: DoMes) {
+  const notas = [r.na_conta_corrigido && NOTA_SALDO_CALCULADO, r.na_conta_nao_fecha && NOTA_SALDO_NAO_FECHA].filter(Boolean)
+  return notas.length ? notas.join(' ') : undefined
+}
 
 function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void }>) {
   const n = c.transacoes.length
@@ -117,7 +125,7 @@ export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pesso
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <Faixa rotulo="Na conta" valor={r.na_conta} nota={r.na_conta_corrigido ? NOTA_SALDO_CALCULADO : undefined} />
+          <Faixa rotulo="Na conta" valor={r.na_conta} nota={notaNaConta(r)} />
           <Faixa rotulo="Investido" valor={r.investido} />
           <Faixa rotulo="Próxima fatura" valor={r.fatura} />
         </div>
