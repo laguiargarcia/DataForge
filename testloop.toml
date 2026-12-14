@@ -144,7 +144,8 @@ copy = ["dataforge/**/*.py", "tests/__init__.py", "tests/conftest.py"]
 # called at the insert a moment later), the env file read with encoding "UTF-8" (one codec), and
 # order_by(None) on the failed-task rows (SQLite returns them in insert order, which is id order).
 # Declined: the wording of the missing-row log line (2; the test checks it names the row).
-min_score = 0.9605
+# df-finae removed the no-run-id branch of _failed_tasks, whose mutants were killed: 144 of 150.
+min_score = 0.96
 
 [targets."dataforge/tasks/job_handler.py"]
 tests = ["tests/test_job_handler*.py"]
