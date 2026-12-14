@@ -1892,11 +1892,13 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await expect(velho).toHaveCount(0)
 })
 
-// Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6).
+// Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6); e todo campo usa a
+// Quicksand da identidade, não a fonte do sistema do navegador (df-dv969).
 const camposPequenos = (page: Page) => page.locator('input:visible, textarea:visible, select:visible')
-  .evaluateAll(campos => campos.filter(c => Number.parseFloat(getComputedStyle(c).fontSize) < 16).map(c => c.outerHTML))
+  .evaluateAll(campos => campos.filter(c => Number.parseFloat(getComputedStyle(c).fontSize) < 16
+    || !getComputedStyle(c).fontFamily.startsWith('Quicksand')).map(c => c.outerHTML))
 
-test('todo campo das telas tem fonte de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
+test('todo campo das telas tem a Quicksand de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
   for (const endereco of ['?parte=resumo', '?parte=investimentos', '?parte=conferencia', '?parte=extratos',
     '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']) {
     await page.goto(endereco)
