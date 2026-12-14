@@ -1,6 +1,7 @@
 """The mark "revisado" (df-8ghce.1): PUT and DELETE /api/financas/revisoes write the logged person's own
 marks in the app database, not an edit: the edits version does not move."""
 import os
+import shutil
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -9,7 +10,7 @@ import pytest
 
 from ninho import banco as banco_de_edicoes
 from ninho.__main__ import main
-from ninho.financas import leitura, revisoes
+from ninho.financas import edicoes, leitura, revisoes
 from ninho.servidor import banco as banco_do_app
 from ninho.servidor import pessoas
 from tests.ninho.conftest import AUTH, BETO, IDS, rodar_job
@@ -315,8 +316,11 @@ def test_triagem_deixa_sem_marca_o_lancamento_de_cada_criterio_de_subcategoria(c
 
     assert um not in _origens(workspace)
     assert set(_origens(workspace)) == set(resto)
-    assert f"{um}\t" in (tmp_path / "r.txt").read_text(encoding="utf-8")
-    assert criterio in (tmp_path / "r.txt").read_text(encoding="utf-8")
+    texto = (tmp_path / "r.txt").read_text(encoding="utf-8")
+    (linha,) = [x for x in texto.splitlines() if x.startswith(f"{um}\t")]
+    assert linha.split("\t")[-1] == criterio
+    por_criterio = {x.split(": ")[0].strip(): x.split(": ")[1] for x in texto.splitlines()[3:6]}
+    assert por_criterio == {c: "1" if c == criterio else "0" for c in revisoes.CRITERIOS}
 
 
 def test_triagem_deixa_sem_marca_o_suspeito(workspace, banco, tmp_path, monkeypatch):
@@ -329,14 +333,16 @@ def test_triagem_deixa_sem_marca_o_suspeito(workspace, banco, tmp_path, monkeypa
     assert f"{um}\t" in (tmp_path / "r.txt").read_text(encoding="utf-8")
 
 
-def test_triagem_nao_conta_como_fora_do_dicionario_a_neutra_nem_a_do_dicionario(workspace, banco, tmp_path, monkeypatch):
-    a, b, *_ = _todos(workspace, IDS["ana"])
-    _com_subcategoria(monkeypatch, workspace, **{a: "Transferência", b: "Investimentos"})
+@pytest.mark.parametrize("neutra", ["Investimentos", "Aplicação automática", "Transferência", "Pagamento cartão"])
+def test_triagem_nao_conta_como_fora_do_dicionario_a_neutra(neutra, workspace, banco, tmp_path, monkeypatch):
+    (um, *_) = _todos(workspace, IDS["ana"])
+    _com_subcategoria(monkeypatch, workspace, **{um: neutra})
     _suspeitos(monkeypatch)
+    monkeypatch.setattr(edicoes, "ler", lambda *_: {"categorias": []})   # an empty dictionary: only a neutral one passes
 
     assert _triar(workspace, banco, tmp_path / "r.txt") == 0
 
-    assert {a, b} <= set(_origens(workspace))
+    assert um in _origens(workspace)
 
 
 def test_triagem_nao_toca_marca_de_pessoa_e_rodar_de_novo_nao_muda_nada(workspace, banco, tmp_path, capsys, monkeypatch):
@@ -396,4 +402,43 @@ def test_triagem_recusa_pessoa_e_pasta_que_nao_existem(workspace, banco, tmp_pat
     assert _triar(workspace, banco, tmp_path / "r.txt", nome="ninguem") == 1
     assert "ninguém com o nome ninguem" in capsys.readouterr().err
     assert _triar(workspace, banco, tmp_path / "nao-existe" / "r.txt") == 1
-    assert "--relatorio" in capsys.readouterr().err
+    assert "relatório" in capsys.readouterr().err
+
+
+def test_triagem_sem_lancamentos_suspeitos_publicados_recusa_e_nao_marca(workspace, banco, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(leitura, "lancamentos_suspeitos", lambda *_: None)
+
+    assert _triar(workspace, banco, tmp_path / "r.txt") == 1
+
+    assert "lancamentos_suspeitos" in capsys.readouterr().err
+    assert _marcados(workspace, IDS["ana"]) == set()
+
+
+def test_triagem_sem_o_lago_recusa_antes_de_criar_o_banco_das_edicoes(workspace, banco, tmp_path, capsys):
+    shutil.rmtree(workspace / "data" / "curated")
+    arquivo = banco_de_edicoes.caminho(workspace)
+    arquivo.unlink(missing_ok=True)
+
+    assert _triar(workspace, banco, tmp_path / "r.txt") == 1
+
+    assert "nada mudou" in capsys.readouterr().err
+    assert not arquivo.exists()
+
+
+@pytest.mark.parametrize("relatorio", ["", "PASTA"])
+def test_triagem_recusa_relatorio_vazio_ou_que_e_pasta_antes_de_marcar(relatorio, workspace, banco, tmp_path, capsys):
+    caminho = tmp_path if relatorio else ""
+
+    assert _triar(workspace, banco, caminho) == 1
+
+    assert "nada mudou" in capsys.readouterr().err
+    assert _marcados(workspace, IDS["ana"]) == set()
+
+
+def test_triagem_sobrescreve_o_relatorio_que_ja_existe(workspace, banco, tmp_path):
+    relatorio = tmp_path / "r.txt"
+    relatorio.write_text("velho", encoding="utf-8")
+
+    assert _triar(workspace, banco, relatorio) == 0
+
+    assert relatorio.read_text(encoding="utf-8").startswith("marcadas agora: ")

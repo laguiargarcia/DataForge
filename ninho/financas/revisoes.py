@@ -108,15 +108,24 @@ def _criterios(linha: dict, dicionario: set[str], suspeitos: set[str]) -> list[s
     return achados
 
 
-def triar(conn: sqlite3.Connection, workspace: Path, pessoa: str, dicionario: set[str]) -> Triagem:
-    """Mark as reviewed, with origem "triagem", every published transaction of <pessoa> that falls in none
-    of the criteria; the rest stays as it is. A mark already there (of any origem) is not touched and
-    nothing is ever unmarked, so a second run changes nothing."""
-    suspeitos = {s["transaction_id"] for s in leitura.lancamentos_suspeitos(workspace, pessoa) or []}
+def ler_do_lago(workspace: Path, pessoa: str) -> tuple[list[dict], set[str]]:
+    """What a triage judges: the published transactions of <pessoa> and the ids of her suspects. A table the
+    pipeline has not published is ``leitura.TabelaAusente``, never "no suspects": that would mark them all."""
+    linhas = leitura.para_triagem(workspace, pessoa)
+    suspeitos = leitura.lancamentos_suspeitos(workspace, pessoa)
+    if suspeitos is None:
+        raise leitura.TabelaAusente(leitura.SUSPEITOS)
+    return linhas, {s["transaction_id"] for s in suspeitos}
+
+
+def triar(conn: sqlite3.Connection, pessoa: str, linhas: list[dict], suspeitos: set[str], dicionario: set[str]) -> Triagem:
+    """Mark as reviewed, with origem "triagem", every transaction of <pessoa> in ``linhas`` (``ler_do_lago``)
+    that falls in none of the criteria; the rest stays as it is. A mark already there (of any origem) is not
+    touched and nothing is ever unmarked, so a second run changes nothing."""
     ja = revisados(conn, pessoa)
     resultado = Triagem()
     novas = []
-    for linha in leitura.para_triagem(workspace, pessoa):
+    for linha in linhas:
         criterios = _criterios(linha, dicionario, suspeitos)
         if linha["id"] in ja:
             resultado.ja_marcadas += 1

@@ -68,7 +68,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   only (marked now, already marked, left in the queue, by criterion), never an id, a description or an amount; the
   detail goes to the report, which holds real values, so a `--relatorio` inside a git repository (some folder above it
   has a `.git`) is refused before anything is read or written
-  (`revisoes.py::triar`, `::relatorio`; `__main__.py::_triagem`).
+  (`revisoes.py::ler_do_lago`, `::triar`, `::relatorio`; `__main__.py::_triagem`). A table the pipeline has not published (`fact_transaction_classified` or `lancamentos_suspeitos`) refuses the command before any database is opened; the report file is opened for writing (an existing one is overwritten) before any mark is made.
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
