@@ -349,3 +349,51 @@ def test_the_shell_wrapper_passes_the_answer_through_and_ignores_unknown_command
     r = subprocess.run([str(SCRIPTS / "hook.sh"), "nonsense"], input="{}", capture_output=True,
                        text=True, env=env, check=False)
     assert (r.returncode, r.stdout) == (0, "")
+
+
+# --------------------------------------------------------------------------- sessions started in a worktree
+
+
+def denial(out):
+    return out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("mode", ["warn", "block"])
+@pytest.mark.parametrize("command", [
+    'claude --bg "siga o bead"',
+    'claude -p "responda ok" --model haiku',
+    "claude",
+    "nohup claude --bg x &",
+    "CLAUDE_X=1 claude -c",
+    "/home/u/.local/bin/claude --resume",
+])
+def test_a_session_started_in_a_worktree_is_refused_in_any_mode(repo, command, mode):
+    """df-h5wja: a session started in a worktree loads none of the project's hooks."""
+    wt = add_worktree(repo, "df-abc1")
+    out = run(bash(command, wt), repo, mode)
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert f"cd {repo} && claude" in denial(out)
+
+
+def test_a_cd_into_a_worktree_before_claude_is_followed(repo):
+    wt = add_worktree(repo, "df-abc1")
+    out = run(bash(f"cd {q(wt)} && claude -p x", repo), repo)
+    assert out["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+
+@pytest.mark.parametrize("command", [
+    "cd {main} && claude --bg x",
+    "claude --help",
+    "claude --version",
+    "claude mcp list",
+    "claude plugin install x",
+    "grep -rn claude docs",
+])
+def test_a_session_from_the_main_checkout_and_claude_without_a_session_pass(repo, command):
+    wt = add_worktree(repo, "df-abc1")
+    assert run(bash(command.format(main=q(repo)), wt), repo) is None
+
+
+def test_off_mode_skips_the_session_start_check(repo):
+    wt = add_worktree(repo, "df-abc1")
+    assert run(bash("claude -p x", wt), repo, "off") is None

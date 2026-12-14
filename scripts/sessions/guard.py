@@ -10,6 +10,14 @@ call and reports two kinds of trespass:
   pytest, in the main checkout or in another live session's worktree; and `git worktree remove` of a
   worktree another live session works in.
 
+Refused in any mode but `off` (df-h5wja): a `claude` that starts a session (not `--help`,
+`--version` or a management subcommand such as `mcp`) with its directory inside a worktree. That
+session loads none of the project's hooks: `.claude/` lives only in the main checkout, and Claude
+Code does not look for project settings in the folders above. Started from the main checkout, it
+loads them and then works in the worktree like any session. Known limit: only `claude` as the
+program word (after `cd`, `env` and the like), not behind `timeout` or `xargs`; and, like every
+finding, `DF_GUARD_ALLOW=1` on the line passes it.
+
 Not reported: `git pull --ff-only` in the main checkout, which keeps it equal to origin/main and
 fires the post-merge hook that deploys to prod (df-n8ac.15); anything outside the repository (scratchpad, temp dirs, the memory directory, other
 repos), gitignored files of the main checkout (CLAUDE.md, .claude/, .beads/, docs/superpowers/...), a separate
@@ -49,6 +57,10 @@ FILE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 GIT_OPTS_WITH_VALUE = frozenset({"-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"})
 WORKTREE_ADD_OPTS_WITH_VALUE = frozenset({"-b", "-B", "--reason", "--orphan"})
 CHECK_IGNORE_TIMEOUT = 3
+# `claude` calls that start no session (df-h5wja): help, version and the management subcommands.
+CLAUDE_NO_SESSION = frozenset({"-h", "--help", "-v", "--version", "mcp", "plugin", "plugins", "config",
+                               "doctor", "update", "upgrade", "install", "setup-token", "migrate-installer",
+                               "auth", "login", "logout"})
 
 
 def git_check_ignore(main: Path, path: Path) -> bool | None:
@@ -116,6 +128,7 @@ class Guard:
         self.agent = event.get("agent_id") or None
         self.cwd = Path(event.get("cwd") or repo.main)
         self.is_ignored = is_ignored
+        self.refusals: list[str] = []  # denied in any mode but off (df-h5wja)
         self.entries = state.load_entries(repo)
         self.entry = self.entries.get(self.session)
         self.dirty = False
@@ -224,7 +237,20 @@ class Guard:
             found.append(self.check_git(words, cwd))
         elif is_pytest(words):
             found.append(self.check_dir(cwd, "pytest"))
+        elif os.path.basename(words[0]) == "claude" and not CLAUDE_NO_SESSION.intersection(words[1:2]):
+            self.check_session_start(cwd)
         return cwd
+
+    def check_session_start(self, cwd: Path) -> None:
+        """A session started in a worktree runs without the project's hooks (df-h5wja)."""
+        wt = self.repo.worktree_of(cwd)
+        if wt is None:
+            return
+        self.refusals.append(
+            f"`claude` would start a session in worktree {self._rel(wt)}, and a session started in a "
+            "worktree loads none of the project's hooks (.claude/ lives only in the main checkout; "
+            f"df-h5wja). Start it from the main checkout: `cd {self.repo.main} && claude ...`. For it "
+            f"to work in {self._rel(wt)}, say in the prompt that this worktree's owner asked for it.")
 
     def evaluate(self, event: dict) -> list[str]:
         tool = event.get("tool_name")
@@ -239,8 +265,11 @@ class Guard:
         return [f for f in found if f]
 
 
-def render(findings: list[str], mode: str) -> dict:
-    text = "Session guard (df-2f3j): " + " ".join(findings)
+def render(findings: list[str], mode: str, refusals: list[str] | None = None) -> dict:
+    text = "Session guard (df-2f3j): " + " ".join([*(refusals or []), *findings])
+    if refusals:
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                       "permissionDecisionReason": text}}
     if mode == "block":
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                        "permissionDecisionReason": text + " Blocked: DF_GUARD_MODE=block."}}
@@ -257,7 +286,7 @@ def run(event: dict, project: Path, mode: str,
     guard = Guard(state.Repo(project), event, is_ignored)
     findings = guard.evaluate(event)
     guard.save()
-    return render(findings, mode) if findings else None
+    return render(findings, mode, guard.refusals) if findings or guard.refusals else None
 
 
 def main() -> None:

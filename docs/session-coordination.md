@@ -88,6 +88,16 @@ Reports:
   or pytest with its directory (hook `cwd`, `cd`, `git -C`) in the main checkout or in another live
   session's worktree; `git worktree remove|move` of such a worktree.
 
+Refuses, in every mode but `off` (df-h5wja): a Bash `claude` that starts a session (anything but
+`--help`, `--version` and the management subcommands: `mcp`, `plugin`, `config`, `doctor`,
+`update`...) with its directory (hook `cwd`, `cd`) inside a worktree. Measured in df-ej50u: such a
+session loads none of the project's hooks, because `.claude/` lives only in the main checkout and
+Claude Code does not look for project settings in the folders above (`CLAUDE.md` it does find). The
+refusal says to start it from the main checkout (`cd ~/src/DataForge && claude --bg ...`) and, for
+it to work in the parent's worktree, to say in the prompt that the worktree's owner asked. Known
+limit: only `claude` as the program word, not behind `timeout` or `xargs`; `DF_GUARD_ALLOW=1`
+passes it like any finding.
+
 Not reported (exceptions, and why):
 
 | Exception | Why |
