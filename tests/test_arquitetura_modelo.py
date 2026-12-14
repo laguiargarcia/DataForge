@@ -670,25 +670,6 @@ def test_rule_5_takes_the_deepest_node_of_each_end():
         "arrow, the view shows that one's title (README rule 5)"]
 
 
-def test_the_readme_lists_every_step_of_the_ci_job_and_commands_md_only_points_to_it():
-    """df-8ppz: one place lists the job's steps; docs/commands.md repeats none of them."""
-    job = yamlio.load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))["jobs"]["arquitetura"]
-    scripts = [re.search(r"scripts/arquitetura/\S+\.py( conferir)?", s["run"]) for s in job["steps"] if "run" in s]
-    scripts = [m.group(0) for m in scripts if m]
-    assert len(scripts) == 6
-    readme = (ROOT / "arquitetura" / "README.md").read_text(encoding="utf-8")
-    steps = readme.split("Rode os mesmos antes do PR", 1)[1].split("```", 2)[1]
-    posicoes = [steps.find(s) for s in scripts]
-    assert -1 not in posicoes, scripts
-    assert posicoes == sorted(posicoes), scripts
-    commands = (ROOT / "docs" / "commands.md").read_text(encoding="utf-8")
-    section = commands.split("## Architecture drawings", 1)[1].split("\n## ", 1)[0]
-    assert "arquitetura/README.md" in section
-    assert "likec4@" not in section
-    assert "scripts/arquitetura/" not in section
-    assert "/tmp/" not in section
-
-
 @pytest.mark.parametrize(("valor", "esperado"), [
     (None, []), (0, []), ({}, []), ("", []), (["", "x"], ["x"]), ("a.py", ["a.py"]), (["a.py", "b.py"], ["a.py", "b.py"])])
 def test_codigo_is_a_list_without_empty_paths(valor, esperado):

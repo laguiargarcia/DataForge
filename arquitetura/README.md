@@ -96,7 +96,7 @@ Quando o bead fecha, a marca sai, ou passa para o bead que continua a mudança (
 passa para os beads de implementação que criou). A conferência tem duas metades, porque o CI não tem
 bd:
 
-- `python3 scripts/arquitetura/marcas.py` (no CI): falha num item marcado sem bead, com id
+- `python3 scripts/arquitetura/marcas.py` (no `conferir.py`): falha num item marcado sem bead, com id
   malformado ou com duas das três marcas, e num `bead` sem marca. Falha também numa marca no modelo
   de hoje (df-8x0m.23.46): todo elemento de topo tem id terminado em `Hoje` (o que descreve hoje, em
   `hoje.c4` ou em qualquer arquivo que estende seus elementos) ou em `Alvo`; um elemento marcado sob
@@ -172,7 +172,7 @@ Convenções:
 
 `uv run --no-project python scripts/arquitetura/componentes.py` (o Python do `.python-version`; um
 mais velho recusa sintaxe nova do código, e o script sai 2 dizendo isso) roda no CI e no
-pre-commit (hook `componentes`, quando o commit toca arquivo de código ou `arquitetura/*.c4|json`)
+pre-commit (hook `arquitetura`, pelo `conferir.py` de "Comandos")
 e confere, com a numeração da docstring dele:
 
 1. Todo caminho de `codigo`, de elemento, seta ou item de implantação, do hoje e do alvo, está em
@@ -232,8 +232,8 @@ código que ainda não existe. O script sai 1 com uma linha `error:` por problem
 linha e par de donos). Saem como `warning:`, sem falhar, a lista que o contestador confere à mão:
 importação dinâmica, subprocesso que pode rodar Python, o DataForge ou um shell, linha de
 `.sh`/`.ps1` que chama `dataforge` ou `python`, import de arquivo de código sem dono. A docstring
-diz como resolve imports Python e TS. O job `arquitetura` do CI roda o script depois do `conferir`,
-com o Python do `.python-version`.
+diz como resolve imports Python e TS. O job `arquitetura` do CI roda o script pelo `conferir.py` ("Comandos"), com o Python do
+`.python-version`.
 
 ## Fluxos (vistas dinâmicas, df-8x0m.23.41)
 
@@ -261,7 +261,7 @@ O endereço é o arquivo do teste, relativo a `arquitetura/` (onde ficam todos o
 recusa `metadata` numa vista; o nome vai no título porque o endereço de um link não aceita espaço.
 Mais de um link `e2e:` na mesma vista vale: cada um é conferido.
 
-`python3 scripts/arquitetura/fluxos.py` (no CI, depois do `componentes.py`) falha numa vista
+`python3 scripts/arquitetura/fluxos.py` (no `conferir.py`, depois do `componentes.py`) falha numa vista
 dinâmica sem link `e2e:`, com endereço fora da forma `../<caminho do repositório>`, com um arquivo
 que não é teste de ponta a ponta (sem pasta `e2e/` no caminho e sem nome `*_e2e.py`), que não
 existe, ou que não declara o teste do título (`def test_...` no Python, `test('...')` no
@@ -309,7 +309,7 @@ Elemento novo: `python3 scripts/arquitetura/modelo.py gerar` (o `esbocar` lê o 
 `docs/caixas/<id sem Hoje/Alvo>.md` (status `esboço`), só com o que o modelo diz; depois,
 `modelo.py gerar`. Ele não reescreve doc nem link que já existem. Quando o elemento tem doc de
 referência, troque o endereço do link por ele e acrescente o `codigo` ao `code:` do doc.
-`python3 scripts/arquitetura/docs.py conferir` (no CI, depois do `marcas.py`) falha, com o id do
+`python3 scripts/arquitetura/docs.py conferir` (no `conferir.py`, depois do `marcas.py`) falha, com o id do
 elemento, num elemento sem link `doc` ou com dois, num endereço fora de `../docs/<caminho>.md`, num
 doc que não existe, sem front matter ou com front matter incompleto, num `code:` que não cobre o
 `codigo` ou que nomeia um caminho que não existe, e num arquivo de `docs/caixas/` que nenhum
@@ -334,23 +334,30 @@ vista `index`, as duas caixas dizem qual é o sistema de hoje (atual) e qual é 
 
 `arquitetura/dist/` é ignorado pelo git, se preferir gerar a saída ali.
 
-O job `arquitetura` do CI (`.github/workflows/ci.yml`) roda estes passos, nesta ordem, e o check
-obrigatório `tests` depende dele: um `.c4` quebrado barra o merge. Rode os mesmos antes do PR:
+O job `arquitetura` do CI (`.github/workflows/ci.yml`) roda o `validate` e depois um comando só,
+`scripts/arquitetura/conferir.py`, que tem a lista dos outros passos (df-ktv7a); o check
+obrigatório `tests` depende dele: um `.c4` quebrado barra o merge.
 
 ```bash
-npx likec4@1.61.1 validate --max-warnings 0 arquitetura           # 1. sintaxe e semântica
-python3 scripts/arquitetura/modelo.py conferir                     # 2. modelo.json é o export dos .c4; arestas das vistas
-python3 scripts/arquitetura/marcas.py                              # 3. marcas do alvo
-python3 -S scripts/arquitetura/docs.py conferir                    # 4. doc de cada elemento
-python3 -S scripts/arquitetura/indice_docs.py conferir             # 5. docs/INDEX.md é o gerado
-uv run --no-project python scripts/arquitetura/componentes.py      # 6. componentes contra o código
-python3 scripts/arquitetura/fluxos.py                              # 7. fluxos e seus testes e2e
+npx likec4@1.61.1 validate --max-warnings 0 arquitetura   # sintaxe e semântica
+uv run --no-project python scripts/arquitetura/conferir.py [--gerar]
+#   modelo       modelo.py conferir: modelo.json é o export dos .c4; arestas das vistas
+#   marcas       marcas.py: marcas do alvo
+#   docs         docs.py conferir: doc de cada elemento
+#   indice       indice_docs.py conferir: docs/INDEX.md é o gerado
+#   componentes  componentes.py: componentes contra o código
+#   fluxos       fluxos.py: fluxos e seus testes e2e
 ```
 
+Ele roda todos os passos, mesmo depois de uma falha, e diz embaixo de cada falha o que a conserta.
+O hook de pre-commit `arquitetura` roda o mesmo comando com `--gerar` quando o commit toca arquivo
+de código, `arquitetura/*.c4|json`, `.md`, `.yaml` ou `.toml`: antes de conferir, ele reescreve o `modelo.json`
+(quando um `.c4` está no commit) e o `docs/INDEX.md` e põe os dois no commit. Sem `.c4` nem
+`modelo.json` no commit, ele pula o passo `modelo`, o único que chama o `npx`.
+
 `modelo.json` é o modelo exportado, enxuto e ordenado, que os scripts em Python leem
-(`scripts/arquitetura/modelo.py`, cuja docstring dá a API e o formato). Mudou um `.c4`, rode
-`python3 scripts/arquitetura/modelo.py gerar` e versione o `modelo.json` junto: o mesmo job do CI
-falha quando ele não é o export dos `.c4`. Duas setas com a mesma origem, o mesmo destino e o mesmo
+(`scripts/arquitetura/modelo.py`, cuja docstring dá a API e o formato). Mudou um `.c4`: o pre-commit
+regenera o `modelo.json` e o põe no commit, e o job do CI falha quando ele não é o export dos `.c4`. Duas setas com a mesma origem, o mesmo destino e o mesmo
 título (duas sem título também, mesmo com kind ou tags diferentes) param o `gerar` e o CI: dê a elas
 títulos distintos.
 

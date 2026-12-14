@@ -1351,10 +1351,7 @@ def test_the_checks_cover_the_steps_that_matter():
     assert {"mutation-ok / Gate each target on its shards", "mutation / Mutate",
             "telas-ninho / The build holds the page and the files it asks for", "tests-shard / Engine tests",
             "e2e-telas / Browser tests", "e2e-telas / No test failed, was skipped or ran none",
-            "arquitetura / Validate the model", "arquitetura / modelo.json is the export of the .c4, and every view edge reads at its word",
-            "arquitetura / Every mark of the target carries a bead, and every unmarked component arrow mirrors today",
-            "arquitetura / The component model matches the code",
-            "arquitetura / Every flow names its end-to-end test",
+            "arquitetura / Validate the model", "arquitetura / The model, its marks, docs, INDEX, components and flows",
             "tests-docs / Tests that read the docs and the model"} <= steps["command"]
     assert steps["action"] == {"leak-scan / gitleaks", "sonar / SonarQube Cloud scan"}
     assert all(f"secrets.{secret}" in CI.read_text(encoding="utf-8") for secret in SECRETS_SET)
@@ -1428,13 +1425,17 @@ def test_the_arquitetura_job_validates_the_c4_folder_and_fails_on_a_warning():
     assert sorted((CI.parents[2] / folder[1]).glob("*.c4"))
 
 
-def test_the_component_checker_runs_on_the_repos_python():
-    """componentes.py parses every tracked .py with ast: the runner's python3 is older than
-    .python-version and would refuse its newer syntax (df-8x0m.23.47.2)."""
+def test_the_arquitetura_checks_run_once_from_conferir_on_the_repos_python():
+    """The job runs the checks through scripts/arquitetura/conferir.py, the list the pre-commit hook
+    runs too, and names none of them itself (df-ktv7a). componentes.py parses every tracked .py with
+    ast: the runner's python3 is older than .python-version and would refuse its newer syntax
+    (df-8x0m.23.47.2)."""
     steps = _jobs()["arquitetura"]["steps"]
-    index = next(i for i, s in enumerate(steps) if s.get("name") == "The component model matches the code")
-    assert re.search(r"(?m)^uv run --no-project python scripts/arquitetura/componentes\.py ", steps[index]["run"])
+    index = next(i for i, s in enumerate(steps) if s.get("name") == "The model, its marks, docs, INDEX, components and flows")
+    assert re.search(r"(?m)^uv run --no-project python scripts/arquitetura/conferir\.py ", steps[index]["run"])
     assert any(str(s.get("uses", "")).startswith("astral-sh/setup-uv@") for s in steps[:index])
+    runs = "\n".join(str(s.get("run", "")) for s in steps)
+    assert not re.search(r"scripts/arquitetura/(modelo|marcas|docs|indice_docs|componentes|fluxos)\.py", runs)
 
 
 def _step(jobs: dict, job: str, name: str) -> dict:
@@ -1521,10 +1522,7 @@ LOOPHOLES = [
     # (5) a non-required job's step that gates by a plain exit.
     ("mutate-swallows-a-failure", _command_checks, _replace("mutation", "Mutate", "|| failed=1", "|| true")),
     ("telas-build-check-swallows-a-failure", _command_checks, _replace("telas-ninho", "The build holds the page and the files it asks for", 'build.py" 2>&1', 'build.py" || true; true 2>&1')),
-    ("stale-model-passes", _command_checks, _set("arquitetura", "modelo.json is the export of the .c4, and every view edge reads at its word", {"shell": None})),
-    ("unmarked-change-passes", _command_checks, _set("arquitetura", "Every mark of the target carries a bead, and every unmarked component arrow mirrors today", {"shell": None})),
-    ("components-pass-without-pipefail", _command_checks, _set("arquitetura", "The component model matches the code", {"shell": None})),
-    ("flows-pass-without-pipefail", _command_checks, _set("arquitetura", "Every flow names its end-to-end test", {"shell": None})),
+    ("arquitetura-checks-pass-without-pipefail", _command_checks, _set("arquitetura", "The model, its marks, docs, INDEX, components and flows", {"shell": None})),
     ("validate-swallows-a-failure", _command_checks, _replace("arquitetura", "Validate the model", "arquitetura 2>&1", "arquitetura || true; true 2>&1")),
     ("tests-ignores-arquitetura", _needs_checks, _replace("tests", "Every part passed", ' && [ "$ARQUITETURA" = "success" ]', "")),
     # skipped, accepted only where SKIPPED_OK says.
