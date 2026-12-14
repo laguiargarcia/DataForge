@@ -1,10 +1,9 @@
 # cleansed2curated_lancamentos_suspeitos.py — task `lancamentos_suspeitos` (df-z4fh.2): os lançamentos
-# suspeitos. Flat, top-to-bottom. Lê raw/transactions (todas as partições, só leitura), cleansed.transactions
-# e curated.conferencia_saldo; grava curated.lancamentos_suspeitos (inteira), uma linha por (lançamento,
+# suspeitos. Flat, top-to-bottom. Lê cleansed.transactions, cleansed.transactions_saidas e
+# curated.conferencia_saldo; grava curated.lancamentos_suspeitos (inteira), uma linha por (lançamento,
 # motivo). Só marca: não altera lançamento nenhum e não emite achado suspicious. A regra está em
 # ninho/financas/conferencias/lancamentos_suspeitos.py.
 import argparse
-import glob as _glob
 from pathlib import Path
 
 import polars as pl
@@ -13,18 +12,14 @@ exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(enc
 from ninho.financas.conferencias.lancamentos_suspeitos import MOTIVOS, lancamentos_suspeitos
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--source", required=True)   # raw (transactions, every partition)
+parser.add_argument("--source", required=True)   # cleansed
 parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
-# raw/transactions says in which fetches each id came, and its time of day: four columns.
-raw_files = sorted(_glob.glob(str(_connection_root(args.source) / "transactions" / "ingestion_date=*"
-                                  / "data.parquet")))
-raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "accountId", "date", "ingested_at"])
-                              for f in raw_files])
-# The fetch columns cleansed now carries are counted again from raw here until df-5exw.7 reads them from cleansed.
-transactions = read_delta_table("cleansed", "transactions").drop("primeira_coleta", "ultima_coleta", "n_coletas",
-                                                                  strict=False)
+# cleansed says in which fetches each id came and its instant; the ids that left only tell the newest fetch of
+# each account and its window.
+transactions = read_delta_table(args.source, "transactions")
+saidas = read_delta_table(args.source, "transactions_saidas")
 # The intervals are keyed by account_uuid; dim_account takes them to the Pluggy account the transactions carry.
 # The owner of each suspect is its account's, from dim_account (df-8x0m.23.6.8.4).
 dim_account = read_delta_table(args.target, "dim_account")
@@ -32,7 +27,7 @@ contas = dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "ac
 conferencia = read_delta_table(args.target, "conferencia_saldo").join(contas, on="account_uuid", how="inner")
 
 suspeitos = with_owner(
-    lancamentos_suspeitos(transactions, raw_transactions, conferencia).join(contas, on="account_id", how="left"),
+    lancamentos_suspeitos(transactions, saidas, conferencia).join(contas, on="account_id", how="left"),
     account_owners(dim_account),
 ).select(LANCAMENTOS_SUSPEITOS_COLUMNS)
 

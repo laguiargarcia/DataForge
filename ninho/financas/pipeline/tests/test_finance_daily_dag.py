@@ -240,7 +240,7 @@ def test_veredito_suspeitos_runs_after_the_suspects_and_the_statement_and_before
     lvl = _level_index(job)
     assert lvl["lancamentos_suspeitos"] < lvl["extrato"] < lvl["veredito_suspeitos"] < lvl["data_warnings"]
     task = _by_name(job)["veredito_suspeitos"]
-    assert task.params == {"source": "raw", "target": "curated"}
+    assert task.params == {"source": "cleansed", "target": "curated"}
     assert {e.task: e.when for e in task.depends_on} == {
         "lancamentos_suspeitos": ["succeeded"], "extrato": ["succeeded", "failed"]}
     edges = {e.task: e.when for e in _by_name(job)["data_warnings"].depends_on}

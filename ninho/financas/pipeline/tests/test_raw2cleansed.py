@@ -397,14 +397,15 @@ def test_on_the_synthetic_raw_the_two_tables_split_raw_and_running_every_day_giv
 
 
 def test_the_rows_keep_their_fetches(tmp_path):
+    # The instant is the newest fetch's: the curated reads its time of day from cleansed (df-5exw.7).
     _seed_fetch(tmp_path, [_txn("A", "2026-01-10T15:00:00.000Z")], "2026-02-01")
     _seed_raw(tmp_path / "raw", [{**_txn("A", "2026-01-10T15:00:00.000Z"), "ingested_at": "2026-02-02T09:00:00Z"},
-                                 {**_txn("A", "2026-01-10T15:00:00.000Z"), "ingested_at": "2026-02-02T18:00:00Z"}],
+                                 {**_txn("A", "2026-01-10T21:30:00.000Z"), "ingested_at": "2026-02-02T18:00:00Z"}],
               BANK_AND_CARD, "2026-02-02", extra_cols=STATUS)
     _run(tmp_path)
     row = _read_cleansed(tmp_path)[0]
     assert (row["instante"].isoformat(), row["primeira_coleta"], row["ultima_coleta"], row["n_coletas"]) == (
-        "2026-01-10T15:00:00+00:00", "2026-02-01T00:00:00Z", "2026-02-02T18:00:00Z", 2)
+        "2026-01-10T21:30:00+00:00", "2026-02-01T00:00:00Z", "2026-02-02T18:00:00Z", 2)
 
 
 # ── df-pzu: paymentData -> 4 frozen counterparty columns ──────────────────────────────────
@@ -947,8 +948,9 @@ def test_reconnect_whole_chain_runs_and_sums_each_transaction_once(tmp_path):
     assert fact["account_uuid"].unique().to_list() == ["banco-ficticio-checking-1236"]
     # The balance check and the suspects read the account by its current id too: every interval and
     # every suspect has the account_uuid (a null one is an impossible finding that fails the task).
-    for script in ("cleansed2curated_conferencia_saldo", "cleansed2curated_lancamentos_suspeitos"):
-        _delta_util.run_script("cleansed2curated", script, ["--source", "raw", "--target", "curated"], tmp_path)
+    for script, source in (("cleansed2curated_conferencia_saldo", "raw"),
+                           ("cleansed2curated_lancamentos_suspeitos", "cleansed")):
+        _delta_util.run_script("cleansed2curated", script, ["--source", source, "--target", "curated"], tmp_path)
     for table in ("conferencia_saldo", "lancamentos_suspeitos"):
         out = _delta_util.read(tmp_path, "curated", table)
         assert out["account_uuid"].unique().to_list() in ([], ["banco-ficticio-checking-1236"]), table

@@ -1,6 +1,6 @@
 # cleansed2curated_conferencia_saldo.py — task `conferencia_saldo` (df-z4fh.1): a conferência pelo saldo.
-# Flat, top-to-bottom. Lê raw/accounts e raw/transactions (todas as partições, só leitura) e
-# cleansed.transactions, e as divergências explicadas das edições (a conexão banco_app; df-y26v); grava
+# Flat, top-to-bottom. Lê raw/accounts (todas as partições, só leitura) e cleansed.transactions (com o
+# instante de cada lançamento), e as divergências explicadas das edições (a conexão banco_app; df-y26v); grava
 # curated.conferencia_saldo (inteira), uma linha por conta BANK e intervalo entre dois snapshots. Só mede: não
 # altera lançamento nenhum. A regra está em ninho/financas/conferencias/conferencia_saldo.py. Roda no finance_daily e no
 # reclassificar (o Aplicar do app, depois de marcar um intervalo como explicado).
@@ -15,7 +15,7 @@ from ninho.financas.conferencias.conferencia_saldo import EM_ABERTO, ESTADOS, NA
 from ninho.financas.regras.edicao import abrir_leitura, ler_explicacoes, retrato
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--source", required=True)   # raw (accounts and transactions, every partition)
+parser.add_argument("--source", required=True)   # raw (accounts, every partition)
 parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
@@ -24,9 +24,6 @@ accounts = read_raw(sorted(_glob.glob(str(src_root / "accounts" / "ingestion_dat
 # The balances of an account Pluggy re-created under a new id are balances of the current id, the
 # one dim_account and cleansed.transactions have (df-plnmm).
 accounts = to_current_account(accounts, "id", current_account_ids(accounts))
-# raw/transactions only gives each transaction its time of day (cleansed keeps the day): three columns.
-raw_files = sorted(_glob.glob(str(src_root / "transactions" / "ingestion_date=*" / "data.parquet")))
-raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "date", "ingested_at"]) for f in raw_files])
 # The transactions are cleansed's, the set the report sums; dim_account names each account.
 transactions = read_delta_table("cleansed", "transactions")
 dim_account = read_delta_table(args.target, "dim_account")
@@ -34,7 +31,7 @@ dim_account = read_delta_table(args.target, "dim_account")
 # explanations count on it (df-8x0m.23.6.8.5); an account nobody owns has nobody's (none, once the edits
 # database has people).
 conferencia = with_owner(
-    conferencia_saldo(accounts, transactions, raw_transactions)
+    conferencia_saldo(accounts, transactions)
     .join(dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "account_uuid"),
           on="account_id", how="left"),
     account_owners(dim_account),

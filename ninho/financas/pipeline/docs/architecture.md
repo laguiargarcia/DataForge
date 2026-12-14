@@ -233,7 +233,8 @@ Each transaction of `cleansed.transactions` that a reason marks, with the balanc
 in, so a break in `conferencia_saldo` can be read next to its suspects. One row per (transaction, reason):
 ```
 transaction_id, account_uuid, date, amount, description, status, motivo,
-primeira_coleta, ultima_coleta, n_coletas (the fetches, days of raw.transactions, the id came in),
+primeira_coleta, ultima_coleta, n_coletas (the days of the first and last fetch of the id, and how
+  many fetch days brought it: cleansed's columns),
 intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval with de < instant <= ate)
 ```
 - The reasons (`motivo`) are the entries of `ninho/financas/conferencias/lancamentos_suspeitos.py::MOTIVOS`, from what

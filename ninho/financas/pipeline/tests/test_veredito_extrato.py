@@ -6,7 +6,7 @@ curated.extrato_sem_lancamento e curated.acerto_por_motivo. Dados falsos: nenhum
 dado real.
 """
 import json
-from datetime import date
+from datetime import date, datetime
 
 import polars as pl
 import pytest
@@ -21,11 +21,10 @@ from ninho.financas.conferencias.veredito_extrato import (COLUNAS_ACERTO, COLUNA
                                                           sem_lancamento, vereditos)
 
 BANK, CARTAO = "p-bank-1", "p-card-1"
-COLETA = "2026-07-01T06:00:00.000Z"
 SUMIU, PENDENTE, APLICACAO = "sumiu_da_coleta", "pendente_que_sumiu", "aplicacao_automatica"
 
-_TXN = {"id": pl.String, "accountId": pl.String, "date": pl.Date, "amount": pl.Float64, "status": pl.String}
-_RAW = {"id": pl.String, "date": pl.String, "ingested_at": pl.String}
+_TXN = {"id": pl.String, "accountId": pl.String, "date": pl.Date, "instante": pl.Datetime("us", "UTC"),
+        "amount": pl.Float64, "status": pl.String}
 _SUSP = {"transaction_id": pl.String, "account_uuid": pl.String, "date": pl.Date, "amount": pl.Float64,
          "motivo": pl.String}
 
@@ -35,16 +34,13 @@ def _d(texto):
 
 
 def _t(id_, quando, amount=-10.0, account=BANK, status="POSTED"):
-    # Um lançamento: `quando` é o instante UTC de raw; cleansed guarda o dia UTC dele.
+    # Um lançamento: `quando` é o instante UTC de cleansed; `date` é o dia UTC dele.
     return id_, account, quando, amount, status
 
 
 def _transactions(*ts):
-    return pl.DataFrame([(i, c, _d(q[:10]), a, st) for i, c, q, a, st in ts], schema=_TXN, orient="row")
-
-
-def _raw(*ts):
-    return pl.DataFrame([(t[0], t[2], COLETA) for t in ts], schema=_RAW, orient="row")
+    return pl.DataFrame([(i, c, _d(q[:10]), datetime.fromisoformat(q), a, st) for i, c, q, a, st in ts],
+                        schema=_TXN, orient="row")
 
 
 def _extrato(*linhas):
@@ -67,7 +63,7 @@ JUNHO = _saldos("2026-05-31", "2026-06-30")
 
 
 def _casar(ts, extrato, saldos=JUNHO, tolerancia=TOLERANCIA_DIAS):
-    return casar(_transactions(*ts), _raw(*ts), extrato, saldos, tolerancia)
+    return casar(_transactions(*ts), extrato, saldos, tolerancia)
 
 
 def _veredito(casamento, id_):
@@ -166,9 +162,9 @@ def test_o_dia_e_o_do_fuso_do_banco():
     assert out.select("dia_banco", "extrato_dia").row(0) == (_d("2026-06-10"), _d("2026-06-10"))
 
 
-def test_id_sem_hora_em_raw_fica_com_o_dia_de_cleansed():
-    ts = [_t("t1", "2026-06-10T15:00:00.000Z")]
-    out = casar(_transactions(*ts), _raw(), _extrato(("2026-06-10", -10.0)), JUNHO, 0)
+def test_instante_sem_hora_fica_com_o_dia_de_cleansed():
+    # A meia-noite UTC é um `date` sem hora: no fuso do banco seria a véspera, mas o dia é o de cleansed.
+    out = _casar([_t("t1", "2026-06-10T00:00:00.000Z")], _extrato(("2026-06-10", -10.0)), tolerancia=0)
     assert out.select("dia_banco", "veredito").row(0) == (_d("2026-06-10"), NO_EXTRATO)
 
 
@@ -260,9 +256,6 @@ UUID = "banco-conta-0001"
 def _seed(tmp_path, com_extrato=True):
     ts = [_t("s1", "2026-06-10T15:00:00.000Z", -41.0), _t("a1", "2026-06-12T15:00:00.000Z", 418.0),
           _t("ok", "2026-06-14T15:00:00.000Z", -12.0)]
-    part = tmp_path / "raw" / "transactions" / "ingestion_date=2026-07-01"
-    part.mkdir(parents=True)
-    _raw(*ts).with_columns(accountId=pl.lit(BANK), amount=pl.lit("1.0")).write_parquet(part / "data.parquet")
     _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(*ts))
     _delta_util.seed(tmp_path, "curated", "dim_account",
                      pl.DataFrame({"pluggy_account_id": [BANK], "account_uuid": [UUID]}))
@@ -278,7 +271,7 @@ def _seed(tmp_path, com_extrato=True):
 
 def _run(tmp_path):
     return _delta_util.run_script("cleansed2curated", "cleansed2curated_veredito_suspeitos",
-                                  ["--source", "raw", "--target", "curated"], tmp_path)
+                                  ["--source", "cleansed", "--target", "curated"], tmp_path)
 
 
 def test_task_grava_as_tres_tabelas_por_account_uuid_sem_achado(tmp_path):

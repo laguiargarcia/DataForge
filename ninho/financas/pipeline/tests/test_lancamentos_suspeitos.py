@@ -12,7 +12,7 @@ import pytest
 
 from tests import _delta_util
 
-from ninho.financas.conferencias.conferencia_saldo import FECHA, NAO_FECHA
+from ninho.financas.conferencias.conferencia_saldo import FECHA, NAO_FECHA, instante
 from ninho.financas.conferencias.lancamentos_suspeitos import COLUNAS, MOTIVOS, lancamentos_suspeitos
 
 BANK, OUTRA = "p-bank-1", "p-bank-2"
@@ -41,9 +41,22 @@ def _transactions(*rows):
 
 
 def _raw(*coletas):
-    # Cada coleta é (dia da coleta, [(id, date com hora)], conta); raw/transactions é todo texto.
+    # Cada coleta é (dia ou instante da coleta, [(id, date com hora)], conta); raw/transactions é todo texto.
     rows = [(id_, conta, quando, dia) for dia, itens, conta in coletas for id_, quando in itens]
     return pl.DataFrame(rows, schema=_RAW_SCHEMA, orient="row")
+
+
+def _cleansed(transactions, raw):
+    # As colunas de coleta que o raw2cleansed grava em cleansed: o instante da versão mais nova, a primeira e a
+    # última coleta (o texto do ingested_at) e os dias de coleta.
+    presenca = raw.group_by("id").agg(
+        pl.col("ingested_at").min().alias("primeira_coleta"), pl.col("ingested_at").max().alias("ultima_coleta"),
+        pl.col("ingested_at").str.slice(0, 10).n_unique().cast(pl.Int64).alias("n_coletas"),
+        pl.col("date").sort_by("ingested_at").last().alias("quando"))
+    return transactions.join(presenca, on="id").with_columns(instante("quando").alias("instante")).drop("quando")
+
+
+_SAIDAS = pl.DataFrame(schema={"accountId": pl.Utf8, "date": pl.Date, "ultima_coleta": pl.Utf8})
 
 
 def _coleta(dia, *itens, conta=BANK):
@@ -60,8 +73,9 @@ FIXO = ("fixo", "2026-06-01T12:00:00.000Z")
 FIM = ("fim", "2026-06-05T12:00:00.000Z")
 
 
-def _suspeitos(transactions, raw, conferencia=None):
-    return lancamentos_suspeitos(transactions, raw, _conferencia() if conferencia is None else conferencia)
+def _suspeitos(transactions, raw, conferencia=None, saidas=_SAIDAS):
+    return lancamentos_suspeitos(_cleansed(transactions, raw), saidas,
+                                 _conferencia() if conferencia is None else conferencia)
 
 
 def _motivos(out):
@@ -164,6 +178,28 @@ def test_motivos_tem_nome_unico():
     assert nomes == [SUMIU, PENDENTE, APLICACAO, UMA_SO]
 
 
+def test_a_coleta_mais_nova_e_o_instante_nao_o_dia():
+    # Duas coletas em D3: t1 veio na das 06h e não na das 18h, a mais nova. Sumiu, mesmo vindo em D3.
+    raw = _raw(_coleta(D2, FIXO, ("t1", "2026-06-02T10:00:00.000Z")),
+               _coleta(f"{D3}T06:00:00Z", FIXO, FIM, ("t1", "2026-06-02T10:00:00.000Z")),
+               _coleta(f"{D3}T18:00:00Z", FIXO, FIM))
+    out = _suspeitos(_transactions(*_base(_txn("t1", "2026-06-02"))), raw)
+    assert out.select("transaction_id", "motivo", "ultima_coleta", "n_coletas").rows() == [
+        ("t1", SUMIU, date(2026, 6, 5), 2)]
+
+
+def test_quem_saiu_conta_para_a_coleta_mais_nova_e_a_janela():
+    # Na coleta mais nova de OUTRA (D3) só veio s1, de 02/06, que saiu de cleansed (uma cópia, por exemplo): o1,
+    # do mesmo dia, não veio nela e sumiu. Sem s1, a coleta mais nova de OUTRA é D2, que traz o1.
+    raw = _raw(_coleta(D1, FIXO), _coleta(D2, FIXO), _coleta(D3, FIXO, FIM),
+               _coleta(D1, ("o1", "2026-06-02T10:00:00.000Z"), conta=OUTRA),
+               _coleta(D2, ("o1", "2026-06-02T10:00:00.000Z"), conta=OUTRA))
+    txns = _transactions(*_base(_txn("o1", "2026-06-02", account=OUTRA)))
+    saidas = pl.DataFrame([(OUTRA, date(2026, 6, 2), D3)], schema=_SAIDAS.schema, orient="row")
+    assert _motivos(_suspeitos(txns, raw, saidas=saidas)) == [("o1", SUMIU)]
+    assert _suspeitos(txns, raw).is_empty()
+
+
 def test_coleta_mais_nova_e_janela_sao_por_conta():
     # A coleta mais nova de OUTRA é D2, e o lançamento dela está lá: não sumiu, mesmo sem vir em D3.
     raw = _raw(_coleta(D1, FIXO), _coleta(D2, FIXO), _coleta(D3, FIXO, FIM),
@@ -190,7 +226,7 @@ def test_intervalo_em_que_o_suspeito_cai():
         _utc("2026-06-01T19:00:00.000Z"), _utc("2026-06-02T19:00:00.000Z"), NAO_FECHA)
 
 
-def test_a_hora_vem_de_raw():
+def test_a_hora_vem_do_instante():
     # 02/06 às 21h é depois do sync das 19h: o intervalo é o seguinte.
     assert _intervalo("2026-06-02T21:00:00.000Z", "2026-06-02")[2] == FECHA
 
@@ -216,20 +252,16 @@ def test_conta_sem_conferencia_fica_sem_intervalo():
 
 # --- a task -------------------------------------------------------------------------------------
 
-def _seed_partition(tmp_path, day, frame):
-    part = tmp_path / "raw" / "transactions" / f"ingestion_date={day}"
-    part.mkdir(parents=True, exist_ok=True)
-    frame.write_parquet(part / "data.parquet")
-
-
 def _seed(tmp_path, dono=None):
     # s1 sumiu da coleta mais nova; a1 é resgate automático e segue vivo; ok não tem motivo.
-    for dia, itens in ((D1, [FIXO, ("s1", "2026-06-02T10:00:00.000Z"), ("a1", "2026-06-03T10:00:00.000Z")]),
-                       (D2, [FIXO, ("s1", "2026-06-02T10:00:00.000Z"), ("a1", "2026-06-03T10:00:00.000Z")]),
-                       (D3, [FIXO, FIM, ("a1", "2026-06-03T10:00:00.000Z")])):
-        _seed_partition(tmp_path, dia, _raw(_coleta(dia, *itens)).with_columns(amount=pl.lit("1.0")))
-    _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(
-        *_base(_txn("s1", "2026-06-02", -41.0), _txn("a1", "2026-06-03", 618.45, "Resgate RES APLIC AUT FICT"))))
+    raw = _raw(*[_coleta(dia, *itens) for dia, itens in (
+        (D1, [FIXO, ("s1", "2026-06-02T10:00:00.000Z"), ("a1", "2026-06-03T10:00:00.000Z")]),
+        (D2, [FIXO, ("s1", "2026-06-02T10:00:00.000Z"), ("a1", "2026-06-03T10:00:00.000Z")]),
+        (D3, [FIXO, FIM, ("a1", "2026-06-03T10:00:00.000Z")]))])
+    _delta_util.seed(tmp_path, "cleansed", "transactions", _cleansed(_transactions(
+        *_base(_txn("s1", "2026-06-02", -41.0), _txn("a1", "2026-06-03", 618.45, "Resgate RES APLIC AUT FICT"))),
+        raw))
+    _delta_util.seed(tmp_path, "cleansed", "transactions_saidas", _SAIDAS)
     _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
         {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"], "pessoa": [dono]},
         schema_overrides={"pessoa": pl.String}))
@@ -239,7 +271,7 @@ def _seed(tmp_path, dono=None):
 
 def _run(tmp_path):
     return _delta_util.run_script("cleansed2curated", "cleansed2curated_lancamentos_suspeitos",
-                                  ["--source", "raw", "--target", "curated"], tmp_path)
+                                  ["--source", "cleansed", "--target", "curated"], tmp_path)
 
 
 def test_task_grava_por_account_uuid_sem_achado(tmp_path):
