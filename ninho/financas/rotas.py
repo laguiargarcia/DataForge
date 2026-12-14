@@ -112,7 +112,8 @@ def transacoes(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace:
         linhas = leitura.transacoes_do_mes(workspace, date(ano, numero, 1), dono)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
-    return {"mes": mes, "transacoes": linhas}
+    marcadas = revisoes.lidos(workspace, dono) if dono else set()
+    return {"mes": mes, "transacoes": [{**linha, "revisado": linha["id"] in marcadas} for linha in linhas]}
 
 
 @rotas.get("/meses")
@@ -374,6 +375,19 @@ def _revisar(corpo: Lancamentos, pessoa: dict, financistas: list[str], workspace
                 revisoes.desmarcar(conn, pessoa["id"], corpo.transacao_ids)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
+
+
+@rotas.get(_REVISOES)
+def para_revisar(dono: DeQuem, workspace: Workspace) -> dict:
+    """How many of the person's published transactions have no "revisado" mark, over all months. A mark of a
+    transaction no longer published does not count (and stays). The rows nobody owns count 0."""
+    if dono is None:
+        return {"para_revisar": 0}
+    try:
+        publicados = leitura.ids_publicados(workspace, dono)
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    return {"para_revisar": len(publicados - revisoes.lidos(workspace, dono))}
 
 
 @rotas.put(_REVISOES, status_code=status.HTTP_204_NO_CONTENT)
