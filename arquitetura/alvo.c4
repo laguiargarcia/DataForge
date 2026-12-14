@@ -18,9 +18,9 @@ model {
   outrasFontesAlvo = sistemaExterno 'Outras fontes' {
     #novo
     link ../docs/caixas/outrasFontes.md 'doc'
-    description 'Segunda fonte de dados, que entra pelo mesmo lugar que o Pluggy'
+    description 'Segunda fonte de dados: o arquivo do banco (fatura PDF/OFX/CSV, extrato OFX/CSV), pelo seu próprio caminho, conciliado com o Pluggy'
     metadata {
-      bead 'df-8x0m.23.10'
+      bead 'df-lxdb'
     }
   }
   agendadorAlvo = sistemaExterno 'Agendador do Windows' {
@@ -135,7 +135,7 @@ model {
   casaAlvo.pipelineAlvo -> casaAlvo.lagoAlvo 'Grava raw, cleansed e publicado (único escritor); o job backup copia o raw' {
     #muda
     metadata {
-      bead 'df-8x0m.23.10'
+      bead 'df-8x0m.23.78'
     }
   }
   casaAlvo.pipelineAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as edições como entrada (abrir_leitura); o job backup copia'
@@ -144,7 +144,7 @@ model {
   casaAlvo.pipelineAlvo -> outrasFontesAlvo 'Busca dados' {
     #novo
     metadata {
-      bead 'df-8x0m.23.10'
+      bead 'df-lxdb'
     }
   }
   casaAlvo.servidorAlvo -> casaAlvo.pipelineAlvo 'Importa o pacote de regras de edição e classificação'
