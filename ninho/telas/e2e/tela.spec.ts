@@ -1121,6 +1121,12 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(mudancas.nth(1)).toContainText(`Mudou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido}) → Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
   await expect(mudancas.nth(2)).toContainText(`Criou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido})`)
   await expect(mudancas.first()).toContainText(` · ${login.nome}`)
+
+  // Aplicar tira a pendência, e o teste pode rodar de novo no mesmo servidor (o CI repete o teste mudado).
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Aplicando')
+  await expect(page.getByRole('status')).toHaveCount(0, { timeout: 150_000 })
+  await expect(pendencia(page)).toHaveCount(0)
 })
 
 test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia diz que não há nada', async ({ page }) => {
