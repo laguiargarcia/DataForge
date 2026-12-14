@@ -28,6 +28,10 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   (`ninho/lista/itens.py::LIMITE`, `::_texto`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
+- An item may be in an aisle (`categoria`), one of the fixed `ninho/lista/itens.py::CORREDORES`, or in
+  none (null); another is 422, checked before the mark of the same request (`::categorizar`,
+  `ninho/lista/rotas.py::mudar_item`, df-mjn1g). A new item takes the aisle the same item (`ninho/lista/itens.py::chave`)
+  last had on its list, on it or in its history (`ninho/lista/itens.py::_categoria_de`).
 - Marking bought keeps the time; unmarking clears it. An item in the history is not marked nor
   deleted: 404, as an unknown one (`ninho/lista/itens.py::marcar`, `::apagar`).
 - Order: items to buy, newest first; then bought ones, most recently bought first; the history is not
