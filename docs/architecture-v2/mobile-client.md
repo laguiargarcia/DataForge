@@ -27,7 +27,7 @@ own pages; no screen is inside the APK.
 | Compras (shopping list) | Reads the local copy; every change goes into the queue. First to be built. |
 | Desejos (wishes) | Reads the local copy; every change goes into the queue. |
 | Agenda | Reads the local copy only; no change without a network. |
-| Finanças | Needs the network: edits and "aplicar" are off and the screen says why. Whether it shows a local copy of the finance data (keeping that data on the phone) is not decided (df-8x0m.23.8.5). |
+| Finanças | Reads the local copy of the finance data, kept on the phone in the person's own store. Edits and "aplicar" need the network: they are off and the screen says why. |
 | Login, people, the admin panel | Need the network. |
 
 **On the phone.**
@@ -93,7 +93,7 @@ stays deleted: a later change to it is refused (404 above), and the person sees 
 - A browser test (`ninho/telas/e2e`): open Compras, cut the network, add and mark items, reopen the
   page with the network still cut, bring it back, and see the server hold the changes; a change
   refused on its return shows in the refused list. With the network cut, Agenda shows its copy with
-  no way to change it, and Finanças shows edits and "aplicar" off with the notice.
+  no way to change it, and Finanças shows its copy with edits and "aplicar" off and the notice.
 - On the phones, once, by hand: on her Android phone, open ninho, turn the network off, reopen it, and
   see the screens come from the service worker inside the shell; the same on the iPhone installed on
   the home screen.
@@ -148,6 +148,8 @@ Lucas, 2026-12-14 (df-8x0m.23.8, after the study df-8x67l):
 - **Conflict by field, with the server's stamp**: different fields changed by the two of them both
   stay; the same field, the last to reach the server wins. This refines "the last write wins, by
   item" of the earlier study (df-b4d2).
+- **Finanças keeps a local copy** (df-8x0m.23.8.5): without a network it shows the finance data kept
+  on the phone; edits and "aplicar" still need the network.
 - **What goes into the queue**: the shopping list first, then the wishes; the calendar is read-only
   without a network; finance edits and "aplicar" need the network.
 

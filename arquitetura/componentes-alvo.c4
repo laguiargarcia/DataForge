@@ -238,7 +238,7 @@ model {
     copiaLocalAlvo = componente 'Cópia local e fila' {
       #novo #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; a Agenda só lê; Finanças precisa de rede (a cópia local dela está em aberto, df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
+      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; a Agenda só lê; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
       technology 'TypeScript'
       metadata {
         bead 'df-4x4ht'
