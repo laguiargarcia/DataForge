@@ -849,9 +849,13 @@ cookies (`ninho/servidor/app.py::tela`; df-8x0m.23.29); `?mes=AAAA-MM` opens a m
 Money comes as the route gives it (`amount_signed`, reais as a JSON number) and is rounded to
 centavos only on screen.
 
-The Compras screen (the module `lista`, shown as "Compras" in the bar and the title since df-8x0m.23.22.9; `src/lista/`, df-8x0m.23.20.3): a field with "Adicionar" on top (Enter also adds;
+The Compras module (the module `lista`, shown as "Compras" in the bar since df-8x0m.23.22.9; `src/lista/`) opens on its
+index of shopping lists (`src/lista/Indice.tsx`, df-jck71.2), like the Desejos index without owners: pinned lists on top,
+then the others, the archived ones in a collapsed "Arquivadas (n)", each with how many items are still to buy; "+ Nova
+lista" asks name, icon and colour, and the pencil edits them, pins, archives and deletes an empty list. A tap on a list
+opens its screen (df-8x0m.23.20.3), with "Voltar para as listas", its icon and name on top: a field with "Adicionar" on top (Enter also adds;
 the field clears and keeps the focus), the items to buy, then the bought ones struck through, a tap
-marks or unmarks one, ✕ deletes one, "Limpar comprados" shows only when something is bought; who
+marks or unmarks one, ✕ deletes one, "Limpar comprados" (of this list only) shows only when something is bought; who
 added an item shows under it when not empty. The shell keeps every screen mounted and passes each
 `aberta`: the list reads `/api/lista` only when its screen is open, and again when it is reopened or
 the page becomes visible again (the other person may have changed it). Each change goes to the

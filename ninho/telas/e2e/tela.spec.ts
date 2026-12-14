@@ -22,15 +22,26 @@ function vigiar(page: Page, baseURL: string) {
   page.on('pageerror', e => problemas.push(`pageerror: ${e.message}`))
 }
 
-// A lista é uma só no servidor do teste: cada caso começa com ela vazia, também depois de um caso
-// que caiu no meio e deixou itens nela.
+// As listas de compras são uma só casa no servidor do teste: cada caso começa só com Mercado e
+// Diversos, vazias, nem fixadas nem arquivadas, também depois de um caso que caiu no meio e deixou itens ou listas.
 async function esvaziarLista(contexto: BrowserContext) {
   const r = await contexto.request.get('api/lista/itens')
   expect(r.status()).toBe(200)
   for (const { id } of (await r.json()).itens as { id: string }[]) {
     expect((await contexto.request.delete(`api/lista/itens/${id}`)).status()).toBe(204)
   }
+  const listas = await contexto.request.get('api/lista/listas')
+  expect(listas.status()).toBe(200)
+  for (const { id, nome } of (await listas.json()).listas as { id: string; nome: string }[]) {
+    const r = nome === 'Mercado' || nome === 'Diversos'
+      ? await contexto.request.patch(`api/lista/listas/${id}`, { data: { fixada: false, arquivada: false } })
+      : await contexto.request.delete(`api/lista/listas/${id}`)
+    expect(r.ok()).toBe(true)
+  }
 }
+
+// Compras abre no índice das listas (df-jck71.2); tocar numa lista abre os itens dela.
+const abrirCompras = (p: Page, nome = 'Mercado') => p.getByRole('button', { name: nome, exact: true }).click()
 
 test.beforeEach(async ({ page, baseURL }) => {
   problemas = []
@@ -197,13 +208,14 @@ test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês', async 
 
   await botao('Compras').click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
+  await abrirCompras(page)
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeHidden()
   await expect(botao('Compras')).toHaveAttribute('aria-current', 'page')
   await expect(page).toHaveURL(/\?mes=2026-05&tela=lista$/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
-  // Recarregar fica na mesma tela.
+  // Recarregar fica na mesma tela, no índice.
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
 
@@ -235,6 +247,7 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   await expect(barra.getByRole('button', { name: 'Listas', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Listas', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Transações' })).toHaveCount(0)
+  await abrirCompras(page)
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
   expect(pedidos).toContain('/api/eu')
   expect(pedidos.filter(p => p.startsWith('/api/financas') || p.startsWith('/api/desejos'))).toEqual([])
@@ -250,6 +263,7 @@ test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comp
   await expect(linhas(page).first()).toBeVisible()
   expect(pedidosLista).toEqual([])
   await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Compras', exact: true }).click()
+  await abrirCompras(page)
 
   const itens = page.getByRole('region', { name: 'Itens da lista' })
   await expect(itens).toContainText('A lista está vazia.')
@@ -272,6 +286,7 @@ test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comp
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await page.reload()
+  await abrirCompras(page)
   await expect(aComprar.getByRole('checkbox', { name: 'biscoito de polvilho' })).toBeVisible()
 
   // Um segundo item, pelo botão, e apagado.
@@ -299,6 +314,45 @@ test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comp
   await confirmar.getByRole('button', { name: 'Apagar', exact: true }).click()
   await expect(itens).toContainText('A lista está vazia.')
   await expect(page.getByRole('button', { name: 'Limpar comprados' })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
+  await page.goto('?tela=lista')
+  const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
+  await expect(linha('Mercado')).toBeVisible()
+  await expect(linha('Diversos')).toHaveAccessibleDescription('0 em aberto')
+
+  // Uma lista nova: nome, ícone e cor.
+  await page.getByRole('button', { name: '+ Nova lista' }).click()
+  const nova = page.getByRole('form', { name: 'Nova lista' })
+  await nova.getByRole('textbox', { name: 'Nome da lista' }).fill('Farmácia')
+  await nova.getByRole('group', { name: 'Ícone' }).getByRole('button', { name: '💊' }).click()
+  await nova.getByRole('group', { name: 'Cor' }).getByRole('button', { name: 'Rosa' }).click()
+  await nova.getByRole('button', { name: 'Criar lista' }).click()
+  await expect(nova).toHaveCount(0)
+  await expect(linha('Farmácia')).toHaveAccessibleDescription('0 em aberto')
+
+  // Um item em Diversos fica só nela.
+  await abrirCompras(page, 'Diversos')
+  await expect(page.getByRole('heading', { name: 'Diversos', exact: true })).toBeVisible()
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await campo.fill('pilha AA')
+  await campo.press('Enter')
+  await expect(page.getByRole('list', { name: 'A comprar' }).getByRole('checkbox', { name: 'pilha AA' })).toBeVisible()
+  await voltar(page).click()
+  await expect(linha('Diversos')).toHaveAccessibleDescription('1 em aberto')
+  await expect(linha('Mercado')).toHaveAccessibleDescription('0 em aberto')
+  await abrirCompras(page, 'Mercado')
+  await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
+  await voltar(page).click()
+
+  // A lista vazia se apaga pelo lápis; a com itens não oferece apagar.
+  await page.getByRole('button', { name: 'Editar Diversos' }).click()
+  await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar Farmácia' }).click()
+  await page.getByRole('button', { name: 'Apagar lista' }).click()
+  await expect(linha('Farmácia')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -729,6 +783,7 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
     page.waitForResponse(r => new URL(r.url()).pathname === caminho && r.request().method() === 'GET' && r.status() === 503)
 
   await page.goto('?tela=lista')
+  await abrirCompras(page)
   const item = page.getByRole('textbox', { name: 'Novo item' })
   await item.fill('sal grosso')
   await item.press('Enter')
@@ -772,6 +827,7 @@ const voltarAVer = (page: Page) => page.evaluate(() => document.dispatchEvent(ne
 
 test('na Lista, uma releitura que falha mantém os itens e um toque não volta atrás com uma leitura velha', async ({ page }) => {
   await page.goto('?tela=lista')
+  await abrirCompras(page)
   const itens = page.getByRole('region', { name: 'Itens da lista' })
   await expect(itens).toContainText('A lista está vazia.')
   const campo = page.getByRole('textbox', { name: 'Novo item' })
@@ -838,7 +894,10 @@ test('na Lista, uma releitura que falha mantém os itens e um toque não volta a
 })
 
 test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa devolve o texto, desmarcar volta o item e duas adições seguram a tela', async ({ page }) => {
-  // A primeira leitura demora ("Carregando…", anunciado) e falha: o estado de erro com "Tentar de novo".
+  // A primeira leitura da lista aberta demora ("Carregando…", anunciado) e falha: o estado de erro com
+  // "Tentar de novo".
+  await page.goto('?tela=lista')
+  await expect(page.getByRole('button', { name: 'Mercado', exact: true })).toBeVisible()
   let soltarLeitura!: () => void
   const leituraSolta = new Promise<void>(ok => { soltarLeitura = ok })
   await page.route('**/api/lista/itens', async r => {
@@ -846,7 +905,7 @@ test('na Lista, a primeira leitura que falha oferece Tentar de novo, a recusa de
     await leituraSolta
     await r.fulfill(recusa(503, 'sem rede'))
   })
-  await page.goto('?tela=lista')
+  await abrirCompras(page)
   const itens = page.getByRole('region', { name: 'Itens da lista' })
   await expect(itens.getByRole('status')).toHaveText('Carregando…')
   soltarLeitura()

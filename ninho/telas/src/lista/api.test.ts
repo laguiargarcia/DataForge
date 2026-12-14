@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { adicionar, apagar, lerItens, limparComprados, marcar, separar, type Item } from './api'
+import {
+  adicionar, apagar, apagarLista, criarLista, editarLista, indice, lerItens, lerListas, limparComprados, marcar, separar,
+  type Item, type Lista,
+} from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
   new Response(corpo === undefined ? null : JSON.stringify(corpo), { status })
@@ -10,9 +13,13 @@ function falso(...respostas: Response[]) {
   return f
 }
 
-const item = (texto: string, comprado = false): Item => ({
+const item = (texto: string, comprado = false, lista_id = 'm'): Item => ({
   id: texto, texto, comprado, adicionado_por: '', criado_em: '2026-11-24T10:00:00+00:00',
-  comprado_em: comprado ? '2026-11-24T11:00:00+00:00' : null,
+  comprado_em: comprado ? '2026-11-24T11:00:00+00:00' : null, lista_id,
+})
+
+const lista = (id: string, marcas: Partial<Lista> = {}): Lista => ({
+  id, nome: id, icone: '🛒', cor: '#addcaa', fixada: false, arquivada: false, ...marcas,
 })
 
 afterEach(() => vi.unstubAllGlobals())
@@ -25,12 +32,12 @@ describe('api da lista', () => {
     expect(f.mock.calls[0][1]).toEqual({ method: 'GET' })
   })
 
-  it('adiciona com o texto em JSON', async () => {
+  it('adiciona com o texto e a lista em JSON', async () => {
     const f = falso(resposta(201, item('leite')))
-    expect(await adicionar('leite')).toEqual(item('leite'))
+    expect(await adicionar('leite', 'm')).toEqual(item('leite'))
     const [url, opcoes] = f.mock.calls[0]
     expect(url).toBe('api/lista/itens')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'leite' }) })
+    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ texto: 'leite', lista_id: 'm' }) })
     expect(new Headers(opcoes!.headers).get('content-type')).toBe('application/json')
   })
 
@@ -48,10 +55,27 @@ describe('api da lista', () => {
     expect(f.mock.calls[0]).toEqual(['api/lista/itens/x1', { method: 'DELETE' }])
   })
 
-  it('limpar os comprados diz quantos saíram', async () => {
+  it('limpar os comprados de uma lista diz quantos saíram', async () => {
     const f = falso(resposta(200, { apagados: 2 }))
-    expect(await limparComprados()).toBe(2)
-    expect(f.mock.calls[0]).toEqual(['api/lista/limpar-comprados', { method: 'POST' }])
+    expect(await limparComprados('m')).toBe(2)
+    const [url, opcoes] = f.mock.calls[0]
+    expect(url).toBe('api/lista/limpar-comprados')
+    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
+  })
+
+  it('lê, cria, edita e apaga as listas, com o id num segmento só', async () => {
+    const f = falso(resposta(200, { listas: [lista('m')] }), resposta(201, lista('n')), resposta(200, lista('n', { fixada: true })),
+      resposta(204))
+    expect(await lerListas()).toEqual([lista('m')])
+    expect(await criarLista({ nome: 'n', icone: '🛒', cor: '#addcaa' })).toEqual(lista('n'))
+    expect(await editarLista('a/..', { fixada: true })).toEqual(lista('n', { fixada: true }))
+    await expect(apagarLista('a/..')).resolves.toBeUndefined()
+    expect(f.mock.calls.map(([url, opcoes]) => [url, opcoes?.method, opcoes?.body])).toEqual([
+      ['api/lista/listas', 'GET', undefined],
+      ['api/lista/listas', 'POST', JSON.stringify({ nome: 'n', icone: '🛒', cor: '#addcaa' })],
+      ['api/lista/listas/a%2F%2E%2E', 'PATCH', JSON.stringify({ fixada: true })],
+      ['api/lista/listas/a%2F%2E%2E', 'DELETE', undefined],
+    ])
   })
 
   it('a recusa traz a mensagem do servidor', async () => {
@@ -66,19 +90,28 @@ describe('api da lista', () => {
 
   it('uma mensagem que não é texto também vira o status', async () => {
     falso(resposta(422, { detail: [{ msg: 'campo faltando' }] }))
-    await expect(adicionar('')).rejects.toThrow('HTTP 422')
+    await expect(adicionar('', 'm')).rejects.toThrow('HTTP 422')
   })
 })
 
 describe('separar', () => {
-  it('põe os que faltam e os comprados à parte, mantendo a ordem', () => {
-    const itens = [item('a'), item('b', true), item('c'), item('d', true)]
-    const { faltam, comprados } = separar(itens)
+  it('põe os que faltam e os comprados da lista à parte, mantendo a ordem, sem os de outra lista', () => {
+    const itens = [item('a'), item('b', true), item('x', false, 'd'), item('c'), item('d', true), item('y', true, 'd')]
+    const { faltam, comprados } = separar(itens, 'm')
     expect(faltam.map(i => i.texto)).toEqual(['a', 'c'])
     expect(comprados.map(i => i.texto)).toEqual(['b', 'd'])
   })
 
   it('lista vazia, duas partes vazias', () => {
-    expect(separar([])).toEqual({ faltam: [], comprados: [] })
+    expect(separar([], 'm')).toEqual({ faltam: [], comprados: [] })
+  })
+})
+
+describe('indice', () => {
+  it('fixadas no alto, depois as outras, arquivadas à parte; cada lista uma vez, na ordem do servidor', () => {
+    const listas = [lista('a'), lista('b', { fixada: true }), lista('c', { arquivada: true }),
+      lista('d', { fixada: true, arquivada: true }), lista('e')]
+    const { fixadas, outras, arquivadas } = indice(listas)
+    expect([fixadas, outras, arquivadas].map(l => l.map(x => x.id))).toEqual([['b'], ['a', 'e'], ['c', 'd']])
   })
 })

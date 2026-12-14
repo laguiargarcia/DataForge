@@ -1,0 +1,53 @@
+import { useState } from 'react'
+import { apagarLista, criarLista, editarLista, ICONES, indice, lerItens, lerListas, separar, type Item, type Lista as ListaDeCompras } from './api'
+import { Lista } from './Lista'
+import { useDados } from '../dados'
+import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista } from '../listas'
+
+// A tela inicial do módulo lista, rotulado "Compras" na barra (df-jck71.2, desenho aprovado: o índice
+// como o de Desejos, sem grupos por dono, porque as listas de compras são de todos): as fixadas no
+// alto, depois as outras, cada lista com o seu ícone, cor, nome e quantos itens faltam comprar; as
+// arquivadas recolhidas no fim. "+ Nova lista" pede nome, ícone e cor; o lápis renomeia, muda ícone e
+// cor, fixa, arquiva e apaga a lista vazia. Tocar numa lista abre a tela dela (Lista.tsx), com voltar.
+// O índice fica montado e escondido enquanto uma lista está aberta, e relê ao voltar (src/dados.ts).
+
+type Dados = { listas: ListaDeCompras[]; itens: Item[] }
+// Uma função do módulo, estável: a releitura da tela depende dela.
+const lerDados = (): Promise<Dados> => Promise.all([lerListas(), lerItens()]).then(([listas, itens]) => ({ listas, itens }))
+type Props = Readonly<{ aberta: boolean }>
+
+export function Indice({ aberta }: Props) {
+  const [listaAberta, setListaAberta] = useState<ListaDeCompras | null>(null)
+  const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
+
+  const dados = carga.fase === 'ok' ? carga.valor : null
+  const { fixadas, outras, arquivadas } = indice(dados?.listas ?? [])
+
+  const trocar = (lista: ListaDeCompras | null) => {
+    setListaAberta(lista)
+    window.scrollTo(0, 0)
+  }
+  const acoes: AcoesDaLista<ListaDeCompras> = {
+    salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
+    marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<ListaDeCompras, Dados>(lista.id, marcas)),
+    apagar: lista => alterar(() => apagarLista(lista.id), v => ({ ...v, listas: v.listas.filter(l => l.id !== lista.id) })),
+  }
+  const linha = (lista: ListaDeCompras) => {
+    const { faltam, comprados } = separar(dados?.itens ?? [], lista.id)
+    return { abertos: faltam.length, todos: faltam.length + comprados.length }
+  }
+
+  return (
+    <>
+      <IndiceDeListas titulo="Compras" oculto={listaAberta !== null} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
+        secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, { chave: 'outras', rotulo: fixadas.length > 0 ? 'Outras' : 'Todas', listas: outras }]}
+        arquivadas={arquivadas} linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
+        novaLista={fechar => (
+          // Fecha só quando o servidor criou: recusada, a lista fica no formulário, com o aviso.
+          <FormularioNovaLista icones={ICONES} ocupado={ocupado} fechar={fechar}
+            criar={aparencia => alterar(() => criarLista(aparencia).then(fechar))} />
+        )} />
+      {listaAberta && <Lista key={listaAberta.id} aberta={aberta} lista={listaAberta} aoVoltar={() => trocar(null)} />}
+    </>
+  )
+}

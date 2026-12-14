@@ -357,7 +357,7 @@
       "title": "Casca"
     },
     {
-      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam",
+      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, e o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição)",
       "id": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "kind": "componente",
       "links": [
@@ -371,7 +371,8 @@
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
           "ninho/telas/src/Logo.tsx",
-          "ninho/telas/src/pessoas.ts"
+          "ninho/telas/src/pessoas.ts",
+          "ninho/telas/src/listas.tsx"
         ]
       },
       "tags": [
@@ -439,7 +440,7 @@
       "title": "Tela de finanças"
     },
     {
-      "description": "Os itens da lista: acrescentar um item (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-8x0m.23.8)",
+      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-8x0m.23.8)",
       "id": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "kind": "componente",
       "links": [
@@ -2054,7 +2055,7 @@
       "title": "Casca"
     },
     {
-      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam",
+      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, e o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição)",
       "id": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "kind": "componente",
       "links": [
@@ -2068,7 +2069,8 @@
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
           "ninho/telas/src/Logo.tsx",
-          "ninho/telas/src/pessoas.ts"
+          "ninho/telas/src/pessoas.ts",
+          "ninho/telas/src/listas.tsx"
         ]
       },
       "tags": [
@@ -2116,7 +2118,7 @@
       "title": "Tela de finanças"
     },
     {
-      "description": "Os itens da lista: acrescentar um item (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer",
+      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer",
       "id": "casaHoje.telasNinhoHoje.listaTelasHoje",
       "kind": "componente",
       "links": [
@@ -2528,7 +2530,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo",
+      "id": "casaAlvo.appCelularAlvo.desejosTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2542,7 +2544,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo"
+      "title": "Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo"
     },
     {
       "description": null,
@@ -2617,20 +2619,21 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê os itens ao abrir e ao voltar, mostra o Logo",
+      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, lê e relê as listas e os itens ao abrir e ao voltar, mostra o índice de listas e o Logo",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/lista/api.ts",
-          "ninho/telas/src/lista/Lista.tsx"
+          "ninho/telas/src/lista/Lista.tsx",
+          "ninho/telas/src/lista/Indice.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, lê e relê os itens ao abrir e ao voltar, mostra o Logo"
+      "title": "Pede ao servidor, lê e relê as listas e os itens ao abrir e ao voltar, mostra o índice de listas e o Logo"
     },
     {
       "description": null,
@@ -2650,7 +2653,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo: Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
+      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2663,7 +2666,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.listaAlvo",
       "technology": null,
-      "title": "Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
+      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
     },
     {
       "description": null,
@@ -6248,7 +6251,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo",
+      "id": "casaHoje.telasNinhoHoje.desejosTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6262,7 +6265,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o Logo"
+      "title": "Pede ao servidor, lê e relê os desejos ao abrir e ao voltar, mostra o índice de listas e o Logo"
     },
     {
       "description": null,
@@ -6321,7 +6324,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje: Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
+      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6335,24 +6338,25 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.listaHoje",
       "technology": null,
-      "title": "Lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
+      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê e relê os itens ao abrir e ao voltar, mostra o Logo",
+      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, lê e relê as listas e os itens ao abrir e ao voltar, mostra o índice de listas e o Logo",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/telas/src/lista/api.ts",
-          "ninho/telas/src/lista/Lista.tsx"
+          "ninho/telas/src/lista/Lista.tsx",
+          "ninho/telas/src/lista/Indice.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.listaTelasHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, lê e relê os itens ao abrir e ao voltar, mostra o Logo"
+      "title": "Pede ao servidor, lê e relê as listas e os itens ao abrir e ao voltar, mostra o índice de listas e o Logo"
     },
     {
       "description": null,
@@ -6879,7 +6883,7 @@
       "viewOf": null
     },
     {
-      "description": "Adiciona um item, recarrega, marca como comprado e limpa os comprados",
+      "description": "Abre Mercado no índice, adiciona um item, recarrega, marca como comprado e limpa os comprados",
       "id": "fluxo-lista",
       "links": [
         {
@@ -6896,12 +6900,12 @@
         {
           "source": "casaHoje.telasNinhoHoje.cascaHoje",
           "target": "casaHoje.telasNinhoHoje.listaTelasHoje",
-          "title": "Mostra a tela da lista"
+          "title": "Mostra o índice das listas; um toque abre Mercado"
         },
         {
           "source": "casaHoje.telasNinhoHoje.listaTelasHoje",
           "target": "casaHoje.ninhoHoje.listaHoje",
-          "title": "Lê os itens; acrescenta, marca e limpa os comprados (/api/lista)"
+          "title": "Lê as listas e os itens; acrescenta na lista aberta, marca e limpa os comprados dela (/api/lista)"
         },
         {
           "source": "casaHoje.ninhoHoje.listaHoje",

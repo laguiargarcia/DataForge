@@ -19,12 +19,12 @@ views {
 
   dynamic view fluxo-lista {
     title 'Fluxo: lista de compras'
-    description 'Adiciona um item, recarrega, marca como comprado e limpa os comprados'
+    description 'Abre Mercado no índice, adiciona um item, recarrega, marca como comprado e limpa os comprados'
     link ../ninho/telas/e2e/tela.spec.ts 'e2e: na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados'
 
     donoHoje -> casaHoje.telasNinhoHoje.cascaHoje 'Toca em Compras na barra'
-    casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.listaTelasHoje 'Mostra a tela da lista'
-    casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje 'Lê os itens; acrescenta, marca e limpa os comprados (/api/lista)'
+    casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.listaTelasHoje 'Mostra o índice das listas; um toque abre Mercado'
+    casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje 'Lê as listas e os itens; acrescenta na lista aberta, marca e limpa os comprados dela (/api/lista)'
     casaHoje.ninhoHoje.listaHoje -> casaHoje.ninhoHoje.servidorHoje 'Pede a pessoa da sessão'
     casaHoje.ninhoHoje.listaHoje -> casaHoje.bancoNinhoHoje 'Lê e grava os itens'
   }

@@ -1,6 +1,6 @@
 ---
 topic: "Tela da lista de compras"
-read_when: "When changing the Compras screen of the ninho: adding, marking, deleting or clearing items, or how it re-reads the shared list"
+read_when: "When changing the Compras screens of the ninho: the index of shopping lists (creating, editing, pinning, archiving, deleting a list), the screen of one list, adding, marking, deleting or clearing its items, or how it re-reads"
 code:
   - ninho/telas/src/lista
 status: pronto
@@ -10,13 +10,21 @@ status: pronto
 
 ## What it does, and what not
 
-- The screen titled "Compras" (module id `lista`, `src/App.tsx::MODULOS`): a field with "Adicionar", the
-  items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
-  "Limpar comprados" asks once on screen (`src/lista/Lista.tsx::Linha`, `::Lista`).
+- The module (id `lista`, "Compras" in the bar, `src/App.tsx::MODULOS`) opens on the index of the
+  shopping lists (`src/lista/Indice.tsx::Indice`, df-jck71.2): pinned lists on top, then the others,
+  archived ones collapsed at the end (`src/lista/api.ts::indice`), each with its icon, colour, name and
+  how many items are still to buy. "+ Nova lista" asks name, icon and colour; the pencil edits them,
+  pins, archives and deletes an empty list. No owners: the lists are everyone's. The page, the row,
+  the form and the edit are shared with Desejos ([Comum às telas](casa.telasNinho.comumTelas.md),
+  `src/listas.tsx`). The index stays mounted and hidden while a list is open and re-reads on coming back.
+- A tap on a list opens its screen (`src/lista/Lista.tsx::Lista`): "Voltar para as listas", its icon
+  and name on top (as the server sends it now, else as the index gave it); a field with "Adicionar",
+  the items still to buy, then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
+  "Limpar comprados" asks once on screen and clears only this list (`src/lista/Lista.tsx::Linha`, `::Lista`).
 - The field clears at once and keeps the focus for the next item; a refusal puts the text back
   (`src/lista/Lista.tsx::Lista`).
-- `src/lista/api.ts`, `::lerItens` to `::limparComprados`, is the client of `/api/lista`; `::separar` splits to-buy and bought in the
-  server's order.
+- `src/lista/api.ts`, `::lerListas` to `::limparComprados`, is the client of `/api/lista`; `::separar` keeps one
+  list's items and splits to-buy and bought in the server's order.
 - Loading, re-reading on open and on page visible, and the optimistic mark/delete come from
   `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)). The behaviour in full:
   [commands.md, "The ninho screen"](../commands.md).
@@ -28,10 +36,13 @@ status: pronto
   (`src/lista/api.ts::LIMITE`, `src/lista/Lista.tsx::Lista`).
 - The confirmation of "Limpar comprados" is dropped when nothing is bought any more
   (`src/lista/Lista.tsx::Lista`).
+- An item is added to the open list (`lista_id`), never to the server's default
+  (`src/lista/api.ts::adicionar`).
 
 ## How to run and test
 
-`npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "na Lista, adiciona um item…" (add, reload,
+`npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
+list, an item that stays in its list, the counts, deleting an empty list), "na Lista, adiciona um item…" (add, reload,
 mark, clear), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
 releitura que falha mantém os itens…" (a failed re-read keeps the items; a stale read). Commands:
 [commands.md, "The ninho screen"](../commands.md).

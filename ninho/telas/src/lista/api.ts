@@ -1,9 +1,10 @@
-// Cliente das rotas da lista de compras (ninho/lista/rotas.py). Como em finanças, a página vem do
+// Cliente das rotas das listas de compras (ninho/lista/rotas.py). Como em finanças, a página vem do
 // mesmo servidor, com a sessão de quem entrou num cookie que o navegador manda em cada pedido daqui.
 
 import { pedir as pedirAoServidor, segmento } from '../pedido'
+import type { Aparencia, ListaBase, Marcas } from '../listas'
 
-/** Um item da lista, como ninho/lista/itens.py o devolve (horas em ISO, UTC). */
+/** Um item, como ninho/lista/itens.py o devolve (horas em ISO, UTC): mora na lista `lista_id`. */
 export type Item = {
   id: string
   texto: string
@@ -11,23 +12,46 @@ export type Item = {
   adicionado_por: string
   criado_em: string
   comprado_em: string | null
+  lista_id: string
 }
+
+/** Uma lista de compras: de todos da casa, sem dono. */
+export type Lista = ListaBase
 
 /** O tamanho máximo do texto de um item (LIMITE em ninho/lista/itens.py). */
 export const LIMITE = 200
 
+/** Os ícones para escolher numa lista de compras (as cores são CORES de src/listas.tsx). */
+export const ICONES = ['🛒', '📦', '💊', '🧴', '🏠', '🐾', '🎉', '🛠️', '👕', '🎁'] as const
+
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
   pedirAoServidor<T>(metodo, `api/lista/${caminho}`, corpo)
 
-/** Todos os itens: os que faltam primeiro (mais novos em cima), depois os comprados. */
+/** As listas, na ordem do servidor. */
+export const lerListas = () => pedir<{ listas: Lista[] }>('GET', 'listas').then(c => c.listas)
+export const criarLista = (lista: Aparencia) => pedir<Lista>('POST', 'listas', lista)
+export const editarLista = (id: string, mudancas: Partial<Aparencia> & Marcas) =>
+  pedir<Lista>('PATCH', `listas/${segmento(id)}`, mudancas)
+/** Só uma lista vazia se apaga: com itens, o servidor recusa. */
+export const apagarLista = (id: string) => pedir<void>('DELETE', `listas/${segmento(id)}`)
+
+/** Os itens de todas as listas: os que faltam primeiro (mais novos em cima), depois os comprados. */
 export const lerItens = () => pedir<{ itens: Item[] }>('GET', 'itens').then(c => c.itens)
-export const adicionar = (texto: string) => pedir<Item>('POST', 'itens', { texto })
+export const adicionar = (texto: string, lista_id: string) => pedir<Item>('POST', 'itens', { texto, lista_id })
 export const marcar = (id: string, comprado: boolean) => pedir<Item>('PATCH', `itens/${segmento(id)}`, { comprado })
 export const apagar = (id: string) => pedir<void>('DELETE', `itens/${segmento(id)}`)
-export const limparComprados = () =>
-  pedir<{ apagados: number }>('POST', 'limpar-comprados').then(c => c.apagados)
+/** Apaga os comprados da lista <lista_id>. */
+export const limparComprados = (lista_id: string) =>
+  pedir<{ apagados: number }>('POST', 'limpar-comprados', { lista_id }).then(c => c.apagados)
 
-/** Os itens em duas partes, na ordem em que vieram: os que faltam comprar e os comprados. */
-export function separar(itens: readonly Item[]): { faltam: Item[]; comprados: Item[] } {
-  return { faltam: itens.filter(i => !i.comprado), comprados: itens.filter(i => i.comprado) }
+/** Os itens da lista <lista_id> em duas partes, na ordem em que vieram: os que faltam comprar e os comprados. */
+export function separar(itens: readonly Item[], lista_id: string): { faltam: Item[]; comprados: Item[] } {
+  const da = itens.filter(i => i.lista_id === lista_id)
+  return { faltam: da.filter(i => !i.comprado), comprados: da.filter(i => i.comprado) }
+}
+
+/** O índice: as fixadas no alto, depois as outras, e as arquivadas à parte, no fim; na ordem do servidor. */
+export function indice(listas: readonly Lista[]): { fixadas: Lista[]; outras: Lista[]; arquivadas: Lista[] } {
+  const ativas = listas.filter(l => !l.arquivada)
+  return { fixadas: ativas.filter(l => l.fixada), outras: ativas.filter(l => !l.fixada), arquivadas: listas.filter(l => l.arquivada) }
 }

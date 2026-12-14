@@ -111,10 +111,10 @@ Routing manifest of docs/, generated from the C4 model (`arquitetura/`) and the 
 | docs/architecture-v2/mobile-client.md | App no celular | Deciding what the ninho app is on each phone (web on the iPhone, the Capacitor shell on Android, Kotlin later), building the Android shell, or asking how a phone reaches the ninho server over the private network |
 | docs/caixas/casa.telasNinho.agendaTelas.md | Tela da agenda | When changing the Agenda screen of the ninho: the days it lists, which day an event belongs to, the filter of whose, or its states (loading, error, outdated, no account) |
 | docs/caixas/casa.telasNinho.casca.md | Casca | When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, or adding a module screen |
-| docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, or shows the logo |
+| docs/caixas/casa.telasNinho.comumTelas.md | Comum às telas | When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, shows the logo, or the index of lists that Compras and Desejos share |
 | docs/caixas/casa.telasNinho.desejosTelas.md | Tela dos desejos | When changing the Desejos screens of the ninho ('Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift |
 | docs/caixas/casa.telasNinho.financasTelas.md | Tela de finanças | When changing the Finanças screen of the ninho: the month's transactions, correcting a subcategory, the pending-edits notice, or applying and following the run |
-| docs/caixas/casa.telasNinho.listaTelas.md | Tela da lista de compras | When changing the Compras screen of the ninho: adding, marking, deleting or clearing items, or how it re-reads the shared list |
+| docs/caixas/casa.telasNinho.listaTelas.md | Tela da lista de compras | When changing the Compras screens of the ninho: the index of shopping lists (creating, editing, pinning, archiving, deleting a list), the screen of one list, adding, marking, deleting or clearing its items, or how it re-reads |
 
 ### Pessoas e sistemas externos
 

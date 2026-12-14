@@ -7,6 +7,7 @@ import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
+import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
@@ -21,26 +22,15 @@ type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
 type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (desejos: Desejo[]) => Desejo[]) => void
 
-const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
-const classeDiscreto = 'h-11 px-4 rounded-[999px] font-medium shrink-0 disabled:opacity-40'
 const classeDesmarcar = `${classeDiscreto} bg-fundo text-texto`
 
 const Xis = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
 )
-const Voltar = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-)
 const Seta = ({ aberto }: Readonly<{ aberto: boolean }>) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"
     className={`shrink-0 text-secundario transition-transform ${aberto ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>
-)
-
-/** O ícone da lista num quadrado arredondado da cor dela (a do índice e a do alto da lista). */
-export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<Lista, 'icone' | 'cor'> }>) => (
-  <span aria-hidden="true" style={{ backgroundColor: lista.cor }}
-    className="w-9 h-9 shrink-0 rounded-[12px] flex items-center justify-center text-[20px]">{lista.icone}</span>
 )
 
 // O texto vai como texto: o link usa o próprio texto no href, nunca HTML montado a partir dele. O
@@ -261,10 +251,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="Voltar para as listas" onClick={aoVoltar}
-              className="w-11 h-11 -ml-2 shrink-0 rounded-[999px] flex items-center justify-center text-acento">
-              <Voltar />
-            </button>
+            <Voltar aoVoltar={aoVoltar} />
             <IconeDaLista lista={lista} />
             <div className="flex-1 min-w-0">
               <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>

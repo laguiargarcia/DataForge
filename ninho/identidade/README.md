@@ -65,7 +65,7 @@ hues, with its contrast measured against the cream:
 
 The last three are surface tones derived from the cream and the blue, never text (Lucas, 2026-11-30; df-f1x0).
 
-**List colours.** A list of the Listas module (`ninho/telas/src/desejos/api.ts::CORES`) fills its icon
+**List colours.** A list of the Listas or the Compras module (`ninho/telas/src/listas.tsx::CORES`) fills its icon
 square with one of six light colours: the brand blue and green, and four pastels drawn beside them
 in the index design Lucas approved (df-q0f5n, 2026-12-13). They are fills under ink text or an emoji, never text.
 

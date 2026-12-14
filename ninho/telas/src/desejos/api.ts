@@ -49,11 +49,11 @@ export type NovaLista = Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'dono'> 
   Partial<Pick<Lista, 'escondida_de' | 'fixada' | 'arquivada'>>
 export type EdicaoLista = Partial<Pick<Lista, 'nome' | 'icone' | 'cor' | 'tipo' | 'escondida_de' | 'fixada' | 'arquivada'>>
 
-/** Os limites de ninho/desejos/desejos.py: título, anotação, anotações por desejo e nome de lista. */
+/** Os limites de ninho/desejos/desejos.py: título, anotação e anotações por desejo (o do nome de
+ * lista é LIMITE_NOME de src/listas.tsx). */
 export const LIMITE_TITULO = 200
 export const LIMITE_ANOTACAO = 2000
 export const LIMITE_ANOTACOES = 50
-export const LIMITE_NOME = 60
 
 const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
   pedirAoServidor<T>(metodo, `api/desejos${caminho}`, corpo)
@@ -120,13 +120,8 @@ export function contagem(desejos: readonly Desejo[], lista: string): { abertos: 
   return { abertos: da.filter(d => !d.realizado).length, todos: da.length }
 }
 
-/** Os ícones e as cores para escolher numa lista: as cores das listas de ninho/identidade/README.md,
- * claras, de fundo, com o texto escuro por cima. */
+/** Os ícones para escolher numa lista de Desejos (as cores são CORES de src/listas.tsx). */
 export const ICONES = ['🎁', '📚', '🎬', '🍽️', '✈️', '💡', '🏠', '🎵', '🛍️', '⭐'] as const
-export const CORES = [
-  { cor: '#99b2d9', nome: 'Azul' }, { cor: '#addcaa', nome: 'Verde' }, { cor: '#f2c6c2', nome: 'Rosa' },
-  { cor: '#f3dc9b', nome: 'Amarelo' }, { cor: '#cfc3e8', nome: 'Lilás' }, { cor: '#bfe0e3', nome: 'Água' },
-] as const
 
 /** De quem uma lista nova pode ser escondida: de uma pessoa da casa que não é o dono nem quem cria
  * (o servidor recusa as duas), e de ninguém numa lista dos dois. */
