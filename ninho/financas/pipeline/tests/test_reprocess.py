@@ -325,7 +325,7 @@ def test_reprocess_succeeding_leaves_no_set_aside_table_and_no_exit(tmp_path):
                         [{"id": "acc-1", "type": "BANK"}], "2026-01-01")
     ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
                     _make_inproc_runner(tmp_path))
-    assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
+    assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions", "transactions_saidas"]
     assert "_system_exit" not in ns
 
 
@@ -342,11 +342,11 @@ def test_reprocess_keeps_the_table_an_interrupted_run_set_aside(tmp_path):
 
 
 def test_reprocess_gives_back_the_old_table_when_the_transform_writes_none(tmp_path, capsys):
-    # No raw transactions partition: the real raw2cleansed exits 0 without writing. The old
-    # table was the only copy, so it must come back (df-8psof).
+    # A transform that exits 0 without writing (raw2cleansed did, with no raw partition, until df-5exw.4;
+    # reprocess.py leaves in df-5exw.5). The old table was the only copy, so it must come back (df-8psof).
     _seed_cleansed_row(tmp_path, "KEEP")
     ns = _reprocess(tmp_path, ["--source", "raw", "--target", "cleansed", "--entity", "transactions"],
-                    _make_inproc_runner(tmp_path))
+                    lambda *_: None)
     assert _ids(tmp_path) == {"KEEP"}
     assert sorted(p.name for p in (tmp_path / "cleansed").iterdir()) == ["transactions"]
     assert "the previous cleansed.transactions is back in place" in capsys.readouterr().out

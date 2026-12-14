@@ -131,10 +131,10 @@ def exit_codes(monkeypatch):
 def test_synthetic_fetch_writes_every_entity_on_an_empty_raw(tmp_path):
     _generate(tmp_path)
     raw = tmp_path / "raw"
-    for entity in ("accounts", "transactions", "bills", "investments"):
+    for entity, fetches in (("accounts", 1), ("transactions", 3), ("bills", 1), ("investments", 1)):
         parts = list((raw / entity).glob("ingestion_date=*/data.parquet"))
-        assert len(parts) == 1, entity
-        assert pl.read_parquet(parts[0]).height > 0, entity
+        assert len(parts) == fetches, entity   # two earlier fetches carry the histories of df-5exw
+        assert all(pl.read_parquet(p).height > 0 for p in parts), entity
 
 
 def test_synthetic_fetch_runs_again_over_its_own_data(tmp_path):

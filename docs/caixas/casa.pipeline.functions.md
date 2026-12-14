@@ -17,7 +17,7 @@ is not a module and nothing imports it.
 The Pluggy HTTP client (credentials from `.env`, `load_dotenv` at load; `scripts/functions/functions.py::get_api_token`), the
 workspace root and connections (`::_connection_root`), the raw write
 (`::write_parquet_partition`), the transform rules
-(`::latest_by_key`, `::gone_from_latest_fetch`, df-75ol; `::kept_bill_ids`, df-hog), the
+(`::latest_by_key`; `::kept_bill_ids`, df-hog), the
 data checks (`::validate` and the rule lists after it) and the Delta helpers
 (`::write_delta_overwrite`, `::upsert_delta_table`).
 

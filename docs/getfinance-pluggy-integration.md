@@ -204,8 +204,8 @@ first arrived. From raw on, every script uses the current id (`functions.py::to_
   description, repeats counted (`ninho/financas/conferencias/julgamento.py::gemeos`: of two old ids of one key,
   the copy is the one seen last, then the posted one); raw keeps it. Every version raw
   holds counts, so a description Pluggy rewrites later does not bring the old copy back. What only the old id has stays: the days before
-  the new window, and inside it the rule of any other day applies (a card row or a PENDING one that
-  is gone from the latest fetch leaves; a POSTED bank row stays, `functions.py::GONE_IS_REMOVED`).
+  the new window, and inside it the judgement of any other day applies (gone from the latest fetch
+  alone removes nothing; a PENDING one is replaced or expires, `ninho/financas/conferencias/julgamento.py`).
 
 What it does not do:
 
@@ -220,12 +220,9 @@ What it does not do:
   key corrections by transaction id; df-z9tvs, open): the twin goes back to its automatic category.
 - Not checked against Pluggy itself: that a re-created item returns the same day, amount and
   description (nobody has reconnected since the rule exists; a switch of connector may well change
-  the descriptions). A transaction that does not match is not a twin. On a bank account a POSTED
-  one stays next to its copy, and the balance check shows the difference. On a card it is gone
-  from the latest fetch and leaves, unless so many are gone that the fetch is taken for incomplete:
-  then the whole card is held, every purchase is there twice, and the only sign is the finding
-  "too many ids to remove" of `cleansed.transactions vs latest fetch` (the balance check reads
-  bank accounts only).
+  the descriptions). A transaction that does not match is not a twin: it stays next to its
+  copy. On a bank account the balance check shows the difference; on a card the bill does, and
+  removes the copy when it proves it (`copias_pela_fatura`).
 
 ---
 

@@ -74,9 +74,9 @@ for row in joined.iter_rows(named=True):
         row["counterparty_name"],
     ))
 
-# Event fact (one row per transaction id) — rebuilt each run from the accumulating cleansed
-# layer (which UNION-preserves aged-out ids). Unlike the snapshot facts it is DROP+CREATE,
-# not append-only: durability lives upstream, exactly as dim_account is rebuilt each run.
+# Event fact (one row per transaction id) — rebuilt each run from cleansed.transactions, which raw2cleansed
+# rebuilds from all of raw (df-5exw). Unlike the snapshot facts it is DROP+CREATE, not append-only:
+# durability lives upstream, in raw, exactly as dim_account is rebuilt each run.
 df = pl.DataFrame(
     fact_rows,
     schema={

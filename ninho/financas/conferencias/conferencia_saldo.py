@@ -59,8 +59,15 @@ COLUNAS = {
 }
 
 
-def _instante(col: str) -> pl.Expr:
-    return pl.col(col).str.to_datetime(time_unit="us", time_zone="UTC", strict=False)
+def instante(col: str) -> pl.Expr:
+    """O instante (UTC) de um texto ISO do Pluggy: com Z, com fuso, sem fuso (UTC) ou só o dia (meia-noite UTC).
+
+    Formato explícito: sem ele o polars adivinha pelo primeiro valor e anula os de outro formato (df-5exw.4)."""
+    texto = pl.col(col).str.replace(r"Z$", "+00:00").str.replace(" ", "T")
+    com_fuso = (pl.when(texto.str.contains(r"^\d{4}-\d{2}-\d{2}$")).then(texto + "T00:00:00+00:00")
+                .when(texto.str.contains(r"[+-]\d\d:\d\d$")).then(texto)
+                .otherwise(texto + "+00:00"))
+    return com_fuso.str.to_datetime("%Y-%m-%dT%H:%M:%S%.f%:z", time_unit="us", time_zone="UTC", strict=False)
 
 
 def _snapshots(accounts_raw: pl.DataFrame) -> pl.DataFrame:
@@ -72,7 +79,7 @@ def _snapshots(accounts_raw: pl.DataFrame) -> pl.DataFrame:
         accounts_raw.filter(pl.col("type") == "BANK")
         .select(
             pl.col("id").alias("account_id"),
-            _instante("updatedAt").alias("ate"),
+            instante("updatedAt").alias("ate"),
             pl.col("balance").cast(pl.Float64, strict=False).alias("saldo_ate"),
             pl.col("ingested_at"),
             pl.col("ingested_at").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("coletado_em"),
@@ -90,7 +97,7 @@ def instantes(transactions: pl.DataFrame, raw_transactions: pl.DataFrame) -> pl.
     hora = (
         raw_transactions.sort("ingested_at")
         .unique("id", keep="last")
-        .select("id", _instante("date").alias("instante_raw"))
+        .select("id", instante("date").alias("instante_raw"))
     )
     return (
         transactions.join(hora, on="id", how="left")
@@ -182,7 +189,7 @@ def aplicar_explicacoes(conferencia: pl.DataFrame, explicacoes: pl.DataFrame) ->
     """
     marcas = explicacoes.select(
         pl.col("conta").alias("account_uuid"),
-        _instante("ate").alias("ate"),
+        instante("ate").alias("ate"),
         pl.col("diferenca").alias("_marcada"),
         pl.col("motivo").alias("_motivo"),
     ).drop_nulls(["account_uuid", "ate"])

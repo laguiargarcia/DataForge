@@ -41,9 +41,9 @@ live in the app database, see Report).
 `raw` is a partitioned Parquet directory (`data/raw/`); `cleansed` and `curated` are Delta table
 directories under `data/cleansed/` and `data/curated/` respectively, one directory per table, so no two
 tables share a file and there is no lock to contend with. All layer paths are defined
-in `connections/connections.yaml`. Accumulating tables (`cleansed.transactions` by `id`,
-`fact_investment_position` by `holding_uuid+snapshot_date`) use Delta MERGE (upsert); all other
-tables are full overwrites.
+in `connections/connections.yaml`. The accumulating table (`fact_investment_position` by
+`holding_uuid+snapshot_date`) uses Delta MERGE (upsert); all other tables, `cleansed.transactions` and
+`cleansed.transactions_saidas` included (df-5exw), are full overwrites.
 
 ## Layer Schemas
 
@@ -86,29 +86,32 @@ the current id, and so are its transactions (below, "Twin of a re-created accoun
 `transactions` key columns:
 ```
 id VARCHAR, date DATE, amount DOUBLE, category VARCHAR,
-description VARCHAR, account VARCHAR, ingested_at
+description VARCHAR, account VARCHAR, ingested_at,
+instante TIMESTAMP (UTC), primeira_coleta VARCHAR, ultima_coleta VARCHAR, n_coletas BIGINT
 ```
-- Deduplicated: MERGE on `id`, keeping the latest `ingested_at`.
-- Gone from the latest fetch (DataForge df-75ol, rule of df-7twv): Pluggy returns an account's whole
-  window on every fetch, so the latest fetch (the raw partition with the greatest `ingestion_date`)
-  covers, for each account in it, the days from that account's earliest date in it on. An id of that
-  account dated inside the window and absent from that fetch is gone. It leaves cleansed (raw keeps it)
-  on a CREDIT account, and on a BANK account only when its latest known `status` is PENDING (a pending
-  row that vanishes is a duplicate); a POSTED bank row that vanishes stays, because the account balance
-  and the bank statement show the money moved. An id dated before the window and an account absent from
-  the fetch stay. When a run would newly remove more than 20 ids and more than 10 % of an account's ids
-  in the window, the fetch looks incomplete: nothing leaves that account and the check
-  `cleansed.transactions vs latest fetch` records a suspicious finding. A removal applied on an earlier
-  run does not count again (with an empty cleansed, as after `reprocess.py`, every removal is new).
-- Twin of a re-created account (DataForge df-plnmm): after a Pluggy delete-and-recreate the new account
-  brings its window again under new ids, and every transaction carries the account's current id. One
-  fetched under the old account id leaves cleansed (raw keeps it) when a newer account id has one of the
-  same day, amount and description in any row raw holds, repeats counted (`ninho/financas/conferencias/julgamento.py::gemeos`; of two
-  old ids of one key, the copy is the one seen last and, when both were last seen in the same fetch, the posted one). It is judged before
-  the gone ids, so a twin is neither gone nor a sign of an incomplete fetch; what only the old id has
-  stays, or leaves by the rule above when it is inside the new window.
+- Rebuilt on every run from all of raw (DataForge df-5exw), as two disjoint tables whose union is every id
+  of raw: `cleansed.transactions` holds the ids that count, each at its latest version (the newest
+  `ingested_at`); `cleansed.transactions_saidas` holds the ids that left, with the same columns plus `saida`
+  (the reason) and `vale_como` (the id it counts as, or null). `instante` is the transaction's instant (a raw
+  date with no time is that day's midnight UTC); `primeira_coleta` and `ultima_coleta` are the first and the
+  last fetch that brought the id (text, as raw's `ingested_at`: the ISO instant, or the day in old fetches, so
+  text order is fetch order), and `n_coletas` the
+  days it came. An id the last run wrote that raw no longer has stops the run (P3; `--aceitar-ids-perdidos`
+  lets it through, warned).
+- Gone from the latest fetch alone removes nothing (R1): an id leaves only on proof. The judgement is
+  `julgar()` (`ninho/financas/conferencias/julgamento.py`, its docstring has the rules), then the bill:
+  - `gemeo_de_conta`: after a Pluggy delete-and-recreate (DataForge df-plnmm) the new account brings its
+    window again under new ids, and every transaction carries the account's current id. One fetched under
+    an older account id leaves when a newer account id has one of the same day, amount and description in
+    any row raw holds, repeats counted; what only the old id has stays.
+  - `substituido`: a PENDING row that stopped coming is replaced by the one (any status, same account and
+    amount) that first came after it, dated from the day before to 8 days after it, when the pair is unique
+    both ways.
+  - `pendente_vencido`: a PENDING row that has not come for 8 days and was missing from fetches of the
+    account on at least 2 days leaves, with `vale_como` null.
+  - `copia_na_fatura`: copied by Pluggy, proven by the bill (DataForge df-mk25).
 - Copied by Pluggy, proven by the bill (DataForge df-mk25, df-75ol): Pluggy may return a card entry, a
-  purchase or a bill payment, under two ids. On the card rows left after the gone ids,
+  purchase or a bill payment, under two ids. On the card rows that still count after `julgar()`,
   `copias_pela_fatura` (`ninho/financas/conferencias/conferencia_fatura.py`) checks each side of a closed bill
   on its own, with the same sums as `conferencia_fatura`. Purchases: the entries that are not bill payments,
   grouped by statement (re-issued twins together, the choice of `kept_bill_ids`), amount and type, when
@@ -117,20 +120,18 @@ description VARCHAR, account VARCHAR, ingested_at
   `nao_fecha` and the card paid more than the total. Day and description do not count. A side loses copies
   only when exactly one combination of candidates adds up to the excess: of each group the id still coming
   stays (the latest `ultima_coleta`, the fetch that last brought it) and, when all still come, the one created
-  first (`createdAt`, read as an instant); the others leave cleansed, and the run prints
+  first (`createdAt`, read as an instant); the others leave with `vale_como` the id kept, and the run prints
   `kept <id>, removed <id>` for each. More than one combination, too many, or an order that is not clear (last
-  fetch and `createdAt` missing or repeated): nothing leaves, and the check `cleansed.transactions vs bills`
-  records a suspicious finding. No combination (the excess is not a copy), a side that closes, a payment still
-  due (`a_vencer`, judged on the day of the newest fetch, not the run's clock), an open bill and one with
-  incomplete history lose nothing. Raw keeps both ids, so each copy is judged and removed on every run;
-  `reprocess.py --entity all` rebuilds `bills` before `transactions` for this.
+  fetch and `createdAt` missing or repeated): nothing leaves. No combination (the excess is not a copy), a side
+  that closes, a payment still due (`a_vencer`, judged on the day of the newest fetch, not the run's clock), an
+  open bill and one with incomplete history lose nothing. Raw keeps both ids, so each copy is judged on every
+  run; `transform_bills` runs before `transform` for this.
 - `amount` is in the account's currency (BRL), the value curated sums (DataForge df-ahua.3.1). For a
   purchase in another currency Pluggy sends the foreign value in `amount`, its code in `currencyCode`
   and the BRL value the bank converted in `amountInAccountCurrency` (null on every BRL row): cleansed
   takes `amountInAccountCurrency` when it is set, else `amount`. The foreign value and its currency
-  stay in raw only: an extra column would not reach the existing table, since the MERGE drops source
-  columns the target lacks, so carrying them means a schema change plus a rebuild. A row cleansed
-  wrote earlier with the foreign value is corrected by the next run's MERGE (the id is still in raw).
+  stay in raw only. Every run rebuilds the table, so a row written earlier with the foreign value is
+  corrected by the next run.
 - `accountName` (raw) → `account` (cleansed).
 - `category` carries the raw Pluggy value untranslated (no in-ETL translation — LOCKED decision
   A10); the category overrides are the `mapeamento` rules of `ninho/financas/regras/classificacao.py`.
@@ -347,9 +348,9 @@ rules, key)` in `functions.py`, and rule lists kept as data next to it (`RAW_*_R
   (connection `avisos`: one line per check and rule, with the count and the run day, no value).
 
 Where they run: the four `raw2cleansed` scripts check the combined raw before `latest_by_key` (the
-live check of Pluggy's payload, too), the transactions frame before the merge, and after the write
-that every id of the latest raw is in cleansed and no id cleansed had is gone, but for the ids removed
-as gone from the latest fetch, which must be gone. The curated scripts
+live check of Pluggy's payload, too); `raw2cleansed.py` also checks the transactions that count, every
+`vale_como` chain and that every id the last run wrote is still in raw (P3) before the write, and after it
+that every id of raw is in exactly one of `transactions` and `transactions_saidas`. The curated scripts
 check keys, nulls and sign conventions before each write, and `cleansed2curated.py` checks that each
 account's rows and amount total are carried from cleansed to `fact_transaction`.
 

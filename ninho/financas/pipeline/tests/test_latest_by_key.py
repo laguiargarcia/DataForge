@@ -2,8 +2,8 @@
 
 latest_by_key(frames, keys, order_by) combines the raw partitions (diagonal_relaxed) and keeps one row
 per key, the one with the greatest order value (ADR 0004 "High-risk rules here", df-ahua.15). The
-transactions script then accumulates that result into cleansed with upsert_delta_table, so the
-accumulation properties go through that function too.
+tables that accumulate (fact_investment_position, the holding identities) upsert such a result with
+upsert_delta_table, so the accumulation properties go through that function too.
 
 Every frame is generated: keys are "k0".."k5", the order column holds a few made-up dates (the
 day-granular form, the 32-character timestamp of two early partitions and the fetch instant landed
@@ -277,7 +277,7 @@ def test_each_raw2cleansed_script_uses_latest_by_key(name):
     assert ".unique(subset=" not in source
 
 
-# --- accumulation through upsert_delta_table (the transactions path) --------------------------
+# --- accumulation through upsert_delta_table ------------------------------------------------------
 
 def cleansed_seed(null_key=False):
     key = st.sampled_from(KEYS + [None] if null_key else KEYS)
@@ -290,7 +290,7 @@ def seed_frame(keys):
 
 
 def accumulate(tmp, seed_keys, run_frames):
-    """Seed cleansed, then upsert each run's latest_by_key output, as raw2cleansed.py does.
+    """Seed a table, then upsert each run's latest_by_key output, as an accumulating table does.
     Returns the table after the seed and after each run."""
     F["_connection_root"] = lambda layer: Path(tmp) / layer
     F["upsert_delta_table"]("cleansed", "transactions", seed_frame(seed_keys), [KEY])
@@ -340,7 +340,7 @@ def test_rerunning_the_same_raw_changes_nothing(seed, parts):
 
 
 # Pinned (df-ahua.15.2): the MERGE predicate never matches NULL, so a NULL-key row is inserted again
-# on every run. raw2cleansed refuses a NULL id before the merge:
+# on every run. raw2cleansed refuses a NULL id before any write:
 # test_validation.py::test_transactions_script_refuses_a_null_id_on_every_run.
 def test_upsert_inserts_a_null_key_again_so_raw_validation_refuses_it():
     frames = to_frames([[(None, "2026-01-01")]])

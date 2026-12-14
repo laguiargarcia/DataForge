@@ -147,11 +147,11 @@ then lets the test check what is left on disk. A dry run counts the N write poin
 child must die with exit code 113 at the same point the dry run saw there, or the sweep fails.
 Children run in parallel (`WORKERS`); `tests/test_crash_sweep.py` tests the helper itself.
 
-Targets today: the job-run state of `dataforge run` (`tests/test_crash_sweep_job_run.py`; about 15 s). GetFinance's accumulating writes
+Targets today: the job-run state of `dataforge run` (`tests/test_crash_sweep_job_run.py`; about 15 s). GetFinance's writes
 (`ninho/financas/pipeline/tests/test_crash_sweep_getfinance.py`, df-xkhx.2), in the workspace's suite:
-`raw2cleansed.py` killed before and after each Delta commit (`polars.DataFrame.write_delta`,
-`deltalake.table.TableMerger.execute`: 4 points, 8 crashes), then the next run must leave
-`cleansed.transactions` as the uncrashed run did; and a rename in the edits (the app database) killed before and after each
+`raw2cleansed.py` killed before and after each Delta commit (`polars.DataFrame.write_delta`, one per table:
+2 points, 4 crashes), then the next run must leave `cleansed.transactions` and `cleansed.transactions_saidas`
+as the uncrashed run did; and a rename in the edits (the app database) killed before and after each
 statement (7 points, 14 crashes) must leave the whole edit with the version bumped, or nothing. About 5 s.
 `test_crash_sweep_getfinance.py` loads `tests/crash_sweep.py` by path (the two `tests` packages cannot share a process) and its
 child imports the scenarios as `workspaces.GetFinance.tests.getfinance_crash_scenarios`. A SQLite

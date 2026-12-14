@@ -22,7 +22,9 @@ raw_files = sorted(_glob.glob(str(_connection_root(args.source) / "transactions"
                                   / "data.parquet")))
 raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "accountId", "date", "ingested_at"])
                               for f in raw_files])
-transactions = read_delta_table("cleansed", "transactions")
+# The fetch columns cleansed now carries are counted again from raw here until df-5exw.7 reads them from cleansed.
+transactions = read_delta_table("cleansed", "transactions").drop("primeira_coleta", "ultima_coleta", "n_coletas",
+                                                                  strict=False)
 # The intervals are keyed by account_uuid; dim_account takes them to the Pluggy account the transactions carry.
 # The owner of each suspect is its account's, from dim_account (df-8x0m.23.6.8.4).
 dim_account = read_delta_table(args.target, "dim_account")
