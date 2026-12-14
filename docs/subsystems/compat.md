@@ -34,7 +34,6 @@ Public API (the only sanctioned interface for path/URL work):
 - `data_dir() -> Path` — returns `DATAFORGE_HOME` if set, else `platformdirs.user_data_dir("DataForge")`
   (`dataforge/compat.py::data_dir`: the folder per platform, created on first call)
 - `db_url(path: Path) -> str` — returns `sqlite:///` URL with forward slashes (Windows-safe via `as_posix()`); always pass the full path including the filename (`db_url(data_dir() / "dataforge.db")`)
-- `resolve_db(db, workspace_path) -> str` — returns `db` as it is if given (a SQLAlchemy URL such as `sqlite:////abs/path/dataforge.db`, never a bare path), else `db_url(workspace_local_db(workspace_path))`, creating its `data/` (`::resolve_db`; which commands write another store: [db.md](db.md), "Where the rows live")
 - `resolve_workspace(name) -> Path` — a registered name (below) gives its registered folder, which
   must hold `workspace.yaml`; any other name gives `data_dir()/workspaces/<name>`. Refused with
   `ValueError` when the name is not valid, the folder has no `workspace.yaml` or is registered under
@@ -54,9 +53,8 @@ Public API (the only sanctioned interface for path/URL work):
   relative path, `..` or the other case on Windows find the same entry) and never resolves it on
   disk (the name may come from a request: Sonar S6549), so a link to a registered folder is not
   followed
-- `workspace_db(path)` / `workspace_local_db(path)` / `triggers_dir(path)` — the workspace's run
-  history (`dataforge.db`), the one of `jobs run` (`data/dataforge.db`) and its `triggers/`, all in
-  its state folder (`::workspace_db`, `::workspace_local_db`, `::triggers_dir`). Never build
+- `workspace_db(path)` / `triggers_dir(path)` — the workspace's run history (`dataforge.db`) and
+  its `triggers/`, both in its state folder (`::workspace_db`, `::triggers_dir`). Never build
   `<ws> / "dataforge.db"` or `<ws> / "triggers"` inline.
 - `locks_dir() -> Path` / `logs_dir() -> Path` — `data_dir()/locks` (run locks, `instance-start.lock`;
   `run_lock_path(workspace_dir)` is `locks_dir()/<registered name>.lock` for a registered workspace,
@@ -119,8 +117,7 @@ A workspace's folder holds its code (`workspace.yaml`, jobs, scripts, connection
 overwrite; its state folder holds what is its own and no deploy writes. The `{folder, state}` form of
 an entry splits them; without `state` (the short form, or no entry) the state folder is the workspace
 folder, so nothing changes. `workspace_state(path)` gives it. From the state folder the engine reads
-and writes the triggers (`triggers_dir`), the workspace's run history (`workspace_db`; `resolve_db`'s
-`data/` too) and the job's `env_file`, and a python task finds it in `DATAFORGE_WORKSPACE_STATE`
+and writes the triggers (`triggers_dir`), the workspace's run history (`workspace_db`) and the job's `env_file`, and a python task finds it in `DATAFORGE_WORKSPACE_STATE`
 (`WORKSPACE_STATE_ENV`), so its scripts can resolve the relative paths of their connections against
 it (df-8x0m.23.14.13.3). The code folder is only read: `workspace.yaml`, `jobs/`, `scripts/`,
 `connections/`.

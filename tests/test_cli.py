@@ -150,7 +150,6 @@ def _recorded_statuses(tmp_path):
 _COMMANDS = {
     "run": ["run", "ws", "j"],
     "scheduled-run": ["scheduled-run", "ws", "daily"],
-    "jobs run": ["jobs", "run", "j", "--workspace", "ws"],
 }
 
 
@@ -162,8 +161,7 @@ def test_a_failure_nobody_takes_over_exits_1(tmp_path, monkeypatch, command):
     with patch("httpx.post"):
         result = runner.invoke(app, _COMMANDS[command])
     assert result.exit_code == 1, result.output
-    if command != "jobs run":   # jobs run writes no global JobRunORM row
-        assert _recorded_statuses(tmp_path) == ["failed"]
+    assert _recorded_statuses(tmp_path) == ["failed"]
 
 
 @pytest.mark.parametrize("command", list(_COMMANDS))
@@ -174,8 +172,7 @@ def test_a_failure_a_handler_takes_over_exits_0(tmp_path, monkeypatch, command):
         result = runner.invoke(app, _COMMANDS[command])
     assert result.exit_code == 0, result.output
     assert "FALHOU" in result.output or command == "scheduled-run"
-    if command != "jobs run":
-        assert _recorded_statuses(tmp_path) == ["success"]
+    assert _recorded_statuses(tmp_path) == ["success"]
 
 
 def test_run_prints_the_end_of_the_failed_tasks_output(tmp_path, monkeypatch):
@@ -241,8 +238,7 @@ def _ok_job_workspace(home):
     return ws
 
 
-@pytest.mark.parametrize("args", [["run", "ws", "j"], ["jobs", "run", "j", "-w", "ws"]])
-def test_cli_run_avisa_que_espera_outro_job(tmp_path, monkeypatch, args):
+def test_cli_run_avisa_que_espera_outro_job(tmp_path, monkeypatch):
     """Another run holds the workspace lock: the CLI says it is waiting instead of hanging silently."""
     import threading
     from dataforge.runlock import workspace_run_lock
@@ -268,7 +264,7 @@ def test_cli_run_avisa_que_espera_outro_job(tmp_path, monkeypatch, args):
     t = threading.Thread(target=holder, daemon=True)
     t.start()
     assert held.wait(5)
-    result = runner.invoke(app, args)
+    result = runner.invoke(app, ["run", "ws", "j"])
     t.join(10)
     assert result.exit_code == 0, result.output
     assert told.is_set()

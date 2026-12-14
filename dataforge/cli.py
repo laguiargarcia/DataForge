@@ -15,7 +15,7 @@ from rich.markup import escape as rich_escape
 from dataforge import instance
 from dataforge.run_states import REFUSED
 from dataforge.compat import (
-    ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, resolve_db, data_dir, db_url,
+    ALLOWED_HOSTS_ENV, DEFAULT_API_PORT, PORT_ENV, api_port, set_api_port, resolve_workspace, data_dir, db_url,
     REGISTRY_FILE, WORKSPACE_FILE, list_workspaces, workspace_db, workspace_name,
 )
 from dataforge.dag import topological_levels
@@ -671,32 +671,21 @@ def jobs_list(
     console.print(table)
 
 
-@jobs_app.command("run")
-def jobs_run(
-    job_name: str = typer.Argument(..., help="Nome do job a executar"),
-    workspace: Optional[str] = typer.Option(None, "--workspace", "-w", help=_WORKSPACE_HELP),
-    db: Optional[str] = typer.Option(None, "--db"),
-):
-    """Roda um job específico."""
-    from dataforge.parser import load_job
-    from dataforge.engine import run_job, run_status
-
+def _task_history(workspace: Optional[str]) -> Optional[str]:
+    """The URL of the workspace's run history (`workspace_db`, what `run`, `scheduled-run` and the API
+    write; df-ahua.16.14), or None while nothing has run there: reading never creates it."""
     try:
         workspace_path = resolve_workspace(workspace)
     except ValueError as e:
         rprint(f"[red]{e}[/red]")
         raise typer.Exit(1)
-    db_url = resolve_db(db, workspace_path)
-
-    job = load_job(workspace_path, job_name)
-    results = run_job(job, workspace_path, db_url, on_wait=_say_waiting)
-    _report_results(results, run_status(job, results))
+    path = workspace_db(workspace_path)
+    return db_url(path) if path.is_file() else None
 
 
 @execucoes_app.command("list")
 def execucoes_list(
     workspace: Optional[str] = typer.Option(None, "--workspace", "-w", help=_WORKSPACE_HELP),
-    db: Optional[str] = typer.Option(None, "--db"),
     limit: int = typer.Option(20, "--limit", "-n"),
 ):
     """Lista histórico de execuções."""
@@ -705,17 +694,12 @@ def execucoes_list(
     from sqlalchemy.orm import Session
     from rich.table import Table
 
-    try:
-        workspace_path = resolve_workspace(workspace)
-    except ValueError as e:
-        rprint(f"[red]{e}[/red]")
-        raise typer.Exit(1)
-    db_url = resolve_db(db, workspace_path)
-
-    reconcile_task_rows(db_url)   # a task whose process died is failed, not running (df-bw7)
-    engine = init_db(db_url)
-    with Session(engine) as session:
-        rows = session.query(ExecucaoORM).order_by(ExecucaoORM.id.desc()).limit(limit).all()
+    url = _task_history(workspace)
+    rows = []
+    if url:
+        reconcile_task_rows(url)   # a task whose process died is failed, not running (df-bw7)
+        with Session(init_db(url)) as session:
+            rows = session.query(ExecucaoORM).order_by(ExecucaoORM.id.desc()).limit(limit).all()
 
     table = Table(title="Execuções")
     table.add_column("ID", style="dim")
@@ -743,22 +727,16 @@ def execucoes_list(
 def execucoes_logs(
     execucao_id: int = typer.Argument(..., help="ID da execução"),
     workspace: Optional[str] = typer.Option(None, "--workspace", "-w", help=_WORKSPACE_HELP),
-    db: Optional[str] = typer.Option(None, "--db"),
 ):
     """Exibe os logs de uma execução: a saída (stdout e stderr) que a tarefa gravou ao terminar."""
     from dataforge.db import init_db, ExecucaoORM
     from sqlalchemy.orm import Session
 
-    try:
-        workspace_path = resolve_workspace(workspace)
-    except ValueError as e:
-        rprint(f"[red]{e}[/red]")
-        raise typer.Exit(1)
-    db_url = resolve_db(db, workspace_path)
-
-    engine = init_db(db_url)
-    with Session(engine) as session:
-        row = session.get(ExecucaoORM, execucao_id)
+    url = _task_history(workspace)
+    row = None
+    if url:
+        with Session(init_db(url)) as session:
+            row = session.get(ExecucaoORM, execucao_id)
 
     if not row:
         rprint(f"[red]Execução #{execucao_id} não encontrada.[/red]")
