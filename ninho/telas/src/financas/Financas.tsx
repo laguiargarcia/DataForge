@@ -19,7 +19,7 @@ import { mudarEndereco, useVoltar } from '../voltar'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
-// de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
+// de mês, só nas partes que leem um mês (Transações e Resumo; df-j54dc). O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
@@ -129,6 +129,17 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
     medir.observe(cartao)
     return () => medir.disconnect()
   }, [eu.admin])
+  // A altura do cabeçalho fixo, que muda com a parte (o Mês só em algumas, a volta aos Ajustes em outras): o detalhe
+  // fixo da Conferência para logo abaixo dele (--cabecalho).
+  const cabecalho = useRef<HTMLElement>(null)
+  const [alturaCabecalho, setAlturaCabecalho] = useState(0)
+  useEffect(() => {
+    const topo = cabecalho.current
+    if (!topo) return
+    const medir = new ResizeObserver(() => setAlturaCabecalho(topo.offsetHeight))
+    medir.observe(topo)
+    return () => medir.disconnect()
+  }, [])
 
   const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
   const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
@@ -141,8 +152,8 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   const largura = LARGURA[parte] ?? LARGURA_PADRAO
   const soLeitura = deQuem !== null
   return (
-    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${alturaDeQuem}px` } as CSSProperties}>
-      <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
+    <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto" style={{ '--de-quem': `${alturaDeQuem}px`, '--cabecalho': `${alturaCabecalho}px` } as CSSProperties}>
+      <header ref={cabecalho} className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-2 px-4">
         <div className="max-w-[480px] mx-auto">
           {dosAjustes ? <TituloDosAjustes titulo={titulo} aoVoltar={voltarAosAjustes} /> : (
             <div className="flex items-center justify-between gap-3">
@@ -177,7 +188,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
         </div>
       </header>
 
-      {/* Fora do cabeçalho fixo: no celular ele já tem três linhas, e o detalhe fixo da Conferência conta com a altura dele.
+      {/* Fora do cabeçalho fixo, que fica com a tela toda; o detalhe fixo da Conferência conta com a altura dele.
           Com os próprios dados, uma linha fina; com os de outra pessoa, o cartão que diz que é só para ler (df-j54dc). */}
       {eu.admin && (
         <section ref={cartaoDeQuem} aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>

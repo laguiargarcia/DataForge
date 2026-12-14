@@ -128,8 +128,9 @@ status: pronto
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
   beside the list; the header stays at 480 px in every part, so nothing in it moves when the part changes.
-  The open interval's height leaves out the admin's "De quem" card (`--de-quem`, its measured height, set by
-  `Financas.tsx::Financas`), so with the page at the top it still ends above the bar of modules.
+  The open interval stops just under the sticky header, whose height changes with the part (`--cabecalho`,
+  df-j54dc), and its height leaves out the admin's "De quem" card (`--de-quem`); both are measured heights set by
+  `Financas.tsx::Financas`, so with the page at the top it still ends above the bar of modules.
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
   interval neither scrolls the page nor takes the focus out of the list.
