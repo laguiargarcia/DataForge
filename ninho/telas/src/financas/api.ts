@@ -46,7 +46,7 @@ const pedir = <T>(metodo: string, caminho: string, corpo?: unknown) =>
   pedirAoServidor<T>(metodo, `api/financas/${caminho}`, corpo)
 
 /** De quem uma leitura pede as linhas: null é quem entrou (sem ?pessoa=); o admin pede o id de outra pessoa
- * ou `sem-dono` (src/financas/deQuem.ts). Só as seis leituras abaixo levam a pessoa: toda escrita vai sem. */
+ * ou `sem-dono` (src/financas/deQuem.ts). Só as sete leituras abaixo levam a pessoa: toda escrita vai sem. */
 export type DeQuem = string | null
 export function comPessoa(caminho: string, pessoa: DeQuem): string {
   if (pessoa === null) return caminho
@@ -175,6 +175,23 @@ export type Aviso = { kind: string; key: string; check?: string; rule?: string; 
  * nenhuma foi registrada): a rodada que nem começa não deixa aviso, e é por essa data que a tela sabe a idade do dado. */
 export type AvisosDoPipeline = { avisos: Aviso[]; ultima_rodada_boa: string | null }
 export const lerAvisos = () => pedir<AvisosDoPipeline>('GET', 'avisos')
+
+/** Uma mudança nas edições da pessoa (ninho/financas/regras/edicao.py::ler_historico): `autor` é o id de quem
+ * mudou (null: o comando do servidor); `chave` é a subcategoria, o id do lançamento ou o account_uuid; `antes` e
+ * `depois` são null quando a coisa não existia ou deixou de existir. */
+export type Mudanca = {
+  id: number
+  quando: string
+  autor: string | null
+  o_que: 'categoria' | 'correcao' | 'dono'
+  chave: string
+  antes: Record<string, string> | null
+  depois: Record<string, string> | null
+}
+/** O histórico, do mais novo ao mais velho, com o nome de cada pessoa e de cada conta que ele cita (quem saiu da
+ * casa, ou a conta que não está mais publicada, não tem nome). */
+export type Historico = { historico: Mudanca[]; pessoas: Record<string, string>; contas: Record<string, string> }
+export const lerHistorico = (pessoa: DeQuem) => pedir<Historico>('GET', comPessoa('historico', pessoa))
 
 /** Um PDF de extrato guardado: o período vem do PDF; `enviado_em` é um instante ISO com fuso; o tamanho, em bytes. */
 export type ExtratoGuardado = { arquivo: string; tamanho: number; enviado_em: string; periodo: { de: string; ate: string } }

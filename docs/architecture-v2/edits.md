@@ -188,6 +188,31 @@ Lucas, 2026-12-02 (df-jppv): the owner names each holding in the app, not in a f
 - Tests: `ninho/financas/pipeline/tests/test_edicao.py`, `test_cleansed2curated_investments.py` (the alias before
   the bank's name, the reconnected holding, two people), `tests/ninho/test_edicoes.py::test_o_apelido_de_um_investimento_chega_ao_dim_pelo_aplicar`.
 
+## The history of the edits (df-1jt6e, 2026-12-14)
+
+From the study of similar apps (df-t5jto): who changed what, with the before and the after, only ever added to.
+
+- The table `historico` (`id`, `pessoa`, `autor`, `quando`, `o_que`, `chave`, `antes`, `depois`) gets one row for each change
+  of a category (`o_que` `categoria`, the key the subcategory), a correction (`correcao`, the transaction id) or the
+  owner of an account (`dono`, the `account_uuid`), written in the same transaction as the change
+  (`ninho/financas/regras/edicao.py::_registrar`). `pessoa` is whose edits changed; an owner change is a row for the
+  person who loses the account and one for the one who gets it. `autor` is the id of who changed it: the person
+  herself for her categories and corrections, the admin for an owner, null for the one-time command
+  (`contas-sem-dono`). No foreign key: the row stays if the person leaves the house, and the screen says so.
+  `antes` and `depois` are JSON objects, null when the thing did not exist or stopped existing; a write that changes
+  nothing (the same values again) and a refused write leave no row.
+- Only added to: SQLite triggers refuse an `UPDATE` or a `DELETE` of a row (`_TABELAS`), and no route writes it. It is
+  not an edit: it raises no version, makes nobody an owner of edits, and the adoption does not move it (the
+  placeholder's rows stay the placeholder's).
+- Not yet in it: the rules, the explanations, the aliases and the decisions (df-1jt6e's follow-up bead).
+- The server's route `GET /api/financas/historico` (the person's, or the admin's `?pessoa=`) answers
+  `{"historico": [...], "pessoas": {id: nome}, "contas": {account_uuid: nome}}`, the last two only for the ids the
+  rows cite; the screen is the part "O que mudou" of the finance screens.
+- Tests: `ninho/financas/pipeline/tests/test_historico.py` (each change with its before and after, the refusal of an
+  `UPDATE` or `DELETE`, and a property: replaying the corrections' history gives what is saved),
+  `tests/ninho/test_historico.py` (a category edit through the API records author, time, before and after; no
+  route changes or deletes it; the owner change seen by both people).
+
 ## The decisions on the queue (df-5exw.9, 2026-12-13)
 
 Lucas, 2026-12-12 (df-5exw, R4): the person decides whether an entry exists ("não é real", "são o mesmo")

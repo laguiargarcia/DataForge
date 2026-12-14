@@ -192,7 +192,7 @@ children of df-8x0m.23.6.8.
   `ninho/financas/edicoes.py`), read read-only by the pipeline (`ninho/financas/regras/edicao.py::abrir_leitura`).
   Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
   (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per
-  `pessoa`), `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) and `decisoes` (key `pessoa, transacao_id, motivo_respondido`, her answers to the queue; df-5exw.9) (`ninho/financas/regras/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
+  `pessoa`), `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) and `decisoes` (key `pessoa, transacao_id, motivo_respondido`, her answers to the queue; df-5exw.9), and `historico`, only added to (who changed a category, a correction or an owner, with before and after; df-1jt6e) (`ninho/financas/regras/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
   foreign key. A correction is written only on a transaction of the person's own accounts: another
   person's is 404, as one that does not exist (df-8x0m.23.6.8.8).
 

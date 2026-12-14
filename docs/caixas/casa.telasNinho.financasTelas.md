@@ -11,7 +11,7 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência and Extratos)
+  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência, Extratos and O que mudou)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -107,6 +107,11 @@ status: pronto
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
   interval neither scrolls the page nor takes the focus out of the list.
+- O que mudou (df-1jt6e): every change of the person's categories, corrections and account owners, newest first,
+  one sentence each from the before to the after, with the day, the time and who made it
+  (`src/financas/Historico.tsx::Historico`, texts in `src/financas/historicoLogica.ts::frase`, `::autorDe`); nothing in it is
+  edited. The rows nobody owns get a sentence instead (they have no edits). Tests: `src/financas/Historico.test.tsx`,
+  `historicoLogica.test.ts` and the end of `e2e/tela.spec.ts` "nas Categorias, cria, muda e apaga…" (the real server).
 - Extratos: the person sends the PDF of the current-account statement, sees the ones sent and the progress of
   the `extrato` job (`src/financas/Extratos.tsx::Extratos`, texts and rules in
   `src/financas/extratosLogica.ts::enviarExtrato`, `::jobDe`, `::textoJob`). The file picker is the system's
@@ -164,7 +169,7 @@ status: pronto
 component tests `src/financas/{Linha,Transacoes}.test.tsx` (save, refused save and undo of a row; the three exclusive
 apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person); browser tests
 `e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category) and `e2e/entrar.spec.ts`
-"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as seis partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
+"depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as sete partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
 no request other than a GET; each part shows data only her reads have, and the admin's failed apply kept in

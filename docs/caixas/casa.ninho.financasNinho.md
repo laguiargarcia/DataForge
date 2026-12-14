@@ -72,6 +72,12 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; an interval of another person's account is "not found" (422) too; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
+- Answers what changed in the person's edits (`GET /api/financas/historico`, the admin's `?pessoa=` too; 422 for the rows
+  nobody owns; `rotas.py::historico`, `edicoes.py::historico`; df-1jt6e): every change of a category, a correction or an
+  account's owner, newest first, with the author's id, the time, the before and the after, and the names of the people
+  and of the published accounts the rows cite. No route changes or deletes a row; an owner change records the admin
+  who made it (`rotas.py::marcar_dono` passes her to `donos.py::marcar`). The contract: [edits](../architecture-v2/edits.md),
+  "The history of the edits".
 - Keeps the logged person's decisions on the cases of her queue (`GET`, `PUT` and `DELETE` on
   `/api/financas/decisoes`; `edicoes.py::decisoes`, `::decidir`, `::desfazer_decisao`, `leitura.py::caso_da_fila`,
   `::lancamento_de`; df-5exw.9). `PUT` takes `{"transacao_id", "decisao", "motivo", "mesmo_que"}`: `decisao` is

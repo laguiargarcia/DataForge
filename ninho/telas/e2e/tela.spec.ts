@@ -1087,6 +1087,14 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await dicionario.getByRole('button', { name: 'Confirmar apagar' }).click()
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'O que mudou' }).click()
+  const mudancas = page.getByRole('region', { name: 'O que mudou' }).getByRole('listitem').filter({ hasText: 'Subcat e2e' })
+  await expect(mudancas.first()).toContainText(`Apagou a categoria Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
+  await expect(mudancas.nth(1)).toContainText(`Mudou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido}) → Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
+  await expect(mudancas.nth(2)).toContainText(`Criou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido})`)
+  await expect(mudancas.first()).toContainText(` · ${login.nome}`)
 })
 
 test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia diz que não há nada', async ({ page }) => {
@@ -1517,12 +1525,12 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   recusasDoServidor()
 })
 
-test('as seis partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
+test('as sete partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('?parte=conferencia')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos', 'Categorias', 'Conferência', 'Extratos'])
+  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos', 'Categorias', 'Conferência', 'Extratos', 'O que mudou'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   expect(await linha.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)   // não cabem: a linha anda
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
