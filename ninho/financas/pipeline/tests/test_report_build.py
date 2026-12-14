@@ -1,4 +1,5 @@
 import polars as pl
+import pytest
 from datetime import date, datetime, time, timezone
 from ninho.financas.relatorio.report_lib import liquidity_per_month
 from ninho.financas.publicadas import PUBLICADAS
@@ -60,17 +61,19 @@ def test_empty_snap_returns_empty_with_schema():
     fact = pl.DataFrame({"date": [date(2026,6,1)], "account_type": ["BANK"], "amount_signed": [-10.0]})
     out = liquidity_per_month(snap, fact, SEM_CONFERENCIA)
     assert len(out) == 0
-    assert set(out.columns) == {"anomes_key","mes_ano","cash_disponivel","caixa_saldo","card_outstanding","saldo_disponivel","saidas_conta","caixa_corrigido"}
+    assert set(out.columns) == {"anomes_key","mes_ano","cash_disponivel","caixa_saldo","card_outstanding","saldo_disponivel","saidas_conta","caixa_corrigido","caixa_nao_fecha"}
 
 
 def _conferencia(*linhas):
-    # Intervalos de conferencia_saldo: (conta, coletado_em, saldo_ate, saldo_contraditorio, saldo_calculado[, ate]).
+    # Intervalos de conferencia_saldo: (conta, coletado_em, saldo_ate, saldo_contraditorio, saldo_calculado[, hora
+    # de ate[, estado]]); o estado padrão é fecha.
     base = {c: None for c in SEM_CONFERENCIA.columns}
     return pl.DataFrame([base | {"account_uuid": conta, "coletado_em": dia, "saldo_ate": saldo,
                                  "saldo_contraditorio": contraditorio, "saldo_calculado": calculado,
-                                 "ate": datetime.combine(dia, time(hora), tzinfo=timezone.utc)}
+                                 "ate": datetime.combine(dia, time(hora), tzinfo=timezone.utc), "estado": estado}
                          for conta, dia, saldo, contraditorio, calculado, *resto in linhas
-                         for hora in [resto[0] if resto else 19]], schema=SEM_CONFERENCIA.schema)
+                         for hora, estado in [(*resto, *(19, "fecha")[len(resto):])]],
+                        schema=SEM_CONFERENCIA.schema)
 
 
 def _caixa(saldos, conferencia):
@@ -119,3 +122,37 @@ def test_contraditorio_sem_saldo_calculado_vale_como_veio():
     # Sem base para calcular (conferencia_saldo deixa o calculado nulo), o saldo do banco fica e não há aviso.
     conf = _conferencia(("a", date(2026, 6, 15), -40.0, True, None))
     assert _caixa([("a", date(2026, 6, 15), -40.0)], conf) == (-40.0, -40.0, False)
+
+
+def _aviso(saldos, conferencia):
+    # (caixa_saldo, caixa_corrigido, caixa_nao_fecha) do mês de junho.
+    snap = pl.DataFrame([{"account_uuid": c, "snapshot_date": d, "account_type": "BANK", "available": v,
+                          "balance": v, "card_outstanding": None} for c, d, v in saldos],
+                        schema={"account_uuid": pl.String, "snapshot_date": pl.Date, "account_type": pl.String,
+                                "available": pl.Float64, "balance": pl.Float64, "card_outstanding": pl.Float64})
+    fact = pl.DataFrame({"date": pl.Series([], dtype=pl.Date), "account_type": pl.Series([], dtype=pl.String),
+                         "amount_signed": pl.Series([], dtype=pl.Float64)})
+    out = liquidity_per_month(snap, fact, conferencia).row(0, named=True)
+    return out["caixa_saldo"], out["caixa_corrigido"], out["caixa_nao_fecha"]
+
+
+@pytest.mark.parametrize(("estado", "avisa"), [("em_aberto", True), ("nao_fecha", True), ("explicado", False),
+                                               ("fecha", False), ("fecha_com_vizinho", False)])
+def test_saldo_que_nao_fecha_so_avisa(estado, avisa):
+    # df-19vnu: o saldo positivo que não fecha com os lançamentos fica o do banco; só o explicado e o que fecha calam.
+    conf = _conferencia(("a", date(2026, 6, 15), 500.0, False, 500.0, 19, estado))
+    assert _aviso([("a", date(2026, 6, 15), 500.0)], conf) == (500.0, False, avisa)
+
+
+def test_saldo_corrigido_nao_avisa_que_nao_fecha_mas_outra_conta_avisa():
+    # Uma conta corrigida (df-27rx1) e outra que não fecha no mesmo mês: as duas marcas.
+    conf = _conferencia(("a", date(2026, 6, 15), -40.0, True, 0.0, 19, "em_aberto"),
+                        ("b", date(2026, 6, 15), 30.0, False, 30.0, 19, "em_aberto"))
+    assert _aviso([("a", date(2026, 6, 15), -40.0), ("b", date(2026, 6, 15), 30.0)], conf) == (30.0, True, True)
+    so_a = _conferencia(("a", date(2026, 6, 15), -40.0, True, 0.0, 19, "em_aberto"))
+    assert _aviso([("a", date(2026, 6, 15), -40.0)], so_a) == (0.0, True, False)
+
+
+def test_snapshot_que_a_conferencia_nao_viu_nao_avisa():
+    conf = _conferencia(("a", date(2026, 6, 15), 500.0, False, 500.0, 19, "em_aberto"))
+    assert _aviso([("a", date(2026, 6, 16), 480.0)], conf) == (480.0, False, False)

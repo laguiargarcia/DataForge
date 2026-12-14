@@ -8,6 +8,7 @@ import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
 import { Financas } from './financas/Financas'
 import { Indice as Compras } from './lista/Indice'
 import { aoFicarSemSessao, sessaoMudou } from './pedido'
+import { ModuloDaTela, mudarEndereco, useCasca } from './voltar'
 
 // A casca do ninho (df-8x0m.23.20.2): a barra embaixo troca entre os módulos, cada um com a sua tela
 // em src/<modulo>/. Um módulo novo entra acrescentando um item em MODULOS; o primeiro é a tela inicial.
@@ -161,7 +162,7 @@ export function App() {
     sair().catch(() => undefined)
     sessaoMudou()
     setEscolhida(null)
-    history.replaceState(null, '', location.pathname)
+    mudarEndereco(endereco => { for (const chave of [...endereco.keys()]) endereco.delete(chave) })
     setCarga({ fase: 'fora' })
   }
   const tocarSair = () => {
@@ -177,12 +178,14 @@ export function App() {
   // Só o ?tela= é da casca: o resto do endereço (o ?mes= das finanças) fica, e a volta acha o mesmo mês.
   useEffect(() => {
     if (tela === null) return
-    const endereco = new URLSearchParams(location.search)
-    if (tela === inicial) endereco.delete('tela')
-    else endereco.set('tela', tela)
-    const busca = endereco.toString()
-    history.replaceState(null, '', busca ? `?${busca}` : location.pathname)
+    mudarEndereco(endereco => {
+      if (tela === inicial) endereco.delete('tela')
+      else endereco.set('tela', tela)
+    })
   }, [tela, inicial])
+  // O voltar do celular: de um módulo que não é o inicial, volta ao inicial (src/voltar.ts).
+  const irAoInicio = useCallback(() => setEscolhida(inicial ?? null), [inicial])
+  useCasca(tela, inicial, irAoInicio)
 
   if (carga.fase === 'carregando') {
     return (
@@ -204,7 +207,7 @@ export function App() {
           (o mês, uma linha aberta, um aplicar em curso). */}
       <div className="pb-[calc(56px+env(safe-area-inset-bottom))]">
         {modulos.map(({ id, Tela }) => (
-          <div key={id} hidden={id !== tela}><Tela aberta={id === tela} eu={carga.eu} /></div>
+          <div key={id} hidden={id !== tela}><ModuloDaTela value={id}><Tela aberta={id === tela} eu={carga.eu} /></ModuloDaTela></div>
         ))}
       </div>
       <nav aria-label="Módulos"

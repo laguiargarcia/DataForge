@@ -725,14 +725,15 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 - `GET /api/financas/meses`: `{"meses": ["AAAA-MM", ...]}`, the months that have rows in
   `fact_transaction_classified`, newest first. Same 401, 403 and 503 as the route above.
 - `GET /api/financas/resumo?mes=AAAA-MM`: the month's summary, the arithmetic done by the server:
-  `{"mes", "entrou", "saiu", "sobrou", "fatura", "na_conta", "na_conta_corrigido", "investido", "categorias": [{"grupo",
+  `{"mes", "entrou", "saiu", "sobrou", "fatura", "na_conta", "na_conta_corrigido", "na_conta_nao_fecha", "investido", "categorias": [{"grupo",
   "categoria", "valor", "parcela", "largura", "transacoes": [{"id", "date", "nome", "valor", "conta"}]}]}`.
   Money is a number as in the transactions route; a figure the month has no row for is `null` (a month
   with no data is 200 with every figure `null` and `categorias: []`). `parcela` is the category's
   fraction of `saiu` (`null` if nothing went out), `largura` its fraction of the biggest category (never below 0: a category with a negative `valor`, a refund larger than the spend, is 0);
   categories come biggest first. `na_conta_corrigido` (never null) is true when `na_conta` counts an account by
   its calculated balance, because the bank's balance contradicted itself (`report_liquidity.caixa_corrigido`,
-  df-27rx1). Reads `report_saude`, `report_saude_categoria`, `report_liquidity`,
+  df-27rx1); `na_conta_nao_fecha` (never null) when an account's balance there does not close with its transactions
+  and was not corrected (`caixa_nao_fecha`, df-19vnu). Reads `report_saude`, `report_saude_categoria`, `report_liquidity`,
   `report_investimentos`, `report_cartao` and `fact_transaction_classified`. Same 401, 403, 422 as
   the routes above; 503 names the first table that does not exist.
 - `GET /api/financas/conferencia`: `{"intervalos", "suspeitos", "explicacoes"}`: the rows of `conferencia_saldo` and

@@ -234,9 +234,9 @@ describe('filtro e marca de quem é', () => {
   })
 
   it('o aviso de nenhum evento diz de quem é a escolha vazia', () => {
-    expect(semEventos(TODOS, pessoas)).toBe('Nenhum evento nos próximos dias.')
-    expect(semEventos(CONJUNTO, pessoas)).toBe('Nenhum evento em conjunto nos próximos dias.')
-    expect(semEventos('id-beto', pessoas)).toBe('Nenhum evento de beto nos próximos dias.')
+    expect(semEventos(TODOS, pessoas)).toBe('Nenhum evento nos próximos dias. Os eventos são marcados na agenda do Google.')
+    expect(semEventos(CONJUNTO, pessoas)).toBe('Nenhum evento em conjunto nos próximos dias. Os eventos são marcados na agenda do Google.')
+    expect(semEventos('id-beto', pessoas)).toBe('Nenhum evento de beto nos próximos dias. Os eventos são marcados na agenda do Google.')
   })
 })
 

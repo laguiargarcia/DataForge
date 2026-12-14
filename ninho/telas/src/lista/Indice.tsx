@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { apagarLista, criarLista, editarLista, ICONES, indice, lerItens, lerListas, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { Lista } from './Lista'
 import { useDados } from '../dados'
+import { useVoltar } from '../voltar'
 import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista } from '../listas'
 
 // A tela inicial do módulo lista, rotulado "Compras" na barra (df-jck71.2, desenho aprovado: o índice
@@ -38,6 +39,9 @@ export function Indice({ aberta, eu }: Props) {
     setListaAberta(lista)
     window.scrollTo(0, 0)
   }
+  // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts).
+  useVoltar(listaAberta !== null, () => trocar(null))
+  useVoltar(criando, () => setCriando(false))
   const acoes: AcoesDaLista<ListaDeCompras> = {
     salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
     marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<ListaDeCompras, Dados>(lista.id, marcas)),

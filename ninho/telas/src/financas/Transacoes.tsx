@@ -6,6 +6,7 @@ import { categoriasDe, contasDe, filtrar, haFiltro, SEM_FILTRO, type Filtro } fr
 import { rotuloMes, tipoConta } from './formato'
 import { Linha } from './Linha'
 import { Esqueleto } from '../Esqueleto'
+import { useVoltar } from '../voltar'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
 // transações do mês que a casca do módulo (Financas.tsx) escolheu, busca e filtros no aparelho,
@@ -38,6 +39,8 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   const [aberta, setAberta] = useState<string | null>(null)
+  // Escondida (outra parte de Finanças na tela), a linha aberta não é um passo do voltar: a pessoa não a vê.
+  useVoltar(visivel && aberta !== null, () => setAberta(null))
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
   const [execucao, setExecucao] = useState<Execucao | null>(null)
@@ -161,10 +164,10 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
             </div>
           )}
           {transacoes.fase === 'ok' && transacoes.valor.length === 0 && (
-            <p className="m-0 px-4 py-6 text-secundario">Nenhuma transação em {rotuloMes(mes)}.</p>
+            <p className="m-0 px-4 py-6 text-secundario">Nenhuma transação em {rotuloMes(mes)}. Elas chegam com a rodada das finanças.</p>
           )}
           {transacoes.fase === 'ok' && lista.length > 0 && visiveis.length === 0 && (
-            <p className="m-0 px-4 py-6 text-secundario">Nenhuma transação com esses filtros.</p>
+            <p className="m-0 px-4 py-6 text-secundario">Nenhuma transação com esses filtros. Apague a busca ou mude os filtros acima.</p>
           )}
           {transacoes.fase === 'ok' && visiveis.length > 0 && (
             <ul className="m-0 p-0 list-none">
