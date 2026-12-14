@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react'
 import { lerParaRevisar, type DeQuem } from './api'
 import { SEM_DONO } from './deQuem'
 
-// O aviso "N para revisar" no topo de toda parte (df-8ghce.5): só leitura, não filtra nem abre nada (df-8ghce.6).
-// Relê como o Avisos: ao abrir, quando a página volta a ficar visível e quando um aplicar termina. Zero, "Sem dono"
-// (sem fila) e uma leitura que falha não mostram nada: o aviso é um extra e não derruba o resto da tela.
+// A contagem "N para revisar" (df-8ghce.5): só leitura, não filtra nem abre nada (df-8ghce.6). O Avisos a mostra
+// na linha de quando é o dado, sem altura própria. Relê como o Avisos: ao abrir, quando a página volta a ficar
+// visível e quando um aplicar termina. Zero, "Sem dono" (sem fila) e uma leitura que falha dão 0: o aviso é um
+// extra e não derruba o resto da tela.
 
-export const textoParaRevisar = (n: number) => `${n} para revisar`
+/** O trecho que vai depois da frase de quando é o dado; vazio quando não há o que revisar. */
+export const textoParaRevisar = (n: number) => (n > 0 ? ` · ${n} para revisar` : '')
 
-export function Revisar({ pessoa, aplicados }: Readonly<{ pessoa: DeQuem; aplicados: number }>) {
+export function useParaRevisar(pessoa: DeQuem, aplicados: number): number {
   const [n, setN] = useState(0)
   const [voltas, setVoltas] = useState(0)   // quantas vezes a página voltou a ficar visível
   useEffect(() => {
@@ -22,7 +24,5 @@ export function Revisar({ pessoa, aplicados }: Readonly<{ pessoa: DeQuem; aplica
     else lerParaRevisar(pessoa).then(lido => { if (atual) setN(lido) }, () => { if (atual) setN(0) })
     return () => { atual = false }
   }, [pessoa, aplicados, voltas])
-
-  if (n <= 0) return null
-  return <p role="status" className="m-0 px-1 text-[14px] font-medium text-secundario">{textoParaRevisar(n)}</p>
+  return n
 }

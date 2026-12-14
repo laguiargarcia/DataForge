@@ -44,10 +44,12 @@ status: pronto
   "Marcar como explicado" or "Desfazer", and the Extratos part shows a sentence instead of the upload and the list
   (`GET /extratos` is only one's own; `src/financas/deQuem.ts::extratosSoLeitura`). "Sem dono" has no edits (`/edicoes` answers 422):
   the screen does not ask for them, and the Categorias say the unowned accounts have none.
-- The review notice (`src/financas/Revisar.tsx::Revisar`, df-8ghce.5): "N para revisar" under the pipeline's notice, in every
-  part, from `GET /api/financas/revisoes` (`?pessoa=` through `comPessoa`, so the admin sees the person's count). Read-only: it
-  filters and opens nothing yet. Zero, "Sem dono" (no read at all) and a failed read show nothing. It reads like `Avisos`: on
-  open, when the page becomes visible again and when an apply ends.
+- The review count (`src/financas/paraRevisar.ts::useParaRevisar`, df-8ghce.5): "N para revisar" from `GET /api/financas/revisoes`
+  (`?pessoa=` through `comPessoa`, so the admin sees the person's count). It has no row of its own and no status region:
+  `Avisos` appends it, as " · N para revisar", to the quiet line under the pipeline's notices ("Atualizado em ... às ...", the
+  alert variant and "Ainda sem registro" included), in every part. Read-only: it filters and opens nothing yet. Zero, "Sem
+  dono" (no read at all) and a failed read leave the line as it was. It reads like `Avisos`: on open, when the page becomes
+  visible again and when an apply ends.
 - The pipeline's notice (`src/financas/Avisos.tsx::Avisos`): what the last run left pending
   (`GET /api/financas/avisos`), above everything in every part, as "N avisos do pipeline" and one line each
   (`src/financas/avisosLogica.ts::textoAviso`: a data notice says the check, the rule, the count and the run day; a failed

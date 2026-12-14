@@ -3,7 +3,7 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import type { Eu } from '../eu'
 import { lerMeses } from './api'
 import { Avisos } from './Avisos'
-import { Revisar } from './Revisar'
+import { useParaRevisar } from './paraRevisar'
 import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
@@ -76,6 +76,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   // As pessoas da casa, só para o admin: undefined enquanto não veio, null quando não veio.
   const [pessoas, setPessoas] = useState<Pessoa[] | null | undefined>(undefined)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
+  const paraRevisar = useParaRevisar(deQuem, aplicados)
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
   const [gravacoes, setGravacoes] = useState(0)   // quantas gravações das Categorias mudaram a versão das edições
   const aoGravar = useCallback(() => setGravacoes(n => n + 1), [])
@@ -207,8 +208,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-          <Avisos aplicados={aplicados} />
-          <Revisar pessoa={deQuem} aplicados={aplicados} />
+          <Avisos aplicados={aplicados} paraRevisar={paraRevisar} />
           <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
