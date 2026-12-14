@@ -51,6 +51,12 @@ def test_trocar_codigo_sem_refresh_token_falha():
         google.trocar_codigo(ID, SEGREDO, "c", REDIRECT, cliente)
 
 
+def test_trocar_codigo_recusa_o_refresh_token_que_expira():
+    cliente, _ = _cliente(_json({"access_token": "a", "refresh_token": "r", "refresh_token_expires_in": 604799}))
+    with pytest.raises(google.ErroGoogle, match="604799 s.*modo de teste"):
+        google.trocar_codigo(ID, SEGREDO, "c", REDIRECT, cliente)
+
+
 def test_acesso_renova_com_o_refresh_token():
     cliente, pedidos = _cliente(_json({"access_token": "acesso-falso", "expires_in": 3599}))
     assert google.acesso(ID, SEGREDO, "refresh-falso", cliente) == "acesso-falso"
