@@ -125,7 +125,7 @@ status: pronto
   what was sent (newest first, the person's own) shows the PDF's period, the file name, the size and when it
   went (Brasília time), and re-reads when the job ends; the job ending calls `aoTerminar`, so the Conferência
   re-reads.
-- Part switch: the six buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
+- Part switch: the seven buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
