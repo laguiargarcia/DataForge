@@ -19,13 +19,13 @@ Sumir da coleta nunca tira um lançamento sozinho (R1). Os passos, nesta ordem:
    o vivo deles), com a primeira e a última coleta de todos; o lançado que a conta recriada trouxe de novo não
    "apareceu" na recriação. A terceira aresta é a da pessoa (R4): "são o mesmo" junta o lançamento a `mesmo_que`
    (só entre ids que o raw tem). O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa:
-   a escolha da pessoa (o id que ela disse ser o mesmo que outro só é o vivo se nenhum outro do grupo pode ser:
-   assim o lançado que depois substitui o que ela escolheu ainda o substitui); senão o POSTED (lançado não volta
-   a ser pendente); senão o da conta atual (o id veio pela conta de hoje, não por uma recriada); senão o visto
-   por último (ultima_coleta mais nova: o pendente que ainda vem fica); senão o de primeira_coleta mais nova;
-   empatando, o maior id. Os outros saem com vale_como = o vivo: MESMO_QUE o id que a pessoa disse ser o mesmo
-   que outro, GEMEO_DE_CONTA o gêmeo de conta recriada (ou o par dele) que veio por outro id da conta que o
-   vivo, SUBSTITUIDO o resto.
+   o POSTED (lançado não volta a ser pendente, nem pela escolha da pessoa: Lucas, 2026-12-14); senão a escolha
+   da pessoa (o id que ela disse ser o mesmo que outro só é o vivo se nenhum outro do grupo pode ser: assim o
+   que depois substitui o que ela escolheu ainda o substitui); senão o da conta atual (o id veio pela conta de
+   hoje, não por uma recriada); senão o visto por último (ultima_coleta mais nova: o pendente que ainda vem
+   fica); senão o de primeira_coleta mais nova; empatando, o maior id. Os outros saem com vale_como = o vivo:
+   MESMO_QUE um dos dois ids que a pessoa disse serem o mesmo, GEMEO_DE_CONTA o gêmeo de conta recriada (ou o
+   par dele) que veio por outro id da conta que o vivo, SUBSTITUIDO o resto.
 2. Decisões de existência da pessoa (R4), sobre o grupo: a decisão sobre qualquer id dele vale para o vivo, e só
    enquanto o estado do vivo (status e valor) for o que ela viu. "Não é real" tira o grupo: o vivo sai com
    NAO_E_REAL e vale_como nulo (um pendente recriado com id novo continua fora). Com o estado mudado (o pendente
@@ -169,7 +169,8 @@ def julgar(versoes: pl.DataFrame, decisoes: pl.DataFrame, coleta_mais_nova: str)
     da_pessoa = decisoes.filter((pl.col("decisao") == SAO_O_MESMO) & pl.col("transacao_id").is_in(conhecidos)
                                 & pl.col("mesmo_que").is_in(conhecidos))
     disse_que_sai = da_pessoa["transacao_id"].implode()
-    ordem = [~pl.col("id").is_in(disse_que_sai), pl.col("status") == "POSTED",
+    escolhidos = da_pessoa["mesmo_que"].implode()
+    ordem = [pl.col("status") == "POSTED", ~pl.col("id").is_in(disse_que_sai),
              pl.col("original_account") == pl.col("accountId"), "ultima_coleta", "primeira_coleta", "id"]
     gemeo = gemeos(versoes)
     com_gemeo = pl.concat([gemeo["id"], gemeo["vale_como"]]).implode()
@@ -185,7 +186,8 @@ def julgar(versoes: pl.DataFrame, decisoes: pl.DataFrame, coleta_mais_nova: str)
     vivo_do_grupo = membros.group_by("grupo").agg(pl.col("id").first().alias("vale_como"),
                                                   pl.col("original_account").first().alias("conta_do_vivo"))
     mesmos = (membros.join(vivo_do_grupo, on="grupo").filter(pl.col("id") != pl.col("vale_como"))
-              .select("id", pl.when(pl.col("id").is_in(disse_que_sai)).then(pl.lit(MESMO_QUE))
+              .select("id", pl.when(pl.col("id").is_in(disse_que_sai) | pl.col("id").is_in(escolhidos))
+                      .then(pl.lit(MESMO_QUE))
                       .when(pl.col("id").is_in(com_gemeo) & (pl.col("original_account") != pl.col("conta_do_vivo")))
                       .then(pl.lit(GEMEO_DE_CONTA)).otherwise(pl.lit(SUBSTITUIDO)).alias("saida"), "vale_como"))
     restam = lancamentos.filter(~pl.col("id").is_in(mesmos["id"].implode()))

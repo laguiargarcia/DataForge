@@ -109,7 +109,8 @@ conflito_decisao BOOLEAN
     amount) that first came after it, dated from the day before to 8 days after it, when the pair is unique
     both ways.
   - `mesmo_que`: the person said the entry is the same as another one (`sao_o_mesmo`, DataForge df-5exw.10);
-    the two join one group, where the one she chose counts unless a row that replaced it does.
+    the two join one group. A POSTED row of the group counts first (posted never goes back to pending, not
+    even by her choice); among the rest, the one she chose counts unless a row that replaced it does.
   - `nao_e_real`: the person said the entry does not exist; the whole group leaves (a pending recreated under
     a new id too), with `vale_como` null, while the counting row has the status and amount she saw. Once it
     changed (the pending posted), the decision no longer holds: the row counts and carries

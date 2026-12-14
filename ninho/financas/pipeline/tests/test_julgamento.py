@@ -323,29 +323,39 @@ def test_e_real_no_id_que_saiu_protege_o_vivo_do_grupo():
 
 
 @pytest.mark.parametrize(("sai", "fica"), [("a", "b"), ("b", "a")])
-def test_sao_o_mesmo_junta_dois_ids_e_o_vivo_e_o_que_a_pessoa_escolheu(sai, fica):
-    # a (lançado) e b (pendente) ainda vêm, de valores diferentes: só a pessoa os junta, e a escolha dela vale
-    # mesmo contra o lançado.
-    linhas = _fundo(range(4)) + _vem("a", range(4), 0) + _vem("b", range(4), 1, "PENDING", amount=-11.0)
+@pytest.mark.parametrize("status_de_a", ["PENDING", "POSTED"])
+def test_sao_o_mesmo_junta_dois_ids_e_o_vivo_e_o_escolhido_mas_o_lancado_vence_o_pendente(sai, fica, status_de_a):
+    # a e b (pendente) ainda vêm, de valores diferentes: só a pessoa os junta. Entre dois pendentes vale a escolha
+    # dela; um lançado fica mesmo que ela tenha escolhido o pendente (lançado não volta a ser pendente).
+    linhas = _fundo(range(4)) + _vem("a", range(4), 0, status_de_a) + _vem("b", range(4), 1, "PENDING", amount=-11.0)
+    vivo = "a" if status_de_a == "POSTED" else fica
     decisao = _mesmo(sai, fica)
-    vivos, _ = _julgar(linhas, [decisao])
-    assert _saidas(linhas, [decisao]) == {sai: (MESMO_QUE, fica)}
-    assert vivos["id"].to_list() == sorted(["fundo", fica])
+    vivos = _julgar(linhas, [decisao])[0]
+    assert _saidas(linhas, [decisao]) == {({"a", "b"} - {vivo}).pop(): (MESMO_QUE, vivo)}
+    assert vivos["id"].to_list() == sorted(["fundo", vivo])
 
 
 def test_o_escolhido_pela_pessoa_ainda_e_substituido_pelo_lancado_dele():
     linhas = (_fundo(range(4)) + _vem("x", range(4), 0, amount=-11.0) + _vem("p", [0, 1], 0, "PENDING")
               + _vem("l", [2, 3], 1))
     decisao = _mesmo("x", "p")
-    assert _saidas(linhas, [decisao]) == {"x": (MESMO_QUE, "l"), "p": (SUBSTITUIDO, "l")}
+    assert _saidas(linhas, [decisao]) == {"x": (MESMO_QUE, "l"), "p": (MESMO_QUE, "l")}
 
 
-def test_o_lancado_que_ainda_vem_segura_o_pendente_parado_que_a_pessoa_escolheu():
-    # p veio junto com l (não o substitui) e parou; a pessoa diz que l é o mesmo que p, e p fica. O lançamento
-    # ainda vem (por l): p não vence.
-    linhas = _fundo([0, 1, 5, 9]) + _vem("l", [0, 1, 5, 9], 0) + _vem("p", [0, 1], 0, "PENDING")
+@pytest.mark.parametrize("coletas_de_l", [[0, 1, 5, 9], [0, 1]], ids=["l_ainda_vem", "l_parou"])
+def test_o_lancado_fica_quando_a_pessoa_escolhe_o_pendente_parado_que_e_o_mesmo(coletas_de_l):
+    # p veio junto com l (não o substitui) e parou; a pessoa diz que l é o mesmo que p, e escolhe p. O lançado
+    # fica, venha ainda ou não (R1): a compra não vence.
+    linhas = _fundo([0, 1, 5, 9]) + _vem("l", coletas_de_l, 0) + _vem("p", [0, 1], 0, "PENDING")
     vivos = _julgar(linhas, [_mesmo("l", "p")])[0]
-    assert _saidas(linhas, [_mesmo("l", "p")]) == {"l": (MESMO_QUE, "p")}
+    assert _saidas(linhas, [_mesmo("l", "p")]) == {"p": (MESMO_QUE, "l")}
+    assert vivos["id"].to_list() == ["fundo", "l"]
+
+
+def test_entre_pendentes_o_ultimo_visto_do_grupo_segura_o_escolhido_parado():
+    # O vencido conta a última aparição do grupo: q ainda vem, então p (escolhido, parado) não vence.
+    linhas = _fundo([0, 1, 5, 9]) + _vem("q", [0, 1, 5, 9], 0, "PENDING", amount=-11.0) + _vem("p", [0, 1], 0, "PENDING")
+    vivos = _julgar(linhas, [_mesmo("q", "p")])[0]
     assert vivos["id"].to_list() == ["fundo", "p"]
 
 
@@ -508,10 +518,10 @@ def test_a_decisao_da_pessoa_vale_para_a_compra_inteira_enquanto_o_estado_e_o_vi
                                                                                      antiga, data):
     # As histórias da propriedade acima, cada compra com o seu valor, e a pessoa decide sobre um id qualquer de
     # cada compra: "não é real" ou "é real" (contra o vencido) vendo o estado final da compra ou outro, ou que o
-    # último id dela "é o mesmo" que um id qualquer de outra compra, real ou, se a dela ainda vem lançada, uma que
-    # nunca liquidou. Depois de duas coletas de folga: "não é real" no estado final tira a compra; noutro estado
-    # não vale e o vivo dela vai para a fila; "é real" no estado final segura o pendente que nunca liquidou; as
-    # duas compras que são a mesma contam uma vez juntas, e pelo id da escolhida quando ela é real.
+    # último id dela "é o mesmo" que um id qualquer de outra compra. Depois de duas coletas de folga: "não é real"
+    # no estado final tira a compra; noutro estado não vale e o vivo dela vai para a fila; "é real" no estado
+    # final segura o pendente que nunca liquidou; as duas compras que são a mesma contam uma vez juntas se uma
+    # delas liquidou (lançado não volta a ser pendente, nem pela escolha) e pelo id da escolhida quando é ela.
     compras = [(c[0], c[1], -10.0 * (n + 1), [(*f[:3], antiga and f[3]) for f in c[3]], *c[4:])
                for n, c in enumerate(compras)]
     linhas, ids, real = _historia(compras, _gaps_antigos(gaps, antiga), recriada_em, folga=True, antiga=antiga)
@@ -520,14 +530,13 @@ def test_a_decisao_da_pessoa_vale_para_a_compra_inteira_enquanto_o_estado_e_o_vi
         ultimo[linha["description"]] = linha["id"]
     decisoes, esperado, juntas, em_conflito = [], {n: int(real[n]) for n in ids}, [], set()
     livres = set(ids) - {0}
-    ainda_vem = {n: real[n] and not compras[n - 1][4] for n in livres}   # lançada e vem até o fim
     for n in sorted(livres):
         if n not in livres:
             continue
         decisao, id_, bate = data.draw(_DECISAO), data.draw(st.sampled_from(sorted(ids[n]))), data.draw(st.booleans())
         final = "POSTED" if real[n] else "PENDING"
         visto = final if bate else {"POSTED": "PENDING", "PENDING": "POSTED"}[final]
-        outras = sorted(m for m in livres - {n} if real[m] or ainda_vem[n])
+        outras = sorted(livres - {n})
         livres.discard(n)
         if decisao == SAO_O_MESMO and outras:
             m = data.draw(st.sampled_from(outras))
@@ -548,7 +557,7 @@ def test_a_decisao_da_pessoa_vale_para_a_compra_inteira_enquanto_o_estado_e_o_vi
     assert all(f in vivo or saida[f][1] is None for f in _fins(vivo, saida).values())
     conta = {n: len(dela & vivo) for n, dela in ids.items()}
     for n, m in juntas:
-        assert conta.pop(n) + conta.pop(m) == 1, (n, m, saida)
+        assert conta.pop(n) + conta.pop(m) == int(real[n] or real[m]), (n, m, saida)
         # Sem conta recriada, os outros ids da compra que sai são pendentes: o lançado da escolhida é o vivo.
         assert not (real[m] and recriada_em is None) or ids[m] & vivo, (n, m, saida)
     assert conta == {n: esperado[n] for n in conta}, (decisoes, saida)
