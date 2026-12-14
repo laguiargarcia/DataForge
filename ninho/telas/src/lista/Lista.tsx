@@ -110,7 +110,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
             </div>
           )}
           {dados && faltam.length + comprados.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia. Escreva acima o que falta comprar.</p>
           )}
           {faltam.length > 0 && (
             <ul aria-label="A comprar" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">

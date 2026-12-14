@@ -109,7 +109,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
       <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label="Investimentos">
         <h2 className="m-0 mx-4 mb-1 text-[16px] font-semibold">Cada investimento</h2>
         {!soLeitura && <p className="m-0 mx-4 mb-2 text-[14px] text-secundario">Toque num deles para dar um apelido; o nome muda depois do Aplicar.</p>}
-        {holdings.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum investimento ainda.</p>}
+        {holdings.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum investimento ainda. Eles chegam com a rodada das finanças.</p>}
         <ul className="m-0 p-0 list-none">
           {holdings.map(h => (
             <li key={h.holding_uuid} className="border-t border-linha">

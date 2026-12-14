@@ -83,7 +83,7 @@ test('mostra os dias com evento no fuso do aparelho, ordenados, com o filtro de 
   await filtro(page, 'ana').click()
   await expect(hoje.getByRole('listitem')).toHaveText([/Jantar/])
   await filtro(page, 'beto').click()
-  await expect(eventosDe(page)).toContainText('Nenhum evento de beto nos próximos dias.')
+  await expect(eventosDe(page)).toContainText('Nenhum evento de beto nos próximos dias. Os eventos são marcados na agenda do Google.')
   await filtro(page, 'Todos').click()
   await expect(hoje.getByRole('listitem')).toHaveCount(3)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -92,7 +92,7 @@ test('mostra os dias com evento no fuso do aparelho, ordenados, com o filtro de 
 test('sem evento nenhum, o período vazio tem o seu texto', async ({ page }) => {
   await simular(page, () => resposta([]))
   await page.goto('')
-  await expect(eventosDe(page)).toContainText('Nenhum evento nos próximos dias.')
+  await expect(eventosDe(page)).toContainText('Nenhum evento nos próximos dias. Os eventos são marcados na agenda do Google.')
 })
 
 test('uma cópia desatualizada ganha um aviso discreto com a hora dela, e os eventos seguem na tela', async ({ page }) => {

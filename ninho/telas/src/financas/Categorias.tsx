@@ -111,7 +111,7 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
           {aviso.aviso && <span className="block mt-1 text-alerta">{aviso.aviso}</span>}
         </output>
       )}
-      {p.itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}</p>}
+      {p.itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}{!p.soLeitura && ` Toque em ${p.adicionar}.`}</p>}
       <ul className="m-0 p-0 list-none">
         {p.itens.map(item => {
           const chave = p.chave(item)

@@ -174,7 +174,7 @@ test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', a
   const busca = page.getByRole('searchbox', { name: 'Buscar' })
 
   await busca.fill('zzz-nada-assim')
-  await expect(page.getByText('Nenhuma transação com esses filtros.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação com esses filtros. Apague a busca ou mude os filtros acima.')).toBeVisible()
   await page.getByRole('button', { name: 'Limpar filtros' }).click()
   await expect(linhas(page)).toHaveCount(todas)
   await expect(busca).toHaveValue('')
@@ -399,7 +399,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await abrirLista(page, 'Dos dois')
   await expect(page.getByText('Nós dois', { exact: true })).toBeVisible()
   const regiao = itensDaLista(page)
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
 
   const campo = page.getByRole('textbox', { name: 'Novo desejo' })
   await campo.fill('bicicleta')
@@ -446,7 +446,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await titulo.click()
   await page.getByRole('combobox').selectOption({ label: 'Desejos · ana' })
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await abrirLista(page, 'De ana')
   await expect(titulo).toBeVisible()
   await expect(anotacoes.getByRole('listitem')).toHaveCount(2)
@@ -458,12 +458,12 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Realizado: sai dos abertos e fica no arquivo recolhido, de onde é apagado.
   await titulo.click()
   await page.getByRole('button', { name: 'Realizado' }).click()
-  await expect(regiao).toContainText('Nenhum desejo em aberto.')
+  await expect(regiao).toContainText('Nenhum desejo em aberto. Escreva acima o próximo.')
   const realizados = page.getByRole('list', { name: 'Realizados' })
   await expect(realizados).toBeHidden()
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo em aberto.')
+  await expect(regiao).toContainText('Nenhum desejo em aberto. Escreva acima o próximo.')
   await page.getByText('Realizados (1)').click()
   const realizado = realizados.getByRole('button', { name: 'bicicleta', exact: true })
   await expect(realizado).toBeVisible()
@@ -477,13 +477,13 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(realizado).toBeVisible()
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
   await confirmar.getByRole('button', { name: 'Apagar', exact: true }).click()
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await abrirLista(page, 'Dos dois')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -1105,8 +1105,8 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   }))
   await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
   await page.goto('?parte=categorias')
-  await expect(page.getByText('Nenhuma categoria ainda.')).toBeVisible()
-  await expect(page.getByText('Nenhuma regra ainda.')).toBeVisible()
+  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
+  await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
@@ -1184,7 +1184,7 @@ test('nos Investimentos, a recusa do servidor fica no formulário com o apelido 
 
   holdings = []
   await page.reload()
-  await expect(page.getByText('Nenhum investimento ainda.')).toBeVisible()
+  await expect(page.getByText('Nenhum investimento ainda. Eles chegam com a rodada das finanças.')).toBeVisible()
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 422'))
 })
 
@@ -1378,7 +1378,7 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await expect(page.getByText('Os lançamentos suspeitos ainda não foram calculados neste workspace.')).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await page.goto('?parte=conferencia&mes=2026-06')
-  await expect(page.getByText('Nenhum intervalo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
+  await expect(page.getByText('Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
 })
 
@@ -1425,7 +1425,7 @@ test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o v
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
   await page.goto('?parte=extratos')
   await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
-  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
+  await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
   const seletor = page.locator('input[type=file]')
   await expect(seletor).toHaveAttribute('accept', 'application/pdf')
   const botao = page.getByRole('button', { name: 'Escolher PDF' })

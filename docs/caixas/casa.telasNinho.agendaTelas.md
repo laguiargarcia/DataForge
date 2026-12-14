@@ -48,7 +48,7 @@ status: pronto
 | first read failed | "Não foi possível carregar a agenda: <the server's message>" and "Tentar de novo" |
 | a re-read failed, data on screen | the old list stays, with an alert "Não foi possível reler a agenda: <message>" |
 | `sem_conta` | "Ainda não há conta do Google ligada à agenda. Ela é ligada no servidor da casa, não por aqui." (no button, no filter) |
-| no event in the window | "Nenhum evento nos próximos dias." (under a filter: "Nenhum evento em conjunto nos próximos dias." or "Nenhum evento de <name> nos próximos dias."; `src/agenda/api.ts::semEventos`) |
+| no event in the window | "Nenhum evento nos próximos dias. Os eventos são marcados na agenda do Google." (under a filter: "Nenhum evento em conjunto nos próximos dias." or "Nenhum evento de <name> nos próximos dias.", with the same second sentence; `src/agenda/api.ts::semEventos`) |
 | `desatualizada` | a discreet line above the days: "A agenda pode estar desatualizada: a última cópia é de 10/12 às 14:32." (without the time when `copiado_em` is null) |
 
 ## Rules and invariants
