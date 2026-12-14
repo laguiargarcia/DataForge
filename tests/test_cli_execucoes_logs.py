@@ -45,6 +45,13 @@ def test_logs_of_an_unknown_id_says_so_and_exits_1(workspace_dir):
     assert not (workspace_dir / "dataforge.db").exists()   # reading creates no history
 
 
+def test_list_of_a_workspace_that_never_ran_is_empty_and_creates_nothing(workspace_dir):
+    result = CliRunner().invoke(app, ["execucoes", "list", "--workspace", "test_ws"])
+    assert result.exit_code == 0, result.output
+    assert "Execuções" in result.output
+    assert not (workspace_dir / "dataforge.db").exists()
+
+
 @pytest.mark.parametrize("output", [None, ""])
 def test_logs_of_a_task_without_output_says_so_and_exits_1(workspace_dir, output):
     url = db_url(workspace_dir / "dataforge.db")

@@ -1,10 +1,9 @@
 // Componentes do contêiner Pipeline GetFinance no HOJE (df-8x0m.23.47.6): uma camada de
-// ninho/financas/pipeline/scripts por componente, as bibliotecas que elas carregam e
-// a sobra de bin/.
+// ninho/financas/pipeline/scripts por componente e as bibliotecas que elas carregam.
 //
 // Decisões (as razões estão nas notas do bead):
 // - Cada script de camada é uma task de job (jobs/<job>/job.yaml, campo script) que o DataForge lança
-//   como processo Python, e bin/ é sobra sem uso (df-o0cc).
+//   como processo Python.
 //   jobs/, connections/, config/ e o workspace.yaml são YAML e CSV, não código: não são componentes, são
 //   um banco (arquivosWorkspaceHoje) que o DataForge, as camadas e o ninho leem. Os
 //   triggers/ existem só na prod, fora do git: ficam na descrição.
