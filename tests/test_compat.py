@@ -3,7 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 from sqlalchemy.engine import make_url
 from dataforge.compat import (
-    DEFAULT_API_PORT, api_port, data_dir, db_url, resolve_workspace, resolve_db, list_workspaces,
+    DEFAULT_API_PORT, api_port, data_dir, db_url, resolve_workspace, list_workspaces,
 )
 
 
@@ -116,20 +116,6 @@ def test_resolve_workspace_rejects_traversal(tmp_path, monkeypatch):
         resolve_workspace("a/b")
     with pytest.raises(ValueError, match="Invalid workspace name"):
         resolve_workspace("foo bar")
-
-
-def test_resolve_db_default(tmp_path):
-    """resolve_db(None, workspace_path) returns db_url(workspace_path / 'data/dataforge.db')."""
-    result = resolve_db(None, tmp_path)
-    expected = db_url(tmp_path / "data" / "dataforge.db")
-    assert result == expected
-
-
-def test_resolve_db_explicit():
-    """resolve_db with explicit URL returns it unchanged."""
-    custom_url = "sqlite:///x"
-    result = resolve_db(custom_url, Path("/irrelevant"))
-    assert result == custom_url
 
 
 def test_api_port_defaults_when_the_variable_is_unset(monkeypatch):

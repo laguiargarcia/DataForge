@@ -1,6 +1,5 @@
 import pytest
-from pathlib import Path
-from dataforge.compat import resolve_workspace, resolve_db
+from dataforge.compat import resolve_workspace
 
 
 def test_resolve_with_env(tmp_path, monkeypatch):
@@ -26,20 +25,3 @@ def test_resolve_none_no_yaml_raises(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     with pytest.raises(ValueError):
         resolve_workspace(None)
-
-
-def test_resolve_db_default(tmp_path):
-    """No explicit db URL → SQLite URL constructed from workspace path / data/."""
-    workspace_path = tmp_path / "ws"
-    workspace_path.mkdir()
-    result = resolve_db(None, workspace_path)
-    assert result.startswith("sqlite:///")
-    assert "ws" in result
-    assert result.endswith("/data/dataforge.db")
-
-
-def test_resolve_db_explicit():
-    """Explicit db URL → returned unchanged."""
-    custom_url = "postgresql://user:pass@localhost/mydb"
-    result = resolve_db(custom_url, Path("/irrelevant"))
-    assert result == custom_url

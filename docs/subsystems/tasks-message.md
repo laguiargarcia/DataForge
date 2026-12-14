@@ -78,7 +78,7 @@ Subject and body run through `str.format`. The full variable set:
 | `{workspace}`           | Workspace directory name                                        |
 | `{job}`                 | Job name                                                        |
 | `{trigger}`             | `JobRunORM.trigger` (or `"manual"` if no row)                   |
-| `{run_id}`              | Run id (synthesized as `local-<hex>` for non-trigger CLI runs)  |
+| `{run_id}`              | Run id (synthesized as `local-<hex>` when `run_job` gets none)  |
 | `{status}`              | **Message task's local view** — see below                       |
 | `{started_at}`          | ISO 8601 with local-tz offset (today off by the UTC offset: df-ahua.23.12) |
 | `{finished_at}`         | ISO 8601 with local-tz offset (today off by the UTC offset: df-ahua.23.12) |

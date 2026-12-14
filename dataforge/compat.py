@@ -116,20 +116,6 @@ def db_url(path: Path) -> str:
     return URL.create("sqlite", database=path.resolve().as_posix()).render_as_string()
 
 
-def resolve_db(db: Optional[str], workspace_path: Path) -> str:
-    """
-    Resolve a SQLite URL for a given optional db name and workspace path.
-
-    Uses provided db URL if given, otherwise constructs a forward-slash
-    SQLite URL from workspace_local_db(workspace_path), creating its folder.
-    """
-    if db:
-        return db
-    path = workspace_local_db(workspace_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    return db_url(path)
-
-
 def _registry_entries() -> dict[str, tuple[Path, Path]]:
     """
     Return the registered workspaces: name -> (absolute folder, absolute state folder), read from
@@ -224,11 +210,6 @@ def _path_key(path: Path) -> str:
 def workspace_db(workspace_dir: Path) -> Path:
     """The workspace's run history (its task rows): ``dataforge.db`` in its state folder."""
     return workspace_state(workspace_dir) / WORKSPACE_DB_FILE
-
-
-def workspace_local_db(workspace_dir: Path) -> Path:
-    """The workspace's second run history, of ``jobs run`` and ``execucoes``: ``data/dataforge.db`` in its state folder."""
-    return workspace_state(workspace_dir) / "data" / WORKSPACE_DB_FILE
 
 
 def triggers_dir(workspace_dir: Path) -> Path:

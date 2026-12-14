@@ -110,15 +110,13 @@ def test_a_broken_registry_still_fails_the_dead_runs_and_the_task_rows_under_wor
     (dataforge_home / "workspaces.yaml").write_text("fin: [\n", encoding="utf-8")
     _add(dataforge_home / "dataforge.db", _run("r", "running", "dead"))
     ok = dataforge_home / "workspaces" / "ok"
-    (ok / "data").mkdir(parents=True)
+    ok.mkdir(parents=True)
     (ok / "workspace.yaml").write_text("name: ok\n", encoding="utf-8")
     _add(ok / "dataforge.db", _task("a", "running", T0, "dead"))
-    _add(ok / "data" / "dataforge.db", _task("b", "running", T0, "dead"))
 
     assert reconcile() == ["r"]
 
     assert _tasks(ok / "dataforge.db")["a"][0] == "failed"
-    assert _tasks(ok / "data" / "dataforge.db")["b"][0] == "failed"
     [error] = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert error.getMessage() == ("Reconciling orphaned task rows of registered workspaces skipped: "
                                   "the workspace registry is broken")
@@ -170,32 +168,25 @@ def test_an_unknown_workspace_name_reconciles_nothing_and_does_not_fail(dataforg
     assert _runs(dataforge_home)["r"][0] == "running"
 
 
-def test_both_workspace_stores_are_reconciled(workspace_dir, dataforge_home):
-    """<ws>/dataforge.db (run, scheduled-run, API) and <ws>/data/dataforge.db (jobs run, whose
-    run has no run row: its task row is judged by its own owner)."""
-    (workspace_dir / "data").mkdir()
-    _add(workspace_dir / "dataforge.db", _task("t", "running", T0, "dead"))
-    _add(workspace_dir / "data" / "dataforge.db",
-         _task("t", "running", T0, "dead", run_id="local-abc"))
+def test_a_task_row_without_a_run_row_is_reconciled(workspace_dir, dataforge_home):
+    """A task row whose run has no run row is judged by its own owner."""
+    _add(workspace_dir / "dataforge.db", _task("t", "running", T0, "dead", run_id="local-abc"))
 
     assert reconcile() == []
     assert _tasks(workspace_dir / "dataforge.db")["t"][0] == "failed"
-    assert _tasks(workspace_dir / "data" / "dataforge.db")["t"][0] == "failed"
 
 
 def test_with_a_state_folder_the_stores_there_are_reconciled(workspace_dir, dataforge_home):
-    """df-8x0m.23.14.13.3: the two task stores and a dead run's last moment are read in the state folder."""
+    """df-8x0m.23.14.13.3: the task store and a dead run's last moment are read in the state folder."""
     (dataforge_home / "workspaces.yaml").write_text("test_ws: {folder: workspaces/test_ws, state: estado}\n")
     state = dataforge_home / "estado"
-    (state / "data").mkdir(parents=True)
+    state.mkdir()
     later = T0 + timedelta(minutes=5)
     _add(state / "dataforge.db", _task("t", "running", later, "dead"))
-    _add(state / "data" / "dataforge.db", _task("t", "running", T0, "dead", run_id="local-abc"))
     _add(dataforge_home / "dataforge.db", _run("r", "running", "dead"))
 
     assert reconcile() == ["r"]
     assert _tasks(state / "dataforge.db")["t"][0] == "failed"
-    assert _tasks(state / "data" / "dataforge.db")["t"][0] == "failed"
     assert _runs(dataforge_home)["r"][1] == later
     assert not (workspace_dir / "dataforge.db").exists()
 
@@ -248,12 +239,11 @@ def test_reading_history_through_the_api_reconciles_first(endpoint, workspace_di
 
 
 def test_the_cli_history_fails_dead_task_rows_before_listing(workspace_dir, dataforge_home):
-    """`dataforge execucoes list` reads <ws>/data/dataforge.db (written by `jobs run`)."""
+    """`dataforge execucoes list` reads <ws>/dataforge.db, the run history `run` writes (df-ahua.16.14)."""
     from typer.testing import CliRunner
     from dataforge.cli import app
 
-    (workspace_dir / "data").mkdir()
-    store = workspace_dir / "data" / "dataforge.db"
+    store = workspace_dir / "dataforge.db"
     _add(store, _task("dead", "running", T0, "dead", run_id="local-1"),
          _task("live", "running", T0, LIVE, run_id="local-2"))
 

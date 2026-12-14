@@ -363,7 +363,7 @@ def test_com_duas_execucoes_vivas_o_titular_e_a_mais_nova(tmp_path, monkeypatch)
 
 
 def test_sem_titular_conhecido_held_by_e_null_no_json(tmp_path, monkeypatch):
-    """The holder has no job_runs row (`dataforge jobs run`): the answer says refused, held_by null."""
+    """The holder has no job_runs row: the answer says refused, held_by null."""
     ws = _workspace(tmp_path, monkeypatch)
     monkeypatch.setattr(run_request, "_HOLDER_SECONDS", 0.05)
     with workspace_run_lock(ws, "sem-linha"):

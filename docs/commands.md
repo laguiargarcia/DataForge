@@ -496,7 +496,6 @@ dataforge --version                      # 'dataforge <version>' from the instal
 dataforge init <workspace_name>
 dataforge validate --workspace <name>
 dataforge jobs list --workspace <name>
-dataforge jobs run <job_name> --workspace <name>
 dataforge execucoes list --workspace <name>
 dataforge execucoes logs <id> --workspace <name>
 ```
@@ -504,10 +503,10 @@ dataforge execucoes logs <id> --workspace <name>
 `execucoes logs <id>` prints the output (stdout and stderr) task row `<id>` stored when it ended,
 under a `--- execução #<id> · <job>/<task> · <status> ---` header, as stored (not as rich markup).
 Exit 1, with a message, when the id does not exist or the row has no output yet (a task still
-running, or one that printed nothing). Like `execucoes list`, it reads `<ws>/data/dataforge.db`
-(written by `jobs run`) unless `--db` gives another as a SQLAlchemy URL
-(`--db "sqlite:///$DATAFORGE_HOME/workspaces/<ws>/dataforge.db"`; a bare path fails); the task rows of `dataforge run`, `scheduled-run`
-and the API are in `<ws>/dataforge.db`, their run rows in `$DATAFORGE_HOME/dataforge.db` (df-ahua.16.14). Before df-ahua.16.2 it looked for a
+running, or one that printed nothing). Like `execucoes list`, it reads the workspace's run history,
+`dataforge.db` in its state folder, where `dataforge run`, `scheduled-run` and the API write the task
+rows (their run rows are in `$DATAFORGE_HOME/dataforge.db`); a workspace that never ran has none, and
+reading creates none (df-ahua.16.14). Before df-ahua.16.2 it looked for a
 `logs/execucao_<id>_*.log` file that nothing writes, and always failed.
 
 ## CLI — from inside workspace dir (auto-detect)
@@ -516,7 +515,6 @@ and the API are in `<ws>/dataforge.db`, their run rows in `$DATAFORGE_HOME/dataf
 cd workspaces/<name>
 dataforge validate
 dataforge jobs list
-dataforge jobs run <job_name>
 dataforge execucoes list
 dataforge execucoes logs <id>
 ```

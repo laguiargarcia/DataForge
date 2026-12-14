@@ -37,8 +37,8 @@ Layer paths live in `connections/connections.yaml`, resolved relative to the wor
 The pipeline's data (raw Parquet, cleansed/curated Delta tables) lives under `data/` (gitignored); its inputs from the
 house app (the edits in the app database and the statement PDFs of `extratos/`, which no pipeline script writes:
 `connections/connections.yaml::connections.extratos`) live outside the workspace, in `../../ninho-dados/`. Which file holds DataForge's task rows (`execucoes`) and run rows
-(`job_runs`), and which one `execucoes` reads: `docs/subsystems/db.md`, "Where the rows live"
-(DataForge df-ahua.16.14); `jobs run` writes no run row (`dataforge/cli.py::jobs_run`).
+(`job_runs`), which `execucoes` reads too: `docs/subsystems/db.md`, "Where the rows live"
+(DataForge df-ahua.16.14).
 
 ## Run a job
 
@@ -94,11 +94,8 @@ schtasks /run   /tn "\DataForge\GetFinance\trigger\daily"   # run now
 ```bash
 dataforge validate -w GetFinance          # check workspace + job config
 dataforge jobs list -w GetFinance
-dataforge execucoes list -w GetFinance    # task rows of `jobs run` only: it reads data/dataforge.db
+dataforge execucoes list -w GetFinance    # the task rows of `dataforge run`, scheduled-run and the app
 dataforge execucoes logs <id> -w GetFinance
-# the task rows of `dataforge run`, scheduled-run and the app (which file: "Configuration", above):
-# --db "sqlite:///<the workspace folder>/dataforge.db" (a SQLAlchemy URL, not a bare path; the folder is
-# $DATAFORGE_HOME/ninho/financas/pipeline in a checkout, $DATAFORGE_HOME/workspaces/GetFinance in prod)
 ```
 
 ## Run individual scripts

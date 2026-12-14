@@ -15,8 +15,8 @@ from sqlalchemy.engine import make_url
 from dataforge import compat, yamlio
 from dataforge.compat import (
     DEFAULT_API_PORT, REGISTRY_FILE, allowed_hosts, api_port, data_dir, db_url, global_db_url,
-    list_workspaces, resolve_db, resolve_workspace, triggers_dir, valid_name, workspace_db,
-    workspace_local_db, workspace_name, workspace_registry, workspace_state,
+    list_workspaces, resolve_workspace, triggers_dir, valid_name, workspace_db,
+    workspace_name, workspace_registry, workspace_state,
 )
 from dataforge.db import init_db
 
@@ -169,44 +169,7 @@ def test_db_url_of_a_relative_path_is_absolute(tmp_path, monkeypatch):
     assert make_url(url).database == (tmp_path / "x.db").resolve().as_posix()
 
 
-# --- resolve_db / global_db_url -------------------------------------------------------------------
-
-def test_resolve_db_default_is_a_usable_database_in_a_fresh_workspace(tmp_path):
-    """Without --db, the run history lives at <workspace>/data/dataforge.db, and init_db can create it
-    even when the workspace has no data/ folder yet."""
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    engine = init_db(resolve_db(None, ws))
-    engine.dispose()
-    assert (ws / "data" / "dataforge.db").is_file()
-
-
-def test_resolve_db_creates_the_data_folder_with_missing_parents(tmp_path):
-    """A workspace path whose folders do not exist yet still gets <ws>/data, parents and all."""
-    ws = tmp_path / "nao" / "existe"
-    assert resolve_db(None, ws) == db_url(ws / "data" / "dataforge.db")
-    assert (ws / "data").is_dir()
-
-
-def test_resolve_db_default_is_the_same_on_every_run(tmp_path):
-    """Every run of a workspace resolves the same database, also once data/ already exists."""
-    (tmp_path / "data").mkdir()
-    (tmp_path / "data" / "dataforge.db").write_bytes(b"")
-    first = resolve_db(None, tmp_path)
-    assert resolve_db(None, tmp_path) == first == db_url(tmp_path / "data" / "dataforge.db")
-
-
-@pytest.mark.parametrize("db", [None, ""])
-def test_resolve_db_without_a_url_uses_the_workspace_database(tmp_path, db):
-    """An empty --db is not a URL: it means the workspace default, like no --db at all."""
-    assert resolve_db(db, tmp_path) == db_url(tmp_path / "data" / "dataforge.db")
-
-
-def test_resolve_db_with_a_url_does_not_touch_the_workspace(tmp_path):
-    """An explicit URL is used as given and creates nothing in the workspace."""
-    assert resolve_db("sqlite:///elsewhere.db", tmp_path) == "sqlite:///elsewhere.db"
-    assert list(tmp_path.iterdir()) == []
-
+# --- global_db_url --------------------------------------------------------------------------------
 
 def test_global_db_url_opens_dataforge_db_in_the_home(tmp_path, monkeypatch):
     """The global run history is DATAFORGE_HOME/dataforge.db."""
@@ -515,8 +478,7 @@ def test_the_workspace_files_live_in_its_state_folder(tmp_path, monkeypatch, wit
     _registry(tmp_path, "fin: {folder: workspaces/fin, state: dados}\n" if with_state else "fin: workspaces/fin\n")
     code = resolve_workspace("fin")
     home = state if with_state else code
-    assert (workspace_db(code), workspace_local_db(code), triggers_dir(code)) == (
-        home / "dataforge.db", home / "data" / "dataforge.db", home / "triggers")
+    assert (workspace_db(code), triggers_dir(code)) == (home / "dataforge.db", home / "triggers")
 
 
 def test_an_entry_with_a_folder_and_no_state_is_its_own_state_folder(tmp_path, monkeypatch):

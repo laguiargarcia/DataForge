@@ -8,13 +8,12 @@ whose owner may be alive is never touched, so the run's own final update never r
 What an orphan becomes:
 - run row (`job_runs`, global database): `failed`, `reason` = REASON, `finished_at` = the last moment
   the run was seen alive: its start, or the latest start/end of its task rows when later.
-- task row (`execucoes`, both workspace stores: `<ws>/dataforge.db` written by `run`,
-  `scheduled-run` and the API, and `<ws>/data/dataforge.db` written by `jobs run`): `failed`,
-  `fim` = its `inicio` (nothing later is known), REASON appended to `output`, `duracao_segundos`
-  left as it was (unknown).
+- task row (`execucoes`, in the workspace's `dataforge.db`, written by `run`, `scheduled-run` and the
+  API): `failed`, `fim` = its `inicio` (nothing later is known), REASON appended to `output`,
+  `duracao_segundos` left as it was (unknown).
 
-Each row is judged by its own owner, so a task row is corrected even when its run has no run row
-(`jobs run`). Running this twice, or from two processes at once, gives the same result.
+Each row is judged by its own owner, so a task row is corrected even when its run has no run row.
+Running this twice, or from two processes at once, gives the same result.
 """
 import logging
 from datetime import datetime
@@ -23,7 +22,7 @@ from pathlib import Path
 from sqlalchemy.orm import Session
 
 from .compat import (WORKSPACE_DB_FILE, WORKSPACE_FILE, data_dir, db_url, list_workspaces, resolve_workspace,
-                     workspace_db, workspace_local_db)
+                     workspace_db)
 from .db import ExecucaoORM, JobRunORM, init_db
 from .liveness import Owner, current_owner, owner_is_gone, parse_owner
 
@@ -35,19 +34,12 @@ _DB_FILE = "dataforge.db"
 logger = logging.getLogger(__name__)
 
 
-def _task_stores(workspace_dir: Path) -> list[Path]:
-    """The workspace's run-history databases that exist (never creates one)."""
-    paths = [workspace_db(workspace_dir), workspace_local_db(workspace_dir)]
-    return [p for p in paths if p.is_file()]
-
-
 def _stores_without_registry() -> list[Path]:
     """The run-history databases of the folders under workspaces/, each its own state folder: what
     can still be swept while the registry is broken (df-pn95o). A registered folder there whose
     state lives elsewhere keeps no database in it, so only rows of that folder are touched."""
     folders = sorted(p.parent for p in (data_dir() / "workspaces").glob(f"*/{WORKSPACE_FILE}"))
-    paths = [p for f in folders for p in (f / WORKSPACE_DB_FILE, f / "data" / WORKSPACE_DB_FILE)]
-    return [p for p in paths if p.is_file()]
+    return [f / WORKSPACE_DB_FILE for f in folders if (f / WORKSPACE_DB_FILE).is_file()]
 
 
 def _orphans(rows: list, me: Owner) -> list:
@@ -90,7 +82,7 @@ def reconcile(workspace: str | None = None) -> list[str]:
     me = current_owner()
     try:
         dirs = list_workspaces() if workspace is None else [resolve_workspace(workspace)]
-        stores = [path for workspace_dir in dirs for path in _task_stores(workspace_dir)]
+        stores = [path for path in map(workspace_db, dirs) if path.is_file()]   # never creates one
     except ValueError:
         if workspace is not None:   # the name is invalid or gone, or the registry is broken
             stores = []

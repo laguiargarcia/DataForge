@@ -182,7 +182,7 @@ after they are chosen they are the contract, and the test pins them.
 - Refused answer: exit **3** (`run_request.EXIT_BUSY`) and, with `--detach`, the usual JSON object
   with `state: "refused"`, `finished_at` set, a human `reason`, and one more field,
   `held_by: {"run_id", "job"}` (null when no live run is found for it: it ended before it could be read, or it has no `job_runs`
-  row, as a `dataforge jobs run`). `held_by` exists only
+  row). `held_by` exists only
   on a refused answer; `run-state <id>` answers the same object later. Without `--detach`: text on
   stdout, exit 3.
 - The holder is the `running` row of the same workspace in `job_runs`, not the lock file, so the busy

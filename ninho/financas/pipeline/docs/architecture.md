@@ -441,8 +441,8 @@ it is tolerated, or the bead of the hole (a strict xfail). The 90 holes it first
   reaches raw as text and is typed in cleansed ([landing](../../../../docs/caixas/casa.pipeline.landing.md)).
 - The pipeline's artifacts live under `data/` (gitignored).
 - DataForge's databases: which file holds the task rows (`execucoes`) and the run rows (`job_runs`) of
-  `dataforge run`, `scheduled-run`, the API and `jobs run`, and which one `execucoes` reads, is
-  `docs/subsystems/db.md`, "Where the rows live" (DataForge df-ahua.16.14, open). Every file gets all
+  `dataforge run`, `scheduled-run` and the API, which `execucoes` reads too, is
+  `docs/subsystems/db.md`, "Where the rows live" (DataForge df-ahua.16.14). Every file gets all
   three tables (`dataforge/db.py::init_db` → `::_create_schema`), so `job_runs` of the workspace file
   stays empty.
 

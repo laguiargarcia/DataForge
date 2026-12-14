@@ -74,7 +74,7 @@ and still produce **no** `ExecucaoORM` row, as before.
 ### Outcome rule for `JobRunORM.status` (df-h864, replaces the leaf-only rule)
 
 `engine.run_status(job, results)` decides the run; `run_job` records it and the CLI
-(`run`, `jobs run`, `scheduled-run`) exits 1 exactly when it is `failed`. A run is `failed` when:
+(`run`, `scheduled-run`) exits 1 exactly when it is `failed`. A run is `failed` when:
 
 1. a task ended non-zero and **no dependent whose edge to it accepts `failed`** (`when: failed`,
    or `completed`) **ran** — nobody took the failure over; a failed leaf is the simplest case, or
@@ -151,15 +151,13 @@ run_id)`.
 - **Status while waiting.** The run row (`job_runs`) is inserted `pending` by its caller before
   `run_job` is called (the API, a trigger run, `dataforge run`), and `run_job` sets `running` only after
   it got the lock. A queued run therefore stays `pending`; the Jobs panel shows it as `aguardando`
-  (`gui/panels/jobs.py`). The API publishes the `pending` event when it accepts the run. Exception:
-  `dataforge jobs run` inserts no `job_runs` row (it runs under a synthesized `local-...` run_id), so a
-  queued `jobs run` is not visible in the Jobs panel at all.
+  (`gui/panels/jobs.py`). The API publishes the `pending` event when it accepts the run.
 - **Refusing instead of waiting (df-8x0m.23.56).** `run_job(..., wait=False)` / `workspace_run_lock(wait=False)`
   raise `WorkspaceBusy` when the first non-blocking try finds the lock taken; `dataforge run --if-busy refuse`
   uses it and ends the request's row `refused`. Contract: [engine-interface](../architecture-v2/engine-interface.md).
 - **Telling the terminal.** `run_job(..., on_wait=...)` passes `on_wait` to `workspace_run_lock` /
   `file_lock`, which call it **once**, when the first non-blocking try finds the lock taken (never when
-  it is free, never on reentry). `dataforge run` and `dataforge jobs run` pass a callback that prints
+  it is free, never on reentry). `dataforge run` passes a callback that prints
   `aguardando outro job do workspace terminar…`, so a CLI run that waits says so instead of hanging
   silently.
 - **Limitation: a fila não atravessa WSL ↔ Windows.** The lock only works between processes of the
