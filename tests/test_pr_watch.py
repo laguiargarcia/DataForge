@@ -170,6 +170,13 @@ def test_a_failed_sonar_check_says_why_its_gate_failed(fake):
     assert "issue python:S1 MAJOR scripts/a.py:3 m" in text
 
 
+def test_a_gate_none_says_to_run_sonar_again(fake):
+    answers = sonar_clean()
+    answers["qualitygates/project_status"] = {"projectStatus": {"status": "NONE"}}
+    fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)], sonar=answers))
+    assert "gate NONE: the first analysis of a branch" in pr_watch.follow(URL, routes=[])
+
+
 def test_sonar_with_more_than_a_page_says_its_total(fake):
     answers = sonar_clean([ISSUE])
     answers["issues/search"]["paging"] = {"total": 130}
