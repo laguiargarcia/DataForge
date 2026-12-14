@@ -1236,7 +1236,8 @@ CONFERENCIA_SALDO_COLUMNS = [
 CONFERENCIA_SALDO_RULES = [
     expected_columns_rule(CONFERENCIA_SALDO_COLUMNS),
     null_rule("account_uuid"),
-    null_rule("saldo_calculado"),
+    ("saldo_calculado is null on a balance the bank does not contradict", IMPOSSIBLE,
+     ~pl.col("saldo_contraditorio") & pl.col("saldo_calculado").is_null()),
     ("more than one row per account and interval end", IMPOSSIBLE, duplicated("account_uuid", "ate")),
     ("de is not before ate", IMPOSSIBLE, pl.col("de") >= pl.col("ate")),
     ("estado is not a known state", IMPOSSIBLE,

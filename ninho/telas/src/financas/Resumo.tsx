@@ -26,8 +26,7 @@ function Faixa({ rotulo, valor, nota }: Readonly<{ rotulo: string; valor: number
 }
 
 // O saldo que o banco mandou se contradisse e o número é o calculado pelos lançamentos (df-27rx1).
-export const NOTA_SALDO_CALCULADO = 'Calculado pelos lançamentos: o saldo que o banco mandou não fecha com eles.'
-
+const NOTA_SALDO_CALCULADO = 'Calculado pelos lançamentos: o saldo que o banco mandou não fecha com eles.'
 
 function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void }>) {
   const n = c.transacoes.length

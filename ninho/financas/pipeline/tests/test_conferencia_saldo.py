@@ -116,6 +116,14 @@ def test_saldo_calculado_segue_enquanto_o_banco_contradiz():
         (-40.0, True, 0.0), (-40.0, True, 20.0), (15.0, False, 15.0)]
 
 
+def test_sem_saldo_bom_antes_nao_ha_saldo_calculado():
+    # O primeiro snapshot da conta já é contraditório: não há de onde partir até chegar um saldo que o banco não
+    # contradiz; daí em diante o cálculo volta.
+    assert _calculo(_snap_cheque(1, -40.0), _snap_cheque(2, -40.0), _snap_cheque(3, 15.0), _snap_cheque(4, -5.0),
+                    txns=[_txn("t1", BANK, "2026-06-04", -20.0, quando="2026-06-04T12:00:00Z")]) == [
+        (-40.0, True, None), (15.0, False, 15.0), (-5.0, True, -5.0)]
+
+
 @settings(max_examples=60, deadline=None)
 @given(saldos=st.lists(st.floats(-500, 500, allow_nan=False).map(lambda v: round(v, 2)), min_size=2, max_size=6))
 def test_sem_contradicao_o_calculado_e_o_saldo_do_banco(saldos):

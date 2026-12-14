@@ -194,6 +194,17 @@ def test_resumo_diz_quando_o_na_conta_e_o_saldo_calculado(cliente, monkeypatch, 
     assert (corpo["na_conta"], corpo["na_conta_corrigido"]) == (0.0, True)
 
 
+def test_resumo_de_tabela_de_antes_da_coluna_nao_falha(cliente, monkeypatch, tmp_path):
+    # Do deploy até a rodada seguinte, report_liquidity ainda não tem caixa_corrigido (df-27rx1): não é corrigido.
+    workspace = _workspace_falso(tmp_path)
+    pl.DataFrame({"anomes_key": [202603], "caixa_saldo": [1234.5], "pessoa": [IDS["ana"]]}).write_delta(
+        str(workspace / "data" / "curated" / "report_liquidity"), mode="overwrite",
+        delta_write_options={"schema_mode": "overwrite"})
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
+    assert (corpo["na_conta"], corpo["na_conta_corrigido"]) == (1234.5, False)
+
+
 def test_resumo_nao_traz_transacao_de_outro_mes(cliente, monkeypatch, tmp_path):
     monkeypatch.setenv("NINHO_WORKSPACE", str(_workspace_falso(tmp_path)))
     corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()

@@ -1,5 +1,5 @@
 import polars as pl
-from datetime import date
+from datetime import date, datetime, time, timezone
 from ninho.financas.relatorio.report_lib import liquidity_per_month
 from ninho.financas.publicadas import PUBLICADAS
 
@@ -64,11 +64,13 @@ def test_empty_snap_returns_empty_with_schema():
 
 
 def _conferencia(*linhas):
-    # Intervalos de conferencia_saldo: (conta, coletado_em, saldo_ate, saldo_contraditorio, saldo_calculado).
+    # Intervalos de conferencia_saldo: (conta, coletado_em, saldo_ate, saldo_contraditorio, saldo_calculado[, ate]).
     base = {c: None for c in SEM_CONFERENCIA.columns}
     return pl.DataFrame([base | {"account_uuid": conta, "coletado_em": dia, "saldo_ate": saldo,
-                                 "saldo_contraditorio": contraditorio, "saldo_calculado": calculado}
-                         for conta, dia, saldo, contraditorio, calculado in linhas], schema=SEM_CONFERENCIA.schema)
+                                 "saldo_contraditorio": contraditorio, "saldo_calculado": calculado,
+                                 "ate": datetime.combine(dia, time(hora), tzinfo=timezone.utc)}
+                         for conta, dia, saldo, contraditorio, calculado, *resto in linhas
+                         for hora in [resto[0] if resto else 19]], schema=SEM_CONFERENCIA.schema)
 
 
 def _caixa(saldos, conferencia):
@@ -104,4 +106,16 @@ def test_snapshot_que_a_conferencia_nao_viu_vale_como_veio():
 def test_intervalo_novo_que_nao_contradiz_vence_o_antigo():
     # Um contraditório antigo com o mesmo saldo não vale para um snapshot mais novo que o banco não contradiz.
     conf = _conferencia(("a", date(2026, 6, 10), -40.0, True, 0.0), ("a", date(2026, 6, 15), -40.0, False, -40.0))
+    assert _caixa([("a", date(2026, 6, 15), -40.0)], conf) == (-40.0, -40.0, False)
+
+
+def test_dois_snapshots_no_mesmo_dia_vale_o_mais_novo():
+    # Uma coleta à mão e a diária trazem dois snapshots no mesmo dia; o do dia é o da última coleta (o contraditório).
+    conf = _conferencia(("a", date(2026, 6, 15), -40.0, True, 0.0, 20), ("a", date(2026, 6, 15), 90.0, False, 90.0, 10))
+    assert _caixa([("a", date(2026, 6, 15), -40.0)], conf) == (0.0, 0.0, True)
+
+
+def test_contraditorio_sem_saldo_calculado_vale_como_veio():
+    # Sem base para calcular (conferencia_saldo deixa o calculado nulo), o saldo do banco fica e não há aviso.
+    conf = _conferencia(("a", date(2026, 6, 15), -40.0, True, None))
     assert _caixa([("a", date(2026, 6, 15), -40.0)], conf) == (-40.0, -40.0, False)

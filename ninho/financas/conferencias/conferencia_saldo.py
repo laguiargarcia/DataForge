@@ -25,7 +25,8 @@ Saldo contraditório (df-27rx1): um saldo negativo que o cheque especial usado, 
 (bankData.overdraftUsedLimit + unarrangedOverdraftAmount), não cobre não existe: o banco não deixa a conta
 ficar negativa sem usar o cheque especial. Em 14/12/2026 o Pluggy mandou um saldo assim, e o banco mostrava
 zero. O snapshot fica `saldo_contraditorio`, e `saldo_calculado` é o último saldo não contraditório da conta
-mais os lançamentos desde ele; num snapshot que não é contraditório é o próprio saldo. Sem os dois campos do
+mais os lançamentos desde ele; num snapshot que não é contraditório é o próprio saldo. Sem um saldo bom antes
+(o primeiro snapshot da conta já é contraditório) é nulo, e o saldo do banco vale. Sem os dois campos do
 cheque especial (outro banco, ou o registro não os traz) não se sabe, e o saldo vale como veio.
 
 A `diferenca` crua fica sempre na linha, e `coletado_em` é o dia em que o snapshot `ate` chegou pela
@@ -149,6 +150,7 @@ def conferencia_saldo(accounts_raw: pl.DataFrame, transactions: pl.DataFrame) ->
         .with_columns(
             pl.col("ate").shift(1).over("account_id").alias("de"),
             pl.col("saldo_ate").shift(1).over("account_id").alias("saldo_de"),
+            pl.col("saldo_contraditorio").shift(1).over("account_id").alias("_de_contraditorio"),
         )
         .drop_nulls("de")
     )
@@ -182,19 +184,25 @@ def conferencia_saldo(accounts_raw: pl.DataFrame, transactions: pl.DataFrame) ->
     estados, calculados = [], []
     for _, conta in out.group_by("account_id", maintain_order=True):
         estados += _estados(conta["diferenca"].to_list())
-        calculados += _calculados(conta["saldo_de"][0], conta["saldo_ate"].to_list(),
+        base = None if conta["_de_contraditorio"][0] else conta["saldo_de"][0]
+        calculados += _calculados(base, conta["saldo_ate"].to_list(),
                                   conta["soma_lancamentos"].to_list(), conta["saldo_contraditorio"].to_list())
     return out.with_columns(pl.Series("estado", estados, dtype=pl.String),
                             pl.Series("saldo_calculado", calculados, dtype=pl.Float64),
                             ).select(list(COLUNAS)).cast(COLUNAS)
 
 
-def _calculados(saldo_inicial: float, saldos: list[float], somas: list[float], contraditorios: list[bool]) -> list[float]:
+def _calculados(base: float | None, saldos: list[float], somas: list[float],
+                contraditorios: list[bool]) -> list[float | None]:
     # O saldo calculado de cada snapshot de uma conta, na ordem: o do banco quando não é contraditório; senão o
-    # calculado do anterior mais os lançamentos do intervalo. O primeiro intervalo parte do saldo_de dele.
-    calculados, anterior = [], saldo_inicial
+    # calculado do anterior mais os lançamentos do intervalo. O primeiro intervalo parte do saldo_de dele; sem
+    # base (o primeiro snapshot da conta já é contraditório) não há o que calcular até chegar um saldo bom.
+    calculados, anterior = [], base
     for saldo, soma, contraditorio in zip(saldos, somas, contraditorios, strict=True):
-        anterior = round(anterior + soma, 2) if contraditorio else saldo
+        if not contraditorio:
+            anterior = saldo
+        elif anterior is not None:
+            anterior = round(anterior + soma, 2)
         calculados.append(anterior)
     return calculados
 

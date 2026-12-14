@@ -117,7 +117,9 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
     saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_mes("grupo", "categoria", "valor")).filter(
         pl.col("grupo") != GRUPO_ENTRADAS).to_dicts(), key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
     fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
-    conta = _ler(workspace, NA_CONTA[0], do_mes(NA_CONTA[1], NA_CONTA_CORRIGIDO[1]))
+    # A report_liquidity written before df-27rx1 has no caixa_corrigido until the next run: not corrected.
+    conta = _ler(workspace, NA_CONTA[0], lambda t: do_mes(NA_CONTA[1], NA_CONTA_CORRIGIDO[1])(
+        t if NA_CONTA_CORRIGIDO[1] in t.collect_schema() else t.with_columns(pl.lit(False).alias(NA_CONTA_CORRIGIDO[1]))))
     na_conta = figura(conta, NA_CONTA[1])
     na_conta_corrigido = bool(figura(conta, NA_CONTA_CORRIGIDO[1]))
     investido = figura(_ler(workspace, INVESTIDO[0], do_mes(INVESTIDO[1])), INVESTIDO[1])

@@ -59,13 +59,16 @@ def _saldo_calculado(snap: pl.DataFrame, conferencia: pl.DataFrame) -> pl.DataFr
     A snapshot takes the conferência interval of the same account that ended last on or before its day
     (`coletado_em`), and only when that interval's `saldo_ate` is the snapshot's balance: the same bank
     snapshot (a day that repeats it, too). When that interval is `saldo_contraditorio`, `available` and
-    `balance` become its `saldo_calculado` and `caixa_corrigido` is True. A snapshot the conferência has
+    `balance` become its `saldo_calculado` and `caixa_corrigido` is True; with no calculated balance (no base to
+    start from) the bank's stays. A snapshot the conferência has
     not seen (it failed this run) keeps the bank's balance.
     """
-    intervalos = (conferencia.select("account_uuid", pl.col("coletado_em").alias("snapshot_date"), "saldo_ate",
-                                     "saldo_contraditorio", "saldo_calculado")
-                  .sort("snapshot_date"))
-    corrigido = (pl.col("saldo_contraditorio")
+    # Two snapshots that first arrived the same day (a run by hand and the daily one): by `ate`, so the
+    # backward as-of takes the later one, the day's last fetch, as fact_balance_snapshot does.
+    intervalos = (conferencia.sort("coletado_em", "ate")
+                  .select("account_uuid", pl.col("coletado_em").alias("snapshot_date"), "saldo_ate",
+                          "saldo_contraditorio", "saldo_calculado"))
+    corrigido = (pl.col("saldo_contraditorio") & pl.col("saldo_calculado").is_not_null()
                  & ((pl.col("saldo_ate") - pl.col("balance")).abs() < _MEIO_CENTAVO)).fill_null(False)
     return (
         snap.sort("snapshot_date")

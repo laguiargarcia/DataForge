@@ -110,6 +110,20 @@ def _curated(tmp_path):
     _semear(tmp_path, tabelas, {"banco": "pessoa-ana", "cartao": "pessoa-ana"})
 
 
+def test_o_report_conta_o_saldo_calculado_da_conferencia_gravada(tmp_path):
+    """df-27rx1, a task inteira: a conferência gravada em Delta diz que o saldo de 750 da conta é contraditório e
+    calcula 0; o report_liquidity da dona conta 0 e marca o mês corrigido."""
+    _curated(tmp_path)
+    linha = {c: None for c in SEM_CONFERENCIA.columns} | {
+        "account_uuid": "banco", "pessoa": "pessoa-ana", "coletado_em": date(2026, 6, 30), "saldo_ate": 750.0,
+        "saldo_contraditorio": True, "saldo_calculado": 0.0}
+    seed(tmp_path, "curated", "conferencia_saldo", pl.DataFrame([linha], schema=SEM_CONFERENCIA.schema))
+    run_script("report", "classify", _ARGV, tmp_path)
+    run_script("report", "report_curated", _ARGV, tmp_path)
+    liq = read(tmp_path, "curated", "report_liquidity").filter(pl.col("anomes_key") == 202606)
+    assert liq.select("pessoa", "caixa_saldo", "caixa_corrigido").rows() == [("pessoa-ana", 0.0, True)]
+
+
 def test_o_report_grava_as_tabelas_do_resumo_sobre_um_curated_inventado(tmp_path, capsys):
     _curated(tmp_path)
     run_script("report", "classify", _ARGV, tmp_path)
