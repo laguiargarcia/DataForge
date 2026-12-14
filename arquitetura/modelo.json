@@ -901,7 +901,7 @@
       "title": "Regras de conferência e extrato"
     },
     {
-      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) e uma segunda fonte entra pelo mesmo lugar (df-8x0m.23.10)",
+      "description": "Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) (df-8x0m.23.78); outra fonte entra pelo seu próprio caminho (raw-and-sources.md)",
       "id": "casaAlvo.pipelineAlvo.landingAlvo",
       "kind": "componente",
       "links": [
@@ -911,7 +911,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.10",
+        "bead": "df-8x0m.23.78",
         "codigo": "ninho/financas/pipeline/scripts/landing"
       },
       "tags": [
@@ -2182,7 +2182,7 @@
       "title": "Outra pessoa da casa"
     },
     {
-      "description": "Segunda fonte de dados, que entra pelo mesmo lugar que o Pluggy",
+      "description": "Segunda fonte de dados: o arquivo do banco (fatura PDF/OFX/CSV, extrato OFX/CSV), pelo seu próprio caminho, conciliado com o Pluggy",
       "id": "outrasFontesAlvo",
       "kind": "sistemaExterno",
       "links": [
@@ -2192,7 +2192,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.10"
+        "bead": "df-lxdb"
       },
       "tags": [
         "novo"
@@ -3107,7 +3107,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.10"
+        "bead": "df-8x0m.23.78"
       },
       "source": "casaAlvo.pipelineAlvo",
       "tags": [
@@ -3123,7 +3123,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.10"
+        "bead": "df-lxdb"
       },
       "source": "casaAlvo.pipelineAlvo",
       "tags": [
@@ -3281,7 +3281,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.10",
+        "bead": "df-8x0m.23.78",
         "codigo": "ninho/financas/pipeline/scripts/landing/landing2raw.py"
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
@@ -3298,7 +3298,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.10"
+        "bead": "df-lxdb"
       },
       "source": "casaAlvo.pipelineAlvo.landingAlvo",
       "tags": [

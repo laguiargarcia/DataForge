@@ -118,7 +118,7 @@ def live_sessions(worktree: Path, entries: dict[str, dict]) -> list[dict]:
     for e in entries.values():
         held = e.get("worktrees", {}).get(str(worktree))
         inside = e.get("cwd") and state.is_within(Path(e["cwd"]), worktree)
-        if (held or inside) and state.entry_alive(e):
+        if (held or inside) and state.holds_work(e):
             agent = (held or {}).get("agent") or None
             found.append({"session_id": e["session_id"], "actor": e.get("actor"), "bead": e.get("bead"),
                           "pid": e.get("pid"), "host": e.get("host"), "since": (held or {}).get("at"),

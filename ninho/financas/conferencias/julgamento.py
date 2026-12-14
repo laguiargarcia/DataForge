@@ -72,12 +72,17 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     então duas compras iguais no mesmo dia sob o id velho e uma sob o novo deixam uma das velhas. Toda versão do
     raw conta, não só a mais nova: quando o Pluggy reescreve depois a descrição do id novo, a cópia velha continua
     gêmea. O que só o id velho tem (os dias antes da janela nova, ou uma linha que o Pluggy não trouxe de novo)
-    não é gêmeo, nem nenhum id que a conta atual já trouxe. Numa geração, os ids de uma chave contam do que veio
+    não é gêmeo, nem nenhum id que a conta atual já trouxe, nem o pendente que parou antes da última coleta da
+    sua geração: ele já foi substituído ou largado, e a substituição o liga ao sucessor (df-iymta). O lançado que
+    parou segue podendo ser gêmeo: o Pluggy larga lançado que o banco ainda tem (R1), a recriação o traz de novo,
+    e a substituição não liga lançado. Numa geração, os ids de uma chave contam do que veio
     por último ao que parou antes e, empatando, o lançado antes do pendente: o pendente que parou não leva a vez
     do lançado que a conta nova trouxe de novo. Os gêmeos de uma chave, nessa ordem, tomam cada um o seu par em
     cada geração mais nova, o que apareceu primeiro entre os que ainda não têm cópia e, empatando, o do mesmo
     status que a cópia (Lucas, 2026-12-14: o pendente da conta velha é o pendente que a recriação trouxe, não o
-    lançado que veio junto); vale como o par da geração mais nova que lhe deu um. A cópia volta na recriação, e o
+    lançado que veio junto); vale como o par da geração mais próxima da sua que lhe deu um, não o da
+    conta atual: com três gerações, a cópia da mais velha não herda a presença do pendente da atual, e o que
+    a do meio substituiu se liga pela substituição (df-mlv8r). A cópia volta na recriação, e o
     id que veio depois (um pendente recriado ou o lançado dele) é outro elo, que a substituição julga.
     """
     chave = ["accountId", "date", "amount", "description"]
@@ -87,7 +92,7 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
         .with_columns((pl.col("original_account") != pl.col("accountId")).alias("velha"))
         .sort(["accountId", "velha", "ultima", "original_account"], descending=[False, False, True, False])
         .with_columns(pl.int_range(pl.len()).over("accountId").alias("geracao"))
-        .select("accountId", "original_account", "geracao")
+        .select("accountId", "original_account", "geracao", "ultima")
     )
     ids = (
         versoes.with_columns(pl.col("ingested_at").min().over("id").alias("primeira_do_id"),
@@ -102,7 +107,8 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     da_conta_atual = set(ids.filter(pl.col("geracao") == 0)["id"])
     livres: dict[tuple, list[dict]] = {}   # os pares ainda sem cópia, por geração da cópia, chave e geração do par
     achados = []
-    for copia in ids.sort(["ultima_do_id", "lancado", "id"], descending=[True, True, False]).iter_rows(named=True):
+    for copia in (ids.filter((pl.col("ultima_do_id") == pl.col("ultima")) | pl.col("lancado"))
+                  .sort(["ultima_do_id", "lancado", "id"], descending=[True, True, False]).iter_rows(named=True)):
         k = tuple(copia[c] for c in chave)
         for geracao_viva in range(copia["geracao"]):
             fila = livres.setdefault((copia["geracao"], *k, geracao_viva), list(por_chave.get((*k, geracao_viva), [])))
@@ -115,7 +121,7 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
                 achados.append((copia["id"], geracao_viva, par["id"]))
     return (
         pl.DataFrame(achados, schema={"id": pl.Utf8, "geracao_viva": pl.Int64, "vale_como": pl.Utf8}, orient="row")
-        .sort("id", "geracao_viva", "vale_como")
+        .sort("id", "geracao_viva", "vale_como", descending=[False, True, False])
         .unique("id", keep="first", maintain_order=True)
         .select("id", "vale_como")
     )

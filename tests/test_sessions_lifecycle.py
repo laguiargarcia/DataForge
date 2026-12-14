@@ -7,6 +7,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -30,6 +31,19 @@ def no_prod(monkeypatch, tmp_path):
     monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
 
 
+@pytest.fixture(autouse=True)
+def claude_config(monkeypatch, tmp_path):
+    """Claude Code's config dir: transcripts are read only under its projects/."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    return tmp_path / "projects" / "-repo"
+
+
+@pytest.fixture(autouse=True)
+def no_fork_wait(monkeypatch):
+    """A fork whose old session is not found gives up at once (the real hook waits for its record)."""
+    monkeypatch.setattr(lifecycle, "FORK_WAIT", 0)
+
+
 @pytest.fixture
 def repo(tmp_path):
     return make_repo(tmp_path)
@@ -47,10 +61,24 @@ def start(repo, event, tmp_path, env=None):
     return text, env_file
 
 
+def continued(folder, old, new):
+    """The transcript of session `old` after Claude Code moved it to the background as `new`."""
+    path = folder / f"{old}.jsonl"
+    records = [{"type": "user", "sessionId": old, "timestamp": "2026-01-01T10:00:00.000Z"},
+               {"type": "continued-in", "sessionId": old, "continuedInSessionId": new, "timestamp": "2026-01-01T10:05:00.000Z"},
+               {"type": "user", "sessionId": old, "timestamp": "2026-01-01T10:04:59.000Z"},  # interrupted by the move
+               {"type": "queue-operation", "operation": "enqueue", "sessionId": old}]
+    write(path, "".join(json.dumps(r) + "\n" for r in records))
+    return path
+
+
 def exported(env_file):
-    """What a Bash command would see after sourcing the env file."""
+    """What the env file gives a Bash command. The shell starts with PATH and HOME only: the test's own
+    environment (a Claude Code session exports what its SessionStart hooks set) must not answer for the
+    file (df-7eb7h)."""
+    bare = {key: os.environ[key] for key in ("PATH", "HOME") if key in os.environ}
     out = subprocess.run(["bash", "-c", f"source {shlex.quote(str(env_file))}; env"],
-                         capture_output=True, text=True, check=True).stdout
+                         capture_output=True, text=True, check=True, env=bare).stdout
     return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
 
@@ -105,6 +133,82 @@ def test_start_says_nothing_about_dead_sessions(repo, tmp_path):
     wt = add_worktree(repo, "df-abc1")
     register(repo, OTHER_SESSION, worktrees=[wt], pid=dead_pid())
     assert start(repo, start_event(repo), tmp_path)[0] == ""
+
+
+def test_a_fork_takes_over_the_worktrees_of_the_session_it_continues(repo, tmp_path, claude_config):
+    held, started_in = add_worktree(repo, "df-abc1"), add_worktree(repo, "df-abc2")
+    old = continued(claude_config, OTHER_SESSION, ME)
+    register(repo, OTHER_SESSION, worktrees=[held], cwd=started_in, transcript_path=old)  # its process lives on
+    text, _ = start(repo, start_event(started_in, source="fork"), tmp_path)
+    entries = state.load_entries(state.Repo(repo))
+    assert set(entries[ME]["worktrees"]) == {str(held), str(started_in)}
+    assert entries[ME]["continued_from"] == OTHER_SESSION
+    assert entries[OTHER_SESSION]["continued_in"] == ME
+    for wt in (held, started_in):
+        assert state.holders(wt, ME, None, entries) == []  # the guard lets the fork work there
+        assert [s["session_id"] for s in board.live_sessions(wt, entries)] == [ME]
+    assert text == ""  # the old process is not another live session
+
+
+def test_a_fork_that_starts_before_the_old_session_wrote_its_record_waits_for_it(repo, tmp_path, claude_config, monkeypatch):
+    wt = add_worktree(repo, "df-abc1")
+    old = claude_config / f"{OTHER_SESSION}.jsonl"
+    write(old, json.dumps({"type": "user", "sessionId": OTHER_SESSION}) + "\n")
+    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=old)
+    monkeypatch.setattr(lifecycle, "FORK_WAIT", 10)
+    late = threading.Timer(0.5, lambda: continued(claude_config, OTHER_SESSION, ME))
+    late.start()
+    start(repo, start_event(repo, source="fork"), tmp_path)
+    late.join()
+    assert str(wt) in state.load_entries(state.Repo(repo))[ME]["worktrees"]
+
+
+def test_a_session_resumed_after_it_moved_holds_its_worktrees_again(repo, tmp_path, claude_config):
+    wt = add_worktree(repo, "df-abc1")
+    old = continued(claude_config, OTHER_SESSION, ME)
+    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=old, continued_in=ME)
+    with open(old, "a", encoding="utf-8") as f:  # the user resumed it: a new turn in the same transcript
+        f.write(json.dumps({"type": "user", "sessionId": OTHER_SESSION, "timestamp": "2026-01-01T11:00:00.000Z"}) + "\n")
+    assert state.continued_in(str(old)) is None
+    outside = tmp_path / "elsewhere" / f"{OTHER_SESSION}.jsonl"
+    write(outside, old.read_text(encoding="utf-8").splitlines()[1] + "\n")
+    assert state.continued_in(str(outside)) is None  # only Claude Code's own transcripts are read
+    start(repo, start_event(repo, session=OTHER_SESSION, source="resume") | {"transcript_path": str(old)}, tmp_path)
+    entries = state.load_entries(state.Repo(repo))
+    assert "continued_in" not in entries[OTHER_SESSION]
+    assert [s["session_id"] for s in board.live_sessions(wt, entries)] == [OTHER_SESSION]
+
+
+def test_a_report_nobody_took_for_a_week_is_dropped(repo, tmp_path):
+    r = state.Repo(repo)
+    state.leave_report(r, "https://github.com/o/r/pull/7", ME, None, "old news")
+    path = r.registry / state.REPORTS_DIR / "https___github.com_o_r_pull_7.json"
+    state.write_json(path, {**state.read_json(path), "at": "2026-01-01T00:00:00+00:00"})
+    assert start(repo, start_event(repo, source="resume"), tmp_path)[0] == ""
+    assert not path.exists()
+
+
+def test_a_fork_of_a_session_nobody_registered_takes_nothing(repo, tmp_path, claude_config):
+    wt = add_worktree(repo, "df-abc1")
+    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=continued(claude_config, OTHER_SESSION, "someone-else"))
+    start(repo, start_event(repo, source="fork"), tmp_path)
+    entries = state.load_entries(state.Repo(repo))
+    assert "continued_from" not in entries[ME]
+    assert "continued_in" not in entries[OTHER_SESSION]
+    assert [s["session_id"] for s in board.live_sessions(wt, entries)] == [OTHER_SESSION]
+
+
+def test_a_report_left_for_a_conversation_shows_once_where_the_conversation_is(repo, tmp_path, claude_config):
+    r = state.Repo(repo)
+    state.leave_report(r, "https://github.com/o/r/pull/7", OTHER_SESSION, str(continued(claude_config, OTHER_SESSION, ME)),
+                       "PR #7 merged and on prod")
+    state.leave_report(r, "https://github.com/o/r/pull/8", "cccccccc-3333-4000-8000-000000000003", None, "not yours")
+    text, _ = start(repo, start_event(repo, source="fork"), tmp_path)
+    assert "pr_watch.py that ended while this conversation could not be woken" in text
+    assert "PR #7 merged and on prod" in text
+    assert "not yours" not in text
+    assert start(repo, start_event(repo, source="resume"), tmp_path)[0] == ""  # taken once
+    assert [p.name for p in (r.registry / state.REPORTS_DIR).iterdir()] == ["https___github.com_o_r_pull_8.json"]
 
 
 def test_start_queues_the_bead_work_as_a_marker_except_after_compaction(repo, tmp_path):
