@@ -13,7 +13,8 @@ from hypothesis import strategies as st
 
 from tests import _delta_util
 
-from ninho.financas.conferencias.conferencia_fatura import (A_VENCER, CATEGORIAS_PAGAMENTO, COLUNAS, COPIAS_COLUNAS, FECHA,
+from ninho.financas.conferencias.conferencia_fatura import (A_VENCER, CATEGORIAS_PAGAMENTO, COLUNAS, CONTA_LANCAMENTOS,
+                                                            CONTA_PAGAMENTO, COPIAS_COLUNAS, FECHA,
                                                             HISTORICO_INCOMPLETO, JANELA_PAGAMENTO_DIAS, MAX_COMBINACOES, NAO_FECHA,
                                                             POR_FATURA_COLUNAS, SEM_TOTAL, TOLERANCIA, conferencia_fatura, copias_pela_fatura)
 
@@ -268,28 +269,39 @@ def test_propriedade_compra_copiada_muda_so_a_sua_fatura(compras, data):
 
 
 # --- cópias que a fatura prova (df-mk25) ------------------------------------------------------------------------
-# O Pluggy devolve um lançamento do cartão sob dois ids. Sai a cópia (o de createdAt mais recente) só quando a
-# fatura sobra e uma única combinação de candidatos (mesma fatura, valor e tipo) soma a sobra.
+# O Pluggy devolve um lançamento do cartão sob dois ids. Sai a cópia (fica o que ainda vem e, vindo os dois, o de
+# createdAt mais antigo) só quando a fatura sobra e uma única combinação de candidatos (mesma fatura, valor e
+# tipo) soma a sobra.
 
-_LANC_COPIA_SCHEMA = _LANC_SCHEMA | {"id": pl.Utf8, "txn_type": pl.Utf8, "createdAt": pl.Utf8}
+_LANC_COPIA_SCHEMA = _LANC_SCHEMA | {"id": pl.Utf8, "txn_type": pl.Utf8, "createdAt": pl.Utf8, "ultima_coleta": pl.Utf8}
 CEDO, TARDE = "2026-03-20T10:00:00.000Z", "2026-05-02T08:30:00.000Z"
+# A coleta mais nova (o dia dela é HOJE) e uma de antes, para o id que parou de vir.
+COLETA, COLETA_ANTES = "2026-06-30T09:00:00+00:00", "2026-06-20T09:00:00+00:00"
 
 
 def _lanc_c(*rows):
-    # (id, date, amount, categoryId, cc_bill_id, createdAt[, txn_type]): o tipo sai do sinal, como no cartão.
+    # (id, date, amount, categoryId, cc_bill_id, createdAt[, txn_type]): o tipo sai do sinal, como no cartão; todos
+    # vêm na coleta mais nova.
     return pl.DataFrame(
         [(CARTAO, _d(r[1]), r[2], r[3], r[4], r[0], r[6] if len(r) > 6 else ("DEBIT" if r[2] > 0 else "CREDIT"),
-          r[5]) for r in rows], schema=_LANC_COPIA_SCHEMA, orient="row")
+          r[5], COLETA) for r in rows], schema=_LANC_COPIA_SCHEMA, orient="row")
 
 
-def _copias(faturas, lancamentos, bills=None):
+def _pararam(lancamentos, *ids):
+    # Os ids que não vêm desde COLETA_ANTES.
+    return lancamentos.with_columns(pl.when(pl.col("id").is_in(ids)).then(pl.lit(COLETA_ANTES))
+                                    .otherwise("ultima_coleta").alias("ultima_coleta"))
+
+
+def _copias(faturas, lancamentos, bills=None, coleta=COLETA):
     if bills is None:
         bills = faturas.select("statement_id", "account_uuid", "due_date").rename({"statement_id": "id"})
-    copias, por_fatura = copias_pela_fatura(faturas, bills, lancamentos, HOJE)
+    copias, por_fatura = copias_pela_fatura(faturas, bills, lancamentos, coleta)
     assert copias.schema == pl.Schema(COPIAS_COLUNAS)
     assert por_fatura.schema == pl.Schema(POR_FATURA_COLUNAS)
     return (sorted(copias.select("id", "mantido").rows()),
-            {r["statement_id"]: (r["candidatos"], r["removidos"], r["retida"]) for r in por_fatura.to_dicts()})
+            {(r["statement_id"], r["conta"]): (r["candidatos"], r["removidos"], r["retida"])
+             for r in por_fatura.to_dicts()})
 
 
 F4 = _faturas(("f4", "2026-04-17", 150.0))
@@ -299,7 +311,7 @@ BASE = (("a", "2026-03-01", 10.0, COMPRA, "f4", CEDO), ("b", "2026-03-20", 140.0
 def test_copia_que_a_fatura_prova_sai_e_fica_a_criada_primeiro():
     # A cópia vem com outra data e é a criada depois: o dia não entra na chave.
     assert _copias(F4, _lanc_c(*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", TARDE))) == (
-        [("c", "b")], {"f4": (2, 1, False)})
+        [("c", "b")], {("f4", CONTA_LANCAMENTOS): (2, 1, False)})
 
 
 def test_fica_a_criada_primeiro_tambem_quando_vem_depois_na_lista():
@@ -322,7 +334,7 @@ def test_compra_repetida_de_verdade_numa_fatura_que_fecha_fica():
 def test_sobra_que_nao_e_de_copia_nao_tira_nada_e_nao_e_achado():
     # Sobram 145, os candidatos só explicam 140: a conferência mostra a fatura; nada sai.
     rows = (*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", TARDE), ("d", "2026-03-22", 5.0, COMPRA, "f4", CEDO))
-    assert _copias(F4, _lanc_c(*rows)) == ([], {"f4": (2, 0, False)})
+    assert _copias(F4, _lanc_c(*rows)) == ([], {("f4", CONTA_LANCAMENTOS): (2, 0, False)})
 
 
 def test_mais_de_uma_combinacao_retem_a_fatura():
@@ -330,7 +342,7 @@ def test_mais_de_uma_combinacao_retem_a_fatura():
     rows = (("a", "2026-03-01", 30.0, COMPRA, "f4", CEDO), ("b", "2026-03-02", 30.0, COMPRA, "f4", TARDE),
             ("c", "2026-03-03", 30.0, COMPRA, "f4", "2026-07-01T00:00:00.000Z"),
             ("d", "2026-03-04", 60.0, COMPRA, "f4", CEDO), ("e", "2026-03-05", 60.0, COMPRA, "f4", TARDE))
-    assert _copias(_faturas(("f4", "2026-04-17", 150.0)), _lanc_c(*rows)) == ([], {"f4": (5, 0, True)})
+    assert _copias(_faturas(("f4", "2026-04-17", 150.0)), _lanc_c(*rows)) == ([], {("f4", CONTA_LANCAMENTOS): (5, 0, True)})
 
 
 def test_combinacoes_demais_retem_a_fatura():
@@ -338,23 +350,23 @@ def test_combinacoes_demais_retem_a_fatura():
     n = (MAX_COMBINACOES - 1).bit_length() + 1
     rows = [(f"{k}{i}", "2026-03-01", float(k + 1), COMPRA, "f4", (CEDO, TARDE)[i]) for k in range(n) for i in (0, 1)]
     total = sum(k + 1 for k in range(n))
-    assert _copias(_faturas(("f4", "2026-04-17", float(total))), _lanc_c(*rows)) == ([], {"f4": (2 * n, 0, True)})
+    assert _copias(_faturas(("f4", "2026-04-17", float(total))), _lanc_c(*rows)) == ([], {("f4", CONTA_LANCAMENTOS): (2 * n, 0, True)})
 
 
 def test_createdat_ausente_ou_igual_retem_a_fatura():
     for criado in (None, CEDO):
         rows = (*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", criado))
-        assert _copias(F4, _lanc_c(*rows)) == ([], {"f4": (2, 0, True)})
+        assert _copias(F4, _lanc_c(*rows)) == ([], {("f4", CONTA_LANCAMENTOS): (2, 0, True)})
 
 
 def test_createdat_que_nao_le_retem_a_fatura():
     rows = (*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", "ontem"))
-    assert _copias(F4, _lanc_c(*rows)) == ([], {"f4": (2, 0, True)})
+    assert _copias(F4, _lanc_c(*rows)) == ([], {("f4", CONTA_LANCAMENTOS): (2, 0, True)})
 
 
 def test_duas_copias_em_grupos_diferentes_saem_juntas():
     rows = (*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", TARDE), ("d", "2026-03-01", 10.0, COMPRA, "f4", TARDE))
-    assert _copias(F4, _lanc_c(*rows)) == ([("c", "b"), ("d", "a")], {"f4": (4, 2, False)})
+    assert _copias(F4, _lanc_c(*rows)) == ([("c", "b"), ("d", "a")], {("f4", CONTA_LANCAMENTOS): (4, 2, False)})
 
 
 def test_estorno_copiado_sai_e_estorno_de_compra_nao_e_copia():
@@ -364,7 +376,7 @@ def test_estorno_copiado_sai_e_estorno_de_compra_nao_e_copia():
     rows = (("a", "2026-03-01", 140.0, COMPRA, "f4", CEDO), ("e", "2026-03-05", -20.0, ESTORNO, "f4", CEDO))
     assert _copias(f, _lanc_c(*rows)) == ([], {})
     copia = ("e2", "2026-03-05", -20.0, ESTORNO, "f4", TARDE)
-    assert _copias(_faturas(("f4", "2026-04-17", 120.0)), _lanc_c(*rows, copia)) == ([("e2", "e")], {"f4": (2, 1, False)})
+    assert _copias(_faturas(("f4", "2026-04-17", 120.0)), _lanc_c(*rows, copia)) == ([("e2", "e")], {("f4", CONTA_LANCAMENTOS): (2, 1, False)})
 
 
 def test_tipo_diferente_nao_e_o_mesmo_grupo():
@@ -372,16 +384,68 @@ def test_tipo_diferente_nao_e_o_mesmo_grupo():
     assert _copias(F4, _lanc_c(*rows)) == ([], {})
 
 
-def test_pagamento_de_fatura_nunca_e_candidato():
+def test_pagamento_de_fatura_nao_e_candidato_de_compra_e_sai_pela_conta_do_pagamento():
     rows = (*BASE, ("p1", "2026-04-17", -150.0, PAGAMENTO, "f4", CEDO), ("p2", "2026-04-17", -150.0, PAGAMENTO, "f4", TARDE),
             ("c", "2026-03-21", 140.0, COMPRA, "f4", TARDE))
-    assert _copias(F4, _lanc_c(*rows))[0] == [("c", "b")]
+    assert _copias(F4, _lanc_c(*rows)) == ([("c", "b"), ("p2", "p1")], {
+        ("f4", CONTA_LANCAMENTOS): (2, 1, False), ("f4", CONTA_PAGAMENTO): (2, 1, False)})
+
+
+# A cópia de pagamento de fatura (df-75ol): o cartão tem pagamento a mais, diferenca_pagamento negativa.
+PAGO = (("p1", "2026-04-17", -150.0, PAGAMENTO, "f4", CEDO),)
+
+
+def test_fatura_fechada_com_um_pagamento_a_mais_igual_a_outro_aponta_a_copia():
+    copia = ("p2", "2026-04-18", -150.0, PAGAMENTO_DESDE_JULHO, None, TARDE)
+    assert _copias(F4, _lanc_c(*BASE, *PAGO, copia)) == ([("p2", "p1")], {("f4", CONTA_PAGAMENTO): (2, 1, False)})
+
+
+def test_pagamento_repetido_de_verdade_numa_fatura_paga_fica():
+    # Dois pagamentos de 75 pagam a fatura de 150: a conta do pagamento fecha.
+    rows = (("p1", "2026-04-15", -75.0, PAGAMENTO, "f4", CEDO), ("p2", "2026-04-17", -75.0, PAGAMENTO, "f4", TARDE))
+    assert _copias(F4, _lanc_c(*BASE, *rows)) == ([], {})
+
+
+def test_pagamentos_com_combinacao_ambigua_nao_apontam_nada():
+    # Sobram 60 de pagamento: duas cópias de 30 ou uma de 60.
+    rows = (("p1", "2026-04-15", -30.0, PAGAMENTO, "f4", CEDO), ("p2", "2026-04-15", -30.0, PAGAMENTO, "f4", TARDE),
+            ("p3", "2026-04-16", -30.0, PAGAMENTO, "f4", "2026-07-01T00:00:00.000Z"),
+            ("p4", "2026-04-17", -60.0, PAGAMENTO, "f4", CEDO), ("p5", "2026-04-17", -60.0, PAGAMENTO, "f4", TARDE))
+    assert _copias(F4, _lanc_c(*BASE, *rows)) == ([], {("f4", CONTA_PAGAMENTO): (5, 0, True)})
+
+
+def test_fica_o_id_que_ainda_vem_mesmo_criado_depois():
+    compra = _lanc_c(*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", TARDE))
+    assert _copias(F4, _pararam(compra, "b"))[0] == [("b", "c")]
+    pagamento = _lanc_c(*BASE, *PAGO, ("p2", "2026-04-17", -150.0, PAGAMENTO, "f4", TARDE))
+    assert _copias(F4, _pararam(pagamento, "p1"))[0] == [("p1", "p2")]
+
+
+def test_vindo_os_dois_fica_o_criado_primeiro():
+    pagamento = _lanc_c(*BASE, ("p2", "2026-04-17", -150.0, PAGAMENTO, "f4", TARDE), *PAGO)
+    assert _copias(F4, pagamento)[0] == [("p2", "p1")]
+
+
+def test_createdat_igual_com_um_que_parou_de_vir_tem_ordem_clara():
+    compra = _lanc_c(*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4", CEDO))
+    assert _copias(F4, compra) == ([], {("f4", CONTA_LANCAMENTOS): (2, 0, True)})
+    assert _copias(F4, _pararam(compra, "b")) == ([("b", "c")], {("f4", CONTA_LANCAMENTOS): (2, 1, False)})
+
+
+def test_o_hoje_do_a_vencer_e_a_coleta_mais_nova():
+    # Pagamento a mais no vencimento: com a coleta mais nova dentro da janela do pagamento a conta está a vencer
+    # e nada sai; depois da janela, a cópia sai. O relógio da rodada não entra.
+    rows = _lanc_c(*BASE, *PAGO, ("p2", "2026-04-17", -150.0, PAGAMENTO, "f4", TARDE))
+    dentro = (date(2026, 4, 17) + timedelta(days=JANELA_PAGAMENTO_DIAS)).isoformat() + "T23:00:00+00:00"
+    assert _copias(F4, rows, coleta=dentro) == ([], {})
+    depois = (date(2026, 4, 18) + timedelta(days=JANELA_PAGAMENTO_DIAS)).isoformat()
+    assert _copias(F4, rows, coleta=depois)[0] == [("p2", "p1")]
 
 
 def test_copias_sob_gemeos_reemitidos_sao_da_mesma_fatura():
     bills = _bills(("f4", "2026-04-17"), ("f4-reemitida", "2026-04-17"))
     rows = (*BASE, ("c", "2026-03-21", 140.0, COMPRA, "f4-reemitida", TARDE))
-    assert _copias(F4, _lanc_c(*rows), bills) == ([("c", "b")], {"f4": (2, 1, False)})
+    assert _copias(F4, _lanc_c(*rows), bills) == ([("c", "b")], {("f4", CONTA_LANCAMENTOS): (2, 1, False)})
 
 
 def test_fatura_aberta_ou_com_historico_incompleto_nao_perde_nada():

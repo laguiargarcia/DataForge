@@ -26,9 +26,10 @@ Estados (cada conta tem o seu):
 - sem_total: a fatura não tem total;
 - nao_fecha: o resto.
 
-conferencia_fatura só mede: não altera lançamento nenhum (df-z4fh). copias_pela_fatura usa a mesma conta para
-decidir as cópias que a fatura prova (df-mk25): o Pluggy devolve um lançamento do cartão sob dois ids, a fatura
-sobra exatamente o valor da cópia, e o raw2cleansed tira as que esta função aponta. Funções puras, sem I/O.
+conferencia_fatura só mede: não altera lançamento nenhum (df-z4fh). copias_pela_fatura usa as mesmas duas contas
+para decidir as cópias que a fatura prova: o Pluggy devolve um lançamento do cartão sob dois ids (uma compra,
+df-mk25; um pagamento de fatura, df-75ol), a fatura sobra exatamente o valor da cópia, e o raw2cleansed tira as
+que esta função aponta. Funções puras, sem I/O.
 """
 import itertools
 from datetime import date, timedelta
@@ -101,7 +102,7 @@ def _lancamentos_por_fatura(lancamentos: pl.DataFrame, mapa: pl.DataFrame) -> pl
     )
 
 
-def _pagamentos_por_fatura(lancamentos: pl.DataFrame, faturas: pl.DataFrame) -> pl.DataFrame:
+def _pagamentos_com_fatura(lancamentos: pl.DataFrame, faturas: pl.DataFrame) -> pl.DataFrame:
     # Cada pagamento vai para a fatura da mesma conta com o vencimento mais perto da data dele, dentro da
     # janela; fora dela não conta para fatura nenhuma.
     vencimentos = faturas.select("account_uuid", "statement_id", "due_date").drop_nulls("due_date")
@@ -110,6 +111,13 @@ def _pagamentos_por_fatura(lancamentos: pl.DataFrame, faturas: pl.DataFrame) -> 
         .join_asof(vencimentos.sort("due_date"), left_on="date", right_on="due_date", by="account_uuid",
                    strategy="nearest", tolerance=timedelta(days=JANELA_PAGAMENTO_DIAS), check_sortedness=False)
         .drop_nulls("statement_id")
+        .drop("due_date")
+    )
+
+
+def _pagamentos_por_fatura(lancamentos: pl.DataFrame, faturas: pl.DataFrame) -> pl.DataFrame:
+    return (
+        _pagamentos_com_fatura(lancamentos, faturas)
         .group_by("statement_id")
         .agg((-pl.col("amount")).sum().alias("pago"), pl.len().cast(pl.Int64).alias("n_pagamentos"))
     )
@@ -168,17 +176,20 @@ def conferencia_fatura(faturas: pl.DataFrame, bills: pl.DataFrame, lancamentos: 
     )
 
 
-# Cópias que a fatura prova (df-mk25). Candidatos: lançamentos que não são pagamento, da mesma fatura (o
-# statement, gêmeos reemitidos juntos), com mesmo valor e mesmo tipo; o dia e a descrição não entram (a cópia
-# pode vir com outro texto ou outra data; uma compra repetida de verdade tem a fatura que fecha).
+# Cópias que a fatura prova. Candidatos: lançamentos da mesma fatura (o statement, gêmeos reemitidos juntos) com
+# mesmo valor e mesmo tipo, de um lado as compras e o resto (df-mk25), do outro os pagamentos de fatura que
+# contam para ela (df-75ol); o dia e a descrição não entram (a cópia pode vir com outro texto ou outra data; uma
+# compra ou um pagamento repetido de verdade tem a fatura que fecha).
 CHAVE_COPIA = ["account_uuid", "statement_id", "amount", "txn_type"]
 
 # Acima disto de combinações a fatura não diz quais são as cópias: nada sai, e a fatura vira achado.
 MAX_COMBINACOES = 4096
 
+CONTA_LANCAMENTOS, CONTA_PAGAMENTO = "lancamentos", "pagamento"
+
 COPIAS_COLUNAS = {"id": pl.String, "mantido": pl.String, "account_uuid": pl.String, "statement_id": pl.String}
-POR_FATURA_COLUNAS = {"statement_id": pl.String, "candidatos": pl.Int64, "removidos": pl.Int64,
-                      "retida": pl.Boolean}
+POR_FATURA_COLUNAS = {"statement_id": pl.String, "conta": pl.String, "candidatos": pl.Int64,
+                      "removidos": pl.Int64, "retida": pl.Boolean}
 
 
 def _centavos(valor: float) -> int:
@@ -187,63 +198,81 @@ def _centavos(valor: float) -> int:
 
 def _combinacoes(grupos: list[pl.DataFrame], sobra: int) -> list[tuple[int, ...]] | None:
     # Quantas cópias tirar de cada grupo (0 até o tamanho dele menos 1: o primeiro sempre fica) para a fatura
-    # fechar: a soma do que sai é a sobra, a até um centavo (TOLERANCIA). None quando são combinações demais.
+    # fechar: a soma do que sai (a coluna valor, positiva no que sobra) é a sobra, a até um centavo (TOLERANCIA).
+    # None quando são combinações demais.
     total = 1
     for g in grupos:
         total *= g.height
     if total > MAX_COMBINACOES:
         return None
-    valores = [_centavos(g["amount"][0]) for g in grupos]
+    valores = [_centavos(g["valor"][0]) for g in grupos]
     return [n for n in itertools.product(*(range(g.height) for g in grupos))
             if any(n) and abs(sum(k * v for k, v in zip(n, valores, strict=True)) - sobra) <= _centavos(TOLERANCIA)]
 
 
 def _ordem_clara(grupo: pl.DataFrame) -> bool:
-    # Dá para dizer qual foi criado primeiro: todo createdAt existe e nenhum se repete.
-    criado = grupo["criado"]
-    return criado.null_count() == 0 and criado.n_unique() == grupo.height
+    # Dá para dizer qual fica: nenhum par (ultima_coleta, createdAt) falta ou se repete.
+    return grupo.select("ultima_coleta", "criado").drop_nulls().unique().height == grupo.height
+
+
+def _candidatos(linhas: pl.DataFrame, valor: pl.Expr) -> pl.DataFrame:
+    return (
+        linhas.filter(pl.col("amount").is_not_null(), pl.len().over(CHAVE_COPIA) > 1)
+        .with_columns(pl.col("createdAt").str.to_datetime(strict=False, time_zone="UTC").alias("criado"),
+                      valor.alias("valor"))
+    )
+
+
+def _na_ordem_de_ficar(grupo: pl.DataFrame) -> pl.DataFrame:
+    # Primeiro o que ainda vem (a ultima_coleta mais nova); vindo os dois, o criado primeiro (createdAt lido como
+    # instante).
+    return grupo.sort(["ultima_coleta", "criado"], descending=[True, False], nulls_last=True)
 
 
 def copias_pela_fatura(faturas: pl.DataFrame, bills: pl.DataFrame, lancamentos: pl.DataFrame,
-                       hoje: date) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """As cópias que a fatura prova, e o que cada fatura com candidatos decidiu.
+                       coleta_mais_nova: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """As cópias que a fatura prova, e o que cada fatura com candidatos decidiu em cada conta.
 
-    faturas, bills e hoje: os de conferencia_fatura. lancamentos: os de conferencia_fatura mais id, txn_type
-      e createdAt (texto ISO do Pluggy).
-    Uma fatura com estado_lancamentos nao_fecha cujos lançamentos sobram perde cópias só quando uma única
-    combinação de candidatos soma a sobra; de cada grupo saem os de createdAt mais recente. Mais de uma
-    combinação, combinações demais ou createdAt ausente ou repetido: nada sai, e a fatura fica retida (um
-    achado). Nenhuma combinação: a sobra não é de cópia, nada sai e não há achado (a conferência mostra a
-    fatura). Fatura que fecha, sem total, com histórico incompleto ou ainda aberta (fora de faturas): nada sai.
+    faturas e bills: os de conferencia_fatura. lancamentos: os de conferencia_fatura mais id, txn_type,
+      createdAt (texto ISO do Pluggy) e ultima_coleta (o ingested_at da última coleta que trouxe o id).
+    coleta_mais_nova: o ingested_at da coleta mais nova; o dia dele é o "hoje" do a_vencer.
+    Cada conta da fatura decide sozinha: a dos lançamentos (estado_lancamentos nao_fecha, sobra de compra) e a
+    do pagamento (estado_pagamento nao_fecha, pagamento a mais). Uma conta que sobra perde cópias só quando uma
+    única combinação de candidatos soma a sobra; de cada grupo fica o que ainda vem e, vindo todos, o de
+    createdAt mais antigo. Mais de uma combinação, combinações demais ou a ordem sem clareza (ultima_coleta e
+    createdAt ausentes ou repetidos): nada sai, e a conta fica retida (um achado). Nenhuma combinação: a sobra
+    não é de cópia, nada sai e não há achado (a conferência mostra a fatura). Conta que fecha, sem total, com
+    histórico incompleto, a vencer ou de fatura ainda aberta (fora de faturas): nada sai.
 
     Devolve (copias, por_fatura): copias tem uma linha por id que sai (id, o id mantido do grupo, account_uuid,
-    statement_id); por_fatura, uma por fatura que não fecha e tem candidatos (statement_id, candidatos,
-    removidos, retida).
+    statement_id); por_fatura, uma por fatura e conta que não fecha e tem candidatos (statement_id, conta,
+    candidatos, removidos, retida).
     """
-    conferencia = conferencia_fatura(faturas, bills, lancamentos, hoje)
-    candidatos = (
-        lancamentos.filter(~eh_pagamento(), pl.col("amount").is_not_null())
-        .join(_fatura_de_cada_bill(faturas, bills), on="cc_bill_id")
-        .filter(pl.len().over(CHAVE_COPIA) > 1)
-        .with_columns(pl.col("createdAt").str.to_datetime(strict=False, time_zone="UTC").alias("criado"))
+    conferencia = conferencia_fatura(faturas, bills, lancamentos, date.fromisoformat(coleta_mais_nova[:10]))
+    contas = (
+        (CONTA_LANCAMENTOS, "estado_lancamentos", "diferenca_lancamentos",
+         _candidatos(lancamentos.filter(~eh_pagamento()).join(_fatura_de_cada_bill(faturas, bills), on="cc_bill_id"),
+                     pl.col("amount"))),
+        (CONTA_PAGAMENTO, "estado_pagamento", "diferenca_pagamento",
+         _candidatos(_pagamentos_com_fatura(lancamentos, faturas), -pl.col("amount"))),
     )
     copias, por_fatura = [], []
-    nao_fecham = conferencia.filter(pl.col("estado_lancamentos") == NAO_FECHA)
-    for statement_id, diferenca in nao_fecham.select("statement_id", "diferenca_lancamentos").iter_rows():
-        grupos = [g.sort("criado", nulls_last=True) for _, g in
-                  candidatos.filter(pl.col("statement_id") == statement_id)
-                  .group_by(CHAVE_COPIA, maintain_order=True)]
-        if not grupos:
-            continue
-        sols = _combinacoes(grupos, _centavos(-diferenca))
-        unica = sols is not None and len(sols) == 1
-        tirar = [(n, g) for n, g in zip(sols[0], grupos, strict=True) if n] if unica else []
-        retida = sols is None or len(sols) > 1 or not all(_ordem_clara(g) for _, g in tirar)
-        if not retida:
-            for n, g in tirar:
-                mantido = g["id"][0]
-                copias += [(i, mantido, g["account_uuid"][0], statement_id) for i in g["id"].tail(n)]
-        por_fatura.append((statement_id, sum(g.height for g in grupos),
-                           0 if retida else sum(n for n, _ in tirar), retida))
+    for conta, estado, diferenca, candidatos in contas:
+        nao_fecham = conferencia.filter(pl.col(estado) == NAO_FECHA)
+        for statement_id, sobra in nao_fecham.select("statement_id", -pl.col(diferenca)).iter_rows():
+            grupos = [_na_ordem_de_ficar(g) for _, g in candidatos.filter(pl.col("statement_id") == statement_id)
+                      .group_by(CHAVE_COPIA, maintain_order=True)]
+            if not grupos:
+                continue
+            sols = _combinacoes(grupos, _centavos(sobra))
+            unica = sols is not None and len(sols) == 1
+            tirar = [(n, g) for n, g in zip(sols[0], grupos, strict=True) if n] if unica else []
+            retida = sols is None or len(sols) > 1 or not all(_ordem_clara(g) for _, g in tirar)
+            if not retida:
+                for n, g in tirar:
+                    mantido = g["id"][0]
+                    copias += [(i, mantido, g["account_uuid"][0], statement_id) for i in g["id"].tail(n)]
+            por_fatura.append((statement_id, conta, sum(g.height for g in grupos),
+                               0 if retida else sum(n for n, _ in tirar), retida))
     return (pl.DataFrame(copias, schema=COPIAS_COLUNAS, orient="row"),
             pl.DataFrame(por_fatura, schema=POR_FATURA_COLUNAS, orient="row"))

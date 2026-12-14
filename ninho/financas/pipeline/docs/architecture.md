@@ -107,16 +107,21 @@ description VARCHAR, account VARCHAR, ingested_at
   old ids of one key, the copy is the one seen last and, when both were last seen in the same fetch, the posted one). It is judged before
   the gone ids, so a twin is neither gone nor a sign of an incomplete fetch; what only the old id has
   stays, or leaves by the rule above when it is inside the new window.
-- Copied by Pluggy, proven by the bill (DataForge df-mk25): Pluggy may return a card entry under two ids. On
-  the card rows left after the gone ids (so a pair whose first id stopped coming back keeps the second),
-  `copias_pela_fatura` (`ninho/financas/conferencias/conferencia_fatura.py`) groups the entries that are not bill payments
-  by statement (re-issued twins together, the choice of `kept_bill_ids`), amount and type; day and
-  description do not count. A closed bill whose entries exceed its total (`estado_lancamentos` `nao_fecha`,
-  the same sum as `conferencia_fatura`) loses copies only when exactly one combination of candidates adds up
-  to the excess: of each group the ones created last (`createdAt`, read as an instant) leave cleansed, and
-  the run prints `kept <id>, removed <id>` for each. More than one combination, too many, or a `createdAt`
-  missing or repeated: nothing leaves, and the check `cleansed.transactions vs bills` records a suspicious
-  finding. No combination (the excess is not a copy), a bill that closes, an open bill and one with
+- Copied by Pluggy, proven by the bill (DataForge df-mk25, df-75ol): Pluggy may return a card entry, a
+  purchase or a bill payment, under two ids. On the card rows left after the gone ids,
+  `copias_pela_fatura` (`ninho/financas/conferencias/conferencia_fatura.py`) checks each side of a closed bill
+  on its own, with the same sums as `conferencia_fatura`. Purchases: the entries that are not bill payments,
+  grouped by statement (re-issued twins together, the choice of `kept_bill_ids`), amount and type, when
+  `estado_lancamentos` is `nao_fecha` and the entries exceed the total. Payments: the bill payments that count
+  for the bill (nearest due date, within the payment window), grouped by amount, when `estado_pagamento` is
+  `nao_fecha` and the card paid more than the total. Day and description do not count. A side loses copies
+  only when exactly one combination of candidates adds up to the excess: of each group the id still coming
+  stays (the latest `ultima_coleta`, the fetch that last brought it) and, when all still come, the one created
+  first (`createdAt`, read as an instant); the others leave cleansed, and the run prints
+  `kept <id>, removed <id>` for each. More than one combination, too many, or an order that is not clear (last
+  fetch and `createdAt` missing or repeated): nothing leaves, and the check `cleansed.transactions vs bills`
+  records a suspicious finding. No combination (the excess is not a copy), a side that closes, a payment still
+  due (`a_vencer`, judged on the day of the newest fetch, not the run's clock), an open bill and one with
   incomplete history lose nothing. Raw keeps both ids, so each copy is judged and removed on every run;
   `reprocess.py --entity all` rebuilds `bills` before `transactions` for this.
 - `amount` is in the account's currency (BRL), the value curated sums (DataForge df-ahua.3.1). For a
