@@ -116,6 +116,22 @@ test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async (
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
 })
 
+test('enquanto o Resumo não chega, a tela mostra o esqueleto anunciado como Carregando…, e depois o dado', async ({ page }) => {
+  let soltar = () => {}
+  const solto = new Promise<void>(ok => { soltar = ok })
+  await page.route('**/api/financas/resumo?*', async r => {
+    await solto
+    return r.fulfill({ json: resumoDe(MES, 'Mercado', 0.5) })
+  })
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  // Depois do título: antes dele, o esqueleto na tela pode ser o da casca, não o do Resumo.
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('status').filter({ hasText: 'Carregando…' })).toBeVisible()
+  soltar()
+  await expect(page.getByRole('button', { name: /Mercado/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando…' })).toHaveCount(0)
+})
+
 test('no Resumo, o Na conta diz quando é o saldo calculado ou quando não fecha, e o que fecha não diz nada', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
   await page.goto(`?mes=${MES}&parte=resumo`)

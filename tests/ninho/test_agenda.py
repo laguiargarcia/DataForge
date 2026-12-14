@@ -16,7 +16,7 @@ A1, A2 = "agenda-1@exemplo.invalid", "agenda-2@exemplo.invalid"
 ROTA = "/api/agenda/eventos"
 CHAVES_DO_EVENTO = {"fonte", "id", "titulo", "inicio", "fim", "dia_inteiro", "local", "de_quem"}
 AGENDAS: dict = {}   # the events the fake Google answers, per calendar
-CHAVES = {"eventos", "copiado_em", "desatualizada", "sem_conta"}
+CHAVES = {"eventos", "copiado_em", "desatualizada", "reautorizar", "sem_conta"}
 
 
 class RelogioFalso(datetime):
@@ -81,7 +81,7 @@ def test_sem_conta_autorizada_e_lista_vazia_e_nao_chama_o_google(servidor, monke
     monkeypatch.setattr(eventos, "atualizar", lambda *_: chamadas.append(1))
     r = _pedir(servidor)
     assert r.status_code == 200
-    assert r.json() == {"eventos": [], "copiado_em": None, "desatualizada": False, "sem_conta": True}
+    assert r.json() == {"eventos": [], "copiado_em": None, "desatualizada": False, "reautorizar": [], "sem_conta": True}
     assert chamadas == []
 
 
@@ -173,8 +173,23 @@ def test_google_que_falha_serve_a_copia_antiga_como_desatualizada_e_nao_mostra_o
     r = _pedir(servidor)
     assert r.status_code == 200
     assert [e["id"] for e in r.json()["eventos"]] == ["e1"]
-    assert r.json()["desatualizada"] is True
+    assert (r.json()["desatualizada"], r.json()["reautorizar"]) == (True, [])
     assert "segredo" not in r.text
+
+
+def test_token_morto_serve_a_copia_e_pede_para_reautorizar_a_conta(servidor, com_conta, monkeypatch):
+    AGENDAS[A1] = [_evento("e1", "2026-12-11T09:00:00-03:00")]
+    assert _pedir(servidor).json()["reautorizar"] == []
+
+    def morto(*_a, **_k):
+        raise google.ErroGoogle(400, "invalid_grant: segredo-do-erro", reautorizar=True)
+
+    monkeypatch.setattr(google, "acesso", morto)
+    monkeypatch.setattr(eventos, "VALIDADE", timedelta(seconds=-1))
+    corpo = _pedir(servidor).json()
+    assert [e["id"] for e in corpo["eventos"]] == ["e1"]
+    assert (corpo["desatualizada"], corpo["reautorizar"]) == (True, [com_conta])
+    assert "segredo" not in str(corpo)
 
 
 def test_a_resposta_nunca_leva_credencial(servidor, com_conta):
