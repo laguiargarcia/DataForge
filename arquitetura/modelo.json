@@ -3695,7 +3695,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/rotas.py"
+        "codigo": [
+          "ninho/financas/rotas.py",
+          "ninho/financas/divisoes.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "tags": [],
@@ -5107,7 +5110,10 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/rotas.py"
+        "codigo": [
+          "ninho/financas/rotas.py",
+          "ninho/financas/divisoes.py"
+        ]
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",
       "tags": [],

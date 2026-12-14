@@ -508,7 +508,7 @@ model {
   }
   casaAlvo.servidorAlvo.financasNinhoAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão, as pessoas com finanças, a conexão e a pasta do ninho.db (dependencias, pessoas, banco)' {
     metadata {
-      codigo ['ninho/financas/rotas.py']
+      codigo ['ninho/financas/rotas.py', 'ninho/financas/divisoes.py']
     }
   }
   casaAlvo.servidorAlvo.listaAlvo -> casaAlvo.servidorAlvo.nucleoAlvo 'Pede a pessoa da sessão e a conexão do ninho.db (dependencias); valida cor, marca e ordem das listas (campos)' {
