@@ -125,8 +125,9 @@ tasks:
     params:
       source: cleansed
       target: curated
-    # Real data deps: cleansed.transactions (transform) AND curated.dim_account
-    # (dim_accounts) — fact_transaction inner-joins dim_account for account_uuid.
+    # Real data deps: cleansed.transactions and cleansed.transactions_saidas (transform) AND
+    # curated.dim_account (dim_accounts) — fact_transaction inner-joins dim_account for account_uuid;
+    # the saídas give curated.vivo_do_id, which classify reads (df-5exw.6).
     # depends_on fact_card_statement is a serialization edge (single-threads the
     # curated writers after the df-hog reorder).
     depends_on: [transform, dim_accounts, fact_card_statement]

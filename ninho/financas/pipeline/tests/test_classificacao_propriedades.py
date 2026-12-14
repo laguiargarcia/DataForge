@@ -132,7 +132,7 @@ def test_propriedade_efeito_da_regra_conta_o_que_o_roteamento_faz(linhas, regras
 # valores para o desempate pelo maior id aparecer.
 _IDS = [f"t{i}" for i in range(8)]
 _grupos_sorteados = st.dictionaries(st.sampled_from(_IDS), st.tuples(
-    st.sampled_from(["v0", "v1", "v2"]), st.sampled_from(["2026-06-01", "2026-06-01T10:00:00Z", "2026-06-02"])))
+    st.sampled_from(["v0", "v1", "v2"]), st.sampled_from([None, "2026-06-01", "2026-06-01T10:00:00Z", "2026-06-02"])))
 _correcoes_do_grupo = st.dictionaries(st.sampled_from([*_IDS, "v0", "v1", "v2"]), st.sampled_from(_SUBS))
 
 

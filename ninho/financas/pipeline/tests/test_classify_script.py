@@ -235,13 +235,17 @@ def test_a_correcao_do_id_antigo_de_conta_recriada_vale_para_o_novo(tmp_path):
 
 
 def test_com_correcoes_em_dois_ids_do_grupo_vale_a_do_vivo_senao_a_mais_nova_senao_a_do_maior_id(tmp_path):
+    # Three ids per group, the winner saved in the middle: neither the first nor the last saved wins.
     _grupos(tmp_path, ["v1", "v2", "v3"], [
-        ("a1", "v1", "2026-06-20T00:00:00Z"),                                          # newer than v1: v1 still wins
-        ("b1", "v2", "2026-06-01T00:00:00Z"), ("b2", "v2", "2026-06-02T00:00:00Z"),    # the newer first fetch wins
+        ("a1", "v1", "2026-06-20T00:00:00Z"), ("a2", "v1", "2026-06-21T00:00:00Z"),    # newer than v1: v1 still wins
+        ("b1", "v2", "2026-06-01T00:00:00Z"), ("b2", "v2", "2026-06-03T00:00:00Z"),    # the newer first fetch wins
+        ("b3", "v2", "2026-06-02T00:00:00Z"),
         ("c1", "v3", "2026-06-02T00:00:00Z"), ("c2", "v3", "2026-06-02T00:00:00Z"),    # a tie: the larger id wins
+        ("c3", "v3", "2026-06-02T00:00:00Z"),
     ])
-    _corrigir(tmp_path, ("a1", "Padaria"), ("v1", "Mercado"), ("b2", "Carro"), ("b1", "Padaria"),
-              ("c2", "Farmacia"), ("c1", "Mercado"))
+    _corrigir(tmp_path, ("a1", "Padaria"), ("v1", "Mercado"), ("a2", "Carro"),
+              ("b1", "Padaria"), ("b2", "Carro"), ("b3", "Farmacia"),
+              ("c1", "Mercado"), ("c3", "Farmacia"), ("c2", "Padaria"))
 
     run_script("report", "classify", _ARGV, tmp_path)
 
