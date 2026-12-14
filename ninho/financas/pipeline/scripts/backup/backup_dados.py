@@ -8,9 +8,12 @@
 # Flat, top-to-bottom. --destino é relativo à pasta de estado do workspace (DATAFORGE_WORKSPACE_STATE; sem ela,
 # a raiz do workspace), como as conexões; vale igual no WSL e no Windows.
 import argparse
+import filecmp
 import sqlite3
 import tempfile
 import zipfile
+import zlib
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -51,20 +54,39 @@ with tempfile.TemporaryDirectory() as tmp:
     arquivos_extratos = sorted(f for f in extratos.rglob("*") if f.is_file()) if extratos.is_dir() else []
     # A pasta Delta inteira (parquets e _delta_log): a tabela é pequena e só cresce por MERGE.
     arquivos_identidades = sorted(f for f in identidades.rglob("*") if f.is_file()) if identidades.is_dir() else []
+    # Nome dentro do zip -> arquivo de origem: o zip é escrito e conferido pelo mesmo mapa.
+    conteudo = {(Path("raw") / f.relative_to(raw)).as_posix(): f for f in arquivos_raw}
+    conteudo[ninho.name] = copia_do_banco
+    conteudo |= {(Path("extratos") / f.relative_to(extratos)).as_posix(): f for f in arquivos_extratos}
+    conteudo |= {(Path("cleansed") / "holding_identities" / f.relative_to(identidades)).as_posix(): f
+                 for f in arquivos_identidades}
     with zipfile.ZipFile(parcial, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in arquivos_raw:
-            z.write(f, (Path("raw") / f.relative_to(raw)).as_posix())
-        z.write(copia_do_banco, ninho.name)
-        for f in arquivos_extratos:
-            z.write(f, (Path("extratos") / f.relative_to(extratos)).as_posix())
-        for f in arquivos_identidades:
-            z.write(f, (Path("cleansed") / "holding_identities" / f.relative_to(identidades)).as_posix())
+        for no_zip, f in conteudo.items():
+            z.write(f, no_zip)
 
-with zipfile.ZipFile(parcial) as z:
-    corrompido = z.testzip()
-if corrompido is not None:
+    # Conferência da cópia (df-x53m1): restaura o zip numa pasta temporária, nunca sobre o dado real, e
+    # compara cada arquivo com a origem; o banco restaurado ainda passa pelo integrity_check.
+    restaurado = Path(tmp) / "restauracao"
+    problemas = []
+    try:
+        with zipfile.ZipFile(parcial) as z:
+            z.extractall(restaurado)   # lê cada entrada inteira e confere o CRC dela
+    except (zipfile.BadZipFile, zlib.error) as erro:
+        problemas.append(f"o zip não se restaura ({erro})")
+    else:
+        problemas += [f"{no_zip} não volta igual à origem" for no_zip, f in conteudo.items()
+                      if not (restaurado / no_zip).is_file() or not filecmp.cmp(restaurado / no_zip, f, shallow=False)]
+        try:
+            with closing(sqlite3.connect(f"file:{(restaurado / ninho.name).as_posix()}?mode=ro", uri=True)) as banco:
+                integridade = [linha for (linha,) in banco.execute("PRAGMA integrity_check")]
+        except sqlite3.DatabaseError as erro:
+            integridade = [str(erro)]
+        if integridade != ["ok"]:
+            problemas.append(f"{ninho.name} restaurado falha no integrity_check: {'; '.join(integridade[:5])}")
+
+if problemas:
     parcial.unlink()
-    raise SystemExit(f"zip corrompido em {corrompido}; nada foi gravado")
+    raise SystemExit(f"conferência da cópia falhou, nada foi gravado; {len(problemas)} problema(s): {'; '.join(problemas[:5])}")
 parcial.replace(destino / nome)   # o zip só aparece com o nome final quando está completo
 
 antigos = sorted(destino.glob("getfinance-*.zip"))[:-args.manter]
@@ -75,4 +97,5 @@ tamanho_mb = (destino / nome).stat().st_size / 1_000_000
 print(f"backup: {destino / nome} ({len(arquivos_raw)} arquivos de raw + {ninho.name} + "
       f"{len(arquivos_extratos)} extrato(s) + {'holding_identities' if arquivos_identidades else 'sem holding_identities'}, "
       f"{tamanho_mb:.1f} MB)"
-      f" | {len(antigos)} antigo(s) apagado(s), ficam {args.manter}")
+      f" | conferência ok: restaurado numa pasta temporária, {len(conteudo)} arquivo(s) iguais à origem, "
+      f"integrity_check do {ninho.name} ok | {len(antigos)} antigo(s) apagado(s), ficam {args.manter}")
