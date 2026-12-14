@@ -15,6 +15,9 @@ export type Item = {
   lista_id: string
 }
 
+/** Um texto que a lista `lista_id` comprou e limpou, com a última vez que foi comprado (o histórico). */
+export type Comprado = { lista_id: string; texto: string; comprado_em: string }
+
 /** Uma lista de compras: de todos da casa, sem dono. */
 export type Lista = ListaBase
 
@@ -40,9 +43,12 @@ export const lerItens = () => pedir<{ itens: Item[] }>('GET', 'itens').then(c =>
 export const adicionar = (texto: string, lista_id: string) => pedir<Item>('POST', 'itens', { texto, lista_id })
 export const marcar = (id: string, comprado: boolean) => pedir<Item>('PATCH', `itens/${segmento(id)}`, { comprado })
 export const apagar = (id: string) => pedir<void>('DELETE', `itens/${segmento(id)}`)
-/** Apaga os comprados da lista <lista_id>. */
+/** Leva os comprados da lista <lista_id> ao histórico; responde os ids deles, para desfazer. */
 export const limparComprados = (lista_id: string) =>
-  pedir<{ apagados: number }>('POST', 'limpar-comprados', { lista_id }).then(c => c.apagados)
+  pedir<{ limpos: string[] }>('POST', 'limpar-comprados', { lista_id }).then(c => c.limpos)
+export const desfazerLimpeza = (ids: readonly string[]) => pedir<{ devolvidos: number }>('POST', 'desfazer-limpeza', { ids })
+/** O histórico de todas as listas: cada texto uma vez, o comprado por último primeiro. */
+export const lerHistorico = () => pedir<{ itens: Comprado[] }>('GET', 'historico').then(c => c.itens)
 
 /** Os itens da lista <lista_id> em duas partes, na ordem em que vieram: os que faltam comprar e os comprados. */
 export function separar(itens: readonly Item[], lista_id: string): { faltam: Item[]; comprados: Item[] } {
