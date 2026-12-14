@@ -195,9 +195,9 @@ def test_o_historico_tem_cada_item_uma_vez_com_quantas_vezes_foi_comprado(compra
     """Whatever is bought and cleared, each list's history has each item once (texts compared without
     accents nor case), with the spelling and time of its last purchase and how many times it was bought,
     the most recent first; what was not cleared is not in it."""
-    relogio = itertools.count()
+    relogio = (f"2026-01-01T00:{n:06d}" for n in itertools.count())   # each call one tick later
     with (contextlib.closing(sqlite3.connect(":memory:")) as conn,
-          mock.patch.object(itens, "_agora", lambda: f"2026-01-01T00:{next(relogio):06d}")):
+          mock.patch.object(itens, "_agora", side_effect=relogio)):
         listas = [li["id"] for li in itens.listar_listas(conn)]
         pendentes: dict[str, list[tuple[str, str]]] = {lista_id: [] for lista_id in listas}
         esperado: dict[tuple[str, str], dict] = {}
