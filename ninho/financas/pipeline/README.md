@@ -134,8 +134,8 @@ stay. The day's balance comes from that same file when it has it, otherwise from
 files print different balances for one day, the run does not stop: that balance is kept, the day gets
 `divergente` = true in `cleansed.extrato_saldos`, and the task prints a warning with the dates. A PDF the
 task cannot read, or whose agency and account match no BANK account, is left out (the others are still
-read) with a warning, a data notice on the Finanças screen naming its position (the log says why); the run
-goes on: move it out and tell a session. The log names a file by its
+read) with a warning, a data notice on the Finanças screen naming its position (the log says why); a file
+an earlier run read keeps the days it had proved until then. The run goes on: move it out and tell a session. The log names a file by its
 position in the folder (by name order) and its period, never by its name. The reading needs `pypdf`, a
 DataForge dependency (`uv.lock`); without it the task only warns and leaves the tables as they were.
 Then every suspect transaction gets the statement's verdict (`curated.veredito_suspeitos`: in the

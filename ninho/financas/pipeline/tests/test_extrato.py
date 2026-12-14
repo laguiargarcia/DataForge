@@ -737,6 +737,60 @@ def test_arquivos_ruins_ficam_de_fora_com_um_aviso_e_os_bons_sao_gravados(tmp_pa
     assert (achado["count"], achado["keys"]) == (5, [f"arquivo {posicao} de 6" for posicao in range(2, 7)])
 
 
+def _estragar(ws, nome):
+    (ws / "data" / "extratos" / nome).write_bytes(b"isto nao e um pdf")
+
+
+def test_pdf_lido_que_passa_a_falhar_mantem_as_linhas_nos_dias_que_nenhum_bom_cobre(tmp_path, rodar, curar):
+    # b.pdf (emitido depois) ganhou o dia 05/06 na primeira rodada; ruim na segunda, o dia volta para a.pdf, que
+    # o cobre, e os dias só dele (06/06, 08/06 e o saldo de 05/06) ficam como estavam (df-5exw.8.1).
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
+    assert rodar(ws).returncode == 0
+    saldos_antes = _tabela(ws, "extrato_saldos").drop("arquivo")
+    arquivos_antes = _tabela(ws, "extrato_arquivos")
+    _estragar(ws, "b.pdf")
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert ("extrato: AVISO: 1 desses arquivo(s) ruim(ns) já tinham sido lidos e mantêm as linhas da rodada "
+            "anterior, nos dias que nenhum arquivo bom cobre: arquivo 2 de 2") in result.stdout
+    assert "extrato: 1 arquivo(s) lido(s), 6 lançamentos" in result.stdout
+    assert "b.pdf" not in result.stdout
+    extrato = _tabela(ws, "extrato")
+    por_dia = dict(extrato.group_by("dia").agg(pl.col("arquivo").unique()).iter_rows())
+    assert por_dia == {_d("2026-06-02"): ["a.pdf"], _d("2026-06-04"): ["a.pdf"], _d("2026-06-05"): ["a.pdf"],
+                       _d("2026-06-06"): ["b.pdf"], _d("2026-06-08"): ["b.pdf"]}
+    assert _tabela(ws, "extrato_saldos").drop("arquivo").equals(saldos_antes)
+    assert _tabela(ws, "extrato_arquivos").equals(arquivos_antes)
+    (achado,) = _achados(ws, "raw.extratos")
+    assert achado["keys"] == ["arquivo 2 de 2"]
+    assert curar(ws).returncode == 0
+    assert _tabela(ws, "extrato", "curated")["account_uuid"].null_count() == 0
+
+
+def test_pdf_apagado_da_pasta_sai_das_tabelas(tmp_path, rodar):
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
+    assert rodar(ws).returncode == 0
+    (ws / "data" / "extratos" / "b.pdf").unlink()
+    assert rodar(ws).returncode == 0
+    for tabela in TABELAS:
+        assert set(_tabela(ws, tabela)["arquivo"]) == {"a.pdf"}, tabela
+
+
+def test_pdf_lido_que_passa_a_falhar_numa_conta_que_saiu_do_cleansed_nao_volta(tmp_path, rodar):
+    # Sem a conta em cleansed.accounts o curated não acharia o dono: as linhas antigas não voltam.
+    ws = _workspace(tmp_path, {"a.pdf": A})
+    assert rodar(ws).returncode == 0
+    _delta_util.seed(ws / "data", "cleansed", "accounts", pl.DataFrame(
+        {"id": ["p-card-1"], "type": ["CREDIT"], "number": ["1234"], "transfer_number": [None]},
+        schema_overrides={"transfer_number": pl.String}))
+    _estragar(ws, "a.pdf")
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert "mantêm as linhas" not in result.stdout
+    for tabela in TABELAS:
+        assert _tabela(ws, tabela).is_empty(), tabela
+
+
 def test_saldos_diferentes_no_mesmo_dia_nao_param_a_task_e_o_dia_sai_marcado(tmp_path, rodar):
     ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": [B[0].replace("04/06/2026 1.240,00", "04/06/2026 1.239,00")]})
     result = rodar(ws)

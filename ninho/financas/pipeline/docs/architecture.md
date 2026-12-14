@@ -281,7 +281,10 @@ each account from `curated.dim_account` in place of `account_id`.
   `ninho/financas/conferencias/extrato.py`.
 - A bad file (any error reading it: unreadable or encrypted, another layout, an impossible date; or an
   account that matches no BANK account or more than one) is left out with a warning: a suspicious finding
-  of the check `raw.extratos`, keyed by the file's position, and the reason in the log. The good ones are
+  of the check `raw.extratos`, keyed by the file's position, and the reason in the log. A bad file the
+  previous run read (it is in that run's `extrato_arquivos`) keeps the rows it wrote, on the (account, day)
+  no good file of this run covers, and its `extrato_arquivos` row, as long as its account is still a BANK
+  account of `cleansed.accounts` (df-5exw.8.1); a file deleted from the folder goes. The good ones are
   written and the task does not fail; it runs once (`retry: attempts: 1`), since what still fails it fails
   the same way on a retry. The log names a file by its position in the folder (by name order) and
   its period, never by its name, which may carry the account number; the name stays in `extrato_arquivos`.
