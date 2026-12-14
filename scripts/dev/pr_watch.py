@@ -78,6 +78,8 @@ PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
 JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
 ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
 ROUTE = re.compile(r"/[\w/.?=&-]*")
+# What, in a command the hook cannot read, may have opened a PR or pushed to one.
+MAY_OPEN = re.compile(r"pr_open\.py|\bgh\s+pr\s+create\b|\bgit\b[^\n]*\bpush\b")
 NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
 # A log line: `job<TAB>step<TAB>` (gh run view) or nothing (the jobs API), then the timestamp.
 LOG_LINE = re.compile(r"^﻿?(?:[^\t]*\t[^\t]*\t)?\d{4}-\d\d-\d\dT[\d:.]+Z ?")
@@ -159,10 +161,17 @@ def opens_a_pr(words: list[str]) -> bool:
 
 
 def hook_target(event: dict) -> str | None:
-    """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed."""
+    """The PR a hook call is about: the URL `gh pr create` printed, or the open PR of the branch pushed.
+    A command it cannot read that may have opened or pushed a PR stops with that, so the session
+    starts the watcher itself instead of learning nothing (df-2c0aq)."""
+    command = (event.get("tool_input") or {}).get("command") or ""
     try:
-        commands = [strip_prefix(words) for words in split_commands((event.get("tool_input") or {}).get("command") or "")]
-    except ValueError:
+        commands = [strip_prefix(words) for words in split_commands(command)]
+    except ValueError as unreadable:
+        if MAY_OPEN.search(command):
+            raise Stop(f"The PR watcher's hook could not read this Bash command as shell ({unreadable}), so no "
+                       "watcher started. If the command opened a PR or pushed to one, follow it in the background: "
+                       "`python3 scripts/dev/pr_watch.py <number>`.") from unreadable
         return None
     if any(opens_a_pr(words) for words in commands) and (url := PR_URL.search(printed_by(event))):
         return url.group(0)
@@ -708,6 +717,8 @@ def main(argv: list[str]) -> int:
             signal.alarm(0)
             held.close()
         report = "\n".join([headline(pr), body, ending, "", FOOTER])
+    except Stop as stop:  # before the watch: the hook could not tell which PR
+        report = f"{stop}\n\n{FOOTER}"
     except Exception:  # noqa: BLE001 -- any failure must reach the session so it fixes the watcher
         report = f"pr_watch.py failed:\n{traceback.format_exc()}\n{FOOTER}"
     print(report, file=sys.stderr)
