@@ -54,6 +54,10 @@ has no pipeline at all.
 - `lint-imports` (`pyproject.toml`): ninho does not import dataforge, and the modules do not import
   one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`,
   `ninho.desejos` and `ninho.agenda`; each new module joins that list).
+- `tests/ninho/test_modulos_amarrados.py`: the modules of `pessoas.MODULOS` are the same as those of
+  that contract, of the bottom bar's `MODULOS` in `ninho/telas/src/App.tsx`, of the packages under
+  `ninho/` and of the screen folders under `ninho/telas/src/`; a new module missing from one of them
+  fails naming the place (df-ecs5f.2).
 - Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`, `test_agenda.py`; finances
   in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`).
 - `tests/ninho/test_rotas_protegidas.py` walks every `/api` route the app registers: a module's
