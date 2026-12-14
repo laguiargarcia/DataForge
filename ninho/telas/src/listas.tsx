@@ -160,8 +160,12 @@ export type AcoesDaLista<L extends ListaBase> = {
   apagar: (lista: L) => void
 }
 
+/** A mudança otimista de fixar ou arquivar: a lista <id> já com as marcas novas. */
+export const comMarcas = <L extends ListaBase, D extends { listas: L[] }>(id: string, marcas: Marcas) =>
+  (v: D): D => ({ ...v, listas: v.listas.map(l => (l.id === id ? { ...l, ...marcas } : l)) })
+
 /** Uma lista no índice: o que o módulo mostra dela (a contagem em aberto e o que mais quiser). */
-export type Linha = { abertos: number; todos: number; rotulo?: string; sub?: string; selo?: string }
+type Linha = { abertos: number; todos: number; rotulo?: string; sub?: string; selo?: string }
 
 type LinhaProps<L extends ListaBase> = Readonly<{
   lista: L; linha: Linha; editando: boolean; alternar: () => void; fechar: () => void; abrir: () => void
@@ -203,7 +207,7 @@ function LinhaDaLista<L extends ListaBase>({ lista, linha, editando, alternar, f
 }
 
 /** Uma seção do índice: as fixadas, um grupo, as soltas. `chave` volta a `linha`. */
-export type Secao<L> = { chave: string; rotulo: string; listas: L[] }
+type Secao<L> = { chave: string; rotulo: string; listas: L[] }
 
 type IndiceProps<L extends ListaBase> = Readonly<{
   titulo: string; oculto: boolean; carga: Carga<unknown>; falha: string | null; ocupado: boolean; tentar: () => void

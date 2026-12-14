@@ -374,5 +374,5 @@ test('uma sessão encerrada no servidor leva a tela aberta de volta ao formulár
   await page.getByLabel('Novo item').fill('pão')
   await page.getByRole('button', { name: 'Adicionar' }).click()
   await expect(formulario(page)).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Mercado', exact: true })).toHaveCount(0)
 })

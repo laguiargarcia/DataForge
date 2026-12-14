@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { adicionar, apagar, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
-import { IconeDaLista, Voltar } from '../listas'
+import { classeBotao, IconeDaLista, Voltar } from '../listas'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
 // para o índice, o ícone e o nome da lista no alto; adicionar um item nela, marcar e desmarcar
@@ -13,7 +13,6 @@ import { IconeDaLista, Voltar } from '../listas'
 type Dados = { itens: Item[]; listas: ListaDeCompras[] }
 type Props = Readonly<{ aberta: boolean; lista: ListaDeCompras; aoVoltar: () => void }>
 
-const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 
 const Xis = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>

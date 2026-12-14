@@ -7,7 +7,7 @@ import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Logo } from '../Logo'
-import { IconeDaLista, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
@@ -22,9 +22,7 @@ type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
 type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (desejos: Desejo[]) => Desejo[]) => void
 
-const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 const classeCampo = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] font-sans text-[16px] text-texto placeholder:text-secundario'
-const classeDiscreto = 'h-11 px-4 rounded-[999px] font-medium shrink-0 disabled:opacity-40'
 const classeDesmarcar = `${classeDiscreto} bg-fundo text-texto`
 
 const Xis = () => (

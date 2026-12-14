@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { apagarLista, criarLista, editarLista, ICONES, indice, lerItens, lerListas, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { Lista } from './Lista'
 import { useDados } from '../dados'
-import { FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Marcas } from '../listas'
+import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista } from '../listas'
 
 // A tela inicial do módulo lista, rotulado "Compras" na barra (df-jck71.2, desenho aprovado: o índice
 // como o de Desejos, sem grupos por dono, porque as listas de compras são de todos): as fixadas no
@@ -15,9 +15,6 @@ type Dados = { listas: ListaDeCompras[]; itens: Item[] }
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> => Promise.all([lerListas(), lerItens()]).then(([listas, itens]) => ({ listas, itens }))
 type Props = Readonly<{ aberta: boolean }>
-
-const mudada = (id: string, marcas: Marcas) =>
-  (v: Dados): Dados => ({ ...v, listas: v.listas.map(l => (l.id === id ? { ...l, ...marcas } : l)) })
 
 export function Indice({ aberta }: Props) {
   const [listaAberta, setListaAberta] = useState<ListaDeCompras | null>(null)
@@ -32,7 +29,7 @@ export function Indice({ aberta }: Props) {
   }
   const acoes: AcoesDaLista<ListaDeCompras> = {
     salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
-    marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), mudada(lista.id, marcas)),
+    marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<ListaDeCompras, Dados>(lista.id, marcas)),
     apagar: lista => alterar(() => apagarLista(lista.id), v => ({ ...v, listas: v.listas.filter(l => l.id !== lista.id) })),
   }
   const linha = (lista: ListaDeCompras) => {

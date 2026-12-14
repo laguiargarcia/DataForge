@@ -23,7 +23,7 @@ function vigiar(page: Page, baseURL: string) {
 }
 
 // As listas de compras são uma só casa no servidor do teste: cada caso começa só com Mercado e
-// Diversos, vazias, também depois de um caso que caiu no meio e deixou itens ou listas.
+// Diversos, vazias, nem fixadas nem arquivadas, também depois de um caso que caiu no meio e deixou itens ou listas.
 async function esvaziarLista(contexto: BrowserContext) {
   const r = await contexto.request.get('api/lista/itens')
   expect(r.status()).toBe(200)
@@ -33,7 +33,10 @@ async function esvaziarLista(contexto: BrowserContext) {
   const listas = await contexto.request.get('api/lista/listas')
   expect(listas.status()).toBe(200)
   for (const { id, nome } of (await listas.json()).listas as { id: string; nome: string }[]) {
-    if (nome !== 'Mercado' && nome !== 'Diversos') expect((await contexto.request.delete(`api/lista/listas/${id}`)).status()).toBe(204)
+    const r = nome === 'Mercado' || nome === 'Diversos'
+      ? await contexto.request.patch(`api/lista/listas/${id}`, { data: { fixada: false, arquivada: false } })
+      : await contexto.request.delete(`api/lista/listas/${id}`)
+    expect(r.ok()).toBe(true)
   }
 }
 

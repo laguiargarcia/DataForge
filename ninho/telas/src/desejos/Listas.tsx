@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react'
 import {
   apagarLista, contagem, criarLista, donoDaLista, editarLista, escondivelDe, ICONES, indice, lerDesejos, lerListas,
-  type Desejo, type EdicaoLista, type Lista,
+  type Desejo, type Lista,
 } from './api'
 import { Desejos } from './Desejos'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
-import { FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
+import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
 
 // A tela inicial do módulo desejos, rotulado "Listas" na barra (df-q0f5n.5, desenho aprovado: o índice
 // agrupado por dono): as listas fixadas no alto, depois um grupo por dono (cada pessoa e os dois), cada
@@ -27,9 +27,6 @@ type Alterar = (acao: () => Promise<unknown>, antes?: (valor: Dados) => Dados) =
 const classeSelect = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40'
 const classePilula = (ligada: boolean) =>
   `h-11 px-4 rounded-[999px] font-semibold ${ligada ? 'bg-marca text-texto' : 'bg-fundo text-secundario'}`
-
-const mudada = (id: string, mudancas: EdicaoLista) =>
-  (v: Dados): Dados => ({ ...v, listas: v.listas.map(l => (l.id === id ? { ...l, ...mudancas } : l)) })
 
 function Rotulado({ rotulo, children }: Readonly<{ rotulo: string; children: ReactNode }>) {
   return (
@@ -95,7 +92,7 @@ export function Listas({ aberta, eu }: Props) {
   }
   const acoes: AcoesDaLista<Lista> = {
     salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
-    marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), mudada(lista.id, marcas)),
+    marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<Lista, Dados>(lista.id, marcas)),
     apagar: lista => alterar(() => apagarLista(lista.id), v => ({ ...v, listas: v.listas.filter(l => l.id !== lista.id) })),
   }
   // Nos grupos por dono o dono não se repete; nas fixadas e nas arquivadas, que juntam donos, ele aparece.
