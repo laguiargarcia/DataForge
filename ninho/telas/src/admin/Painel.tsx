@@ -1,5 +1,6 @@
 import { comDono, lerPainel, marcarDono, semDono, type Conta } from './api'
 import { useDados } from '../dados'
+import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 import { Saude } from './Saude'
 import type { Pessoa } from '../desejos/api'
@@ -64,7 +65,7 @@ export function Painel({ aberta }: Props) {
 
         <section className="flex flex-col gap-3" aria-label="Contas">
           <h2 className="m-0 text-[16px] font-semibold text-secundario">De quem é cada conta</h2>
-          {carga.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+          {carga.fase === 'carregando' && <Esqueleto />}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0 break-words">Não foi possível carregar as contas: {carga.mensagem}</p>

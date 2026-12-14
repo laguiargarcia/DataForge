@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  agruparPorDia, copiadoEm, CONJUNTO, DIA_INTEIRO, CONTINUA, diaLocal, diasDoEvento, filtrar, filtros, janela, lerEventos,
+  agruparPorDia, aviso, copiadoEm, CONJUNTO, DIA_INTEIRO, CONTINUA, diaLocal, diasDoEvento, filtrar, filtros, janela, lerEventos,
   quemE, semEventos, somarDias, TODOS, tituloDe, tituloDoDia, type Evento,
 } from './api'
 
@@ -45,7 +45,7 @@ const comHora = (id: string, de: Quando, ate: Quando, desvio = 300): Evento =>
 
 describe('api da agenda', () => {
   it('lê a faixa pedida, relativo à página', async () => {
-    const corpo = { eventos: [evento()], copiado_em: null, desatualizada: false, sem_conta: false }
+    const corpo = { eventos: [evento()], copiado_em: null, desatualizada: false, reautorizar: [], sem_conta: false }
     const f = falso(resposta(200, corpo))
     expect(await lerEventos('2026-12-09', '2027-01-10')).toEqual(corpo)
     expect(f.mock.calls[0]).toEqual(['api/agenda/eventos?de=2026-12-09&ate=2027-01-10', { method: 'GET' }])
@@ -242,6 +242,20 @@ describe('textos', () => {
     expect(tituloDoDia('2026-12-10', '2026-12-10')).toBe('Hoje, quinta-feira, 10 de dezembro')
     expect(tituloDoDia('2026-12-11', '2026-12-10')).toBe('Amanhã, sexta-feira, 11 de dezembro')
     expect(tituloDoDia('2026-12-12', '2026-12-10')).toBe('sábado, 12 de dezembro')
+  })
+
+  it('o aviso: a conta morta pede para autorizar de novo, antes de "desatualizada"; em dia, nenhum', () => {
+    const pessoas = [{ id: 'id-ana', nome: 'ana' }]
+    const agenda = { eventos: [], copiado_em: null, desatualizada: true, reautorizar: ['id-ana'], sem_conta: false }
+    expect(aviso(agenda, pessoas, '10/12 às 14:32')).toBe('O Google não aceita mais a conta de ana: ela precisa ser ' +
+      'autorizada de novo no servidor da casa. Até lá, a agenda mostra a última cópia, de 10/12 às 14:32.')
+    expect(aviso({ ...agenda, reautorizar: ['id-ana', 'id-saiu'] }, pessoas, null)).toBe('O Google não aceita mais a ' +
+      'conta de ana e quem saiu da casa: ela precisa ser autorizada de novo no servidor da casa. Até lá, a agenda ' +
+      'mostra a última cópia.')
+    expect(aviso({ ...agenda, reautorizar: [] }, pessoas, '10/12 às 14:32'))
+      .toBe('A agenda pode estar desatualizada: a última cópia é de 10/12 às 14:32.')
+    expect(aviso({ ...agenda, reautorizar: [] }, pessoas, null)).toBe('A agenda pode estar desatualizada.')
+    expect(aviso({ ...agenda, desatualizada: false, reautorizar: [] }, pessoas, '10/12 às 14:32')).toBeNull()
   })
 
   it('quando a cópia foi feita sai no dia e hora do aparelho; sem data legível, nada', () => {

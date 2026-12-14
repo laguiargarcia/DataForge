@@ -79,7 +79,7 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
       .finally(() => setPendentes(n => n - 1))
   }, [reler])
 
-  /** A primeira carga falhou: volta a "Carregando…" e lê de novo. */
+  /** A primeira carga falhou: volta ao esqueleto e lê de novo. */
   const tentar = useCallback(() => { setCarga({ fase: 'carregando' }); reler() }, [reler])
 
   return { carga, ocupado: pendentes > 0, falha, reler, alterar, tentar }
