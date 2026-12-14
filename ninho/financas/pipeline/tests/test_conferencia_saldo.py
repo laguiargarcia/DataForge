@@ -28,36 +28,32 @@ def _snap(account, updated_at, balance, type_="BANK", ingested_at=None):
             "ingested_at": ingested_at or updated_at[:10]}
 
 
+def _utc(text):
+    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
 def _accounts(*rows):
     return pl.DataFrame(list(rows), schema={c: pl.Utf8 for c in rows[0]})
 
 
-def _txn(id_, account, day, amount, **campos):
-    # campos: status (POSTED) e description (uma compra fictícia), como em cleansed.
+def _txn(id_, account, day, amount, quando=None, **campos):
+    # Como em cleansed: `quando` é o instante (UTC); sem ele, a meia-noite UTC do dia, como um `date` sem hora.
+    # campos: status (POSTED) e description (uma compra fictícia).
     return {"id": id_, "accountId": account, "date": date.fromisoformat(day), "amount": amount,
-            "status": "POSTED", "description": "COMPRA FICTICIA", **campos}
+            "instante": _utc(quando or f"{day}T00:00:00Z"), "status": "POSTED", "description": "COMPRA FICTICIA",
+            **campos}
 
 
 _TXN_SCHEMA = {"id": pl.Utf8, "accountId": pl.Utf8, "date": pl.Date, "amount": pl.Float64,
-               "status": pl.Utf8, "description": pl.Utf8}
-_RAW_SCHEMA = {"id": pl.Utf8, "date": pl.Utf8, "ingested_at": pl.Utf8}
+               "instante": pl.Datetime("us", "UTC"), "status": pl.Utf8, "description": pl.Utf8}
 
 
 def _transactions(*rows):
     return pl.DataFrame(list(rows), schema=_TXN_SCHEMA)
 
 
-def _raw(*rows):
-    # raw/transactions: (id, date com hora, ingested_at), todo texto.
-    return pl.DataFrame(list(rows), schema=_RAW_SCHEMA, orient="row")
-
-
-def _conferir(accounts, transactions, raw=None):
-    return conferencia_saldo(accounts, transactions, _raw() if raw is None else raw)
-
-
-def _utc(text):
-    return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc)
+def _conferir(accounts, transactions):
+    return conferencia_saldo(accounts, transactions)
 
 
 # Dois snapshots de um dia de diferença, às 19h UTC (a hora típica do sync).
@@ -113,28 +109,19 @@ def test_lancamento_na_borda_do_updated_at():
     accounts = _accounts(_snap(BANK, "2026-06-01T00:00:00.000Z", 100.0),
                          _snap(BANK, "2026-06-02T00:00:00.000Z", 90.0),
                          _snap(BANK, "2026-06-03T00:00:00.000Z", 90.0))
-    out = _conferir(accounts, _transactions(_txn("t1", BANK, "2026-06-02", -10.0)),
-                    _raw(("t1", "2026-06-02T00:00:00.000Z", "2026-06-02")))
+    out = _conferir(accounts, _transactions(_txn("t1", BANK, "2026-06-02", -10.0, "2026-06-02T00:00:00.000Z")))
     assert out.select("n_lancamentos", "soma_lancamentos", "estado").rows() == [
         (1, -10.0, FECHA), (0, 0.0, FECHA)]
 
 
-def test_a_hora_vem_de_raw():
-    # cleansed guarda só o dia: o lançamento de 02/06 às 21h é depois do sync das 19h e vai para o
-    # intervalo seguinte. Sem hora em raw, o dia entra como a meia-noite UTC (antes do sync).
+def test_a_hora_vem_do_instante():
+    # O dia não basta: o lançamento de 02/06 às 21h é depois do sync das 19h e vai para o intervalo seguinte.
+    # Sem hora (o instante à meia-noite UTC), entra antes do sync.
     accounts = _serie(100.0, 100.0, 90.0)
-    tarde = _transactions(_txn("t1", BANK, "2026-06-02", -10.0))
-    com_hora = _conferir(accounts, tarde, _raw(("t1", "2026-06-02T21:00:00.000Z", "2026-06-03")))
+    com_hora = _conferir(accounts, _transactions(_txn("t1", BANK, "2026-06-02", -10.0, "2026-06-02T21:00:00.000Z")))
     assert com_hora.select("n_lancamentos", "diferenca").rows() == [(0, 0.0), (1, 0.0)]
-    sem_hora = _conferir(accounts, tarde)
+    sem_hora = _conferir(accounts, _transactions(_txn("t1", BANK, "2026-06-02", -10.0)))
     assert sem_hora.select("n_lancamentos", "diferenca").rows() == [(1, 10.0), (0, -10.0)]
-
-
-def test_a_hora_e_a_da_coleta_mais_nova():
-    accounts = _serie(100.0, 100.0, 90.0)
-    raw = _raw(("t1", "2026-06-03T10:00:00.000Z", "2026-06-04"), ("t1", "2026-06-02T10:00:00.000Z", "2026-06-02"))
-    out = _conferir(accounts, _transactions(_txn("t1", BANK, "2026-06-02", -10.0)), raw)
-    assert out["n_lancamentos"].to_list() == [0, 1]
 
 
 def test_lancamento_do_dia_do_snapshot_anterior_fica_fora():
@@ -299,9 +286,9 @@ def test_intervalo_explicado_nao_avisa():
 F = _delta_util.exec_functions({"__file__": str(_delta_util.FUNCTIONS)})
 
 
-def _achados(accounts, txns, today, raw=None):
+def _achados(accounts, txns, today):
     # (contagem, ates) do aviso sobre a conferência destes dados, numa rodada do dia `today`.
-    conf = _conferir(accounts, txns, raw).rename({"account_id": "account_uuid"})
+    conf = _conferir(accounts, txns).rename({"account_id": "account_uuid"})
     return F["_offenders"](conf, F["new_balance_break_rule"](today=today)[2], ["ate"])
 
 
@@ -348,13 +335,14 @@ def test_aviso_por_conta():
 
 # --- a task -------------------------------------------------------------------------------------
 
-def _seed_partition(tmp_path, entity, day, frame):
-    part = tmp_path / "raw" / entity / f"ingestion_date={day}"
+def _seed_partition(tmp_path, day, frame):
+    part = tmp_path / "raw" / "accounts" / f"ingestion_date={day}"
     part.mkdir(parents=True, exist_ok=True)
     frame.write_parquet(part / "data.parquet")
 
 
-TXNS = [_txn("t1", BANK, "2026-06-02", -30.0), _txn("t2", BANK, "2026-06-03", -10.0)]
+TXNS = [_txn("t1", BANK, "2026-06-02", -30.0, "2026-06-02T03:00:00.000Z"),
+        _txn("t2", BANK, "2026-06-03", -10.0, "2026-06-03T03:00:00.000Z")]
 
 
 def _seed(tmp_path, *saldos, dono=None):
@@ -364,10 +352,7 @@ def _seed(tmp_path, *saldos, dono=None):
         rows = [_snap(BANK, f"2026-06-{d:02d}T19:00:00.000Z", s)]
         if d <= 2:
             rows.append(_snap(CARTAO, f"2026-06-{d:02d}T19:00:00.000Z", 500.0 + 100 * d, "CREDIT"))
-        _seed_partition(tmp_path, "accounts", f"2026-06-{d:02d}", _accounts(*rows))
-    _seed_partition(tmp_path, "transactions", "2026-06-03",
-                    _raw(("t1", "2026-06-02T03:00:00.000Z", "2026-06-03"),
-                         ("t2", "2026-06-03T03:00:00.000Z", "2026-06-03")))
+        _seed_partition(tmp_path, f"2026-06-{d:02d}", _accounts(*rows))
     _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(*TXNS))
     _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
         {"pluggy_account_id": [BANK, CARTAO], "account_uuid": ["banco-conta-0001", "banco-cartao-0002"],
@@ -539,11 +524,8 @@ def test_task_segue_a_conta_que_o_pluggy_recriou_sob_id_nova(tmp_path):
     conta = {"itemId": "item", "subtype": "CHECKING_ACCOUNT", "number": "12345123-6",
              "bankData": "{'transferNumber': '901/0001/12345123-6'}"}
     for d, (id_, saldo) in enumerate([("p-velha", 100.0), ("p-velha", 70.0), (BANK, 60.0), (BANK, 60.0)], 1):
-        _seed_partition(tmp_path, "accounts", f"2026-06-{d:02d}",
+        _seed_partition(tmp_path, f"2026-06-{d:02d}",
                         _accounts({**_snap(id_, f"2026-06-{d:02d}T19:00:00.000Z", saldo), **conta}))
-    _seed_partition(tmp_path, "transactions", "2026-06-03",
-                    _raw(("t1", "2026-06-02T03:00:00.000Z", "2026-06-03"),
-                         ("t2", "2026-06-03T03:00:00.000Z", "2026-06-03")))
     _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(*TXNS))
     _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
         {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"], "pessoa": [None]},

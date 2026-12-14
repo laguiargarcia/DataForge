@@ -202,11 +202,11 @@ tasks:
 
   # Lançamentos suspeitos (df-z4fh.2): cada lançamento que um motivo marca, com o intervalo da conferência
   # em que cai. Real data deps: curated.conferencia_saldo (conferencia_saldo), cleansed.transactions and
-  # raw.transactions; it is the last curated writer. It only marks: no suspicious finding of its own.
+  # cleansed.transactions_saidas (transform); it is the last curated writer. It only marks: no suspicious finding of its own.
   - name: lancamentos_suspeitos
     script: cleansed2curated/cleansed2curated_lancamentos_suspeitos.py
     params:
-      source: raw
+      source: cleansed
       target: curated
     depends_on: [conferencia_saldo]
 
@@ -251,15 +251,15 @@ tasks:
   # suspeito ganha um veredito (no_extrato, fora_do_extrato, sem_extrato_no_periodo); grava
   # curated.veredito_suspeitos, curated.extrato_sem_lancamento e curated.acerto_por_motivo. Real data deps:
   # curated.lancamentos_suspeitos (lancamentos_suspeitos, which must have succeeded: otherwise its table is
-  # yesterday's), curated.extrato and curated.extrato_saldos (extrato), cleansed.transactions and
-  # raw.transactions. The extrato edge is `when: completed`: when it fails it has written the good files or
+  # yesterday's), curated.extrato and curated.extrato_saldos (extrato) and cleansed.transactions
+  # (transform, via lancamentos_suspeitos). The extrato edge is `when: completed`: when it fails it has written the good files or
   # nothing (yesterday's tables stay), and both are a statement to read. No statement tables yet: every
   # suspect is sem_extrato_no_periodo and the task succeeds. It is the last curated writer, and it only reads
   # and records: no suspicious finding.
   - name: veredito_suspeitos
     script: cleansed2curated/cleansed2curated_veredito_suspeitos.py
     params:
-      source: raw
+      source: cleansed
       target: curated
     depends_on:
       - lancamentos_suspeitos

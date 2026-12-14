@@ -7,10 +7,10 @@ lançamento normal de mesmo valor.
 
 O casamento (casar):
 - mesma conta e mesmo valor, ao centavo (o sinal é o mesmo nos dois: saída é negativa);
-- dia: o dia do lançamento no fuso do banco (FUSO) é o instante de raw (conferencia_saldo.instantes, em UTC)
-  convertido; a diferença para o dia da linha é de no máximo TOLERANCIA_DIAS, para os dois lados. Um id sem
-  hora em raw (instantes cai na meia-noite UTC do dia de cleansed) fica com o dia de cleansed, como um
-  instante de raw de meia-noite UTC exata, que o dado real não tem (o fim do dia do Pluggy é 02:59 UTC);
+- dia: o dia do lançamento no fuso do banco (FUSO) é o `instante` de cleansed (UTC) convertido; a diferença
+  para o dia da linha é de no máximo TOLERANCIA_DIAS, para os dois lados. Um instante de meia-noite UTC exata
+  (um `date` sem hora, que o dado real não tem: o fim do dia do Pluggy é 02:59 UTC) fica com o dia de
+  cleansed;
 - um para um, guloso e determinístico: os pares candidatos vão do de menor distância em dias para o de maior
   e, na mesma distância, pelo dia do lançamento, o POSTED antes do resto (o extrato lista o que foi lançado:
   um PENDING igual é a duplicata), o id, o dia da linha e a ordem da linha no dia; cada par
@@ -68,10 +68,10 @@ def dia_do_banco() -> pl.Expr:
             .otherwise(pl.col("instante").dt.convert_time_zone(FUSO).dt.date()))
 
 
-def _dias_do_banco(transactions: pl.DataFrame, raw_transactions: pl.DataFrame) -> pl.DataFrame:
+def _dias_do_banco(transactions: pl.DataFrame) -> pl.DataFrame:
     # id, account_id, dia_banco, amount, status de cada lançamento de cleansed.
     return (
-        instantes(transactions, raw_transactions)
+        instantes(transactions)
         .join(transactions.select("id", "date", "status"), on="id", how="left")
         .select("id", "account_id", dia_do_banco().alias("dia_banco"), "amount", "status")
     )
@@ -121,19 +121,18 @@ def _pares(lancamentos: pl.DataFrame, extrato: pl.DataFrame, tolerancia: int) ->
                         orient="row")
 
 
-def casar(transactions: pl.DataFrame, raw_transactions: pl.DataFrame, extrato: pl.DataFrame,
-          saldos: pl.DataFrame, tolerancia: int = TOLERANCIA_DIAS) -> pl.DataFrame:
+def casar(transactions: pl.DataFrame, extrato: pl.DataFrame, saldos: pl.DataFrame,
+          tolerancia: int = TOLERANCIA_DIAS) -> pl.DataFrame:
     """Cada lançamento de cleansed com o seu par no extrato (ou sem) e o seu veredito (COLUNAS_CASAMENTO).
 
-    transactions: cleansed.transactions (id, accountId, date, amount, status); `date` é o dia.
-    raw_transactions: raw/transactions de todas as partições (id, date, ingested_at; texto), para a hora.
+    transactions: cleansed.transactions (id, accountId, date, instante, amount, status); `date` é o dia.
     extrato: curated.extrato com account_id (o id da conta no Pluggy), arquivo, dia, ordem, valor.
     saldos: curated.extrato_saldos com account_id, arquivo, dia.
     """
     extrato = extrato.cast({"account_id": pl.String, "arquivo": pl.String, "dia": pl.Date, "ordem": pl.Int64,
                             "valor": pl.Float64})
     saldos = saldos.cast({"account_id": pl.String, "arquivo": pl.String, "dia": pl.Date})
-    lancamentos = _dias_do_banco(transactions, raw_transactions)
+    lancamentos = _dias_do_banco(transactions)
     cobertos = (
         lancamentos.join(_cobertura(extrato, saldos), on="account_id")
         .filter((pl.col("inicio") <= pl.col("dia_banco") - pl.duration(days=tolerancia))

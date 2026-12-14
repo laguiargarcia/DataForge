@@ -6,10 +6,10 @@ de < instante <= ate. A diferença de um intervalo é variacao_saldo - soma_lanc
 um lançamento de saída (ou sobra um de entrada), positiva no caso contrário.
 
 Os lançamentos são os de cleansed.transactions (o conjunto que o relatório soma), menos as linhas de
-aplicação/resgate automático (classificacao.eh_aplicacao_automatica, df-7twv.2): movimento interno. O instante de cada um vem
-de raw/transactions (o `date` completo da coleta mais nova do id): cleansed guarda só o dia, e sem a hora
-um lançamento do fim da tarde cai do lado errado do sync do mesmo dia. Um id sem hora em raw entra pelo
-dia de cleansed, lido como a meia-noite UTC.
+aplicação/resgate automático (classificacao.eh_aplicacao_automatica, df-7twv.2): movimento interno. O instante de cada um é
+a coluna `instante` de cleansed (o `date` completo da coleta mais nova do id, que o raw2cleansed lê com
+instante()): sem a hora, um lançamento do fim da tarde cairia do lado errado do sync do mesmo dia. Um `date`
+sem hora entra como a meia-noite UTC do dia.
 
 Cada intervalo tem um `estado`:
 - fecha: |diferenca| <= TOLERANCIA;
@@ -91,25 +91,10 @@ def _snapshots(accounts_raw: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def instantes(transactions: pl.DataFrame, raw_transactions: pl.DataFrame) -> pl.DataFrame:
-    # id, account_id, instante, amount de cada lançamento de cleansed, com a hora da coleta mais nova em raw.
-    # Também diz em que intervalo cai cada suspeito (lancamentos_suspeitos.py).
-    hora = (
-        raw_transactions.sort("ingested_at")
-        .unique("id", keep="last")
-        .select("id", instante("date").alias("instante_raw"))
-    )
-    return (
-        transactions.join(hora, on="id", how="left")
-        .select(
-            pl.col("id"),
-            pl.col("accountId").alias("account_id"),
-            pl.coalesce("instante_raw",
-                        pl.col("date").cast(pl.Datetime("us")).dt.replace_time_zone("UTC")).alias("instante"),
-            pl.col("amount"),
-        )
-        .drop_nulls()
-    )
+def instantes(transactions: pl.DataFrame) -> pl.DataFrame:
+    # id, account_id, instante, amount de cada lançamento de cleansed. Também diz em que intervalo cai cada
+    # suspeito (lancamentos_suspeitos.py).
+    return transactions.select("id", pl.col("accountId").alias("account_id"), "instante", "amount").drop_nulls()
 
 
 def _estados(diferencas: list[float]) -> list[str]:
@@ -129,13 +114,11 @@ def _estados(diferencas: list[float]) -> list[str]:
     return estados
 
 
-def conferencia_saldo(accounts_raw: pl.DataFrame, transactions: pl.DataFrame,
-                      raw_transactions: pl.DataFrame) -> pl.DataFrame:
+def conferencia_saldo(accounts_raw: pl.DataFrame, transactions: pl.DataFrame) -> pl.DataFrame:
     """Uma linha por (conta BANK, par de snapshots seguidos) com a diferença entre saldo e lançamentos.
 
     accounts_raw: raw/accounts de todas as partições (id, type, balance, updatedAt, ingested_at; texto).
-    transactions: cleansed.transactions (id, accountId, date, amount, description); `date` é o dia.
-    raw_transactions: raw/transactions de todas as partições (id, date, ingested_at; texto), só para a hora.
+    transactions: cleansed.transactions (id, accountId, instante, amount, description).
     """
     snapshots = _snapshots(accounts_raw)
     intervalos = (
@@ -154,7 +137,7 @@ def conferencia_saldo(accounts_raw: pl.DataFrame, transactions: pl.DataFrame,
     # A linha de aplicação/resgate automático não entra: o saldo é o total (conta + aplicação), e ela só move
     # dinheiro entre os dois (df-7twv.2).
     somas = (
-        instantes(transactions.filter(~eh_aplicacao_automatica()), raw_transactions)
+        instantes(transactions.filter(~eh_aplicacao_automatica()))
         .sort("instante")
         .join_asof(snapshots.select("account_id", "ate").sort("ate"), left_on="instante", right_on="ate",
                    by="account_id", strategy="forward", check_sortedness=False)

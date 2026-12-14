@@ -20,7 +20,7 @@ tasks:
   - name: veredito_suspeitos
     script: cleansed2curated/cleansed2curated_veredito_suspeitos.py
     params:
-      source: raw
+      source: cleansed
       target: curated
     depends_on:
       - {task: extrato, when: completed}

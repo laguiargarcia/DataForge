@@ -54,9 +54,9 @@ module's docstring states its rule in full; read it before changing one.
   example is fake: no account, amount, description or person (memory
   `getfinance-banco-pode-ser-identificado`). How extrato and veredito
   fit: memory `getfinance-extrato-e-veredito-como-funciona`.
-- Transaction times come from raw (`ninho/financas/conferencias/conferencia_saldo.py::instantes`): without the hour a late
-  transaction falls on the wrong side of a same-day sync (the module's docstring). cleansed now has the same
-  `instante`, and df-5exw.7 moves these readers to it. Every ISO text of Pluggy is read with
+- Transaction times are cleansed's `instante` (`ninho/financas/conferencias/conferencia_saldo.py::instantes`): without the
+  hour a late transaction falls on the wrong side of a same-day sync (the module's docstring). No check reads
+  raw/transactions: the fetch columns are cleansed's too (df-5exw.7). Every ISO text of Pluggy is read with
   `ninho/financas/conferencias/conferencia_saldo.py::instante`, whose explicit format does not depend on the
   other values of the column.
 - A change to a rule changes tables the Finanças screens read (`conferencia_saldo`,

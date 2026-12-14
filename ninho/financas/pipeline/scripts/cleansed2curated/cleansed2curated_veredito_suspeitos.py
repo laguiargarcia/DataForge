@@ -1,12 +1,11 @@
 # cleansed2curated_veredito_suspeitos.py — task `veredito_suspeitos` (df-z4fh.3): o extrato do banco dá veredito
-# a cada lançamento suspeito. Flat, top-to-bottom. Lê raw/transactions (todas as partições, só leitura, para a
-# hora), cleansed.transactions, curated.lancamentos_suspeitos, curated.extrato e curated.extrato_saldos; grava
+# a cada lançamento suspeito. Flat, top-to-bottom. Lê cleansed.transactions (com o instante de cada lançamento),
+# curated.lancamentos_suspeitos, curated.extrato e curated.extrato_saldos; grava
 # curated.veredito_suspeitos (uma linha por suspeito e motivo), curated.extrato_sem_lancamento (as linhas do
 # extrato sem par) e curated.acerto_por_motivo (inteiras). Sem tabelas de extrato (nenhum PDF lido ainda), todo
 # suspeito fica sem_extrato_no_periodo e a task não falha. Só lê e mede: não altera lançamento, fato nem
 # relatório, e não emite achado suspicious. A regra está em ninho/financas/conferencias/veredito_extrato.py.
 import argparse
-import glob as _glob
 from pathlib import Path
 
 import polars as pl
@@ -19,15 +18,11 @@ from ninho.financas.conferencias.veredito_extrato import (FORA_DO_EXTRATO, NO_EX
                                                           sem_lancamento, vereditos)
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--source", required=True)   # raw (transactions, every partition)
+parser.add_argument("--source", required=True)   # cleansed
 parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
-# raw/transactions only gives each transaction its time of day (cleansed keeps the day): three columns.
-raw_files = sorted(_glob.glob(str(_connection_root(args.source) / "transactions" / "ingestion_date=*"
-                                  / "data.parquet")))
-raw_transactions = pl.concat([pl.read_parquet(f, columns=["id", "date", "ingested_at"]) for f in raw_files])
-transactions = read_delta_table("cleansed", "transactions")
+transactions = read_delta_table(args.source, "transactions")
 suspeitos = read_delta_table(args.target, "lancamentos_suspeitos")
 # The statement tables are keyed by account_uuid; dim_account takes them to the Pluggy account the transactions
 # carry. They are missing until the first statement is read: then nothing is covered.
@@ -42,7 +37,7 @@ if delta_table_exists(args.target, "extrato_saldos"):
 else:
     saldos = pl.DataFrame(schema=COLUNAS_SALDOS)
 
-casamento = casar(transactions, raw_transactions, extrato, saldos)
+casamento = casar(transactions, extrato, saldos)
 por_suspeito = vereditos(casamento, suspeitos).select(VEREDITO_SUSPEITOS_COLUMNS)
 sem_par = (sem_lancamento(extrato, casamento).join(contas, on="account_id", how="left")
            .select(EXTRATO_SEM_LANCAMENTO_COLUMNS))
