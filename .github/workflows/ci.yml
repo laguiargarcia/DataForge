@@ -356,7 +356,7 @@ jobs:
         with: { name: "report-tests-ninho-${{ runner.os }}", path: report/, if-no-files-found: ignore }
   telas-ninho:
     # The ninho screen (df-8x0m.23.13.5): unit tests and the build, whose page must ask for files the
-    # build holds (dist/ is not versioned: df-n8ac.56.2). The Playwright test stays local (it runs finance_demo on a scratch copy and needs a browser).
+    # build holds (dist/ is not versioned: df-n8ac.56.2). The browser tests are the job e2e-telas.
     # Not a required check itself: the required `tests` job needs it. Skipped with windows-smoke when
     # classify says smoke=false (df-n8ac.60.3): the smoke needs this build.
     needs: [classify]
@@ -396,6 +396,54 @@ jobs:
         if: always()
         # Read by the report job, which comments on the PR.
         with: { name: report-telas-ninho, path: report/, if-no-files-found: ignore }
+  e2e-telas:
+    # The ninho screen's browser tests (df-t9lt): every spec of ninho/telas/e2e, in Chromium with the
+    # iPhone size, against scripts/dev/esqueleto.py (finance_demo on a scratch copy, then the ninho
+    # server on it). scripts/ci_e2e_telas.py fails it on a failed, skipped or retried test, or none:
+    # Playwright passes a skipped one. It reads the finance workspace and the engine as well as ninho/,
+    # so no path output skips it; only a docs-only PR and a push of a tested tree do. It builds the
+    # screens itself, since telas-ninho may be skipped. Not a required check itself: `tests` needs it.
+    needs: [classify]
+    if: "!cancelled() && needs.classify.outputs.docs_only != 'true' && needs.classify.outputs.tested_tree != 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read }
+    defaults: { run: { working-directory: ninho/telas } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with: { enable-cache: true, cache-python: true }
+      - name: Install the Python side
+        working-directory: .
+        run: uv sync --frozen
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ninho/telas/.node-version
+          cache: npm
+          cache-dependency-path: ninho/telas/package-lock.json
+      - name: Install
+        run: npm ci
+      - uses: actions/cache@v6
+        # The browser Playwright downloads, keyed by the lock that pins its version.
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ runner.os }}-${{ hashFiles('ninho/telas/package-lock.json') }}" }
+      - name: Chromium
+        run: npx playwright install chromium
+      - name: Browser tests
+        shell: bash   # pipefail: each command's exit code survives the tee
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/report/e2e-telas.json
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/report"
+          npm run test:e2e -- --reporter=list,json 2>&1 | tee "$GITHUB_WORKSPACE/report/e2e-telas.txt"
+      - name: No test failed, was skipped or ran none
+        shell: bash   # pipefail: the check's exit code survives the tee
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/report"
+          python3 "$GITHUB_WORKSPACE/scripts/ci_e2e_telas.py" "$GITHUB_WORKSPACE/report/e2e-telas.json" 2>&1 | tee -a "$GITHUB_WORKSPACE/report/e2e-telas.txt"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        # Read by the report job, which comments on the PR.
+        with: { name: report-e2e-telas, path: report/e2e-telas.txt, if-no-files-found: ignore }
   apk-ninho:
     # The Android shell (df-8x0m.23.8.3, ninho/celular): the tests of its start page and the APK, signed with
     # the fixed key of the secrets NINHO_CHAVE_BASE64 and NINHO_CHAVE_SENHA (docs/commands.md, "The Android
@@ -550,20 +598,20 @@ jobs:
         # Read by the report job, which comments on the PR.
         with: { name: report-tests-docs, path: report/, if-no-files-found: ignore }
   tests:
-    # Required check: every engine shard, the GUI job, the GetFinance tests, the ninho screen, the
+    # Required check: every engine shard, the GUI job, the GetFinance tests, the ninho screen and its browser tests, the
     # C4 model (arquitetura), the extra random orders (an order-dependent failure blocks the merge too,
     # df-n8ac.29) passed. Only the gate step: the durations are merged by the job `durations`
     # (df-n8ac.73). A failure to merge the coverage parts is not
     # here: it fails the job `sonar`, which is required too. On a docs-only PR (classify passed and said so,
     # df-n8ac.53) the parts that test code are skipped and tests-docs must have passed instead.
-    # On a push of a tested tree (df-n8ac.65) telas-ninho may be skipped. On any push
+    # On a push of a tested tree (df-n8ac.65) telas-ninho and e2e-telas may be skipped. On any push
     # orders and orders-getfinance may be skipped too (df-n8ac.77): the PR run did them. tests-getfinance
     # and orders-getfinance may also be skipped when classify passed and said getfinance=false
     # (df-n8ac.60.1): the PR touches nothing the GetFinance suite depends on. tests-gui may be skipped
     # when classify passed and said gui=false (df-n8ac.60.2), and telas-ninho when it said smoke=false
     # (df-n8ac.60.3), and apk-ninho when it said android=false (df-8x0m.23.8.3). When it said motor=false (df-8x0m.23.14.7) tests-shard, tests-gui and orders may be
     # skipped and tests-ninho must have passed; on any other run tests-ninho is skipped.
-    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, telas-ninho, apk-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
+    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, telas-ninho, e2e-telas, apk-ninho, arquitetura, orders, orders-getfinance, classify, tests-docs]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -574,6 +622,7 @@ jobs:
           GETFINANCE: "${{ needs.tests-getfinance.result }}"
           NINHO: "${{ needs.tests-ninho.result }}"
           TELAS: "${{ needs.telas-ninho.result }}"
+          E2E: "${{ needs.e2e-telas.result }}"
           APK: "${{ needs.apk-ninho.result }}"
           ARQUITETURA: "${{ needs.arquitetura.result }}"
           ORDERS: "${{ needs.orders.result }}"
@@ -589,7 +638,7 @@ jobs:
           MOTOR_PATHS: "${{ needs.classify.outputs.motor }}"
           ANDROID_PATHS: "${{ needs.classify.outputs.android }}"
         run: |
-          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS, motor: $MOTOR_PATHS, android: $ANDROID_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, tests-ninho: $NINHO, telas-ninho: $TELAS, apk-ninho: $APK, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
+          echo "classify: $CLASSIFY (docs only: $DOCS_ONLY, tested tree: $TESTED_TREE, getfinance: $GETFINANCE_PATHS, gui: $GUI_PATHS, smoke: $SMOKE_PATHS, motor: $MOTOR_PATHS, android: $ANDROID_PATHS), tests-docs: $DOCS_TESTS, tests-shard: $SHARDS, tests-gui: $GUI, tests-getfinance: $GETFINANCE, tests-ninho: $NINHO, telas-ninho: $TELAS, e2e-telas: $E2E, apk-ninho: $APK, arquitetura: $ARQUITETURA, orders: $ORDERS, orders-getfinance: $ORDERS_GETFINANCE"
           [ "$CLASSIFY" = "success" ] || exit 1
           docs=false
           if [ "$DOCS_ONLY" = "true" ]; then docs=true; fi
@@ -613,7 +662,7 @@ jobs:
           ninho() { [ "$1" = "success" ] || { { [ "$MOTOR_PATHS" != "false" ] || [ "$docs" = true ]; } && [ "$1" = "skipped" ]; }; }
           # apk-ninho was skipped because classify (passed, checked above) said android=false (df-8x0m.23.8.3).
           android_untouched() { [ "$ANDROID_PATHS" = "false" ] && [ "$1" = "skipped" ]; }
-          { part "$SHARDS" || engine_untouched "$SHARDS"; } && { part "$GUI" || gui_untouched "$GUI" || engine_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && ninho "$NINHO" && { again "$TELAS" || smoke_untouched "$TELAS"; } && { again "$APK" || android_untouched "$APK"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && { pushed "$ORDERS" || engine_untouched "$ORDERS"; } || exit 1
+          { part "$SHARDS" || engine_untouched "$SHARDS"; } && { part "$GUI" || gui_untouched "$GUI" || engine_untouched "$GUI"; } && { part "$GETFINANCE" || untouched "$GETFINANCE"; } && ninho "$NINHO" && { again "$TELAS" || smoke_untouched "$TELAS"; } && again "$E2E" && { again "$APK" || android_untouched "$APK"; } && [ "$ARQUITETURA" = "success" ] && { pushed "$ORDERS_GETFINANCE" || untouched "$ORDERS_GETFINANCE"; } && { pushed "$ORDERS" || engine_untouched "$ORDERS"; } || exit 1
           [ "$DOCS_TESTS" = "success" ] || { [ "$docs" = false ] && [ "$DOCS_TESTS" = "skipped" ]; }
   tests-windows-shard:
     # The engine tests on native Windows (df-ahua.24): the daily production job runs there, and 7 of
@@ -1174,7 +1223,7 @@ jobs:
     if: always() && github.event_name == 'pull_request'
     # mutation-targets: a failed pick leaves mutation skipped, which alone would read as fine.
     # mutation-ok: it writes the mutation gate's report (df-n8ac.32).
-    needs: [leak-scan, quality, tests, tests-getfinance, tests-ninho, telas-ninho, arquitetura, tests-windows, tests-getfinance-windows, orders, orders-getfinance, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
+    needs: [leak-scan, quality, tests, tests-getfinance, tests-ninho, telas-ninho, e2e-telas, arquitetura, tests-windows, tests-getfinance-windows, orders, orders-getfinance, mutation-targets, mutation, mutation-ok, testloop-tools, windows-smoke]
     runs-on: ubuntu-latest
     # The only job with a write token: it also posts the drawing diff (df-8x0m.23.38), not a job of its own.
     permissions: { contents: read, issues: write, pull-requests: write }
