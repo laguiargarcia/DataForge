@@ -19,12 +19,14 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "prod"))  # scripts/prod: deploy_status
 from deploy_status import read_config
 
 BASE = "main"
+MERGE_TRIES = 6
 # The lines CLAUDE.md forbids, as the harness writes them; a text that only names them passes.
 FORBIDDEN = re.compile(r"^\s*co-authored-by:|^\W*generated with \[?claude code", re.IGNORECASE | re.MULTILINE)
 
@@ -63,8 +65,13 @@ def add_routes(url: str, routes: str, kept: bool) -> None:
 
 
 def auto_merge(url: str) -> None:
-    merged = subprocess.run(["gh", "pr", "merge", url, "--auto", "--merge"], capture_output=True, check=False,
-                            encoding="utf-8", timeout=120)
+    """Auto-merge on; GitHub may refuse it with "unstable status" while checks start, so it is asked again."""
+    for _ in range(MERGE_TRIES):
+        merged = subprocess.run(["gh", "pr", "merge", url, "--auto", "--merge"], capture_output=True, check=False,
+                                encoding="utf-8", timeout=120)
+        if "unstable status" not in merged.stderr:
+            break
+        time.sleep(20)
     if merged.returncode != 0 and "clean status" in merged.stderr:  # its CI is green already: merge it now
         run("gh", "pr", "merge", url, "--merge")
     elif merged.returncode != 0:

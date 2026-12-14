@@ -77,6 +77,14 @@ def test_a_pr_whose_ci_is_green_already_is_merged_now(world):
     assert ["gh", "pr", "merge", f"{URL}", "--merge"] in world["calls"]
 
 
+def test_auto_merge_refused_while_checks_start_is_asked_again(world, monkeypatch):
+    monkeypatch.setattr(pr_open.time, "sleep", lambda s: None)
+    world["merge"] = (1, "Pull request is in unstable status")
+    with pytest.raises(SystemExit, match="unstable status"):
+        pr_open.main(["--title", "t", "--body", "b"])
+    assert sum(c[1:3] == ["pr", "merge"] for c in world["calls"]) == pr_open.MERGE_TRIES
+
+
 def test_auto_merge_refused_for_another_reason_is_said(world):
     world["merge"] = (1, "auto-merge is not allowed")
     with pytest.raises(SystemExit, match="Auto-merge not turned on"):

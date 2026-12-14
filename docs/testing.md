@@ -27,7 +27,7 @@ status: pronto
 - **One command opens every PR, one watcher follows it to prod** (df-6wq4j). `python3 scripts/dev/pr_open.py
   --title T --body B [--routes /api/a ...]` (`--body-file F` in place of `--body`), from the worktree: it pushes the branch with
   `GETFINANCE_DATA` (from prod.env), opens the PR to main (or reuses the open one), adds the `prod-routes:` line,
-  turns on auto-merge (`--merge`; a PR whose CI is green already is merged then), and refuses a title, body or
+  turns on auto-merge (`--merge`; asked again while GitHub answers "unstable status"; a PR whose CI is green already is merged then), and refuses a title, body or
   commit with a Co-Authored-By or "Generated with Claude Code". No session writes its own wait loop
   (`scripts/dev/pr_watch.py`): theirs kept running after the CI had ended, waiting for an answer that never
   came in the form they expected. A Claude Code hook (`.claude/settings.json`, PostToolUse on Bash,
@@ -43,7 +43,7 @@ status: pronto
   it is stuck in), 100 minutes of waiting for the CI or for the deploy after the merge, or its alarm at 235
   (the hook's timeout is 240). A new head gets its own 10 minutes for its CI to start. Every gh call has a timeout and is tried again
   5 times. On the way it reads Sonar once it analysed the head (gate, issues, hotspots; what is left open
-  after the merge is said, to fix in a new PR or a bead), waits until `$PROD_TMP/df-deploy.state` says a
+  after the merge is said, to fix in a new PR or a bead; a gate NONE, a branch's first analysis, says to run the job again), waits until `$PROD_TMP/df-deploy.state` says a
   deploy that holds the merge went through, asks the routes of `--routes` or of the PR body's
   `prod-routes: /api/a /api/b` line (giving the `Servido pela prod:` line for the bead's close), and removes
   the PR's worktree under `.worktrees/` and its local branch only when its branch is at the merged head and it

@@ -318,6 +318,9 @@ def sonar_lines(pull: dict) -> tuple[list[str], bool]:
     stale = "" if analysed == sha else f" (its last analysis is of {str(analysed)[:7]}, not the head)"
     lines = [f"Sonar: gate {gate['status']}{stale}, {counts[0][0]} open issue(s), {counts[1][0]} hotspot(s) to "
              f"review{cut}"]
+    if gate["status"] == "NONE":
+        lines.append("  gate NONE: the first analysis of a branch has no new-code baseline; run the sonar job again "
+                     "(`gh run rerun <run> --failed`), the second one has it.")
     lines += [f"  gate {c['metricKey']}: {c.get('actualValue')} against {c['comparator']} {c['errorThreshold']}"
               for c in gate.get("conditions", []) if c["status"] != "OK"]
     lines += [f"  issue {i['rule']} {i['severity']} {where(i)} {i['message']}" for i in issues]
