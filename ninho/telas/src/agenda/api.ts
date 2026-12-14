@@ -154,11 +154,13 @@ export function quemE(deQuem: string, pessoas: readonly Pessoa[]): string | null
   return pessoas.find(p => p.id === deQuem)?.nome ?? null
 }
 
-/** O que a tela diz quando a escolha do filtro não tem evento nos dias mostrados. */
+const MARCADOS = 'Os eventos são marcados na agenda do Google.'
+
+/** O que a tela diz quando a escolha do filtro não tem evento nos dias mostrados, e de onde eles vêm. */
 export function semEventos(escolha: string, pessoas: readonly Pessoa[]): string {
-  if (escolha === TODOS) return 'Nenhum evento nos próximos dias.'
-  if (escolha === CONJUNTO) return 'Nenhum evento em conjunto nos próximos dias.'
-  return `Nenhum evento de ${quemE(escolha, pessoas) ?? 'quem saiu da casa'} nos próximos dias.`
+  if (escolha === TODOS) return `Nenhum evento nos próximos dias. ${MARCADOS}`
+  if (escolha === CONJUNTO) return `Nenhum evento em conjunto nos próximos dias. ${MARCADOS}`
+  return `Nenhum evento de ${quemE(escolha, pessoas) ?? 'quem saiu da casa'} nos próximos dias. ${MARCADOS}`
 }
 
 /** O aviso acima dos dias: a conta que precisa ser autorizada de novo vem antes de "desatualizada", que ela
