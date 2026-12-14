@@ -9,6 +9,9 @@ it on every tool call (the repo sits on /mnt/c today, where each git process cos
   what neither git nor bd can answer cheaply: the session's Claude process (PID and start time, to
   tell it alive), its actor and session bead, and the worktrees it works in. It is a cache for the
   hot path, not history: the session bead in bd is the record, and a dead session's file is dropped.
+- A session moved to the background goes on as another session: its old entry is marked
+  `continued_in` and holds nothing more; `pr-reports/` keeps a PR watcher's report that could not
+  wake the session its conversation went on in (df-5ra8k).
 
 Standard library only: the hooks run under `python3 -S` (no site-packages, fast start).
 """
@@ -28,6 +31,8 @@ from pathlib import Path
 REGISTRY_DIR = "df-sessions"
 ENDING_DIR = "ending"
 STARTING_DIR = "starting"
+REPORTS_DIR = "pr-reports"
+TRANSCRIPT_TAIL = 1024 * 1024  # a `continued-in` record is among the last lines of a transcript
 PREFIX_CACHE = "bead-prefix"
 CLAUDE_NAMES = frozenset({"claude", "claude.exe"})
 # Without a cached bd prefix, a bead id is the first `<letters>-<id>` in a worktree or branch name
@@ -251,9 +256,12 @@ def read_json(path: Path) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def file_name(key: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", key) + ".json"
+
+
 def entry_path(repo: Repo, session_id: str) -> Path:
-    safe = re.sub(r"[^A-Za-z0-9_.-]", "_", session_id)
-    return repo.registry / f"{safe}.json"
+    return repo.registry / file_name(session_id)
 
 
 def load_entries(repo: Repo) -> dict[str, dict]:
@@ -321,7 +329,7 @@ def holders(worktree: Path, me_session: str, me_agent: str | None, entries: dict
         if not (held or started_inside):
             continue
         if sid != me_session:
-            if entry_alive(e):
+            if holds_work(e):
                 found.append({"session_id": sid, "actor": e.get("actor"), "bead": e.get("bead"), "agent": None})
             continue
         agent = (held or {}).get("agent") or None
@@ -338,3 +346,72 @@ def drop_dead_entries(repo: Repo, entries: dict[str, dict]) -> list[dict]:
             entry_path(repo, e["session_id"]).unlink()
     return dead
 
+
+
+# --------------------------------------------------------------------------- a conversation that moved
+
+
+def continued_in(transcript: str | None) -> str | None:
+    """The session that took this conversation over, or None.
+
+    When Claude Code moves a session to the background, the conversation goes on in a new session (its
+    own id, process and messaging socket), the old process may live on, and the old transcript gets a
+    `continued-in` record naming the new session (df-5ra8k).
+    """
+    if not transcript:
+        return None
+    try:
+        with open(transcript, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - TRANSCRIPT_TAIL))
+            tail = f.read().decode("utf-8", "replace")
+    except OSError:
+        return None
+    found = None
+    for line in tail.splitlines():
+        if '"continued-in"' not in line:
+            continue
+        with contextlib.suppress(ValueError):
+            record = json.loads(line)
+            if isinstance(record, dict) and record.get("type") == "continued-in" and record.get("continuedInSessionId"):
+                found = str(record["continuedInSessionId"])
+    return found
+
+
+def current_session(repo: Repo, session_id: str, transcript: str | None) -> tuple[str, str | None]:
+    """(session id, transcript) where a conversation is now, following its `continued-in` records."""
+    entries = load_entries(repo)
+    seen = {session_id}
+    while transcript and (later := continued_in(transcript)) and later not in seen:
+        seen.add(later)
+        transcript = entries.get(later, {}).get("transcript_path") or str(Path(transcript).with_name(f"{later}.jsonl"))
+        session_id = later
+    return session_id, transcript
+
+
+def holds_work(entry: dict) -> bool:
+    """Alive, and its conversation did not go on in another session: what lets a session hold worktrees."""
+    return entry_alive(entry) and not entry.get("continued_in")
+
+
+def leave_report(repo: Repo, key: str, session_id: str, transcript: str | None, text: str) -> None:
+    """Keep a report for a session that could not be woken, until it (or the session its conversation
+    goes on in) starts again."""
+    write_json(repo.registry / REPORTS_DIR / file_name(key),
+               {"session_id": session_id, "transcript": transcript, "text": text, "at": now_iso()})
+
+
+def take_reports(repo: Repo, session_id: str) -> list[str]:
+    """The reports left for this session's conversation, each taken once (removed as it is read)."""
+    folder = repo.registry / REPORTS_DIR
+    taken = []
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        report = read_json(path)
+        if not report or current_session(repo, str(report.get("session_id")), report.get("transcript"))[0] != session_id:
+            continue
+        try:
+            path.unlink()
+        except OSError:
+            continue  # another start took it
+        taken.append(str(report.get("text", "")))
+    return taken

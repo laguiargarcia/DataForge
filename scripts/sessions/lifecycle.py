@@ -1,6 +1,7 @@
 """Session lifecycle hooks (df-oahj, df-abrb): identity, the session bead, and the reaper.
 
-    lifecycle.py start        SessionStart: register, export identity and GETFINANCE_DATA, print a short context
+    lifecycle.py start        SessionStart: register, export identity and GETFINANCE_DATA, print a short context;
+                              a fork takes over the worktrees of the session it continues
     lifecycle.py end          SessionEnd: hand the record to a detached closer, return at once
     lifecycle.py agent-start  SubagentStart / SubagentStop: mark a subagent running or done,
     lifecycle.py agent-stop   so its worktree claims stop counting once it is finished
@@ -23,6 +24,7 @@ import os
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import state
@@ -37,6 +39,7 @@ LOG_LIMIT = 256 * 1024
 BRIEF_FILES = 3
 ENV_KEYS = ("BEADS_ACTOR", "DF_SESSION_BEAD", "DF_SESSION_ID", "CLAUDE_SESSION_ID")
 BG_JOBS = {"bg-start": "bg-start", "bg-end": "bg-end"}  # fixed strings only reach the command line
+FORK_WAIT = 3.0  # the old session writes its `continued-in` record as the fork starts: a fork waits this long for it
 
 try:
     import fcntl
@@ -116,7 +119,7 @@ def bead_prefix(repo: state.Repo, bd: Bd) -> str | None:
 def start_facts(entry: dict) -> dict:
     """What the session bead stores at start: enough to find, reach and judge the session."""
     keys = ("session_id", "actor", "host", "pid", "pid_start", "cwd", "started_at", "source",
-            "transcript_path", "session_title", "messaging_socket")
+            "transcript_path", "session_title", "messaging_socket", "continued_from")
     facts = {k: entry[k] for k in keys if entry.get(k) is not None}
     facts["worktrees"] = sorted(entry.get("worktrees", {}))
     return facts
@@ -270,7 +273,7 @@ def live_worktrees(repo: state.Repo, me: str, entries: dict[str, dict]) -> dict[
     """{worktree: session entry} for the worktrees other live sessions hold or started in."""
     rows: dict[Path, dict] = {}
     for sid, e in entries.items():
-        if sid == me or not state.entry_alive(e):
+        if sid == me or not state.holds_work(e):
             continue
         held = [Path(p) for p in e.get("worktrees", {})]
         if e.get("cwd"):
@@ -342,6 +345,35 @@ def spawn(repo: state.Repo, job: str) -> None:
                          start_new_session=True, close_fds=True)
 
 
+def adopt_parent(repo: state.Repo, entry: dict, entries: dict[str, dict]) -> None:
+    """A fork continues the conversation of a session that went to the background (df-5ra8k): take the
+    worktrees that one held or started in, and mark it continued, so the board and the guard give them
+    to this session and no longer to the old process that Claude Code may leave running."""
+    sid = entry["session_id"]
+    deadline = time.monotonic() + FORK_WAIT
+    while (parent := next((e for k, e in entries.items() if k != sid and not e.get("continued_in")
+                           and state.continued_in(e.get("transcript_path")) == sid), None)) is None:
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(0.2)
+    held = list(parent.get("worktrees", {}))
+    started = repo.worktree_of(Path(parent["cwd"])) if parent.get("cwd") else None
+    for wt in [*held, *([str(started)] if started else [])]:
+        entry.setdefault("worktrees", {})[wt] = {"agent": "", "at": state.now_iso()}
+    parent["continued_in"] = sid
+    entry["continued_from"] = parent["session_id"]
+    state.write_json(state.entry_path(repo, parent["session_id"]), parent)
+
+
+def left_reports(repo: state.Repo, sid: str) -> str:
+    reports = state.take_reports(repo, sid)
+    if not reports:
+        return ""
+    head = ("Reports of scripts/dev/pr_watch.py that ended while this conversation could not be woken "
+            "(it had moved to another session: df-5ra8k). Act on them as if they had just arrived:")
+    return "\n\n".join([head, *reports])
+
+
 def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = True,
              bd_exe: str | None = "bd") -> str:
     sid = str(event.get("session_id") or "")
@@ -360,6 +392,8 @@ def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = Tru
     })
     if prefix and not entry.get("bead"):
         entry["bead"] = state.session_bead_for(sid, prefix)
+    if event.get("source") == "fork":
+        adopt_parent(repo, entry, entries)
     cwd_wt = repo.worktree_of(Path(event["cwd"])) if event.get("cwd") else None
     if cwd_wt and not state.holders(cwd_wt, sid, None, entries):
         state.claim_worktree(entry, cwd_wt, None)
@@ -371,7 +405,7 @@ def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = Tru
         state.write_json(repo.registry / state.STARTING_DIR / state.entry_path(repo, sid).name, entry)
         if background:
             spawn(repo, "bg-start")
-    return brief(repo, sid, entries)
+    return "\n\n".join(part for part in (left_reports(repo, sid), brief(repo, sid, entries)) if part)
 
 
 def on_end(repo: state.Repo, event: dict, *, background: bool = True) -> None:

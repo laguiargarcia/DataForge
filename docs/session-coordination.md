@@ -65,6 +65,11 @@ beads_closed (closed while assigned to the actor: bd keeps no "closed by"), clai
 Work knowledge and handoffs go on the **issue** bead.
 
 - Resume (same session_id) reopens the same bead. `/clear` or fork: new session_id, new bead.
+- A fork (SessionStart `source: fork`, what moving a session to the background makes) finds the session
+  whose transcript has a `continued-in` record naming it, takes the worktrees that one held or started in,
+  and marks its entry `continued_in` (the fork's gets `continued_from`): the board and the guard no longer
+  count the old process, which Claude Code may leave running (df-5ra8k). It then shows the PR watcher's
+  reports left in `df-sessions/pr-reports/` for its conversation.
 - SessionEnd releases the claims still held (back to `open`, unassigned, note in Portuguese), so the
   next session can `--claim` them.
 - Reaper (each SessionStart, in the background, under a lock): a `live` session bead of this host

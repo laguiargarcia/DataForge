@@ -24,7 +24,10 @@ Steps, each one stopping the watch with a report when it goes wrong:
 It never ends silent: every call has a timeout, nothing that changes for STILL stops it, and an alarm
 (or a SIGTERM) stops it with what it has. Run it again on a merged PR to follow it from step 4. Exit 2
 always carries a report (asyncRewake wakes the session only on 2); exit 0: nothing to watch, a PR of
-another repository, or another watcher of this PR already runs. Linux only (fcntl, SIGALRM): it runs in WSL.
+another repository, or another watcher of this PR already runs. Exit 2 reaches only the session that started
+the hook: when its conversation moved to another session meanwhile (moved to the background), the report goes
+to that one's messaging socket, else waits in the session registry for its next start (df-5ra8k). Linux only
+(fcntl, SIGALRM, a Unix socket): it runs in WSL.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ import os
 import re
 import shlex
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -43,11 +47,14 @@ import time
 import traceback
 import urllib.parse
 import urllib.request
+import uuid
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))  # scripts/: shellwords
 sys.path.insert(0, str(SCRIPTS / "prod"))  # scripts/prod: deploy_status
+sys.path.insert(0, str(SCRIPTS / "sessions"))  # scripts/sessions: state (the session registry)
+import state
 from deploy_status import TRIED_AGAIN, read_config
 from shellwords import split_commands, strip_prefix
 
@@ -603,6 +610,45 @@ def claim(pr: str):
     return handle
 
 
+def post(inbox: str | None, text: str) -> bool:
+    """One message into a Claude Code session's messaging socket ($CLAUDE_CODE_MESSAGING_SOCKET), which
+    starts a turn in an idle session. The line is what SendMessage writes (seen in Claude Code 2.1.347;
+    the docs give the socket, not the line): False when nothing could take it."""
+    if not inbox:
+        return False
+    body = (f'<cross-session-message from="pr_watch" from-name="pr_watch" from-mode="prompting">\n{text}\n'
+            "</cross-session-message>")
+    line = {"msgV": 1, "msg_id": str(uuid.uuid4()), "type": "user", "message": {"role": "user", "content": body},
+            "priority": "next", "from": "pr_watch"}
+    try:
+        with socket.socket(socket.AF_UNIX) as conn:
+            conn.settimeout(GH_TIMEOUT)
+            conn.connect(inbox)
+            conn.sendall((json.dumps(line) + "\n").encode("utf-8"))
+    except OSError:
+        return False
+    return True
+
+
+def hand_over(event: dict, key: str, report: str) -> None:
+    """Send the report on when the conversation that started the hook went on in another session."""
+    try:
+        started = str(event.get("session_id") or "")
+        if not started:
+            return
+        repo = state.Repo(main_checkout())
+        now, transcript = state.current_session(repo, started, event.get("transcript_path"))
+        if now == started:
+            return
+        text = (f"This report reaches you through your messaging socket: session {started[:8]} started the "
+                f"watcher, and this conversation went on here (df-5ra8k).\n\n{report}")
+        entry = state.load_entries(repo).get(now) or {}
+        if not (state.entry_alive(entry) and post(entry.get("messaging_socket"), text)):
+            state.leave_report(repo, key, now, entry.get("transcript_path") or transcript, report)
+    except Exception:  # noqa: BLE001 -- the report already went to stderr; say why it went no further
+        print(f"pr_watch.py could not hand the report over:\n{traceback.format_exc()}", file=sys.stderr)
+
+
 def interrupted(signum: int, _frame: object) -> None:
     raise Stop(f"Stopped by {signal.Signals(signum).name}: the watch ran out of time (hard limit "
                f"{HARD_LIMIT // 60} min) or was killed.")
@@ -616,6 +662,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if not args.hook and not args.pr:
         parser.error("give a PR number or url")
+    event: dict = {}
+    pr = ""
     try:
         event = json.load(sys.stdin) if args.hook else {}
         pr = hook_target(event) if args.hook else gh("pr", "view", args.pr, "--json", "url", "-q", ".url").strip()
@@ -637,9 +685,11 @@ def main(argv: list[str]) -> int:
         finally:
             signal.alarm(0)
             held.close()
-        print("\n".join([headline(pr), body, ending, "", FOOTER]), file=sys.stderr)
+        report = "\n".join([headline(pr), body, ending, "", FOOTER])
     except Exception:  # noqa: BLE001 -- any failure must reach the session so it fixes the watcher
-        print(f"pr_watch.py failed:\n{traceback.format_exc()}\n{FOOTER}", file=sys.stderr)
+        report = f"pr_watch.py failed:\n{traceback.format_exc()}\n{FOOTER}"
+    print(report, file=sys.stderr)
+    hand_over(event, pr or "pr_watch-failure", report)
     return 2
 
 
