@@ -204,9 +204,10 @@ first arrived. From raw on, every script uses the current id (`functions.py::to_
   description, repeats counted (`ninho/financas/conferencias/julgamento.py::gemeos`: of two old ids of one key,
   the copy is the one seen last, then the posted one; it counts as the new id that appeared first, the one
   of its own status on a tie); raw keeps it. Every version raw
-  holds counts, so a description Pluggy rewrites later does not bring the old copy back. An old id that had
-  stopped before the old account's last fetch is no copy: the new item only brings again what still came, and a
-  PENDING already replaced in the old account joins by substitution (df-iymta). What only the old id has stays: the days before
+  holds counts, so a description Pluggy rewrites later does not bring the old copy back. An old PENDING that had
+  stopped before the old account's last fetch is no copy: it was replaced or dropped, and substitution joins it to
+  its successor (df-iymta). A stopped POSTED one still is: Pluggy drops posted ones the bank still has, and the new
+  item brings them again. What only the old id has stays: the days before
   the new window, and inside it the judgement of any other day applies (gone from the latest fetch
   alone removes nothing; a PENDING one is replaced or expires, `ninho/financas/conferencias/julgamento.py`).
 

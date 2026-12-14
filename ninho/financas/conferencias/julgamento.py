@@ -72,9 +72,10 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     então duas compras iguais no mesmo dia sob o id velho e uma sob o novo deixam uma das velhas. Toda versão do
     raw conta, não só a mais nova: quando o Pluggy reescreve depois a descrição do id novo, a cópia velha continua
     gêmea. O que só o id velho tem (os dias antes da janela nova, ou uma linha que o Pluggy não trouxe de novo)
-    não é gêmeo, nem nenhum id que a conta atual já trouxe, nem o id que parou antes da última coleta da sua
-    geração: a recriação só traz de novo o que ainda vinha (Lucas, 2026-12-14, df-iymta); o pendente que já
-    tinha sido substituído na conta velha se liga pela substituição. Numa geração, os ids de uma chave contam do que veio
+    não é gêmeo, nem nenhum id que a conta atual já trouxe, nem o pendente que parou antes da última coleta da
+    sua geração: ele já foi substituído ou largado, e a substituição o liga ao sucessor (df-iymta). O lançado que
+    parou segue podendo ser gêmeo: o Pluggy larga lançado que o banco ainda tem (R1), a recriação o traz de novo,
+    e a substituição não liga lançado. Numa geração, os ids de uma chave contam do que veio
     por último ao que parou antes e, empatando, o lançado antes do pendente: o pendente que parou não leva a vez
     do lançado que a conta nova trouxe de novo. Os gêmeos de uma chave, nessa ordem, tomam cada um o seu par em
     cada geração mais nova, o que apareceu primeiro entre os que ainda não têm cópia e, empatando, o do mesmo
@@ -104,7 +105,7 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     da_conta_atual = set(ids.filter(pl.col("geracao") == 0)["id"])
     livres: dict[tuple, list[dict]] = {}   # os pares ainda sem cópia, por geração da cópia, chave e geração do par
     achados = []
-    for copia in (ids.filter(pl.col("ultima_do_id") == pl.col("ultima"))
+    for copia in (ids.filter((pl.col("ultima_do_id") == pl.col("ultima")) | pl.col("lancado"))
                   .sort(["ultima_do_id", "lancado", "id"], descending=[True, True, False]).iter_rows(named=True)):
         k = tuple(copia[c] for c in chave)
         for geracao_viva in range(copia["geracao"]):
