@@ -913,20 +913,30 @@ def fechar_line(bead: str, reason: str, gaps: list[str]) -> str | None:
         return None
     parts = reason_parts(reason)
     words = [bead]
-    for key, values in FECHAR_LABELS.items():
-        if key not in keys:
-            continue
-        # only a value of a closed list is taken from the text: `erro: agora` is prose, `vol-real:2` is not
-        written = re.search(rf"(?<![\w-]){key}\s*:\s*({'|'.join(values)})(?![\w-])", parts["motivo"]) if values else None
-        if written:
-            parts["motivo"] = parts["motivo"].replace(written.group(0), "", 1)
-        words += [f"--{key}", written.group(1) if written else (f"<{'|'.join(values)}>" if values else "<valor>")]
+    for key in (k for k in FECHAR_LABELS if k in keys):
+        value, parts["motivo"] = _label_from_text(key, parts["motivo"])
+        words += [f"--{key}", value]
     motivo = " ".join(parts["motivo"].split())
     words += ["--motivo", motivo] if motivo else []
     for key in REASON_PARTS:
         if parts.get(key) or key != "servido" or served:
-            words += [f"--{key}", parts.get(key) or ("<comando e status>" if key == "servido" else "<texto>")]
+            words += [f"--{key}", parts.get(key) or _PLACEHOLDERS.get(key, "<texto>")]
     return f"{FECHAR} {shlex.join(words)}"
+
+
+_PLACEHOLDERS = {"servido": "<comando e status>"}
+
+
+def _label_from_text(key: str, text: str) -> tuple[str, str]:
+    """(the value for `--key`, the text without it). Only a value of a closed list is taken from the
+    text: `erro: agora` is prose, `vol-real:2` is not. Else a placeholder, and the text stays."""
+    values = FECHAR_LABELS[key]
+    if not values:
+        return "<valor>", text
+    written = re.search(rf"(?<![\w-]){key}\s*:\s*({'|'.join(values)})(?![\w-])", text)
+    if not written:
+        return f"<{'|'.join(values)}>", text
+    return written.group(1), text.replace(written.group(0), "", 1)
 
 
 def estimate_problems(labels, bead: str) -> list[str | None]:

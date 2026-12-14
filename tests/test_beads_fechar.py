@@ -91,7 +91,7 @@ def test_a_complete_close_adds_each_new_label_alone_then_closes(run):
     code, _, writes = run(task, "--vol-real", "1", "--inc-real", "2", "--motivo", "Feito.", *NOTE)
     assert code == 0
     reason = "Feito. Conferi: os testes Não conferi: nada Assumi: bd 1.0.3"
-    assert writes == [["label", "add", "df-t", "vol-real:1"], ["close", "df-t", "--reason", reason]]
+    assert writes == [["label", "add", "--", "df-t", "vol-real:1"], ["close", f"--reason={reason}", "--", "df-t"]]
 
 
 def test_a_bug_closed_by_it_passes_the_check(run):
@@ -99,8 +99,8 @@ def test_a_bug_closed_by_it_passes_the_check(run):
            "--etapa", "revisao"]
     code, _, writes = run(issue("df-b", "bug"), "--vol-real", "1", "--inc-real", "1", *bug, *NOTE)
     assert code == 0
-    added = {w[3] for w in writes if w[:2] == ["label", "add"]}
-    reason = writes[-1][3]
+    added = {w[-1] for w in writes if w[:2] == ["label", "add"]}
+    reason = writes[-1][1].removeprefix("--reason=")
     assert check.close_problems(issue("df-b", "bug"), reason, added, lambda b: b == "df-src", lambda _b: []) == []
 
 
@@ -156,7 +156,7 @@ def test_a_failed_label_add_stops_before_the_close(run, monkeypatch):
     calls = []
     monkeypatch.setattr(fechar.subprocess, "run", lambda argv, **kw: calls.append(argv[1:]) or failing(argv))
     assert fechar.main(["df-t", "--vol-real", "1", "--inc-real", "2", *NOTE]) == 1
-    assert calls == [["label", "add", "df-t", "vol-real:1"]]
+    assert calls == [["label", "add", "--", "df-t", "vol-real:1"]]
 
 
 def test_a_failed_close_returns_its_exit(run, monkeypatch):

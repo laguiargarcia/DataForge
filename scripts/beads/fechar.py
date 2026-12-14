@@ -32,7 +32,7 @@ import check
 NOTE_KEYS = ("conferi", "nao-conferi", "assumi")
 FREE_HELP = {"erro": "o tipo do erro, livre (ex.: dados, crash, windows, instavel)",
              "furo-de": "o bead de que o bug escapou, ou nenhum"}
-LABEL_HINT = re.compile(r"\s*`bd label add [^`]*`(?: ou `bd label add [^`]*`)?$")
+LABEL_HINT = " `bd label add "  # where check.need's advice starts: the flag replaces it
 WRONG_FURO = re.compile(r"^(`furo-de:[^`]*` não é um bead existente \(nem `nenhum`\)\.)")
 PLACEHOLDER = re.compile(r"<[^<>]*>")  # what check.fechar_line leaves for the session to fill
 
@@ -53,7 +53,7 @@ def as_flag(gap: str, parts: dict[str, str]) -> str:
     """A gap of the check, said as the flag of this script that fills it."""
     need = check.NEED_GAP.match(gap)
     if need and need.group(1) in check.FECHAR_LABELS:
-        return f"--{need.group(1)}: {LABEL_HINT.sub('', gap)}"
+        return f"--{need.group(1)}: {gap.split(LABEL_HINT, 1)[0]}"
     wrong = WRONG_FURO.match(gap)
     if wrong:
         return f"--furo-de: {wrong.group(1)}"
@@ -86,8 +86,10 @@ def conflicts(issue: dict, labels: list[str]) -> list[str]:
     return out
 
 
-def bd(*args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["bd", *args], capture_output=True, text=True, check=False)
+def bd(verb: list[str], positionals: list[str], *options: str) -> subprocess.CompletedProcess:
+    """One bd call. The id and labels go after `--`, so none of them can be read as a flag, and every
+    option is glued to its value (`--reason=...`)."""
+    return subprocess.run(["bd", *verb, *options, "--", *positionals], capture_output=True, text=True, check=False)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -98,10 +100,11 @@ def main(argv: list[str] | None = None) -> int:
     if issue is None:
         print(f"fechar.py: {args.bead} não existe ou o bd não respondeu. Nada foi gravado.", file=sys.stderr)
         return 2
+    bead = issue["id"]  # bd's own answer: an id, never a flag
     labels = [f"{k}:{v}" for k in check.FECHAR_LABELS if (v := getattr(args, k.replace("-", "_")))]
     parts = {k: getattr(args, k.replace("-", "_")) for k in check.REASON_PARTS}
     reason = check.reason_text(args.motivo, parts)
-    step = check.Step("close", args.bead, reason=reason, labels=frozenset(labels))
+    step = check.Step("close", bead, reason=reason, labels=frozenset(labels))
     gaps = [as_flag(g, parts) for g in check.close_step_problems(issue, step, reader, project,
                                                                   check.model_on_main(project))]
     gaps += unfilled(args) + conflicts(issue, labels)
@@ -115,12 +118,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ok. Poria {', '.join(new) or 'nenhuma etiqueta'} e fecharia com --reason {reason!r}")
         return 0
     for label in new:
-        r = bd("label", "add", args.bead, label)
+        r = bd(["label", "add"], [bead, label])
         if r.returncode:
-            print(f"fechar.py: `bd label add {args.bead} {label}` falhou; rode de novo depois de "
+            print(f"fechar.py: `bd label add {bead} {label}` falhou; rode de novo depois de "
                   f"resolver:\n{r.stderr or r.stdout}", file=sys.stderr)
             return 1
-    r = bd("close", args.bead, "--reason", reason)
+    r = bd(["close"], [bead], f"--reason={reason}")
     sys.stdout.write(r.stdout)
     sys.stderr.write(r.stderr)
     return r.returncode
