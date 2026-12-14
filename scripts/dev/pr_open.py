@@ -34,6 +34,7 @@ MERGE_TRIES = 6
 TESTLOOP = "scripts/testloop"
 VENV_PYTHON = ".venv/bin/python"
 EDITED = "edited:"  # affected.py's reason for a target whose own module or test file changed (its EDITED)
+REASON = re.compile(r"affected: (\S+): (.+)")  # affected.py's stderr line of one target: its module, its reason
 AFFECTED_SECONDS = 60
 COVER_SECONDS = 120  # past diff-cover --changed's own limit (90 s), which it says itself
 # The lines CLAUDE.md forbids, as the harness writes them; a text that only names them passes.
@@ -66,9 +67,7 @@ def mutation_targets(top: Path) -> list[str]:
         picked = None
     if picked is None:
         return [f"mutation: the targets are unknown, affected.py failed: {done if isinstance(done, str) else done.stderr.strip()[-1000:]}"]
-    reasons = {module: reason for module, reason in (
-        line.removeprefix("affected: ").split(": ", 1) for line in done.stderr.splitlines()
-        if line.startswith("affected: ") and line.count(": ") > 1)}
+    reasons = {found[1]: found[2] for line in done.stderr.splitlines() if (found := REASON.fullmatch(line))}
     edited = [module for module in picked if reasons.get(module, "").startswith(EDITED)]
     lines = [f"mutation: this branch edited the module or tests of {len(edited)} target(s); mutate and gate them here "
              "before CI does (docs/testing.md):"] if edited else []
