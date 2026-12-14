@@ -7,6 +7,7 @@ from datetime import timedelta
 
 import polars as pl
 
+from ninho.financas.conferencias.conferencia_saldo import EM_ABERTO, NAO_FECHA
 from ninho.financas.publicadas import PUBLICADAS
 from ninho.financas.regras.classificacao import SUB_INVESTIMENTOS
 
@@ -46,6 +47,9 @@ _OUTPUT_SCHEMA = {
     "caixa_saldo": pl.Float64,
     # True when an account's balance in the month is the calculated one, not the bank's (df-27rx1).
     "caixa_corrigido": pl.Boolean,
+    # True when an account's balance in the month does not close with its transactions and was not corrected:
+    # the bank's balance or a transaction still to arrive may be wrong, nobody knows which (df-19vnu).
+    "caixa_nao_fecha": pl.Boolean,
 }
 
 
@@ -60,25 +64,30 @@ def _saldo_calculado(snap: pl.DataFrame, conferencia: pl.DataFrame) -> pl.DataFr
     (`coletado_em`), and only when that interval's `saldo_ate` is the snapshot's balance: the same bank
     snapshot (a day that repeats it, too). When that interval is `saldo_contraditorio`, `available` and
     `balance` become its `saldo_calculado` and `caixa_corrigido` is True; with no calculated balance (no base to
-    start from) the bank's stays. A snapshot the conferência has
-    not seen (it failed this run) keeps the bank's balance.
+    start from) the bank's stays. Otherwise, when that interval is `em_aberto` or `nao_fecha` (not explained),
+    the balance stays the bank's and `caixa_nao_fecha` is True: only a notice, since nobody knows whether the
+    balance or a transaction is wrong (df-19vnu). A snapshot the conferência has not seen (it failed this run)
+    keeps the bank's balance, with no notice.
     """
     # Two snapshots that first arrived the same day (a run by hand and the daily one): by `ate`, so the
     # backward as-of takes the later one, the day's last fetch, as fact_balance_snapshot does.
     intervalos = (conferencia.sort("coletado_em", "ate")
                   .select("account_uuid", pl.col("coletado_em").alias("snapshot_date"), "saldo_ate",
-                          "saldo_contraditorio", "saldo_calculado"))
-    corrigido = (pl.col("saldo_contraditorio") & pl.col("saldo_calculado").is_not_null()
-                 & ((pl.col("saldo_ate") - pl.col("balance")).abs() < _MEIO_CENTAVO)).fill_null(False)
+                          "saldo_contraditorio", "saldo_calculado", "estado"))
+    mesmo_snapshot = (pl.col("saldo_ate") - pl.col("balance")).abs() < _MEIO_CENTAVO
+    corrigido = (pl.col("saldo_contraditorio") & pl.col("saldo_calculado").is_not_null() & mesmo_snapshot).fill_null(False)
+    nao_fecha = (~pl.col("caixa_corrigido") & mesmo_snapshot
+                 & pl.col("estado").is_in([EM_ABERTO, NAO_FECHA])).fill_null(False)
     return (
         snap.sort("snapshot_date")
         .join_asof(intervalos, on="snapshot_date", by="account_uuid", strategy="backward", check_sortedness=False)
         .with_columns(corrigido.alias("caixa_corrigido"))
+        .with_columns(nao_fecha.alias("caixa_nao_fecha"))
         .with_columns(
             pl.when("caixa_corrigido").then("saldo_calculado").otherwise("available").alias("available"),
             pl.when("caixa_corrigido").then("saldo_calculado").otherwise("balance").alias("balance"),
         )
-        .drop("saldo_ate", "saldo_contraditorio", "saldo_calculado")
+        .drop("saldo_ate", "saldo_contraditorio", "saldo_calculado", "estado")
     )
 
 
@@ -92,12 +101,13 @@ def liquidity_per_month(snap: pl.DataFrame, fact: pl.DataFrame, conferencia: pl.
               card_outstanding (Float64, nullable).
         fact: fact_transaction rows. Required columns:
               date (Date), account_type (Utf8), amount_signed (Float64).
-        conferencia: conferencia_saldo rows (account_uuid, coletado_em, saldo_ate, saldo_contraditorio,
-              saldo_calculado): a BANK balance the bank contradicts counts as calculated (_saldo_calculado).
+        conferencia: conferencia_saldo rows (account_uuid, coletado_em, ate, saldo_ate, saldo_contraditorio,
+              saldo_calculado, estado): a BANK balance the bank contradicts counts as calculated, and one
+              that does not close otherwise only marks caixa_nao_fecha (_saldo_calculado).
 
     Returns:
         DataFrame with columns: anomes_key, mes_ano, cash_disponivel,
-        card_outstanding, saldo_disponivel, saidas_conta, caixa_saldo (appended, v3), caixa_corrigido.
+        card_outstanding, saldo_disponivel, saidas_conta, caixa_saldo (appended, v3), caixa_corrigido, caixa_nao_fecha.
         One row per snapshot month, sorted by anomes_key ascending.
     """
     if snap.is_empty():
@@ -133,6 +143,7 @@ def liquidity_per_month(snap: pl.DataFrame, fact: pl.DataFrame, conferencia: pl.
             pl.col("available").fill_null(0.0).sum().alias("cash_disponivel"),
             pl.col("balance").fill_null(0.0).sum().alias("caixa_saldo"),
             pl.col("caixa_corrigido").any(),
+            pl.col("caixa_nao_fecha").any(),
         )
     )
     card = (
@@ -155,6 +166,7 @@ def liquidity_per_month(snap: pl.DataFrame, fact: pl.DataFrame, conferencia: pl.
             pl.col("cash_disponivel").fill_null(0.0),
             pl.col("caixa_saldo").fill_null(0.0),
             pl.col("caixa_corrigido").fill_null(False),
+            pl.col("caixa_nao_fecha").fill_null(False),
             pl.col("card_outstanding").fill_null(0.0),
         ])
         .with_columns(
@@ -198,7 +210,7 @@ def liquidity_per_month(snap: pl.DataFrame, fact: pl.DataFrame, conferencia: pl.
     return (
         result
         .select(["anomes_key", "mes_ano", "cash_disponivel", "card_outstanding",
-                 "saldo_disponivel", "saidas_conta", "caixa_saldo", "caixa_corrigido"])
+                 "saldo_disponivel", "saidas_conta", "caixa_saldo", "caixa_corrigido", "caixa_nao_fecha"])
         .sort("anomes_key")
     )
 

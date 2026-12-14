@@ -33,12 +33,20 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   refused like an account that matches nothing, and without the owners published every upload is 503.
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
   only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
-- Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside; `na_conta_corrigido` says the cash counts a calculated balance, false on a `report_liquidity` from before that column, df-27rx1) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
+- Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside; `na_conta_corrigido` says the cash counts a calculated balance, false on a `report_liquidity` from before that column, df-27rx1; `na_conta_nao_fecha` the same for a balance that does not close and was not corrected, df-19vnu) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
 - Reads the logged person's corrections, categories and edits version, and compares it with the version of
   hers the pipeline last applied (her row of `edicao_aplicada`, df-8x0m.23.6.8.5) to say whether an edit is pending
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
 - Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published,
   or is another person's, is refused with 404 (`edicoes.py::corrigir`, `::desfazer`, `leitura.py::existe`).
+- Writes and takes off the mark "revisado" of one or several transactions of the logged person (`PUT` and `DELETE
+  /api/financas/revisoes`, body `{"transacao_ids": [...]}`, 204; ids in the body, never in the path). It is not an edit: the
+  rows are in `financas_revisoes` of the app database (`pessoa`, `transacao_id`, `origem` "pessoa" or "triagem",
+  `revisado_em`), made by the first mark and never by a read, so the edits version does not move, nothing waits for
+  "apply" and the pipeline does not read it. Marking again keeps the row. A transaction that is not hers or was never
+  published is 404 and none of the list is changed; an empty list, a missing field or a non-text id is the fixed 422 that
+  does not say the body back; `?pessoa=` of anyone else, the admin included, is 403
+  (`ninho/financas/revisoes.py::marcar`, `::desmarcar`, `::revisados`; `rotas.py::revisar`, `::desrevisar`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,

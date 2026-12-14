@@ -181,10 +181,10 @@ model {
     cascaAlvo = componente 'Casca' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.casca.md 'doc'
-      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas, a decidir em df-8x0m.23.8'
+      description 'A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
-        bead ['df-8x0m.23.21', 'df-8x0m.23.8']
+        bead ['df-8x0m.23.21', 'df-4x4ht']
         codigo ['ninho/telas/index.html', 'ninho/telas/public', 'ninho/telas/src/main.tsx', 'ninho/telas/src/index.css', 'ninho/telas/src/App.tsx', 'ninho/telas/src/Entrar.tsx', 'ninho/telas/src/eu.ts', 'ninho/telas/src/admin']
       }
     }
@@ -194,7 +194,7 @@ model {
       description 'O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram'
       technology 'React, TypeScript'
       metadata {
-        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/quando.ts']
+        codigo ['ninho/telas/src/pedido.ts', 'ninho/telas/src/dados.ts', 'ninho/telas/src/desfazer.tsx', 'ninho/telas/src/Esqueleto.tsx', 'ninho/telas/src/Logo.tsx', 'ninho/telas/src/pessoas.ts', 'ninho/telas/src/listas.tsx', 'ninho/telas/src/quando.ts', 'ninho/telas/src/voltar.ts']
       }
     }
     desejosTelasAlvo = componente 'Tela dos desejos' {
@@ -218,30 +218,30 @@ model {
     listaTelasAlvo = componente 'Tela da lista de compras' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.listaTelas.md 'doc'
-      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-8x0m.23.8)'
+      description 'O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
-        bead 'df-8x0m.23.8'
+        bead 'df-4x4ht'
         codigo ['ninho/telas/src/lista']
       }
     }
     agendaTelasAlvo = componente 'Tela da agenda' {
       #muda #servidoPelaProd
       link ../docs/caixas/casa.telasNinho.agendaTelas.md 'doc'
-      description 'Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local (df-8x0m.23.8)'
+      description 'Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local, só leitura (df-4x4ht)'
       technology 'React, TypeScript'
       metadata {
-        bead 'df-8x0m.23.8'
+        bead 'df-4x4ht'
         codigo ['ninho/telas/src/agenda']
       }
     }
     copiaLocalAlvo = componente 'Cópia local e fila' {
       #novo #servidoPelaProd
       link ../docs/caixas/casa.appCelular.copiaLocal.md 'doc'
-      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (a última escrita vence, por item). A lista e a agenda com certeza; o que mais entra (as edições de finanças, a sessão sem rede) decide df-8x0m.23.8; o aplicar exige rede'
+      description 'Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; a Agenda só lê; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht'
       technology 'TypeScript'
       metadata {
-        bead 'df-8x0m.23.8'
+        bead 'df-4x4ht'
       }
     }
   }
@@ -632,7 +632,7 @@ model {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
-  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor e trata a recusa do servidor, mostra o Logo' {
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular' {
     metadata {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx']
     }
@@ -670,31 +670,31 @@ model {
   casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local e enfileira as mudanças sem rede' {
     #novo
     metadata {
-      bead 'df-8x0m.23.8'
+      bead 'df-4x4ht'
     }
   }
   casaAlvo.appCelularAlvo.agendaTelasAlvo -> casaAlvo.appCelularAlvo.copiaLocalAlvo 'Lê a cópia local sem rede (só leitura: nada a enfileirar)' {
     #novo
     metadata {
-      bead 'df-8x0m.23.8'
+      bead 'df-4x4ht'
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Envia a fila pelo pedido ao servidor quando a rede volta' {
     #novo
     metadata {
-      bead 'df-8x0m.23.8'
+      bead 'df-4x4ht'
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Envia a fila quando a rede volta (/api/lista)' {
     #novo
     metadata {
-      bead 'df-8x0m.23.8'
+      bead 'df-4x4ht'
     }
   }
   casaAlvo.appCelularAlvo.copiaLocalAlvo -> casaAlvo.servidorAlvo.agendaAlvo 'Relê os eventos quando a rede volta (/api/agenda)' {
     #novo
     metadata {
-      bead 'df-8x0m.23.8'
+      bead 'df-4x4ht'
     }
   }
 

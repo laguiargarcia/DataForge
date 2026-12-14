@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  acaoDoPresente, adicionar, anotar, apagar, desanotar, desmarcarPresente, destinos, donoDaLista, editar, lerDesejos,
-  lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, type Anotacao, type Desejo, type Lista,
+  adicionar, anotar, apagar, darPresente, desanotar, desfazerDado, desmarcarPresente, destinos, donoDaLista, editar,
+  lerDesejos, lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, passoDoPresente,
+  type Anotacao, type Desejo, type Lista,
 } from './api'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
@@ -9,15 +10,16 @@ import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
+import { useVoltar } from '../voltar'
 
 // A tela de uma lista do módulo desejos (df-8x0m.23.22.3, df-q0f5n.4), para a tela de um iPhone, no
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
 // anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
 // recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
 // para outra lista, marcar realizado e apagar; numa lista de desejos de outra pessoa, "Vou dar este"
-// (o presente-surpresa, df-8x0m.23.23.2). A lista é lida ao abrir a tela e de novo cada vez que a
-// tela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id da lista: a tela
-// de outra lista começa do zero.
+// e depois "Dei" (o presente-surpresa em dois passos, df-8x0m.23.23.2, df-yataq). A lista é lida ao
+// abrir a tela e de novo cada vez que a tela ou a página volta a aparecer (src/dados.ts). Quem a monta
+// dá `key` com o id da lista: a tela de outra lista começa do zero.
 
 type Dados = { desejos: Desejo[]; listas: Lista[]; pessoas: Pessoa[] }
 type Props = Readonly<{ aberta: boolean; eu: Eu; lista: Lista; aoVoltar: () => void }>
@@ -54,7 +56,7 @@ function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
   if (!desejo.presente) return null
   return (
     <p className="m-0 px-4 pb-2 break-words text-[14px] font-semibold text-entrada">
-      {desejo.presente.meu ? 'Você vai dar' : `${desejo.presente.de} vai dar`}
+      {desejo.presente.meu ? 'Você' : desejo.presente.de} {desejo.presente.dado ? 'deu' : 'vai dar'}
     </p>
   )
 }
@@ -63,6 +65,14 @@ type CartaoProps = Readonly<{
   desejo: Desejo; lista: Lista; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
   opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar
 }>
+
+// Os botões de cada passo da marca: o que leva adiante, cheio; o que volta, discreto.
+const BOTOES_DO_PRESENTE = {
+  livre: [{ rotulo: 'Vou dar este', acao: marcarPresente, classe: classeBotao }],
+  'vou-dar': [{ rotulo: 'Dei', acao: darPresente, classe: classeBotao },
+    { rotulo: 'Não vou mais dar', acao: desmarcarPresente, classe: classeDesmarcar }],
+  dei: [{ rotulo: 'Ainda não dei', acao: desfazerDado, classe: classeDesmarcar }],
+} as const
 
 function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar }: CartaoProps) {
   const [nota, setNota] = useState('')
@@ -107,7 +117,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
     alterar(() => editar(desejo.id, { realizado: !desejo.realizado }), mudado(desejo, { realizado: !desejo.realizado }))
   }
   const cheio = desejo.anotacoes.length >= LIMITE_ANOTACOES
-  const presente = acaoDoPresente(desejo, lista, eu)
+  const passo = passoDoPresente(desejo, lista, eu)
 
   return (
     <li className="border-b border-linha last:border-b-0">
@@ -157,12 +167,15 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
               {opcoes.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
             </select>
           </label>
-          {presente && (
-            <button type="button" disabled={ocupado}
-              onClick={() => alterar(() => (presente === 'marcar' ? marcarPresente : desmarcarPresente)(desejo.id))}
-              className={`${presente === 'marcar' ? classeBotao : classeDesmarcar} self-start`}>
-              {presente === 'marcar' ? 'Vou dar este' : 'Não vou mais dar'}
-            </button>
+          {passo && (
+            <div className="flex flex-wrap items-center gap-2">
+              {BOTOES_DO_PRESENTE[passo].map(b => (
+                <button key={b.rotulo} type="button" disabled={ocupado} onClick={() => alterar(() => b.acao(desejo.id))}
+                  className={b.classe}>
+                  {b.rotulo}
+                </button>
+              ))}
+            </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" disabled={ocupado} onClick={realizar} className={classeBotao}>
@@ -206,6 +219,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
       .then(([desejos, listas, pessoas]) => ({ desejos, listas, pessoas })), [doIndice.id])
   const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
   const [aberto, setAberto] = useState<string | null>(null)
+  useVoltar(aberto !== null, () => setAberto(null))
   const [texto, setTexto] = useState('')
   const campo = useRef<HTMLInputElement>(null)
   // As mudanças otimistas dos cartões mexem só nos desejos.
@@ -284,7 +298,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
           )}
           {dados && abertos.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">
-              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda.` : `Nenhum ${nome} em aberto.`}
+              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda. Escreva o primeiro acima.` : `Nenhum ${nome} em aberto. Escreva acima o próximo.`}
             </p>
           )}
           {abertos.length > 0 && (

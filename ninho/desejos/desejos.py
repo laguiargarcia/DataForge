@@ -7,8 +7,9 @@ id of a person, or None for both. The module never reads the people itself: the 
 person calling (``eu``, an id) and the people of the house (``casa``, a ``Casa``).
 
 The surprise gift (df-8x0m.23.23): a person who is not the owner of a wish may mark "vou dar" on it,
-a row of ``desejos_presentes``, at most one per wish, and only on a 'desejos' list of a person. The
-owner must never find out, so every wish leaves this module through ``_vista``, which gives the owner
+a row of ``desejos_presentes``, at most one per wish, and only on a 'desejos' list of a person; it has
+two steps, "vou dar" and then "dei" (``dado_em``, df-yataq), and the owner's own "recebi" stays the
+wish's ``realizado``. The owner must never find out, so every wish leaves this module through ``_vista``, which gives the owner
 ``presente: None`` whatever the mark, and the rules of the mark refuse the owner before they read
 it: whatever the owner asks, the answer is the one it would be with no mark. The mark of a person
 who no longer has the module counts as no mark: nobody sees it and another person may mark over it
@@ -65,7 +66,8 @@ CREATE TABLE IF NOT EXISTS desejos_anotacoes (
 CREATE TABLE IF NOT EXISTS desejos_presentes (
     desejo_id TEXT PRIMARY KEY,
     quem TEXT NOT NULL,
-    marcado_em TEXT NOT NULL
+    marcado_em TEXT NOT NULL,
+    dado_em TEXT
 )""")
 _TABELA_LISTAS = """
 CREATE TABLE desejos_listas (
@@ -89,7 +91,7 @@ _COM_LISTA = f"desejos_desejos d JOIN {_VISIVEIS} l ON l.id = d.lista_id"
 # A wish, its list and its mark come in one statement: between two, a move and a new mark could show
 # the mark to the new owner (df-8x0m.23.23.3).
 _LEITURA = ("SELECT d.id, d.titulo, d.lista_id, l.dono, l.tipo, d.adicionado_por, d.realizado, d.realizado_em, "  # noqa: S608 -- a fixed join
-            f"d.criado_em, p.quem FROM {_COM_LISTA} LEFT JOIN desejos_presentes p ON p.desejo_id = d.id")
+            f"d.criado_em, p.quem, p.dado_em FROM {_COM_LISTA} LEFT JOIN desejos_presentes p ON p.desejo_id = d.id")
 
 
 @dataclass(frozen=True)
@@ -127,11 +129,26 @@ def _tabelas(conn: sqlite3.Connection, casa: Casa) -> None:
         conn.execute(comando)
     if _de_antes(conn):
         _migrar(conn, casa)
+    if not _com_dado(conn):
+        _migrar_dado(conn)
 
 
 def _de_antes(conn: sqlite3.Connection) -> bool:
     """Whether the wishes still have the column ``de_quem``: not yet moved to the lists."""
     return "de_quem" in {coluna[1] for coluna in conn.execute("PRAGMA table_info(desejos_desejos)")}
+
+
+def _com_dado(conn: sqlite3.Connection) -> bool:
+    """Whether the marks have the column ``dado_em`` (df-yataq): a database from before has only "vou dar"."""
+    return "dado_em" in {coluna[1] for coluna in conn.execute("PRAGMA table_info(desejos_presentes)")}
+
+
+def _migrar_dado(conn: sqlite3.Connection) -> None:
+    """Add ``dado_em`` to the marks, empty: every mark from before is still "vou dar". Checked again
+    inside the write transaction, so two first uses at once add it once."""
+    with _escrita(conn):
+        if not _com_dado(conn):
+            conn.execute("ALTER TABLE desejos_presentes ADD COLUMN dado_em TEXT")
 
 
 def _com_listas(conn: sqlite3.Connection) -> bool:
@@ -243,14 +260,15 @@ def _anotacoes(conn: sqlite3.Connection, desejo_id: str) -> list[dict]:
 def _vista(conn: sqlite3.Connection, linha: tuple, eu: str, casa: Casa) -> dict:
     """The one place a wish becomes what <eu> sees, from a row of ``_LEITURA``. The owner of its list
     always gets ``presente: None``, whatever the mark; a wish of a 'simples' list or of a list of both
-    has no mark. Anyone else gets who will give it and whether it is <eu>, or None when nobody who
-    still has the module marked it."""
-    id_, titulo, lista_id, dono, tipo, adicionado_por, realizado, realizado_em, criado_em, quem_da = linha
+    has no mark. Anyone else gets who will give it, whether it is <eu> and whether it was given
+    ("dei"), or None when nobody who still has the module marked it."""
+    id_, titulo, lista_id, dono, tipo, adicionado_por, realizado, realizado_em, criado_em, quem_da, dado_em = linha
     sem_presente = tipo != "desejos" or dono is None or dono == eu or quem_da not in casa.com_modulo
     return {"id": id_, "titulo": titulo, "lista_id": lista_id, "de_quem": dono, "adicionado_por": adicionado_por,
             "realizado": bool(realizado), "realizado_em": realizado_em, "criado_em": criado_em,
             "anotacoes": _anotacoes(conn, id_),
-            "presente": None if sem_presente else {"de": casa.nomes.get(quem_da, ""), "meu": quem_da == eu}}
+            "presente": None if sem_presente else {"de": casa.nomes.get(quem_da, ""), "meu": quem_da == eu,
+                                                    "dado": dado_em is not None}}
 
 
 def _um(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
@@ -422,6 +440,27 @@ def marcar(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
                          (id_, eu, _agora()))
         elif marca[0] != eu:
             raise DeOutraPessoa("outra pessoa já vai dar este desejo")
+    return _um(conn, id_, eu, casa)
+
+
+def dar(conn: sqlite3.Connection, id_: str, dado: bool, eu: str, casa: Casa) -> dict:
+    """The second step of <eu>'s mark: "dei" (<dado> true) or back to "vou dar" (false); answers the
+    wish. "Dei" on a wish nobody marked marks it already given; "dei" again keeps the first time.
+    Going back with no mark is no change. DeOutraPessoa when the mark is of someone else who still has
+    the module; the mark of someone who lost it is replaced, as when marking."""
+    _tabelas(conn, casa)
+    with _escrita(conn):
+        _marcavel(conn, id_, eu)
+        marca = conn.execute("SELECT quem FROM desejos_presentes WHERE desejo_id = ?", (id_,)).fetchone()
+        if marca is not None and marca[0] != eu and marca[0] in casa.com_modulo:
+            raise DeOutraPessoa("só quem vai dar marca que deu")
+        if marca is None or marca[0] != eu:
+            if dado:
+                conn.execute("INSERT OR REPLACE INTO desejos_presentes (desejo_id, quem, marcado_em, dado_em) "
+                             "VALUES (?, ?, ?, ?)", (id_, eu, _agora(), _agora()))
+        else:
+            conn.execute("UPDATE desejos_presentes SET dado_em = CASE WHEN ? THEN COALESCE(dado_em, ?) END "
+                         "WHERE desejo_id = ?", (dado, _agora(), id_))
     return _um(conn, id_, eu, casa)
 
 

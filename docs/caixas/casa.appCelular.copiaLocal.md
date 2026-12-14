@@ -13,13 +13,14 @@ status: pronto
   of the data and no queue: Lista and Desejos read through `ninho/telas/src/dados.ts::useDados`, Finanças
   through `ninho/telas/src/financas/api.ts::pedir`, all by `fetch` (`ninho/telas/src/pedido.ts::pedir`); offline, a change fails and the screen goes back to what
   it showed (`ninho/telas/src/dados.ts::useDados`, df-8x0m.23.22.7).
-- What it will hold, how the queue syncs and which screens join is the open decision df-8x0m.23.8.
+- What it will hold, how the queue syncs and which screens join is decided in
+  [mobile-client](../architecture-v2/mobile-client.md) (df-8x0m.23.8).
 - The only device storage today is small and unrelated: the Desejos part and the apply run id
   ([Desejos](casa.telasNinho.desejosTelas.md), [Finanças](casa.telasNinho.financasTelas.md)).
 
 ## Rules and invariants
 
-To be set by df-8x0m.23.8.
+The contract's "What crosses": [mobile-client](../architecture-v2/mobile-client.md).
 
 ## How to run and test
 

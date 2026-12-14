@@ -13,7 +13,8 @@ status: pronto
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
   (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência and Extratos)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
-  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
+  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`); neither enters the
+  history, so the phone's back never walks through parts or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
@@ -52,11 +53,30 @@ status: pronto
   noon. This is the only sign of a run that never started. With no good run recorded it says "Ainda sem registro de
   uma rodada boa do pipeline." without alarm: before the first good run after df-8x0m.23.69, or if `data/avisos/` is
   lost, which no backup holds, a run that never starts still passes with only that grey line (df-8x0m.23.73).
-- Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to
-  correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
+- Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`), in groups by day, newest first:
+  each day has a header with the weekday, the day and the sum of its rows that the filters show
+  (`src/financas/lote.ts::porDia`, `src/financas/formato.ts::rotuloDia`), so a row no longer repeats the date. `Linha`
+  opens one row to correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
+- Several at once (df-66255): holding the finger still on a row for half a second (`src/financas/segurar.ts::useSegurar`; a
+  finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
+  context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
+  tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
+  "Todas" (every row the filters show), "Cancelar", the select "Nova categoria" and "Mudar". The phone's back turns the selection off, like "Cancelar". Only marked rows that the
+  filters show count. "Mudar" writes one correction per row through the same `PUT /correcoes` of a single row, one at
+  a time (there is no batch route: df-y9pkz), skipping a row already in that category, by its
+  correction or, with none, by the rules, like "Salvar" of one row (`src/financas/lote.ts::passosPara`,
+  `::gravarLote`), and stops at the first refusal. Leaving or reloading the page halfway keeps what was written, with no notice. The notice that takes the bar's place says "N transações mudadas
+  para X." or, stopped halfway, "K de N mudadas para X: <the server's text>" (`::textoDoLote`), with "Desfazer", which
+  gives each written row back the correction it had before (none: `DELETE`; another: `PUT` of that one), and
+  "Fechar". An undo that fails keeps the notice with what is left to undo. The notice goes away with "Fechar", a new
+  selection, a single row saved or another month (a batch still writing when the month changes leaves no notice on the
+  new month). The notice takes the focus when it shows, so a screen reader says it; when the bar or the notice goes
+  away with the button that had the focus, the focus goes to the list. Nothing of this exists on another person's data.
+  Each day follows the Agenda's mould: the title above, the rows in a card.
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
   "Próxima fatura" ("Na conta" says under it when it is the balance calculated from the transactions, because
-  the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
+  the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1; and, without changing the number, when a
+  balance does not close with the transactions: `NOTA_SALDO_NAO_FECHA`, df-19vnu), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
   cash transactions, its share of what went out) and "Resumo do mês" goes back
   (`src/financas/Resumo.tsx::Resumo`). The server does the arithmetic (`GET /api/financas/resumo`); the screen
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
@@ -74,7 +94,7 @@ status: pronto
   the form with the text kept. A write calls `aoGravar` like the Categorias, so "Há edições não aplicadas"
   shows without reloading; the list re-reads after each write and when an apply ends, like the
   Categorias (`src/financas/leitura.ts::useLeitura`). No holding shows
-  "Nenhum investimento ainda."; a failed read offers "Tentar de novo".
+  "Nenhum investimento ainda. Eles chegam com a rodada das finanças."; a failed read offers "Tentar de novo".
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
   category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
   opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,
@@ -82,7 +102,7 @@ status: pronto
   "Confirmar apagar" and "Voltar". A refusal of the server (422, 409, 404) shows in the form with the
   row kept. Saving a rule shows what it does to the published transactions
   (`src/financas/efeito.ts::textoEfeito`); null effect (no published table) shows nothing. An empty list
-  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda."). A write
+  is the normal state of a new person ("Nenhuma categoria ainda.", "Nenhuma regra ainda.", followed, for whoever can edit, by "Toque em Adicionar categoria." / "Toque em Adicionar regra."). A write
   changes the edits' version, so `Categorias` calls `aoGravar` and `Transacoes` re-reads
   the edits (`gravacoes`): "Há edições não aplicadas" shows without reloading. The lists re-read after
   each write and when an apply ends (`src/financas/Categorias.tsx::Categorias`, `::Secao`).
@@ -98,7 +118,7 @@ status: pronto
   no longer the mark's, beyond the pipeline's 0.005, so it is not accepted: undo and mark again). A write
   calls `aoGravar` like the Categorias, so "Há edições não aplicadas" shows without reloading, and focus goes
   to the explanation block. Each missing table has its own message (`src/financas/conferenciaLogica.ts::SEM_CONFERENCIA`, `::SEM_SUSPEITOS`);
-  no interval at all says "Nenhum intervalo.". Reads are numbered: an older answer arriving late does not
+  no interval at all says "Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.". Reads are numbered: an older answer arriving late does not
   win; a failed read offers "Tentar de novo".
 - Layout of the Conferência: the content uses `max-w-[1100px]` (the other parts `480px`,
   `Financas.tsx::LARGURA`) and two columns from `lg` (1024 px), the open interval (sticky, under the header)
@@ -163,8 +183,11 @@ status: pronto
 
 `npm test` runs `src/financas/{api,aplicar,avisos,conferencia,deQuem,efeito,extratos,filtro,formato}.test.ts` and the
 component tests `src/financas/{Linha,Transacoes}.test.tsx` (save, refused save and undo of a row; the three exclusive
-apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person); browser tests
-`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category) and `e2e/entrar.spec.ts`
+apply notices, the failed run, the apply that never started, resuming the kept run id, the read-only person; the day
+headers and their sums, the held finger, the finger that scrolls, Android's context menu and "Selecionar", the batch,
+its undo, the batch and the undo that stop halfway, the month changed during a batch), with
+`src/financas/lote.test.ts` for the rules; browser tests
+`e2e/tela.spec.ts` from "abre no mês do endereço…" to "o seletor de mês só oferece…" (month, Resumo and its detail, empty month, share, retry and stale answer, filters, month switcher) and "corrige a categoria de uma transação…" (correct, apply, see the new category), "nas Transações, cada dia tem a sua soma…" (the first day's sum against the route, a held mouse button turns the selection on, two rows change and the undo leaves the server's corrections as they were) and `e2e/entrar.spec.ts`
 "depois de sair com um aplicar em curso…" (after Sair nothing asks about the run); the notice ones are `e2e/tela.spec.ts` "…aviso do pipeline…", "os avisos do pipeline que não leem…" and "sem rodada boa há mais de um dia…" (the real route after `finance_demo`, which leaves nothing pending, and `page.route` for a pending one); the Extratos ones are `e2e/tela.spec.ts` "nos Extratos…": the first sends a made-up PDF (made in the test, with the agency and account of the demo's bank account) to the real server, sees its row and the job `extrato` of `finance_demo` finish, and sends it again to see the 409; the others serve the busy workspace and the 502 with `page.route`. What stays unproven until prod: the real statement layout, the size limit and the system file picker on the phone. The Conferência ones are `e2e/tela.spec.ts` "na Conferência…" and "as seis partes ficam…" (finance_demo publishes no intervals, so they serve the tables with `page.route`, except the empty-table one, which uses the real routes). "De quem" is `e2e/dequem.spec.ts`: the admin picks another person and the Transações and the Resumo become hers
 (in the skeleton she has no account, so both are empty, and every read carries her id), reloading keeps the choice,
 "Sem dono", an id nobody has, the read-only parts (her reads served with `page.route` so there are rows to show, and
