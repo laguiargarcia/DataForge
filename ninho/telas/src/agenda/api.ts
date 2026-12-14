@@ -166,10 +166,13 @@ export function semEventos(escolha: string, pessoas: readonly Pessoa[]): string 
 export function aviso(agenda: Agenda, pessoas: readonly Pessoa[], quando: string | null): string | null {
   if (agenda.reautorizar.length > 0) {
     const nomes = agenda.reautorizar.map(id => quemE(id, pessoas) ?? 'quem saiu da casa').join(' e ')
+    const de = quando ? ', de ' + quando : ''
     return `O Google não aceita mais a conta de ${nomes}: ela precisa ser autorizada de novo no servidor da casa. ` +
-      `Até lá, a agenda mostra a última cópia${quando ? `, de ${quando}` : ''}.`
+      `Até lá, a agenda mostra a última cópia${de}.`
   }
-  return agenda.desatualizada ? `A agenda pode estar desatualizada${quando ? `: a última cópia é de ${quando}` : ''}.` : null
+  if (!agenda.desatualizada) return null
+  const desde = quando ? ': a última cópia é de ' + quando : ''
+  return `A agenda pode estar desatualizada${desde}.`
 }
 
 /** O título de um evento; o Google manda vazio quando só mostra "Ocupado". */
