@@ -437,9 +437,10 @@ jobs:
           npm run test:e2e -- --reporter=list,json 2>&1 | tee "$GITHUB_WORKSPACE/report/e2e-telas.txt"
       - name: No test failed, was skipped or ran none
         shell: bash   # pipefail: the check's exit code survives the tee
+        working-directory: .
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/report"
-          python3 "$GITHUB_WORKSPACE/scripts/ci_e2e_telas.py" "$GITHUB_WORKSPACE/report/e2e-telas.json" 2>&1 | tee -a "$GITHUB_WORKSPACE/report/e2e-telas.txt"
+          mkdir -p report
+          python3 scripts/ci_e2e_telas.py 2>&1 | tee -a report/e2e-telas.txt
       - uses: actions/upload-artifact@v7
         if: always()
         # Read by the report job, which comments on the PR.

@@ -15,14 +15,15 @@ spec.loader.exec_module(check)
 GREEN = {"expected": 74, "skipped": 0, "unexpected": 0, "flaky": 0}
 
 
-def _report(tmp_path, **stats):
-    path = tmp_path / "e2e.json"
-    path.write_text(json.dumps({"stats": GREEN | stats, "suites": []}), encoding="utf-8")
-    return str(path)
+def _report(monkeypatch, tmp_path, **stats):
+    monkeypatch.chdir(tmp_path)
+    check.REPORT.parent.mkdir()
+    check.REPORT.write_text(json.dumps({"stats": GREEN | stats, "suites": []}), encoding="utf-8")
 
 
-def test_every_test_passing_passes(tmp_path, capsys):
-    assert check.main([_report(tmp_path)]) == 0
+def test_every_test_passing_passes(monkeypatch, tmp_path, capsys):
+    _report(monkeypatch, tmp_path)
+    assert check.main([]) == 0
     assert capsys.readouterr().out == "e2e: 74 passed, none failed or skipped\n"
 
 
@@ -32,11 +33,12 @@ def test_every_test_passing_passes(tmp_path, capsys):
     ({"flaky": 1}, "1 flaky"),
     ({"expected": 0}, "nothing ran"),
 ])
-def test_a_failed_skipped_or_retried_test_or_none_at_all_fails(tmp_path, capsys, stats, says):
-    assert check.main([_report(tmp_path, **stats)]) == 1
+def test_a_failed_skipped_or_retried_test_or_none_at_all_fails(monkeypatch, tmp_path, capsys, stats, says):
+    _report(monkeypatch, tmp_path, **stats)
+    assert check.main([]) == 1
     assert says in capsys.readouterr().out
 
 
 def test_a_wrong_call_is_a_usage_error(capsys):
-    assert check.main([]) == 2
+    assert check.main(["report.json"]) == 2
     assert "usage" in capsys.readouterr().err

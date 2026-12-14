@@ -1,10 +1,13 @@
-"""The result of ninho/telas' browser tests (df-t9lt): reads the JSON report Playwright wrote (the path is
-the one argument) and exits 1 and says why when a test failed, was skipped, passed only on a retry, or
-no test ran. Playwright itself exits 0 on a skipped test (test.skip, test.fixme), so a test switched off
-would pass the CI unseen. Prints one line with the counts. Standard library only."""
+"""The result of ninho/telas' browser tests (df-t9lt): reads the JSON report Playwright wrote at
+report/e2e-telas.json, from the folder it runs in (a fixed path, no argument to trust: Sonar S8707), and
+exits 1 and says why when a test failed, was skipped, passed only on a retry, or no test ran. Playwright
+itself exits 0 on a skipped test (test.skip, test.fixme), so a test switched off would pass the CI
+unseen. Prints one line with the counts. Any argument is a usage error (exit 2). Standard library only."""
 import json
 import sys
 from pathlib import Path
+
+REPORT = Path("report") / "e2e-telas.json"
 
 
 def problems(stats: dict) -> list[str]:
@@ -15,10 +18,10 @@ def problems(stats: dict) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 1:
-        print("usage: ci_e2e_telas.py <playwright report.json>", file=sys.stderr)
+    if argv:
+        print("usage: ci_e2e_telas.py (reads report/e2e-telas.json)", file=sys.stderr)
         return 2
-    stats = json.loads(Path(argv[0]).read_text(encoding="utf-8"))["stats"]
+    stats = json.loads(REPORT.read_text(encoding="utf-8"))["stats"]
     found = problems(stats)
     print(f"e2e: {stats.get('expected', 0)} passed, " + (", ".join(found) if found else "none failed or skipped"))
     return 1 if found else 0
