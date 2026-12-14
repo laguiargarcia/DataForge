@@ -129,6 +129,42 @@ def test_a_bad_value_is_refused_by_the_parser():
         fechar.parse(["df-t", "--vol-real", "4"])
 
 
+def test_a_placeholder_left_from_the_suggested_line_is_refused(run):
+    code, out, writes = run(issue(), "--vol-real", "1", "--inc-real", "2", "--conferi", "<texto>",
+                            "--nao-conferi", "nada", "--assumi", "x", "--erro", "<valor>")
+    assert code == 1
+    assert writes == []
+    assert "--conferi: troque o `<...>`" in out
+    assert "--erro: troque o `<...>`" in out
+
+
+def test_a_label_the_bead_has_with_another_value_is_refused(run):
+    bug = issue("df-b", "bug", ("vol:1", "inc:1", "origem:defeito", "c4:transversal", "camada:gui"))
+    flags = ["--camada", "teste", "--erro", "dados", "--achado-por", "revisao", "--furo-de", "nenhum"]
+    code, out, writes = run(bug, "--vol-real", "1", "--inc-real", "1", *flags, *NOTE)
+    assert code == 1
+    assert writes == []
+    assert "`bd label remove df-b camada:gui`" in out
+
+
+def test_a_failed_label_add_stops_before_the_close(run, monkeypatch):
+    def failing(argv, **_kw):
+        return subprocess.CompletedProcess(argv, 1, "", "erro do bd")
+
+    code, _, _ = run(issue(), "--vol-real", "1", "--inc-real", "2", *NOTE)
+    assert code == 0  # the fixture's bd works; now one that fails
+    calls = []
+    monkeypatch.setattr(fechar.subprocess, "run", lambda argv, **kw: calls.append(argv[1:]) or failing(argv))
+    assert fechar.main(["df-t", "--vol-real", "1", "--inc-real", "2", *NOTE]) == 1
+    assert calls == [["label", "add", "df-t", "vol-real:1"]]
+
+
+def test_a_failed_close_returns_its_exit(run, monkeypatch):
+    run(issue(labels=("vol:1", "inc:2", "origem:descoberto", "c4:transversal", "vol-real:1", "inc-real:2")))
+    monkeypatch.setattr(fechar.subprocess, "run", lambda argv, **_kw: subprocess.CompletedProcess(argv, 3, "", "pinned"))
+    assert fechar.main(["df-t", "--vol-real", "1", "--inc-real", "2", *NOTE]) == 3
+
+
 # --------------------------------------------------------------------------- check.py's side
 
 
@@ -155,14 +191,35 @@ def test_the_refusal_of_a_close_hands_the_fechar_line_with_the_values_written_in
     assert fechar.parse(shlex.split(line)[2:]).vol_real == "2"
 
 
+@pytest.mark.parametrize(("reason", "motivo"), [
+    ("Corrige a mensagem de erro: agora diz o bead. vol-real:2", "Corrige a mensagem de erro: agora diz o bead."),
+    ("Ajusta a camada: teste nova. vol-real:2", "Ajusta a camada: teste nova."),
+    ("Feito (vol-real: 2, inc-real:3).", "Feito (, inc-real:3)."),
+])
+def test_the_fechar_line_keeps_the_prose_and_takes_only_the_values_of_its_gaps(reason, motivo):
+    line = check.fechar_line("df-t", reason, ["`vol-real:` — quanto trabalho deu de fato."])
+    args = fechar.parse(shlex.split(line)[2:])
+    assert args.motivo == motivo
+    assert args.vol_real == "2"
+    assert args.camada is None
+
+
+def test_a_free_label_is_never_read_from_the_prose():
+    line = check.fechar_line("df-b", "erro: dados ruins no parser", ["`erro:` — o tipo do erro. Valor livre."])
+    args = fechar.parse(shlex.split(line)[2:])
+    assert args.erro == "<valor>"
+    assert args.motivo == "erro: dados ruins no parser"
+
+
 def test_no_fechar_line_when_no_gap_is_its_to_fill():
     assert check.fechar_line("df-t", "x", ["o alvo da arquitetura no origin/main ainda marca este bead"]) is None
 
 
 def test_the_hook_reads_fechar_text_flags_as_text():
     """A reason that cites `bd close` in a flag of fechar.py is text, not a hidden bd call."""
-    line = "python3 scripts/beads/fechar.py df-t --conferi 'rodei bd close no repo de teste' --vol-real 1"
-    assert [s for s in check.read_line(line) if s.kind == "refuse"] == []
+    for python in ("python3", ".venv/bin/python3"):
+        line = f"{python} scripts/beads/fechar.py df-t --conferi 'rodei bd close no repo de teste' --vol-real 1"
+        assert [s for s in check.read_line(line) if s.kind == "refuse"] == []
 
 
 # --------------------------------------------------------------------------- end to end, with bd

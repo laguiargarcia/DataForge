@@ -7,8 +7,10 @@ põe cada etiqueta numa chamada própria do bd e fecha.
         [--servido "ninho-com-login.sh /api/x 200"] [--origem descoberto] \\
         [--camada teste --erro dados --achado-por revisao --furo-de nenhum [--etapa revisao]]
 
-Falta alguma coisa: lista o que falta, com os valores válidos, e sai 1 sem gravar nada. Etiqueta que
-o bead já tem não é posta de novo, então rodar outra vez depois de uma falha no meio é seguro.
+Falta alguma coisa, sobrou um `<...>` da linha que a recusa do hook sugere, ou o bead já tem a
+etiqueta com outro valor: lista o que corrigir e sai 1 sem gravar nada. Etiqueta que o bead já tem
+com o mesmo valor não é posta de novo, então rodar outra vez com os mesmos valores depois de uma
+falha no meio é seguro.
 `--dry-run` só confere e mostra o que faria. O `bd close` roda por dentro, fora do hook do Bash: a
 conferência que o hook faria é esta mesma. A medição do claudemain lê esta linha como fechamento
 (df-9s6fw.1).
@@ -32,6 +34,7 @@ FREE_HELP = {"erro": "o tipo do erro, livre (ex.: dados, crash, windows, instave
              "furo-de": "o bead de que o bug escapou, ou nenhum"}
 LABEL_HINT = re.compile(r"\s*`bd label add [^`]*`(?: ou `bd label add [^`]*`)?$")
 WRONG_FURO = re.compile(r"^(`furo-de:[^`]*` não é um bead existente \(nem `nenhum`\)\.)")
+PLACEHOLDER = re.compile(r"<[^<>]*>")  # what check.fechar_line leaves for the session to fill
 
 
 def parse(argv: list[str]) -> argparse.Namespace:
@@ -62,6 +65,27 @@ def as_flag(gap: str, parts: dict[str, str]) -> str:
     return gap
 
 
+def unfilled(args: argparse.Namespace) -> list[str]:
+    """A flag still holding a `<...>` of the suggested line: it would go into bd as written."""
+    keys = ["motivo", *check.FECHAR_LABELS, *check.REASON_PARTS]
+    return [f"--{k}: troque o `<...>` pelo valor de fato." for k in keys
+            if PLACEHOLDER.search(getattr(args, k.replace("-", "_")) or "")]
+
+
+def conflicts(issue: dict, labels: list[str]) -> list[str]:
+    """A label the bead already has with another value: adding would leave two. The check refuses
+    doubles of SINGLE_VALUED only; this covers the rest (`camada:`, `erro:`...)."""
+    have = issue.get("labels") or ()
+    out = []
+    for label in labels:
+        key = label.split(":", 1)[0]
+        other = [] if key in check.SINGLE_VALUED else [h for h in have if h.startswith(key + ":") and h != label]
+        if other:
+            out.append(f"--{key}: o bead já tem `{other[0]}`. Tire antes, num comando só dele: "
+                       f"`bd label remove {issue['id']} {other[0]}`")
+    return out
+
+
 def bd(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(["bd", *args], capture_output=True, text=True, check=False)
 
@@ -80,6 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     step = check.Step("close", args.bead, reason=reason, labels=frozenset(labels))
     gaps = [as_flag(g, parts) for g in check.close_step_problems(issue, step, reader, project,
                                                                   check.model_on_main(project))]
+    gaps += unfilled(args) + conflicts(issue, labels)
     if not (reason or gaps):
         gaps.append("--motivo: o fechamento leva um motivo (ou a nota: --conferi, --nao-conferi, --assumi).")
     if gaps:

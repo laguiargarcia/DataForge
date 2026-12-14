@@ -775,11 +775,11 @@ def _pattern(words: list[str], value_flags: frozenset[str] = GREP_VALUE_FLAGS) -
 
 
 def message_args(words: list[str]) -> list[str]:
-    """The text arguments of a git commit/tag/log/grep, gh pr|issue create|edit|comment|merge or a
-    grep/rg: a message, a title, a body or a pattern."""
+    """The text arguments of a git commit/tag/log/grep, gh pr|issue create|edit|comment|merge, a
+    grep/rg or scripts/beads/fechar.py: a message, a title, a body, a pattern or a reason's text."""
     if not words:
         return []
-    if words[0].startswith("python") and words[1:2] and words[1].endswith("beads/fechar.py"):
+    if os.path.basename(words[0]).startswith("python") and words[1:2] and words[1].endswith("beads/fechar.py"):
         return _flag_values(words[2:], FECHAR_TEXT_FLAGS)  # the reason's text, which bd never runs
     if words[0] in GREP_PROGRAMS:
         return _pattern(words[1:], RG_VALUE_FLAGS if words[0] == "rg" else GREP_VALUE_FLAGS)
@@ -914,11 +914,13 @@ def fechar_line(bead: str, reason: str, gaps: list[str]) -> str | None:
     parts = reason_parts(reason)
     words = [bead]
     for key, values in FECHAR_LABELS.items():
-        written = re.search(rf"(?<![\w-]){key}\s*:\s*([\w.-]+)", reason)
-        parts["motivo"] = parts["motivo"].replace(written.group(0), "") if written else parts["motivo"]
-        if key in keys:
-            value = written.group(1) if written and (values is None or written.group(1) in values) else None
-            words += [f"--{key}", value or (f"<{'|'.join(values)}>" if values else "<valor>")]
+        if key not in keys:
+            continue
+        # only a value of a closed list is taken from the text: `erro: agora` is prose, `vol-real:2` is not
+        written = re.search(rf"(?<![\w-]){key}\s*:\s*({'|'.join(values)})(?![\w-])", parts["motivo"]) if values else None
+        if written:
+            parts["motivo"] = parts["motivo"].replace(written.group(0), "", 1)
+        words += [f"--{key}", written.group(1) if written else (f"<{'|'.join(values)}>" if values else "<valor>")]
     motivo = " ".join(parts["motivo"].split())
     words += ["--motivo", motivo] if motivo else []
     for key in REASON_PARTS:

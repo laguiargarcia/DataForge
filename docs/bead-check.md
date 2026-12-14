@@ -39,8 +39,10 @@ python3 scripts/beads/fechar.py df-x --vol-real 1 --inc-real 2 --motivo "O que f
 ```
 
 A gap is listed as the flag that fills it, with the valid values (from `FECHAR_LABELS` here), and
-the exit is 1 with nothing written; `--dry-run` only checks. A label the bead already has is not
-added again, so a rerun after a failure halfway is safe. The reason it writes is `--motivo`, then
+the exit is 1 with nothing written; so is a flag still holding a `<...>` of the suggested line
+below, and a label the bead already has with another value (remove it first). `--dry-run` only
+checks. A label the bead already has with the same value is not added again, so a rerun with the
+same values after a failure halfway is safe. The reason it writes is `--motivo`, then
 `Conferi:`, `Não conferi:`, `Assumi:` and `Servido pela prod:` with their texts (`reason_text`; the
 hook reads it back with `reason_parts`). Its `bd close` runs as a subprocess, which the PreToolUse
 hook never sees: the check it would make is the one fechar.py already made. The text flags
@@ -49,7 +51,8 @@ hook never sees: the check it would make is the one fechar.py already made. The 
 Why: from 2026-12-11 to 12-14, 52 of 124 `bd close` were refused (37 of 39 sessions), and in 39 of
 them `vol-real:`/`inc-real:` were written in the reason's text instead of as labels (df-gz7ve). So a
 refused `bd close` now ends with the fechar.py line that closes it, with the values the reason
-already wrote (`vol-real:2` in the text becomes `--vol-real 2`), its parts carried over and a
+already wrote for a label of a closed list (`vol-real:2` in the text becomes `--vol-real 2`;
+`erro: agora` stays prose), its parts carried over and a
 `<...>` for each one still to fill; and a `vol-real:`/`inc-real:` gap whose text is in the reason
 says that the text does not count.
 
@@ -207,7 +210,8 @@ with "rode o bd direto, sem wrapper": `timeout 30 bd close`, `nice -n 5 bd ...`,
 of a direct bd call (its reason) counts as read, and so does one in a text that never runs: the
 message of `git commit -m` (`--message`, `-am`, `-qm`; git's `-C`/`-c` before the subcommand are
 skipped), `git tag -m`, the `--title`/`--body`/`-t`/`-b` of `gh pr|issue create|edit|comment` and
-`gh pr merge`, the `--grep` of `git log`, and the pattern of `grep`, `rg` and `git grep`. `echo`,
+`gh pr merge`, the `--grep` of `git log`, the pattern of `grep`, `rg` and `git grep`, and the text
+flags of `scripts/beads/fechar.py` (`--motivo`, `--conferi`, `--nao-conferi`, `--assumi`, `--servido`). `echo`,
 `printf`, `sh -c`, `xargs` and wrappers stay refused. No hit gets credit from the first `$(`,
 backtick, process substitution (`<(`, `>(`) or here-string (`<<<`) outside single quotes to the end
 of the line (it runs, even inside a commit message, and where it ends is not parsed): `$(bd create
