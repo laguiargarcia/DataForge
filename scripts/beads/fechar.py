@@ -97,8 +97,11 @@ def main(argv: list[str] | None = None) -> int:
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".")
     reader = check.Bd(Path.cwd())
     issue = reader.show(args.bead)
+    if issue is None and not reader.missing():
+        issue = reader.show(args.bead)  # a busy bd often answers the second time (df-qze4k)
     if issue is None:
-        print(f"fechar.py: {args.bead} não existe ou o bd não respondeu. Nada foi gravado.", file=sys.stderr)
+        why = "não existe" if reader.missing() else f"não foi lido: {reader.error}"
+        print(f"fechar.py: {args.bead} {why}. Nada foi gravado.", file=sys.stderr)
         return 2
     bead = issue["id"]  # bd's own answer: an id, never a flag
     labels = [f"{k}:{v}" for k in check.FECHAR_LABELS if (v := getattr(args, k.replace("-", "_")))]

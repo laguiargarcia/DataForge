@@ -30,11 +30,16 @@ def issue(bead="df-t", kind="task", labels=("vol:1", "inc:2", "origem:descoberto
 
 
 class FakeBd:
+    error = 'no issue found matching "df-nope"'
+
     def __init__(self, *issues):
         self.issues = {i["id"]: i for i in issues}
 
     def show(self, bead):
         return self.issues.get(bead)
+
+    def missing(self):
+        return True
 
     def exists(self, bead):
         return bead in self.issues
@@ -118,10 +123,46 @@ def test_an_epic_closes_with_just_a_motivo_but_never_without_one(run):
     assert "--motivo" in out
 
 
-def test_an_unknown_bead_writes_nothing(run):
+def test_an_unknown_bead_writes_nothing(run, capsys):
     _, _, writes = run(issue(), "--vol-real", "1")
     assert fechar.main(["df-nope", *NOTE]) == 2
     assert writes == []
+    assert "df-nope não existe" in capsys.readouterr().err
+
+
+class SlowBd(FakeBd):
+    """A bd that times out the first `fails` reads (df-qze4k)."""
+
+    error = "o bd demorou mais de 20 s"
+
+    def __init__(self, fails, *issues):
+        super().__init__(*issues)
+        self.fails = fails
+        self.reads = 0
+
+    def show(self, bead):
+        self.reads += 1
+        return None if self.reads <= self.fails else super().show(bead)
+
+    def missing(self):
+        return False
+
+
+def test_a_bd_that_times_out_once_is_asked_again(monkeypatch):
+    monkeypatch.setattr(check, "Bd", lambda _cwd: SlowBd(1, issue()))
+    monkeypatch.setattr(check, "model_on_main", lambda _repo: None)
+    monkeypatch.setattr(check, "changed_files", lambda _repo, _bead: set())
+    assert fechar.main(["df-t", "--vol-real", "1", "--inc-real", "2", "--dry-run", *NOTE]) == 0
+
+
+def test_a_bd_that_keeps_timing_out_is_named_not_called_a_missing_bead(monkeypatch, capsys):
+    bd = SlowBd(2, issue())
+    monkeypatch.setattr(check, "Bd", lambda _cwd: bd)
+    assert fechar.main(["df-t", *NOTE]) == 2
+    err = capsys.readouterr().err
+    assert "df-t não foi lido: o bd demorou mais de 20 s" in err
+    assert "não existe" not in err
+    assert bd.reads == 2
 
 
 def test_a_bad_value_is_refused_by_the_parser():
