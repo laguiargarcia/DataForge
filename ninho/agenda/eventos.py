@@ -1,6 +1,6 @@
 """The copy of the Google events in the app database: the tables ``agenda_eventos`` (one row per event
 of a marked calendar) and ``agenda_copias`` (one row per calendar: when it was last copied, when it was last tried
-and the error of that try), created on first use. The copy is remade by window, calendar by calendar,
+, the error of that try and whether it asks to authorize the account again), created on first use. The copy is remade by window, calendar by calendar,
 when its last try, good or failed, is older than five minutes, and keeps serving the old rows when
 Google fails. No FastAPI here, and
 no time zone: a date stays the text Google sent."""
@@ -27,7 +27,8 @@ _TABELAS = (
         fonte TEXT PRIMARY KEY,
         copiado_em TEXT,
         tentado_em TEXT NOT NULL,
-        erro TEXT
+        erro TEXT,
+        reautorizar INTEGER NOT NULL DEFAULT 0
     )""",
 )
 
@@ -35,6 +36,8 @@ _TABELAS = (
 def _tabelas(conn: sqlite3.Connection) -> None:
     for tabela in _TABELAS:
         conn.execute(tabela)
+    if "reautorizar" not in {coluna[1] for coluna in conn.execute("PRAGMA table_info(agenda_copias)")}:   # made before df-5zh6l
+        conn.execute("ALTER TABLE agenda_copias ADD COLUMN reautorizar INTEGER NOT NULL DEFAULT 0")
 
 
 def _instante(momento: datetime) -> str:
@@ -49,13 +52,15 @@ def _velha(conn: sqlite3.Connection, fonte: str, agora: datetime) -> bool:
     return linha is None or agora - datetime.fromisoformat(linha[0]) > VALIDADE
 
 
-def _anotar_erro(conn: sqlite3.Connection, fonte: str, erro: str, agora: datetime) -> None:
+def _anotar_erro(conn: sqlite3.Connection, fonte: str, erro: str, reautorizar: bool, agora: datetime) -> None:
     """Keep the error beside the old copy: the old rows and the old ``copiado_em`` stay. A try that
     began before a newer one ended (two requests at once) notes nothing over it."""
     with conn:
-        conn.execute("INSERT INTO agenda_copias (fonte, copiado_em, tentado_em, erro) VALUES (?, NULL, ?, ?) "
-                     "ON CONFLICT(fonte) DO UPDATE SET erro = excluded.erro, tentado_em = excluded.tentado_em "
-                     "WHERE agenda_copias.tentado_em <= excluded.tentado_em", (fonte, agora.isoformat(), erro))
+        conn.execute("INSERT INTO agenda_copias (fonte, copiado_em, tentado_em, erro, reautorizar) "
+                     "VALUES (?, NULL, ?, ?, ?) ON CONFLICT(fonte) DO UPDATE SET erro = excluded.erro, "
+                     "tentado_em = excluded.tentado_em, reautorizar = excluded.reautorizar "
+                     "WHERE agenda_copias.tentado_em <= excluded.tentado_em",
+                     (fonte, agora.isoformat(), erro, reautorizar))
 
 
 def _trocar(conn: sqlite3.Connection, fonte: str, eventos: list[dict], agora: datetime) -> None:
@@ -79,30 +84,30 @@ def _esquecer_desmarcadas(conn: sqlite3.Connection, marcadas: set[str]) -> None:
             conn.execute("DELETE FROM agenda_copias WHERE fonte = ?", (fonte,))
 
 
-def _token(conn: sqlite3.Connection, conta: str, tokens: dict) -> tuple[str | None, str | None]:
-    """The access token of an account, or the error that kept it from coming; asked once per
-    ``atualizar``, and a failure is remembered too."""
+def _token(conn: sqlite3.Connection, conta: str, tokens: dict) -> tuple[str | None, str | None, bool]:
+    """The access token of an account, or the error that kept it from coming and whether it asks to
+    authorize again; asked once per ``atualizar``, and a failure is remembered too."""
     if conta not in tokens:
         credenciais = contas.credenciais(conn, conta)
         if credenciais is None:
-            tokens[conta] = (None, "essa pessoa não autorizou a conta do Google")
+            tokens[conta] = (None, "essa pessoa não autorizou a conta do Google", True)
         else:
             try:
-                tokens[conta] = (google.acesso(**credenciais), None)
+                tokens[conta] = (google.acesso(**credenciais), None, False)
             except google.ErroGoogle as erro:
-                tokens[conta] = (None, str(erro))
+                tokens[conta] = (None, str(erro), erro.reautorizar)
     return tokens[conta]
 
 
 def _atualizar_fonte(conn: sqlite3.Connection, fonte: dict, agora: datetime, tokens: dict) -> None:
-    token, erro = _token(conn, fonte["conta"], tokens)
+    token, erro, reautorizar = _token(conn, fonte["conta"], tokens)
     if token is None:
-        _anotar_erro(conn, fonte["id_agenda"], erro, agora)
+        _anotar_erro(conn, fonte["id_agenda"], erro, reautorizar, agora)
         return
     try:
         eventos = google.eventos(token, fonte["id_agenda"], _instante(agora - ANTES), _instante(agora + DEPOIS))
     except google.ErroGoogle as falha:
-        _anotar_erro(conn, fonte["id_agenda"], str(falha), agora)
+        _anotar_erro(conn, fonte["id_agenda"], str(falha), falha.reautorizar, agora)
         return
     _trocar(conn, fonte["id_agenda"], eventos, agora)
 
@@ -125,7 +130,8 @@ def atualizar(conn: sqlite3.Connection, agora: datetime) -> None:
 def listar(conn: sqlite3.Connection, de: str, ate: str) -> dict:
     """The copied events that touch the days ``de`` to ``ate`` (``AAAA-MM-DD``, both included), each with
     the ``de_quem`` of its calendar, plus ``copiado_em`` (the oldest copy among the calendars, None when
-    one was never copied) and ``desatualizada`` (a calendar whose last try failed). The days are
+    one was never copied), ``desatualizada`` (a calendar whose last try failed) and ``reautorizar`` (the
+    ids of the people whose account must be authorized again, by the last try of their calendars). The days are
     compared as the first ten characters Google wrote, with no time zone; the end is exclusive: an
     all-day event's end date, and an event that ends at midnight sharp, do not touch that day. The order is by the written start text, so across different offsets it is not exact."""
     _tabelas(conn)
@@ -137,8 +143,10 @@ def listar(conn: sqlite3.Connection, de: str, ate: str) -> dict:
         "WHERE substr(e.inicio, 1, 10) <= :ate AND (substr(e.inicio, 1, 10) >= :de OR substr(e.fim, 1, 10) > :de "
         "OR (substr(e.fim, 1, 10) = :de AND NOT e.dia_inteiro AND substr(e.fim, 12, 8) <> '00:00:00')) "
         "ORDER BY e.inicio, e.fonte, e.id_evento", {"de": de, "ate": ate})]
-    copias = {f: (em, erro) for f, em, erro in conn.execute("SELECT fonte, copiado_em, erro FROM agenda_copias")}
-    datas = [copias.get(f["id_agenda"], (None, None))[0] for f in marcadas]
+    copias = {f: linha for f, *linha in conn.execute("SELECT fonte, copiado_em, erro, reautorizar FROM agenda_copias")}
+    linhas = [copias.get(f["id_agenda"], (None, None, 0)) for f in marcadas]
+    datas = [em for em, _, _ in linhas]
     return {"eventos": eventos,
             "copiado_em": None if None in datas or not datas else min(datas, key=datetime.fromisoformat),
-            "desatualizada": any(copias.get(f["id_agenda"], (None, None))[1] for f in marcadas)}
+            "desatualizada": any(erro for _, erro, _ in linhas),
+            "reautorizar": sorted({f["conta"] for f, (_, _, morto) in zip(marcadas, linhas, strict=True) if morto})}

@@ -29,13 +29,15 @@ def _conferencia(workspace, ate: str = ATE) -> None:
     tz = pl.Datetime("us", "UTC")
     base = {"account_uuid": CONTA, "pessoa": IDS["ana"], "de": _instante("2026-03-01T12:00:00+00:00"), "coletado_em": date(2026, 3, 10),
             "saldo_de": 100.0, "saldo_ate": 150.0, "variacao_saldo": 50.0, "soma_lancamentos": 40.0,
-            "n_lancamentos": 3, "diferenca_acumulada": 10.0, "explicacao": None}
+            "n_lancamentos": 3, "diferenca_acumulada": 10.0, "explicacao": None, "saldo_contraditorio": False,
+            "saldo_calculado": 150.0}
     linhas = [{**base, "ate": _instante(ate), "diferenca": 10.0, "estado": "nao_fecha"},
               {**base, "ate": _instante(FECHA), "diferenca": 0.0, "estado": "fecha"}]
     esquema = {"account_uuid": pl.String, "pessoa": pl.String, "de": tz, "ate": tz, "coletado_em": pl.Date, "saldo_de": pl.Float64,
                "saldo_ate": pl.Float64, "variacao_saldo": pl.Float64, "soma_lancamentos": pl.Float64,
                "n_lancamentos": pl.Int64, "diferenca": pl.Float64, "diferenca_acumulada": pl.Float64,
-               "estado": pl.String, "explicacao": pl.String}
+               "estado": pl.String, "explicacao": pl.String, "saldo_contraditorio": pl.Boolean,
+               "saldo_calculado": pl.Float64}
     _publicar(workspace, "conferencia_saldo", linhas, esquema)
     _publicar(workspace, "lancamentos_suspeitos", [{
         "transaction_id": "t-falsa", "account_uuid": CONTA, "pessoa": IDS["ana"], "date": date(2026, 3, 5), "amount": -12.5,

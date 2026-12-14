@@ -67,13 +67,15 @@ PUBLICADAS = {
         "anomes_key": pl.Int32, "mes_ano": pl.String, "cash_disponivel": pl.Float64,
         "card_outstanding": pl.Float64, "saldo_disponivel": pl.Float64, "saidas_conta": pl.Float64,
         "caixa_saldo": pl.Float64, "proxima_fatura": pl.Float64, "investimentos_posicao": pl.Float64,
-        "disponivel_gastar": pl.Float64, "patrimonio": pl.Float64, "pessoa": pl.String,
+        "disponivel_gastar": pl.Float64, "patrimonio": pl.Float64, "caixa_corrigido": pl.Boolean,
+        "pessoa": pl.String,
     },
     "conferencia_saldo": {
         "account_uuid": pl.String, "pessoa": pl.String, "de": UTC, "ate": UTC, "coletado_em": pl.Date, "saldo_de": pl.Float64,
         "saldo_ate": pl.Float64, "variacao_saldo": pl.Float64, "soma_lancamentos": pl.Float64,
         "n_lancamentos": pl.Int64, "diferenca": pl.Float64, "diferenca_acumulada": pl.Float64,
-        "estado": pl.String, "explicacao": pl.String,
+        "estado": pl.String, "explicacao": pl.String, "saldo_contraditorio": pl.Boolean,
+        "saldo_calculado": pl.Float64,
     },
     "lancamentos_suspeitos": {
         "transaction_id": pl.String, "account_uuid": pl.String, "pessoa": pl.String, "date": pl.Date, "amount": pl.Float64,

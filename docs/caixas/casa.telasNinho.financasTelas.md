@@ -55,7 +55,8 @@ status: pronto
 - Transações: the month's transactions (`src/financas/Transacoes.tsx::Transacoes`). `Linha` opens one row to
   correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
-  "Próxima fatura", and "Para onde foi", the categories biggest first; tapping one opens its detail (its
+  "Próxima fatura" ("Na conta" says under it when it is the balance calculated from the transactions, because
+  the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
   cash transactions, its share of what went out) and "Resumo do mês" goes back
   (`src/financas/Resumo.tsx::Resumo`). The server does the arithmetic (`GET /api/financas/resumo`); the screen
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
@@ -139,7 +140,7 @@ status: pronto
 - "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
 - Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses`, `::lerResumo` to `::andamento`. Money arrives in reais as a JSON number
   and is rounded only on screen (`src/financas/api.ts::Transacao`, `::Resumo`, `src/financas/formato.ts`).
-- It has its own loading, not `useDados`; it uses `pedir` and `Logo` from
+- It has its own loading, not `useDados`; it uses `pedir`, `Logo` and `Esqueleto` from
   [Comum às telas](casa.telasNinho.comumTelas.md). It covers what the PC Finanças app (deleted, df-8x0m.23.61) did
   (df-8x0m.23.19).
 

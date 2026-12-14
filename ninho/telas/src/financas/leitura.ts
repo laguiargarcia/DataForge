@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { mensagem } from './aplicar'
 
 // A leitura de uma parte das Finanças que também grava (Categorias, Investimentos): lê ao abrir e
-// quando um aplicar termina, e relê em silêncio depois de cada gravação, sem voltar ao "Carregando".
+// quando um aplicar termina, e relê em silêncio depois de cada gravação, sem voltar ao esqueleto.
 
 export type Carga<T> = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; valor: T }
 

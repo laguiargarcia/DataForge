@@ -48,10 +48,10 @@ def _janela(de: str | None, ate: str | None) -> tuple[date, date]:
 def listar(conn: Conexao, de: Annotated[str | None, Query()] = None, ate: Annotated[str | None, Query()] = None) -> dict:
     """The events of the marked calendars from ``de`` to ``ate`` (``AAAA-MM-DD``), after remaking the copy
     that is older than five minutes: the answer waits for Google. With nobody authorized, an empty list
-    and ``sem_conta``. When the app database is locked for the refresh, the copy is served as outdated."""
+    and ``sem_conta``. ``reautorizar``: whose account Google stopped taking (``eventos.listar``). When the app database is locked for the refresh, the copy is served as outdated."""
     inicio, fim = _janela(de, ate)
     if not contas.contas(conn):
-        return {"eventos": [], "copiado_em": None, "desatualizada": False, "sem_conta": True}
+        return {"eventos": [], "copiado_em": None, "desatualizada": False, "reautorizar": [], "sem_conta": True}
     travado = False
     try:
         eventos.atualizar(conn, datetime.now(UTC))

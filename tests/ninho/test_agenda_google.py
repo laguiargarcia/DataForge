@@ -51,11 +51,29 @@ def test_trocar_codigo_sem_refresh_token_falha():
         google.trocar_codigo(ID, SEGREDO, "c", REDIRECT, cliente)
 
 
+def test_trocar_codigo_recusa_o_refresh_token_que_expira():
+    cliente, _ = _cliente(_json({"access_token": "a", "refresh_token": "r", "refresh_token_expires_in": 604799}))
+    with pytest.raises(google.ErroGoogle, match="604799 s.*modo de teste"):
+        google.trocar_codigo(ID, SEGREDO, "c", REDIRECT, cliente)
+
+
 def test_acesso_renova_com_o_refresh_token():
     cliente, pedidos = _cliente(_json({"access_token": "acesso-falso", "expires_in": 3599}))
     assert google.acesso(ID, SEGREDO, "refresh-falso", cliente) == "acesso-falso"
     assert {k: v[0] for k, v in parse_qs(pedidos[0].content.decode()).items()} == {
         "grant_type": "refresh_token", "refresh_token": "refresh-falso", "client_id": ID, "client_secret": SEGREDO}
+
+
+@pytest.mark.parametrize("status, corpo, reautorizar", [
+    (400, {"error": "invalid_grant", "error_description": "Token has been expired or revoked."}, True),
+    (400, {"error": "invalid_request"}, False),
+    (500, {"error": {"message": "Backend Error"}}, False),
+    (503, None, False)])
+def test_so_o_token_morto_pede_para_reautorizar(status, corpo, reautorizar):
+    cliente, _ = _cliente(_json(corpo, status) if corpo else lambda _p: httpx.Response(status, text="fora"))
+    with pytest.raises(google.ErroGoogle) as erro:
+        google.acesso(ID, SEGREDO, "refresh-falso", cliente)
+    assert (erro.value.status, erro.value.reautorizar) == (status, reautorizar)
 
 
 def test_agendas_junta_todas_as_paginas_e_manda_o_acesso():

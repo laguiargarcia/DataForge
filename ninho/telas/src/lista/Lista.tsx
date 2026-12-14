@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { adicionar, apagar, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { useDados } from '../dados'
+import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 import { classeBotao, IconeDaLista, Voltar } from '../listas'
 
@@ -100,7 +101,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Itens da lista">
-          {carga.fase === 'carregando' && <output className="block rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</output>}
+          {carga.fase === 'carregando' && <Esqueleto />}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0 break-words">Não foi possível carregar a lista: {carga.mensagem}</p>
