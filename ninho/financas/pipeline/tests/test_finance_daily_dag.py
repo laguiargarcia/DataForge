@@ -67,6 +67,7 @@ def test_job_loads_and_has_all_branches():
         "transform_accounts",
         "transform_investments",
         "transform_bills",
+        "transform_extrato",
         "dim_accounts",
         "dim_investments",
         "curate",
@@ -216,18 +217,37 @@ def test_lancamentos_suspeitos_runs_after_the_balance_check_and_before_the_warni
     assert edges["conferencia_saldo"] == ["succeeded", "failed"]
 
 
+def test_transform_extrato_reads_the_pdfs_into_cleansed_before_the_transactions():
+    """transform_extrato reads the PDFs and cleansed.accounts (df-5exw.8) and runs before transform, which waits
+    for it whatever its outcome; it is serialized after the investments branch, so no two cleansed writers share
+    a level."""
+    job = _load()
+    lvl = _level_index(job)
+    assert lvl["transform_accounts"] < lvl["fact_investments"] < lvl["transform_extrato"] < lvl["transform"]
+    task = _by_name(job)["transform_extrato"]
+    assert task.params == {"source": "extratos", "target": "cleansed"}
+    assert {e.task: e.when for e in task.depends_on} == {
+        "transform_accounts": ["succeeded"], "fact_investments": ["succeeded"]}
+    assert {e.task: e.when for e in _by_name(job)["transform"].depends_on} == {
+        "fact_investments": ["succeeded"], "transform_extrato": ["succeeded", "failed"]}
+    for level in topological_levels(job.tasks):
+        assert len([t.name for t in level if t.params.get("target") == "cleansed"]) <= 1
+
+
 def test_extrato_runs_after_the_last_curated_writer_and_before_the_warnings():
-    """extrato reads cleansed.accounts and curated.dim_account (df-z4fh.5), is serialized after the last
-    curated writer (lancamentos_suspeitos, whatever its outcome) and runs before data_warnings, whose other
+    """extrato reads the cleansed statement tables and curated.dim_account (df-5exw.8), is serialized after the
+    last curated writer (lancamentos_suspeitos, whatever its outcome) and runs before data_warnings, whose other
     edges stay as they were."""
     job = _load()
     lvl = _level_index(job)
     assert lvl["dim_accounts"] < lvl["extrato"]
+    assert lvl["transform_extrato"] < lvl["extrato"]
     assert lvl["lancamentos_suspeitos"] < lvl["extrato"] < lvl["data_warnings"]
     task = _by_name(job)["extrato"]
-    assert task.params == {"source": "extratos", "target": "curated"}
+    assert task.params == {"source": "cleansed", "target": "curated"}
     assert {e.task: e.when for e in task.depends_on} == {
-        "dim_accounts": ["succeeded"], "lancamentos_suspeitos": ["succeeded", "failed", "skipped"]}
+        "dim_accounts": ["succeeded"], "transform_extrato": ["succeeded", "failed"],
+        "lancamentos_suspeitos": ["succeeded", "failed", "skipped"]}
     edges = {e.task: e.when for e in _by_name(job)["data_warnings"].depends_on}
     assert edges["conferencia_saldo"] == ["succeeded", "failed"]
     assert edges["lancamentos_suspeitos"] == edges["extrato"]

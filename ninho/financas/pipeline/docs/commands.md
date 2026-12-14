@@ -120,6 +120,7 @@ python scripts/raw2cleansed/raw2cleansed_bills.py --source raw --target cleansed
 python scripts/raw2cleansed/raw2cleansed_investments.py --source raw --target cleansed
 python scripts/cleansed2curated/cleansed2curated_investments.py --source cleansed --target curated
 python scripts/cleansed2curated/fact_investment_position.py --source cleansed --target curated
+python scripts/raw2cleansed/raw2cleansed_extrato.py --source extratos --target cleansed
 python scripts/raw2cleansed/raw2cleansed.py --source raw --target cleansed
 python scripts/cleansed2curated/fact_card_statement.py --source cleansed --target curated
 python scripts/cleansed2curated/cleansed2curated.py --source cleansed --target curated
@@ -129,7 +130,7 @@ python scripts/report/classify.py --source curated --target curated
 python scripts/report/report_curated.py --source curated --target curated
 python scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py --source raw --target curated
 python scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py --source raw --target curated
-python scripts/cleansed2curated/cleansed2curated_extrato.py --source extratos --target curated
+python scripts/cleansed2curated/cleansed2curated_extrato.py --source cleansed --target curated
 python scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py --source raw --target curated
 python scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py --source cleansed --target curated
 python scripts/validation/data_warnings.py

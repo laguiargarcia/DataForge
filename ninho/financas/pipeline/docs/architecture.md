@@ -16,8 +16,10 @@ Pluggy API
 data/raw/<entity>/ingestion_date=*/data.parquet   (partitioned Parquet, raw JSON flattened to strings)
    │  raw2cleansed/raw2cleansed{,_accounts,_bills,_investments}.py
    │      (transform: dedupe by id, type-cast, rename accountName→account)
+   │  raw2cleansed/raw2cleansed_extrato.py   (the bank statement PDFs of ../../ninho-dados/extratos/)
    ▼
-data/cleansed/<table>/   (Delta tables: transactions, accounts, account_ids, bills, investments;
+data/cleansed/<table>/   (Delta tables: transactions, transactions_saidas, accounts, account_ids, bills,
+                          investments, extrato, extrato_saldos, extrato_arquivos;
                           holding_identities is written by the curated task dim_investments)
    │  cleansed2curated/*.py     (build star schema: conformed dims + facts)
    ▼
@@ -68,8 +70,8 @@ overwrites a leftover.
 
 ### cleansed — Delta tables
 Delta tables at `data/cleansed/<table>/`: `transactions`, `accounts`, `bills`
-(`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `holding_identities`. No account is
-quarantined since df-6j6: every account flows to `dim_account`.
+(`raw2cleansed/raw2cleansed_bills.py::latest`), `investments`, `holding_identities` and the three of the
+bank statement (below, "extrato"). No account is quarantined since df-6j6: every account flows to `dim_account`.
 
 `holding_identities` is the one cleansed table the raw cannot rebuild: one row per Pluggy holding
 id ever identified (`pluggy_holding_id`, `holding_uuid`, `natural_key`, `last_seen`: the fetch day the id had on the last run), merged by id
@@ -242,28 +244,33 @@ intervalo_de, intervalo_ate, intervalo_estado (the conferencia_saldo interval wi
   interval's instant, are the module's docstring.
 - The table has no suspicious rule, so it never warns. The task prints the count per reason, never an id or an amount.
 
-### curated — `extrato`, `extrato_saldos` and `extrato_arquivos` (built by `cleansed2curated_extrato.py`)
+### cleansed and curated — `extrato`, `extrato_saldos` and `extrato_arquivos` (built by `raw2cleansed_extrato.py` and `cleansed2curated_extrato.py`)
 The bank only exports the checking-account statement as a PDF. The owner uploads each one through the
 Finanças screen of ninho (`POST /api/financas/extratos` checks it and saves it as `extrato_<from>_<to>.pdf`)
 or drops it by hand in `../../ninho-dados/extratos/` (connection `extratos`, beside the house app's database; not versioned, and the `backup`
-job zips the folder with raw, since a statement has no rebuild). The task `extrato` reads every `.pdf` there with `pypdf` and writes:
+job zips the folder with raw, since a statement has no rebuild). The task `transform_extrato` reads every `.pdf`
+there with `pypdf`, before the transactions' `transform` (DataForge df-5exw.8), and writes to cleansed, by
+Pluggy account id:
 ```
-extrato:        arquivo, account_uuid, dia, ordem (position within the day in the file), descricao,
+extrato:        arquivo, account_id, dia, ordem (position within the day in the file), descricao,
                 valor (signed: a debit is negative), saldo_do_dia (null when the file has no balance that day)
-extrato_saldos: account_uuid, dia, arquivo, saldo_do_dia, saldo_anterior, soma_lancamentos, n_lancamentos,
+extrato_saldos: account_id, dia, arquivo, saldo_do_dia, saldo_anterior, soma_lancamentos, n_lancamentos,
                 diferenca (= saldo_anterior + soma_lancamentos - saldo_do_dia), fecha,
                 divergente (two files print different balances for the day)
-extrato_arquivos: arquivo, account_uuid, emitido_em, n_lancamentos, n_saldos, linhas_ignoradas (lines of the
+extrato_arquivos: arquivo, account_id, emitido_em, n_lancamentos, n_saldos, linhas_ignoradas (lines of the
                 list that are neither an entry nor a balance: printed and kept, never a finding)
 ```
+The task `extrato` writes the same three tables to curated, with `account_uuid` and the owner (`pessoa`) of
+each account from `curated.dim_account` in place of `account_id`.
 - The layout read, how the account is matched to the PDF header at run time (no account number lives in
-  the code), and which file a day takes its entries and balance from when files overlap, are the
-  docstring of `ninho/financas/conferencias/extrato.py`.
+  the code; `cleansed.accounts` has one row per account, a re-created one under its current id), and which
+  file a day takes its entries and balance from when files overlap, are the docstring of
+  `ninho/financas/conferencias/extrato.py`.
 - A bad file (any error reading it: unreadable or encrypted, another layout, an impossible date; or an
-  account that matches no BANK account or more than one) is left out; the good ones are written, then the
-  task fails naming every bad file and why. The task runs once (`retry: attempts: 1`): a retry would read
-  the same files. The log names a file by its position in the folder (by name order) and its period, never
-  by its name, which may carry the account number; the name stays in `extrato_arquivos`.
+  account that matches no BANK account or more than one) is left out with a warning: a suspicious finding
+  of the check `raw.extratos`, keyed by the file's position, and the reason in the log. The good ones are
+  written and the task does not fail. The log names a file by its position in the folder (by name order) and
+  its period, never by its name, which may carry the account number; the name stays in `extrato_arquivos`.
 - Two files with different balances for one day do not stop the task: `divergente` is true, and the task
   prints a warning with the dates (never an amount or a file name).
 - `extrato_saldos` checks each balance against the previous one: an entry counts toward the first balance
@@ -272,10 +279,12 @@ extrato_arquivos: arquivo, account_uuid, emitido_em, n_lancamentos, n_saldos, li
   prints the count of days that do not close and their dates, never an amount; it has no suspicious rule,
   since an old statement would repeat the same finding every day.
 - An empty or missing folder writes empty tables. With PDFs in the folder and `pypdf` not installed, the
-  task prints a warning, writes nothing (tables already there stay as they were) and succeeds. It runs after `lancamentos_suspeitos` only to
-  keep one curated writer at a time (`when: [completed, skipped]`), so a failed balance check does not stop
-  it. It only reads and records: nothing here changes a
-  transaction, a fact or a report number (df-z4fh).
+  task prints a warning, writes nothing (tables already there stay as they were, so what the statement
+  proved does not come back for a run) and succeeds; without the cleansed tables the curated task writes
+  nothing either. `transform` waits for `transform_extrato` whatever its outcome (`when: completed`), and the
+  curated `extrato` runs after `lancamentos_suspeitos` only to keep one curated writer at a time (`when:
+  [completed, skipped]`), so a failed balance check does not stop it. Both only read and record: nothing here
+  changes a transaction, a fact or a report number (df-z4fh).
 
 ### curated — `veredito_suspeitos`, `extrato_sem_lancamento` and `acerto_por_motivo` (built by `cleansed2curated_veredito_suspeitos.py`)
 The rule (why every transaction is matched and not only the suspects, the pairing, the period a statement
@@ -292,7 +301,7 @@ acerto_por_motivo:      motivo, n, n_no_extrato, n_fora_do_extrato (one row per 
   `n - n_no_extrato - n_fora_do_extrato`.
 - Without statement tables (no PDF read yet) every suspect is `sem_extrato_no_periodo` and the task succeeds.
   It runs after `lancamentos_suspeitos` succeeded (otherwise that table is yesterday's) and after `extrato`
-  whatever its outcome (a failed `extrato` wrote the good files or nothing). It has no suspicious rule, since an
+  whatever its outcome (a failed `extrato` wrote nothing: yesterday's tables stay). It has no suspicious rule, since an
   old statement would repeat the same finding every day; the task prints counts per verdict and per reason, the
   lines without a transaction and the transactions of the covered period without a line, never an id or an
   amount. It only reads and records (df-z4fh).
@@ -388,10 +397,10 @@ so the owner sees it among the pending notices (DataForge df-jppv.7).
 Job wiring: when a run is `failed` is the engine's rule (`dataforge/engine.py::run_status`, df-h864;
 `docs/subsystems/engine.md`, "Outcome rule").
 In `finance_daily`/`finance_demo` and `extrato` the `job_failed` error task is what fails the run: a
-failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `extrato`, `veredito_suspeitos`,
-`conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`, `extrato`,
-`veredito_suspeitos`, `conferencia_fatura`; `jobs/finance_daily/job.yaml:204`, `:225`, `:240`,
-`:265-269`), so without it the run would end `success` (the comment over `job_failed`; `jobs/extrato/job.yaml:28-37`). In
+failed check task (`conferencia_saldo`, `lancamentos_suspeitos`, `transform_extrato`, `extrato`, `veredito_suspeitos`,
+`conferencia_fatura`) is taken over by a dependent whose edge accepts `failed` and that runs anyway (`data_warnings`,
+`transform`, `extrato`, `veredito_suspeitos`, `conferencia_fatura`; their `depends_on` in `jobs/finance_daily/job.yaml`),
+so without it the run would end `success` (the comment over `job_failed`, there and in `jobs/extrato/job.yaml`). In
 `reclassificar`, a linear chain, it only says why.
 A suspicious finding does not fail the run: `alert_warnings` takes the failure of `data_warnings`
 over once the notice is written, and fails the run if it cannot write it (DataForge df-vlfl, df-hsey).

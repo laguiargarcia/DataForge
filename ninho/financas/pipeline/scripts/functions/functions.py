@@ -1301,7 +1301,40 @@ LANCAMENTOS_SUSPEITOS_RULES = [
 # The bank statement PDFs (df-z4fh.5): one row per entry of the statement, and one per daily balance with
 # its check. They only read and record: a day that does not close is printed and kept in `fecha`, and a day
 # two files disagree on is printed and kept in `divergente`, never a suspicious finding (an old statement would
-# repeat it every day).
+# repeat it every day). cleansed has them by Pluggy account id, as read (transform_extrato, df-5exw.8); curated
+# adds account_uuid and the owner.
+# A PDF of the folder that was left out (unreadable, or not exactly one BANK account) is the one warning: it
+# stays out until someone acts on it. The key is its position in the folder, never its name.
+EXTRATOS_RUINS_RULES = [
+    ("a statement PDF was left out (unreadable, or its account is not exactly one BANK account)", SUSPICIOUS,
+     pl.col("arquivo").is_not_null()),
+]
+CLEANSED_EXTRATO_COLUMNS = ["arquivo", "account_id", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
+CLEANSED_EXTRATO_RULES = [
+    expected_columns_rule(CLEANSED_EXTRATO_COLUMNS),
+    null_rule("account_id"),
+    null_rule("dia"),
+    null_rule("valor"),
+    ("more than one row per account, day and position", IMPOSSIBLE, duplicated("account_id", "dia", "ordem")),
+]
+CLEANSED_EXTRATO_SALDOS_COLUMNS = [
+    "account_id", "dia", "arquivo", "saldo_do_dia", "saldo_anterior", "soma_lancamentos", "n_lancamentos",
+    "diferenca", "fecha", "divergente",
+]
+CLEANSED_EXTRATO_SALDOS_RULES = [
+    expected_columns_rule(CLEANSED_EXTRATO_SALDOS_COLUMNS),
+    null_rule("account_id"),
+    null_rule("saldo_do_dia"),
+    null_rule("divergente"),
+    ("more than one balance per account and day", IMPOSSIBLE, duplicated("account_id", "dia")),
+]
+CLEANSED_EXTRATO_ARQUIVOS_COLUMNS = ["arquivo", "account_id", "emitido_em", "n_lancamentos", "n_saldos",
+                                     "linhas_ignoradas"]
+CLEANSED_EXTRATO_ARQUIVOS_RULES = [
+    expected_columns_rule(CLEANSED_EXTRATO_ARQUIVOS_COLUMNS),
+    null_rule("account_id"),
+    ("more than one row per file", IMPOSSIBLE, duplicated("arquivo")),
+]
 EXTRATO_COLUMNS = ["arquivo", "account_uuid", OWNER, "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
 EXTRATO_RULES = [
     expected_columns_rule(EXTRATO_COLUMNS),

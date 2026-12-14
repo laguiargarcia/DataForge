@@ -28,7 +28,8 @@ RULE_LISTS = [
     "FACT_CARD_STATEMENT_RULES", "FACT_FATURA_MES_RULES", "FACT_BALANCE_SNAPSHOT_RULES",
     "FACT_INVESTMENT_POSITION_RULES", "FACT_TRANSACTION_CLASSIFIED_RULES", "CONFERENCIA_SALDO_RULES",
     "CONFERENCIA_FATURA_RULES",
-    "LANCAMENTOS_SUSPEITOS_RULES", "EXTRATO_RULES", "EXTRATO_SALDOS_RULES",
+    "LANCAMENTOS_SUSPEITOS_RULES", "EXTRATOS_RUINS_RULES", "CLEANSED_EXTRATO_RULES",
+    "CLEANSED_EXTRATO_SALDOS_RULES", "CLEANSED_EXTRATO_ARQUIVOS_RULES", "EXTRATO_RULES", "EXTRATO_SALDOS_RULES",
     "EXTRATO_ARQUIVOS_RULES", "VEREDITO_SUSPEITOS_RULES", "EXTRATO_SEM_LANCAMENTO_RULES",
     "ACERTO_POR_MOTIVO_RULES",
 ]
@@ -64,6 +65,11 @@ SECRET_AMOUNT, SECRET_TEXT = "98765.43", "PADARIA SECRETA"
 
 def _frame(**cols):
     return pl.DataFrame(cols)
+
+
+def _ruins(**cols):
+    # The PDFs transform_extrato left out: (position in the folder, reason); none is the good frame.
+    return pl.DataFrame(cols, schema={"arquivo": pl.String, "motivo": pl.String})
 
 
 # validate returns nothing, raises nothing and records an empty findings file on a clean frame.
@@ -305,6 +311,14 @@ EXTRATO_SALDOS = dict(account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], di
 EXTRATO_ARQUIVOS = dict(arquivo=["a.pdf", "b.pdf"], account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None],
                         emitido_em=[date(2026, 1, 3), date(2026, 1, 4)], n_lancamentos=[2, 0], n_saldos=[2, 1],
                         linhas_ignoradas=[0, 1])
+# cleansed has the statement by Pluggy account id, without the owner (df-5exw.8).
+CLEANSED_EXTRATO = {"account_id": ["p1", "p1"],
+                    **{k: v for k, v in EXTRATO.items() if k not in ("account_uuid", "pessoa")}}
+CLEANSED_EXTRATO_SALDOS = {"account_id": ["p1", "p1"],
+                           **{k: v for k, v in EXTRATO_SALDOS.items() if k not in ("account_uuid", "pessoa")}}
+CLEANSED_EXTRATO_ARQUIVOS = {"account_id": ["p1", "p1"],
+                             **{k: v for k, v in EXTRATO_ARQUIVOS.items() if k not in ("account_uuid", "pessoa")}}
+RUINS = dict(arquivo=[], motivo=[])
 VEREDITO = dict(transaction_id=["t1", "t2"], account_uuid=["u1", "u1"], date=[date(2026, 1, 2)] * 2,
                 amount=[-5.0, -6.0], motivo=["sumiu_da_coleta"] * 2, veredito=["no_extrato", "fora_do_extrato"],
                 dia_banco=[date(2026, 1, 2)] * 2, extrato_dia=[date(2026, 1, 3), None], extrato_ordem=[1, None])
@@ -588,6 +602,33 @@ RULE_CASES = [
     ("LANCAMENTOS_SUSPEITOS_RULES", "account_uuid is null", _frame, SUSP, _set(SUSP, account_uuid=["u1", None])),
     ("LANCAMENTOS_SUSPEITOS_RULES", "more than one row per transaction and reason", _frame, SUSP,
      _set(SUSP, motivo=["sumiu_da_coleta", "sumiu_da_coleta"])),
+    ("EXTRATOS_RUINS_RULES", "a statement PDF was left out (unreadable, or its account is not exactly one BANK "
+     "account)", _ruins, RUINS, dict(arquivo=["arquivo 2 de 2"], motivo=["não deu para ler"])),
+    ("CLEANSED_EXTRATO_RULES", "expected columns are present", _frame, CLEANSED_EXTRATO,
+     _set(CLEANSED_EXTRATO, saldo_do_dia=...)),
+    ("CLEANSED_EXTRATO_RULES", "account_id is null", _frame, CLEANSED_EXTRATO,
+     _set(CLEANSED_EXTRATO, account_id=["p1", None])),
+    ("CLEANSED_EXTRATO_RULES", "dia is null", _frame, CLEANSED_EXTRATO,
+     _set(CLEANSED_EXTRATO, dia=[date(2026, 1, 2), None])),
+    ("CLEANSED_EXTRATO_RULES", "valor is null", _frame, CLEANSED_EXTRATO, _set(CLEANSED_EXTRATO, valor=[-5.0, None])),
+    ("CLEANSED_EXTRATO_RULES", "more than one row per account, day and position", _frame, CLEANSED_EXTRATO,
+     _set(CLEANSED_EXTRATO, ordem=[1, 1])),
+    ("CLEANSED_EXTRATO_SALDOS_RULES", "expected columns are present", _frame, CLEANSED_EXTRATO_SALDOS,
+     _set(CLEANSED_EXTRATO_SALDOS, fecha=...)),
+    ("CLEANSED_EXTRATO_SALDOS_RULES", "account_id is null", _frame, CLEANSED_EXTRATO_SALDOS,
+     _set(CLEANSED_EXTRATO_SALDOS, account_id=["p1", None])),
+    ("CLEANSED_EXTRATO_SALDOS_RULES", "saldo_do_dia is null", _frame, CLEANSED_EXTRATO_SALDOS,
+     _set(CLEANSED_EXTRATO_SALDOS, saldo_do_dia=[100.0, None])),
+    ("CLEANSED_EXTRATO_SALDOS_RULES", "divergente is null", _frame, CLEANSED_EXTRATO_SALDOS,
+     _set(CLEANSED_EXTRATO_SALDOS, divergente=[False, None])),
+    ("CLEANSED_EXTRATO_SALDOS_RULES", "more than one balance per account and day", _frame, CLEANSED_EXTRATO_SALDOS,
+     _set(CLEANSED_EXTRATO_SALDOS, dia=[date(2026, 1, 2)] * 2)),
+    ("CLEANSED_EXTRATO_ARQUIVOS_RULES", "expected columns are present", _frame, CLEANSED_EXTRATO_ARQUIVOS,
+     _set(CLEANSED_EXTRATO_ARQUIVOS, linhas_ignoradas=...)),
+    ("CLEANSED_EXTRATO_ARQUIVOS_RULES", "account_id is null", _frame, CLEANSED_EXTRATO_ARQUIVOS,
+     _set(CLEANSED_EXTRATO_ARQUIVOS, account_id=["p1", None])),
+    ("CLEANSED_EXTRATO_ARQUIVOS_RULES", "more than one row per file", _frame, CLEANSED_EXTRATO_ARQUIVOS,
+     _set(CLEANSED_EXTRATO_ARQUIVOS, arquivo=["a.pdf", "a.pdf"])),
     ("EXTRATO_RULES", "expected columns are present", _frame, EXTRATO, _set(EXTRATO, saldo_do_dia=...)),
     ("EXTRATO_RULES", "account_uuid is null", _frame, EXTRATO, _set(EXTRATO, account_uuid=["u1", None])),
     ("EXTRATO_RULES", "dia is null", _frame, EXTRATO, _set(EXTRATO, dia=[date(2026, 1, 2), None])),
@@ -666,6 +707,10 @@ def test_every_rule_has_a_case(F):
     ("CONFERENCIA_SALDO_RULES", _frame, CONF),
     ("CONFERENCIA_FATURA_RULES", _frame, CONF_FATURA),
     ("LANCAMENTOS_SUSPEITOS_RULES", _frame, SUSP),
+    ("EXTRATOS_RUINS_RULES", _ruins, RUINS),
+    ("CLEANSED_EXTRATO_RULES", _frame, CLEANSED_EXTRATO),
+    ("CLEANSED_EXTRATO_SALDOS_RULES", _frame, CLEANSED_EXTRATO_SALDOS),
+    ("CLEANSED_EXTRATO_ARQUIVOS_RULES", _frame, CLEANSED_EXTRATO_ARQUIVOS),
     ("EXTRATO_RULES", _frame, EXTRATO),
     ("EXTRATO_SALDOS_RULES", _frame, EXTRATO_SALDOS),
     ("EXTRATO_ARQUIVOS_RULES", _frame, EXTRATO_ARQUIVOS),
@@ -821,6 +866,8 @@ VALIDATED_SCRIPTS = {
     "cleansed2curated/cleansed2curated_conferencia_fatura.py": ["CONFERENCIA_FATURA_RULES",
                                                                 "ROWS_CARRIED_RULES"],
     "cleansed2curated/cleansed2curated_lancamentos_suspeitos.py": ["LANCAMENTOS_SUSPEITOS_RULES"],
+    "raw2cleansed/raw2cleansed_extrato.py": ["EXTRATOS_RUINS_RULES", "CLEANSED_EXTRATO_RULES",
+                                             "CLEANSED_EXTRATO_SALDOS_RULES", "CLEANSED_EXTRATO_ARQUIVOS_RULES"],
     "cleansed2curated/cleansed2curated_extrato.py": ["EXTRATO_RULES", "EXTRATO_SALDOS_RULES",
                                                        "EXTRATO_ARQUIVOS_RULES"],
 }

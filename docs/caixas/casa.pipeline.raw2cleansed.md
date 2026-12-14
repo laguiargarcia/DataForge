@@ -17,6 +17,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 | `transform_accounts` | `raw2cleansed_accounts.py` | `accounts`, `account_ids` | overwrite, latest per current id; `account_ids` maps every id raw ever had to its current one (df-plnmm) |
 | `transform_bills` | `raw2cleansed_bills.py` | `bills` | overwrite, latest per id |
 | `transform_investments` | `raw2cleansed_investments.py` | `investments` | overwrite |
+| `transform_extrato` | `raw2cleansed_extrato.py` | `extrato`, `extrato_saldos`, `extrato_arquivos` | overwrite, from the bank statement PDFs of the `extratos` folder, by Pluggy account id (df-5exw.8) |
 | `transform` | `raw2cleansed.py` | `transactions`, `transactions_saidas` | overwrite, both rebuilt from all of raw (df-5exw) |
 
 ## What it does, and what not
@@ -28,7 +29,14 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   and moves the card copies that the bill proves, purchases and bill payments (`::copies`, df-mk25, rule in
   [conferencias](casa.pipeline.conferencias.md)), to `transactions_saidas`. Gone from the latest fetch alone
   removes nothing (R1 of df-5exw).
-- It does not build dimensions or facts ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
+- `transform_extrato` reads every PDF of the `extratos` folder with the statement reader of
+  [conferencias](casa.pipeline.conferencias.md) and matches each to one BANK account of `cleansed.accounts`
+  (a re-created account has one row, under its current id). A bad PDF is left out with a suspicious finding
+  (`raw.extratos`, keyed by its position, never its name) and the good ones are written; PDFs without `pypdf`
+  leave the tables as they were (the header of `raw2cleansed_extrato.py`). The columns: the workspace's
+  `docs/architecture.md`, "extrato".
+- It does not build dimensions or facts ([cleansed2curated](casa.pipeline.cleansed2curated.md)): the
+  `account_uuid` and the owner of the statement enter in curated.
 
 ## Rules and invariants
 
@@ -47,13 +55,15 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
   `scripts/cleansed2curated/fact_card_statement.py` reads too; `cleansed.bills` itself keeps every bill. Every
   `vale_como` chain must end on a kept id or on a saída without `vale_como` (`scripts/functions/functions.py::VALE_COMO_RULES`).
-- `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`).
+- `transform` reads `cleansed.bills`, so `transform_bills` runs first, and runs after `transform_extrato`
+  whatever its outcome (`when: completed`), so the statement is there for the transactions' judgement
+  (`jobs/finance_daily/job.yaml`).
 
 ## How to run and test
 
 - Inside the jobs; every run rebuilds cleansed from all of raw.
 - Tests: `tests/test_raw2cleansed.py`, `tests/test_raw2cleansed_accounts.py`,
-  `tests/test_raw2cleansed_bills.py`, `tests/test_raw2cleansed_investments.py`,
+  `tests/test_raw2cleansed_bills.py`, `tests/test_raw2cleansed_investments.py`, `tests/test_extrato.py`,
   `tests/test_validation.py` (the rules), `tests/test_latest_by_key.py`.
 
 ## Known traps
@@ -67,7 +77,8 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 | --- | --- |
 | DataForge tasks → raw2cleansed: launches `transform*` | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | raw2cleansed → functions: `exec` | [scripts-conventions.md](../scripts-conventions.md) |
-| raw2cleansed → conferencias: imports `copias_pela_fatura` and `julgar` | none (same workspace) |
+| raw2cleansed → conferencias: imports `copias_pela_fatura`, `julgar` and the statement reader `extrato` | none (same workspace) |
 | raw2cleansed → lake: reads raw, writes cleansed | none written yet (df-8x0m.23.10 for raw) |
+| raw2cleansed → extratos: reads the PDFs (`transform_extrato`) | none written ([extratos](casa.extratos.md)) |
 | raw2cleansed → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | raw2cleansed → arquivosWorkspace: reads `config/merchant_normalization.yaml` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |

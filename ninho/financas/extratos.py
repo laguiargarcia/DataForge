@@ -1,8 +1,8 @@
 """The bank statements in PDF, sent by a person (df-8x0m.23.19.8; docs/caixas/casa.extratos.md).
 
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
-``extrato`` job reads it as input. The job fails on a PDF it cannot read, and the daily job with it,
-so the upload refuses before the file gets its name in the folder, with the
+``extrato`` job reads it as input. The job leaves out a PDF it cannot read, on every run and with a data
+notice, so the upload refuses before the file gets its name in the folder, with the
 pipeline's own statement reader (``ninho.financas.conferencias.extrato``, one copy of the rules): the layout must be
 known, exactly one BANK account of ``cleansed.accounts`` that the person may send for must match
 (hers, or one nobody owns for the admin; df-8x0m.23.6.8.8), and no earlier upload may hold the same

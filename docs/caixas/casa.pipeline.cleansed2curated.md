@@ -89,7 +89,7 @@ where to look up the script that writes a table; what each curated table holds:
 ## How to run and test
 
 - In the jobs; `dim_accounts` and `dim_investments` (after `classify`, for the owners and the aliases), `dono_das_contas` (the owner of today onto `fact_transaction` and the three `extrato*`, which an apply does not rebuild; `dono_das_contas.py`), `conferencia_saldo` and `lancamentos_suspeitos` also run in `reclassificar`
-  (`jobs/reclassificar/job.yaml`), `extrato` in its own job `extrato`, followed there by
+  (`jobs/reclassificar/job.yaml`), `extrato` in its own job `extrato`, after `transform_extrato` and followed by
   `veredito_suspeitos` (`jobs/extrato/job.yaml`).
 - Tests: one file per script (`tests/test_cleansed2curated*.py`, `tests/test_dim_*.py`,
   `tests/test_fact_*.py`), the job wiring in `tests/test_finance_daily_dag.py` and
@@ -103,9 +103,10 @@ where to look up the script that writes a table; what each curated table holds:
   after it is skipped. The whole rule: [Pluggy doc](../getfinance-pluggy-integration.md), end of §4.
 - `dim_investments` writes `holding_identities` into **cleansed**, not curated
   (`cleansed2curated_investments.py::stored`).
-- `extrato`: PDFs present but `pypdf` missing prints a warning and leaves the tables as they were
-  (header of `cleansed2curated_extrato.py`); a bad PDF is left out and the task fails after writing
-  the good ones, with one attempt (the comment over the `extrato` task in `jobs/finance_daily/job.yaml`).
+- `extrato` does not read the PDFs: [raw2cleansed](casa.pipeline.raw2cleansed.md)'s `transform_extrato` does,
+  into cleansed by Pluggy account id (df-5exw.8), and `extrato` gives each row the `account_uuid` and the owner
+  of `dim_account`. Without the cleansed tables (never read: `pypdf` missing) it writes nothing (header of
+  `cleansed2curated_extrato.py`).
 
 ## Who it talks to
 
@@ -113,11 +114,10 @@ where to look up the script that writes a table; what each curated table holds:
 | --- | --- |
 | DataForge tasks → cleansed2curated: launches the tasks | [engine-interface.md](../architecture-v2/engine-interface.md) |
 | cleansed2curated → functions: `exec` | [scripts-conventions.md](../scripts-conventions.md) |
-| cleansed2curated → conferencias: imports `extrato` and the checks | none (same workspace) |
+| cleansed2curated → conferencias: imports the checks | none (same workspace) |
 | cleansed2curated → regras: imports `classificacao`, `edicao` | [edits.md](../architecture-v2/edits.md), "The rules" |
 | cleansed2curated → lake: reads raw, cleansed, curated; writes curated | [published-tables.md](../architecture-v2/published-tables.md) for the tables a screen reads |
 | cleansed2curated → ninho.db: reads explanations, aliases and the owners of the accounts | [edits.md](../architecture-v2/edits.md) |
-| cleansed2curated → extratos: reads the PDFs | none written |
 | cleansed2curated → achados: `validate()` | [achados](casa.pipeline.achados.md) |
 | cleansed2curated → arquivosWorkspace: reads institutions and the investments map in `config/` | none written ([arquivosWorkspace](casa.pipeline.arquivosWorkspace.md)) |
 

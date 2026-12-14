@@ -60,8 +60,8 @@ def test_finance_daily_clean_run_succeeds_and_the_trip_wire_stays_off(tmp_path, 
 # The bug the trip-wire fixes: before it, a failed fetch (all else skipped) ended as success.
 @pytest.mark.parametrize("failing", ["fetch", "transform", "curate", "fact_card_statement",
                                      "classify", "report", "conferencia_saldo", "lancamentos_suspeitos",
-                                     "extrato", "veredito_suspeitos", "conferencia_fatura", "calendar",
-                                     "conferir_publicadas"])
+                                     "transform_extrato", "extrato", "veredito_suspeitos", "conferencia_fatura",
+                                     "calendar", "conferir_publicadas"])
 def test_finance_daily_fails_when_any_task_fails(tmp_path, db_url, global_engine, outcomes, failing):
     outcomes[failing] = 1
     status, results = _run("finance_daily", tmp_path, db_url, global_engine)
@@ -92,12 +92,15 @@ def test_finance_daily_warnings_run_when_the_suspect_marking_fails(tmp_path, db_
     assert results["job_failed"] == 1
 
 
-# Nor does a failure of the statement reading (df-z4fh.5): a PDF it cannot read fails the run, after the
-# warnings ran.
-def test_finance_daily_warnings_run_when_the_statement_reading_fails(tmp_path, db_url, global_engine, outcomes):
-    outcomes["extrato"] = 1
+# Nor does a failure of the statement reading (df-5exw.8): the transactions and the statement of yesterday go
+# on, and the run fails after the warnings ran.
+@pytest.mark.parametrize("failing", ["transform_extrato", "extrato"])
+def test_finance_daily_warnings_run_when_the_statement_reading_fails(tmp_path, db_url, global_engine, outcomes,
+                                                                     failing):
+    outcomes[failing] = 1
     status, results = _run("finance_daily", tmp_path, db_url, global_engine)
     assert status == "failed"
+    assert results["transform"] == 0
     assert results["veredito_suspeitos"] == 0   # it reads the statement tables extrato left (df-z4fh.3)
     assert results["data_warnings"] == 0
     assert results["job_failed"] == 1
@@ -129,16 +132,6 @@ def test_finance_daily_card_check_is_skipped_without_the_statements(tmp_path, db
     assert status == "failed"
     assert results["conferencia_fatura"] == "skipped"
     assert results["job_failed"] == 1
-
-
-# extrato reads the statements once: a retry would read the same files (df-z4fh.5).
-def test_extrato_runs_once(monkeypatch, tmp_path):
-    job = load_job(WORKSPACE, "finance_daily")
-    task = next(t for t in job.tasks if t.name == "extrato")
-    calls = []
-    monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
-    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
-    assert calls == ["extrato"]
 
 
 # A suspicious finding fails data_warnings but not the run: the data was written, and
@@ -189,8 +182,8 @@ def test_finance_daily_a_warning_is_not_a_failed_run_for_the_run_notice(tmp_path
     assert (results["alert_warnings"], results["job_failed"], results["alert_failure"]) == (0, "skipped", 0)
 
 
-@pytest.mark.parametrize("failing", ["fetch", "transform", "conferencia_saldo", "lancamentos_suspeitos", "extrato",
-                                     "veredito_suspeitos", "conferencia_fatura", "calendar", "conferir_publicadas"])
+@pytest.mark.parametrize("failing", ["fetch", "transform", "conferencia_saldo", "lancamentos_suspeitos",
+                                     "transform_extrato", "extrato", "veredito_suspeitos", "conferencia_fatura", "calendar", "conferir_publicadas"])
 def test_finance_daily_failure_leaves_the_run_notice_and_still_fails(tmp_path, db_url, global_engine,
                                                                     outcomes, failing):
     outcomes[failing] = 1
@@ -322,7 +315,7 @@ def test_reclassificar_fails_when_a_task_fails(tmp_path, db_url, global_engine, 
 
 # The statement job (df-7xk9.1): the verdict still runs over what a failed statement task left, and the
 # run fails all the same.
-@pytest.mark.parametrize("case", [(None, "success", 0), ("extrato", "failed", 0),
+@pytest.mark.parametrize("case", [(None, "success", 0), ("transform_extrato", "failed", 0), ("extrato", "failed", 0),
                                   ("veredito_suspeitos", "failed", 1)])
 def test_extrato_job_fails_when_a_task_fails(tmp_path, db_url, global_engine, outcomes, case):
     failing, expected, veredito = case
@@ -335,9 +328,9 @@ def test_extrato_job_fails_when_a_task_fails(tmp_path, db_url, global_engine, ou
 
 def test_extrato_job_runs_on_demand_and_never_calls_the_bank():
     job = load_job(WORKSPACE, "extrato")
-    assert [t.name for t in job.tasks] == ["extrato", "veredito_suspeitos", "job_failed"]
+    assert [t.name for t in job.tasks] == ["transform_extrato", "extrato", "veredito_suspeitos", "job_failed"]
     finance_daily = {t.name: t for t in load_job(WORKSPACE, "finance_daily").tasks}
-    for t in job.tasks[:2]:
+    for t in job.tasks[:3]:
         assert (t.script, t.params) == (finance_daily[t.name].script, finance_daily[t.name].params)
 
 

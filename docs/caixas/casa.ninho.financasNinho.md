@@ -51,9 +51,9 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   that does not read, a layout the pipeline's reader does not know, or an account that does not match exactly one of her (for the admin, also nobody's) BANK
   account of `cleansed.accounts`, 409 same bytes under any name, a name already taken or the same period of the same
   account already sent (the texts never say who sent it), 502 (the PDF stays, the text says so) when the engine
-  does not answer. The upload reads the statement with the pipeline's own reader, imported from the package the `extrato`
-  task imports (`ninho/financas/conferencias/extrato.py::ler`), and refuses before the folder or any file exists: a PDF the job
-  cannot read would fail every later run of `extrato` and `finance_daily`. The blocking work (reading, writing, the
+  does not answer. The upload reads the statement with the pipeline's own reader, imported from the package the
+  `transform_extrato` task imports (`ninho/financas/conferencias/extrato.py::ler`), and refuses before the folder or any
+  file exists: a PDF the job cannot read would be left out of every later run, with a data notice, until someone moves it. The blocking work (reading, writing, the
   engine) runs off the event loop. Who sent each file, its period and its account are a row of
   `financas_extratos_enviados` in the app database (made by the first upload, never by a list), not a mark in the
   folder, so the pipeline reads the folder as before; `GET /api/financas/extratos` lists only the files of the

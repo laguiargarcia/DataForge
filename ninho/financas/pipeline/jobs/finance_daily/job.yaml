@@ -99,15 +99,35 @@ tasks:
       target: curated
     depends_on: [dim_investments]
 
+  # ── Statement branch ────────────────────────────────────────────────────────
+  # Extrato do banco (df-z4fh.5, df-5exw.8): os PDFs de ninho-dados/extratos/ (conexão extratos) viram
+  # cleansed.extrato, cleansed.extrato_saldos (o saldo de cada dia e se ele fecha com os lançamentos) e
+  # cleansed.extrato_arquivos, pelo id de conta do Pluggy. Real data dep: cleansed.accounts (transform_accounts);
+  # depends_on fact_investments is a serialization edge (single-threads the cleansed writer). It runs before
+  # transform, which will read it (df-5exw.14). An empty or missing folder writes empty tables; PDFs without pypdf
+  # installed print a warning and leave the tables as they were. A bad PDF (any error reading it, or not exactly
+  # one BANK account) is left out with a suspicious finding naming its position, and the good ones are written:
+  # the task does not fail for it. Two files with different balances for one day do not fail it either: the day
+  # is marked divergente and the task warns.
+  - name: transform_extrato
+    script: raw2cleansed/raw2cleansed_extrato.py
+    params:
+      source: extratos
+      target: cleansed
+    depends_on: [transform_accounts, fact_investments]
+
   # ── Transactions branch ─────────────────────────────────────────────────────
-  # depends_on fact_investments is a serialization edge (single-threads the
-  # cleansed writer). curate's real data deps are both made explicit below.
+  # depends_on transform_extrato is a serialization edge (single-threads the cleansed writer), `when:
+  # completed` so a failed statement reading does not stop the transactions (job_failed still fails the run).
+  # curate's real data deps are both made explicit below.
   - name: transform
     script: raw2cleansed/raw2cleansed.py
     params:
       source: raw
       target: cleansed
-    depends_on: [fact_investments]
+    depends_on:
+      - fact_investments
+      - {task: transform_extrato, when: completed}
 
   # fact_card_statement real data deps: cleansed.bills (transform_bills), curated.dim_account
   # (dim_accounts), AND — since df-hog — cleansed.transactions (transform): charge references
@@ -206,35 +226,29 @@ tasks:
       attempts: 3
       delay_seconds: 10
 
-  # Extrato do banco (df-z4fh.5): os PDFs de ninho-dados/extratos/ (conexão extratos) viram curated.extrato,
-  # curated.extrato_saldos (o saldo de cada dia e se ele fecha com os lançamentos) e curated.extrato_arquivos.
-  # Real data deps: cleansed.accounts and curated.dim_account (dim_accounts). The edge to
-  # lancamentos_suspeitos only serializes it after the last curated writer, so it also runs when that task
-  # failed or was skipped (the statement does not depend on the balance check). An empty or missing folder
-  # writes empty tables; PDFs without pypdf installed print a warning and leave the tables as they were. A
-  # bad PDF (any error reading it) is left out, the good ones are written, and then the task fails naming each
-  # bad file by its position: one attempt, since a retry reads the same files. Two files with different
-  # balances for one day do not fail it: the day is marked divergente and the task warns. It only reads and
-  # records: no suspicious finding.
+  # Extrato do banco no curated (df-z4fh.5, df-5exw.8): cleansed.extrato* com o account_uuid e o dono de cada
+  # conta, de curated.dim_account. Real data deps: the cleansed tables (transform_extrato, `when: completed`:
+  # when that one failed, yesterday's tables are still a statement to read) and curated.dim_account
+  # (dim_accounts). The edge to lancamentos_suspeitos only serializes it after the last curated writer, so it
+  # also runs when that task failed or was skipped (the statement does not depend on the balance check). It
+  # only records: no suspicious finding.
   - name: extrato
     script: cleansed2curated/cleansed2curated_extrato.py
     params:
-      source: extratos
+      source: cleansed
       target: curated
     depends_on:
       - dim_accounts
+      - {task: transform_extrato, when: completed}
       - {task: lancamentos_suspeitos, when: [completed, skipped]}
-    retry:
-      attempts: 1
-      delay_seconds: 0
 
   # Veredito do extrato (df-z4fh.3): cada lançamento de cleansed é casado com uma linha do extrato, e cada
   # suspeito ganha um veredito (no_extrato, fora_do_extrato, sem_extrato_no_periodo); grava
   # curated.veredito_suspeitos, curated.extrato_sem_lancamento e curated.acerto_por_motivo. Real data deps:
   # curated.lancamentos_suspeitos (lancamentos_suspeitos, which must have succeeded: otherwise its table is
   # yesterday's), curated.extrato and curated.extrato_saldos (extrato) and cleansed.transactions
-  # (transform, via lancamentos_suspeitos). The extrato edge is `when: completed`: when it fails it has written the good files or
-  # nothing (yesterday's tables stay), and both are a statement to read. No statement tables yet: every
+  # (transform, via lancamentos_suspeitos). The extrato edge is `when: completed`: when it fails it wrote
+  # nothing (yesterday's tables stay), still a statement to read. No statement tables yet: every
   # suspect is sem_extrato_no_periodo and the task succeeds. It is the last curated writer, and it only reads
   # and records: no suspicious finding.
   - name: veredito_suspeitos
@@ -322,6 +336,7 @@ tasks:
       - {task: report, when: [failed, skipped]}
       - {task: conferencia_saldo, when: failed}
       - {task: lancamentos_suspeitos, when: failed}
+      - {task: transform_extrato, when: failed}
       - {task: extrato, when: failed}
       - {task: veredito_suspeitos, when: failed}
       - {task: conferencia_fatura, when: failed}
