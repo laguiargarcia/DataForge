@@ -75,8 +75,12 @@ PUBLISHED_LAYER = "curated"
 # ninho/ imports its own code as a package (docs/architecture-v2/edits.md, "Check"): a file there never names
 # sys.path, and changes sys.modules only with a noqa that says why (DF007). Reading sys.modules is fine.
 SYS_MODULES_WRITES = {"update", "setdefault", "pop", "popitem", "clear", "__setitem__", "__delitem__"}
+# A value that changes per process inside pytest's parametrize changes the test ids, and the xdist workers
+# then collect different tests (DF008, df-0ienu). Matched by the called name (`uuid.uuid4`, `datetime.now`).
+RANDOM_CALLS = {"uuid1", "uuid4", "now", "utcnow", "today", "urandom", "time_ns", "monotonic", "perf_counter"}
+RANDOM_MODULES = {"random", "secrets"}
 # The project rules a line may suppress with `# noqa: <code> -- why` (the reason is DF001's to demand).
-SUPPRESSIBLE = {"DF006", "DF007"}
+SUPPRESSIBLE = {"DF006", "DF007", "DF008"}
 NOQA_CODES = re.compile(r"#\s*noqa:\s*(?P<codes>[A-Z]+\d+(?:\s*,\s*[A-Z]+\d+)*)")
 # A workspace script (<workspace>/scripts/**, finance_workspace.split) is alive when a job.yaml runs it or
 # another file of the workspace outside its tests names it: imports it, or spells "<name>.py" in a string (the
@@ -287,7 +291,8 @@ def _tokens(rel: str) -> list[tokenize.TokenInfo]:
 def project_rules(files: list[str]) -> list[Finding]:
     """DF001 suppression without a reason; DF005 a noqa whose reason has a comma; DF002 SQLite URL spelled outside dataforge.compat;
     DF003 an app backend reading Delta without dataforge.delta_pool; DF006 ninho reading a lake table outside
-    the published list; DF007 ninho reaching code through sys.path or sys.modules. (DF004 needs the whole
+    the published list; DF007 ninho reaching code through sys.path or sys.modules; DF008 a random value in
+    pytest's parametrize. (DF004 needs the whole
     workspace: orphan_scripts, in the full gate.)"""
     found = []
     published = published_tables() if any(_house_server(rel) for rel in files) else set()
@@ -300,6 +305,7 @@ def project_rules(files: list[str]) -> list[Finding]:
             here += lake_reads(rel, published)
         if rel.startswith(NINHO):
             here += import_tricks(rel)
+        here += random_params(rel)
         suppressed = _suppressed(tokens)
         found += [f for f in here if f.code not in suppressed.get(f.line, set())]
     return found
@@ -512,6 +518,34 @@ def import_tricks(rel: str) -> list[Finding]:
             found.append(Finding(rel, "DF007", node.lineno, "sys.modules changed in ninho: import the real module; "
                                  "a fake of a third-party library takes '# noqa: DF007 -- why'"))
     return found
+
+
+def _dotted(node: ast.expr) -> list[str]:
+    """The parts of a called name: `datetime.datetime.now` is ['datetime', 'datetime', 'now']."""
+    if isinstance(node, ast.Attribute):
+        return [*_dotted(node.value), node.attr]
+    return [node.id] if isinstance(node, ast.Name) else []
+
+
+def _is_random(call: ast.Call) -> bool:
+    """A call whose value changes per process: uuid4, now, time.time, anything of random or secrets."""
+    parts = _dotted(call.func)
+    return bool(parts) and (parts[-1] in RANDOM_CALLS or parts[-2:] == ["time", "time"]
+                            or (len(parts) > 1 and parts[-2] in RANDOM_MODULES))
+
+
+def random_params(rel: str) -> list[Finding]:
+    """DF008: a random value (uuid4, now, time.time, random.*) in the arguments of a `parametrize` call.
+    Not caught: a module constant that holds one, or a helper function that makes one."""
+    try:
+        tree = ast.parse((ROOT / rel).read_text(encoding="utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return []  # ruff reports the syntax error
+    params = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _dotted(n.func)[-1:] == ["parametrize"]]
+    inner = sorted({id(c): c for p in params for c in ast.walk(p) if isinstance(c, ast.Call) and _is_random(c)}.values(),
+                   key=lambda c: (c.lineno, c.col_offset))
+    return [Finding(rel, "DF008", c.lineno, "random value in parametrize: the test id changes per process "
+                    "and xdist workers collect different tests; use a fixed value") for c in inner]
 
 
 def _noqa_reason_has_comma(comment: str) -> bool:
