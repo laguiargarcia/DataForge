@@ -5,6 +5,7 @@ records what it was given and answers the output and exit code a test names, so 
 prod or Windows. The closed windows themselves are tested on deploy.sh, which shares them.
 """
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -29,6 +30,8 @@ exit "${STUB_RC:-0}"
 def casa(tmp_path):
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    for script in ("run-job.sh", "closed-window.sh"):   # run from outside the clone: its own folder finds the lock
+        shutil.copy(SCRIPT.with_name(script), repo / script)
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     (bin_dir / "powershell.exe").write_text(POWERSHELL, encoding="utf-8")
@@ -41,7 +44,7 @@ def casa(tmp_path):
 
 
 def _run(casa, *args: str, **env: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["bash", str(SCRIPT), *args], cwd=casa["repo"], env={**casa["env"], **env},
+    return subprocess.run(["bash", str(casa["repo"] / "run-job.sh"), *args], cwd=casa["repo"].parent, env={**casa["env"], **env},
                           capture_output=True, text=True, check=False)
 
 
@@ -53,7 +56,9 @@ def test_runs_the_job_on_prod_and_says_how_it_ended(casa, rc, status):
     assert r.stdout.splitlines()[-1].startswith(f"run-job: GetFinance finance_daily: {status}")
     seen, command = casa["log"].read_text(encoding="utf-8").split("\n", 1)
     assert seen.startswith(f"home={casa['home']} ws=GetFinance job=finance_daily wslenv=DATAFORGE_HOME/p:")
-    assert "run $env:RUN_JOB_WORKSPACE $env:RUN_JOB_JOB" in command   # the names never enter the command
+    assert "run $env:RUN_JOB_WORKSPACE $env:RUN_JOB_JOB --if-busy refuse" in command   # the names never enter it
+    # A dataforge.exe PowerShell cannot start leaves $LASTEXITCODE empty, and `exit $null` is a 0.
+    assert "if (-not (Test-Path -LiteralPath $exe))" in command
 
 
 def test_a_closed_window_runs_nothing(casa):

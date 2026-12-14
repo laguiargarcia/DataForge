@@ -401,9 +401,9 @@ It runs `dataforge run <workspace> <job>` of prod's `.venv-prod` with `DATAFORGE
 (from `~/.config/dataforge/prod.env`), waits for the end and prints each task's status, the first
 failed task with the end of its output, and the run's status as the last line. It refuses, running
 nothing, in the closed windows (05:30-06:30, the daily trigger; Sunday 09:30-10:30, the backup;
-Brasilia time, `scripts/prod/closed-window.sh`, which the deploy shares; exit 5) and while a deploy
-runs (exit 4). Its other exit codes are `dataforge run`'s: 0 success, 1 failed, 3 the workspace is
-busy. A run's history is in the run's own output: no need to read `dataforge.db` by hand.
+Brasilia time, `scripts/prod/closed-window.sh`, which the deploy shares; exit 5), while a deploy
+runs (exit 4) and while another run holds the workspace (exit 3, `--if-busy refuse`). Its other exit
+codes are `dataforge run`'s: 0 success, 1 failed, 2 invalid request (or no prod `dataforge.exe`). A run's history is in the run's own output: no need to read `dataforge.db` by hand.
 
 - A second `finance_daily` fetch in a UTC day is appended to that day's raw file as a fetch of its
   own (df-5exw.1): nothing is lost or overwritten.
