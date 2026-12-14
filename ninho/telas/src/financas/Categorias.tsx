@@ -45,6 +45,8 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState(false)
+  // Na confirmação de apagar, o voltar do celular faz o que o "Voltar" dela faz: volta ao formulário.
+  useVoltar(aberta !== null && confirmando, () => setConfirmando(false))
   const [aviso, setAviso] = useState<Aviso | null>(null)
 
   const abrir = (chave: string, item: T) => {

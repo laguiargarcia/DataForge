@@ -20,18 +20,30 @@ const camadas: Camada[] = []
 let casca: Casca = { tela: null, inicial: undefined, irAoInicio: () => undefined }
 let busca = location.search   // o endereço como a tela o escreveu por último, que vale para qualquer entrada
 let tirandoGuarda = false     // um history.back() nosso a caminho: o popstate dele não é um voltar da pessoa
+let esperandoToque = false
 
 const naGuarda = () => (history.state as { ninho?: string } | null)?.ninho === GUARDA
 const endereco = () => busca || location.pathname
 const daTela = () => camadas.filter(c => c.modulo === casca.tela)
 const haOQueDesfazer = () => casca.tela !== null && (casca.tela !== casca.inicial || daTela().length > 0)
+// O voltar do Chrome pula a entrada posta antes de a pessoa tocar na página (contra páginas que prendem
+// quem quer sair): aberta direto num módulo que não é o inicial, a guarda espera o primeiro toque.
+const tocou = () => navigator.userActivation?.hasBeenActive ?? true
+
+function aoTocar() {
+  esperandoToque = false
+  sincronizar()
+}
 
 /** Põe a guarda quando há o que desfazer e a tira quando não há. */
 function sincronizar() {
   if (tirandoGuarda) return
   const quer = haOQueDesfazer()
-  if (quer && !naGuarda()) history.pushState({ ninho: GUARDA }, '', endereco())
-  else if (!quer && naGuarda()) {
+  if (quer && !naGuarda() && tocou()) history.pushState({ ninho: GUARDA }, '', endereco())
+  else if (quer && !naGuarda() && !esperandoToque) {
+    esperandoToque = true
+    globalThis.addEventListener('click', aoTocar, { capture: true, once: true })
+  } else if (!quer && naGuarda()) {
     tirandoGuarda = true
     history.back()
   }

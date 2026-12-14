@@ -96,3 +96,33 @@ test('no módulo inicial, sem nada aberto, o primeiro voltar sai do app; voltar 
   await expect(titulo(page, 'Transações')).toBeVisible()
   await saiuDoApp(page)
 })
+
+test('a linha aberta de Transações fecha com o voltar e, escondida por outra parte, não é um passo', async ({ page }) => {
+  await page.goto(`?mes=${MES}`)
+  const linha = page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem').first()
+  await linha.getByRole('button').first().click()
+  await expect(linha.getByLabel('Categoria')).toBeVisible()
+  await voltar(page)
+  await expect(linha.getByLabel('Categoria')).toBeHidden()
+  await expect(titulo(page, 'Transações')).toBeVisible()
+
+  await linha.getByRole('button').first().click()
+  await expect(linha.getByLabel('Categoria')).toBeVisible()
+  await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
+  await expect(totais(page)).toBeVisible()
+  await saiuDoApp(page)
+})
+
+test('nas Categorias, o voltar na confirmação de apagar volta ao formulário, e o seguinte fecha a linha', async ({ page }) => {
+  await page.goto('?parte=categorias')
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await dicionario.getByRole('listitem').first().getByRole('button').click()
+  await dicionario.getByRole('button', { name: 'Apagar' }).click()
+  await expect(dicionario.getByRole('button', { name: 'Confirmar apagar' })).toBeVisible()
+  await voltar(page)
+  await expect(dicionario.getByRole('button', { name: 'Confirmar apagar' })).toBeHidden()
+  await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeVisible()
+  await voltar(page)
+  await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeHidden()
+  await saiuDoApp(page)
+})

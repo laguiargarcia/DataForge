@@ -38,7 +38,8 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   const [aberta, setAberta] = useState<string | null>(null)
-  useVoltar(aberta !== null, () => setAberta(null))
+  // Escondida (outra parte de Finanças na tela), a linha aberta não é um passo do voltar: a pessoa não a vê.
+  useVoltar(visivel && aberta !== null, () => setAberta(null))
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
   const [execucao, setExecucao] = useState<Execucao | null>(null)

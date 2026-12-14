@@ -71,6 +71,7 @@ const AVISO_DA_MARCA = {
 
 function Explicacao({ i, aoMudar, soLeitura }: Readonly<{ i: Intervalo; aoMudar: () => Promise<void>; soLeitura: boolean }>) {
   const [motivo, setMotivo] = useState<string | null>(null)   // null: formulário fechado
+  useVoltar(motivo !== null, () => setMotivo(null))
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 

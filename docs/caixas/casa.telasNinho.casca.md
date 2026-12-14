@@ -104,7 +104,9 @@ the app (built in df-ezrzv, `src/voltar.ts`).
   every address change goes through `src/voltar.ts::mudarEndereco`, which keeps the guard where it is.
 - **The address still opens straight to the place.** `?tela=`, `?parte=` and `?mes=` opened
   directly open the right screen, as today; one press of back from there goes to the start screen
-  (or leaves it, when it is the start screen).
+  (or leaves it, when it is the start screen) once the person has touched the page. Before the first
+  touch back leaves: Chrome skips history entries a page adds before any touch, so the guard waits
+  for it (`src/voltar.ts::tocou`).
 - Options turned down: every change in the history (back would walk through months and tabs) and
   leaving it as it is (back leaves the app from anywhere).
 
