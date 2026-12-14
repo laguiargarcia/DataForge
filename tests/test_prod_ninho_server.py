@@ -125,11 +125,20 @@ def test_the_server_runs_with_the_values_of_the_file_and_its_output_goes_to_the_
     [run] = _runs(casa)
     assert run["env"] == {"NINHO_WORKSPACE": r"C:\casa de teste\workspaces\GetFinance",
                           "NINHO_BANCO": r"C:\casa de teste\ninho-dados\ninho.db",
-                          "NINHO_DATAFORGE": r"C:\casa de teste\dataforge.exe"}
+                          "NINHO_DATAFORGE": r"C:\casa de teste\dataforge.exe",
+                          "NINHO_DEPLOY": str(PROD.parent / "deploy.json")}
     assert run["argv"] == ["ninho.servidor.app:app", "--host", "127.0.0.1", "--port", "8100"]
     log = casa["log"].read_text(encoding="utf-8")
     assert "the server said: não definida" in log
     assert "the server said this on stderr" in log
+
+
+def test_a_deploy_file_named_in_the_configuration_wins_over_the_default(casa):
+    casa["config"].write_text(GOOD_CONFIG + "NINHO_DEPLOY=C:\\outro\\deploy.json\n", encoding="utf-8")
+    r = _start(casa, server_exit=0)
+    assert r.returncode == 0, r.stdout + r.stderr
+    [run] = _runs(casa)
+    assert run["env"]["NINHO_DEPLOY"] == r"C:\outro\deploy.json"
 
 
 def test_a_server_that_ends_is_started_again_and_the_last_exit_code_is_the_scripts(casa):
@@ -256,7 +265,8 @@ def test_the_configuration_the_register_script_writes_starts_the_server(instalad
     [run] = _runs(casa)
     assert run["env"] == {"NINHO_WORKSPACE": str(finance_workspace.in_home(home)),
                           "NINHO_BANCO": str(home / "ninho-dados" / "ninho.db"),
-                          "NINHO_FINANCAS_ESTADO": str(home / finance_workspace.STATE)}
+                          "NINHO_FINANCAS_ESTADO": str(home / finance_workspace.STATE),
+                          "NINHO_DEPLOY": str(PROD.parent / "deploy.json")}
 
 
 def test_whatif_writes_no_configuration_file(instalado):

@@ -18,7 +18,7 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   (`::listar` to `::limpar_comprados`) and the lists (`::listar_listas` to `::apagar_lista`).
 - `rotas.py` only translates to HTTP; the rules have no FastAPI (`itens.py:1-2`).
 - Does not check who calls: the [núcleo](casa.ninho.servidor.md) mounts it behind the login and
-  the module `lista` (`ninho/servidor/app.py:73`). No list or item is anyone's: everyone sees all.
+  the module `lista` (`ninho/servidor/app.py:88`). No list or item is anyone's: everyone sees all.
 - Uses no lake and asks the engine for nothing.
 
 ## Rules and invariants

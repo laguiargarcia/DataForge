@@ -92,6 +92,8 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `ultima_rodada_boa.json` beside that file (`avisos.py::ultima_rodada_boa`; df-8x0m.23.69): ISO text with
   its time zone, or null when there is no file or it does not hold such an instant. The server does not
   judge the age: the screen does.
+  Beside it, the backup job's `backup.json` (`avisos.py::backup`, df-fghwr): read here for the admin's
+  `GET /api/admin/saude` ([Núcleo do servidor](casa.ninho.servidor.md)), not for a finance route.
 - Lists the person's holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
   `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_publicados`; df-jppv.5).

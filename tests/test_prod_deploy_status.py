@@ -1,4 +1,5 @@
 """scripts/prod/deploy_status.py (df-yxaly): when a session is told that the automatic deploy is stuck."""
+import json
 import os
 import subprocess
 import sys
@@ -190,3 +191,47 @@ def test_the_hook_never_fails_a_session(checkout, config):
     (checkout["tmp"] / "broken.env").write_text("NOTHING=here\n", encoding="utf-8")
     r = checkout["run"](DATAFORGE_PROD_CONFIG=str(checkout["tmp"] / config))
     assert (r.returncode, r.stdout) == (0, "")
+
+
+# deploy.json (df-fghwr), what the ninho admin panel reads.
+def test_a_deploy_that_went_through_is_the_new_success_and_clears_the_failure_and_the_pending_time():
+    antes = {"sucesso": {"sha": OTHER, "em": "x"}, "falha": {"sha": OTHER, "codigo": 6, "em": "x"}}
+    saude = ds.recorded(antes, HEAD, "0", None, NOW)
+    assert saude == {"sucesso": {"sha": HEAD, "em": "2027-01-15T08:00:00+00:00"},
+                     "tentativa": {"sha": HEAD, "codigo": 0, "em": "2027-01-15T08:00:00+00:00"},
+                     "falha": None, "pendente_desde": None}
+
+
+@pytest.mark.parametrize("code", ["1", "6", "9"])
+def test_an_exit_that_is_not_tried_again_is_the_new_failure_and_the_success_stays(code):
+    antes = {"sucesso": {"sha": OTHER, "em": "x"}}
+    saude = ds.recorded(antes, HEAD, code, NOW - HOUR, NOW)
+    assert (saude["sucesso"], saude["falha"]) == (antes["sucesso"], saude["tentativa"])
+    assert saude["falha"]["codigo"] == int(code)
+    assert saude["pendente_desde"] == "2027-01-15T07:00:00+00:00"
+
+
+# Only a deploy that goes through clears a failure: the next try starting, being refused or dying keeps it.
+@pytest.mark.parametrize("code", ["running", "3", "5", "8"])
+def test_a_later_try_that_does_not_go_through_keeps_the_failure(code):
+    antes = {"sucesso": None, "falha": {"sha": OTHER, "codigo": 6, "em": "x"}}
+    saude = ds.recorded(antes, HEAD, code, NOW - HOUR, NOW)
+    assert saude["falha"] == antes["falha"]
+    assert saude["tentativa"]["codigo"] == (None if code == "running" else int(code))
+
+
+@pytest.mark.parametrize("antes", ["{meio", "[1]", None])
+def test_record_rewrites_the_file_of_the_config_and_reads_a_broken_one_as_nothing(tmp_path, monkeypatch, antes):
+    config = tmp_path / "prod.env"
+    config.write_text(f"PROD_HOME={tmp_path / 'home'}\nPROD_TMP={tmp_path / 'tmp'}\n", encoding="utf-8")
+    monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(config))
+    for pasta in ("home", "tmp"):
+        (tmp_path / pasta).mkdir()
+    arquivo = tmp_path / "home" / "deploy.json"
+    if antes is not None:
+        arquivo.write_text(antes, encoding="utf-8")
+    (tmp_path / "tmp" / "df-deploy.pending").write_text(f"{NOW}\n", encoding="utf-8")
+    ds.record(HEAD, "1")
+    saude = json.loads(arquivo.read_text(encoding="utf-8"))
+    assert (saude["sucesso"], saude["falha"]["codigo"], saude["pendente_desde"]) == (None, 1, "2027-01-15T08:00:00+00:00")
+    assert not (tmp_path / "home" / "deploy.json.tmp").exists()

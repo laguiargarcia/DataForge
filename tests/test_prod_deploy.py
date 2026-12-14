@@ -7,6 +7,7 @@ powershell.exe stub names each call by what it does (check, stop, install, start
 and answers the exit codes a test gives for that kind of call. A start notes whether the mirror
 had already run, and a call can send the deploy a signal, as a closed session would.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -27,6 +28,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "prod" / "deploy.sh"
 MIRROR = SCRIPT.with_name("mirror_workspace.py")
 MODELO = SCRIPT.parents[1] / "arquitetura" / "modelo.py"
 WHERE = SCRIPT.parents[1] / "finance_workspace.py"
+STATUS = SCRIPT.with_name("deploy_status.py")
 
 _STUBS = {
     # uv build --wheel --out-dir DIR SRC / uv export ... --output-file FILE
@@ -100,6 +102,7 @@ def prod(tmp_path):
     write(repo / "scripts" / "prod" / "mirror_workspace.py", MIRROR.read_text(encoding="utf-8"))
     write(repo / "scripts" / "arquitetura" / "modelo.py", MODELO.read_text(encoding="utf-8"))
     write(repo / "scripts" / "finance_workspace.py", WHERE.read_text(encoding="utf-8"))
+    write(repo / "scripts" / "prod" / "deploy_status.py", STATUS.read_text(encoding="utf-8"))
     write(repo / "ninho" / "telas" / "package.json", "{}\n")
     write(repo / "ninho" / "telas" / "dist" / "old.js", "old\n")
     write(repo / "ninho" / "identidade" / "logo.svg", "<svg/>\n")
@@ -628,6 +631,36 @@ def test_every_ending_is_recorded_as_finished(prod, rcs, rc):
     sha = git(prod["repo"], "rev-parse", "HEAD").strip()
     assert _state(prod) == f"finished {sha} {rc}\n"
     assert "did not reach its end" not in r.stderr
+
+
+def _saude(prod) -> dict:
+    return json.loads((prod["home"] / "deploy.json").read_text(encoding="utf-8"))
+
+
+# deploy.json, what the ninho admin panel says of the deploys (df-fghwr): a failure that is not tried
+# again is marked, and the last deploy that went through stays until another one does.
+def test_the_panel_file_keeps_the_last_success_through_a_failure(prod):
+    sha = git(prod["repo"], "rev-parse", "HEAD").strip()
+    assert _deploy(prod["repo"], prod["env"]).returncode == 0
+    ok = _saude(prod)
+    assert (ok["sucesso"]["sha"], ok["tentativa"]["codigo"], ok["falha"], ok["pendente_desde"]) == (sha, 0, None, None)
+    assert _deploy(prod["repo"], _with(prod, smoke="0 1")).returncode == 6   # one code per call, the log counts both deploys
+    falhou = _saude(prod)
+    assert (falhou["sucesso"], falhou["tentativa"]["codigo"], falhou["falha"]["codigo"]) == (ok["sucesso"], 6, 6)
+    assert falhou["pendente_desde"] is not None
+
+
+def test_a_refused_deploy_is_not_a_failure_in_the_panel_file(prod):
+    assert _deploy(prod["repo"], _with(prod, check="5")).returncode == 5
+    assert (_saude(prod)["falha"], _saude(prod)["sucesso"]) == (None, None)
+
+
+def test_a_deploy_killed_midway_leaves_the_panel_file_of_its_start(prod):
+    env = {**prod["env"], "UV": "false"}
+    assert _deploy(prod["repo"], env).returncode != 0
+    saude = _saude(prod)
+    assert (saude["tentativa"]["codigo"], saude["falha"]) == (None, None)
+    assert saude["pendente_desde"] is not None
 
 
 def test_a_deploy_that_never_reached_its_end_is_reported_by_the_next(prod):

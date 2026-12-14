@@ -1,8 +1,8 @@
 r"""Flows of the C4 model (df-8x0m.23.41): every dynamic view of arquitetura/*.c4 draws one flow of
 today, step by step, and names the end-to-end test that exercises it. This check only confirms that
 the linked file declares a test of that name and does not mark it skipped in the forms of rule 5a;
-it does not run the test, so a flow whose test never runs for another reason (Playwright does not
-run in CI, a skip form rule 5a does not see) still passes here. Each step is an arrow of the model
+it does not run the test. The browser tests run in CI job e2e-telas, which also fails on a skip form
+rule 5a does not see (df-t9lt). Each step is an arrow of the model
 (df-8x0m.23.50), so a flow cannot draw a link the model lacks.
 
 The view names its test with a link (LikeC4 1.61.1 refuses a metadata block in a view, and a link's

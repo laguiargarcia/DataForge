@@ -10,7 +10,9 @@ What it does, until the task is stopped:
   1. Reads -Config, the file no deploy writes: one NAME=value per line, '#' starts a comment.
      Only names that start with NINHO_ are accepted; NINHO_WORKSPACE and NINHO_BANCO are required,
      NINHO_DATAFORGE is optional (the server then uses the dataforge.exe of its own venv), and so is
-     NINHO_FINANCAS_ESTADO (the GetFinance state folder; unset, the workspace folder).
+     NINHO_FINANCAS_ESTADO (the GetFinance state folder; unset, the workspace folder), and so is
+     NINHO_DEPLOY (the deploy.json that scripts/prod/deploy.sh writes and the admin panel reads,
+     df-fghwr; unset, deploy.json in <DataForgeHome>, the folder above this script's).
      A file that is missing or wrong at the first read ends the script with exit 2, said in the
      log; at a later read (the owner may be editing it) it is said in the log and read again
      after -RestartSeconds.
@@ -69,6 +71,7 @@ function Read-Config {
     foreach ($name in $required) {
         if (-not $values[$name]) { throw "$Config does not set $name" }
     }
+    if (-not $values["NINHO_DEPLOY"]) { $values["NINHO_DEPLOY"] = Join-Path (Split-Path -Parent $PSScriptRoot) "deploy.json" }
     return $values
 }
 

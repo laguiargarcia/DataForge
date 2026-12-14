@@ -935,6 +935,29 @@ def write_last_good_run(at):
     return path
 
 
+# How the backup job last ended (DataForge df-fghwr): one JSON object beside the pending notices, read
+# by the ninho admin panel. `ultimo_sucesso` is when the last good backup ended and the size of its zip;
+# `falha`, when a backup failed after it, until the next good one clears it.
+BACKUP_STATUS_FILE = "backup.json"
+
+
+def read_backup_status():
+    # The recorded status; nothing recorded (or a file that does not hold one) is no success and no failure.
+    try:
+        status = json.loads((_connection_root("avisos") / BACKUP_STATUS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        status = None
+    if not isinstance(status, dict):
+        status = {}
+    return {"ultimo_sucesso": status.get("ultimo_sucesso"), "falha": status.get("falha")}
+
+
+def write_backup_status(status):
+    path = _connection_root("avisos") / BACKUP_STATUS_FILE
+    _replace_text(path, json.dumps(status) + "\n")
+    return path
+
+
 def layer_totals(before, after, by, value=None):
     # One row per `by` group with its row count (and `value` total) on each side of a write, for
     # the reconciliation rules (df-ahua.22). A group found on one side only counts 0 on the other.
