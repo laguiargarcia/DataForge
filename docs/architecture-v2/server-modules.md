@@ -15,6 +15,8 @@ module: finances (`ninho/financas/rotas.py`, `/api/financas/`, plus `/api/admin/
 behind the admin mark; df-j82u), the shopping list (`ninho/lista`, `/api/lista/`, df-8x0m.23.20),
 the wish list (`ninho/desejos`, `/api/desejos/`) and the agenda (`ninho/agenda`, `/api/agenda/`, df-8x0m.23.21). Finances keeps its edits in tables of the app
 database too, found by the workspace's `banco_app` connection ([edits.md](edits.md), "Where the edits are").
+The server also has one router of its own behind the admin mark, `GET /api/admin/saude`
+(`ninho/servidor/saude.py`, df-fghwr): how the last backup and deploy went, read from files.
 
 ## What crosses
 

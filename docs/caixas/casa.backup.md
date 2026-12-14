@@ -23,7 +23,8 @@ A folder of zip files, outside any repository, written only by the `backup` job 
 - It does **not** leave the disk: the folder is `../../../_backups/GetFinance` from the workspace,
   same disk as prod (`jobs/backup/job.yaml`). Moving it off the disk waits until v2 is stable (Lucas,
   2026-12-01; `docs/architecture-v2/operations.md`, df-8x0m.19).
-- Restoring is unzipping by hand: the backup job writes zips only (`backup_dados.py`).
+- Restoring is unzipping by hand: the backup job writes the zips and `backup.json`, how its last run
+  ended (`backup_dados.py`, `registrar_backup.py`; df-fghwr), and restores nothing.
 
 ## Rules and invariants
 
