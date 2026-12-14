@@ -31,7 +31,7 @@ def test_successful_task(tmp_path, db_url):
     (tmp_path / "logs").mkdir()
     task = make_task("t1", "ok.py")
     job = Job(name="test_job", tasks=[task], retry=RetryConfig(attempts=1, delay_seconds=0))
-    rc = run_task_with_retry(task, job, tmp_path, db_url)
+    rc = run_task_with_retry(task, job, tmp_path, db_url, "run-1")
     assert rc == 0
 
 
@@ -40,7 +40,7 @@ def test_retry_exhaustion(tmp_path, db_url):
     (tmp_path / "logs").mkdir()
     task = make_task("fail_task", "fail.py", attempts=2)
     job = Job(name="test_job", tasks=[task], retry=RetryConfig(attempts=1, delay_seconds=0))
-    rc = run_task_with_retry(task, job, tmp_path, db_url)
+    rc = run_task_with_retry(task, job, tmp_path, db_url, "run-1")
     assert rc != 0
 
 
@@ -49,7 +49,7 @@ def test_a_task_with_no_attempts_never_runs_and_counts_as_failed(tmp_path, db_ur
     write_script(tmp_path, "ok.py", "print('ok')\n")
     task = make_task("no_attempts", "ok.py", attempts=0)
     job = Job(name="test_job", tasks=[task], retry=RetryConfig(attempts=1, delay_seconds=0))
-    assert run_task_with_retry(task, job, tmp_path, db_url) == 1
+    assert run_task_with_retry(task, job, tmp_path, db_url, "run-1") == 1
 
 
 def test_downstream_skipped_when_parent_fails(tmp_path, db_url):
@@ -59,7 +59,7 @@ def test_downstream_skipped_when_parent_fails(tmp_path, db_url):
     t1 = make_task("t1", "fail.py")
     t2 = make_task("t2", "ok.py", depends_on=["t1"])
     job = Job(name="j", tasks=[t1, t2], retry=RetryConfig(attempts=1, delay_seconds=0))
-    results = run_job(job, tmp_path, db_url)
+    results = run_job(job, tmp_path, db_url, "run-1")
     assert results["t1"] != 0
     assert results["t2"] == "skipped"
 
@@ -73,7 +73,7 @@ def test_when_failed_triggers_handler(tmp_path, db_url):
               depends_on=[{"task": "t1", "when": "failed"}],
               retry=RetryConfig(attempts=1, delay_seconds=0))
     job = Job(name="j", tasks=[t1, t2], retry=RetryConfig(attempts=1, delay_seconds=0))
-    results = run_job(job, tmp_path, db_url)
+    results = run_job(job, tmp_path, db_url, "run-1")
     assert results["t2"] == 0
 
 
@@ -89,7 +89,7 @@ def test_match_any_fan_in(tmp_path, db_url):
               match="any",
               retry=RetryConfig(attempts=1, delay_seconds=0))
     job = Job(name="j", tasks=[t1, t2, t3], retry=RetryConfig(attempts=1, delay_seconds=0))
-    results = run_job(job, tmp_path, db_url)
+    results = run_job(job, tmp_path, db_url, "run-1")
     assert results["t3"] == 0
 
 
@@ -138,7 +138,7 @@ def test_inactive_task_pruned(tmp_path, db_url):
     (tmp_path / "logs").mkdir()
     task = make_task("t_off", "ok.py", active=False)
     job = Job(name="j", tasks=[task], retry=RetryConfig(attempts=1, delay_seconds=0))
-    results = run_job(job, tmp_path, db_url)
+    results = run_job(job, tmp_path, db_url, "run-1")
     assert results.get("t_off") is None
 
 
@@ -178,7 +178,7 @@ def test_job_reference_recursion(tmp_path, db_url):
         tasks=[outer_task],
         retry=RetryConfig(attempts=1, delay_seconds=0),
     )
-    results = run_job(outer_job, ws, db_url)
+    results = run_job(outer_job, ws, db_url, "run-1")
     assert results.get("outer_t1") == 0
 
 
@@ -190,7 +190,7 @@ def test_db_thread_safety(tmp_path, db_url):
     t1 = make_task("t1", "a.py")
     t2 = make_task("t2", "b.py")
     job = Job(name="j", tasks=[t1, t2], retry=RetryConfig(attempts=1, delay_seconds=0))
-    results = run_job(job, tmp_path, db_url)
+    results = run_job(job, tmp_path, db_url, "run-1")
     assert results["t1"] == 0
     assert results["t2"] == 0
 
@@ -211,7 +211,7 @@ def _sub_job_workspace(tmp_path, inner_tasks_yaml):
 def _run_sub_job(ws, db_url):
     outer = Task(name="outer", job="inner", retry=RetryConfig(attempts=1, delay_seconds=0))
     return run_job(Job(name="outer_job", tasks=[outer],
-                       retry=RetryConfig(attempts=1, delay_seconds=0)), ws, db_url)["outer"]
+                       retry=RetryConfig(attempts=1, delay_seconds=0)), ws, db_url, "run-1")["outer"]
 
 
 def test_a_sub_job_with_a_skipped_handler_succeeds(tmp_path, db_url):
@@ -288,13 +288,13 @@ def test_run_job_avisa_quando_espera_a_trava(dataforge_home, db_url):
         waiting.set()
 
     with workspace_run_lock(ws, "outro-run"):
-        t = threading.Thread(target=lambda: box.update(r=run_job(job, ws, db_url, on_wait=on_wait)), daemon=True)
+        t = threading.Thread(target=lambda: box.update(r=run_job(job, ws, db_url, "run-1", on_wait=on_wait)), daemon=True)
         t.start()
         assert waiting.wait(5)
     t.join(10)
     assert box["r"] == {"t1": 0}
     assert waits == [1]
-    run_job(job, ws, db_url, on_wait=on_wait)  # free: no call
+    run_job(job, ws, db_url, "run-1", on_wait=on_wait)  # free: no call
     assert waits == [1]
 
 
@@ -309,10 +309,10 @@ def test_run_job_sem_esperar_recusa_com_a_trava_ocupada_e_nao_roda_nada(dataforg
     job = Job(name="j", tasks=[make_task("t1", "ok.py")], retry=RetryConfig(attempts=1, delay_seconds=0))
     calls = []
     with workspace_run_lock(ws, "outro-run"), pytest.raises(WorkspaceBusy):
-        run_job(job, ws, db_url, on_wait=lambda: calls.append("wait"),
+        run_job(job, ws, db_url, "run-1", on_wait=lambda: calls.append("wait"),
                 on_running=lambda: calls.append("running"), wait=False)
     assert calls == []
-    assert run_job(job, ws, db_url, wait=False) == {"t1": 0}  # free: wait=False changes nothing
+    assert run_job(job, ws, db_url, "run-1", wait=False) == {"t1": 0}  # free: wait=False changes nothing
 
 
 def test_a_queued_run_stays_pending_then_ends_failed_under_the_lock(dataforge_home, db_url, global_engine):

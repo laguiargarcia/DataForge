@@ -24,15 +24,12 @@ def _load_env_file(path: Path) -> dict[str, str]:
     return env
 
 
-def _collect_task_results(job_name: str, run_id: str | None,
+def _collect_task_results(job_name: str, run_id: str,
                           db_url: str) -> list[dict]:
     """Read all ExecucaoORM rows for this run."""
     eng = init_db(db_url)
     with Session(eng) as s:
-        q = s.query(ExecucaoORM).filter(ExecucaoORM.job == job_name)
-        if run_id is not None:
-            q = q.filter(ExecucaoORM.run_id == run_id)
-        rows = q.all()
+        rows = s.query(ExecucaoORM).filter(ExecucaoORM.job == job_name, ExecucaoORM.run_id == run_id).all()
         return [
             {
                 "name": r.task,
@@ -44,9 +41,7 @@ def _collect_task_results(job_name: str, run_id: str | None,
         ]
 
 
-def _run_summary(run_id: str | None, fallback_started: datetime) -> tuple[datetime, str]:
-    if not run_id:
-        return fallback_started, "manual"
+def _run_summary(run_id: str, fallback_started: datetime) -> tuple[datetime, str]:
     geng = init_db(global_db_url())
     with Session(geng) as s:
         run = s.get(JobRunORM, run_id)
@@ -78,7 +73,7 @@ class MessageHandler:
     forces_run_failure = False
 
     def run(self, task: Task, job: Job, workspace_dir: Path,
-            db_url: str, run_id: str | None) -> int:
+            db_url: str, run_id: str) -> int:
         started_at = utcnow()
         db_engine = init_db(db_url)
         with Session(db_engine) as s:
@@ -125,7 +120,7 @@ class MessageHandler:
             siblings = [r for r in task_results if r["name"] != task.name]
             variables = build_variables(
                 workspace=workspace_name(workspace_dir), job=job.name,
-                trigger=trigger, run_id=run_id or "",
+                trigger=trigger, run_id=run_id,
                 status=pre_status,
                 started_at=run_started, finished_at=utcnow(),
                 task_results=siblings,

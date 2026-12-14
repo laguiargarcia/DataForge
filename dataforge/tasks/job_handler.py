@@ -8,7 +8,7 @@ class JobHandler:
     required_fields = ("job",)
     forces_run_failure = False
 
-    def run(self, task: Task, job: Job, workspace_dir: Path, db_url: str, run_id: str | None) -> int:
+    def run(self, task: Task, job: Job, workspace_dir: Path, db_url: str, run_id: str) -> int:
         if not task.job:
             raise ValueError(f"Task '{task.name}' type=job requires 'job:'")
         from ..parser import load_job

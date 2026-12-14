@@ -91,11 +91,11 @@ def test_a_failing_script_returns_its_code_and_its_row_keeps_stdout_and_stderr(t
                   "import sys\nprint('to stdout', flush=True)\nprint('to stderr', file=sys.stderr)\n"
                   "sys.exit(3)\n")
 
-    rc, url = _run(tmp_path, "boom.py", {}, run_id=None)
+    rc, url = _run(tmp_path, "boom.py", {})
 
     assert rc == 3
     [row] = _rows(url)
-    assert (row.status, row.run_id) == ("failed", None)
+    assert (row.status, row.run_id) == ("failed", "r1")
     assert "to stdout" in row.output
     assert "to stderr" in row.output
     assert row.duracao_segundos == (row.fim - row.inicio).total_seconds()
@@ -232,14 +232,13 @@ def test_a_task_of_a_type_nobody_registered_does_not_stop_the_script(tmp_path):
     assert _told(tmp_path, [("nightly", "old", "failed", "r1")], tasks=[leftover]) == repr("a,old")
 
 
-@pytest.mark.parametrize("run_id", ["r1", None])
-def test_with_nothing_failed_or_outside_a_run_the_variable_is_empty(tmp_path, monkeypatch, run_id):
+def test_with_nothing_failed_the_variable_is_empty(tmp_path, monkeypatch):
     """Set and empty, never inherited: a value in the caller's environment or in the env file does
     not reach the script."""
     monkeypatch.setenv("DATAFORGE_FAILED_TASKS", "from_the_caller")
     (tmp_path / "secrets.env").write_bytes(b"DATAFORGE_FAILED_TASKS=from_the_file\n")
     earlier = [("nightly", "ok", "success", "r1"), ("nightly", "loose", "failed", None)]
-    assert _told(tmp_path, earlier, run_id=run_id, env_file="secrets.env") == repr("")
+    assert _told(tmp_path, earlier, env_file="secrets.env") == repr("")
 
 
 def test_the_state_folder_variable_is_the_engines_word_over_the_caller_and_the_env_file(tmp_path, monkeypatch):

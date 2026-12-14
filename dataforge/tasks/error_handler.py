@@ -11,7 +11,7 @@ class ErrorHandler:
     required_fields = ()
     forces_run_failure = True
 
-    def run(self, task: Task, job: Job, workspace_dir: Path, db_url: str, run_id: str | None) -> int:
+    def run(self, task: Task, job: Job, workspace_dir: Path, db_url: str, run_id: str) -> int:
         msg = task.params.get("message", "error task triggered")
         now = utcnow()
         db_engine = init_db(db_url)
