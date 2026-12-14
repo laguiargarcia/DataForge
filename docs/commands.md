@@ -866,6 +866,7 @@ python -m ninho pessoas modulos <nome> lista                     # replaces the 
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
 python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
 python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
+python -m ninho financas triagem <nome> --relatorio <arquivo>   # first load: marks as reviewed (origin triagem) what passes the criteria of docs/caixas/casa.ninho.financasNinho.md, prints counts only; the report has real values, so a path inside a git repository is refused (--workspace or NINHO_WORKSPACE)
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;

@@ -331,7 +331,8 @@ The finance edits are tables of the app database of the house, in prod, dev, CI 
 
 The table `financas_revisoes` (`pessoa`, `transacao_id`, `origem`, `revisado_em`; key `pessoa` + `transacao_id`) is in
 the app database beside the edits tables but is not one: the server alone writes it (`PUT` and `DELETE
-/api/financas/revisoes`, `ninho/financas/revisoes.py`), a write does not raise the person's version, asks no "apply" and
+/api/financas/revisoes`, `ninho/financas/revisoes.py`) and the manual command `python -m ninho financas triagem`
+(origin "triagem", same module), a write does not raise the person's version, asks no "apply" and
 the pipeline never reads it. `origem` is "pessoa" (her own mark) or "triagem" (the manual command that checks a first
 load). It is made by the first mark, like `financas_extratos_enviados`. Tests: `tests/ninho/test_revisoes.py`.
 

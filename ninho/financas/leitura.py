@@ -187,6 +187,13 @@ def ids_publicados(workspace: Path, dono: str) -> set[str]:
     return set(_ler(workspace, TABELA, lambda t: t.filter(_de(dono)).select("id"))["id"].to_list())
 
 
+def para_triagem(workspace: Path, dono: str) -> list[dict]:
+    """What the triage of ``dono`` judges and reports, over all months: each published transaction's ``id``,
+    ``date``, ``description_normalized``, ``amount_signed`` and ``subcategoria``, one read."""
+    colunas = ("id", "date", "description_normalized", "amount_signed", "subcategoria")
+    return _ler(workspace, TABELA, lambda t: t.filter(_de(dono)).select(colunas).sort(["date", "id"])).to_dicts()
+
+
 def valor(workspace: Path, transacao_id: str, dono: str) -> float | None:
     """The ``amount_signed`` of the transaction of ``dono`` the pipeline published with this id; None when she has none."""
     linhas = _ler(workspace, TABELA, lambda t: t.filter((pl.col("id") == transacao_id) & _de(dono)).select("amount_signed"))
