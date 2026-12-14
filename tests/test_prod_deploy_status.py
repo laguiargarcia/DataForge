@@ -68,11 +68,16 @@ def test_the_line_says_the_notice_and_its_bead_or_why_it_has_none():
         "texto No bead: bd failed (CalledProcessError); open one with label aviso:deploy-falhou-6.")
 
 
-def test_bd_runs_the_bd_on_the_path(tmp_path, monkeypatch):
-    (tmp_path / "bd").write_text('#!/usr/bin/env bash\necho "chamado: $*"\n', encoding="utf-8")
-    (tmp_path / "bd").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
-    assert ds.bd("list", "--json") == "chamado: list --json\n"
+def test_bd_runs_bd_with_a_timeout_and_fails_on_an_error(monkeypatch):
+    seen = {}
+
+    def run(command, **kw):
+        seen.update(command=command, **kw)
+        return subprocess.CompletedProcess(command, 0, "saida\n", "")
+    monkeypatch.setattr(ds.subprocess, "run", run)
+    assert ds.bd("list", "--json") == "saida\n"
+    assert seen["command"] == ["bd", "list", "--json"]
+    assert (seen["check"], seen["timeout"]) == (True, ds.BD_TIMEOUT)
 
 
 def test_a_notice_with_an_open_bead_names_it_and_creates_nothing():
