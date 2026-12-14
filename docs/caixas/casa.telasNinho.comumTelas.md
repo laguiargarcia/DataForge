@@ -1,10 +1,11 @@
 ---
 topic: "Comum às telas"
-read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, shows the logo, writes a date and time, closes what it opened with the phone's back, or the index of lists that Compras and Desejos share"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, offers Desfazer, shows the logo, writes a date and time, closes what it opened with the phone's back, or the index of lists that Compras and Desejos share"
 code:
   - ninho/telas/src/Esqueleto.tsx
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
+  - ninho/telas/src/desfazer.tsx
   - ninho/telas/src/listas.tsx
   - ninho/telas/src/pedido.ts
   - ninho/telas/src/pessoas.ts
@@ -42,6 +43,10 @@ status: pronto
   and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
   (`topo`: Desejos' "Meus presentes").
+- **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
+  desfazer)` shows a notice above the bottom bar with "Desfazer" for `::DURACAO` (8 s); a new one
+  replaces it. The action is already done; undoing is the caller's. Used by [Compras](casa.telasNinho.listaTelas.md)
+  (clearing the bought items).
 - **`Esqueleto`** (`src/Esqueleto.tsx::Esqueleto`, df-3it6m): what every screen shows while its first read is on the way,
   the shell and each part of Finanças included: cream bars the size of the rows to come, in an `output` (role=status) whose
   only text is "Carregando…" for a screen reader. The bars pulse only without `prefers-reduced-motion`. `linhas` sets how many
@@ -65,7 +70,7 @@ status: pronto
 
 ## How to run and test
 
-`npm test` in `ninho/telas` runs `src/pedido.test.ts` and `src/pessoas.test.ts`; `useDados` is covered through the browser
+`npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts` and `src/desfazer.test.tsx`; `useDados` is covered through the browser
 tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (offline, failed re-read) and
 "na Lista, uma releitura que falha mantém os itens…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
 [commands.md, "The ninho screen"](../commands.md).

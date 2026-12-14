@@ -367,6 +367,7 @@
         "codigo": [
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
+          "ninho/telas/src/desfazer.tsx",
           "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
@@ -2051,6 +2052,7 @@
         "codigo": [
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
+          "ninho/telas/src/desfazer.tsx",
           "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
@@ -2647,7 +2649,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
+      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2660,7 +2662,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.listaAlvo",
       "technology": null,
-      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
+      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)"
     },
     {
       "description": null,
@@ -6328,7 +6330,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
+      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6342,7 +6344,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.listaHoje",
       "technology": null,
-      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
+      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)"
     },
     {
       "description": null,
@@ -6873,11 +6875,11 @@
       "viewOf": null
     },
     {
-      "description": "Abre Mercado no índice, adiciona um item, recarrega, marca como comprado e limpa os comprados",
+      "description": "Abre Mercado no índice, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico",
       "id": "fluxo-lista",
       "links": [
         {
-          "title": "e2e: na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados",
+          "title": "e2e: na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico",
           "url": "../ninho/telas/e2e/tela.spec.ts"
         }
       ],
@@ -6895,7 +6897,7 @@
         {
           "source": "casaHoje.telasNinhoHoje.listaTelasHoje",
           "target": "casaHoje.ninhoHoje.listaHoje",
-          "title": "Lê as listas e os itens; acrescenta na lista aberta, marca e limpa os comprados dela (/api/lista)"
+          "title": "Lê as listas, os itens e o histórico; acrescenta na lista aberta, marca, leva os comprados dela ao histórico e desfaz (/api/lista)"
         },
         {
           "source": "casaHoje.ninhoHoje.listaHoje",

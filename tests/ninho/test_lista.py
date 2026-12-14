@@ -4,6 +4,7 @@ import contextlib
 import itertools
 import sqlite3
 import threading
+from unittest import mock
 
 import pytest
 from hypothesis import given
@@ -17,7 +18,8 @@ from tests.ninho.conftest import AUTH, BETO, Cliente
 
 ROTAS = [("get", "/api/lista/itens", None), ("post", "/api/lista/itens", {"texto": "pão"}),
          ("patch", "/api/lista/itens/x", {"comprado": True}), ("delete", "/api/lista/itens/x", None),
-         ("post", "/api/lista/limpar-comprados", None), ("get", "/api/lista/listas", None),
+         ("post", "/api/lista/limpar-comprados", None), ("post", "/api/lista/desfazer-limpeza", {"ids": []}),
+         ("get", "/api/lista/historico", None), ("get", "/api/lista/listas", None),
          ("post", "/api/lista/listas", {"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"}),
          ("patch", "/api/lista/listas/x", {"nome": "y"}), ("delete", "/api/lista/listas/x", None)]
 HORA = "2026-01-01T00:00:00+00:00"
@@ -137,16 +139,82 @@ def test_apagar_um_item(lista):
     assert lista.delete(f"/api/lista/itens/{item['id']}", auth=AUTH).status_code == 404
 
 
-def test_limpar_comprados_apaga_so_os_comprados(lista):
-    for texto in ("maçã", "pera"):
-        item = _adicionar(lista, texto)
-        lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH)
+def _comprar(lista, texto):
+    item = _adicionar(lista, texto)
+    assert lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH).status_code == 200
+    return item
+
+
+def _historico(lista):
+    return [i["texto"] for i in lista.get("/api/lista/historico", auth=AUTH).json()["itens"]]
+
+
+def test_limpar_comprados_leva_so_os_comprados_ao_historico(lista):
+    comprados = {_comprar(lista, texto)["id"] for texto in ("maçã", "pera")}
     _adicionar(lista, "uva")
     r = lista.post("/api/lista/limpar-comprados", auth=AUTH)
     assert r.status_code == 200
-    assert r.json() == {"apagados": 2}
+    assert set(r.json()["limpos"]) == comprados
     assert _textos(lista) == [("uva", False)]
-    assert lista.post("/api/lista/limpar-comprados", auth=AUTH).json() == {"apagados": 0}
+    assert _historico(lista) == ["pera", "maçã"]   # the last bought first
+    assert lista.post("/api/lista/limpar-comprados", auth=AUTH).json() == {"limpos": []}
+
+
+def test_desfazer_a_limpeza_devolve_os_comprados_a_lista(lista):
+    item = _comprar(lista, "café")
+    na_lista = _adicionar(lista, "açúcar")
+    limpos = lista.post("/api/lista/limpar-comprados", auth=AUTH).json()["limpos"]
+    r = lista.post("/api/lista/desfazer-limpeza", json={"ids": [*limpos, na_lista["id"], "nao-existe"]}, auth=AUTH)
+    assert r.json() == {"devolvidos": 1}   # only what was in the history comes back
+    assert _textos(lista) == [("açúcar", False), ("café", True)]
+    assert lista.get("/api/lista/itens", auth=AUTH).json()["itens"][1]["comprado_em"] is not None
+    assert _historico(lista) == []
+    assert limpos == [item["id"]]
+
+
+def test_um_item_do_historico_nao_se_marca_nem_se_apaga(lista):
+    """Another phone still shows the item the first one cleared: its tap is 404, the history stays."""
+    item = _comprar(lista, "arroz")
+    lista.post("/api/lista/limpar-comprados", auth=AUTH)
+    assert lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": False}, auth=AUTH).status_code == 404
+    assert lista.delete(f"/api/lista/itens/{item['id']}", auth=AUTH).status_code == 404
+    assert lista.get("/api/lista/historico", auth=AUTH).json()["itens"][0]["comprado_em"] is not None
+
+
+@pytest.mark.parametrize("corpo", [{}, {"ids": "x"}, {"ids": [1]}, {"ids": [], "lista_id": "x"}])
+def test_desfazer_sem_ids_e_422(lista, corpo):
+    assert lista.post("/api/lista/desfazer-limpeza", json=corpo, auth=AUTH).status_code == 422
+
+
+_COMPRAS = st.lists(st.tuples(st.sampled_from([0, 1]), st.sampled_from(["pão", "Pão", "leite", "ovo"]), st.booleans()),
+                    max_size=12)
+
+
+@given(_COMPRAS)
+def test_o_historico_tem_cada_texto_uma_vez_pela_ultima_compra(compras):
+    """Whatever is bought and cleared, each list's history has each text once with the last time it
+    was bought, the most recent first, at most LIMITE_HISTORICO of them; what was not cleared is not in it."""
+    relogio = itertools.count()
+    with (contextlib.closing(sqlite3.connect(":memory:")) as conn,
+          mock.patch.object(itens, "_agora", lambda: f"2026-01-01T00:{next(relogio):06d}"),
+          mock.patch.object(itens, "LIMITE_HISTORICO", 2)):
+        listas = [li["id"] for li in itens.listar_listas(conn)]
+        pendentes: dict[str, list[tuple[str, str]]] = {lista_id: [] for lista_id in listas}
+        ultima: dict[tuple[str, str], str] = {}
+        for qual, texto, limpar in compras:
+            lista_id = listas[qual]
+            item = itens.adicionar(conn, texto, "ana", lista_id)
+            pendentes[lista_id].append((texto, itens.marcar(conn, item["id"], True)["comprado_em"]))
+            if limpar:
+                itens.limpar_comprados(conn, lista_id)
+                for texto_limpo, quando in pendentes[lista_id]:
+                    ultima[lista_id, texto_limpo] = quando
+                pendentes[lista_id] = []
+        esperado = []
+        for lista_id in listas:
+            da_lista = sorted(((quando, texto) for (de, texto), quando in ultima.items() if de == lista_id), reverse=True)
+            esperado += [{"lista_id": lista_id, "texto": texto, "comprado_em": quando} for quando, texto in da_lista[:2]]
+        assert itens.historico(conn) == sorted(esperado, key=lambda i: i["comprado_em"], reverse=True)
 
 
 def test_o_item_sobrevive_a_reabrir_o_banco(lista, banco):
@@ -246,7 +314,7 @@ def test_limpar_comprados_de_uma_lista_so_limpa_ela(lista):
         item = lista.post("/api/lista/itens", json={"texto": texto, "lista_id": lista_id}, auth=AUTH).json()
         lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH)
     r = lista.post("/api/lista/limpar-comprados", json={"lista_id": diversos["id"]}, auth=AUTH)
-    assert r.json() == {"apagados": 1}
+    assert len(r.json()["limpos"]) == 1
     assert _textos(lista) == [("leite", True)]
     r = lista.post("/api/lista/limpar-comprados", json={"lista_id": "nao-existe"}, auth=AUTH)
     assert (r.status_code, r.json()["detail"]) == (404, "lista não encontrada")
@@ -302,6 +370,10 @@ def test_so_a_lista_vazia_se_apaga(lista):
     assert (r.status_code, r.json()["detail"]) == (422, "a lista tem itens: só uma lista vazia se apaga")
     assert lista.delete(f"/api/lista/listas/{diversos['id']}", auth=AUTH).status_code == 204
     assert [li["id"] for li in _listas(lista)] == [mercado["id"]]
+    # Only history left: the list is empty, and its history goes with it.
+    lista.post("/api/lista/limpar-comprados", auth=AUTH)
+    assert lista.delete(f"/api/lista/listas/{mercado['id']}", auth=AUTH).status_code == 204
+    assert _historico(lista) == []
 
 
 @pytest.mark.parametrize(("metodo", "corpo"), [("PATCH", {"nome": "x"}), ("DELETE", None)])
@@ -328,14 +400,14 @@ _LINHAS = st.lists(st.tuples(st.text(min_size=1, max_size=8), st.text(max_size=8
 
 @given(_LINHAS)
 def test_a_migracao_poe_todo_item_no_mercado_sem_perder_nem_mudar_nada(linhas):
-    """Whatever the list held before the lists, every row stays as it was, now in Mercado."""
+    """Whatever the list held before the lists, every row stays as it was, now in Mercado and not in the history."""
     with contextlib.closing(sqlite3.connect(":memory:")) as conn:
         _banco_de_antes_das_listas(conn, [(i, t, int(c), q, h, e) for i, t, c, q, h, e in linhas])
         antes = _itens_crus(conn)
         listas = itens.listar_listas(conn)
         assert [li["nome"] for li in listas] == ["Mercado", "Diversos"]
         mercado = listas[0]
-        assert _itens_crus(conn) == [(*linha, mercado["id"]) for linha in antes]
+        assert _itens_crus(conn) == [(*linha, mercado["id"], None) for linha in antes]
 
 
 def test_a_migracao_roda_uma_vez_so(banco):
@@ -349,23 +421,41 @@ def test_a_migracao_roda_uma_vez_so(banco):
         assert migrado == (_itens_crus(conn), itens.listar_listas(conn))
 
 
-def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch):
-    """Both connections find no lists before either migrates: the check inside the write transaction
-    lets the second one through without migrating again."""
+def test_um_banco_com_listas_ganha_o_historico_uma_vez_sem_mudar_nada(banco):
+    """The database of prod: lists and items already there, no history column yet."""
+    with banco_do_app.aberto(banco) as conn:
+        _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None), ("i2", "sal", 1, "beto", HORA, HORA)])
+        itens._migrar(conn)
+        antes = _itens_crus(conn)
+        assert len(antes[0]) == 7   # no limpo_em yet
+        assert [i["texto"] for i in itens.listar(conn)] == ["pão", "sal"]
+        assert _itens_crus(conn) == [(*linha, None) for linha in antes]
+    with banco_do_app.aberto(banco) as conn:
+        assert [i["texto"] for i in itens.listar(conn)] == ["pão", "sal"]
+        assert _itens_crus(conn) == [(*linha, None) for linha in antes]
+
+
+@pytest.mark.parametrize("checagem", ["_com_listas", "_com_historico"])
+def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch, checagem):
+    """Both connections find the database not migrated (to the lists; or, already with the lists, to
+    the history) before either migrates: the check inside the write transaction lets the second one
+    through without migrating again."""
     with banco_do_app.aberto(banco) as conn:
         _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None)])
+        if checagem == "_com_historico":
+            itens._migrar(conn)
     juntas = threading.Barrier(2, timeout=5)
-    com_listas, primeira = itens._com_listas, threading.local()
+    checar, primeira = getattr(itens, checagem), threading.local()
 
-    def com_listas_depois_da_outra(conn):
-        resposta = com_listas(conn)
+    def checar_depois_da_outra(conn):
+        resposta = checar(conn)
         if not getattr(primeira, "passou", False):
             primeira.passou = True
             with contextlib.suppress(threading.BrokenBarrierError):
                 juntas.wait()
         return resposta
 
-    monkeypatch.setattr(itens, "_com_listas", com_listas_depois_da_outra)
+    monkeypatch.setattr(itens, checagem, checar_depois_da_outra)
     erros: list[Exception] = []
 
     def primeiro_uso():
@@ -383,6 +473,7 @@ def test_duas_primeiras_vezes_ao_mesmo_tempo_migram_uma_vez(banco, monkeypatch):
     assert erros == []
     with banco_do_app.aberto(banco) as conn:   # read apart from the rules, whose check is held above
         assert conn.execute("SELECT COUNT(*) FROM lista_listas").fetchone() == (2,)
+        assert [coluna[1] for coluna in conn.execute("PRAGMA table_info(lista_itens)")].count("limpo_em") == 1
 
 
 def test_a_migracao_que_falha_no_meio_deixa_o_banco_como_estava(banco, monkeypatch):

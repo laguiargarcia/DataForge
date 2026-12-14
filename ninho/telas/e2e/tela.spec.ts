@@ -292,7 +292,7 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   await contexto.close()
 })
 
-test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados', async ({ page }) => {
+test('na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico', async ({ page }) => {
   // A Lista fica montada e escondida atrás de Finanças: ela só pede /api/lista quando é aberta.
   const pedidosLista: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.includes('/api/lista/')) pedidosLista.push(r.url()) })
@@ -339,18 +339,23 @@ test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comp
   await expect(comprados.getByRole('checkbox', { name: 'biscoito de polvilho' })).toBeChecked()
   await expect(aComprar).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Limpar comprados' }).click()
-  // Limpar pede confirmação (df-8x0m.23.20.12): o toque não apaga, Cancelar mantém, Apagar apaga.
-  const confirmar = page.getByRole('group', { name: 'Confirmar limpeza' })
-  await expect(confirmar).toContainText('Apagar 1 item comprado?')
-  await expect(comprados.getByRole('checkbox')).toHaveCount(1)
-  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
-  await expect(confirmar).toHaveCount(0)
-  await expect(comprados.getByRole('checkbox')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Limpar comprados' }).click()
-  await confirmar.getByRole('button', { name: 'Apagar', exact: true }).click()
+  // Limpar não pergunta (df-ah1t0): os comprados vão ao histórico e o aviso oferece desfazer.
+  const limpar = page.getByRole('button', { name: 'Limpar comprados' })
+  await limpar.click()
   await expect(itens).toContainText('A lista está vazia.')
-  await expect(page.getByRole('button', { name: 'Limpar comprados' })).toHaveCount(0)
+  const aviso = page.getByRole('status').filter({ hasText: '1 item foi para o histórico' })
+  await aviso.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(comprados.getByRole('checkbox', { name: 'biscoito de polvilho' })).toBeChecked()
+  await expect(aviso).toHaveCount(0)
+  await limpar.click()
+  await expect(itens).toContainText('A lista está vazia.')
+  await expect(limpar).toHaveCount(0)
+
+  // Do histórico, comprar de novo devolve o item à lista, a comprar, e ele sai do histórico.
+  await itens.getByText(/^Histórico/).click()
+  await page.getByRole('button', { name: 'Comprar de novo biscoito de polvilho' }).click()
+  await expect(aComprar.getByRole('checkbox', { name: 'biscoito de polvilho' })).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Comprar de novo biscoito de polvilho' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -999,7 +1004,6 @@ test('na Lista, uma releitura que falha mantém os itens e um toque não volta a
   await page.unrouteAll()
 
   await page.getByRole('button', { name: 'Limpar comprados' }).click()
-  await page.getByRole('group', { name: 'Confirmar limpeza' }).getByRole('button', { name: 'Apagar', exact: true }).click()
   await expect(itens).toContainText('A lista está vazia.')
   await expect(page.getByRole('alert')).toHaveCount(0)
   // O 503 de propósito aparece no console do navegador; só ele é esperado.
