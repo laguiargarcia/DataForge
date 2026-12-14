@@ -10,6 +10,7 @@ from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, no_vivo
+from ninho.financas.relatorio.saude import saude_por_mes
 from tests.test_classificacao import _FACT_SCHEMA, DIC, ENTRADA, SAIDA, _corr, _row, _rules
 
 # Linhas, regras e correções sorteadas de um vocabulário pequeno, para que regra, correção, etl_tag e
@@ -18,9 +19,10 @@ _SUBS = ["Groceries", "Contas", "Salario", "Estranho", "SemTipo", "Investimentos
 _PALAVRAS = ["MERCADO", "mercado sul", "PIX", "Salario", "LUZ", "sul"]
 # A maioria das linhas sem etl_tag, para a regra e o portão de direção decidirem na maior parte dos sorteios.
 _TAGS = [None, None, None, None, "outra", "investment", "aplicacao_automatica", "card_payment_bank",
-         "card_payment_card"]
+         "card_payment_card", "transferencia"]
 _SUB_DA_TAG = {"investment": "Investimentos", "aplicacao_automatica": "Aplicação automática",
-               "card_payment_bank": "Pagamento cartão", "card_payment_card": "Pagamento cartão"}
+               "card_payment_bank": "Pagamento cartão", "card_payment_card": "Pagamento cartão",
+               "transferencia": "Transferência"}
 _linhas = st.lists(st.fixed_dictionaries({
     "lado": st.sampled_from([SAIDA, SAIDA, ENTRADA, ENTRADA, ("CREDIT", "DEBIT")]),
     "desc": st.none() | st.lists(st.sampled_from(_PALAVRAS), min_size=1, max_size=3).map(" ".join),
@@ -81,7 +83,7 @@ def test_propriedade_precedencia_e_lado(linhas, regras, correcoes):
         esperado = "entrada" if o["Tipo"] in TIPOS_ENTRADA else "saida" if o["Tipo"] in TIPOS_SAIDA else "neutro"
         assert o["lado"] == esperado
         # (4) só sem Tipo no dicionário (e fora das neutras) a direção decide.
-        if o["subcategoria"] in ("Investimentos", "Aplicação automática"):
+        if o["subcategoria"] in ("Investimentos", "Aplicação automática", "Transferência"):
             assert o["Tipo"] == o["subcategoria"]
         elif o["subcategoria"] in _TIPO_NO_DIC:
             assert o["Tipo"] == _TIPO_NO_DIC[o["subcategoria"]]
@@ -127,6 +129,19 @@ def test_propriedade_efeito_da_regra_conta_o_que_o_roteamento_faz(linhas, regras
     if efeito["vence"] == 0:
         assert sem.equals(com)
 
+
+@settings(max_examples=150, deadline=None)
+@given(linhas=_linhas, regras=_regras_sorteadas, correcoes=_correcoes_sorteadas)
+def test_propriedade_transferencia_sem_correcao_nao_conta_na_saude(linhas, regras, correcoes):
+    # df-83m8o: tirar do fact as pernas de transferência que ninguém corrigiu não muda entradas nem saídas.
+    fact = _fact_sorteado(linhas)
+    sem = fact.filter((pl.col("etl_tag") != "transferencia").fill_null(True) | pl.col("id").is_in(list(correcoes)))
+
+    def totais(f):
+        saude = saude_por_mes(classificar(f, DIC, _rules(*regras), _corr(*correcoes.items())))
+        return saude.select(pl.col("entradas").sum(), pl.col("saidas_total").sum()).row(0)
+
+    assert totais(sem) == totais(fact)
 
 # Grupos de lançamento (df-5exw.6): ids que saíram para um vivo, com a primeira coleta sorteada de poucos
 # valores para o desempate pelo maior id aparecer.

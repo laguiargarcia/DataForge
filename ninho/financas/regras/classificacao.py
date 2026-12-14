@@ -39,8 +39,14 @@ _TAGS_PAGAMENTO_CARTAO = ("card_payment_bank", TAG_PAGAMENTO_NO_CARTAO)
 PADRAO_APLICACAO_AUTOMATICA = r"\b(?:APL|RES) APLIC AUT\b"
 TAG_APLICACAO_AUTOMATICA = "aplicacao_automatica"
 SUB_APLICACAO_AUTOMATICA = "Aplicação automática"
+# As duas pernas de uma transferência entre contas da casa, da mesma pessoa ou de pessoas diferentes: o
+# dinheiro só muda de lugar, então nem entrada nem saída (decisão de Lucas, df-83m8o). cleansed2curated marca
+# o par; a correção da pessoa naquela transação ainda vence. O débito que paga o cartão de outra pessoa não é
+# uma delas: continua gasto de quem pagou (df-8x0m.23.6.8.19).
+TAG_TRANSFERENCIA = "transferencia"
+SUB_TRANSFERENCIA = "Transferência"
 # Subcategorias neutras: o Tipo é a própria subcategoria, nem entrada nem saída.
-_SUBS_NEUTRAS = (SUB_INVESTIMENTOS, SUB_APLICACAO_AUTOMATICA)
+_SUBS_NEUTRAS = (SUB_INVESTIMENTOS, SUB_APLICACAO_AUTOMATICA, SUB_TRANSFERENCIA)
 
 
 def eh_aplicacao_automatica() -> pl.Expr:
@@ -107,7 +113,7 @@ def _regra_vencedora(fact: pl.DataFrame, mapeamento: pl.DataFrame) -> pl.DataFra
 
 
 _ENTRADA = (pl.col("account_type") == "BANK") & (pl.col("txn_type") == "CREDIT")
-_TAG_ESTRUTURAL = (pl.col("etl_tag").is_in(["investment", TAG_APLICACAO_AUTOMATICA])
+_TAG_ESTRUTURAL = (pl.col("etl_tag").is_in(["investment", TAG_APLICACAO_AUTOMATICA, TAG_TRANSFERENCIA])
                    | pl.col("etl_tag").is_in(_TAGS_PAGAMENTO_CARTAO))
 
 
@@ -148,6 +154,7 @@ def classificar(fact: pl.DataFrame, dicionario: pl.DataFrame, mapeamento: pl.Dat
         pl.when(pl.col("_corr_sub").is_not_null()).then(pl.col("_corr_sub"))              # (0)
         .when(pl.col("etl_tag") == "investment").then(pl.lit(SUB_INVESTIMENTOS))          # (1)
         .when(pl.col("etl_tag") == TAG_APLICACAO_AUTOMATICA).then(pl.lit(SUB_APLICACAO_AUTOMATICA))
+        .when(pl.col("etl_tag") == TAG_TRANSFERENCIA).then(pl.lit(SUB_TRANSFERENCIA))
         .when(pl.col("etl_tag").is_in(_TAGS_PAGAMENTO_CARTAO)).then(pl.lit(SUB_PAGAMENTO_CARTAO))
         .when(pl.col("_regra_vale")).then(pl.col("_regra_sub"))                           # (2)
         .when(_ENTRADA & (chave_origem != "")).then(chave_origem)                           # (3)

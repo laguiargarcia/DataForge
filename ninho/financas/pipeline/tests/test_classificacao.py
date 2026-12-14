@@ -74,6 +74,23 @@ def test_aplicacao_automatica_e_neutra_e_vence_regra(lado):
         "Aplicação automática", "Aplicação automática", "Aplicação automática", "neutro")
 
 
+@pytest.mark.parametrize("lado", [SAIDA, ENTRADA])
+def test_transferencia_e_neutra_e_vence_regra(lado):
+    # df-83m8o: perna de transferência entre contas da casa; nenhuma regra passa por cima, só a correção.
+    row = _row("1", lado, "PIX MERCADO FICT", etl_tag="transferencia")
+    assert _route(row, _rules(("MERCADO", "Groceries"), ("PIX", "Salario"))) == (
+        "Transferência", "Transferência", "Transferência", "neutro")
+
+
+@pytest.mark.parametrize(("lado", "sub", "esperado"), [
+    (SAIDA, "Groceries", ("Groceries", "Alimentação", "Essencial", "saida")),
+    (ENTRADA, "Salario", ("Salario", "Salário", "Salário", "entrada")),
+])
+def test_correcao_vence_a_marca_de_transferencia(lado, sub, esperado):
+    row = _row("1", lado, "PIX FICT", etl_tag="transferencia")
+    assert _route(row, correcoes=_corr(("1", sub))) == esperado
+
+
 def test_correcao_vence_a_marca_de_aplicacao_automatica():
     row = _row("1", SAIDA, "APL APLIC AUT FICT", etl_tag="aplicacao_automatica")
     assert _route(row, correcoes=_corr(("1", "Groceries"))) == ("Groceries", "Alimentação", "Essencial", "saida")
