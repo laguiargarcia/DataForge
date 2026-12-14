@@ -102,6 +102,28 @@ def test_a_noqa_whose_reason_has_a_comma_is_a_finding(tmp_path, monkeypatch):
     assert rules_for(tmp_path, monkeypatch, "pkg/m.py", source) == [("DF005", 1)]
 
 
+def test_a_random_value_in_parametrize_is_a_finding(tmp_path, monkeypatch):
+    """df-0ienu: a value that changes per process in parametrize changes the test ids, and xdist's workers
+    collect different tests (PR #219)."""
+    source = (
+        "import datetime, random, time, uuid\n"
+        "import pytest\n"
+        "@pytest.mark.parametrize('v', [str(uuid.uuid4())])\n"
+        "def a(v): ...\n"
+        "@pytest.mark.parametrize('v', [pytest.param(random.randint(1, 9))], ids=[str(time.time())])\n"
+        "def b(v): ...\n"
+        "@pytest.mark.parametrize('v', [datetime.datetime.now().isoformat()])\n"
+        "def c(v): ...\n"
+        "@pytest.mark.parametrize('v', [datetime.time(10, 0), uuid.UUID(int=1)])\n"
+        "def d(v): ...\n"
+        "def e(): return uuid.uuid4()\n"
+        "@pytest.mark.parametrize('v', [uuid.uuid4()])  # noqa: DF008 -- the id does not show the value\n"
+        "def f(v): ...\n"
+    )
+    assert rules_for(tmp_path, monkeypatch, "tests/test_m.py", source) == [
+        ("DF008", 3), ("DF008", 5), ("DF008", 5), ("DF008", 7)]
+
+
 def test_sqlite_url_only_in_compat_and_tests(tmp_path, monkeypatch):
     source = 'a = "sqlite:///x.db"\nb = f"sqlite:///{a}"\n# sqlite:/// in a comment is fine\n'
     assert rules_for(tmp_path, monkeypatch, "pkg/m.py", source) == [("DF002", 1), ("DF002", 2)]
