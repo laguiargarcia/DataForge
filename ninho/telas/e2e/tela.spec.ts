@@ -446,7 +446,8 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 
   // Alvos de toque de pelo menos 44 px, e a tela cabe na largura do iPhone.
   for (const alvo of [voltar(page), titulo, link, page.getByRole('button', { name: `Apagar a anotação ${LINK}` }),
-    page.getByRole('button', { name: 'Anotar' }), page.getByRole('combobox'), page.getByRole('button', { name: 'Realizado' }),
+    page.getByRole('button', { name: 'Anotar' }), page.getByRole('combobox', { name: /^Mover para/ }),
+    page.getByRole('combobox', { name: /^Prioridade/ }), page.getByRole('button', { name: 'Realizado' }),
     page.getByRole('button', { name: 'Apagar desejo' })]) {
     const caixa = (await alvo.boundingBox())!
     expect(Math.min(caixa.width, caixa.height)).toBeGreaterThanOrEqual(44)
@@ -461,7 +462,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
 
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await titulo.click()
-  await page.getByRole('combobox').selectOption({ label: 'Desejos · ana' })
+  await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
   await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await abrirLista(page, 'De ana')
   await expect(titulo).toBeVisible()
