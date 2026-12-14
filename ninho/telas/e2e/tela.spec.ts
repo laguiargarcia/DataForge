@@ -103,7 +103,7 @@ test('o Resumo mostra os totais do mÃªs, abre o detalhe de uma categoria e vai Ã
   await expect(page).toHaveURL(/\?mes=2026-05$/)
 })
 
-const RESUMO_VAZIO = { mes: MES, entrou: null, saiu: null, sobrou: null, fatura: null, na_conta: null, na_conta_corrigido: false, investido: null, categorias: [] }
+const RESUMO_VAZIO = { mes: MES, entrou: null, saiu: null, sobrou: null, fatura: null, na_conta: null, investido: null, categorias: [] }
 const resumoDe = (mes: string, categoria: string, parcela: number | null) => ({
   ...RESUMO_VAZIO, mes, entrou: 100, saiu: 50, sobrou: 50, fatura: 10, na_conta: 20, investido: 30,
   categorias: [{ grupo: 'Fixo', categoria, valor: 50, parcela, largura: 0, transacoes: [] }],
