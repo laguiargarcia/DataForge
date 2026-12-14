@@ -15,9 +15,20 @@ type Dados = { listas: ListaDeCompras[]; itens: Item[] }
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> => Promise.all([lerListas(), lerItens()]).then(([listas, itens]) => ({ listas, itens }))
 type Props = Readonly<{ aberta: boolean }>
+type Alterar = (acao: () => Promise<unknown>) => void
+
+/** A lista nova de Compras: nome, ícone e cor. Fecha só quando o servidor criou: recusada, a lista
+ * fica no formulário, com o aviso. */
+function NovaListaDeCompras({ ocupado, alterar, fechar }: Readonly<{ ocupado: boolean; alterar: Alterar; fechar: () => void }>) {
+  return (
+    <FormularioNovaLista icones={ICONES} ocupado={ocupado} fechar={fechar}
+      criar={aparencia => alterar(() => criarLista(aparencia).then(fechar))} />
+  )
+}
 
 export function Indice({ aberta }: Props) {
   const [listaAberta, setListaAberta] = useState<ListaDeCompras | null>(null)
+  const [criando, setCriando] = useState(false)
   const { carga, ocupado, falha, alterar, tentar } = useDados(aberta && listaAberta === null, lerDados, 'as listas')
 
   const dados = carga.fase === 'ok' ? carga.valor : null
@@ -42,11 +53,8 @@ export function Indice({ aberta }: Props) {
       <IndiceDeListas titulo="Compras" oculto={listaAberta !== null} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, { chave: 'outras', rotulo: fixadas.length > 0 ? 'Outras' : 'Todas', listas: outras }]}
         arquivadas={arquivadas} linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
-        novaLista={fechar => (
-          // Fecha só quando o servidor criou: recusada, a lista fica no formulário, com o aviso.
-          <FormularioNovaLista icones={ICONES} ocupado={ocupado} fechar={fechar}
-            criar={aparencia => alterar(() => criarLista(aparencia).then(fechar))} />
-        )} />
+        criando={criando} aoCriar={() => setCriando(true)}
+        novaLista={<NovaListaDeCompras ocupado={ocupado} alterar={alterar} fechar={() => setCriando(false)} />} />
       {listaAberta && <Lista key={listaAberta.id} aberta={aberta} lista={listaAberta} aoVoltar={() => trocar(null)} />}
     </>
   )

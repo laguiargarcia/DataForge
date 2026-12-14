@@ -212,15 +212,16 @@ type Secao<L> = { chave: string; rotulo: string; listas: L[] }
 type IndiceProps<L extends ListaBase> = Readonly<{
   titulo: string; oculto: boolean; carga: Carga<unknown>; falha: string | null; ocupado: boolean; tentar: () => void
   secoes: Secao<L>[]; arquivadas: L[]; linha: (lista: L, chave: string) => Linha; icones: readonly string[]
-  acoes: AcoesDaLista<L>; abrir: (lista: L) => void; novaLista: (fechar: () => void) => ReactNode
+  acoes: AcoesDaLista<L>; abrir: (lista: L) => void
+  criando: boolean; aoCriar: () => void; novaLista: ReactNode
 }>
 
 /** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
- * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição. */
+ * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
+ * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, novaLista } = props
+  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista } = props
   const [editando, setEditando] = useState<string | null>(null)
-  const [criando, setCriando] = useState(false)
 
   const linhas = (listas: readonly L[], chave: string, rotulo: string) => (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
@@ -257,9 +258,9 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
           </section>
         ))}
         {carga.fase === 'ok' && (criando
-          ? novaLista(() => setCriando(false))
+          ? novaLista
           : (
-            <button type="button" onClick={() => { setCriando(true); setEditando(null) }} className={`${classeBotao} self-start`}>
+            <button type="button" onClick={() => { aoCriar(); setEditando(null) }} className={`${classeBotao} self-start`}>
               + Nova lista
             </button>
           ))}
