@@ -22,6 +22,15 @@ test.afterEach(() => { expect(problemas).toEqual([]) })
 
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
 const contas = (page: Page) => page.getByRole('list', { name: 'Contas publicadas' }).getByRole('listitem')
+// Aplica as edições pela rota de verdade e espera a execução acabar: nada fica pendente para a ana.
+async function aplicar(contexto: BrowserContext) {
+  const pedido = await contexto.request.post('api/financas/aplicar')
+  expect(pedido.status()).toBe(202)
+  const { run_id } = await pedido.json()
+  await expect.poll(async () => (await (await contexto.request.get(`api/financas/aplicar/${run_id}?esperar=30`)).json()).state,
+    { timeout: 120_000 }).toBe('success')
+  expect((await (await contexto.request.get('api/financas/edicoes')).json()).pendente).toBe(false)
+}
 const salva = (page: Page) => page.getByText('Marca salva. Vale na próxima rodada das finanças')
 
 test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro e vê que a marca foi salva e quando vale', async ({ page }) => {
@@ -49,17 +58,20 @@ test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro
   await dono.selectOption({ label: soLista.nome })
   await expect(dono.locator('option:checked')).toHaveText(soLista.nome)
   await expect(page.getByText(/^\d+ contas? sem dono\.$/)).toHaveCount(0)
+  await expect(dono).toBeEnabled()   // o PUT respondeu: o select fica travado enquanto ele corre
   // Relido do servidor: a marca ficou gravada.
   await page.reload()
   await expect(contas(page).first().getByRole('combobox').locator('option:checked')).toHaveText(soLista.nome)
 
-  // Devolve a conta ao admin, para os outros testes acharem o esqueleto como estava.
+  // Devolve a conta ao admin, para os outros testes acharem o esqueleto como estava: cada troca de dono
+  // sobe a versão das edições dela, então ainda falta aplicar.
   await contas(page).first().getByRole('combobox').selectOption({ label: login.nome })
   await expect(salva(page)).toBeVisible()
   await expect(contas(page).first().getByRole('combobox').locator('option:checked')).toHaveText(login.nome)
   await expect(contas(page).first().getByRole('combobox')).toBeEnabled()
   // A conta vai no corpo do PUT, nunca no caminho, que o log de acesso guarda.
   expect(marcas.filter(m => m.startsWith('PUT'))).toEqual(Array(3).fill('PUT /api/admin/contas'))
+  await aplicar(page.context())
 })
 
 test('o painel cabe numa tela grande, com o dono ao lado da conta', async ({ page }) => {
