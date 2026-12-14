@@ -134,7 +134,7 @@ status: pronto
 - "Aplicar" asks the server for the job and follows it until it ends (`src/financas/aplicar.ts::Aplicador`).
 - Client of `/api/financas`: `src/financas/api.ts`, `::lerTransacoes`, `::lerMeses`, `::lerResumo` to `::andamento`. Money arrives in reais as a JSON number
   and is rounded only on screen (`src/financas/api.ts::Transacao`, `::Resumo`, `src/financas/formato.ts`).
-- It has its own loading, not `useDados`; it uses `pedir` and `Logo` from
+- It has its own loading, not `useDados`; it uses `pedir`, `Logo` and `Esqueleto` from
   [Comum às telas](casa.telasNinho.comumTelas.md). It covers what the PC Finanças app (deleted, df-8x0m.23.61) did
   (df-8x0m.23.19).
 

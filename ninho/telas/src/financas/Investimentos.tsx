@@ -83,7 +83,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   const soLeitura = pessoa !== null
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
 
-  if (carga.fase === 'carregando') return <Esqueleto />
+  if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">

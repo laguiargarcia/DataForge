@@ -39,7 +39,7 @@ status: pronto
 - **`Esqueleto`** (`src/Esqueleto.tsx::Esqueleto`, df-3it6m): what every screen shows while its first read is on the way,
   the shell and each part of Finanças included: cream bars the size of the rows to come, in an `output` (role=status) whose
   only text is "Carregando…" for a screen reader. The bars pulse only without `prefers-reduced-motion`. `linhas` sets how many
-  rows, `className` the surface (a card by default; empty inside a section that is already one).
+  rows, `destaque` opens with a big total as Resumo, Investimentos and Conferência do, `className` the surface (a card by default; empty inside a section that is already one).
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
 - **When something happened** (`src/quando.ts::diaEHora`, `::horaLocal`, df-xca50): an instant as "10/12 às 14:32"
