@@ -18,7 +18,6 @@ from ninho.servidor.campos import Invalido
 
 LIMITE = 200
 LIMITE_NOME = 60
-LIMITE_HISTORICO = 30     # the most recent different texts of each list's history
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 MIGRADAS = (("Mercado", "🛒", "#addcaa"), ("Diversos", "📦", "#99b2d9"))   # the first takes the items from before
 
@@ -211,17 +210,24 @@ def desfazer_limpeza(conn: sqlite3.Connection, ids: list[str]) -> int:
                                 [(id_,) for id_ in ids]).rowcount
 
 
+def chave(texto: str) -> str:
+    """<texto> compared without accents nor case: "Açúcar" and "acucar" are the same item."""
+    return "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c)).casefold()
+
+
 def historico(conn: sqlite3.Connection) -> list[dict]:
-    """What was bought and cleared, per list: each text once, with the last time it was bought, most
-    recent first, the ``LIMITE_HISTORICO`` most recent of each list."""
+    """What was bought and cleared, per list: each item once (its texts compared by ``chave``), with
+    the spelling and time of its last purchase and how many times it was bought (``vezes``, for the
+    frequent items, df-w96xp); the most recent first."""
     _tabelas(conn)
-    linhas = conn.execute(
-        "SELECT lista_id, texto, comprado_em FROM ("
-        " SELECT lista_id, texto, MAX(comprado_em) AS comprado_em,"
-        "  ROW_NUMBER() OVER (PARTITION BY lista_id ORDER BY MAX(comprado_em) DESC, texto) AS n"
-        " FROM lista_itens WHERE limpo_em IS NOT NULL GROUP BY lista_id, texto)"
-        " WHERE n <= ? ORDER BY comprado_em DESC, texto", (LIMITE_HISTORICO,)).fetchall()
-    return [{"lista_id": lista_id, "texto": texto, "comprado_em": comprado_em} for lista_id, texto, comprado_em in linhas]
+    linhas = conn.execute("SELECT lista_id, texto, comprado_em FROM lista_itens WHERE limpo_em IS NOT NULL "
+                          "ORDER BY comprado_em DESC, rowid DESC")
+    itens: dict[tuple[str, str], dict] = {}
+    for lista_id, texto, comprado_em in linhas:
+        item = itens.setdefault((lista_id, chave(texto)),
+                                {"lista_id": lista_id, "texto": texto, "comprado_em": comprado_em, "vezes": 0})
+        item["vezes"] += 1
+    return list(itens.values())
 
 
 # What a list may change, each with its check.

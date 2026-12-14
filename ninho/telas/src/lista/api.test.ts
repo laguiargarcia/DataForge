@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, apagar, apagarLista, criarLista, desfazerLimpeza, editarLista, indice, lerHistorico, lerItens, lerListas, limparComprados, marcar, separar,
-  type Item, type Lista,
+  adicionar, apagar, apagarLista, chave, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
+  limparComprados, marcar, separar, sugerir, type Comprado, type Item, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -16,6 +16,33 @@ function falso(...respostas: Response[]) {
 const item = (texto: string, comprado = false, lista_id = 'm'): Item => ({
   id: texto, texto, comprado, adicionado_por: '', criado_em: '2026-11-24T10:00:00+00:00',
   comprado_em: comprado ? '2026-11-24T11:00:00+00:00' : null, lista_id,
+})
+
+const comprado = (texto: string, vezes: number, lista_id = 'm'): Comprado => ({
+  lista_id, texto, comprado_em: '2026-11-24T11:00:00+00:00', vezes,
+})
+
+describe('frequentes e sugestões (df-w96xp)', () => {
+  it('a chave compara sem acento nem caixa', () => {
+    expect(chave('Açúcar')).toBe(chave('acucar'))
+    expect(chave('PÃO')).toBe(chave('pão'))
+    expect(chave('cafe\u0301')).toBe(chave('café'))
+    expect(chave('pão')).not.toBe(chave('pá'))
+  })
+
+  it('o histórico de uma lista deixa de fora o que já está nela, sem olhar acento nem caixa', () => {
+    const historico = [comprado('Açúcar', 1), comprado('leite', 1), comprado('pilha', 1, 'd')]
+    expect(foraDaLista(historico, 'm', [item('acucar')]).map(c => c.texto)).toEqual(['leite'])
+  })
+
+  it('com o campo vazio sugere os mais comprados; digitando, os que contêm o digitado sem acento', () => {
+    const historico = [comprado('ovo', 1), comprado('açúcar', 3), comprado('pão', 5), comprado('açaí', 3)]
+    expect(sugerir(historico, '', 3).map(c => c.texto)).toEqual(['pão', 'açúcar', 'açaí'])
+    expect(sugerir(historico, ' acucar ', 8).map(c => c.texto)).toEqual(['açúcar'])
+    expect(sugerir(historico, 'AÇ', 8).map(c => c.texto)).toEqual(['açúcar', 'açaí'])
+    expect(sugerir(historico, 'xyz', 8)).toEqual([])
+    expect(historico.map(c => c.texto)).toEqual(['ovo', 'açúcar', 'pão', 'açaí'])   // não reordena o que recebeu
+  })
 })
 
 const lista = (id: string, marcas: Partial<Lista> = {}): Lista => ({

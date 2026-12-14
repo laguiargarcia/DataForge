@@ -779,7 +779,7 @@ curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id
   http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"ids": ["<id>"]}' \
   http://127.0.0.1:8100/api/lista/desfazer-limpeza                         # {"devolvidos": n}: back on their lists, bought; an id not in the history is skipped
-curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens": [{lista_id, texto, comprado_em}]}: each text once per list, last bought first, 30 per list
+curl -b ninho.cookies http://127.0.0.1:8100/api/lista/historico      # {"itens": [{lista_id, texto, comprado_em, vezes}]}: each item once per list (no accents nor case), last bought first
 ```
 
 - Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list
