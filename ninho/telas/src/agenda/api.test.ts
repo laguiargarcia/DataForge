@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  agruparPorDia, aviso, copiadoEm, CONJUNTO, DIA_INTEIRO, CONTINUA, diaLocal, diasDoEvento, filtrar, filtros, janela, lerEventos,
+  agruparPorDia, aviso, copiadoEm, marcas, CONJUNTO, DIA_INTEIRO, CONTINUA, diaLocal, diasDoEvento, filtrar, filtros, janela, lerEventos,
   quemE, semEventos, somarDias, TODOS, tituloDe, tituloDoDia, type Evento,
 } from './api'
 
@@ -206,6 +206,15 @@ describe('filtro e marca de quem é', () => {
       { chave: TODOS, rotulo: 'Todos' }, { chave: CONJUNTO, rotulo: 'Em conjunto' },
       { chave: 'id-ana', rotulo: 'ana' }, { chave: 'id-beto', rotulo: 'beto' }])
     expect(filtros([]).map(f => f.rotulo)).toEqual(['Todos', 'Em conjunto'])
+  })
+
+  it('cada pessoa tem a sua cor, pela ordem da casa, sempre com a inicial; o conjunto leva as de todos', () => {
+    const casa = [...pessoas, { id: 'id-cid', nome: ' Íris' }]
+    expect(marcas('id-ana', casa)).toEqual([{ id: 'id-ana', inicial: 'A', cor: '#99b2d9' }])
+    expect(marcas('id-cid', casa)).toEqual([{ id: 'id-cid', inicial: 'Í', cor: '#f2c6c2' }])
+    expect(marcas(CONJUNTO, casa).map(m => [m.inicial, m.cor])).toEqual([['A', '#99b2d9'], ['B', '#addcaa'], ['Í', '#f2c6c2']])
+    expect(marcas(TODOS, casa)).toEqual([])
+    expect(marcas('id-sumiu', casa)).toEqual([])
   })
 
   it('Todos deixa passar tudo, também o de um id que não é de ninguém conhecido', () => {

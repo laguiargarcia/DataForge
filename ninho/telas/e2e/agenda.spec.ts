@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from '@playwright/test'
+import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
 import { soAgenda } from '../playwright.config'
 
 // A tela da agenda (df-8x0m.23.21.6). O esqueleto não tem conta do Google: sem a rota simulada, o
@@ -42,6 +42,9 @@ async function simular(page: Page, corpo: (url: URL) => unknown | Promise<unknow
 }
 
 const eventosDe = (page: Page) => page.getByRole('region', { name: 'Eventos' })
+// As marcas de quem é (df-cg9gu): bolinhas com a inicial, fora da árvore de acessibilidade.
+const marcasDe = (local: Locator) => local.locator('[aria-hidden="true"] > span')
+const corDe = (local: Locator) => local.evaluate(e => getComputedStyle(e).backgroundColor)
 const filtro = (page: Page, rotulo: string) =>
   page.getByRole('group', { name: 'De quem' }).getByRole('button', { name: rotulo, exact: true })
 
@@ -75,6 +78,16 @@ test('mostra os dias com evento no fuso do aparelho, ordenados, com o filtro de 
   await expect(eventosDe(page)).not.toContainText('Só da margem')
   await expect(eventosDe(page)).not.toContainText('Só da outra margem')
   await expect(page.locator('body')).not.toContainText(FONTE)
+
+  // Cada pessoa tem a sua cor com a inicial, a mesma na linha e no filtro, que é a legenda; o conjunto leva as de todos.
+  const linhas = hoje.getByRole('listitem')
+  await expect(marcasDe(linhas.nth(0))).toHaveText(pessoas.map(p => p.nome[0].toUpperCase()))
+  await expect(marcasDe(linhas.nth(1))).toHaveCount(0)
+  await expect(marcasDe(linhas.nth(2))).toHaveText(['A'])
+  await expect(marcasDe(filtro(page, 'ana'))).toHaveText(['A'])
+  await expect(marcasDe(filtro(page, 'Todos'))).toHaveCount(0)
+  expect(await corDe(marcasDe(linhas.nth(2)).first())).toBe(await corDe(marcasDe(filtro(page, 'ana')).first()))
+  expect(await corDe(marcasDe(filtro(page, 'ana')).first())).not.toBe(await corDe(marcasDe(filtro(page, 'beto')).first()))
 
   await expect(filtro(page, 'Todos')).toHaveAttribute('aria-pressed', 'true')
   await filtro(page, 'Em conjunto').click()
