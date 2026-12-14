@@ -63,7 +63,7 @@ def test_commands_run_the_engine_tests_with_branch_coverage_and_judge_every_line
     (tests, env), (diff, _) = fake["calls"]
     assert tests[:5] == ["py", "-m", "pytest", "-p", "no:randomly"]
     assert {"tests", "--ignore-glob=tests/test_gui_*", "--cov-branch"} <= set(tests)
-    assert {f"--cov={folder}" for folder in diffcover_cmd.PRODUCT} <= set(tests)
+    assert {f"--cov={folder}" for folder in [*diffcover_cmd.PRODUCT, diffcover_cmd.TOOLING]} <= set(tests)
     assert tests[tests.index("-m", 3) + 1] == "not integration"
     assert diff[:3] == ["py", "-m", "diff_cover.diff_cover_tool"]
     assert {"--compare-branch=main", "--branch-coverage", "--fail-under=100"} <= set(diff)
@@ -72,11 +72,11 @@ def test_commands_run_the_engine_tests_with_branch_coverage_and_judge_every_line
 
 
 def test_the_engine_suite_measures_what_the_ci_shards_measure():
-    """df-0gtj.1: PRODUCT is the --cov list of the tests-shard job, so the local answer is CI's."""
+    """df-0gtj.1: the engine suite measures the --cov list of the tests-shard job, so the local answer is CI's."""
     ci = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     shard = ci[ci.index("\n  tests-shard:"):]
     shard = shard[:shard.index("--cov-report=")]
-    assert re.findall(r"--cov=(\S+)", shard) == diffcover_cmd.PRODUCT
+    assert re.findall(r"--cov=(\S+)", shard) == [*diffcover_cmd.PRODUCT, diffcover_cmd.TOOLING]
 
 
 def test_a_workspace_with_its_own_pytest_ini_runs_in_its_own_process_and_its_report_is_judged_too(fake):

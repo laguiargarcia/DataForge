@@ -190,7 +190,7 @@ jobs:
           uv run --frozen --no-sync python -m pytest tests -m 'not integration' --ignore-glob='tests/test_gui_*' -p no:cacheprovider \
             -n auto --randomly-seed=${{ github.run_id }} --durations=30 --durations-min=2 \
             --splits 2 --group "$SHARD" --store-durations --clean-durations \
-            --cov=dataforge --cov=ninho --cov-branch --cov-report= 2>&1 | tee "report/tests-engine-$SHARD.txt"
+            --cov=dataforge --cov=ninho --cov=scripts --cov-branch --cov-report= 2>&1 | tee "report/tests-engine-$SHARD.txt"
       - name: Name the coverage data after the shard
         if: always()
         run: if [ -f .coverage ]; then mv .coverage ".coverage.linux-${{ matrix.shard }}"; fi
@@ -851,12 +851,13 @@ jobs:
     # (df-n8ac.37). It merges their coverage parts itself (df-n8ac.52.4: a job of its own cost a hop and
     # a runner). It runs after them whether they passed or not, and with no part at all it scans
     # without coverage; their own failure fails `tests`. A skipped part leaves no coverage artifact
-    # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1; tests-gui likewise, df-n8ac.60.2): the scan goes on with the others.
+    # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1; tests-gui likewise, df-n8ac.60.2;
+    # testloop-tools, which measures scripts/testloop/, on such a PR and on every push to main): the scan goes on with the others.
     # On a motor=false PR (df-8x0m.23.14.7) the shards leave none and tests-ninho's part measures ninho/, all such a PR changes.
     # A complement to the quality job, not a replacement. Required on main (repo ruleset,
     # df-ahua.1.6): a failed gate fails this check and blocks the merge. Left out of the report
     # job, since the SonarQube Cloud bot comments its own result on the PR.
-    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, classify]
+    needs: [tests-shard, tests-gui, tests-getfinance, tests-ninho, testloop-tools, classify]
     if: always() && !cancelled() && needs.classify.outputs.docs_only != 'true'
     # One scan of main at a time, in the order the runs reach this job (df-huj7, df-n8ac.55):
     # SonarCloud refuses an analysis of an older commit submitted after a newer one, which failed
@@ -1146,9 +1147,18 @@ jobs:
         run: uv sync --frozen
       - name: Test loop tool tests
         shell: bash
+        # Coverage of scripts/testloop/, which only these tests run (df-0gtj.2); sonar merges the part.
+        env: { COVERAGE_CORE: sysmon }
         run: |
           mkdir -p report
-          uv run --frozen --no-sync python -m pytest tests/test_testloop.py -p no:cacheprovider 2>&1 | tee report/testloop-tools.txt
+          uv run --frozen --no-sync python -m pytest tests/test_testloop.py -p no:cacheprovider \
+            --cov=scripts --cov-branch --cov-report= 2>&1 | tee report/testloop-tools.txt
+      - name: Name the coverage data after the job
+        if: always()
+        run: if [ -f .coverage ]; then mv .coverage .coverage.testloop; fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: coverage-part-testloop, path: .coverage.testloop, include-hidden-files: true, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v7
         if: always()
         # Read by the report job, which comments on the PR.
