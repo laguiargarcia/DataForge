@@ -4,9 +4,9 @@
 Every item lives on one list (``lista_id``, df-jck71). The first use of a database from before the
 lists migrates it, once: it makes the lists Mercado and Diversos and puts every item in Mercado.
 
-Each item may have an aisle (``categoria``, one of ``CORREDORES``, df-mjn1g); a new one takes the aisle
-the same item last had on its list. Clearing the bought items moves them to the history (``limpo_em``, df-ah1t0): they leave the list,
-stay as past purchases and come back with ``desfazer_limpeza``."""
+Clearing the bought items moves them to the history (``limpo_em``, df-ah1t0): they leave the list, stay as
+past purchases and come back with ``desfazer_limpeza``. Each item may have an aisle (``categoria``, one of
+``CORREDORES``, df-mjn1g); a new one takes the aisle the same item last had on its list."""
 import sqlite3
 import unicodedata
 import uuid

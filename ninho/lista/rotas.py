@@ -121,7 +121,7 @@ def mudar_item(id_: str, corpo: MudancaItem, conn: Conexao) -> dict:
     if corpo.comprado is None and "categoria" not in corpo.model_fields_set:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "falta comprado ou categoria")
     try:
-        # The aisle first: a refused one leaves the mark untouched too.
+        # The aisle first, so an aisle that is not one leaves the mark untouched too (422).
         item = itens.categorizar(conn, id_, corpo.categoria) if "categoria" in corpo.model_fields_set else {}
         return itens.marcar(conn, id_, corpo.comprado) if corpo.comprado is not None else item
     except itens.Invalido as erro:
