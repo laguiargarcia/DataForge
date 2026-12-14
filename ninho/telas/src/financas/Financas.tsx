@@ -7,6 +7,7 @@ import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
 import { Extratos } from './Extratos'
+import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
@@ -17,7 +18,7 @@ import { AjustesDaCasca, Canto, CLASSE_TITULO, TituloDosAjustes } from '../Canto
 import { mudarEndereco, useVoltar } from '../voltar'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
-// Resumo e Investimentos; pelos Ajustes, Categorias, Conferência e Extratos) e a troca
+// Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -33,12 +34,13 @@ const PARTES = [
   { id: 'categorias', rotulo: 'Categorias' },
   { id: 'conferencia', rotulo: 'Conferência' },
   { id: 'extratos', rotulo: 'Extratos' },
+  { id: 'historico', rotulo: 'O que mudou' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
 // As de pouco uso não estão na linha das partes: abrem pelos Ajustes (src/Ajustes.tsx, df-kzeez), ou pelo
 // ?parte= do endereço, com o voltar para os Ajustes no lugar da linha.
-const DOS_AJUSTES: readonly Parte[] = ['categorias', 'conferencia', 'extratos']
+const DOS_AJUSTES: readonly Parte[] = ['categorias', 'conferencia', 'extratos', 'historico']
 const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.includes(p.id))
 const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
 // A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
@@ -199,6 +201,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
           {parte === 'extratos' && (soLeitura
             ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
             : <Extratos aoTerminar={aoAplicar} />)}
+          {parte === 'historico' && <Historico pessoa={deQuem} />}
         </main>
       )}
     </div>

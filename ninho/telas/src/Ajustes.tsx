@@ -16,6 +16,7 @@ export const PARTES_DOS_AJUSTES = [
   { id: 'categorias', rotulo: 'Categorias', sub: 'As regras e o dicionário' },
   { id: 'conferencia', rotulo: 'Conferência', sub: 'Os saldos entre coletas' },
   { id: 'extratos', rotulo: 'Extratos', sub: 'Os PDFs dos bancos' },
+  { id: 'historico', rotulo: 'O que mudou', sub: 'As mudanças de categorias e correções' },
 ] as const
 
 const Seta = () => (

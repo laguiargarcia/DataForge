@@ -148,6 +148,12 @@ def explicar(workspace: Path, pessoa: str, financistas: list[str], conta: str, a
     return {"conta": conta, "ate": instante.isoformat(), "diferenca": linha["diferenca"], "motivo": motivo.strip()}
 
 
+def historico(workspace: Path, pessoa: str, financistas: list[str]) -> list[dict]:
+    """What changed in the person's edits, newest first (``edicao.ler_historico``). Another person's never."""
+    with aberto(workspace, financistas) as conn:
+        return edicao.ler_historico(conn, pessoa)
+
+
 def decisoes(workspace: Path, pessoa: str, financistas: list[str]) -> list[dict]:
     """The person's decisions on entries of her queue (``edicao.SCHEMA_DECISOES``). Another person's are
     never in it."""

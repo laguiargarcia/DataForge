@@ -127,6 +127,8 @@ children of df-8x0m.23.6.8.
   in the app is where he says which account is whose ("minha conta admin vai poder ver no app tudo
   mesmo e fazer esse tipo de edicao de qual conta ve o que e tal. Um control panel"). "Each person
   sees only their own" is the rule for everyone else.
+- **Who loses an account** keeps, in her "O que mudou", the line saying it moved and the account's published
+  name (df-1jt6e; `edits.md`, "The history of the edits"): she is told, and none of its rows reach her.
 - **An account nobody marked** is seen by the admin only, in the control panel, until he marks it;
   its rows reach him alone, when a finance route is asked with `?pessoa=sem-dono` (df-8x0m.23.6.8.8).
 - Dropped: the mark per bank connection or per account in a prod file (a hand edit of prod, and a
@@ -195,7 +197,7 @@ children of df-8x0m.23.6.8.
   `ninho/financas/edicoes.py`), read read-only by the pipeline (`ninho/financas/regras/edicao.py::abrir_leitura`).
   Tables `categorias` (key `pessoa, subcategoria`), `mapeamento` (key `pessoa, padrao`), `correcoes`
   (key `pessoa, transacao_id`), `explicacoes` (key `pessoa, conta, ate`), `versao` (one row per
-  `pessoa`), `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) and `decisoes` (key `pessoa, transacao_id, motivo_respondido`, her answers to the queue; df-5exw.9) (`ninho/financas/regras/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
+  `pessoa`), `contas_donos` (key `account_uuid`, the owner of each account; df-8x0m.23.6.8.3) and `decisoes` (key `pessoa, transacao_id, motivo_respondido`, her answers to the queue; df-5exw.9), and `historico`, only added to (who changed a category, a correction or an owner, with before and after; df-1jt6e) (`ninho/financas/regras/edicao.py::_TABELAS`; df-8x0m.23.6.8.2). `pessoa` is the id of `pessoas`, with no
   foreign key. A correction is written only on a transaction of the person's own accounts: another
   person's is 404, as one that does not exist (df-8x0m.23.6.8.8).
 

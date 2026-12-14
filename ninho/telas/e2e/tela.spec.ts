@@ -605,6 +605,66 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e conta quantos faltam dar', async ({ page }) => {
+  const rodada = Math.random().toString(36).slice(2, 8)
+  const relogio = `relógio ${rodada}`
+  const entrada = page.getByRole('button', { name: 'Meus presentes', exact: true })
+  // Quantos faltam dar segundo a entrada: o CI repete o teste no mesmo banco, então conta a diferença.
+  const aDar = async () => {
+    const texto = (await entrada.textContent()) ?? ''
+    return texto.includes('nada a dar') ? 0 : Number(/(\d+) a dar/.exec(texto)![1])
+  }
+
+  // A ana marca "Vou dar este" num desejo do beto.
+  await page.goto('?tela=desejos')
+  await expect(entrada).toBeVisible()
+  const antes = await aDar()
+  await abrirLista(page, 'De beto')
+  await page.getByRole('textbox', { name: 'Novo desejo' }).fill(relogio)
+  await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+  await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
+  const cartao = abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: relogio, exact: true }) })
+  await cartao.getByRole('button', { name: 'Vou dar este' }).click()
+  await expect(cartao.getByText('Você vai dar')).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+
+  // A entrada fica no alto, antes das seções, e conta um a mais.
+  await expect.poll(aDar).toBe(antes + 1)
+  const alto = (await entrada.boundingBox())!.y
+  expect(alto).toBeLessThan((await page.getByRole('heading', { level: 2 }).first().boundingBox())!.y)
+  expect((await entrada.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  // A tela: o presente na seção do beto, falta dar; "Dei" o passa a dado e a conta desce.
+  await entrada.click()
+  await expect(page.getByRole('heading', { name: 'Meus presentes', level: 1 })).toBeVisible()
+  const doBeto = page.getByRole('list', { name: 'Para beto' })
+  const item = doBeto.getByRole('listitem').filter({ hasText: relogio })
+  await expect(item).toContainText('Falta dar')
+  await item.getByRole('button', { name: `Dei ${relogio}` }).click()
+  await expect(item).toContainText('Dei ·')
+  await expect(item.getByRole('button', { name: `Ainda não dei ${relogio}` })).toBeVisible()
+  expect(await cabeNaLargura(page)).toBe(true)
+  await page.reload()
+  await expect(entrada).toBeVisible()
+  await expect.poll(aDar).toBe(antes)
+  await entrada.click()
+  await expect(item).toContainText('Dei ·')
+
+  // "Ainda não dei" volta; o voltar leva ao índice, que conta de novo.
+  await item.getByRole('button', { name: `Ainda não dei ${relogio}` }).click()
+  await expect(item).toContainText('Falta dar')
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  await expect.poll(aDar).toBe(antes + 1)
+
+  // Some da conta quando o desejo é apagado (limpa a rodada).
+  const desejos = (await (await page.request.get('api/desejos')).json()).desejos as { id: string; titulo: string }[]
+  expect((await page.request.delete(`api/desejos/${desejos.find(d => d.titulo === relogio)!.id}`)).status()).toBe(204)
+  await page.reload()
+  await expect(entrada).toBeVisible()
+  await expect.poll(aDar).toBe(antes)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 type DesejoVisto = { titulo: string; de_quem: string | null; presente: unknown }
 
 test('o presente-surpresa: caio marca "Vou dar este" e depois "Dei" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
@@ -1152,6 +1212,20 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await dicionario.getByRole('button', { name: 'Confirmar apagar' }).click()
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
+  await irParaParte(page, 'O que mudou')
+  const mudancas = page.getByRole('region', { name: 'O que mudou' }).getByRole('listitem').filter({ hasText: 'Subcat e2e' })
+  await expect(mudancas.first()).toContainText(`Apagou a categoria Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
+  await expect(mudancas.nth(1)).toContainText(`Mudou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido}) → Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
+  await expect(mudancas.nth(2)).toContainText(`Criou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido})`)
+  await expect(mudancas.first()).toContainText(` · ${login.nome}`)
+
+  // Aplicar tira a pendência, e o teste pode rodar de novo no mesmo servidor (o CI repete o teste mudado).
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Aplicando')
+  await expect(page.getByRole('status')).toHaveCount(0, { timeout: 150_000 })
+  await expect(pendencia(page)).toHaveCount(0)
 })
 
 test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia diz que não há nada', async ({ page }) => {
@@ -1535,43 +1609,47 @@ test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async 
   await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
 })
 
-test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }) => {
+// O servidor do teste guarda o PDF de cada rodada e recusa o mesmo arquivo ou o mesmo período: cada repetição
+// (o CI repete o caso mudado) manda o extrato de outro ano e olha só a linha dela.
+test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }, testInfo) => {
+  const ano = String(2026 - testInfo.repeatEachIndex)
+  const nome = `extrato-falso-${ano}.pdf`
   let pdfs = 0
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
   await page.goto('?parte=extratos')
   await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
-  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
   const seletor = page.locator('input[type=file]')
   await expect(seletor).toHaveAttribute('accept', 'application/pdf')
   const botao = page.getByRole('button', { name: 'Escolher PDF' })
   expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
-  const pdf = pdfFalso(EXTRATO_A)
+  // Trocar 2026 por outro ano de 4 dígitos não muda o tamanho de nada: o PDF segue válido.
+  const pdf = Buffer.from(pdfFalso(EXTRATO_A).toString('latin1').replaceAll('2026', ano), 'latin1')
   const [pedido] = await Promise.all([
     page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')),
-    escolherPdf(page, 'extrato-falso-1.pdf', pdf),
+    escolherPdf(page, nome, pdf),
   ])
-  expect(new URL(pedido.url()).searchParams.get('nome')).toBe('extrato-falso-1.pdf')
+  expect(new URL(pedido.url()).searchParams.get('nome')).toBe(nome)
   expect(await pedido.headerValue('content-type')).toBe('application/pdf')
 
-  await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
-  const linha = extratos(page).getByRole('listitem')
+  await expect(page.getByText(`Extrato aceito: 31/05/${ano} a 05/06/${ano}.`)).toBeVisible()
+  const linha = extratos(page).getByRole('listitem').filter({ hasText: nome })
   await expect(linha).toHaveCount(1)
-  await expect(linha.first()).toContainText('31/05/2026 a 05/06/2026')
-  await expect(linha.first()).toContainText('extrato-falso-1.pdf')
+  await expect(linha).toContainText(`31/05/${ano} a 05/06/${ano}`)
   // O corpo que o servidor guardou é o PDF inteiro, byte a byte (o tamanho vem da lista dele).
-  const guardados = (await (await page.request.get('api/financas/extratos')).json()).arquivos
-  expect(guardados.map((g: { arquivo: string; tamanho: number }) => [g.arquivo, g.tamanho])).toEqual([['extrato-falso-1.pdf', pdf.length]])
+  const guardados: { arquivo: string; tamanho: number }[] = (await (await page.request.get('api/financas/extratos')).json()).arquivos
+  expect(guardados.filter(g => g.arquivo === nome).map(g => g.tamanho)).toEqual([pdf.length])
   // O job extrato do finance_demo roda de verdade e termina com o veredito refeito.
   await expect(page.getByText(/Veredito refeito/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.
   await page.reload()
-  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await expect(linha).toHaveCount(1)
+  const antes = await extratos(page).getByRole('listitem').count()
   await escolherPdf(page, 'extrato-falso-copia.pdf', pdf)
   await expect(page.getByRole('alert')).toContainText('Extrato recusado: este arquivo já está guardado')
-  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await expect(extratos(page).getByRole('listitem')).toHaveCount(antes)
   expect(pdfs).toBe(2)
   recusasDoServidor()
 })

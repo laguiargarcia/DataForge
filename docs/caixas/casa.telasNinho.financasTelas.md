@@ -11,12 +11,12 @@ status: pronto
 ## What it does, and what not
 
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
-  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência and Extratos)
+  (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência, Extratos and O que mudou)
   and the month switcher, which applies to the open part. The row of parts has only the daily ones,
   Transações, Resumo and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
-  iPhone up; Categorias, Conferência and Extratos (`::DOS_AJUSTES`) open from the shell's Ajustes
-  (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes") or from `?parte=`, and show a "Voltar para os
-  ajustes" in place of the row; that button and the phone's back return to the Ajustes. `?parte=` keeps the part (absent: Transações,
+  iPhone up; Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
+  (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes") or from `?parte=`, and show "‹ Ajustes" above
+  the title in place of the row; that button and the phone's back return to the Ajustes. `?parte=` keeps the part (absent: Transações,
   `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`); neither enters the
   history, so the phone's back never walks through parts or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
@@ -132,6 +132,11 @@ status: pronto
   On a phone it is one column: the open interval takes the list's place (page back to the top, focus on
   "Conferência"), and going back puts the focus on that interval in the list. On the wide layout opening an
   interval neither scrolls the page nor takes the focus out of the list.
+- O que mudou (df-1jt6e): every change of the person's categories, corrections and account owners, newest first,
+  one sentence each from the before to the after, with the day, the time and who made it
+  (`src/financas/Historico.tsx::Historico`, texts in `src/financas/historicoLogica.ts::frase`, `::autorDe`); nothing in it is
+  edited. The rows nobody owns get a sentence instead (they have no edits). Tests: `src/financas/Historico.test.tsx`,
+  `historicoLogica.test.ts` and the end of `e2e/tela.spec.ts` "nas Categorias, cria, muda e apaga…" (the real server).
 - Extratos: the person sends the PDF of the current-account statement, sees the ones sent and the progress of
   the `extrato` job (`src/financas/Extratos.tsx::Extratos`, texts and rules in
   `src/financas/extratosLogica.ts::enviarExtrato`, `::jobDe`, `::textoJob`). The file picker is the system's
@@ -145,7 +150,7 @@ status: pronto
   what was sent (newest first, the person's own) shows the PDF's period, the file name, the size and when it
   went (Brasília time), and re-reads when the job ends; the job ending calls `aoTerminar`, so the Conferência
   re-reads.
-- Part switch: the six buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
+- Part switch: the seven buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
 - The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
