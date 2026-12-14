@@ -285,10 +285,10 @@ model {
     landingAlvo = componente 'landing' {
       #muda
       link ../docs/caixas/casa.pipeline.landing.md 'doc'
-      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) e uma segunda fonte entra pelo mesmo lugar (df-8x0m.23.10)'
+      description 'Task fetch do finance_daily: busca contas, transações, faturas e investimentos no Pluggy e grava a partição do dia no raw. Muda: o raw só cresce (hoje cada busca regrava a partição do dia) (df-8x0m.23.78); outra fonte entra pelo seu próprio caminho (raw-and-sources.md)'
       technology 'Python'
       metadata {
-        bead 'df-8x0m.23.10'
+        bead 'df-8x0m.23.78'
         codigo ['ninho/financas/pipeline/scripts/landing']
       }
     }
@@ -747,7 +747,7 @@ model {
   casaAlvo.pipelineAlvo.landingAlvo -> casaAlvo.lagoAlvo 'Grava a partição do dia no raw (parquet), que passa a só crescer' {
     #muda
     metadata {
-      bead 'df-8x0m.23.10'
+      bead 'df-8x0m.23.78'
       codigo ['ninho/financas/pipeline/scripts/landing/landing2raw.py']
     }
   }
@@ -796,7 +796,7 @@ model {
   casaAlvo.pipelineAlvo.landingAlvo -> outrasFontesAlvo 'Busca dados' {
     #novo
     metadata {
-      bead 'df-8x0m.23.10'
+      bead 'df-lxdb'
     }
   }
 
