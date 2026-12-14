@@ -285,7 +285,7 @@ function Restore-Freeze([string]$FreezePath) {
     # source, never from the freeze.
     $deps = @([System.IO.File]::ReadAllLines($FreezePath, $utf8) |
             Where-Object { $_ -and $_ -notmatch "^(-e |dataforge[ =@]|\S+ @ file:)" })
-    $tmp = Join-Path $env:TEMP ("dataforge-freeze-" + $stamp + ".txt")
+    $tmp = Join-Path $env:TEMP ("dataforge-freeze-" + [guid]::NewGuid().ToString("N") + ".txt")   # one per run: two runs in one second shared the name (df-jx43q)
     [System.IO.File]::WriteAllLines($tmp, [string[]]$deps, $utf8)
     try { Invoke-Native "pip install (dependencies of the release)" { & $py -P -m pip install --disable-pip-version-check -r $tmp } }
     finally { Remove-Item -Force $tmp -ErrorAction SilentlyContinue }

@@ -141,6 +141,15 @@ def test_pyyaml_builds_as_pure_python_before_any_install():
     assert text.index('$env:PYYAML_FORCE_LIBYAML = "0"') < text.index("pip install")
 
 
+
+def test_every_temp_file_of_the_prod_scripts_has_a_name_of_its_own():
+    """df-jx43q: a name from the second (`$stamp`) was shared by two runs in the same second, and one
+    run's `finally` deleted the other's file. A file under TEMP carries a GUID."""
+    temps = [(ps.name, line.strip()) for ps in SCRIPT.parent.glob("*.ps1")
+             for line in ps.read_text(encoding="utf-8").splitlines() if "$env:TEMP" in line]
+    assert temps
+    assert [t for t in temps if "NewGuid()" not in t[1]] == []
+
 def _ps(command: str, **env: str) -> subprocess.CompletedProcess:
     return subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
                           env={**os.environ, **env}, capture_output=True, text=True, errors="replace", check=False)
