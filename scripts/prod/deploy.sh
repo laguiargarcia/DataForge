@@ -110,11 +110,11 @@ finished() {
 }
 
 # DEPLOY_NOW (any `date -d` time) stands for the clock in the tests.
-read -r weekday hhmm < <(TZ=America/Sao_Paulo date -d "${DEPLOY_NOW:-now}" '+%u %H%M')
-hhmm=$((10#$hhmm))
-if (( (hhmm >= 530 && hhmm < 630) || (weekday == 7 && hhmm >= 930 && hhmm < 1030) )); then
+# shellcheck source=closed-window.sh
+source "$(dirname "${BASH_SOURCE[0]}")/closed-window.sh"
+if closed_window "${DEPLOY_NOW:-now}"; then
     finished 5
-    echo "deploy: refused, nothing changed: a closed window (05:30-06:30, Sunday 09:30-10:30, Brasilia time); run scripts/prod/deploy.sh again after it" >&2
+    echo "deploy: refused, nothing changed: a closed window ($CLOSED_WINDOW_SAYS); run scripts/prod/deploy.sh again after it" >&2
     exit 5
 fi
 
