@@ -10,6 +10,7 @@
 import { pedir } from '../pedido'
 import { diaEHora, horaLocal } from '../quando'
 import type { Pessoa } from '../pessoas'
+import { CORES } from '../listas'
 
 /** Um evento, como ninho/agenda/eventos.py o devolve. `inicio` e `fim`: AAAA-MM-DD num evento de dia
  * inteiro (o fim não conta), senão data e hora ISO com o fuso. `de_quem`: o id de uma pessoa ou
@@ -137,6 +138,15 @@ export const filtros = (pessoas: readonly Pessoa[]): Filtro[] => [
 export const filtrar = (eventos: readonly Evento[], chave: string): Evento[] =>
   (chave === TODOS ? [...eventos] : eventos.filter(e => e.de_quem === chave))
 
+export type Marca = { id: string; inicial: string; cor: string }
+
+/** As marcas de quem é, na linha de um evento e no filtro, que é a legenda (df-cg9gu): a cor fixa de cada pessoa
+ * (as cores das listas, pela ordem em que as pessoas foram criadas) sempre com a inicial, nunca só a cor. O
+ * conjunto leva as de todos; Todos e um id que não é de ninguém, nenhuma. */
+export const marcas = (chave: string, pessoas: readonly Pessoa[]): Marca[] =>
+  pessoas.map((p, i) => ({ id: p.id, inicial: p.nome.trim().charAt(0).toLocaleUpperCase('pt-BR'), cor: CORES[i % CORES.length].cor }))
+    .filter(m => chave === CONJUNTO || m.id === chave)
+
 /** De quem é o evento, para a marca na linha: "Em conjunto", o nome da pessoa, ou null quando o id não
  * é de ninguém que a casa conhece. */
 export function quemE(deQuem: string, pessoas: readonly Pessoa[]): string | null {
@@ -144,11 +154,13 @@ export function quemE(deQuem: string, pessoas: readonly Pessoa[]): string | null
   return pessoas.find(p => p.id === deQuem)?.nome ?? null
 }
 
-/** O que a tela diz quando a escolha do filtro não tem evento nos dias mostrados. */
+const MARCADOS = 'Os eventos são marcados na agenda do Google.'
+
+/** O que a tela diz quando a escolha do filtro não tem evento nos dias mostrados, e de onde eles vêm. */
 export function semEventos(escolha: string, pessoas: readonly Pessoa[]): string {
-  if (escolha === TODOS) return 'Nenhum evento nos próximos dias.'
-  if (escolha === CONJUNTO) return 'Nenhum evento em conjunto nos próximos dias.'
-  return `Nenhum evento de ${quemE(escolha, pessoas) ?? 'quem saiu da casa'} nos próximos dias.`
+  if (escolha === TODOS) return `Nenhum evento nos próximos dias. ${MARCADOS}`
+  if (escolha === CONJUNTO) return `Nenhum evento em conjunto nos próximos dias. ${MARCADOS}`
+  return `Nenhum evento de ${quemE(escolha, pessoas) ?? 'quem saiu da casa'} nos próximos dias. ${MARCADOS}`
 }
 
 /** O aviso acima dos dias: a conta que precisa ser autorizada de novo vem antes de "desatualizada", que ela
@@ -156,10 +168,13 @@ export function semEventos(escolha: string, pessoas: readonly Pessoa[]): string 
 export function aviso(agenda: Agenda, pessoas: readonly Pessoa[], quando: string | null): string | null {
   if (agenda.reautorizar.length > 0) {
     const nomes = agenda.reautorizar.map(id => quemE(id, pessoas) ?? 'quem saiu da casa').join(' e ')
+    const de = quando ? ', de ' + quando : ''
     return `O Google não aceita mais a conta de ${nomes}: ela precisa ser autorizada de novo no servidor da casa. ` +
-      `Até lá, a agenda mostra a última cópia${quando ? `, de ${quando}` : ''}.`
+      `Até lá, a agenda mostra a última cópia${de}.`
   }
-  return agenda.desatualizada ? `A agenda pode estar desatualizada${quando ? `: a última cópia é de ${quando}` : ''}.` : null
+  if (!agenda.desatualizada) return null
+  const desde = quando ? ': a última cópia é de ' + quando : ''
+  return `A agenda pode estar desatualizada${desde}.`
 }
 
 /** O título de um evento; o Google manda vazio quando só mostra "Ocupado". */

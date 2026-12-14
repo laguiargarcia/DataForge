@@ -60,6 +60,10 @@ status: pronto
   from the deploy; every stopped report ends with that command. On a branch that has its PR, `pr_open.py`
   pushes, adds the `--routes` to the PR body and turns auto-merge on again; a title or body given then is said to be left aside. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
   or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
+  The hook reads the Bash command with `scripts/shellwords.py`, which drops here-document bodies first, as
+  bash does (an apostrophe in one made the line unreadable and no watcher started: df-2c0aq); a command it
+  still cannot read that names `pr_open.py`, `gh pr create` or a `git push` wakes the session with that,
+  so it starts the watcher by hand.
   Exit 2 reaches only the session that started the hook. Moving a session to the background (`/background`,
   `←`) makes Claude Code go on with the conversation in a new session (new id, process and messaging socket;
   the old transcript gets a `continued-in` record), so the watcher follows those records and, when the

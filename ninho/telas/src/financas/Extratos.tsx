@@ -125,7 +125,7 @@ export function Extratos({ aoTerminar }: Props) {
             <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); carregar() }}>Tentar de novo</button>
           </div>
         )}
-        {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda.</p>}
+        {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda. Escolha o PDF acima.</p>}
         {lista.fase === 'ok' && lista.valor.length > 0 && (
           <ul className="m-0 p-0 list-none">
             {lista.valor.map(g => {

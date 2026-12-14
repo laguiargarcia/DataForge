@@ -10,9 +10,9 @@ export { lerPessoas, type Pessoa } from '../pessoas'
 /** Uma anotação: `link` diz se o texto inteiro é um endereço http ou https (o servidor decide). */
 export type Anotacao = { id: string; texto: string; link: boolean }
 
-/** A marca "vou dar" de um desejo, como quem não é o dono a vê: o nome de quem vai dar e se é quem
- * pediu. */
-export type Presente = { de: string; meu: boolean }
+/** A marca "vou dar" de um desejo, como quem não é o dono a vê: o nome de quem vai dar, se é quem
+ * pediu e se já deu (o segundo passo, "dei"). */
+export type Presente = { de: string; meu: boolean; dado: boolean }
 
 /** Um desejo, como ninho/desejos/desejos.py o devolve (horas em ISO, UTC): mora na lista `lista_id`.
  * `presente` é null para o dono sempre: o servidor decide o segredo. */
@@ -92,14 +92,18 @@ export const desanotar = (id: string, anotacao: string) =>
 export const marcarPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)}/presente`)
 /** "Não vou mais dar": só quem marcou desmarca. */
 export const desmarcarPresente = (id: string) => pedir<void>('DELETE', `/${segmento(id)}/presente`)
+/** "Dei" (o segundo passo da marca de quem pediu) e o caminho de volta a "vou dar": respondem o desejo. */
+export const darPresente = (id: string) => pedir<Desejo>('PUT', `/${segmento(id)}/presente/dado`)
+export const desfazerDado = (id: string) => pedir<Desejo>('DELETE', `/${segmento(id)}/presente/dado`)
 
-/** O que a tela oferece a <eu> num desejo da <lista>, onde o servidor aceitaria: marcar (a lista é
- * de desejos de outra pessoa e ninguém marcou), desmarcar (a marca é de <eu>) ou nada (a lista é
- * simples, dos dois ou de <eu>, ou outra pessoa já vai dar). */
-export function acaoDoPresente(desejo: Desejo, lista: Lista, eu: string): 'marcar' | 'desmarcar' | null {
+/** Em que passo a marca está para <eu> num desejo da <lista>, onde o servidor aceitaria mexer nela:
+ * 'livre' (a lista é de desejos de outra pessoa e ninguém marcou), 'vou-dar' ou 'dei' (a marca é de
+ * <eu>), ou null (a lista é simples, dos dois ou de <eu>, ou outra pessoa já vai dar). */
+export function passoDoPresente(desejo: Desejo, lista: Lista, eu: string): 'livre' | 'vou-dar' | 'dei' | null {
   if (lista.tipo !== 'desejos' || lista.dono === null || lista.dono === eu) return null
-  if (desejo.presente === null) return 'marcar'
-  return desejo.presente.meu ? 'desmarcar' : null
+  if (desejo.presente === null) return 'livre'
+  if (!desejo.presente.meu) return null
+  return desejo.presente.dado ? 'dei' : 'vou-dar'
 }
 
 /** De quem é a lista, para mostrar: o nome do dono, ou "Nós dois"; vazio para quem não está mais na casa. */

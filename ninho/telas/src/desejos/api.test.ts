@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  acaoDoPresente, adicionar, anotar, apagar, apagarLista, contagem, criarLista, desanotar, desmarcarPresente, destinos,
-  donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, type Desejo, type Lista,
+  adicionar, anotar, apagar, apagarLista, contagem, criarLista, darPresente, desanotar, desfazerDado, desmarcarPresente,
+  destinos, donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, passoDoPresente,
+  type Desejo, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -78,10 +79,20 @@ describe('api dos desejos', () => {
   })
 
   it('marca "vou dar" com PUT, sem corpo, e devolve o desejo com a marca', async () => {
-    const marcado = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true } }
+    const marcado = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: false } }
     const f = falso(resposta(200, marcado))
     expect(await marcarPresente('d/1')).toEqual(marcado)
     expect(f.mock.calls[0]).toEqual(['api/desejos/d%2F1/presente', { method: 'PUT' }])
+  })
+
+  it('"dei" com PUT em presente/dado e a volta a "vou dar" com DELETE, cada um devolve o desejo', async () => {
+    const dado = { ...desejo('livro', 'id-beto'), presente: { de: 'ana', meu: true, dado: true } }
+    const vouDar = { ...dado, presente: { de: 'ana', meu: true, dado: false } }
+    const f = falso(resposta(200, dado), resposta(200, vouDar))
+    expect(await darPresente('d/1')).toEqual(dado)
+    expect(await desfazerDado('d/1')).toEqual(vouDar)
+    expect(f.mock.calls).toEqual([['api/desejos/d%2F1/presente/dado', { method: 'PUT' }],
+      ['api/desejos/d%2F1/presente/dado', { method: 'DELETE' }]])
   })
 
   it('desmarca com DELETE, 204 sem corpo', async () => {
@@ -160,22 +171,24 @@ describe('destinos', () => {
   })
 })
 
-describe('acaoDoPresente', () => {
-  const comMarca = (meu: boolean): Desejo => ({ ...desejo('livro'), presente: { de: 'caio', meu } })
+describe('passoDoPresente', () => {
+  const comMarca = (meu: boolean, dado = false): Desejo => ({ ...desejo('livro'), presente: { de: 'caio', meu, dado } })
   const deBeto = lista('l1')
-  it('numa lista de desejos de outra pessoa, sem marca, marcar', () => {
-    expect(acaoDoPresente(desejo('livro'), deBeto, 'id-ana')).toBe('marcar')
+  it('numa lista de desejos de outra pessoa, sem marca, livre', () => {
+    expect(passoDoPresente(desejo('livro'), deBeto, 'id-ana')).toBe('livre')
   })
-  it('com a marca de quem vê, desmarcar; com a de outra pessoa, nada', () => {
-    expect(acaoDoPresente(comMarca(true), deBeto, 'id-ana')).toBe('desmarcar')
-    expect(acaoDoPresente(comMarca(false), deBeto, 'id-ana')).toBeNull()
+  it('com a marca de quem vê, o passo dela; com a de outra pessoa, nada, tenha dado ou não', () => {
+    expect(passoDoPresente(comMarca(true), deBeto, 'id-ana')).toBe('vou-dar')
+    expect(passoDoPresente(comMarca(true, true), deBeto, 'id-ana')).toBe('dei')
+    expect(passoDoPresente(comMarca(false), deBeto, 'id-ana')).toBeNull()
+    expect(passoDoPresente(comMarca(false, true), deBeto, 'id-ana')).toBeNull()
   })
   it('na própria lista, numa dos dois e numa simples, nada, com ou sem marca', () => {
-    expect(acaoDoPresente(desejo('livro'), deBeto, 'id-beto')).toBeNull()
-    expect(acaoDoPresente(comMarca(true), deBeto, 'id-beto')).toBeNull()
-    expect(acaoDoPresente(desejo('livro'), lista('l2', { dono: null }), 'id-ana')).toBeNull()
-    expect(acaoDoPresente(desejo('livro'), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
-    expect(acaoDoPresente(comMarca(true), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
+    expect(passoDoPresente(desejo('livro'), deBeto, 'id-beto')).toBeNull()
+    expect(passoDoPresente(comMarca(true), deBeto, 'id-beto')).toBeNull()
+    expect(passoDoPresente(desejo('livro'), lista('l2', { dono: null }), 'id-ana')).toBeNull()
+    expect(passoDoPresente(desejo('livro'), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
+    expect(passoDoPresente(comMarca(true), lista('l3', { tipo: 'simples' }), 'id-ana')).toBeNull()
   })
 })
 

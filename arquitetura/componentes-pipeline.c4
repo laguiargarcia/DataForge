@@ -301,6 +301,11 @@ model {
       codigo ['ninho/financas/relatorio/report_lib.py']
     }
   }
+  casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa os nomes dos estados da conferência de saldo' {
+    metadata {
+      codigo ['ninho/financas/relatorio/report_lib.py']
+    }
+  }
   casaHoje.pipelineHoje.conferenciasHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa classificacao e os nomes das decisões de edicao' {
     metadata {
       codigo [
