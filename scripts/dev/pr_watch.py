@@ -11,7 +11,8 @@ Steps, each one stopping the watch with a report when it goes wrong:
    job alone waits for the run to end, since `gh run rerun --failed` refuses before that, and its report
    gives that rerun (df-otskv);
 2. Sonar, once it analysed the head: the gate, each open issue and hotspot;
-3. the merge that auto-merge makes (a PR left open with auto-merge off is said);
+3. the merge that auto-merge makes (a PR left open with auto-merge off is said; a clean one left open with it
+   on gets it turned off and on again once);
 4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red with nothing after it, a
    failed deploy or one refused because prod is busy stop it; another refusal is tried again by itself;
 5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a /api/b`, asked through
@@ -343,8 +344,8 @@ def sonar_lines(pull: dict) -> tuple[list[str], bool]:
     return lines, bool(stale or issues or hotspots or gate["status"] != "OK")
 
 
-def wait_merged(pull: dict) -> dict:
-    """Step 3: the merge auto-merge makes seconds after the CI went green."""
+def merge_window(pull: dict) -> dict:
+    """The PR once merged, or as it is after MERGE_WAIT."""
     for _ in range(MERGE_WAIT // 10):
         if pull["state"] == "MERGED":
             return pull
@@ -356,8 +357,36 @@ def wait_merged(pull: dict) -> dict:
                        "status), then run the watcher again to follow the deploy.")
         time.sleep(10)
         pull = retried(view, pull["url"])
-    raise Stop(f"CI is green and auto-merge is on, yet the PR is still open after {MERGE_WAIT // 60} min "
-               f"(merge state {pull['mergeStateStatus']}).")
+    return pull
+
+
+def rearm(url: str) -> None:
+    """Auto-merge off and on again; a PR GitHub calls clean takes the merge at once instead (as pr_open.py)."""
+    gh("pr", "merge", url, "--disable-auto")
+    try:
+        gh("pr", "merge", url, "--auto", "--merge")
+    except subprocess.CalledProcessError as error:
+        if "clean status" not in error.stderr:
+            raise
+        gh("pr", "merge", url, "--merge")
+
+
+def wait_merged(pull: dict) -> dict:
+    """Step 3: the merge auto-merge makes seconds after the CI went green. A clean PR it left open gets its
+    auto-merge turned off and on again once: GitHub may lose its trigger when the base moves during the CI (df-qoq2b)."""
+    pull, again = merge_window(pull), ""
+    if pull["state"] == "OPEN" and pull["mergeStateStatus"] == "CLEAN":
+        try:
+            rearm(pull["url"])
+        except subprocess.CalledProcessError as error:
+            raise Stop(f"CI is green, auto-merge is on and the PR is clean, yet it is still open after "
+                       f"{MERGE_WAIT // 60} min; turning auto-merge off and on again failed: {error.stderr.strip()}\n"
+                       f"Auto-merge may be off now: `gh pr merge {pull['number']} --auto --merge`.") from None
+        pull, again = merge_window(retried(view, pull["url"])), ", and again after auto-merge was turned off and on"
+    if pull["state"] != "MERGED":
+        raise Stop(f"CI is green and auto-merge is on, yet the PR is still open after {MERGE_WAIT // 60} min{again} "
+                   f"(merge state {pull['mergeStateStatus']}).")
+    return pull
 
 
 def contains(repo: str, sha: str, commit: str) -> bool:
