@@ -34,6 +34,11 @@ const MES = '2026-06'
 const deQuem = (page: Page) => page.getByRole('combobox', { name: 'De quem' })
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const parte = (page: Page, nome: string) => page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome })
+// As partes de pouco uso abrem pelos Ajustes (df-kzeez); a escolha do De quem fica.
+async function pelosAjustes(page: Page, nome: string) {
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
+}
 const SO_LEITURA = /^Você está vendo as finanças de beto, só para ler/
 
 async function idDe(page: Page, nome: string): Promise<string> {
@@ -93,7 +98,10 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
   await expect(deQuem(page)).toHaveValue('sem-dono')
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
   await expect(page.getByText('As contas sem dono não têm categorias nem regras')).toBeVisible()
-  await parte(page, 'Transações').click()
+  // Categorias é dos Ajustes (df-kzeez): o voltar dela leva a eles, e o deles às Transações; a escolha fica.
+  await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await expect(deQuem(page)).toHaveValue('sem-dono')
   await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
   // As linhas sem dono não têm edições (o servidor diria 422): a tela nem pede.
   expect(feitos.filter(f => f.startsWith('GET /api/financas/edicoes'))).toEqual([])
@@ -166,13 +174,13 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await expect(page.getByText('Toque num deles para dar um apelido')).toHaveCount(0)
 
   // Categorias: as regras e o dicionário dela, sem formulário nem "Adicionar".
-  await parte(page, 'Categorias').click()
+  await pelosAjustes(page, 'Categorias')
   await expect(page.getByText('PADRAO FALSO')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Regras' }).getByRole('button')).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Dicionário de categorias' }).getByRole('button')).toHaveCount(0)
 
   // Conferência: os intervalos dela abrem, sem "Marcar como explicado" no que não fecha nem "Desfazer" no marcado.
-  await parte(page, 'Conferência').click()
+  await pelosAjustes(page, 'Conferência')
   const intervalos = page.getByRole('region', { name: 'Intervalos entre coletas' }).getByRole('button')
   await intervalos.filter({ hasText: 'conta-falsa' }).click()
   await expect(page.getByRole('region', { name: 'Intervalo' })).toContainText('conta-falsa')
@@ -183,7 +191,7 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   await expect(page.getByRole('button', { name: 'Desfazer' })).toHaveCount(0)
 
   // Extratos: nem a lista (é de quem enviou) nem o envio.
-  await parte(page, 'Extratos').click()
+  await pelosAjustes(page, 'Extratos')
   await expect(page.getByText('Os extratos ficam com quem os enviou')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Escolher PDF' })).toHaveCount(0)
 

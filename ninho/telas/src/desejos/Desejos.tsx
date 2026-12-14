@@ -9,7 +9,7 @@ import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
-import { Logo } from '../Logo'
+import { Canto } from '../Canto'
 import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 import { useVoltar } from '../voltar'
 
@@ -268,7 +268,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
               <h1 className="m-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
               {dono && <p className="m-0 text-[14px] text-secundario truncate">{dono}</p>}
             </div>
-            <Logo />
+            <Canto />
           </div>
           <form className="flex gap-2" onSubmit={enviar}>
             <input ref={campo} type="text" aria-label={`Novo ${nome}`} placeholder={`Novo ${nome}`} value={texto}

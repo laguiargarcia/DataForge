@@ -6,7 +6,7 @@ import {
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
-import { Logo } from '../Logo'
+import { Canto, CLASSE_TITULO } from '../Canto'
 
 // A tela do módulo agenda (df-8x0m.23.21.6), para a tela de um iPhone, no molde da Lista: os próximos
 // dias com evento, cada um com a hora (ou "dia inteiro"), o título e de quem é, e um filtro de uma
@@ -105,8 +105,8 @@ export function Agenda({ aberta }: Props) {
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
         <div className="max-w-[480px] mx-auto flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">Agenda</h1>
-            <Logo />
+            <h1 className={CLASSE_TITULO}>Agenda</h1>
+            <Canto />
           </div>
           {dados && !dados.agenda.sem_conta && (
             <fieldset aria-label="De quem" className="m-0 p-0 border-0 min-w-0">
