@@ -49,6 +49,10 @@ def kinds(steps):
     return [(s.kind, s.bead) for s in steps]
 
 
+MEMORIES = {"getfinance-saldo": "o saldo é o juiz", "getfinance-pluggy": "x" * 300, "sonar-gate": "outra coisa",
+            "ci-cache": "cache do ci", "decisao-getfinanceira": "não casa: a palavra é outra"}
+
+
 class FakeBd:
     def __init__(self, *issues, lint=None):
         self.issues = {i["id"]: i for i in issues}
@@ -58,6 +62,9 @@ class FakeBd:
     def show(self, bead):
         self.calls.append(("show", bead))
         return self.issues.get(bead)
+
+    def memories(self):
+        return MEMORIES
 
     def exists(self, bead):
         return bead in self.issues
@@ -1401,6 +1408,39 @@ def test_a_claim_gives_the_docs_of_the_box_and_its_neighbours(ctx, tmp_path):
     assert "- a.x.sub (A.X.SUB): sem doc" in text
     assert "- d (D): sem doc" in text  # a.x.sub's far end
     assert "a.y" not in text
+
+
+def test_a_claim_gives_the_memories_whose_key_has_a_word_of_a_plain_label(ctx, tmp_path):
+    """df-wyt8s: the session no longer runs `bd memories getfinance` by hand; a `c4:` label is no theme."""
+    ctx(issue("df-k", "task", ["c4:transversal", "getfinance", "vol:1"]))
+    text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
+    assert text.startswith("df-k: memórias do bd dos rótulos getfinance")
+    assert "\n- getfinance-saldo: o saldo é o juiz" in text
+    assert f"\n- getfinance-pluggy: {'x' * (check.MEMORY_CHARS - 3)}..." in text
+    assert "sonar-gate" not in text
+    assert "decisao-getfinanceira" not in text
+
+
+def test_the_memories_are_capped(ctx, tmp_path, monkeypatch):
+    monkeypatch.setattr(check, "MAX_MEMORIES", 1)
+    ctx(issue("df-k", "task", ["c4:transversal", "getfinance", "ci"]))
+    text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
+    assert text.count("\n- ") == 2
+    assert text.endswith("- ... e mais 2 (bd memories <rótulo>)")
+
+
+def test_a_bead_without_a_theme_label_gets_no_memories(ctx, tmp_path):
+    ctx(issue("df-k", "task", ["c4:a.x", "vol:1"]))
+    text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
+    assert "memórias" not in text
+
+
+def test_the_memories_come_without_a_model(ctx, tmp_path, monkeypatch):
+    monkeypatch.setattr(check, "model_on_main", lambda _repo: None)
+    ctx(issue("df-k", "task", ["c4:a.x", "getfinance"]))
+    text = ctx_text(check.contexto(ctx_event("bd update df-k --claim", tmp_path), tmp_path))
+    assert text.startswith("df-k: memórias")
+    assert "- a.x" not in text
 
 
 def test_the_context_is_capped(ctx, tmp_path, monkeypatch):
