@@ -569,6 +569,17 @@ def test_conta_conjunta_o_upload_e_a_leitura_gravam_na_conta_de_quem_enviou(cont
     assert _tabela(ws, "extrato_arquivos", "curated")["pessoa"].to_list() == [pessoa]
 
 
+def test_conta_do_upload_que_saiu_do_cleansed_nao_tira_o_pdf_da_unica_conta_que_casa(tmp_path, rodar):
+    # Uma reconexão depois do upload (df-f1uar): a linha guarda o id velho e o cleansed só tem o novo.
+    ws = _workspace(tmp_path, {"a.pdf": A})
+    with closing(sqlite3.connect(ws / "data" / "banco_app")) as conn, conn:
+        conn.execute(extratos._TABELA)   # the server's own table, as its first upload makes it
+        conn.execute("INSERT INTO financas_extratos_enviados VALUES ('a.pdf', 'pessoa-ana', 'x', 1, 'x', 'x', 'x', "
+                     "'p-bank-velho')")
+    assert rodar(ws).returncode == 0
+    assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == [BANK]
+
+
 def test_conta_conjunta_com_pdf_posto_a_mao_fica_de_fora(conta_conjunta, rodar):
     # Sem a escolha do upload não há como saber de quem é o extrato.
     ws = conta_conjunta

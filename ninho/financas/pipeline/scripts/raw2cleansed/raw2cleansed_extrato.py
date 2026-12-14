@@ -58,9 +58,10 @@ if arquivos and PdfReader is None:
 contas = read_delta_table(args.target, "accounts") if arquivos else None
 # arquivo -> a conta que o upload escolheu (a tabela é do servidor, ninho/financas/extratos.py; nasce no 1º upload).
 enviados = {}
-with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_extratos_enviados'").fetchone():
-        enviados = dict(conn.execute("SELECT arquivo, conta_id FROM financas_extratos_enviados").fetchall())
+if arquivos:
+    with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_extratos_enviados'").fetchone():
+            enviados = dict(conn.execute("SELECT arquivo, conta_id FROM financas_extratos_enviados").fetchall())
 
 origem = {"arquivo": pl.String, "emitido_em": pl.Datetime("us"), "account_id": pl.String}
 lancamentos = [pl.DataFrame(schema={**origem, **LANCAMENTOS})]
