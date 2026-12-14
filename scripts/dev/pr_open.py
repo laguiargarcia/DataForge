@@ -12,9 +12,10 @@ given then is said to be left aside. The last line printed is the PR's URL: the 
 reads it and starts the watcher.
 
 Before the push it says on stderr, never stopping it, two things CI would say a round later: the mutation
-targets the branch touches (scripts/testloop/affected.py, under a second), each with the commands that
-mutate and gate it here (df-est99); and the changed lines no test of the changed files runs (`cli.py
-diff-cover --changed`, about 10 s; df-1rwtd), which Sonar's gate counts on the PR.
+targets whose module or tests the branch edited (scripts/testloop/affected.py, under a second), each with
+the commands that mutate and gate it here, and how many others CI mutates (df-est99); and the changed lines no test of the changed files runs (`cli.py
+diff-cover --changed`, up to 90 s; df-1rwtd), which Sonar's gate counts on the PR. Both run in the checkout
+pushed (the current directory's), whichever pr_open.py runs.
 """
 
 from __future__ import annotations
@@ -33,10 +34,11 @@ from deploy_status import finance_data
 
 BASE = "main"
 MERGE_TRIES = 6
-TOP = Path(__file__).resolve().parents[2]
 TESTLOOP = "scripts/testloop"
 VENV_PYTHON = ".venv/bin/python"
-CHECK_SECONDS = 600
+EDITED = "edited:"  # affected.py's reason for a target whose own module or test file changed (its EDITED)
+AFFECTED_SECONDS = 60
+COVER_SECONDS = 120  # past diff-cover --changed's own limit (90 s), which it says itself
 # The lines CLAUDE.md forbids, as the harness writes them; a text that only names them passes.
 FORBIDDEN = re.compile(r"^\s*co-authored-by:|^\W*generated with \[?claude code", re.IGNORECASE | re.MULTILINE)
 
@@ -48,17 +50,19 @@ def run(*args: str, env: dict | None = None) -> str:
     return done.stdout.strip()
 
 
-def check(*args: str) -> subprocess.CompletedProcess | str:
-    """A check run before the push, from the repo root; what went wrong as text when it could not run."""
+def check(top: Path, seconds: int, *args: str) -> subprocess.CompletedProcess | str:
+    """A check run before the push, from the root of the checkout pushed; what went wrong as text when it
+    could not run."""
     try:
-        return subprocess.run(args, capture_output=True, check=False, encoding="utf-8", cwd=TOP, timeout=CHECK_SECONDS)
+        return subprocess.run(args, capture_output=True, check=False, encoding="utf-8", cwd=top, timeout=seconds)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return f"{args[1]} did not run: {exc}"
 
 
-def mutation_targets() -> list[str]:
-    """The targets CI will mutate for the branch, each with its local mutate and gate (docs/testing.md)."""
-    done = check(sys.executable, f"{TESTLOOP}/affected.py", "--base-ref", f"origin/{BASE}")
+def mutation_targets(top: Path) -> list[str]:
+    """The targets CI will mutate for the branch: the edited ones with their local mutate and gate, the
+    others counted, left to CI (docs/testing.md)."""
+    done = check(top, AFFECTED_SECONDS, sys.executable, f"{TESTLOOP}/affected.py", "--base-ref", f"origin/{BASE}")
     try:
         picked = json.loads(done.stdout) if not isinstance(done, str) and done.returncode == 0 else None
     except ValueError:
@@ -67,17 +71,21 @@ def mutation_targets() -> list[str]:
         return [f"mutation: the targets are unknown, affected.py failed: {done if isinstance(done, str) else done.stderr.strip()[-1000:]}"]
     reasons = dict(line.removeprefix("affected: ").split(": ", 1) for line in done.stderr.splitlines()
                    if line.startswith("affected: ") and line.count(": ") > 1)
-    if not picked:
-        return []
-    return [f"mutation: CI will mutate {len(picked)} target(s) of this branch. Mutate here the ones whose module or tests"
-            " you edited and leave the rest to CI (docs/testing.md):"] + [
-        f"  {module} ({reasons.get(module, '')}): {VENV_PYTHON} {TESTLOOP}/cli.py mutate {module} && "
-        f"{VENV_PYTHON} {TESTLOOP}/cli.py gate {module}" for module in picked]
+    edited = [module for module in picked if reasons.get(module, "").startswith(EDITED)]
+    lines = [f"mutation: this branch edited the module or tests of {len(edited)} target(s); mutate and gate them here "
+             "before CI does (docs/testing.md):"] if edited else []
+    lines += [f"  {module} ({reasons[module]}): {VENV_PYTHON} {TESTLOOP}/cli.py mutate {module} && "
+              f"{VENV_PYTHON} {TESTLOOP}/cli.py gate {module}" for module in edited]
+    if others := len(picked) - len(edited):
+        lines.append(f"mutation: CI also mutates {others} target(s) that import what changed or share a changed file: "
+                     "leave them to CI.")
+    return lines
 
 
-def uncovered_lines() -> list[str]:
+def uncovered_lines(top: Path) -> list[str]:
     """The changed lines no test of the changed files runs (`diff-cover --changed`)."""
-    done = check(VENV_PYTHON, f"{TESTLOOP}/cli.py", "diff-cover", "--changed", "--compare-branch", f"origin/{BASE}")
+    done = check(top, COVER_SECONDS, VENV_PYTHON, f"{TESTLOOP}/cli.py", "diff-cover", "--changed",
+                 "--compare-branch", f"origin/{BASE}")
     if isinstance(done, str) or done.returncode not in (0, 1):
         why = done if isinstance(done, str) else (done.stdout + done.stderr).strip()[-2000:]
         return [f"coverage: diff-cover --changed could not judge the branch: {why}"]
@@ -147,7 +155,8 @@ def main(argv: list[str]) -> int:
     if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
                  "(CLAUDE.md forbids them).")
-    for line in mutation_targets() + uncovered_lines():
+    top = Path(run("git", "rev-parse", "--show-toplevel"))
+    for line in mutation_targets(top) + uncovered_lines(top):
         print(line, file=sys.stderr)
     run("git", "push", "-u", "origin", branch, env=push_env())
     if not url:

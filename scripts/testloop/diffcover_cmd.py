@@ -11,11 +11,13 @@ Exit 0 every changed line and branch is covered, 1 some are not (listed), 2 the 
 tool broke. SonarQube Cloud judges the same on the PR; this is the local, earlier answer.
 
 With --changed (what scripts/dev/pr_open.py runs before a push; df-1rwtd) each suite runs only its test
-files that the change touched or that name a changed Python file (`references`): a module of a package
-by its dotted name, a script by its bare name in an import or as `<name>.py` (loaded by its path).
-A suite with none is not run, and a change with no Python file under what the suites measure runs
-nothing. A line run only by a test that does not name its file is listed as uncovered: the answer is
-quicker than the full run and may list more.
+files that the change touched or that name a changed Python file (`references`), and a suite with none
+is not run. A change with no Python file under what the suites measure runs nothing (exit 0); one whose
+measured files no test names lists them (exit 1); one that reaches more
+than CHANGED_TESTS test files, or whose tests run past CHANGED_SECONDS, is a tool error (exit 2): that is
+the full run's work, CI's. A suite that runs reports every file it measures, run or not, so a changed line
+run only by a test that does not name its file is listed as uncovered: quicker than the full run, and it
+may list more.
 """
 
 import os
@@ -23,6 +25,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))  # scripts/: finance_workspace
@@ -35,14 +38,18 @@ PRODUCT = ["dataforge", "ninho"]  # what CI measures: the finance workspace's te
 TOOLING = "scripts"  # the repo's own tools, which the engine tests run (df-0gtj.2)
 WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (workspaces.folders): it has its own suite
 INIT = "__init__.py"
+CHANGED_TESTS = 40  # --changed: past this many test files the quick answer is a full run (dataforge/__init__.py: 90)
+CHANGED_SECONDS = 90  # --changed: its tests end within this, under the 120 s a session's command gets by default
 BELOW = "Coverage is below"  # diff-cover's message when --fail-under is not met; any other exit 1 is an error
 
 
-def _run(cmd: list[str], config: Config, env: dict[str, str]) -> subprocess.CompletedProcess:
+def _run(cmd: list[str], config: Config, env: dict[str, str], timeout: float | None = None) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(cmd, cwd=config.repo, env=env, capture_output=True, text=True, check=False)
+        return subprocess.run(cmd, cwd=config.repo, env=env, capture_output=True, text=True, check=False, timeout=timeout)
     except OSError as exc:
         raise ToolError(f"cannot run {cmd[0]}: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolError(f"{' '.join(cmd[:3])} did not end within {CHANGED_SECONDS} s: run cli.py diff-cover in full") from exc
 
 
 def suites(config: Config) -> list[tuple[str, list[str], list[str]]]:
@@ -64,17 +71,26 @@ def changed_python(config: Config, compare_branch: str) -> list[str]:
 
 
 def references(repo: Path, rel: str) -> str:
-    """A regex of how a test names the file `rel`. In a package (its folder has an __init__.py): its dotted
-    name (`a.b.c`, or `c` imported from `a.b`; an __init__.py is its package). Else a script, which tests
-    import by its bare name after putting its folder on sys.path, or load by its path: that name on an
-    import line (`import name`, `from name import`), or `<name>.py`."""
+    """A regex of how a test names the file `rel`.
+    - In a package (its folder has an __init__.py): its dotted name (`a.b.c`, or `c` imported from `a.b`;
+      an __init__.py is its package's), from the root of its workspace for a file in one (whose tests
+      import `tests.x`), and without the leading `scripts.` for a package under scripts/ (on sys.path).
+    - Else a script, which tests import by its bare name after putting its folder on sys.path: that name
+      in an import (`import name`, `from name import`), or quoted (`run_script("layer", "name")`).
+    - Either one, as `<name>.py`: a test that loads it by its path."""
     path = Path(rel)
-    parts = list(path.parent.parts if path.name == INIT else path.with_suffix("").parts)
+    inside = workspaces.split(rel)
+    local = Path(inside[1]) if inside else path
+    parts = list(local.parent.parts if path.name == INIT else local.with_suffix("").parts)
     name = re.escape(parts[-1])
-    if (repo / path.parent / INIT).is_file():
-        dotted, package = (r"\.".join(map(re.escape, names)) for names in (parts, parts[:-1]))
-        return rf"\b{dotted}\b|^[ \t]*from[ \t]+{package}[ \t]+import\b.*\b{name}\b"
-    return rf"^[ \t]*(?:from[ \t]+{name}[ \t]+import|import[ \t]+(?:\w+[ \t]*,[ \t]*)*{name}\b(?!\.))|\b{name}\.py\b"
+    forms = [rf"\b{name}\.py\b"] if path.name != INIT else []
+    if not (repo / path.parent / INIT).is_file():
+        return "|".join([rf"^[ \t]*(?:from[ \t]+{name}[ \t]+import|import[ \t]+(?:\w+[ \t]*,[ \t]*)*{name}\b(?!\.))",
+                         rf"[\"']{name}[\"']", *forms])
+    for dotted in (parts, parts[1:]) if parts[0] == TOOLING and len(parts) > 1 else (parts,):
+        full, package = (r"\.".join(map(re.escape, names)) for names in (dotted, dotted[:-1]))
+        forms += [rf"\b{full}\b", rf"^[ \t]*from[ \t]+{package}[ \t]+import\b.*\b{name}\b"] if package else [rf"\b{full}\b"]
+    return "|".join(forms)
 
 
 def named_tests(repo: Path, folder: str, changed: list[str]) -> list[str]:
@@ -89,25 +105,38 @@ def named_tests(repo: Path, folder: str, changed: list[str]) -> list[str]:
     return found
 
 
-def _chosen(config: Config, compare_branch: str, changed: bool) -> list[tuple[str, list[str], list[str]]]:
-    """The suites to run: all of them, or with `changed` each one on its named tests only."""
-    if not changed:
-        return suites(config)
+def named_suites(config: Config, changed: list[str]) -> list[tuple[str, list[str], list[str], list[str]]]:
+    """(name, named tests, other pytest arguments, coverage sources) of each suite with a named test."""
+    picked = [(name, named_tests(config.repo, folder, changed), options, sources)
+              for name, (folder, *options), sources in suites(config)]
+    return [suite for suite in picked if suite[1]]
+
+
+def _changed_suites(config: Config, compare_branch: str) -> tuple[list[tuple[str, list[str], list[str]]], str]:
+    """The suites --changed runs, or why it runs none (said, with an exit 0 when nothing measured changed)."""
     files = changed_python(config, compare_branch)
-    chosen = []
-    for name, (folder, *options), sources in suites(config):
-        tests = named_tests(config.repo, folder, files) if any(
-            f.startswith(f"{source}/") for f in files for source in sources) else []
-        if tests:
-            chosen.append((name, [*tests, *options], sources))
-    return chosen
+    sources = {source for _, _, measured in suites(config) for source in measured}
+    measured = [f for f in files if any(f.startswith(f"{source}/") for source in sources)]
+    if not measured:
+        return [], ""
+    picked = named_suites(config, files)
+    if (count := sum(len(tests) for _, tests, _, _ in picked)) > CHANGED_TESTS:
+        raise ToolError(f"the change reaches {count} test files, over {CHANGED_TESTS}: run cli.py diff-cover "
+                        "in full, or read Sonar's gate on the PR")
+    if not picked:
+        return [], ("no test names these changed files (whether a test runs them anyway, cli.py diff-cover in full "
+                    "says):\n" + "\n".join(measured))
+    return [(name, [*tests, *options], sources) for name, tests, options, sources in picked], ""
 
 
 def main(config: Config, compare_branch: str, changed: bool = False) -> int:
-    chosen = _chosen(config, compare_branch, changed)
+    chosen, untested, deadline = suites(config), "", None
+    if changed:
+        chosen, untested = _changed_suites(config, compare_branch)
+        deadline = time.monotonic() + CHANGED_SECONDS
     if not chosen:
-        print("diff-cover: no test names a changed Python file that the suites measure: nothing to run.")
-        return 0
+        print(untested or "diff-cover: no Python file the suites measure changed: nothing to run.")
+        return 1 if untested else 0
     with tempfile.TemporaryDirectory(prefix="testloop-") as tmp:
         reports = []
         for i, (name, args, sources) in enumerate(chosen):
@@ -117,7 +146,7 @@ def main(config: Config, compare_branch: str, changed: bool = False) -> int:
             tests = _run([
                 config.python, "-m", "pytest", *config.pytest_args, *args,
                 *(f"--cov={source}" for source in sources), "--cov-branch", f"--cov-report=xml:{xml}",
-            ], config, env)
+            ], config, env, timeout=None if deadline is None else max(1.0, deadline - time.monotonic()))
             if tests.returncode != 0 or not xml.is_file():
                 raise ToolError(f"{name} tests failed (pytest exit {tests.returncode}):\n{(tests.stdout + tests.stderr)[-2000:]}")
             reports.append(str(xml))

@@ -12,6 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "testloop"))
 
+import cli
 import diffcover_cmd  # the test loop tools are scripts, not an installed package
 from common import Config, ToolError
 
@@ -147,6 +148,25 @@ def test_a_test_names_a_package_module_by_its_dotted_name_and_a_script_by_its_ba
     assert diffcover_cmd.named_tests(tmp_path, "tests", ["pkg/__init__.py"]) == ["tests/test_dotted.py", "tests/test_from.py"]
 
 
+def test_a_test_names_a_package_module_by_path_a_script_by_its_quoted_name_and_a_workspace_file_from_its_root(
+        tmp_path, monkeypatch):
+    """The reviewer's misses on df-1rwtd: scripts/arquitetura/ is a package its tests load by path; a workspace's
+    tests run a script by its name and import their helpers as `tests.x`; tools import `arquitetura.x`."""
+    monkeypatch.setattr(diffcover_cmd.workspaces, "FOLDER", "prod/ws")
+    _write(tmp_path, {
+        "scripts/arq/__init__.py": "", "scripts/arq/check.py": "", "scripts/arq/model.py": "",
+        "prod/ws/scripts/layer/job.py": "", "prod/ws/tests/__init__.py": "", "prod/ws/tests/_util.py": "",
+        "tests/test_check.py": 'SCRIPT = ROOT / "scripts" / "arq" / "check.py"\n',
+        "tests/test_model.py": "from arq.model import m\n",
+        "prod/ws/tests/test_job.py": 'from tests._util import run_script\nrun_script("layer", "job", [])\n',
+        "prod/ws/tests/test_other.py": "jobs = 1\n",
+    })
+    assert diffcover_cmd.named_tests(tmp_path, "tests", ["scripts/arq/check.py"]) == ["tests/test_check.py"]
+    assert diffcover_cmd.named_tests(tmp_path, "tests", ["scripts/arq/model.py"]) == ["tests/test_model.py"]
+    for changed in ("prod/ws/scripts/layer/job.py", "prod/ws/tests/_util.py"):
+        assert diffcover_cmd.named_tests(tmp_path, "prod/ws", [changed]) == ["prod/ws/tests/test_job.py"]
+
+
 def test_changed_runs_each_suite_on_its_named_tests_and_leaves_out_a_suite_with_none(fake, monkeypatch):
     repo = fake["config"].repo
     _write(repo, {"dataforge/__init__.py": "", "dataforge/x.py": "", "tests/test_x.py": "from dataforge.x import f\n",
@@ -189,3 +209,43 @@ def test_changed_python_with_an_unknown_base_is_a_tool_error(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
     with pytest.raises(ToolError, match="merge-base"):
         diffcover_cmd.changed_python(Config(repo=tmp_path), "nope")
+
+
+def test_changed_measured_files_no_test_names_are_listed_and_exit_1(fake, monkeypatch, capsys):
+    """The reviewer's blocker on df-1rwtd: silence there read as "covered"."""
+    _write(fake["config"].repo, {"dataforge/x.py": "", "tests/test_y.py": ""})
+    monkeypatch.setattr(diffcover_cmd, "changed_python", lambda config, ref: ["dataforge/x.py"])
+    assert diffcover_cmd.main(fake["config"], "main", changed=True) == 1
+    assert fake["calls"] == []
+    assert capsys.readouterr().out.splitlines()[1:] == ["dataforge/x.py"]
+
+
+def test_changed_reaching_too_many_tests_is_a_tool_error_and_runs_nothing(fake, monkeypatch):
+    _write(fake["config"].repo, {"dataforge/__init__.py": "", "dataforge/x.py": "", **{
+        f"tests/test_{i}.py": "import dataforge.x\n" for i in range(diffcover_cmd.CHANGED_TESTS + 1)}})
+    monkeypatch.setattr(diffcover_cmd, "changed_python", lambda config, ref: ["dataforge/x.py"])
+    with pytest.raises(ToolError, match=f"reaches {diffcover_cmd.CHANGED_TESTS + 1} test files"):
+        diffcover_cmd.main(fake["config"], "main", changed=True)
+    assert fake["calls"] == []
+
+
+def test_changed_tests_past_their_time_are_a_tool_error(fake, monkeypatch):
+    _write(fake["config"].repo, {"dataforge/__init__.py": "", "dataforge/x.py": "", "tests/test_x.py": "import dataforge.x\n"})
+    monkeypatch.setattr(diffcover_cmd, "changed_python", lambda config, ref: ["dataforge/x.py"])
+
+    def slow(cmd, **kwargs):
+        assert 0 < kwargs["timeout"] <= diffcover_cmd.CHANGED_SECONDS
+        raise subprocess.TimeoutExpired(cmd, kwargs["timeout"])
+    monkeypatch.setattr(diffcover_cmd.subprocess, "run", slow)
+    with pytest.raises(ToolError, match="did not end within"):
+        diffcover_cmd.main(fake["config"], "main", changed=True)
+
+
+@pytest.mark.parametrize(("argv", "changed"), [(["diff-cover", "--changed"], True), (["diff-cover"], False)])
+def test_the_cli_hands_changed_to_diff_cover(monkeypatch, argv, changed):
+    """pr_open.py runs `cli.py diff-cover --changed`: without the option there, every push would say "could not judge"."""
+    seen = {}
+    monkeypatch.setattr(diffcover_cmd, "main", lambda config, **options: seen.update(options) or 0)
+    monkeypatch.chdir(Path(__file__).resolve().parents[1])
+    assert cli.main(argv) == 0
+    assert seen == {"compare_branch": "origin/main", "changed": changed}

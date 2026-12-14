@@ -29,7 +29,9 @@ kept when one of them is
 - something the import graph cannot see: a non-Python file, or a deleted Python file, under the
   first-party packages.
 When unsure it keeps the target: a needless mutation run only costs minutes. The full run on
-main still audits what a PR skipped. The reason for each choice goes to stderr.
+main still audits what a PR skipped. The reason for each choice goes to stderr; a target whose own
+module or test file changed says `edited: <file>`, whatever else changed (df-est99: the ones to mutate
+before a push, which scripts/dev/pr_open.py lists).
 """
 
 import argparse
@@ -58,6 +60,9 @@ SHARED_WHEN_INVISIBLE = ("dataforge", "tests")
 # (testloop.toml). A PR that touches only the product deletes or renames them without picking the
 # engine's targets (df-8x0m.23.14.7).
 PRODUCT_TESTS = "tests/ninho/"
+# The reason of a target whose own module or test file changed: the one to mutate before a push
+# (scripts/dev/pr_open.py reads it; docs/testing.md).
+EDITED = "edited:"
 # Repo tooling: its modules are followed too (a script split into sibling modules, df-n8ac.36), but a
 # file there that is not Python is no shared file: scripts/ holds many tools no target runs.
 SCRIPTS = "scripts"
@@ -296,6 +301,10 @@ def select(config, changed: list[str], base_toml: str | None = None,
     reasons: dict[str, str] = {}
     picked = []
     for module in config.targets:
+        if own := sorted({module, *resolve_tests(config, module)}.intersection(changed)):
+            picked.append(module)
+            reasons[module] = f"{EDITED} {own[0]}"
+            continue
         if shared:
             picked.append(module)
             reasons[module] = f"shared or unmapped file changed: {shared[0]}"
