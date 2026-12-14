@@ -1420,12 +1420,19 @@ const recusasDoServidor = () => {
 const escolherPdf = (page: Page, nome: string, corpo: Buffer, mimeType = 'application/pdf') =>
   page.locator('input[type=file]').setInputFiles({ name: nome, mimeType, buffer: corpo })
 
+// A lista vazia vem de uma rota simulada: o servidor do teste guarda os PDFs dos outros casos (e das repetições do CI).
+test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async ({ page }) => {
+  await page.route('**/api/financas/extratos', r => r.fulfill({ json: { arquivos: [] } }))
+  await page.goto('?parte=extratos')
+  await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
+})
+
 test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }) => {
   let pdfs = 0
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
   await page.goto('?parte=extratos')
   await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
-  await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
+  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
   const seletor = page.locator('input[type=file]')
   await expect(seletor).toHaveAttribute('accept', 'application/pdf')
   const botao = page.getByRole('button', { name: 'Escolher PDF' })
