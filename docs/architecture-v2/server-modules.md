@@ -91,5 +91,5 @@ Lucas, 2026-11-24:
   is calling from the session.
 
 Still open: what the thin calendar has (df-8x0m.23.21). Working without a network is decided in
-`mobile-client.md`: the shopping list and the wishes queue their changes, the calendar is read-only
-without a network.
+`mobile-client.md`: the shopping list and the wishes queue their changes, the calendar and finances are
+read-only without a network.
