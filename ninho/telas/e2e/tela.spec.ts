@@ -62,6 +62,12 @@ const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
 // As partes de pouco uso (Categorias, Conferência, Extratos) ficam nos Ajustes (df-kzeez); as outras, na linha das partes.
 async function irParaParte(page: Page, nome: string) {
   if (['Transações', 'Resumo', 'Investimentos'].includes(nome)) {
+    // De uma parte dos Ajustes, a linha das partes volta pelos Ajustes.
+    const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+    if (await voltar.count()) {
+      await voltar.click()
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+    }
     return page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome }).click()
   }
   await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
@@ -214,11 +220,18 @@ test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', a
   await expect(linhas(page)).toHaveCount(todas)
   await expect(busca).toHaveValue('')
 
+  // A categoria e o tipo de conta ficam atrás do botão Filtros, que conta os escolhidos.
+  const filtros = page.getByRole('button', { name: /^Filtros/ })
+  await expect(page.getByRole('combobox', { name: 'Tipo de conta' })).toHaveCount(0)
+  await filtros.click()
+  await expect(filtros).toHaveAttribute('aria-expanded', 'true')
   const contas = page.getByRole('combobox', { name: 'Tipo de conta' })
   await contas.selectOption({ index: 1 })
+  await expect(filtros).toHaveText('Filtros (1)')
   expect(await linhas(page).count()).toBeLessThanOrEqual(todas)
   const categoria = page.getByRole('combobox', { name: 'Categoria' })
   await categoria.selectOption({ index: 1 })
+  await expect(filtros).toHaveText('Filtros (2)')
   await expect(page.getByRole('button', { name: 'Limpar filtros' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Mês anterior' }).click()
@@ -1819,6 +1832,59 @@ test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte
     await expect(avisos).toBeVisible()
     // Acima de tudo o que a parte mostra: é o primeiro bloco do conteúdo.
     expect(await avisos.evaluate(e => e.parentElement?.tagName === 'MAIN' && e.previousElementSibling === null)).toBe(true)
+  }
+})
+
+// O cabeçalho enxuto (df-j54dc): no iPhone 15 a primeira tela mostra pelo menos 5 transações inteiras acima da
+// barra, o Mês só aparece onde muda o que se vê, e nenhuma aba nem select corta o texto.
+// Corta quando a largura que o select tem é menor que a que ele pediria para mostrar a escolha inteira.
+async function cortaTexto(select: Locator) {
+  return select.evaluate((s: HTMLSelectElement) => {
+    const tem = s.getBoundingClientRect().width
+    s.style.width = 'max-content'
+    const pede = s.getBoundingClientRect().width
+    s.style.width = ''
+    return pede > tem + 0.5
+  })
+}
+
+test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês só onde vale e nada corta o texto', async ({ page }) => {
+  // A tela de todo dia: sem edições pendentes, que outros testes deixam no servidor (com elas, o aviso de aplicar
+  // fica acima da lista).
+  await page.route('**/api/financas/edicoes**', async rota => {
+    if (rota.request().method() !== 'GET') return rota.fallback()
+    const resposta = await rota.fetch()
+    return rota.fulfill({ response: resposta, json: { ...await resposta.json(), pendente: false } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`?mes=${MES}`)
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'De quem' })).toBeVisible()
+  const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
+  const inteiras = await linhas(page).evaluateAll((itens, fundo) => itens.filter(li => {
+    const caixa = li.getBoundingClientRect()
+    return caixa.height > 0 && caixa.top >= 0 && caixa.bottom <= fundo
+  }).length, barra.y)
+  expect(inteiras, 'transações inteiras acima da barra').toBeGreaterThanOrEqual(5)
+
+  const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
+  for (const botao of await partes.getByRole('button').all()) {
+    const caixa = (await botao.boundingBox())!
+    expect(caixa.x).toBeGreaterThanOrEqual(0)
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(390)
+  }
+  await page.getByRole('button', { name: /^Filtros/ }).click()
+  for (const nome of ['Mês', 'De quem', 'Categoria', 'Tipo de conta']) {
+    expect(await cortaTexto(page.getByRole('combobox', { name: nome, exact: true })), nome).toBe(false)
+  }
+
+  const mes = page.getByRole('navigation', { name: 'Mês' })
+  for (const [parte, comMes] of [['Resumo', true], ['Investimentos', false], ['Categorias', false], ['Conferência', false],
+    ['Extratos', false], ['O que mudou', false], ['Transações', true]] as const) {
+    await irParaParte(page, parte)
+    await expect(page.getByRole('heading', { name: parte, exact: true })).toBeVisible()
+    await expect(mes, parte).toHaveCount(comMes ? 1 : 0)
+    await expect(page.getByRole('combobox', { name: 'De quem' }), parte).toBeVisible()
   }
 })
 

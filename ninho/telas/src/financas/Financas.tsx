@@ -43,6 +43,8 @@ const PARTE_INICIAL: Parte = 'transacoes'
 const DOS_AJUSTES: readonly Parte[] = ['categorias', 'conferencia', 'extratos', 'historico']
 const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.includes(p.id))
 const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
+// Só estas mostram o mês (df-j54dc); as outras leem o que vale agora, e a troca de mês nelas não mudaria nada.
+const DO_MES: readonly Parte[] = ['transacoes', 'resumo']
 // A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
 // partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
@@ -156,7 +158,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
               </button>
             ))}
           </nav>}
-          <nav className="flex items-center justify-between mt-1" aria-label="Mês">
+          {DO_MES.includes(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
             <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
               onClick={() => anterior && setMes(anterior)}>
               <Seta d="M15 18l-6-6 6-6" />
@@ -171,18 +173,19 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
               onClick={() => proximo && setMes(proximo)}>
               <Seta d="M9 18l6-6-6-6" />
             </button>
-          </nav>
+          </nav>}
         </div>
       </header>
 
-      {/* Fora do cabeçalho fixo: no celular ele já tem três linhas, e o detalhe fixo da Conferência conta com a altura dele. */}
+      {/* Fora do cabeçalho fixo: no celular ele já tem três linhas, e o detalhe fixo da Conferência conta com a altura dele.
+          Com os próprios dados, uma linha fina; com os de outra pessoa, o cartão que diz que é só para ler (df-j54dc). */}
       {eu.admin && (
         <section ref={cartaoDeQuem} aria-label="De quem" className={`${LARGURA_PADRAO} mx-auto px-4 pb-3`}>
-          <div className={`rounded-[20px] px-4 py-3 flex flex-col gap-2 ${soLeitura ? 'bg-ativa' : 'bg-cartao'}`}>
+          <div className={`flex flex-col gap-2 ${soLeitura ? 'rounded-[20px] px-4 py-3 bg-ativa' : 'px-1'}`}>
             <label className="flex items-center justify-between gap-3">
               <span className="font-medium text-secundario shrink-0">De quem</span>
               <select aria-label="De quem" value={deQuem ?? ''} onChange={e => setDeQuem(e.target.value || null)}
-                className="h-11 min-w-0 rounded-[10px] bg-faixa px-3 font-medium text-texto">
+                className={`h-11 min-w-0 rounded-[10px] px-3 font-medium text-texto ${soLeitura ? 'bg-faixa' : 'bg-cartao'}`}>
                 {opcoesDeQuem(eu, pessoas ?? null, deQuem).map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
               </select>
             </label>

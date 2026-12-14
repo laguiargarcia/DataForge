@@ -46,9 +46,11 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
           </ul>
         </section>
       )}
-      {idade.velho
-        ? <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta">{idade.texto}</p>
-        : <p className="m-0 px-1 text-[14px] text-secundario">{idade.texto}</p>}
+      {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
+      <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
+        className={idade.velho
+          ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
+          : 'm-0 px-1 text-[14px] text-secundario order-last'}>{idade.texto}</p>
     </>
   )
 }
