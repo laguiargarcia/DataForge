@@ -37,7 +37,7 @@ status: pronto
   log that matter, read through the jobs API while the run goes on: pytest-randomly's seed, error marks, then
   the tail up to the last `##[error]`; a failed `orders` job also gets the command that reproduces its order; when only `orders` failed it waits for the run to end, since `gh run rerun --failed` refuses before that, and gives that rerun: df-otskv), a conflict
   with the base, a failed `sonar` check (with the gate's conditions, issues and hotspots), a green PR that
-  auto-merge does not merge (off, a draft, or still open after 3 minutes), main's newest CI run since the merge
+  auto-merge does not merge (off, a draft, or still open after 3 minutes; a clean one first gets auto-merge turned off and on again once, since GitHub may lose its trigger when main moves during the CI: df-qoq2b), main's newest CI run since the merge
   ended red (with its failed jobs and their logs; main's own Sonar gate shows as its `sonar` job), a deploy that failed or was refused because prod is busy, a
   route prod did not serve, nothing that changed for 50 minutes (above the mutation job's 45; whatever state
   it is stuck in), 100 minutes of waiting for the CI or for the deploy after the merge, or its alarm at 235

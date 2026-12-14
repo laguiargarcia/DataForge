@@ -42,7 +42,8 @@ def main_run(status="completed", conclusion="success", sha=MERGE, created="2"):
 
 class Fake:
     """gh and Sonar: each `gh pr view` answers the next of `views` (the last one repeats).
-    Options: runs (the head's run statuses, one tuple per poll), main_runs, compare, sonar."""
+    Options: runs (the head's run statuses, one tuple per poll), main_runs, compare, sonar, rearmed (what
+    `gh pr view` answers once `gh pr merge` ran)."""
 
     def __init__(self, views, **options):
         self.views, self.calls, self.heads = list(views), [], []
@@ -50,11 +51,12 @@ class Fake:
         self.main_runs = list(options.get("main_runs", []))
         self.compare = options.get("compare", "ahead")
         self.sonar_answers = options.get("sonar") or sonar_clean()
+        self.rearmed = options.get("rearmed")
 
     def gh(self, *args, cwd=None):
         self.calls.append(args)
         handlers = {("pr", "view"): self._view, ("run", "list"): self._runs, ("api",): self._api,
-                    ("repo", "view"): lambda a: "owner/repo\n", ("pr", "list"): self._list}
+                    ("repo", "view"): lambda a: "owner/repo\n", ("pr", "list"): self._list, ("pr", "merge"): self._merge}
         return handlers[args[:2] if args[0] in ("pr", "run", "repo") else args[:1]](args)
 
     def _view(self, args):
@@ -76,6 +78,11 @@ class Fake:
                 {"name": "sonar", "conclusion": "failure", "html_url": "https://github.com/owner/repo/actions/runs/2/job/77"},
                 {"name": "quality", "conclusion": "success", "html_url": "https://github.com/owner/repo/actions/runs/2/job/78"}]})
         return self.compare + "\n"
+
+    def _merge(self, args):
+        if self.rearmed:
+            self.views = [self.rearmed]
+        return ""
 
     def _list(self, args):
         self.heads.append(args[args.index("--head") + 1])
@@ -219,8 +226,44 @@ def test_a_green_pr_that_auto_merge_will_not_merge_is_said(fake, extra):
 
 
 def test_a_green_pr_that_stays_open_with_auto_merge_on_is_said(fake):
-    fake(Fake([pr(checks=GREEN, mergeStateStatus="BLOCKED")]))
+    f = fake(Fake([pr(checks=GREEN, mergeStateStatus="BLOCKED")]))
     assert "still open after 3 min (merge state BLOCKED)" in stopped()
+    assert not [c for c in f.calls if c[:2] == ("pr", "merge")]
+
+
+def test_a_clean_pr_auto_merge_left_open_gets_it_turned_off_and_on_once(fake):
+    """df-qoq2b: GitHub may lose the auto-merge trigger; off and on again merges in seconds."""
+    f = fake(Fake([pr(checks=GREEN)], rearmed=pr("MERGED", GREEN)))
+    assert "Merged as bbbbbbb" in pr_watch.follow(URL, routes=[])
+    assert [c for c in f.calls if c[:2] == ("pr", "merge")] == [
+        ("pr", "merge", URL, "--disable-auto"), ("pr", "merge", URL, "--auto", "--merge")]
+
+
+def test_a_clean_pr_still_open_after_auto_merge_was_turned_off_and_on_is_said(fake):
+    f = fake(Fake([pr(checks=GREEN)]))
+    assert "still open after 3 min, and again after auto-merge was turned off and on (merge state CLEAN)" in stopped()
+    assert len([c for c in f.calls if c[:2] == ("pr", "merge")]) == 2
+
+
+@pytest.mark.parametrize(("refusal", "expected"), [
+    ("Pull request is in clean status", "Merged as bbbbbbb"),  # gh refuses auto-merge on a clean PR: merge it
+    ("GraphQL: not allowed", "turning auto-merge off and on again failed: GraphQL: not allowed"),
+])
+def test_a_refused_auto_merge_on_a_clean_pr_merges_it_or_is_said(fake, refusal, expected):
+    f = fake(Fake([pr(checks=GREEN)], rearmed=pr("MERGED", GREEN)))
+    rearmed = f._merge
+
+    def merge(args):
+        if "--auto" in args:
+            raise subprocess.CalledProcessError(1, "gh", stderr=refusal)
+        return rearmed(args) if "--merge" in args else ""
+
+    f._merge = merge
+    try:
+        text = pr_watch.follow(URL, routes=[])
+    except pr_watch.Stop as stop:
+        text = str(stop)
+    assert expected in text
 
 
 def test_a_conflict_with_the_base_stops_at_once(fake):
