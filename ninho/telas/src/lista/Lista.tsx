@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, desfazerLimpeza, foraDaLista, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, sugerir,
+  adicionar, apagar, categorizar, CORREDORES, desfazerLimpeza, foraDaLista, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, porCorredor, separar, sugerir,
   type Comprado, type Item, type Lista as ListaDeCompras,
 } from './api'
 import { useDados } from '../dados'
@@ -12,7 +12,8 @@ import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
 // para o índice, o ícone e o nome da lista no alto; adicionar um item nela, marcar e desmarcar
 // comprado, apagar um, levar os comprados dela ao histórico (com desfazer) e comprar de novo do
-// histórico (df-ah1t0). As listas são de todos: a tela é lida ao abrir e de
+// histórico (df-ah1t0); os que faltam vêm por corredor, com quantos faltam em cada um, e cada um
+// muda de corredor na própria linha (df-mjn1g). As listas são de todos: a tela é lida ao abrir e de
 // novo cada vez que ela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id
 // da lista: a tela de outra lista começa do zero.
 
@@ -33,7 +34,9 @@ type Alterar = (acao: () => Promise<unknown>, antes?: (itens: Item[]) => Item[])
 const lerDados = (): Promise<Dados> =>
   Promise.all([lerItens(), lerListas(), lerHistorico()]).then(([itens, listas, historico]) => ({ itens, listas, historico }))
 
-function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boolean; alterar: Alterar }>) {
+type LinhaProps = Readonly<{ item: Item; ocupado: boolean; alterar: Alterar; comCorredor?: boolean }>
+
+function Linha({ item, ocupado, alterar, comCorredor = false }: LinhaProps) {
   return (
     <li className="flex items-center border-b border-linha last:border-b-0">
       <label className="flex-1 min-w-0 flex items-center gap-3 pl-4 py-2 min-h-14 cursor-pointer">
@@ -46,6 +49,17 @@ function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boole
           {item.adicionado_por && <span className="block text-[13px] text-secundario">{item.adicionado_por}</span>}
         </span>
       </label>
+      {comCorredor && (
+        <select aria-label={`Corredor de ${item.texto}`} value={item.categoria ?? ''} disabled={ocupado}
+          onChange={e => {
+            const categoria = e.target.value || null
+            alterar(() => categorizar(item.id, categoria), itens => itens.map(i => (i.id === item.id ? { ...i, categoria } : i)))
+          }}
+          className="w-32 h-11 shrink-0 rounded-[10px] bg-faixa px-2 text-[14px] text-texto disabled:opacity-40">
+          <option value="">Sem corredor</option>
+          {CORREDORES.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      )}
       <button type="button" aria-label={`Apagar ${item.texto}`} disabled={ocupado}
         onClick={() => alterar(() => apagar(item.id), itens => itens.filter(i => i.id !== item.id))}
         className="w-11 h-11 mr-1 shrink-0 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40">
@@ -90,6 +104,8 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
   const historico = foraDaLista(dados?.historico ?? [], lista.id, [...faltam, ...comprados])
   const sugeridos = sugerir(historico, texto, LIMITE_SUGESTOES)
   const recentes = historico.slice(0, LIMITE_HISTORICO)
+  const grupos = porCorredor(faltam)
+  const agrupada = grupos.some(g => g.corredor !== null)   // sem nenhum corredor, a lista fica como era
 
   // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer.
   const limpar = () => alterar(
@@ -150,8 +166,20 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia.</p>
           )}
           {faltam.length > 0 && (
-            <ul aria-label="A comprar" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
-              {faltam.map(i => <Linha key={i.id} item={i} ocupado={ocupado} alterar={alterar} />)}
+            <ul aria-label="A comprar" className="m-0 p-0 list-none flex flex-col gap-3">
+              {grupos.map(({ corredor, itens }) => (
+                <li key={corredor ?? ''} className="flex flex-col gap-1">
+                  {agrupada && (
+                    <h2 className="m-0 px-1 flex justify-between gap-3 text-[14px] font-semibold text-secundario">
+                      <span>{corredor ?? 'Sem corredor'}</span>
+                      <span>{itens.length}<span className="sr-only"> a comprar</span></span>
+                    </h2>
+                  )}
+                  <ul aria-label={corredor ?? 'Sem corredor'} className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
+                    {itens.map(i => <Linha key={i.id} item={i} ocupado={ocupado} alterar={alterar} comCorredor />)}
+                  </ul>
+                </li>
+              ))}
             </ul>
           )}
           {comprados.length > 0 && (

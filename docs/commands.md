@@ -750,7 +750,7 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
 **The shopping lists** (`ninho/lista`, df-8x0m.23.20.1, lists df-jck71): lists shared by everyone, in
 the tables `lista_listas` and `lista_itens` of `NINHO_BANCO`. A list is `{id, nome, icone, cor, fixada,
 arquivada, ordem, criada_em}`; the first use makes Mercado and Diversos and puts the items from before in
-Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id}` (times in
+Mercado. Items are `{id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id, categoria}` (times in
 UTC ISO); `adicionado_por` is the name of the person logged in, as it is stored. Clearing the bought
 items moves them to the history (column `limpo_em`, df-ah1t0): they leave `/itens`, show in
 `/historico` and come back with `/desfazer-limpeza`. Every route needs a person with the module
@@ -768,7 +768,7 @@ curl -b ninho.cookies http://127.0.0.1:8100/api/lista/itens          # {"itens":
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "pão", "lista_id": "<id>"}' \
   http://127.0.0.1:8100/api/lista/itens                                    # 201 with the item; no lista_id: the first list not archived; unknown list: 404; empty or over 200 characters: 422
 curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprado": true}' \
-  http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
+  http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; also {"categoria": "Hortifrúti"} (null: none; not an aisle: 422), or both; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
   http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"limpos": [ids]} moved to the history, of that list (unknown: 404); no body: of every list
