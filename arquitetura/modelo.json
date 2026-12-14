@@ -5666,20 +5666,17 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.bancoNinhoHoje: Lê as decisões da pessoa sobre a fila (julgar) e a conta que o upload escolheu para cada extrato",
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.bancoNinhoHoje: Lê as decisões da pessoa sobre a fila (julgar)",
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": [
-          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py",
-          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
-        ]
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê as decisões da pessoa sobre a fila (julgar) e a conta que o upload escolheu para cada extrato"
+      "title": "Lê as decisões da pessoa sobre a fila (julgar)"
     },
     {
       "description": null,
@@ -5770,20 +5767,17 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao (abre o banco do app só para leitura)",
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao (lê as decisões da pessoa)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": [
-          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py",
-          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
-        ]
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.regrasHoje",
       "technology": null,
-      "title": "Importa edicao (abre o banco do app só para leitura)"
+      "title": "Importa edicao (lê as decisões da pessoa)"
     },
     {
       "description": null,

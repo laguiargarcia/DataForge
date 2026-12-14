@@ -1,7 +1,7 @@
 # raw2cleansed_extrato.py — task `transform_extrato` (df-z4fh.5, df-5exw.8): os extratos do banco em PDF deixados
 # na pasta da conexão `extratos` (ninho-dados/extratos, fora do workspace) viram cleansed.extrato (um lançamento
 # por linha), cleansed.extrato_saldos (um saldo do dia por linha, com a conferência: saldo anterior + lançamentos -
-# saldo do dia) e cleansed.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou), todas
+# saldo do dia) e cleansed.extrato_arquivos (um PDF lido por linha e conta, com as linhas da lista que ele ignorou), todas
 # pelo id de conta do Pluggy (account_id). Roda antes do transform de transações; o dono e o account_uuid entram
 # no curated (cleansed2curated_extrato.py). Flat, top-to-bottom.
 # Lê os PDFs, cleansed.accounts (uma linha por conta, já pelo id atual de uma conta recriada: df-plnmm) e, quando
@@ -11,11 +11,11 @@
 # - PDF na pasta e a biblioteca pypdf não instalada: avisa, não mexe nas tabelas (as que já existem ficam como
 #   estão, e o que o extrato provou não volta numa rodada) e não falha.
 # - Um PDF que não deu para ler (qualquer erro: cifrado, quebrado, outro layout, data impossível) ou cuja
-#   agência e conta não casam com exatamente uma conta BANK de cleansed.accounts fica de fora com um aviso (um
-#   achado suspicious que nomeia a posição dele); os bons são gravados e a task não falha. Um PDF enviado pela
-#   tela fica na conta que o upload escolheu (financas_extratos_enviados, na conexão banco_app, só lida) quando
-#   ela está entre as que casam: uma conta conjunta conectada pelas duas pessoas são duas contas BANK com a mesma
-#   agência e conta, e o upload escolhe a de quem enviou (df-vbd5o).
+#   agência e conta não casam com nenhuma conta BANK de cleansed.accounts fica de fora com um aviso (um achado
+#   suspicious que nomeia a posição dele); os bons são gravados e a task não falha.
+# - Um PDF que casa com várias contas BANK vai para cada uma, inteiro: uma conta conjunta conectada no Pluggy
+#   pelas duas pessoas são duas contas BANK com a mesma agência e conta, e cada pessoa confere a sua (df-pmqoa).
+#   Por isso extrato_arquivos tem uma linha por arquivo e conta.
 # - Um PDF ruim que a rodada anterior leu (está no cleansed.extrato_arquivos dela) mantém a linha dele em
 #   extrato_arquivos e volta à junção com os lançamentos e saldos que ganhou naquela rodada, com a mesma data de
 #   emissão (df-5exw.8.1): cada dia fica, como entre dois bons, com o arquivo emitido mais tarde, então um PDF
@@ -29,14 +29,12 @@
 #   cleansed.extrato_arquivos.
 import argparse
 import sys
-from contextlib import closing
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.extrato import LANCAMENTOS, SALDOS, contas_do_extrato, juntar, ler
-from ninho.financas.regras.edicao import abrir_leitura
 
 try:
     from pypdf import PdfReader
@@ -56,17 +54,11 @@ if arquivos and PdfReader is None:
           "na prod)")
     sys.exit(0)
 contas = read_delta_table(args.target, "accounts") if arquivos else None
-# arquivo -> a conta que o upload escolheu (a tabela é do servidor, ninho/financas/extratos.py; nasce no 1º upload).
-enviados = {}
-if arquivos:
-    with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
-        if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_extratos_enviados'").fetchone():
-            enviados = dict(conn.execute("SELECT arquivo, conta_id FROM financas_extratos_enviados").fetchall())
 
 origem = {"arquivo": pl.String, "emitido_em": pl.Datetime("us"), "account_id": pl.String}
 lancamentos = [pl.DataFrame(schema={**origem, **LANCAMENTOS})]
 saldos = [pl.DataFrame(schema={**origem, **SALDOS})]
-lidos = []    # (arquivo, account_id, emitido_em, lançamentos, saldos, linhas ignoradas) de cada PDF bom e mantido
+lidos = []    # (arquivo, account_id, emitido_em, lançamentos, saldos, linhas ignoradas) de cada PDF bom e mantido, por conta
 log = []      # uma linha por PDF bom, sem o nome dele
 ruins = []    # (posição, motivo)
 nomes_ruins = {}   # nome do arquivo -> posição, dos ruins
@@ -80,17 +72,15 @@ for posicao, arquivo in enumerate(arquivos, start=1):
         nomes_ruins[arquivo.name] = nome
         continue
     ids = contas_do_extrato(lido, contas)
-    if enviados.get(arquivo.name) in ids:
-        ids = [enviados[arquivo.name]]
-    if len(ids) != 1:
-        ruins.append((nome, f"a agência e a conta do cabeçalho casam com {len(ids)} contas BANK de "
-                            "cleansed.accounts (precisa ser 1)"))
+    if not ids:
+        ruins.append((nome, "a agência e a conta do cabeçalho não casam com nenhuma conta BANK de cleansed.accounts"))
         nomes_ruins[arquivo.name] = nome
         continue
-    marca = {"arquivo": pl.lit(arquivo.name), "emitido_em": pl.lit(lido.emitido_em), "account_id": pl.lit(ids[0])}
-    lancamentos.append(lido.lancamentos.with_columns(**marca))
-    saldos.append(lido.saldos.with_columns(**marca))
-    lidos.append((arquivo.name, ids[0], lido.emitido_em, lido.lancamentos.height, lido.saldos.height, lido.ignoradas))
+    for conta in ids:
+        marca = {"arquivo": pl.lit(arquivo.name), "emitido_em": pl.lit(lido.emitido_em), "account_id": pl.lit(conta)}
+        lancamentos.append(lido.lancamentos.with_columns(**marca))
+        saldos.append(lido.saldos.with_columns(**marca))
+        lidos.append((arquivo.name, conta, lido.emitido_em, lido.lancamentos.height, lido.saldos.height, lido.ignoradas))
     dias_do_arquivo = pl.concat([lido.lancamentos["dia"], lido.saldos["dia"]])
     log.append(f"extrato: {nome} ({dias_do_arquivo.min()} a {dias_do_arquivo.max()}): {lido.lancamentos.height} "
                f"lançamentos, {lido.saldos.height} saldos, {lido.ignoradas} linha(s) ignorada(s)")
@@ -100,11 +90,11 @@ if nomes_ruins and delta_table_exists(args.target, "extrato_arquivos"):
     contas_bank = contas.filter(pl.col("type") == "BANK").select(pl.col("id").alias("account_id"))
     antes = (read_delta_table(args.target, "extrato_arquivos").filter(pl.col("arquivo").is_in(list(nomes_ruins)))
              .join(contas_bank, on="account_id", how="semi"))
-    mantidos = antes["arquivo"].to_list()
-    emitido = antes.select("arquivo", "emitido_em")
-    lancamentos.append(read_delta_table(args.target, "extrato").join(emitido, on="arquivo")
+    mantidos = antes["arquivo"].unique().to_list()
+    emitido = antes.select("arquivo", "account_id", "emitido_em")
+    lancamentos.append(read_delta_table(args.target, "extrato").join(emitido, on=["arquivo", "account_id"])
                        .select(*origem, *LANCAMENTOS))
-    saldos.append(read_delta_table(args.target, "extrato_saldos").join(emitido, on="arquivo")
+    saldos.append(read_delta_table(args.target, "extrato_saldos").join(emitido, on=["arquivo", "account_id"])
                   .select(*origem, "dia", pl.col("saldo_do_dia").alias("saldo")))
     lidos.extend(antes.select("arquivo", "account_id", "emitido_em", "n_lancamentos", "n_saldos",
                               "linhas_ignoradas").rows())
@@ -118,7 +108,7 @@ validate(pl.DataFrame(ruins, orient="row", schema={"arquivo": pl.String, "motivo
          "raw.extratos", EXTRATOS_RUINS_RULES, "arquivo")
 validate(extrato, "cleansed.extrato", CLEANSED_EXTRATO_RULES, ["dia", "ordem"])
 validate(dias, "cleansed.extrato_saldos", CLEANSED_EXTRATO_SALDOS_RULES, ["dia"])
-validate(por_arquivo, "cleansed.extrato_arquivos", CLEANSED_EXTRATO_ARQUIVOS_RULES, ["arquivo"])
+validate(por_arquivo, "cleansed.extrato_arquivos", CLEANSED_EXTRATO_ARQUIVOS_RULES, ["arquivo", "account_id"])
 write_delta_overwrite(args.target, "extrato", extrato)
 write_delta_overwrite(args.target, "extrato_saldos", dias)
 write_delta_overwrite(args.target, "extrato_arquivos", por_arquivo)
@@ -134,7 +124,7 @@ if divergentes:
           "do arquivo dos lançamentos do dia; divergente em cleansed.extrato_saldos):"
           + "".join(f" {d}" for d in divergentes))
 nao_fecham = dias.filter(~pl.col("fecha"))["dia"].to_list()
-lidos_agora = len(lidos) - len(mantidos)
+lidos_agora = len(log)
 print(f"extrato: {lidos_agora} arquivo(s) lido(s), {extrato.height} lançamentos, {dias.height} saldos do dia, "
       f"{len(nao_fecham)} dia(s) que não fecham" + "".join(f" {d}" for d in nao_fecham))
 if ruins:

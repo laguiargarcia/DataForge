@@ -10,12 +10,10 @@ import io
 import json
 import os
 import shutil
-import sqlite3
 import subprocess
 import sys
 import types
 import zlib
-from contextlib import closing
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -27,7 +25,6 @@ import yaml
 from dataforge.tasks.python_handler import OUTPUT_ENCODING
 from tests import _delta_util
 
-from ninho.financas import extratos
 from ninho.financas.conferencias.extrato import (CABECALHO_COLUNAS, COLUNAS, COLUNAS_SALDOS, LANCAMENTOS, SALDOS, LayoutDesconhecido,
                                                  contas_do_extrato, juntar, ler, periodo)
 
@@ -539,12 +536,10 @@ def test_conta_recriada_no_pluggy_continua_achando_exatamente_uma_conta(tmp_path
 CONJUNTA = "p-bank-2"
 
 
-@pytest.fixture
-def conta_conjunta(tmp_path, monkeypatch):
+def _conta_conjunta(tmp_path, extratos):
     """A conta corrente conectada no Pluggy pelas duas pessoas: duas contas BANK de mesma agência e conta, BANK
-    da ana e CONJUNTA do beto, sem PDF na pasta."""
-    monkeypatch.delenv("NINHO_FINANCAS_ESTADO", raising=False)
-    ws = _workspace(tmp_path, contas=False)
+    da ana e CONJUNTA do beto."""
+    ws = _workspace(tmp_path, extratos, contas=False)
     _delta_util.seed(ws / "data", "cleansed", "accounts", pl.DataFrame(
         {"id": [BANK, CONJUNTA], "type": ["BANK", "BANK"], "number": ["0001234567-8"] * 2,
          "transfer_number": ["901/0001/0001234567-8"] * 2}))
@@ -554,41 +549,37 @@ def conta_conjunta(tmp_path, monkeypatch):
     return ws
 
 
-@pytest.mark.parametrize(("pessoa", "conta"), [("pessoa-ana", BANK), ("pessoa-beto", CONJUNTA)])
-def test_conta_conjunta_o_upload_e_a_leitura_gravam_na_conta_de_quem_enviou(conta_conjunta, rodar, curar, pessoa, conta):
-    # df-vbd5o: o upload conta só as contas de quem envia; a leitura, todas. Ela segue a escolha do upload.
-    ws = conta_conjunta
-    with closing(sqlite3.connect(ws / "data" / "banco_app")) as conn:
-        extratos.guardar(conn, ws / "data" / "extratos", ws, {"id": pessoa, "admin": False}, "a.pdf", _pdf(A))
+def test_conta_conjunta_o_extrato_vai_inteiro_para_a_conta_de_cada_pessoa(tmp_path, rodar, curar):
+    # df-pmqoa: o PDF que uma pessoa envia confere as duas cópias da conta, cada uma com o seu dono.
+    ws = _conta_conjunta(tmp_path, {"a.pdf": A})
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
     assert "AVISO" not in result.stdout
-    assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == [conta]
-    assert set(_tabela(ws, "extrato")["account_id"]) == {conta}
+    assert "extrato: 1 arquivo(s) lido(s), 8 lançamentos" in result.stdout
+    extrato, dias, arquivos = (_tabela(ws, t) for t in TABELAS)
+    for conta in (BANK, CONJUNTA):
+        assert extrato.filter(pl.col("account_id") == conta).drop("account_id").equals(
+            extrato.filter(pl.col("account_id") == BANK).drop("account_id"))
+        assert dias.filter(pl.col("account_id") == conta).height == 3
+    assert arquivos.select("arquivo", "account_id").sort("account_id").rows() == [("a.pdf", BANK), ("a.pdf", CONJUNTA)]
     assert curar(ws).returncode == 0
-    assert _tabela(ws, "extrato_arquivos", "curated")["pessoa"].to_list() == [pessoa]
+    curados = _tabela(ws, "extrato_arquivos", "curated").sort("pessoa")
+    assert curados.select("account_uuid", "pessoa").rows() == [("banco-checking-3456", "pessoa-ana"),
+                                                                ("banco-checking-3457", "pessoa-beto")]
+    for tabela in TABELAS:
+        assert _achados(ws, f"cleansed.{tabela}") == _achados(ws, f"curated.{tabela}") == []
 
 
-def test_conta_do_upload_que_saiu_do_cleansed_nao_tira_o_pdf_da_unica_conta_que_casa(tmp_path, rodar):
-    # Uma reconexão depois do upload (df-f1uar): a linha guarda o id velho e o cleansed só tem o novo.
-    ws = _workspace(tmp_path, {"a.pdf": A})
-    with closing(sqlite3.connect(ws / "data" / "banco_app")) as conn, conn:
-        conn.execute(extratos._TABELA)   # the server's own table, as its first upload makes it
-        conn.execute("INSERT INTO financas_extratos_enviados VALUES ('a.pdf', 'pessoa-ana', 'x', 1, 'x', 'x', 'x', "
-                     "'p-bank-velho')")
+def test_conta_conjunta_pdf_lido_que_passa_a_falhar_mantem_as_duas_copias_sem_duplicar(tmp_path, rodar):
+    ws = _conta_conjunta(tmp_path, {"a.pdf": A})
     assert rodar(ws).returncode == 0
-    assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == [BANK]
-
-
-def test_conta_conjunta_com_pdf_posto_a_mao_fica_de_fora(conta_conjunta, rodar):
-    # Sem a escolha do upload não há como saber de quem é o extrato.
-    ws = conta_conjunta
-    (ws / "data" / "extratos").mkdir()
-    (ws / "data" / "extratos" / "a.pdf").write_bytes(_pdf(A))
+    antes = {tabela: _tabela(ws, tabela) for tabela in TABELAS}
+    _estragar(ws, "a.pdf")
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
-    assert "casam com 2 contas BANK" in result.stdout
-    assert _tabela(ws, "extrato_arquivos").height == 0
+    assert "1 desses arquivo(s) ruim(ns) já tinham sido lidos" in result.stdout
+    for tabela in TABELAS:
+        assert _tabela(ws, tabela).sort(pl.all()).equals(antes[tabela].sort(pl.all())), tabela
 
 
 @pytest.mark.parametrize("dono", ["pessoa-ana", None])
@@ -729,7 +720,7 @@ def test_arquivos_ruins_ficam_de_fora_com_um_aviso_e_os_bons_sao_gravados(tmp_pa
     motivos = _motivos(result.stdout)
     assert list(motivos) == [f"arquivo {posicao} de 6" for posicao in range(2, 7)]
     for posicao, motivo in ((2, "não deu para ler"), (3, "que fecha a lista"), (4, "data impossível 31/02/2026"),
-                            (5, "casam com 0 contas BANK"), (6, "não deu para ler")):
+                            (5, "não casam com nenhuma conta BANK"), (6, "não deu para ler")):
         assert motivo in motivos[f"arquivo {posicao} de 6"], posicao
     for nome in ("cifrado.pdf", "cortado.pdf", "data-ruim.pdf", "outra-conta.pdf", "quebrado.pdf"):
         assert nome not in result.stderr + result.stdout, nome

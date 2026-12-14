@@ -56,8 +56,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   file exists: a PDF the job cannot read would be left out of every later run, with a data notice, until someone moves it. The blocking work (reading, writing, the
   engine) runs off the event loop. Who sent each file, its period and its account are a row of
   `financas_extratos_enviados` in the app database (made by the first upload, never by a list), not a mark in the
-  folder, so the pipeline reads the folder as before; `transform_extrato` reads `arquivo` and `conta_id` of the
-  table to put a PDF of a joint account on the sender's account (df-vbd5o), so renaming them breaks it; `GET /api/financas/extratos` lists only the files of the
+  folder, so the pipeline reads the folder as before; `GET /api/financas/extratos` lists only the files of the
   person logged in (df-7m4yx). Files put in the folder by hand belong to nobody and are not listed.
 - Never writes to the lake (`leitura.py:1-7`) and never imports `dataforge` (`aplicar.py:4-7`).
 - Creates, changes and deletes the logged person's categories and classification rules

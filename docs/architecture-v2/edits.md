@@ -260,7 +260,7 @@ The finance edits are tables of the app database of the house, in prod, dev, CI 
 
 - One name for the file: the workspace's `banco_app` connection (`../../ninho-dados/ninho.db`, outside
   the workspace like `extratos`; on prod, the file of `NINHO_BANCO`). The pipeline scripts (`classify`,
-  `dim_accounts`, `transform`, `transform_extrato`, the balance check, `dim_investments`, the seed and the backup) open
+  `dim_accounts`, `transform`, the balance check, `dim_investments`, the seed and the backup) open
   `_connection_root("banco_app")`; the server reads the same entry (`ninho/banco.py::caminho`), so the
   two cannot name different files.
 - In dev and in the tests the people's database (`NINHO_BANCO`) may be another file than the

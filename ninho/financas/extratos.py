@@ -8,9 +8,7 @@ known, exactly one BANK account of ``cleansed.accounts`` that the person may sen
 (hers, or one nobody owns for the admin; df-8x0m.23.6.8.8), and no earlier upload may hold the same
 period of that account. Another person's account is not even counted: its refusal is the one of an
 account that matches nothing, and the checks after it never run. Who sent each file is a row of the table ``financas_extratos_enviados``
-of the app database, so the folder stays as the pipeline reads it and a person lists only their own. The pipeline's
-``transform_extrato`` reads its ``arquivo`` and ``conta_id``: a joint account connected by both people is two BANK
-accounts with the same agency and account, and the PDF goes to the one this upload chose (df-vbd5o).
+of the app database, so the folder stays as the pipeline reads it and a person lists only their own.
 
 A PDF reaches the folder only whole: written to a temporary of the same folder (a name the job does
 not read) and linked to its name; a name that exists is never overwritten. The job is asked of the

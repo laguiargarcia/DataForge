@@ -310,9 +310,9 @@ model {
       ]
     }
   }
-  casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa edicao (abre o banco do app só para leitura)' {
+  casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje 'Importa edicao (lê as decisões da pessoa)' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py', 'ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
     }
   }
 
@@ -350,9 +350,9 @@ model {
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_accounts.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_investments.py']
     }
   }
-  casaHoje.pipelineHoje.raw2cleansedHoje -[leitura]-> casaHoje.bancoNinhoHoje 'Lê as decisões da pessoa sobre a fila (julgar) e a conta que o upload escolheu para cada extrato' {
+  casaHoje.pipelineHoje.raw2cleansedHoje -[leitura]-> casaHoje.bancoNinhoHoje 'Lê as decisões da pessoa sobre a fila (julgar)' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py', 'ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
     }
   }
   casaHoje.pipelineHoje.raw2cleansedHoje -[leitura]-> casaHoje.extratosHoje 'Lê os PDFs (task transform_extrato)' {
