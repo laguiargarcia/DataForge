@@ -330,8 +330,8 @@ elemento liga. A docstring do script dá a API que os outros scripts usam (`docs
 - Vista não leva `metadata` (``Expecting token of type '}' but found `metadata` ``): só `tags` e
   `link` (por isso os links `e2e:` dos fluxos, acima).
 
-Para testar um `.c4` avulso sem tocar no repositório: uma pasta scratch com o arquivo, e
-`npx likec4@1.61.1 validate --max-warnings 0 <pasta>`; para ver o `modelo.json` que ele daria, um
+Para testar um `.c4` avulso sem tocar no repositório: uma pasta scratch com o arquivo, e o
+`validate` de "Comandos" (abaixo) com essa pasta no lugar de `arquitetura`; para ver o `modelo.json` que ele daria, um
 script que importe `scripts/arquitetura/modelo.py` e chame
 `modelo.gerar(Path('<pasta>'), Path('<saida>.json'))`. A CLI do `modelo.py` não aceita caminhos
 (df-8x0m.23.43, por causa do Sonar S8705/S8707: `docs/testing.md`).
