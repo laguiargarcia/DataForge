@@ -252,6 +252,9 @@ patch = ["subprocess"]
 # to that folder, and the merged report finds no such file at the repo root (df-0gtj.2): skip them.
 # The repo's files are found, so their lines still count.
 ignore_errors = true
+# A file no test runs is listed at 0% even in a folder with no __init__.py (most of scripts/ and the
+# pipeline's scripts/): otherwise it is left out of the report and diff-cover passes it (df-0gtj.2).
+include_namespace_packages = true
 # The line every workspace script starts with: it runs scripts/functions/functions.py in the script's
 # namespace. The tests load the functions themselves and drop that line (compile_script in the
 # workspace's tests/_delta_util.py), so no test can cover it.

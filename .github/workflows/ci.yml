@@ -852,7 +852,9 @@ jobs:
     # a runner). It runs after them whether they passed or not, and with no part at all it scans
     # without coverage; their own failure fails `tests`. A skipped part leaves no coverage artifact
     # (tests-getfinance on a PR that touches nothing of it, df-n8ac.60.1; tests-gui likewise, df-n8ac.60.2;
-    # testloop-tools, which measures scripts/testloop/, on such a PR and on every push to main): the scan goes on with the others.
+    # testloop-tools on such a PR and on every push to main): the scan goes on with the others. Waiting for
+    # testloop-tools, the longest of them (~4 to 5 min against ~2 for the shards), ends a PR's sonar ~1.5 to
+    # 2 min later (df-0gtj.2): the price of its part, the only one that runs scripts/testloop/'s own tests.
     # On a motor=false PR (df-8x0m.23.14.7) the shards leave none and tests-ninho's part measures ninho/, all such a PR changes.
     # A complement to the quality job, not a replacement. Required on main (repo ruleset,
     # df-ahua.1.6): a failed gate fails this check and blocks the merge. Left out of the report
@@ -1147,7 +1149,8 @@ jobs:
         run: uv sync --frozen
       - name: Test loop tool tests
         shell: bash
-        # Coverage of scripts/testloop/, which only these tests run (df-0gtj.2); sonar merges the part.
+        # Coverage of scripts/ (df-0gtj.2), for scripts/testloop/ above all: the shards reach only part of it.
+        # sonar merges the part.
         env: { COVERAGE_CORE: sysmon }
         run: |
           mkdir -p report

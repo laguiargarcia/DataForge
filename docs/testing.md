@@ -93,9 +93,11 @@ whether something passed.
   The tools' tests run each script as a subprocess, which coverage follows (`patch = subprocess` in
   `pyproject.toml`; df-0gtj.2, decision df-jeo7p). Sonar leaves out of coverage only the ninho
   screens and the Android shell (`sonar-project.properties:24`), which run Node tests: there the
-  rule rests on the PR and its review. Locally, `diff-cover` does not run `tests/test_testloop.py`
-  (marked `integration`), so a changed line of `scripts/testloop/` shows as not run there; CI's
-  answer is the one that counts. Test selection was dropped for
+  rule rests on the PR and its review. A file no test runs is reported at 0% even in a folder with
+  no `__init__.py` (`include_namespace_packages`), so a new untested file is listed, not skipped.
+  Locally, `diff-cover` does not run `tests/test_testloop.py` (marked `integration`), so a changed
+  line of `scripts/testloop/` that only those tests run is listed as not run there; CI's answer is
+  the one that counts. Test selection was dropped for
   pytest (the suite is short; df-ahua.13) and kept for mutation (`affected.py`).
 - **Every bug is generalized** into the most general protection that fits (the bead rule in
   `CLAUDE.md`); generated data for one-table transforms (Hypothesis, `polars.testing.parametric`),
