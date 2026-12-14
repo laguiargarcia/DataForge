@@ -32,7 +32,9 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   account of hers (the admin: also one nobody owns), found in `dim_account` by `pluggy_account_id`; another person's is
   refused like an account that matches nothing, and without the owners published every upload is 503.
 - Reads the transactions of a month from `fact_transaction_classified` in `<workspace>/data/curated`,
-  only the columns in `COLUNAS` (`ninho/financas/leitura.py::transacoes_do_mes`).
+  only the columns in `COLUNAS`, plus `"revisado": bool` on each item: whether the person whose rows these are has
+  the mark "revisado" on it (`ninho/financas/leitura.py::transacoes_do_mes`, `revisoes.py::lidos`; always false for
+  `?pessoa=sem-dono`).
 - Builds the summary of a month (`GET /api/financas/resumo`) from `report_saude`, `report_saude_categoria`, `report_liquidity`, `report_investimentos`, `report_cartao` and the cash lines of `fact_transaction_classified`, doing the sums the screen would otherwise do (a bar's `largura` never goes below 0; categories of equal value come in reading order, accents and case aside; `na_conta_corrigido` says the cash counts a calculated balance, false on a `report_liquidity` from before that column, df-27rx1; `na_conta_nao_fecha` the same for a balance that does not close and was not corrected, df-19vnu) (`ninho/financas/leitura.py::resumo`, `::_alfabetica`).
 - Reads the logged person's corrections, categories and edits version, and compares it with the version of
   hers the pipeline last applied (her row of `edicao_aplicada`, df-8x0m.23.6.8.5) to say whether an edit is pending
@@ -47,6 +49,12 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   published is 404 and none of the list is changed; an empty list, a missing field or a non-text id is the fixed 422 that
   does not say the body back; `?pessoa=` of anyone else, the admin included, is 403
   (`ninho/financas/revisoes.py::marcar`, `::desmarcar`, `::revisados`; `rotas.py::revisar`, `::desrevisar`).
+- Counts the "para revisar" (`GET /api/financas/revisoes` answers `{"para_revisar": N}`): the ids of the person's
+  published transactions, over all months (one read of the lake, `leitura.py::ids_publicados`), minus her marks. A mark
+  whose id is no longer published does not count and is not deleted. The read opens the app database read-only
+  and, with no file or no table, nobody reviewed anything: it never creates either. The admin reads another person's
+  count and flags with `?pessoa=<id>`; `?pessoa=sem-dono` is 0; anyone else asking for another person is 403; the
+  published table missing is 503 (`revisoes.py::lidos`; `rotas.py::para_revisar`, `::transacoes`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
