@@ -94,7 +94,7 @@ def _seed_cleansed(tmp_path: Path, transactions: list[dict] | None = None) -> No
 
 def _seed_dim_account(tmp_path: Path, mapping: dict | None = None) -> None:
     """mapping: pluggy_account_id -> (account_uuid, institution). dim_account shape per U3:
-    account_uuid, pluggy_account_id, name, institution, type, currency."""
+    account_uuid, pluggy_account_id, name, institution, type, currency, pessoa (nobody's)."""
     if mapping is None:
         mapping = {"acc-bank": ("acme-checking", "Banco Fictício")}
     df = pl.DataFrame(
@@ -105,10 +105,11 @@ def _seed_dim_account(tmp_path: Path, mapping: dict | None = None) -> None:
             "institution": [inst for _, inst in mapping.values()],
             "type": ["BANK" for _ in mapping],
             "currency": ["BRL" for _ in mapping],
+            "pessoa": [None for _ in mapping],
         },
         schema={
             "account_uuid": pl.Utf8, "pluggy_account_id": pl.Utf8, "name": pl.Utf8,
-            "institution": pl.Utf8, "type": pl.Utf8, "currency": pl.Utf8,
+            "institution": pl.Utf8, "type": pl.Utf8, "currency": pl.Utf8, "pessoa": pl.Utf8,
         },
     )
     _delta_util.seed(tmp_path, "curated", "dim_account", df)

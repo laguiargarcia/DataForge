@@ -131,11 +131,13 @@ def test_per_owner_gives_each_owner_only_its_rows_and_puts_them_back_in_order(tm
     assert ns["per_owner"](df.clear(), apply).columns == ["id", "pessoa", "by"]
 
 
-def test_account_owners_reads_dim_account_and_one_from_before_the_column_has_none(tmp_path):
+def test_account_owners_reads_dim_account_and_one_without_the_column_stops_the_run(tmp_path):
+    # df-8x0m.23.6.8.15: 'no owner column' read as 'nobody owns anything' emptied every screen in silence.
     ns = _load_functions(tmp_path)
     dim = pl.DataFrame({"account_uuid": ["a", "b"], "pessoa": ["pessoa-ana", None]})
     assert ns["account_owners"](dim) == {"a": "pessoa-ana"}
-    assert ns["account_owners"](dim.drop("pessoa")) == {}
+    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="pessoa"):
+        ns["account_owners"](dim.drop("pessoa"))
 
 
 # --- the owner of each bank connection (df-8x0m.23.6.8.13) ------------------------------------------
@@ -155,7 +157,6 @@ def test_a_connection_has_an_owner_only_when_all_its_accounts_have_that_one_owne
                        orient="row")
     esperado = {f"item-{i}": donos[0] for i, donos in enumerate(itens) if donos[0] and set(donos) == {donos[0]}}
     assert ns["item_owners"](ids, dim) == esperado
-    assert ns["item_owners"](ids, dim.drop("pessoa")) == {}
 
 
 def test_an_old_account_id_counts_as_its_current_account(tmp_path):

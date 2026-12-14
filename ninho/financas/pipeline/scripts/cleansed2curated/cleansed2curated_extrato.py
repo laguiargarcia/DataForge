@@ -77,7 +77,8 @@ por_arquivo = pl.DataFrame(lidos, orient="row", schema={
 # As tabelas são por account_uuid, como as outras do curated; dim_account leva do id do Pluggy até ele, e dá o
 # dono da conta (pessoa, nula para conta sem dono; df-8x0m.23.6.8.4).
 dim_account = (read_delta_table(args.target, "dim_account") if lidos
-               else pl.DataFrame(schema={"pluggy_account_id": pl.String, "account_uuid": pl.String}))
+               else pl.DataFrame(schema={"pluggy_account_id": pl.String, "account_uuid": pl.String,
+                                         OWNER: pl.String}))
 contas_uuid = dim_account.select(pl.col("pluggy_account_id").alias("account_id"), "account_uuid")
 donos = account_owners(dim_account)
 extrato = with_owner(extrato.join(contas_uuid, on="account_id", how="left"), donos).select(EXTRATO_COLUMNS)

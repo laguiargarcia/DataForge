@@ -98,7 +98,8 @@ def _seed_cleansed(tmp_path, txns: list[dict]):
     dim = pl.DataFrame({
         "account_uuid": ["u-bank", "u-card"],
         "pluggy_account_id": ["acc-bank", "acc-card"],
-    })
+        "pessoa": [None, None],
+    }, schema_overrides={"pessoa": pl.Utf8})
     _delta_util.seed(tmp_path, "curated", "dim_account", dim)
 
 
@@ -152,7 +153,8 @@ def test_c2c_fails_fast_without_v3_carried_columns(tmp_path):
     dim = pl.DataFrame({
         "account_uuid": ["u-bank", "u-card"],
         "pluggy_account_id": ["acc-bank", "acc-card"],
-    })
+        "pessoa": [None, None],
+    }, schema_overrides={"pessoa": pl.Utf8})
     _delta_util.seed(tmp_path, "curated", "dim_account", dim)
 
     with pytest.raises(RuntimeError, match="v3 carried columns"):

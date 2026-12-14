@@ -104,7 +104,7 @@ for a in accounts:
     })
 
 # Whose each account is: the admin's mark in the edits database (contas_donos, read-only;
-# df-8x0m.23.6.8.4). No database or no table yet: nobody owns any account.
+# df-8x0m.23.6.8.4). No database or no table yet: nobody owns any account, and DIM_ACCOUNT_RULES warns.
 with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
     owners = ler_donos(conn)
 

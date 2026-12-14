@@ -161,7 +161,7 @@ DIM_ACCOUNT = pl.DataFrame({
     "account_uuid": ["banco-ficticio-checking-0001", "banco-ficticio-credit-0002"],
     "pluggy_account_id": ["acc0", "acc1"], "name": ["Banco Fictício Conta Corrente", "Banco Fictício Cartão"],
     "institution": ["Banco Fictício", "Banco Fictício"], "type": ["BANK", "CREDIT"], "currency": ["BRL", "BRL"],
-    "pessoa": ["pessoa-ana", None]})   # the owner (df-8x0m.23.6.8.4); the card has none
+    "pessoa": ["pessoa-ana", "pessoa-ana"]})   # the owner (df-8x0m.23.6.8.4); one unmarked is a warning
 
 FACT_ROWS = {  # id -> (accountId, txn_type, amount)
     "t0": ("acc0", "DEBIT", -12.5), "t1": ("acc0", "CREDIT", 2500.0),

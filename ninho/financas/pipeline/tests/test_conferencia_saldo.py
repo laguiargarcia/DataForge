@@ -546,7 +546,8 @@ def test_task_segue_a_conta_que_o_pluggy_recriou_sob_id_nova(tmp_path):
                          ("t2", "2026-06-03T03:00:00.000Z", "2026-06-03")))
     _delta_util.seed(tmp_path, "cleansed", "transactions", _transactions(*TXNS))
     _delta_util.seed(tmp_path, "curated", "dim_account", pl.DataFrame(
-        {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"]}))
+        {"pluggy_account_id": [BANK], "account_uuid": ["banco-conta-0001"], "pessoa": [None]},
+        schema_overrides={"pessoa": pl.String}))
     _run(tmp_path, 4)
     out = _delta_util.read(tmp_path, "curated", "conferencia_saldo").sort("ate")
     assert out.select("account_uuid", "coletado_em", "diferenca").rows() == [

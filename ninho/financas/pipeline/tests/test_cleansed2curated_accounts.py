@@ -1,3 +1,4 @@
+import json
 from contextlib import closing
 from pathlib import Path
 
@@ -38,6 +39,11 @@ def _run(tmp_path: Path, cfg: Path) -> None:
 
 def _read_dim(tmp_path: Path) -> list[dict]:
     return _delta_util.read(tmp_path, "curated", "dim_account").sort("account_uuid").to_dicts()
+
+
+def _owner_findings(tmp_path: Path) -> list[tuple[str, list]]:
+    findings = json.loads((tmp_path / "validation" / "curated.dim_account.json").read_text())["findings"]
+    return [(f["rule"], sorted(f["keys"])) for f in findings if "owner" in f["rule"]]
 
 
 def test_bank_checking_derivation(tmp_path):
@@ -213,13 +219,27 @@ def test_the_owner_marked_in_the_edits_database_is_stamped_and_an_account_withou
     _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
     owners = {r["account_uuid"]: r["pessoa"] for r in _read_dim(tmp_path)}
     assert owners == {"banco-ficticio-checking-1236": "pessoa-ana", "banco-modelo-checking-2466": None}
+    # df-8x0m.23.6.8.20: the account nobody marked is a data warning, named by its id (never account_uuid)
+    assert _owner_findings(tmp_path) == [("account has no owner", ["p-2"])]
 
 
-def test_without_an_edits_database_every_account_flows_with_no_owner(tmp_path):
+def test_every_account_with_an_owner_gives_no_owner_warning(tmp_path):
+    _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        marcar_dono(conn, "banco-ficticio-checking-1236", "pessoa-ana")
+        marcar_dono(conn, "banco-modelo-checking-2466", "pessoa-bia")
+    _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
+    assert _owner_findings(tmp_path) == []
+
+
+def test_without_an_edits_database_every_account_flows_with_no_owner_and_a_warning_says_why(tmp_path):
     _seed_cleansed_accounts(tmp_path, _TWO_ACCOUNTS)
     _run(tmp_path, _write_institutions(tmp_path, {"901": "Banco Fictício", "902": "Banco Modelo"}))
     assert [r["pessoa"] for r in _read_dim(tmp_path)] == [None, None]
     assert not (tmp_path / "banco_app").exists()   # the pipeline only reads the edits database
+    # df-8x0m.23.6.8.15: every owner null is a data warning naming the cause, not a silent empty screen
+    assert _owner_findings(tmp_path) == [
+        ("no account has an owner: edits database missing or nobody marked", ["p-1", "p-2"])]
 
 
 def test_multi_institution_resolves_per_bank_code(tmp_path):

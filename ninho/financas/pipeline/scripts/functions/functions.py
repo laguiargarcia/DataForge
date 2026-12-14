@@ -1083,6 +1083,12 @@ TOTALS_CONSERVED_RULES = ROWS_CARRIED_RULES + [
      (pl.col("total_after") - pl.col("total_before")).abs() > MONEY_TOLERANCE),
 ]
 
+# The owner of each account (df-8x0m.23.6.8.4; docs/architecture-v2/people-and-visibility.md, "Finances per
+# person"): the id of a ninho person, or null for an account nobody marked yet. dim_account takes it from the
+# edits database (contas_donos), and so does classify; every other table per transaction or per account
+# takes it from dim_account. A row without an owner is written like any other: nothing is dropped.
+OWNER = "pessoa"
+
 # cleansed -> curated, before each write.
 DIM_ACCOUNT_RULES = [
     null_rule("pluggy_account_id"),
@@ -1096,21 +1102,21 @@ DIM_ACCOUNT_RULES = [
     # cleansed2curated_accounts.py falls back to an 'unknown' institution with a printed warning only.
     ("institution is a placeholder", SUSPICIOUS, pl.col("institution").str.starts_with("unknown")),
     mojibake_rule("institution"),
+    # An account nobody marked is nobody's: no dictionary classifies it, its card payments pair with no
+    # one's, and no screen but the admin's shows it (df-8x0m.23.6.8.20). The admin marks it in the panel.
+    ("account has no owner", SUSPICIOUS, pl.col(OWNER).is_null() & pl.col(OWNER).is_not_null().any()),
+    # No owner at all: the edits database was not found where the banco_app connection points, or it has
+    # no contas_donos yet. Every table then has a null owner and every screen but the admin's is empty
+    # (df-8x0m.23.6.8.15).
+    ("no account has an owner: edits database missing or nobody marked", SUSPICIOUS,
+     pl.col(OWNER).is_null().all()),
 ]
-
-# The owner of each account (df-8x0m.23.6.8.4; docs/architecture-v2/people-and-visibility.md, "Finances per
-# person"): the id of a ninho person, or null for an account nobody marked yet. dim_account takes it from the
-# edits database (contas_donos), and so does classify; every other table per transaction or per account
-# takes it from dim_account. A row without an owner is written like any other: nothing is dropped.
-OWNER = "pessoa"
 
 
 def account_owners(dim_account):
-    """account_uuid -> pessoa of each account dim_account gives an owner. A dim_account written before the
-    column existed gives none: a job that reads it without rebuilding it (extrato) still runs until the
-    next daily run does."""
-    if OWNER not in dim_account.columns:
-        return {}
+    """account_uuid -> pessoa of each account dim_account gives an owner. A dim_account without the column
+    stops the run (polars names the missing column): read as 'nobody owns anything', it would empty every
+    screen but the admin's in silence (df-8x0m.23.6.8.15)."""
     return dict(dim_account.filter(pl.col(OWNER).is_not_null()).select("account_uuid", OWNER).iter_rows())
 
 
