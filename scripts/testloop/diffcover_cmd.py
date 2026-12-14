@@ -4,7 +4,7 @@ Runs each suite as CI does, each in its own pytest process: the engine tests (te
 tests of each workspace that has its own pytest.ini (tests-getfinance; df-xkhx.3: a workspace's `tests`
 package cannot share a process with the engine's). Each measures branch coverage of dataforge/ and
 ninho/ (df-0gtj.1); the engine's also of the repo's scripts/ (df-0gtj.2), a workspace's of its own. Then diff-cover on the change against a
-branch, over all their reports (default origin/main; committed, staged and unstaged edits): a line
+branch, over all their reports (default origin/main; committed, staged and unstaged edits, and new files not yet added; df-7y38o): a line
 is listed only when every report that measures it says it was not run, so measuring a folder in
 more than one suite adds no false finding.
 Exit 0 every changed line and branch is covered, 1 some are not (listed), 2 the tests failed or a
@@ -59,7 +59,7 @@ def main(config: Config, compare_branch: str) -> int:
             reports.append(str(xml))
         diff = _run([
             config.python, "-m", "diff_cover.diff_cover_tool", *reports, f"--compare-branch={compare_branch}",
-            "--branch-coverage", "--fail-under=100",
+            "--branch-coverage", "--fail-under=100", "--include-untracked",
         ], config, env)
     print(diff.stdout, end="")
     print(diff.stderr, end="", file=sys.stderr)

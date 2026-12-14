@@ -66,7 +66,7 @@ def test_commands_run_the_engine_tests_with_branch_coverage_and_judge_every_line
     assert {f"--cov={folder}" for folder in [*diffcover_cmd.PRODUCT, diffcover_cmd.TOOLING]} <= set(tests)
     assert tests[tests.index("-m", 3) + 1] == "not integration"
     assert diff[:3] == ["py", "-m", "diff_cover.diff_cover_tool"]
-    assert {"--compare-branch=main", "--branch-coverage", "--fail-under=100"} <= set(diff)
+    assert {"--compare-branch=main", "--branch-coverage", "--fail-under=100", "--include-untracked"} <= set(diff)
     assert env["QT"] == "offscreen"
     assert Path(env["COVERAGE_FILE"]).parent == Path(diff[3]).parent  # the data stays in the temp dir
 

@@ -604,12 +604,12 @@ def test_diff_cover_judges_a_workspaces_scripts_with_its_own_tests(change_repo):
 # tooling's are: its untested file must be listed too, not left out of the report.
 @pytest.mark.parametrize(("folder", "package"), [(PRODUCT[-1], True), (TOOLING, True), (f"{TOOLING}/sub", False)])
 def test_diff_cover_judges_the_product_and_the_tools_with_the_engine_tests(change_repo, folder, package):
-    """A new line of the folder no test runs is listed, as tests-shard measures it in CI."""
+    """A new line of the folder no test runs is listed, as tests-shard measures it in CI, even before
+    `git add` (df-7y38o: the new file is untracked)."""
     (change_repo / folder).mkdir(parents=True)
     if package:
         (change_repo / folder / "__init__.py").write_text("")
     (change_repo / folder / "casa.py").write_text("def nome():\n    return 'casa'\n")
-    _git(change_repo, "add", folder)  # staged: diff-cover does not read untracked files
     proc = run(change_repo, "diff-cover", "--compare-branch", "main")
     assert proc.returncode == 1, proc.stdout + proc.stderr
     assert f"{folder}/casa.py" in proc.stdout
