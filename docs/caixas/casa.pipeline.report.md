@@ -25,7 +25,12 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 - `classify` routes every live transaction to a category with the dictionary, the rules and the
   per-transaction corrections (the edits) of the owner of its account (`classify.py::classificada`,
   `functions.py::per_owner`; df-8x0m.23.6.8.5): the same description may fall in different categories for
-  two people, and one person's correction never reaches another's transaction. A transaction of an account
+  two people, and one person's correction never reaches another's transaction. A correction follows the group
+  of its transaction (`curated.vivo_do_id`, `ninho/financas/regras/classificacao.py::no_vivo`, DataForge df-5exw.6):
+  one made on a pending that a posted one replaced, or on the old id of a recreated account, applies to the live
+  id; with corrections on two ids of a group, the live id's wins, else the one of the newer `primeira_coleta`, else
+  the larger id. Until the first daily run writes `vivo_do_id`, each correction applies to its own id only. The
+  screens and the rule-effect count of the server do not follow the group yet. A transaction of an account
   nobody owns gets nobody's edits (only the pipeline's tags and the side's default). It then records, per
   person, the edits version it used (`classify.py::aplicada`, df-cns.8) so the screen can say "edits not applied
   yet" to that person only ([edits](../architecture-v2/edits.md), "Edits per person").

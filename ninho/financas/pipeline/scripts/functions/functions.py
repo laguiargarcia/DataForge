@@ -1030,20 +1030,25 @@ CLEANSED_TRANSACTIONS_RULES = [
 ]
 
 
-def vale_como_ends(saidas, vivos):
-    # Each saída (id, vale_como) with `termina`: its vale_como chain, followed to the first id that is not a
-    # saída with a vale_como, ends on a kept id (`vivos`) or on a saída without vale_como (df-5exw). A chain
-    # that loops or points at an unknown id does not end.
+def vale_como_fim(saidas):
+    # Each saída (id, vale_como) with `fim`: the first id of its vale_como chain that is not a saída with a
+    # vale_como (df-5exw); null when the chain loops.
     proximo = {i: v for i, v in saidas.select("id", "vale_como").iter_rows() if v is not None}
-    validos = set(vivos) | set(saidas["id"])
 
-    def termina(i):
+    def fim(i):
         for _ in range(len(proximo) + 1):
             if i not in proximo:
-                return i in validos
+                return i
             i = proximo[i]
-        return False
-    return saidas.select("id", pl.col("id").map_elements(termina, return_dtype=pl.Boolean).alias("termina"))
+        return None
+    return saidas.select("id", pl.col("id").map_elements(fim, return_dtype=pl.Utf8).alias("fim"))
+
+
+def vale_como_ends(saidas, vivos):
+    # Each saída with `termina`: its vale_como chain ends on a kept id (`vivos`) or on a saída without
+    # vale_como. A chain that loops or points at an unknown id does not end.
+    validos = pl.Series(list(set(vivos) | set(saidas["id"])), dtype=pl.Utf8).implode()
+    return vale_como_fim(saidas).select("id", pl.col("fim").is_in(validos).fill_null(False).alias("termina"))
 
 
 # raw -> cleansed: vale_como_ends over cleansed.transactions_saidas.

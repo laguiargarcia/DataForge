@@ -90,6 +90,7 @@ def _seed_cleansed(tmp_path: Path, transactions: list[dict] | None = None) -> No
 
     df = pl.DataFrame(data_dict, schema=schema_dict).with_columns(pl.col("date").str.to_date())
     _delta_util.seed(tmp_path, "cleansed", "transactions", df)
+    _delta_util.seed_saidas(tmp_path)
 
 
 def _seed_dim_account(tmp_path: Path, mapping: dict | None = None) -> None:
@@ -157,6 +158,22 @@ def test_account_uuid_resolved_from_dim_account(tmp_path):
 
     row = _read_fact(tmp_path)[0]
     assert row["account_uuid"] == "acme-checking", "fact carries dim surrogate, not Pluggy accountId"
+
+
+def test_vivo_do_id_maps_each_id_that_left_for_a_live_one_to_the_end_of_its_chain(tmp_path):
+    # df-5exw.6: s1 -> s2 -> A ends on the live A; s3 left with no vale_como and s4 -> s3 ends on it, so
+    # neither has a live id; the live A is not in the map (an id outside it is its own live one).
+    _seed_cleansed(tmp_path, transactions=[
+        {"id": "A", "date": "2026-01-01", "amount": 10.0, "category": "Food",
+         "description": "x", "accountId": "acc-bank", "account_type": "BANK"},
+    ])
+    _delta_util.seed_saidas(tmp_path, [("s1", "s2", "2026-01-01"), ("s2", "A", "2026-01-02T10:00:00Z"),
+                                       ("s3", None, "2026-01-03"), ("s4", "s3", "2026-01-04")])
+    _seed_dim_account(tmp_path)
+    _run(tmp_path)
+
+    assert _delta_util.read(tmp_path, "curated", "vivo_do_id").sort("id").rows() == [
+        ("s1", "A", "2026-01-01"), ("s2", "A", "2026-01-02T10:00:00Z")]
 
 
 def test_transaction_of_an_account_missing_from_dim_account_is_refused(tmp_path):

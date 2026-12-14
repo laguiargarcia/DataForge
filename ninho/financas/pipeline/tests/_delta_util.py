@@ -70,6 +70,12 @@ def seed(tmp_path, layer, table, df):
                    delta_write_options={"schema_mode": "overwrite"})
 
 
+def seed_saidas(tmp_path, rows=()):
+    """cleansed.transactions_saidas with the columns cleansed2curated reads: (id, vale_como, primeira_coleta) rows."""
+    seed(tmp_path, "cleansed", "transactions_saidas", pl.DataFrame(
+        list(rows), schema={"id": pl.Utf8, "vale_como": pl.Utf8, "primeira_coleta": pl.Utf8}, orient="row"))
+
+
 def read(tmp_path, layer, table):
     return pl.read_delta(str(tmp_path / layer / table))
 
