@@ -735,9 +735,8 @@ curl -b ninho.cookies -X POST http://127.0.0.1:8100/api/lista/limpar-comprados  
 seen and edited by everyone, in the tables `desejos_desejos` and `desejos_anotacoes` of
 `NINHO_BANCO`. A wish is `{id, titulo, lista_id, de_quem, adicionado_por, realizado, realizado_em,
 criado_em, anotacoes: [{id, texto, link}], presente}`: `de_quem` is the owner of its list, the id of a
-person (`/api/pessoas`) or `null` for both. Until df-q0f5n.6 a wish may still be added or moved with
-`de_quem` in place of `lista_id` (the old way: it goes to that owner's 'desejos' list; an empty text
-is `null`, any other value 422); `link` is true when the whole note is an
+person (`/api/pessoas`) or `null` for both. A wish is added and moved by `lista_id` only: `de_quem` in
+a body is 422; `link` is true when the whole note is an
 http or https address with a host (never `javascript:`, `ftp:` or text around it). Title up to 200
 characters, note up to 2000, at most 50 notes per wish, no tab, line break or other control
 character (422). Marking fulfilled keeps the first time; unmarking clears it. Deleting a wish deletes

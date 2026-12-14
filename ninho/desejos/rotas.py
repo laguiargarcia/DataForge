@@ -21,15 +21,13 @@ Conexao = Annotated[sqlite3.Connection, Depends(conexao)]
 
 class NovoDesejo(BaseModel, extra="forbid"):   # a misspelt field is 422, not silently ignored
     titulo: str
-    lista_id: str | None = None
-    de_quem: str | None = None   # the old way, in place of lista_id, until df-q0f5n.6
+    lista_id: str
     anotacoes: list[str] = []
 
 
 class Edicao(BaseModel, extra="forbid"):
     titulo: str | None = None
     lista_id: str | None = None
-    de_quem: str | None = None   # the old way, in place of lista_id, until df-q0f5n.6
     realizado: StrictBool | None = None   # only JSON true or false
 
 

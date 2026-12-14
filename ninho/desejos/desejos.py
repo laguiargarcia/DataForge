@@ -17,12 +17,12 @@ who no longer has the module counts as no mark: nobody sees it and another perso
 The lists (df-q0f5n): ``desejos_listas`` holds lists, each with a name, icon, colour, a type
 ('desejos' or 'simples') and an owner (a person, or None for both). The first use of a database from
 before the lists migrates it, once: the three parts become three 'desejos' lists named 'Desejos', one
-per owner, every wish gets the ``lista_id`` of its owner's and the column ``de_quem`` of the wishes is
-dropped. Until the screen of the lists is served (df-q0f5n.6), adding or moving a wish by ``de_quem``
-still works: it goes to that owner's 'desejos' list (``_lista_de``).
+per owner, every wish gets the ``lista_id`` of its owner's (``_lista_de``) and the column ``de_quem`` of
+the wishes is dropped. A wish is added and moved by ``lista_id`` only (df-q0f5n.6).
 
 A list of a person may be hidden from another person of the house (``escondida_de``, df-q0f5n.3): to
-that person it is a list that does not exist, and so are its wishes. Every read by id of a list, and
+that person it is a list that does not exist, and so are its wishes, so that person's mark on one
+of them is deleted when it is hidden or the wish moves onto it (df-q0f5n.8). Every read by id of a list, and
 of a wish through its list, goes through ``_VISIVEIS``, which takes the person asking as its first
 parameter; the other reads of the lists (the migration, ``_lista_de``, the end of the order) never
 depend on a hidden list."""
@@ -176,7 +176,7 @@ def _inserir_lista(conn: sqlite3.Connection, lista: Mapping[str, object]) -> str
 
 
 def _lista_de(conn: sqlite3.Connection, dono: str | None) -> str:
-    """The 'desejos' list of <dono> that a wish of the migration or of ``de_quem`` goes to: the first in the order
+    """The 'desejos' list of <dono> that a wish of the migration goes to: the first in the order
     that is neither archived nor hidden from anyone (the owner of a wish of both must keep seeing it),
     or a new one named 'Desejos' when that owner has none (on migrating, or after it was deleted)."""
     linha = conn.execute("SELECT id FROM desejos_listas WHERE tipo = 'desejos' AND dono IS ? AND NOT arquivada "
@@ -217,13 +217,13 @@ def _anotacao(texto: object) -> str:
     return _texto(texto, LIMITE_ANOTACAO, "a anotação")
 
 
-def _dono(de_quem: object, pessoas: Collection[str], campo: str = "de_quem") -> str | None:
+def _dono(pessoa: object, pessoas: Collection[str], campo: str) -> str | None:
     """The id of a person of the house, or None (empty also) for both; Invalido for anyone else."""
-    if de_quem is None or (isinstance(de_quem, str) and not de_quem.strip()):
+    if pessoa is None or (isinstance(pessoa, str) and not pessoa.strip()):
         return None
-    if not isinstance(de_quem, str) or de_quem.strip() not in pessoas:
+    if not isinstance(pessoa, str) or pessoa.strip() not in pessoas:
         raise Invalido(f"{campo} não é uma pessoa da casa")
-    return de_quem.strip()
+    return pessoa.strip()
 
 
 def e_link(texto: str) -> bool:
@@ -284,14 +284,6 @@ def _inserir_anotacoes(conn: sqlite3.Connection, desejo_id: str, textos: Iterabl
                      (uuid.uuid4().hex, desejo_id, texto, _agora()))
 
 
-def _dono_antigo(pedido: Mapping[str, object], casa: Casa) -> tuple[str | None] | None:
-    """``(owner,)`` when <pedido> gives ``de_quem`` (the old way, until df-q0f5n.6), checked; None
-    when it does not; Invalido when it gives ``lista_id`` too."""
-    if "lista_id" in pedido and "de_quem" in pedido:
-        raise Invalido("lista_id e de_quem não vão juntos")
-    return (_dono(pedido["de_quem"], casa.nomes),) if "de_quem" in pedido else None
-
-
 def _destino(conn: sqlite3.Connection, lista_id: object, eu: str) -> tuple[str, str | None, str]:
     """The id, owner and type of the list <lista_id>; Invalido when <eu> sees no such list."""
     linha = conn.execute(f"SELECT id, dono, tipo FROM {_VISIVEIS} WHERE id = ?",  # noqa: S608 -- a fixed subquery
@@ -304,11 +296,13 @@ def _destino(conn: sqlite3.Connection, lista_id: object, eu: str) -> tuple[str, 
 def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, casa: Casa) -> dict:
     """A new wish, not fulfilled, added by <eu>, from <pedido>: ``titulo``, ``lista_id`` and,
     optionally, ``anotacoes`` (texts, kept in that order). Titles and notes lose the spaces at their
-    ends. Until df-q0f5n.6, ``de_quem`` in place of ``lista_id`` puts it on that owner's 'desejos'
-    list."""
-    if "lista_id" not in pedido and "de_quem" not in pedido:
+    ends."""
+    desconhecidos = sorted(set(pedido) - {"titulo", "lista_id", "anotacoes"})
+    if desconhecidos:
+        raise Invalido(f"campo desconhecido: {', '.join(desconhecidos)}")
+    if "lista_id" not in pedido:
         raise Invalido("falta lista_id")
-    titulo, antigo = _titulo(pedido.get("titulo")), _dono_antigo(pedido, casa)
+    titulo = _titulo(pedido.get("titulo"))
     anotacoes = pedido.get("anotacoes") or []
     if not isinstance(anotacoes, list):
         raise Invalido("anotacoes tem de ser uma lista de textos")
@@ -318,7 +312,7 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
     id_ = uuid.uuid4().hex
     _tabelas(conn, casa)
     with _escrita(conn):
-        lista_id = _lista_de(conn, antigo[0]) if antigo else _destino(conn, pedido["lista_id"], eu)[0]
+        lista_id = _destino(conn, pedido["lista_id"], eu)[0]
         conn.execute("INSERT INTO desejos_desejos (id, titulo, lista_id, adicionado_por, criado_em) VALUES (?, ?, ?, ?, ?)",
                      (id_, titulo, lista_id, casa.nomes.get(eu, ""), _agora()))
         _inserir_anotacoes(conn, id_, textos)
@@ -328,15 +322,13 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
 def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str,
            casa: Casa) -> dict:
     """Change what <mudancas> gives of a wish: ``titulo``, ``lista_id`` (moving it to that list) or
-    ``realizado``. Fulfilling keeps the time (the first one, when it already was); undoing clears it.
-    Until df-q0f5n.6, ``de_quem`` moves it to that owner's 'desejos' list when it is someone else's."""
-    desconhecidos = sorted(set(mudancas) - {"titulo", "lista_id", "de_quem", "realizado"})
+    ``realizado``. Fulfilling keeps the time (the first one, when it already was); undoing clears it."""
+    desconhecidos = sorted(set(mudancas) - {"titulo", "lista_id", "realizado"})
     if desconhecidos:
         raise Invalido(f"campo desconhecido: {', '.join(desconhecidos)}")
     validos: dict[str, object] = {}
     if "titulo" in mudancas:
         validos["titulo"] = _titulo(mudancas["titulo"])
-    antigo = _dono_antigo(mudancas, casa)
     if "realizado" in mudancas:
         if not isinstance(mudancas["realizado"], bool):
             raise Invalido("realizado tem de ser verdadeiro ou falso")
@@ -346,8 +338,6 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
         dono = _da_lista(conn, id_, eu)[0]
         if "lista_id" in mudancas:
             _mover(conn, id_, dono, _destino(conn, mudancas["lista_id"], eu))
-        elif antigo and antigo[0] != dono:
-            _mover(conn, id_, dono, (_lista_de(conn, antigo[0]), antigo[0], "desejos"))
         for coluna, valor in validos.items():   # the column names come from the keys above, never from outside
             conn.execute(f"UPDATE desejos_desejos SET {coluna} = ? WHERE id = ?", (valor, id_))  # noqa: S608 -- a fixed column name
         if "realizado" in validos:
@@ -366,10 +356,13 @@ def _da_lista(conn: sqlite3.Connection, id_: str, eu: str) -> tuple[str | None, 
 
 def _mover(conn: sqlite3.Connection, id_: str, dono: str | None, destino: tuple[str, str | None, str]) -> None:
     """Put the wish <id_> of <dono> on the list <destino> (id, owner, type). Its mark stays only on a
-    'desejos' list of the same owner: the one who would give it may be the new owner."""
+    'desejos' list of the same owner (the one who would give it may be the new owner) that is not
+    hidden from who marked it (who could no longer see it nor undo it)."""
     lista_id, novo_dono, tipo = destino
     if (tipo, novo_dono) != ("desejos", dono):
         conn.execute("DELETE FROM desejos_presentes WHERE desejo_id = ?", (id_,))
+    conn.execute("DELETE FROM desejos_presentes WHERE desejo_id = ? "
+                 "AND quem = (SELECT escondida_de FROM desejos_listas WHERE id = ?)", (id_, lista_id))
     conn.execute("UPDATE desejos_desejos SET lista_id = ? WHERE id = ?", (lista_id, id_))
 
 
@@ -537,9 +530,9 @@ def criar_lista(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str,
 
 def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str, casa: Casa) -> dict:
     """Change what <mudancas> gives of a list <eu> sees: ``escondida_de`` (so only who is not hidden
-    from it changes who is) or any of ``_EDITAVEIS``. Turning
-    'simples' deletes the marks of its wishes, in the same transaction: they do not come back when it
-    turns 'desejos' again."""
+    from it changes who is) or any of ``_EDITAVEIS``. In the same transaction, turning 'simples'
+    deletes the marks of its wishes, and hiding it from a person deletes that person's: they do not
+    come back when it turns 'desejos' again or stops being hidden."""
     desconhecidos = sorted(set(mudancas) - {*_EDITAVEIS, "escondida_de"})
     if desconhecidos:
         raise Invalido(f"campo desconhecido ou que não muda: {', '.join(desconhecidos)}")
@@ -554,6 +547,9 @@ def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, obje
         if validos.get("tipo") == "simples":
             conn.execute("DELETE FROM desejos_presentes WHERE desejo_id IN (SELECT id FROM desejos_desejos WHERE lista_id = ?)",
                          (id_,))
+        if validos.get("escondida_de") is not None:
+            conn.execute("DELETE FROM desejos_presentes WHERE quem = ? "
+                         "AND desejo_id IN (SELECT id FROM desejos_desejos WHERE lista_id = ?)", (validos["escondida_de"], id_))
     return _uma_lista(conn, id_, eu)
 
 
