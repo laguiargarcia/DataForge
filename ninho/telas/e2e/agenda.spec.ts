@@ -29,7 +29,7 @@ const evento = (e: Partial<Evento> & { id: string }): Evento & { fonte: string }
 })
 
 const resposta = (eventos: unknown[], resto: object = {}) =>
-  ({ eventos, copiado_em: null, desatualizada: false, sem_conta: false, ...resto })
+  ({ eventos, copiado_em: null, desatualizada: false, reautorizar: [], sem_conta: false, ...resto })
 
 async function simular(page: Page, corpo: (url: URL) => unknown | Promise<unknown>) {
   const pedidos: URL[] = []
@@ -100,6 +100,17 @@ test('uma cópia desatualizada ganha um aviso discreto com a hora dela, e os eve
   await page.goto('')
   await expect(eventosDe(page)).toContainText('Dentista')
   await expect(eventosDe(page)).toContainText(/A agenda pode estar desatualizada: a última cópia é de \d\d\/\d\d às 12:32\./)
+})
+
+test('uma conta que o Google não aceita mais pede para ser autorizada de novo, e a cópia segue na tela', async ({ page }) => {
+  const pessoas = (await (await page.context().request.get('api/pessoas')).json()).pessoas as { id: string; nome: string }[]
+  const ana = pessoas.find(p => p.nome === 'ana')!.id
+  await simular(page, () => resposta([evento({ id: 'a', titulo: 'Dentista' })],
+    { desatualizada: true, reautorizar: [ana], copiado_em: `${HOJE}T15:32:00+00:00` }))
+  await page.goto('')
+  await expect(eventosDe(page)).toContainText('Dentista')
+  await expect(eventosDe(page)).toContainText(/O Google não aceita mais a conta de ana: ela precisa ser autorizada de novo no servidor da casa\. Até lá, a agenda mostra a última cópia, de \d\d\/\d\d às 12:32\./)
+  await expect(eventosDe(page)).not.toContainText('pode estar desatualizada')
 })
 
 test('se a leitura falha, a tela diz por quê e tenta de novo', async ({ page }) => {

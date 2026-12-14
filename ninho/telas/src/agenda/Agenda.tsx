@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  agruparPorDia, copiadoEm, filtrar, filtros, janela, lerEventos, quemE, semEventos, tituloDe, tituloDoDia, TODOS,
+  agruparPorDia, aviso, copiadoEm, filtrar, filtros, janela, lerEventos, quemE, semEventos, tituloDe, tituloDoDia, TODOS,
   type Agenda as Resposta, type Dia, type EventoDoDia,
 } from './api'
 import { lerPessoas, type Pessoa } from '../pessoas'
@@ -54,14 +54,6 @@ function DiaDeEventos({ dia, hoje, pessoas }: Readonly<{ dia: Dia; hoje: string;
   )
 }
 
-function Desatualizada({ copiadoEm: quando }: Readonly<{ copiadoEm: string | null }>) {
-  return (
-    <p className="m-0 rounded-[20px] bg-ativa px-4 py-3 text-[14px] text-texto break-words">
-      A agenda pode estar desatualizada{quando ? `: a última cópia é de ${quando}` : ''}.
-    </p>
-  )
-}
-
 function Eventos({ dados, escolha }: Readonly<{ dados: Dados; escolha: string }>) {
   const { agenda, pessoas, hoje, ultimo } = dados
   if (agenda.sem_conta) {
@@ -72,9 +64,10 @@ function Eventos({ dados, escolha }: Readonly<{ dados: Dados; escolha: string }>
     )
   }
   const dias = agruparPorDia(filtrar(agenda.eventos, escolha), hoje, ultimo)
+  const texto = aviso(agenda, pessoas, copiadoEm(agenda.copiado_em))
   return (
     <>
-      {agenda.desatualizada && <Desatualizada copiadoEm={copiadoEm(agenda.copiado_em)} />}
+      {texto && <p className="m-0 rounded-[20px] bg-ativa px-4 py-3 text-[14px] text-texto break-words">{texto}</p>}
       {dias.length === 0 && <p className={classeCartao}>{semEventos(escolha, pessoas)}</p>}
       {dias.map(d => <DiaDeEventos key={d.dia} dia={d} hoje={hoje} pessoas={pessoas} />)}
     </>

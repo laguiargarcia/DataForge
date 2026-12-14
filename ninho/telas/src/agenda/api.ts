@@ -25,7 +25,10 @@ export type Evento = {
   de_quem: string
 }
 
-export type Agenda = { eventos: Evento[]; copiado_em: string | null; desatualizada: boolean; sem_conta: boolean }
+/** `reautorizar`: os ids das pessoas cuja conta do Google parou de valer (df-5zh6l). */
+export type Agenda = {
+  eventos: Evento[]; copiado_em: string | null; desatualizada: boolean; reautorizar: string[]; sem_conta: boolean
+}
 
 /** Os dias a partir de hoje que a tela mostra, hoje incluído: de hoje a hoje + DIAS_A_FRENTE. */
 export const DIAS_A_FRENTE = 30
@@ -148,6 +151,17 @@ export function semEventos(escolha: string, pessoas: readonly Pessoa[]): string 
   if (escolha === TODOS) return `Nenhum evento nos próximos dias. ${MARCADOS}`
   if (escolha === CONJUNTO) return `Nenhum evento em conjunto nos próximos dias. ${MARCADOS}`
   return `Nenhum evento de ${quemE(escolha, pessoas) ?? 'quem saiu da casa'} nos próximos dias. ${MARCADOS}`
+}
+
+/** O aviso acima dos dias: a conta que precisa ser autorizada de novo vem antes de "desatualizada", que ela
+ * também causa; null quando a cópia está em dia. `quando` é a última cópia, já escrita (`copiadoEm`). */
+export function aviso(agenda: Agenda, pessoas: readonly Pessoa[], quando: string | null): string | null {
+  if (agenda.reautorizar.length > 0) {
+    const nomes = agenda.reautorizar.map(id => quemE(id, pessoas) ?? 'quem saiu da casa').join(' e ')
+    return `O Google não aceita mais a conta de ${nomes}: ela precisa ser autorizada de novo no servidor da casa. ` +
+      `Até lá, a agenda mostra a última cópia${quando ? `, de ${quando}` : ''}.`
+  }
+  return agenda.desatualizada ? `A agenda pode estar desatualizada${quando ? `: a última cópia é de ${quando}` : ''}.` : null
 }
 
 /** O título de um evento; o Google manda vazio quando só mostra "Ocupado". */
