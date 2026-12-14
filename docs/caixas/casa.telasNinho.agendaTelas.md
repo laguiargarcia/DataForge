@@ -44,7 +44,7 @@ status: pronto
 
 | State | What the person reads |
 | --- | --- |
-| loading | "Carregando…" |
+| loading | the common skeleton (`src/Esqueleto.tsx`), announced as "Carregando…" |
 | first read failed | "Não foi possível carregar a agenda: <the server's message>" and "Tentar de novo" |
 | a re-read failed, data on screen | the old list stays, with an alert "Não foi possível reler a agenda: <message>" |
 | `sem_conta` | "Ainda não há conta do Google ligada à agenda. Ela é ligada no servidor da casa, não por aqui." (no button, no filter) |

@@ -5,6 +5,7 @@ import {
 } from './api'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 
 // A tela do módulo agenda (df-8x0m.23.21.6), para a tela de um iPhone, no molde da Lista: os próximos
@@ -116,7 +117,7 @@ export function Agenda({ aberta }: Props) {
         {falha && <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta break-words">{falha}</p>}
 
         <section className="flex flex-col gap-3" aria-label="Eventos">
-          {carga.fase === 'carregando' && <output className={`block ${classeCartao}`}>Carregando…</output>}
+          {carga.fase === 'carregando' && <Esqueleto />}
           {carga.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0 break-words">Não foi possível carregar a agenda: {carga.mensagem}</p>

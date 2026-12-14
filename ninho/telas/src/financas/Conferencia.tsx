@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { desfazerExplicacao, explicar, lerConferencia, type DeQuem } from './api'
+import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
 
@@ -221,13 +222,13 @@ export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
     voltarPara.current = null
     alvo?.focus({ preventScroll: true })
   }, [ativo])
-  // Gravou: a faixa de pendência e a conferência relêem, sem voltar ao "Carregando".
+  // Gravou: a faixa de pendência e a conferência relêem, sem voltar ao esqueleto.
   const aoMudar = useCallback(async () => {
     aoGravar()
     await carregar(true)
   }, [aoGravar, carregar])
 
-  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'carregando') return <Esqueleto />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">

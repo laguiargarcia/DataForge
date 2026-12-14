@@ -116,6 +116,20 @@ test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async (
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
 })
 
+test('enquanto o Resumo não chega, a tela mostra o esqueleto anunciado como Carregando…, e depois o dado', async ({ page }) => {
+  let soltar = () => {}
+  const solto = new Promise<void>(ok => { soltar = ok })
+  await page.route('**/api/financas/resumo?*', async r => {
+    await solto
+    return r.fulfill({ json: resumoDe(MES, 'Mercado', 0.5) })
+  })
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando…' })).toBeVisible()
+  soltar()
+  await expect(page.getByRole('button', { name: /Mercado/ })).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: 'Carregando…' })).toHaveCount(0)
+})
+
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
   await page.goto(`?mes=${MES}&parte=resumo`)

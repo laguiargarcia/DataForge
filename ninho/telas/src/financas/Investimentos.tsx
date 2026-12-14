@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { apelidar, lerInvestimentos, tirarApelido, type DeQuem, type Holding } from './api'
+import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { brl, brlOuTraco } from './formato'
 import { APELIDO_MAXIMO, apelidoValido, detalhe, esperaAplicar, titulo } from './investimentosLogica'
@@ -82,7 +83,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   const soLeitura = pessoa !== null
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
 
-  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'carregando') return <Esqueleto />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
@@ -93,7 +94,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   }
 
   const { holdings, investido } = carga.valor
-  // Gravou: a faixa de pendência relê e a lista também, sem voltar ao "Carregando".
+  // Gravou: a faixa de pendência relê e a lista também, sem voltar ao esqueleto.
   const gravar = async (holding_uuid: string, apelido: string | null) => {
     await (apelido === null ? tirarApelido(holding_uuid) : apelidar(holding_uuid, apelido))
     aoGravar()
