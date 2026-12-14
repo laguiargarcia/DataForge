@@ -348,6 +348,21 @@ def test_esbocar_links_and_sketches_and_is_idempotent(repo):
     assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == snapshot
 
 
+@pytest.mark.parametrize(("messages", "steps"), [
+    (["casaHoje.xHoje: linked to docs/caixas/casa.x.md in x.c4"], ["gerar", "esbocar", "gerar"]),
+    (["docs/caixas/x.md: sketch written for x"], ["gerar", "esbocar"]),
+    ([], ["gerar", "esbocar"]),
+])
+def test_esbocar_command_regenerates_the_model_before_and_after_a_new_link(messages, steps, monkeypatch):
+    """df-gq2e5.4: esbocar reads modelo.json, and the link it writes must reach it, in one command."""
+    done = []
+    monkeypatch.setattr(docs.modelo, "main", lambda argv: done.append(argv[0]))
+    monkeypatch.setattr(docs.modelo, "load", _model)
+    monkeypatch.setattr(docs, "esbocar", lambda _m: done.append("esbocar") or messages)
+    assert docs.main(["esbocar"]) == 0
+    assert done == steps
+
+
 def test_c4_mudou_only_for_a_new_link_or_a_hand_edit(repo):
     m = _esbocar_repo(repo)
     assert docs.c4_mudou(docs.esbocar(m, repo, repo / "arquitetura"))
