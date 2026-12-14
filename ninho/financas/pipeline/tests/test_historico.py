@@ -107,7 +107,8 @@ _PASSOS = st.lists(st.tuples(st.sampled_from(["t-1", "t-2", "t-3"]), st.sampled_
 @given(passos=_PASSOS)
 def test_refazer_o_historico_das_correcoes_da_o_que_esta_gravado(passos):
     """Toda correção gravada tem no histórico a sua última mudança: o `depois` mais novo de cada transação é
-    o que `ler_correcoes` lê (None: sem correção). Uma gravação recusada não deixa linha."""
+    o que `ler_correcoes` lê (None: sem correção). Uma gravação recusada não deixa linha. Sem renomear categoria:
+    o renomear leva as correções junto e fica só na linha da categoria."""
     with tempfile.TemporaryDirectory() as pasta, closing(abrir(Path(pasta) / "e.db", [ANA])) as conn:
         for sub in ("Mercado", "Feira"):
             salvar_categoria(conn, ANA, None, sub, "Alimentação", "Essencial")

@@ -200,11 +200,14 @@ From the study of similar apps (df-t5jto): who changed what, with the before and
   herself for her categories and corrections, the admin for an owner, null for the one-time command
   (`contas-sem-dono`). No foreign key: the row stays if the person leaves the house, and the screen says so.
   `antes` and `depois` are JSON objects, null when the thing did not exist or stopped existing; a write that changes
-  nothing (the same values again) and a refused write leave no row.
+  nothing (the same values again) and a refused write leave no row. Renaming a category also moves the corrections
+  that point to it, and only the category's row records that: no correction row is written for them.
+- Who loses an account keeps the row that says so, with the account's published name: she is told it is no longer
+  hers, and no transaction of it reaches her.
 - Only added to: SQLite triggers refuse an `UPDATE` or a `DELETE` of a row (`_TABELAS`), and no route writes it. It is
   not an edit: it raises no version, makes nobody an owner of edits, and the adoption does not move it (the
   placeholder's rows stay the placeholder's).
-- Not yet in it: the rules, the explanations, the aliases and the decisions (df-1jt6e's follow-up bead).
+- Not yet in it: the rules, the explanations, the aliases and the decisions (df-cudmq).
 - The server's route `GET /api/financas/historico` (the person's, or the admin's `?pessoa=`) answers
   `{"historico": [...], "pessoas": {id: nome}, "contas": {account_uuid: nome}}`, the last two only for the ids the
   rows cite; the screen is the part "O que mudou" of the finance screens.
