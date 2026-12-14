@@ -40,11 +40,11 @@ type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
 // As de pouco uso não estão na linha das partes: abrem pelos Ajustes (src/Ajustes.tsx, df-kzeez), ou pelo
 // ?parte= do endereço, com o voltar para os Ajustes no lugar da linha.
-const DOS_AJUSTES: readonly Parte[] = ['categorias', 'conferencia', 'extratos', 'historico']
-const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.includes(p.id))
+const DOS_AJUSTES: ReadonlySet<Parte> = new Set(['categorias', 'conferencia', 'extratos', 'historico'])
+const NA_LINHA = PARTES.filter(p => !DOS_AJUSTES.has(p.id))
 const parteValida = (id: string | null | undefined) => PARTES.find(p => p.id === id)?.id
 // Só estas mostram o mês (df-j54dc); as outras leem o que vale agora, e a troca de mês nelas não mudaria nada.
-const DO_MES: readonly Parte[] = ['transacoes', 'resumo']
+const DO_MES: ReadonlySet<Parte> = new Set(['transacoes', 'resumo'])
 // A Conferência é trabalho de mesa: o conteúdo usa a largura de um PC (lista e detalhe lado a lado); as outras
 // partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
@@ -86,7 +86,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
     const id = parteValida(pedidaPelosAjustes?.id)
     if (id) setParte(id)
   }, [pedidaPelosAjustes])
-  const dosAjustes = DOS_AJUSTES.includes(parte)
+  const dosAjustes = DOS_AJUSTES.has(parte)
   const voltarAosAjustes = () => {
     setParte(PARTE_INICIAL)
     ajustes?.voltarAosAjustes()
@@ -158,7 +158,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
               </button>
             ))}
           </nav>}
-          {DO_MES.includes(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
+          {DO_MES.has(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
             <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
               onClick={() => anterior && setMes(anterior)}>
               <Seta d="M15 18l-6-6 6-6" />
