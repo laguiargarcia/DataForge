@@ -1,7 +1,7 @@
 ---
 topic: Mobile-client contract (one front for phone and PC, what works without a network, how the Android phone joins the private network)
 read_when: Deciding what the ninho app is on each phone (web on the iPhone, the Capacitor shell on Android, Kotlin later), building the Android shell, asking how a phone reaches the ninho server over the private network, or making a screen work without a network (the local copy, the queue, conflicts)
-related_issues: [df-8x0m.23.8, df-8x0m.23.8.1, df-8x0m.23.8.2, df-8x0m.23.8.3, df-8x67l, df-caesf]
+related_issues: [df-8x0m.23.8, df-8x0m.23.8.1, df-8x0m.23.8.2, df-8x0m.23.8.3, df-8x0m.23.8.5, df-8x67l, df-4x4ht, df-caesf]
 code: []
 status: pronto
 ---
@@ -27,7 +27,7 @@ own pages; no screen is inside the APK.
 | Compras (shopping list) | Reads the local copy; every change goes into the queue. First to be built. |
 | Desejos (wishes) | Reads the local copy; every change goes into the queue. |
 | Agenda | Reads the local copy only; no change without a network. |
-| Finanças | Reads the local copy only. Edits and "aplicar" need the network: the button is off and the screen says why. |
+| Finanças | Needs the network: edits and "aplicar" are off and the screen says why. Whether it shows a local copy of the finance data (keeping that data on the phone) is not decided (df-8x0m.23.8.5). |
 | Login, people, the admin panel | Need the network. |
 
 **On the phone.**
@@ -44,30 +44,37 @@ own pages; no screen is inside the APK.
 
 **The queue.**
 
-- One change is one entry: the route, the body, an `op_id` (a UUID made on the phone) and the time
-  it was made. Entries are sent in the order they were made, one at a time. A network failure stops
-  the send and keeps the entry; the next send starts from it.
+- One change is one entry: the route, the body, an `op_id` (a UUID made on the phone), the person who
+  made it and the time it was made. Entries are sent in the order they were made, one at a time. A
+  network failure, or a 5xx (a deploy stops the server and `tailscale serve` answers 502), stops the
+  send and keeps the entry; the next send starts from it.
+- A person's queue is sent only under that person's own session. With another person logged in on
+  the same phone, it waits.
 - A new item gets its id on the phone (a UUID, the same shape the server already gives items today).
   The server accepts it when no item has that id.
 - Every change carries the final value (`comprado: true`, the new text), never an increment, and the
   server keeps the `op_id`s it has applied: a change sent twice, because its answer was lost, is
-  applied once.
+  applied once. A change over many items is queued as the items the person saw: "clear the bought
+  ones" becomes the deletion of those ids, never a request that deletes whatever is bought when it
+  arrives.
 - The queue is sent when ninho opens, when it comes back to the front (`visibilitychange`), when the
   network returns (`online`) and right after each change. Nothing is sent with the app closed.
 - **401** (the session ended): the queue stays as it is and the app asks for the login again.
-- **409 or 422** (the server refuses the change): the entry leaves the queue for a list of refused
-  changes that the person sees, and the screen reads the server again. No change is ever dropped
-  without the person seeing it.
+- **403, 404, 409 or 422** (the person lost the module, the item is gone, or the server refuses the
+  change): the entry leaves the queue for a list of refused changes that the person sees, and the
+  screen reads the server again. One exception: deleting an item that is already gone (404) counts as
+  done. No change is ever dropped without the person seeing it.
 
-**Conflict.** The server stamps each field with the time it wrote it. A queued change sends, with each
-field it changes, the stamp it had when the person changed it. When two people changed different
-fields of one item, both changes stay. When both changed the same field, the last change to reach the
-server wins, and the server answers with the value that stayed. Deleting wins over editing.
+**Conflict.** A change writes only the fields it changed, never the whole item. So when two people
+changed different fields of one item, both changes stay; when both changed the same field, the last
+change to reach the server wins (the server's clock, never the phone's). An item deleted on the server
+stays deleted: a later change to it is refused (404 above), and the person sees it.
 
 ## Owners
 
-- The server owns the data and its stamps, decides every conflict and keeps the `op_id`s it applied.
-  Each module does this for its own routes (`server-modules.md`).
+- The server owns the data, decides every conflict and keeps the `op_id`s it applied. Each module
+  does this for its own routes: one that queues accepts an id made on the phone, writes only the
+  fields a change names and keeps its applied `op_id`s (`server-modules.md`, "What crosses").
 - The common part of the screens (`ninho/telas`, "Comum às telas") owns the local copy, the queue and
   its sending, the list of refused changes, and the service worker. A module's screen says only which
   of its data is copied and which of its changes are queued.
@@ -76,13 +83,17 @@ server wins, and the server answers with the value that stayed. Deleting wins ov
 ## Check
 
 - Tests of the common part, in `ninho/telas`: a change made without a network is kept, sent in order
-  when the network returns, sent once when its answer was lost, kept on a 401, and moved to the
-  refused list on a 409 or 422.
+  when the network returns, sent once when its answer was lost, kept on a 401 and on a 5xx, held while
+  another person is logged in, moved to the refused list on a 403, 404, 409 or 422, and a deletion
+  answered 404 counted as done. The notice in plain Safari (not installed) shows.
 - Route tests in `tests/ninho/` for each module that queues: an item created with a phone id, the
   same `op_id` sent twice applied once, two people changing different fields both kept, the same
-  field decided by the last to arrive, a change to a deleted item refused.
+  field decided by the last to arrive, a change to a deleted item answered 404, the clearing of
+  bought items deleting only the ids sent.
 - A browser test (`ninho/telas/e2e`): open Compras, cut the network, add and mark items, reopen the
-  page with the network still cut, bring it back, and see the server hold the changes.
+  page with the network still cut, bring it back, and see the server hold the changes; a change
+  refused on its return shows in the refused list. With the network cut, Agenda shows its copy with
+  no way to change it, and Finanças shows edits and "aplicar" off with the notice.
 - On the phones, once, by hand: on her Android phone, open ninho, turn the network off, reopen it, and
   see the screens come from the service worker inside the shell; the same on the iPhone installed on
   the home screen.
@@ -92,8 +103,8 @@ server wins, and the server answers with the value that stayed. Deleting wins ov
 The names of the stores and of the fields, the library over IndexedDB (`idb`, 1.5 kB, is what the
 study points to; nothing heavier without Lucas's ok), how the service worker is built (the study
 points to `vite-plugin-pwa`), where on the screen the refused list and the "no network" notice sit
-(following `ninho/identidade/README.md`), how the server stores the field stamps and the applied
-`op_id`s, and how long it keeps them.
+(following `ninho/identidade/README.md`), how the server stores the applied `op_id`s and how long it
+keeps them.
 
 ## Decision
 
@@ -139,5 +150,8 @@ Lucas, 2026-12-14 (df-8x0m.23.8, after the study df-8x67l):
   item" of the earlier study (df-b4d2).
 - **What goes into the queue**: the shopping list first, then the wishes; the calendar is read-only
   without a network; finance edits and "aplicar" need the network.
+
+From the routes of today, not a choice of that day: a change to an item that was deleted is refused
+(the routes answer 404), so a deletion stands over a later edit.
 - **iPhone**: changes without a network only with ninho installed on the home screen; in plain Safari,
   a notice.
