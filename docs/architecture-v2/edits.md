@@ -214,7 +214,9 @@ in a queue; the decision is kept in the app, lasts, wins over the pipeline and f
   person's too), and its `status` and `amount` become the state seen. `mesmo_que` must be an entry of hers,
   classified or in her queue (same owner, so also of the same account; else 422).
 - The pipeline reads it with `edicao.py::ler_decisoes` (a frame of `SCHEMA_DECISOES` of one person), empty
-  on a database without the table yet. No task reads it until df-5exw.10 (`julgar()` applies the decisions).
+  on a database without the table yet. `raw2cleansed.py` reads every person's and `julgar()` applies them
+  (df-5exw.10): an `e_real` protects against the reason of the saída whose `motivo_respondido` it names
+  (`pendente_vencido`, `copia_na_fatura`).
 - The server's routes: `GET /api/financas/decisoes`, `PUT` and `DELETE /api/financas/decisoes` (the id and
   the reason in the body; [finanças](../caixas/casa.ninho.financasNinho.md)).
 - Tests: `ninho/financas/pipeline/tests/test_edicao.py` (`-k decis`), `tests/ninho/test_decisoes.py`.
