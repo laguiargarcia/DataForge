@@ -942,8 +942,9 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   and `scripts/ci_e2e_telas.py`, which fails it on a failed, skipped or retried test, or none (df-t9lt);
   only a docs-only PR and a push of a tested tree skip it. On a PR it then runs again, with
   `--repeat-each`, the tests the PR changed (`e2e/mudados.mjs`, df-dht4f): each test whose lines changed,
-  or the whole file when a change falls outside every test (an import, a helper), from 3 to 50 times
-  within about 150 runs. A test that fails now and then shows up there, not on main later (df-h3lyp).
+  each test that uses a changed top-level helper (`function`, `const`, `let`), directly or through
+  another helper (df-31kds), or the whole file when a change falls elsewhere outside every test (an
+  import, a `beforeEach`, a helper that one uses), from 3 to 50 times within about 150 runs. A test that fails now and then shows up there, not on main later (df-h3lyp).
   `npm test` runs the tests of `src/` and of `e2e/mudados.mjs`.
 
 ### The Android shell (`ninho/celular`, df-8x0m.23.8.3)
