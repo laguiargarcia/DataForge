@@ -1,10 +1,12 @@
 ---
 topic: "Comum às telas"
-read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, shows the logo, writes a date and time, closes what it opened with the phone's back, or the index of lists that Compras and Desejos share"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, offers Desfazer, shows the logo and the gear of the Ajustes, writes a date and time, closes what it opened with the phone's back, or the index of lists that Compras and Desejos share"
 code:
   - ninho/telas/src/Esqueleto.tsx
+  - ninho/telas/src/Canto.tsx
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
+  - ninho/telas/src/desfazer.tsx
   - ninho/telas/src/listas.tsx
   - ninho/telas/src/pedido.ts
   - ninho/telas/src/pessoas.ts
@@ -40,13 +42,31 @@ status: pronto
   archived ones collapsed, one list edited at a time), the row with its open count and pencil, the new-list
   form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit (name, icon
   and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
-  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`).
+  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
+  (`topo`: Desejos' "Meus presentes").
+- **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
+  desfazer, fazer?)` shows a notice above the bottom bar with "Desfazer" for `::DURACAO` (8 s); a new one
+  replaces it. Without `fazer` the action is already done and undoing is the caller's: [Compras](casa.telasNinho.listaTelas.md)
+  (clearing the bought items). With `fazer` the action waits (df-d0b9v): the screen only hides what it removes, and
+  `fazer` runs once when the notice ends without Desfazer (time out, replaced, or the screen leaves), so Desfazer
+  loses nothing, not even what another person wrote on the item; a page killed inside the 8 s keeps the item, and a
+  refusal that comes after the screen left is not shown (the item is back the next time it opens). Used by
+  [Desejos](casa.telasNinho.desejosTelas.md) (deleting a wish) and [Categorias](casa.telasNinho.financasTelas.md)
+  (deleting a rule or a category).
 - **`Esqueleto`** (`src/Esqueleto.tsx::Esqueleto`, df-3it6m): what every screen shows while its first read is on the way,
   the shell and each part of Finanças included: cream bars the size of the rows to come, in an `output` (role=status) whose
   only text is "Carregando…" for a screen reader. The bars pulse only without `prefers-reduced-motion`. `linhas` sets how many
   rows, `destaque` opens with a big total as Resumo, Investimentos and Conferência do, `className` the surface (a card by default; empty inside a section that is already one).
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
+- **The header's corner** (df-kzeez): every module header ends with `Canto`, the gear that opens the
+  shell's Ajustes and the logo (`src/Canto.tsx::Canto`). The shell gives the way in through
+  `::AjustesDaCasca` (`abrir`, `voltarAosAjustes` and the part of Finanças the Ajustes asked for);
+  outside the shell (a component test) there is no gear. Below 360 px (the 320 px iPhone) the logo
+  leaves the corner, and every module title is `::CLASSE_TITULO` (30 px, down to 24 px on narrow
+  screens), so the longest title ("Investimentos") fits beside the corner. A page opened from the Ajustes
+  uses `::TituloDosAjustes`: "‹ Ajustes" and the corner on one row, the title on the next.
+  `::BotaoVoltar` is the header's one back button (the lists' `src/listas.tsx::Voltar` included).
 - **When something happened** (`src/quando.ts::diaEHora`, `::horaLocal`, df-xca50): an instant as "10/12 às 14:32"
   in the device's zone, never "há N dias". Used by the [Agenda](casa.telasNinho.agendaTelas.md) (the copy's time and
   each event's hour), [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
@@ -64,7 +84,7 @@ status: pronto
 
 ## How to run and test
 
-`npm test` in `ninho/telas` runs `src/pedido.test.ts` and `src/pessoas.test.ts`; `useDados` is covered through the browser
+`npm test` in `ninho/telas` runs `src/pedido.test.ts`, `src/pessoas.test.ts` and `src/desfazer.test.tsx`; `useDados` is covered through the browser
 tests of `e2e/tela.spec.ts` "sem rede, apagar falha e a releitura também…" (offline, failed re-read) and
 "na Lista, uma releitura que falha mantém os itens…" (stale read); the `Logo` by "a página servida mostra o logo do ninho e tem os ícones da identidade"; the `Esqueleto` by "enquanto o Resumo não chega, a tela mostra o esqueleto…". Commands:
 [commands.md, "The ninho screen"](../commands.md).

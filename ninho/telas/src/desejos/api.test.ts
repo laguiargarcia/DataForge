@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   adicionar, anotar, apagar, apagarLista, contagem, criarLista, darPresente, desanotar, desfazerDado, desmarcarPresente,
-  destinos, donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, passoDoPresente,
-  type Desejo, type Lista,
+  destinos, donoDaLista, editar, editarLista, escondivelDe, indice, lerDesejos, lerListas, marcarPresente, meusPresentes,
+  passoDoPresente, resumoDosPresentes, type Desejo, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -211,6 +211,42 @@ describe('indice', () => {
     const vistas = [...fixadas, ...grupos.flatMap(g => g.listas), ...arquivadas]
     expect(ids(vistas).sort()).toEqual(['a', 'b', 'c'])
     expect(grupos.map(g => g.rotulo)).toEqual(['De quem saiu da casa'])
+  })
+})
+
+describe('meusPresentes', () => {
+  const marcado = (titulo: string, lista_id: string, meu: boolean, dado = false): Desejo =>
+    ({ ...desejo(titulo, lista_id), presente: { de: meu ? 'ana' : 'caio', meu, dado } })
+  const listas = [lista('do-beto'), lista('da-ana', { dono: 'id-ana' }), lista('de-quem-saiu', { dono: 'id-sumiu' }),
+    lista('dos-dois', { dono: null })]
+  const titulos = (r: ReturnType<typeof meusPresentes>) => r.grupos.map(g => [g.rotulo, g.promessas.map(p => p.desejo.titulo)])
+
+  it('só os meus, por pessoa na ordem das pessoas, quem saiu no fim, os que faltam dar antes dos dados', () => {
+    const desejos = [
+      marcado('dado', 'do-beto', true, true), marcado('do caio', 'do-beto', false), desejo('livre', 'do-beto'),
+      marcado('a dar', 'do-beto', true), marcado('antigo', 'de-quem-saiu', true), marcado('pra ana', 'da-ana', true),
+    ]
+    const r = meusPresentes(desejos, listas, PESSOAS)
+    expect(titulos(r)).toEqual([['Para ana', ['pra ana']], ['Para beto', ['a dar', 'dado']], ['Para quem saiu da casa', ['antigo']]])
+    expect(r.faltam).toBe(3)
+    expect(r.grupos[1].promessas[0].lista.id).toBe('do-beto')
+  })
+  it('um desejo de uma lista que não chegou, ou dos dois, fica de fora; sem marca, nada', () => {
+    expect(titulos(meusPresentes([marcado('sumida', 'escondida', true), marcado('dos dois', 'dos-dois', true)], listas, PESSOAS))).toEqual([])
+    expect(meusPresentes([], listas, PESSOAS)).toEqual({ grupos: [], faltam: 0 })
+  })
+})
+
+describe('resumoDosPresentes', () => {
+  const grupos = (n: number) => meusPresentes(
+    Array.from({ length: n }, (_, i) => ({ ...desejo(`d${i}`, 'b'), presente: { de: 'ana', meu: true, dado: false } })),
+    [lista('b')], PESSOAS).grupos
+  it('diz como começar, quantos faltam de quantos, ou que já deu todos', () => {
+    expect(resumoDosPresentes([], 0)).toMatch(/Nenhum presente marcado/)
+    expect(resumoDosPresentes(grupos(3), 1)).toBe('Falta dar 1 de 3.')
+    expect(resumoDosPresentes(grupos(3), 2)).toBe('Faltam dar 2 de 3.')
+    expect(resumoDosPresentes(grupos(1), 0)).toBe('Você já deu o presente que marcou.')
+    expect(resumoDosPresentes(grupos(2), 0)).toBe('Você já deu os 2 presentes que marcou.')
   })
 })
 

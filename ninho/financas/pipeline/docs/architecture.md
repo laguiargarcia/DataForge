@@ -240,7 +240,9 @@ diferenca (= variacao_saldo - soma_lancamentos), diferenca_acumulada, estado
   an account is `nao_fecha` and the account's newest snapshot arrived on the run day. Two snapshots
   later, a transaction the bank posts after a weekend or one sync late has arrived, so a healthy account
   stays quiet; a run without a new snapshot of the account repeats nothing. A new break therefore warns
-  two fetches late, once.
+  two fetches late, once. The rule's name, which the notice shows, names the months (on the bank's clock)
+  the break touches and tells the person to ask the bank's app for their statement ("Pedir extrato",
+  df-maqba.5).
 - Two cases where a break gives no warning (the table still shows it, the warning does not): the run in
   which the break becomes the third-newest interval fails between the fetch and this task (the next run
   has moved it to fourth); and an older interval that changes later (a transaction arrives or vanishes

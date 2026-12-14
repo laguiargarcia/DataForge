@@ -19,12 +19,17 @@ class NovoItem(BaseModel):
     lista_id: str | None = None   # without it: the first open list, for the screen from before the lists
 
 
-class Marca(BaseModel):
-    comprado: bool
+class MudancaItem(BaseModel, extra="forbid"):
+    comprado: bool | None = None
+    categoria: str | None = None   # null takes the item out of its aisle
 
 
 class Limpeza(BaseModel, extra="forbid"):
     lista_id: str | None = None
+
+
+class Devolucao(BaseModel, extra="forbid"):
+    ids: list[str]
 
 
 class NovaLista(BaseModel, extra="forbid"):   # a misspelt field is 422, not silently ignored
@@ -111,9 +116,16 @@ def adicionar(corpo: NovoItem, conn: Conexao, quem: Pessoa) -> dict:
 
 
 @rotas.patch("/itens/{id_}")
-def marcar(id_: str, corpo: Marca, conn: Conexao) -> dict:
+def mudar_item(id_: str, corpo: MudancaItem, conn: Conexao) -> dict:
+    """Mark bought or not (``comprado``) and put in an aisle (``categoria``): what is sent, at least one."""
+    if corpo.comprado is None and "categoria" not in corpo.model_fields_set:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "falta comprado ou categoria")
     try:
-        return itens.marcar(conn, id_, corpo.comprado)
+        # The aisle first, so an aisle that is not one leaves the mark untouched too (422).
+        item = itens.categorizar(conn, id_, corpo.categoria) if "categoria" in corpo.model_fields_set else {}
+        return itens.marcar(conn, id_, corpo.comprado) if corpo.comprado is not None else item
+    except itens.Invalido as erro:
+        raise _invalido(erro) from erro
     except itens.Ausente as erro:
         raise _ausente() from erro
 
@@ -128,8 +140,21 @@ def apagar(id_: str, conn: Conexao) -> None:
 
 @rotas.post("/limpar-comprados")
 def limpar_comprados(conn: Conexao, corpo: Limpeza | None = None) -> dict:
-    """Delete the bought items of the list sent (an unknown one is 404), or of every list without one."""
+    """Move the bought items of the list sent (an unknown one is 404), or of every list without one,
+    to the history; answers their ids, which /desfazer-limpeza takes."""
     try:
-        return {"apagados": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
+        return {"limpos": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
     except itens.Ausente as erro:
         raise _lista_ausente() from erro
+
+
+@rotas.post("/desfazer-limpeza")
+def desfazer_limpeza(corpo: Devolucao, conn: Conexao) -> dict:
+    """Put the cleared items back on their lists; answers how many came back."""
+    return {"devolvidos": itens.desfazer_limpeza(conn, corpo.ids)}
+
+
+@rotas.get("/historico")
+def historico(conn: Conexao) -> dict:
+    """What each list bought and cleared: each text once, most recently bought first."""
+    return {"itens": itens.historico(conn)}

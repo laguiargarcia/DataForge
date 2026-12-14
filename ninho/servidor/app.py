@@ -36,7 +36,7 @@ from pydantic import BaseModel, Field
 
 from ninho.agenda.rotas import rotas as rotas_agenda
 from ninho.desejos.rotas import rotas as rotas_desejos
-from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
+from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, DIVISOES, EXPLICACOES, REVISOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import dependencias, sessoes
 from ninho.servidor.saude import rotas as rotas_saude
@@ -67,6 +67,7 @@ _FORA_DA_FORMA = {
     APELIDO: "investimento e apelido fora da forma esperada",
     CORRECOES: "transação e subcategoria fora da forma esperada",
     DECISOES: "lançamento, decisão e motivo fora da forma esperada",
+    DIVISOES: "transação, divisão e outra pessoa fora da forma esperada",
     EXPLICACOES: "conta, fim do intervalo e motivo fora da forma esperada",
     REVISOES: "lançamentos fora da forma esperada",
 }

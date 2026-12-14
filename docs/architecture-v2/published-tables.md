@@ -110,7 +110,7 @@ the lists are of each person's own last card month. With one owner every table i
   own rows only. The writes are always of the person logged in and only on her rows: correcting
   another person's transaction is 404 (`leitura.py::existe`), explaining an interval of another
   person's account 422 "intervalo não encontrado" (`::intervalo`), naming another person's holding
-  404 (`::holdings_publicados`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
+  404 (`::holdings_publicados`), splitting another person's expense 404 (`::valor`), and a rule's effect counts only her `fact_transaction` (`::fatos`).
   A write (and `GET /api/financas/extratos`, her list of uploads) carrying `?pessoa=` of anyone else is 403,
   the admin's too (`rotas.py::_propria`): it never lands on the person logged in in silence.
   The statement upload (`POST /api/financas/extratos`) is per person too: the PDF's account must be one of hers
@@ -122,6 +122,9 @@ the lists are of each person's own last card month. With one owner every table i
   for, the admin's neither: its owner is unknown. Without `dim_account`, or without its `pessoa` or
   `pluggy_account_id`, no upload is accepted (503, it fails closed). The owner checked is the one of the last
   run that wrote `dim_account` (the daily job or an apply), not a mark made after it.
+  One read crosses people on purpose: `GET /api/financas/divisoes` reads the payer's rows of the splits the person
+  is in, and hands the other person only date, description, value, her part and who paid (`leitura.py::divididas`;
+  `people-and-visibility.md`, "The first finance data both people see").
   Not per person: `GET /api/financas/avisos` (the pipeline's notices about its run), `POST /aplicar`,
   `POST /extratos/job` and the run states (one job of the house runs over everyone's rows), and
   `GET /api/admin/contas` (the admin's list of every account).
@@ -167,7 +170,7 @@ the lists are of each person's own last card month. With one owner every table i
   reads `cleansed/accounts` for the statement upload until df-br03u publishes what it needs.
 
 **Covered by (walking skeleton, df-8x0m.23.13.6, 2026-11-24).** Read so far:
-`fact_transaction_classified`, by `GET /api/financas/transacoes?mes=AAAA-MM`, `GET /api/financas/meses` and the cash lines of the summary; `report_saude`, `report_saude_categoria`, `report_liquidity` (`caixa_saldo`, and `caixa_corrigido`: whether it counts a balance the bank contradicted by its calculated one, df-27rx1; `caixa_nao_fecha`: whether a balance it counts does not close with its transactions, df-19vnu), `report_investimentos` (`posicao`) and `report_cartao` (`proxima_fatura`), by `GET /api/financas/resumo?mes=AAAA-MM` (df-8x0m.23.19.2; the phone's summary needs all five, as the PC's does: totals, by category, and the three single figures); plus
+`fact_transaction_classified`, by `GET /api/financas/transacoes?mes=AAAA-MM`, `GET /api/financas/meses`, `GET /api/financas/revisoes` (only the ids, to count the ones with no "revisado" mark) and the cash lines of the summary; `report_saude`, `report_saude_categoria`, `report_liquidity` (`caixa_saldo`, and `caixa_corrigido`: whether it counts a balance the bank contradicted by its calculated one, df-27rx1; `caixa_nao_fecha`: whether a balance it counts does not close with its transactions, df-19vnu), `report_investimentos` (`posicao`) and `report_cartao` (`proxima_fatura`), by `GET /api/financas/resumo?mes=AAAA-MM` (df-8x0m.23.19.2; the phone's summary needs all five, as the PC's does: totals, by category, and the three single figures); plus
 `edicao_aplicada` for the version applied, the row of the person asking (`leitura.py::versao_aplicada`; a table still in the shape from before people counts for everyone until the next run); `conferencia_saldo` and `lancamentos_suspeitos`, by `GET /api/financas/conferencia` (df-8x0m.23.19.6); `dim_account` (`account_uuid`, `name`, `institution`, `type`, and `pessoa` for `pendente`), by `GET /api/admin/contas` (df-8x0m.23.6.8.3; `tests/ninho/test_donos.py`). Tests in `tests/ninho/test_leitura.py` unless said otherwise:
 
 - the server reads the table of the synthetic run through its route: `test_transacoes_do_mes_com_a_senha`,

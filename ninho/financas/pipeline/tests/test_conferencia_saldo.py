@@ -335,7 +335,7 @@ def test_sem_marcas_so_ganha_a_coluna():
 
 def test_intervalo_explicado_nao_avisa():
     conf = _explicar(_conferir(QUEBRA_ANTIGA, _transactions()), (BANK, ATE_1, -20.0, MOTIVO))
-    regra = F["new_balance_break_rule"](today=JUN[4])[2]
+    regra = F["new_balance_break_rule"](conf, today=JUN[4])[2]
     assert F["_offenders"](conf, regra, ["ate"]) == (0, [])
 
 
@@ -347,7 +347,7 @@ F = _delta_util.exec_functions({"__file__": str(_delta_util.FUNCTIONS)})
 def _achados(accounts, txns, today):
     # (contagem, ates) do aviso sobre a conferência destes dados, numa rodada do dia `today`.
     conf = _conferir(accounts, txns).rename({"account_id": "account_uuid"})
-    return F["_offenders"](conf, F["new_balance_break_rule"](today=today)[2], ["ate"])
+    return F["_offenders"](conf, F["new_balance_break_rule"](conf, today=today)[2], ["ate"])
 
 
 JUN = {d: date(2026, 6, d) for d in range(1, 7)}
@@ -356,6 +356,20 @@ QUEBRA_ANTIGA = _serie(100.0, 80.0, 80.0, 80.0)   # o intervalo de 01/06 a 02/06
 
 def test_aviso_sai_para_o_terceiro_mais_novo_na_rodada_da_coleta():
     assert _achados(QUEBRA_ANTIGA, _transactions(), JUN[4]) == (1, ["2026-06-02 19:00:00+00:00"])
+
+
+def test_aviso_nomeia_os_meses_do_extrato_a_pedir_no_relogio_do_banco():
+    # df-maqba.5: a quebra de 31/05 21h a 01/06 02h (UTC) é toda de maio em São Paulo; a de 30/06 a 01/07 pega os dois.
+    def conf(de, ate):
+        return pl.DataFrame({"account_uuid": ["a"] * 3, "estado": [NAO_FECHA, FECHA, FECHA],
+                             "de": [de] * 3, "ate": [ate + timedelta(days=d) for d in range(3)],
+                             "coletado_em": [JUN[4]] * 3})
+    utc = timezone.utc
+    nome = lambda de, ate: F["new_balance_break_rule"](conf(de, ate), today=JUN[4])[0]
+    assert nome(datetime(2026, 5, 31, 21, tzinfo=utc), datetime(2026, 6, 1, 2, tzinfo=utc)).endswith(
+        "statement of 2026-05 (Pedir extrato)")
+    assert nome(datetime(2026, 6, 30, 12, tzinfo=utc), datetime(2026, 7, 1, 12, tzinfo=utc)).endswith(
+        "statement of 2026-06, 2026-07 (Pedir extrato)")
 
 
 def test_segunda_rodada_sem_snapshot_novo_nao_repete_o_aviso():
@@ -436,7 +450,8 @@ def test_task_grava_por_account_uuid_e_avisa_a_quebra(tmp_path):
         ("banco-conta-0001", JUN[2], -20.0, -20.0, NAO_FECHA), ("banco-conta-0001", JUN[3], 0.0, -20.0, FECHA),
         ("banco-conta-0001", JUN[4], 0.0, -20.0, FECHA)]
     (finding,) = _findings(tmp_path)
-    assert finding["rule"] == "the third-newest interval of an account does not close"
+    assert finding["rule"] == ("the third-newest interval of an account does not close: ask the bank's app "
+                               "for the statement of 2026-06 (Pedir extrato)")
     assert (finding["count"], finding["keys"]) == (1, ["2026-06-02 19:00:00+00:00"])
 
 

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Carga } from './dados'
 import { Esqueleto } from './Esqueleto'
-import { Logo } from './Logo'
+import { BotaoVoltar, Canto, CLASSE_TITULO } from './Canto'
 import { useVoltar } from './voltar'
 
 // O que o índice de listas de Desejos (src/desejos/Listas.tsx) e o de Compras (src/lista/Indice.tsx)
@@ -31,17 +31,8 @@ const classeCampo = 'w-full min-w-0 h-11 px-4 rounded-[999px] bg-fundo font-sans
 const Lapis = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4" /></svg>
 )
-const SetaVoltar = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-)
-
 /** O botão que volta da tela de uma lista para o índice. */
-export const Voltar = ({ aoVoltar }: Readonly<{ aoVoltar: () => void }>) => (
-  <button type="button" aria-label="Voltar para as listas" onClick={aoVoltar}
-    className="w-11 h-11 -ml-2 shrink-0 rounded-[999px] flex items-center justify-center text-acento">
-    <SetaVoltar />
-  </button>
-)
+export const Voltar = ({ aoVoltar }: Readonly<{ aoVoltar: () => void }>) => <BotaoVoltar rotulo="Voltar para as listas" aoVoltar={aoVoltar} />
 
 /** O ícone da lista num quadrado arredondado da cor dela (a do índice e a do alto da lista). */
 export const IconeDaLista = ({ lista }: Readonly<{ lista: Pick<ListaBase, 'icone' | 'cor'> }>) => (
@@ -216,13 +207,15 @@ type IndiceProps<L extends ListaBase> = Readonly<{
   secoes: Secao<L>[]; arquivadas: L[]; linha: (lista: L, chave: string) => Linha; icones: readonly string[]
   acoes: AcoesDaLista<L>; abrir: (lista: L) => void
   criando: boolean; aoCriar: () => void; novaLista: ReactNode
+  /** O que o módulo põe no alto, antes das seções, quando as listas chegaram (em Desejos, "Meus presentes"). */
+  topo?: ReactNode
 }>
 
 /** A página do índice: o título, as seções, "+ Nova lista" e as arquivadas recolhidas no fim (dá para
  * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
  * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista } = props
+  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo } = props
   const [editando, setEditando] = useState<string | null>(null)
   useVoltar(editando !== null, () => setEditando(null))
 
@@ -240,8 +233,8 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
     <div hidden={oculto} className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
         <div className="max-w-[480px] mx-auto flex items-center justify-between gap-3">
-          <h1 className="m-0 font-titulo text-[30px] leading-tight font-bold text-acento">{titulo}</h1>
-          <Logo />
+          <h1 className={CLASSE_TITULO}>{titulo}</h1>
+          <Canto />
         </div>
       </header>
 
@@ -254,6 +247,7 @@ export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
             <button type="button" className={classeBotao} onClick={tentar}>Tentar de novo</button>
           </div>
         )}
+        {carga.fase === 'ok' && topo}
         {secoes.filter(s => s.listas.length > 0).map(s => (
           <section key={s.chave} aria-label={s.rotulo} className="flex flex-col gap-1">
             <h2 className="m-0 px-1 text-[14px] font-semibold text-secundario">{s.rotulo}</h2>

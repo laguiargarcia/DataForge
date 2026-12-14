@@ -59,6 +59,31 @@ const MES = '2026-06'
 const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do mês' }).getByRole('listitem')
 const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
+// As partes de pouco uso (Categorias, Conferência, Extratos) ficam nos Ajustes (df-kzeez); as outras, na linha das partes.
+async function irParaParte(page: Page, nome: string) {
+  if (['Transações', 'Resumo', 'Investimentos'].includes(nome)) {
+    // De uma parte dos Ajustes, a linha das partes volta pelos Ajustes.
+    const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+    if (await voltar.count()) {
+      await voltar.click()
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+    }
+    return page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome }).click()
+  }
+  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
+}
+
+// Apaga os desejos das listas "Desejos" que a pessoa vê: os casos que contam com elas vazias as
+// esvaziam no começo, porque o CI repete um caso mudado no mesmo banco (e2e/mudados.mjs).
+async function esvaziarDesejos(page: Page) {
+  const listas = (await (await page.request.get('api/desejos/listas')).json()).listas as { id: string; nome: string }[]
+  const alvo = new Set(listas.filter(l => l.nome === 'Desejos').map(l => l.id))
+  const desejos = (await (await page.request.get('api/desejos')).json()).desejos as { id: string; lista_id: string }[]
+  for (const d of desejos.filter(x => alvo.has(x.lista_id))) {
+    expect((await page.request.delete(`api/desejos/${d.id}`)).status()).toBe(204)
+  }
+}
 
 test('abre no mês do endereço, cabe na largura do iPhone e troca de mês', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
@@ -206,11 +231,18 @@ test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', a
   await expect(linhas(page)).toHaveCount(todas)
   await expect(busca).toHaveValue('')
 
+  // A categoria e o tipo de conta ficam atrás do botão Filtros, que conta os escolhidos.
+  const filtros = page.getByRole('button', { name: /^Filtros/ })
+  await expect(page.getByRole('combobox', { name: 'Tipo de conta' })).toHaveCount(0)
+  await filtros.click()
+  await expect(filtros).toHaveAttribute('aria-expanded', 'true')
   const contas = page.getByRole('combobox', { name: 'Tipo de conta' })
   await contas.selectOption({ index: 1 })
+  await expect(filtros).toHaveText('Filtros (1)')
   expect(await linhas(page).count()).toBeLessThanOrEqual(todas)
   const categoria = page.getByRole('combobox', { name: 'Categoria' })
   await categoria.selectOption({ index: 1 })
+  await expect(filtros).toHaveText('Filtros (2)')
   await expect(page.getByRole('button', { name: 'Limpar filtros' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Mês anterior' }).click()
@@ -278,8 +310,8 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   await page.goto(`?tela=financas&mes=${MES}`)
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   const barra = page.getByRole('navigation', { name: 'Módulos' })
-  // Só o módulo dela e o Sair, que é da casca.
-  await expect(barra.getByRole('button')).toHaveText(['Compras', 'Sair'])
+  // Só o módulo dela: o Sair fica nos Ajustes.
+  await expect(barra.getByRole('button')).toHaveText(['Compras'])
   await expect(barra.getByRole('button', { name: 'Compras', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(barra.getByRole('button', { name: 'Listas', exact: true })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Listas', exact: true })).toHaveCount(0)
@@ -292,7 +324,7 @@ test('quem só tem a lista vê a barra sem Finanças nem Listas, abre direto na 
   await contexto.close()
 })
 
-test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados', async ({ page }) => {
+test('na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico', async ({ page }) => {
   // A Lista fica montada e escondida atrás de Finanças: ela só pede /api/lista quando é aberta.
   const pedidosLista: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.includes('/api/lista/')) pedidosLista.push(r.url()) })
@@ -339,18 +371,72 @@ test('na Lista, adiciona um item, recarrega, marca como comprado e limpa os comp
   await expect(comprados.getByRole('checkbox', { name: 'biscoito de polvilho' })).toBeChecked()
   await expect(aComprar).toHaveCount(0)
 
-  await page.getByRole('button', { name: 'Limpar comprados' }).click()
-  // Limpar pede confirmação (df-8x0m.23.20.12): o toque não apaga, Cancelar mantém, Apagar apaga.
-  const confirmar = page.getByRole('group', { name: 'Confirmar limpeza' })
-  await expect(confirmar).toContainText('Apagar 1 item comprado?')
-  await expect(comprados.getByRole('checkbox')).toHaveCount(1)
-  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
-  await expect(confirmar).toHaveCount(0)
-  await expect(comprados.getByRole('checkbox')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Limpar comprados' }).click()
-  await confirmar.getByRole('button', { name: 'Apagar', exact: true }).click()
+  // Limpar não pergunta (df-ah1t0): os comprados vão ao histórico e o aviso oferece desfazer.
+  const limpar = page.getByRole('button', { name: 'Limpar comprados' })
+  await limpar.click()
   await expect(itens).toContainText('A lista está vazia.')
-  await expect(page.getByRole('button', { name: 'Limpar comprados' })).toHaveCount(0)
+  const aviso = page.getByRole('status').filter({ hasText: '1 item foi para o histórico' })
+  await aviso.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(comprados.getByRole('checkbox', { name: 'biscoito de polvilho' })).toBeChecked()
+  await expect(aviso).toHaveCount(0)
+  await limpar.click()
+  await expect(itens).toContainText('A lista está vazia.')
+  await expect(limpar).toHaveCount(0)
+
+  // Do histórico, comprar de novo devolve o item à lista, a comprar, e ele sai do histórico.
+  await itens.getByText(/^Histórico/).click()
+  await page.getByRole('button', { name: 'Comprar de novo biscoito de polvilho' }).click()
+  await expect(aComprar.getByRole('checkbox', { name: 'biscoito de polvilho' })).not.toBeChecked()
+  await expect(page.getByRole('button', { name: 'Comprar de novo biscoito de polvilho' })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('na Lista, o campo vazio mostra os mais comprados e digitar sem acento sugere o item do histórico', async ({ page }) => {
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await campo.fill('Açúcar mascavo')
+  await campo.press('Enter')
+  await page.getByRole('checkbox', { name: 'Açúcar mascavo' }).click()
+  await expect(page.getByRole('list', { name: 'Comprados' }).getByRole('checkbox', { name: 'Açúcar mascavo' })).toBeChecked()
+  await page.getByRole('button', { name: 'Limpar comprados' }).click()
+
+  // Campo vazio: o que foi comprado aparece entre os frequentes, para um toque.
+  const frequentes = page.getByRole('list', { name: 'Frequentes' })
+  await expect(frequentes.getByRole('button', { name: 'Açúcar mascavo' })).toBeVisible()
+  // Digitar sem acento nem maiúscula sugere o item como foi escrito; o toque o põe na lista.
+  await campo.fill('acucar')
+  const sugestoes = page.getByRole('list', { name: 'Sugestões' })
+  await sugestoes.getByRole('button', { name: 'Açúcar mascavo' }).click()
+  await expect(page.getByRole('list', { name: 'A comprar' }).getByRole('checkbox', { name: 'Açúcar mascavo' })).not.toBeChecked()
+  await expect(campo).toHaveValue('')
+  // Já na lista, ele sai das sugestões.
+  await expect(page.getByRole('button', { name: 'Açúcar mascavo', exact: true })).toHaveCount(0)
+})
+
+test('na Lista, cada item vai para um corredor e a lista se agrupa por corredor, com quantos faltam em cada um', async ({ page }) => {
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  for (const texto of ['alface', 'detergente', 'tomate']) {
+    await campo.fill(texto)
+    await campo.press('Enter')
+    await expect(page.getByRole('checkbox', { name: texto })).toBeVisible()
+  }
+  const aComprar = page.getByRole('list', { name: 'A comprar' })
+  await expect(aComprar.getByRole('heading')).toHaveCount(0)   // nenhum corredor ainda: a lista fica como era
+
+  await page.getByRole('combobox', { name: 'Corredor de alface' }).selectOption('Hortifrúti')
+  await page.getByRole('combobox', { name: 'Corredor de tomate' }).selectOption('Hortifrúti')
+  await page.getByRole('combobox', { name: 'Corredor de detergente' }).selectOption('Limpeza')
+  await expect(aComprar.getByRole('heading')).toHaveText([/^Hortifrúti\s*2 a comprar$/, /^Limpeza\s*1 a comprar$/])
+  await page.reload()
+  await abrirCompras(page)
+  await expect(page.getByRole('list', { name: 'Hortifrúti' }).getByRole('checkbox')).toHaveCount(2)
+
+  // Comprar um tira-o do corredor e o contador desce.
+  await page.getByRole('checkbox', { name: 'alface' }).click()
+  await expect(aComprar.getByRole('heading')).toHaveText([/^Hortifrúti\s*1 a comprar$/, /^Limpeza\s*1 a comprar$/])
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -411,6 +497,7 @@ async function abrirLista(p: Page, grupo: string, nome = 'Desejos') {
 
 test('nas Listas, cria um desejo dos dois com um texto e um link, move para a lista da ana, marca realizado e apaga', async ({ page }) => {
   const LINK = 'https://exemplo.invalid/bicicleta'
+  await esvaziarDesejos(page)
   // Montada e escondida, a tela das listas não pede nada antes de ser aberta.
   const pedidosDesejos: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/desejos')) pedidosDesejos.push(r.url()) })
@@ -497,16 +584,21 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(realizado).toBeVisible()
   await realizado.click()
   await expect(page.getByRole('button', { name: 'Desmarcar realizado' })).toBeVisible()
+  // Apagar não pergunta (df-d0b9v): o desejo some e o aviso oferece Desfazer, que o devolve.
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  const confirmar = page.getByRole('group', { name: 'Confirmar apagar' })
-  await expect(confirmar).toContainText('Apagar “bicicleta”?')
-  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
-  await expect(confirmar).toHaveCount(0)
-  await expect(realizado).toBeVisible()
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await confirmar.getByRole('button', { name: 'Apagar', exact: true }).click()
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
+  await page.getByRole('status').filter({ hasText: '“bicicleta” foi apagado' }).getByRole('button', { name: 'Desfazer' }).click()
+  await page.getByText('Realizados (1)').click()
+  await expect(realizado).toBeVisible()
+  // Sem Desfazer, sair da lista leva o apagar ao servidor.
+  await realizado.click()
+  await page.getByRole('button', { name: 'Apagar desejo' }).click()
+  await expect(page.getByText('Realizados (1)')).toHaveCount(0)
+  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'),
+    { timeout: 3000 })   // bem antes do fim do aviso (8 s): é a saída que manda
+  await voltar(page).click()
+  expect((await apagou).status()).toBe(204)
   await page.reload()
   await abrirLista(page, 'De ana')
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
@@ -632,6 +724,66 @@ test('nas Listas, um desejo marcado "Quero muito" sobe na lista e mostra o rótu
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('nas Listas, "Meus presentes" no alto junta o que eu marquei, por pessoa, e conta quantos faltam dar', async ({ page }) => {
+  const rodada = Math.random().toString(36).slice(2, 8)
+  const relogio = `relógio ${rodada}`
+  const entrada = page.getByRole('button', { name: 'Meus presentes', exact: true })
+  // Quantos faltam dar segundo a entrada: o CI repete o teste no mesmo banco, então conta a diferença.
+  const aDar = async () => {
+    const texto = (await entrada.textContent()) ?? ''
+    return texto.includes('nada a dar') ? 0 : Number(/(\d+) a dar/.exec(texto)![1])
+  }
+
+  // A ana marca "Vou dar este" num desejo do beto.
+  await page.goto('?tela=desejos')
+  await expect(entrada).toBeVisible()
+  const antes = await aDar()
+  await abrirLista(page, 'De beto')
+  await page.getByRole('textbox', { name: 'Novo desejo' }).fill(relogio)
+  await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+  await abertosDe(page).getByRole('button', { name: relogio, exact: true }).click()
+  const cartao = abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: relogio, exact: true }) })
+  await cartao.getByRole('button', { name: 'Vou dar este' }).click()
+  await expect(cartao.getByText('Você vai dar')).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+
+  // A entrada fica no alto, antes das seções, e conta um a mais.
+  await expect.poll(aDar).toBe(antes + 1)
+  const alto = (await entrada.boundingBox())!.y
+  expect(alto).toBeLessThan((await page.getByRole('heading', { level: 2 }).first().boundingBox())!.y)
+  expect((await entrada.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+
+  // A tela: o presente na seção do beto, falta dar; "Dei" o passa a dado e a conta desce.
+  await entrada.click()
+  await expect(page.getByRole('heading', { name: 'Meus presentes', level: 1 })).toBeVisible()
+  const doBeto = page.getByRole('list', { name: 'Para beto' })
+  const item = doBeto.getByRole('listitem').filter({ hasText: relogio })
+  await expect(item).toContainText('Falta dar')
+  await item.getByRole('button', { name: `Dei ${relogio}` }).click()
+  await expect(item).toContainText('Dei ·')
+  await expect(item.getByRole('button', { name: `Ainda não dei ${relogio}` })).toBeVisible()
+  expect(await cabeNaLargura(page)).toBe(true)
+  await page.reload()
+  await expect(entrada).toBeVisible()
+  await expect.poll(aDar).toBe(antes)
+  await entrada.click()
+  await expect(item).toContainText('Dei ·')
+
+  // "Ainda não dei" volta; o voltar leva ao índice, que conta de novo.
+  await item.getByRole('button', { name: `Ainda não dei ${relogio}` }).click()
+  await expect(item).toContainText('Falta dar')
+  await page.getByRole('button', { name: 'Voltar para as listas' }).click()
+  await expect.poll(aDar).toBe(antes + 1)
+
+  // Some da conta quando o desejo é apagado (limpa a rodada).
+  const desejos = (await (await page.request.get('api/desejos')).json()).desejos as { id: string; titulo: string }[]
+  expect((await page.request.delete(`api/desejos/${desejos.find(d => d.titulo === relogio)!.id}`)).status()).toBe(204)
+  await page.reload()
+  await expect(entrada).toBeVisible()
+  await expect.poll(aDar).toBe(antes)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 type DesejoVisto = { titulo: string; de_quem: string | null; presente: unknown }
 
 test('o presente-surpresa: caio marca "Vou dar este" e depois "Dei" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {
@@ -749,6 +901,8 @@ const menorLado = async (alvo: Locator) => {
   const caixa = (await alvo.boundingBox())!
   return Math.min(caixa.width, caixa.height)
 }
+// O prazo do aviso de Desfazer (DURACAO de src/desfazer.tsx), para adiantar o relógio até o fim dele.
+const AVISO_DE_DESFAZER = 8000
 const cabeNaLargura = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 test('nas Listas, o Enter antes de os desejos da lista chegarem já manda o desejo, que aparece quando chegam (df-js3pv)', async ({ page }) => {
@@ -773,6 +927,7 @@ test('nas Listas, o Enter antes de os desejos da lista chegarem já manda o dese
 test('nas Listas, um título recusado fica no campo, um título e um endereço longos cabem, e os Realizados recolhem ao trocar de lista', async ({ page }) => {
   const LONGO = `${'desejo-'.repeat(28)}fim!`   // 200 caracteres sem espaço
   const ENDERECO = `https://exemplo.invalid/${'a'.repeat(300)}`
+  await esvaziarDesejos(page)
   await page.goto('?tela=desejos')
   const abertos = abertosDe(page)
   const realizados = page.getByRole('list', { name: 'Realizados' })
@@ -825,17 +980,14 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await expect(anotacoes.getByRole('link')).toHaveCount(1)
   expect(await cabeNaLargura(page)).toBe(true)
 
-  // A confirmação de apagar: a pergunta numa linha só dela, os botões com 44 px, e ainda cabe.
+  // O aviso de Desfazer de um título longo cabe, com o botão de 44 px; Desfazer devolve o desejo.
+  expect(await menorLado(salvar)).toBeGreaterThanOrEqual(44)
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  const confirmar = page.getByRole('group', { name: 'Confirmar apagar' })
-  const pergunta = (await confirmar.getByRole('paragraph').boundingBox())!
-  const caixa = (await confirmar.boundingBox())!
-  expect(pergunta.width).toBeGreaterThan(caixa.width - 40)
-  for (const alvo of [confirmar.getByRole('button', { name: 'Cancelar' }), confirmar.getByRole('button', { name: 'Apagar', exact: true }), salvar]) {
-    expect(await menorLado(alvo)).toBeGreaterThanOrEqual(44)
-  }
+  const desfazer = page.getByRole('status').filter({ hasText: 'foi apagado' }).getByRole('button', { name: 'Desfazer' })
+  expect(await menorLado(desfazer)).toBeGreaterThanOrEqual(44)
   expect(await cabeNaLargura(page)).toBe(true)
-  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
+  await desfazer.click()
+  await longo.click()   // apagar fechou o cartão; o desejo volta fechado
 
   // Apagar uma anotação vale também depois de recarregar.
   await page.getByRole('button', { name: `Apagar a anotação ${ENDERECO}` }).click()
@@ -871,6 +1023,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
 })
 
 test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam ao que mostravam', async ({ page }) => {
+  await page.clock.install()   // o apagar de um desejo espera o fim do aviso de Desfazer: o teste o adianta
   const semRede = (caminho: string) => page.route(caminho, r => r.fulfill(recusa(503, 'sem rede')))
   const releituraFalhou = (caminho: string) =>
     page.waitForResponse(r => new URL(r.url()).pathname === caminho && r.request().method() === 'GET' && r.status() === 503)
@@ -903,14 +1056,18 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await semRede('**/api/desejos**')
   falhou = releituraFalhou('/api/desejos')
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await page.getByRole('group', { name: 'Confirmar apagar' }).getByRole('button', { name: 'Apagar', exact: true }).click()
+  await expect(rede).toHaveCount(0)
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
   await falhou
   await expect(page.getByRole('alert')).toContainText('sem rede')
   await expect(rede).toBeVisible()
   await page.unrouteAll()
   await rede.click()
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await page.getByRole('group', { name: 'Confirmar apagar' }).getByRole('button', { name: 'Apagar', exact: true }).click()
+  await expect(rede).toHaveCount(0)
+  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
+  expect((await apagou).status()).toBe(204)
   await expect(rede).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 503'))
@@ -979,7 +1136,6 @@ test('na Lista, uma releitura que falha mantém os itens e um toque não volta a
   await page.unrouteAll()
 
   await page.getByRole('button', { name: 'Limpar comprados' }).click()
-  await page.getByRole('group', { name: 'Confirmar limpeza' }).getByRole('button', { name: 'Apagar', exact: true }).click()
   await expect(itens).toContainText('A lista está vazia.')
   await expect(page.getByRole('alert')).toHaveCount(0)
   // O 503 de propósito aparece no console do navegador; só ele é esperado.
@@ -1118,15 +1274,16 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
 })
 
 test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendência aparece sem recarregar', async ({ page }) => {
+  await page.clock.install()   // o apagar espera o fim do aviso de Desfazer: o teste o adianta
   await page.goto('?parte=categorias')
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await expect(dicionario.getByRole('button', { name: 'Adicionar categoria' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await expect(pendencia(page)).toHaveCount(0)
 
-  // Categoria: criar. A faixa de pendência aparece sem recarregar a página.
+  // Categoria: criar. A faixa de pendência aparece sem recarregar a página (repetido no mesmo banco, o
+  // CI já a encontra lá: as edições da rodada anterior seguem pendentes até um Aplicar).
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await dicionario.getByLabel('Subcategoria').fill('Subcat e2e')
   await dicionario.getByLabel('Categoria', { exact: true }).fill('Grupo e2e')
@@ -1164,22 +1321,45 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(regra('padraoe2eqq2')).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toBeVisible()
 
-  // Apagar pede confirmação: "Voltar" mantém, "Confirmar apagar" apaga.
+  // Apagar não pergunta (df-d0b9v): a linha some e o aviso oferece Desfazer, que a devolve.
   await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
-  await expect(regras.getByText('Apagar esta regra?')).toBeVisible()
-  await regras.getByRole('button', { name: 'Voltar' }).click()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  await page.getByRole('status').filter({ hasText: 'Regra apagada: padraoe2eqq2' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
+  await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
-  await regras.getByRole('button', { name: 'Confirmar apagar' }).click()
   await expect(regra('padraoe2eqq2')).toHaveCount(0)
 
+  // O aviso da categoria toma o lugar do da regra, que vai ao servidor; o da categoria vai quando termina.
+  const apagou = (tipo: string) =>
+    page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith(`/api/financas/${tipo}/`))
+  const regraApagada = apagou('regras')
   await categoria('Subcat e2e 2').click()
   await dicionario.getByRole('button', { name: 'Apagar' }).click()
-  await expect(dicionario.getByText('Apagar esta categoria?')).toBeVisible()
-  await dicionario.getByRole('button', { name: 'Confirmar apagar' }).click()
+  expect((await regraApagada).status()).toBe(204)
+  await expect(categoria('Subcat e2e 2')).toHaveCount(0)
+  const categoriaApagada = apagou('categorias')
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
+  expect((await categoriaApagada).status()).toBe(204)
+  await page.reload()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
+
+  // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
+  await irParaParte(page, 'O que mudou')
+  const mudancas = page.getByRole('region', { name: 'O que mudou' }).getByRole('listitem').filter({ hasText: 'Subcat e2e' })
+  await expect(mudancas.first()).toContainText(`Apagou a categoria Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
+  await expect(mudancas.nth(1)).toContainText(`Mudou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido}) → Subcat e2e 2 (Grupo e2e 2, ${tipoEscolhido})`)
+  await expect(mudancas.nth(2)).toContainText(`Criou a categoria Subcat e2e (Grupo e2e, ${tipoEscolhido})`)
+  await expect(mudancas.first()).toContainText(` · ${login.nome}`)
+
+  // Aplicar tira a pendência, e o teste pode rodar de novo no mesmo servidor (o CI repete o teste mudado).
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Aplicando')
+  await expect(page.getByRole('status')).toHaveCount(0, { timeout: 150_000 })
+  await expect(pendencia(page)).toHaveCount(0)
 })
 
 test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia diz que não há nada', async ({ page }) => {
@@ -1465,16 +1645,11 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 500'))
 })
 
-test('na Conferência, num PC o resumo e a lista ficam lado a lado, o cabeçalho não anda e abrir um intervalo não tira a lista do lugar', async ({ page }) => {
+test('na Conferência, num PC o resumo e a lista ficam lado a lado e abrir um intervalo não tira a lista do lugar', async ({ page }) => {
   await servidorDeConferencia(page, { intervalos: [intervaloE2e(), intervaloE2e({ account_uuid: 'conta-e2e-2', ate: '2026-09-07T15:30:00.123456+00:00', estado: 'fecha', diferenca: 0 })], suspeitos: [suspeitoE2e] })
   await page.setViewportSize({ width: 1280, height: 800 })
-  const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
-  await page.goto('?parte=resumo')
-  const linhaAntes = await partes.boundingBox()
-  await partes.getByRole('button', { name: 'Conferência' }).click()
+  await page.goto('?parte=conferencia')
   await expect(page.getByRole('heading', { name: 'Conferência', exact: true })).toBeVisible()
-  // Só o conteúdo abaixo alarga, o cabeçalho fica onde está; dentro dele a linha rola até a parte aberta.
-  expect(await partes.boundingBox()).toEqual(linhaAntes)
 
   const resumo = await page.getByRole('region', { name: 'Resumo da conferência' }).boundingBox()
   const lista = page.getByRole('region', { name: 'Intervalos entre coletas' })
@@ -1568,43 +1743,47 @@ test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async 
   await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
 })
 
-test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }) => {
+// O servidor do teste guarda o PDF de cada rodada e recusa o mesmo arquivo ou o mesmo período: cada repetição
+// (o CI repete o caso mudado) manda o extrato de outro ano e olha só a linha dela.
+test('nos Extratos, envia um PDF falso, vê a linha na lista e o job refazer o veredito, e o mesmo PDF de novo é recusado', async ({ page }, testInfo) => {
+  const ano = String(2026 - testInfo.repeatEachIndex)
+  const nome = `extrato-falso-${ano}.pdf`
   let pdfs = 0
   page.on('request', r => { if (r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')) pdfs++ })
   await page.goto('?parte=extratos')
   await expect(page.getByRole('heading', { name: 'Extratos', exact: true })).toBeVisible()
-  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
   const seletor = page.locator('input[type=file]')
   await expect(seletor).toHaveAttribute('accept', 'application/pdf')
   const botao = page.getByRole('button', { name: 'Escolher PDF' })
   expect((await botao.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 
-  const pdf = pdfFalso(EXTRATO_A)
+  // Trocar 2026 por outro ano de 4 dígitos não muda o tamanho de nada: o PDF segue válido.
+  const pdf = Buffer.from(pdfFalso(EXTRATO_A).toString('latin1').replaceAll('2026', ano), 'latin1')
   const [pedido] = await Promise.all([
     page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/api/financas/extratos')),
-    escolherPdf(page, 'extrato-falso-1.pdf', pdf),
+    escolherPdf(page, nome, pdf),
   ])
-  expect(new URL(pedido.url()).searchParams.get('nome')).toBe('extrato-falso-1.pdf')
+  expect(new URL(pedido.url()).searchParams.get('nome')).toBe(nome)
   expect(await pedido.headerValue('content-type')).toBe('application/pdf')
 
-  await expect(page.getByText('Extrato aceito: 31/05/2026 a 05/06/2026.')).toBeVisible()
-  const linha = extratos(page).getByRole('listitem')
+  await expect(page.getByText(`Extrato aceito: 31/05/${ano} a 05/06/${ano}.`)).toBeVisible()
+  const linha = extratos(page).getByRole('listitem').filter({ hasText: nome })
   await expect(linha).toHaveCount(1)
-  await expect(linha.first()).toContainText('31/05/2026 a 05/06/2026')
-  await expect(linha.first()).toContainText('extrato-falso-1.pdf')
+  await expect(linha).toContainText(`31/05/${ano} a 05/06/${ano}`)
   // O corpo que o servidor guardou é o PDF inteiro, byte a byte (o tamanho vem da lista dele).
-  const guardados = (await (await page.request.get('api/financas/extratos')).json()).arquivos
-  expect(guardados.map((g: { arquivo: string; tamanho: number }) => [g.arquivo, g.tamanho])).toEqual([['extrato-falso-1.pdf', pdf.length]])
+  const guardados: { arquivo: string; tamanho: number }[] = (await (await page.request.get('api/financas/extratos')).json()).arquivos
+  expect(guardados.filter(g => g.arquivo === nome).map(g => g.tamanho)).toEqual([pdf.length])
   // O job extrato do finance_demo roda de verdade e termina com o veredito refeito.
   await expect(page.getByText(/Veredito refeito/)).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // A mesma lista depois de recarregar, e o mesmo PDF sob outro nome: o servidor recusa e a tela mostra o texto dele.
   await page.reload()
-  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await expect(linha).toHaveCount(1)
+  const antes = await extratos(page).getByRole('listitem').count()
   await escolherPdf(page, 'extrato-falso-copia.pdf', pdf)
   await expect(page.getByRole('alert')).toContainText('Extrato recusado: este arquivo já está guardado')
-  await expect(extratos(page).getByRole('listitem')).toHaveCount(1)
+  await expect(extratos(page).getByRole('listitem')).toHaveCount(antes)
   expect(pdfs).toBe(2)
   recusasDoServidor()
 })
@@ -1675,26 +1854,29 @@ test('nos Extratos, um 502 diz que o PDF foi guardado e a lista que falha oferec
   recusasDoServidor()
 })
 
-test('as seis partes ficam numa linha que anda para o lado num iPhone de 320 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
+test('as três partes de uso diário ficam numa linha que não passa da tela no iPhone de 320 px e cabe sem andar a partir de 375 px, com o cabeçalho fixo e cada alvo de 44 px', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('?parte=conferencia')
+  await page.goto('?parte=investimentos')
   const linha = page.getByRole('navigation', { name: 'Partes de Finanças' })
   const botoes = linha.getByRole('button')
-  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos', 'Categorias', 'Conferência', 'Extratos'])
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  expect(await linha.evaluate(n => n.scrollWidth > n.clientWidth)).toBe(true)   // não cabem: a linha anda
+  await expect(botoes).toHaveText(['Transações', 'Resumo', 'Investimentos'])
+  const caixaDaLinha = (await linha.boundingBox())!
+  expect(caixaDaLinha.x + caixaDaLinha.width).toBeLessThanOrEqual(320)
   expect(await page.getByRole('banner').evaluate(h => getComputedStyle(h).position)).toBe('sticky')
   for (const b of await botoes.all()) {
     const caixa = (await b.boundingBox())!
     expect(caixa.width).toBeGreaterThanOrEqual(44)
     expect(caixa.height).toBeGreaterThanOrEqual(44)
   }
-  const aberta = (await linha.getByRole('button', { name: 'Conferência' }).boundingBox())!   // a parte aberta já foi trazida à vista
+  const aberta = (await linha.getByRole('button', { name: 'Investimentos' }).boundingBox())!   // a parte aberta já foi trazida à vista
   expect(aberta.x).toBeGreaterThanOrEqual(0)
   expect(aberta.x + aberta.width).toBeLessThanOrEqual(320)
   await linha.getByRole('button', { name: 'Transações' }).click()
   const primeira = (await botoes.first().boundingBox())!
   expect(primeira.x).toBeGreaterThanOrEqual(0)
+  // A partir do iPhone de 375 px as três cabem sem andar.
+  await page.setViewportSize({ width: 375, height: 667 })
+  await expect.poll(() => linha.evaluate(n => n.scrollWidth <= n.clientWidth)).toBe(true)
 })
 
 test('a página servida mostra o logo do ninho e tem os ícones da identidade', async ({ page, request }) => {
@@ -1744,10 +1926,63 @@ test('o aviso do pipeline fica no topo das telas de finanças, em qualquer parte
   expect(fundoDoAviso).toBeLessThanOrEqual(topoDaBusca)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   for (const parte of ['Resumo', 'Categorias', 'Conferência', 'Extratos']) {
-    await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: parte }).click()
+    await irParaParte(page, parte)
     await expect(avisos).toBeVisible()
     // Acima de tudo o que a parte mostra: é o primeiro bloco do conteúdo.
     expect(await avisos.evaluate(e => e.parentElement?.tagName === 'MAIN' && e.previousElementSibling === null)).toBe(true)
+  }
+})
+
+// O cabeçalho enxuto (df-j54dc): no iPhone 15 a primeira tela mostra pelo menos 5 transações inteiras acima da
+// barra, o Mês só aparece onde muda o que se vê, e nenhuma aba nem select corta o texto.
+// Corta quando a largura que o select tem é menor que a que ele pediria para mostrar a escolha inteira.
+async function cortaTexto(select: Locator) {
+  return select.evaluate((s: HTMLSelectElement) => {
+    const tem = s.getBoundingClientRect().width
+    s.style.width = 'max-content'
+    const pede = s.getBoundingClientRect().width
+    s.style.width = ''
+    return pede > tem + 0.5
+  })
+}
+
+test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês só onde vale e nada corta o texto', async ({ page }) => {
+  // A tela de todo dia: sem edições pendentes, que outros testes deixam no servidor (com elas, o aviso de aplicar
+  // fica acima da lista).
+  await page.route('**/api/financas/edicoes**', async rota => {
+    if (rota.request().method() !== 'GET') return rota.fallback()
+    const resposta = await rota.fetch()
+    return rota.fulfill({ response: resposta, json: { ...await resposta.json(), pendente: false } })
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`?mes=${MES}`)
+  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'De quem' })).toBeVisible()
+  const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
+  const inteiras = await linhas(page).evaluateAll((itens, fundo) => itens.filter(li => {
+    const caixa = li.getBoundingClientRect()
+    return caixa.height > 0 && caixa.top >= 0 && caixa.bottom <= fundo
+  }).length, barra.y)
+  expect(inteiras, 'transações inteiras acima da barra').toBeGreaterThanOrEqual(5)
+
+  const partes = page.getByRole('navigation', { name: 'Partes de Finanças' })
+  for (const botao of await partes.getByRole('button').all()) {
+    const caixa = (await botao.boundingBox())!
+    expect(caixa.x).toBeGreaterThanOrEqual(0)
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(390)
+  }
+  await page.getByRole('button', { name: /^Filtros/ }).click()
+  for (const nome of ['Mês', 'De quem', 'Categoria', 'Tipo de conta']) {
+    expect(await cortaTexto(page.getByRole('combobox', { name: nome, exact: true })), nome).toBe(false)
+  }
+
+  const mes = page.getByRole('navigation', { name: 'Mês' })
+  for (const [parte, comMes] of [['Resumo', true], ['Investimentos', false], ['Categorias', false], ['Conferência', false],
+    ['Extratos', false], ['O que mudou', false], ['Transações', true]] as const) {
+    await irParaParte(page, parte)
+    await expect(page.getByRole('heading', { name: parte, exact: true })).toBeVisible()
+    await expect(mes, parte).toHaveCount(comMes ? 1 : 0)
+    await expect(page.getByRole('combobox', { name: 'De quem' }), parte).toBeVisible()
   }
 })
 
@@ -1780,7 +2015,7 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await expect(avisosDoPipeline(page)).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   for (const parte of ['Resumo', 'Categorias', 'Conferência', 'Extratos']) {
-    await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: parte }).click()
+    await irParaParte(page, parte)
     await expect(velho).toBeVisible()
   }
   // A rodada boa seguinte: o alarme some e fica só de quando é o dado.
@@ -1795,11 +2030,13 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await expect(velho).toHaveCount(0)
 })
 
-// Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6).
+// Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6); e todo campo usa a
+// Quicksand da identidade, não a fonte do sistema do navegador (df-dv969).
 const camposPequenos = (page: Page) => page.locator('input:visible, textarea:visible, select:visible')
-  .evaluateAll(campos => campos.filter(c => Number.parseFloat(getComputedStyle(c).fontSize) < 16).map(c => c.outerHTML))
+  .evaluateAll(campos => campos.filter(c => Number.parseFloat(getComputedStyle(c).fontSize) < 16
+    || !getComputedStyle(c).fontFamily.startsWith('Quicksand')).map(c => c.outerHTML))
 
-test('todo campo das telas tem fonte de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
+test('todo campo das telas tem a Quicksand de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
   for (const endereco of ['?parte=resumo', '?parte=investimentos', '?parte=conferencia', '?parte=extratos',
     '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']) {
     await page.goto(endereco)

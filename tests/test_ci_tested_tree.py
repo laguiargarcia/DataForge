@@ -19,13 +19,12 @@ pytestmark = [
     pytest.mark.skipif(shutil.which("git") is None, reason="builds a throwaway git repo"),
     pytest.mark.skipif(sys.platform == "win32", reason="the fake gh is a script run through its shebang"),
 ]
-# A fake `gh`: logs each call's arguments, sleeps FAKE_GH_SLEEP seconds, then answers the first
+# A fake `gh`: logs each call's arguments, then answers the first
 # FAKE_GH entry whose key ends the API path, as {"out": stdout, "code": exit code}; none is an error.
 FAKE_GH = f"""#!{sys.executable}
-import json, os, sys, time
+import json, os, sys
 with open(os.environ["FAKE_GH_LOG"], "a", encoding="utf-8") as log:
     log.write(json.dumps(sys.argv[1:]) + "\\n")
-time.sleep(float(os.environ.get("FAKE_GH_SLEEP", "0")))
 for suffix, answer in json.loads(os.environ["FAKE_GH"]).items():
     if sys.argv[1:2] == ["api"] and sys.argv[2].endswith(suffix):
         sys.stdout.write(answer["out"])
@@ -343,12 +342,15 @@ def test_a_gh_that_hangs_is_not_a_tested_tree(tmp_path, monkeypatch, capsys):
     spec.loader.exec_module(script)
     repo = _merged(tmp_path)
     log = tmp_path / "gh.log"
-    monkeypatch.setattr(script, "TIMEOUT", 0.5)
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir()
+    # sh, not the Python fake: on a loaded CI runner Python's start outlasted the timeout before it logged (df-ur1uk)
+    gh.write_text('#!/bin/sh\necho "$*" >> "$FAKE_GH_LOG"\nexec sleep 30\n', encoding="utf-8")
+    gh.chmod(stat.S_IRWXU)
+    monkeypatch.setattr(script, "TIMEOUT", 2)
     monkeypatch.chdir(repo)
-    monkeypatch.setenv("PATH", f"{_fake_gh(tmp_path)}{os.pathsep}{os.environ['PATH']}")
-    monkeypatch.setenv("FAKE_GH", json.dumps({PAGE1: _ok(_page(_checks()))}))
+    monkeypatch.setenv("PATH", f"{gh.parent}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("FAKE_GH_LOG", str(log))
-    monkeypatch.setenv("FAKE_GH_SLEEP", "10")
     assert script.main(["--event", "push", "--repo", REPO]) == 0
     assert capsys.readouterr().out == NOT_TESTED
     assert log.read_text(encoding="utf-8").count("\n") == 1

@@ -47,7 +47,7 @@ conferencia = per_owner(
     conferencia, lambda pessoa, intervalos: aplicar_explicacoes(intervalos, explicacoes[pessoa]),
 ).select(CONFERENCIA_SALDO_COLUMNS)
 
-validate(conferencia, "curated.conferencia_saldo", CONFERENCIA_SALDO_RULES + [new_balance_break_rule()],
+validate(conferencia, "curated.conferencia_saldo", CONFERENCIA_SALDO_RULES + [new_balance_break_rule(conferencia)],
          "ate")
 write_delta_overwrite(args.target, "conferencia_saldo", conferencia)
 

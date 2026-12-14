@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, apagar, apagarLista, criarLista, editarLista, indice, lerItens, lerListas, limparComprados, marcar, separar,
-  type Item, type Lista,
+  adicionar, apagar, apagarLista, categorizar, chave, criarLista, desfazerLimpeza, editarLista, foraDaLista, indice, lerHistorico, lerItens, lerListas,
+  limparComprados, marcar, porCorredor, separar, sugerir, type Comprado, type Item, type Lista,
 } from './api'
 
 const resposta = (status: number, corpo?: unknown) =>
@@ -15,7 +15,57 @@ function falso(...respostas: Response[]) {
 
 const item = (texto: string, comprado = false, lista_id = 'm'): Item => ({
   id: texto, texto, comprado, adicionado_por: '', criado_em: '2026-11-24T10:00:00+00:00',
-  comprado_em: comprado ? '2026-11-24T11:00:00+00:00' : null, lista_id,
+  comprado_em: comprado ? '2026-11-24T11:00:00+00:00' : null, lista_id, categoria: null,
+})
+
+const comprado = (texto: string, vezes: number, lista_id = 'm'): Comprado => ({
+  lista_id, texto, comprado_em: '2026-11-24T11:00:00+00:00', vezes,
+})
+
+describe('por corredor (df-mjn1g)', () => {
+  const em = (texto: string, categoria: string | null): Item => ({ ...item(texto), categoria })
+
+  it('agrupa na ordem dos corredores, sem corredor no fim, e cada grupo mantém a ordem que veio', () => {
+    const grupos = porCorredor([em('sabão', 'Limpeza'), em('pilha', null), em('alface', 'Hortifrúti'), em('detergente', 'Limpeza')])
+    expect(grupos.map(g => [g.corredor, g.itens.map(i => i.texto)])).toEqual([
+      ['Hortifrúti', ['alface']], ['Limpeza', ['sabão', 'detergente']], [null, ['pilha']],
+    ])
+  })
+
+  it('um corredor que a tela não conhece vai para os sem corredor, e nada some', () => {
+    expect(porCorredor([em('x', 'Farmácia'), em('y', null)])).toEqual([{ corredor: null, itens: [em('x', 'Farmácia'), em('y', null)] }])
+    expect(porCorredor([])).toEqual([])
+  })
+
+  it('mudar o corredor manda só a categoria', async () => {
+    const f = falso(resposta(200, em('alface', 'Hortifrúti')))
+    expect((await categorizar('a/b', 'Hortifrúti')).categoria).toBe('Hortifrúti')
+    expect(f.mock.calls[0][0]).toBe('api/lista/itens/a%2Fb')
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'PATCH', body: JSON.stringify({ categoria: 'Hortifrúti' }) })
+  })
+})
+
+describe('frequentes e sugestões (df-w96xp)', () => {
+  it('a chave compara sem acento nem caixa', () => {
+    expect(chave('Açúcar')).toBe(chave('acucar'))
+    expect(chave('PÃO')).toBe(chave('pão'))
+    expect(chave('cafe\u0301')).toBe(chave('café'))
+    expect(chave('pão')).not.toBe(chave('pá'))
+  })
+
+  it('o histórico de uma lista deixa de fora o que já está nela, sem olhar acento nem caixa', () => {
+    const historico = [comprado('Açúcar', 1), comprado('leite', 1), comprado('pilha', 1, 'd')]
+    expect(foraDaLista(historico, 'm', [item('acucar')]).map(c => c.texto)).toEqual(['leite'])
+  })
+
+  it('com o campo vazio sugere os mais comprados; digitando, os que contêm o digitado sem acento', () => {
+    const historico = [comprado('ovo', 1), comprado('açúcar', 3), comprado('pão', 5), comprado('açaí', 3)]
+    expect(sugerir(historico, '', 3).map(c => c.texto)).toEqual(['pão', 'açúcar', 'açaí'])
+    expect(sugerir(historico, ' acucar ', 8).map(c => c.texto)).toEqual(['açúcar'])
+    expect(sugerir(historico, 'AÇ', 8).map(c => c.texto)).toEqual(['açúcar', 'açaí'])
+    expect(sugerir(historico, 'xyz', 8)).toEqual([])
+    expect(historico.map(c => c.texto)).toEqual(['ovo', 'açúcar', 'pão', 'açaí'])   // não reordena o que recebeu
+  })
 })
 
 const lista = (id: string, marcas: Partial<Lista> = {}): Lista => ({
@@ -55,12 +105,21 @@ describe('api da lista', () => {
     expect(f.mock.calls[0]).toEqual(['api/lista/itens/x1', { method: 'DELETE' }])
   })
 
-  it('limpar os comprados de uma lista diz quantos saíram', async () => {
-    const f = falso(resposta(200, { apagados: 2 }))
-    expect(await limparComprados('m')).toBe(2)
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/lista/limpar-comprados')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
+  it('limpar os comprados de uma lista responde os ids que foram ao histórico, e desfazer os devolve', async () => {
+    const f = falso(resposta(200, { limpos: ['a', 'b'] }), resposta(200, { devolvidos: 2 }))
+    expect(await limparComprados('m')).toEqual(['a', 'b'])
+    expect(f.mock.calls[0][0]).toBe('api/lista/limpar-comprados')
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
+    expect(await desfazerLimpeza(['a', 'b'])).toEqual({ devolvidos: 2 })
+    expect(f.mock.calls[1][0]).toBe('api/lista/desfazer-limpeza')
+    expect(f.mock.calls[1][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ ids: ['a', 'b'] }) })
+  })
+
+  it('lê o histórico de todas as listas', async () => {
+    const comprado = { lista_id: 'm', texto: 'pão', comprado_em: '2026-01-01T00:00:00+00:00' }
+    const f = falso(resposta(200, { itens: [comprado] }))
+    expect(await lerHistorico()).toEqual([comprado])
+    expect(f.mock.calls[0][0]).toBe('api/lista/historico')
   })
 
   it('lê, cria, edita e apaga as listas, com o id num segmento só', async () => {

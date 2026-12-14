@@ -40,7 +40,7 @@ def test_transacoes_do_mes_com_a_senha(cliente, workspace_demo):
     assert esperadas.height > 0
     assert len(corpo["transacoes"]) == esperadas.height
     assert {t["id"] for t in corpo["transacoes"]} == set(esperadas["id"].to_list())
-    assert all(set(t) == set(leitura.COLUNAS) for t in corpo["transacoes"])
+    assert all(set(t) == {*leitura.COLUNAS, "revisado"} for t in corpo["transacoes"])
     assert all(t["anomes_key"] == anomes for t in corpo["transacoes"])
 
 
