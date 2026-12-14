@@ -108,13 +108,13 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
   const agrupada = grupos.some(g => g.corredor !== null)   // sem nenhum corredor, a lista fica como era
 
   // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer.
+  const oferecerDevolver = (ids: string[]) => {
+    if (ids.length === 0) return
+    oferecer(ids.length === 1 ? '1 item foi para o histórico' : `${ids.length} itens foram para o histórico`,
+      () => alterar(() => desfazerLimpeza(ids)))
+  }
   const limpar = () => alterar(
-    () => limparComprados(lista.id).then(ids => {
-      if (ids.length > 0) {
-        oferecer(ids.length === 1 ? '1 item foi para o histórico' : `${ids.length} itens foram para o histórico`,
-          () => alterar(() => desfazerLimpeza(ids)))
-      }
-    }),
+    () => limparComprados(lista.id).then(oferecerDevolver),
     itens => itens.filter(i => !(i.lista_id === lista.id && i.comprado)))
 
   return (
