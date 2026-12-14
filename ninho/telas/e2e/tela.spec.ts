@@ -1132,8 +1132,7 @@ test('nas Transações, cada dia tem a sua soma, segurar uma linha liga a seleç
 
   // Segurar o botão parado numa linha liga a seleção com ela marcada; o clique de quando ele sobe não a desmarca.
   const toque = (n: number) => linhas(page).nth(n).getByRole('button').first()
-  const caixa = (await toque(0).boundingBox())!
-  await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+  await toque(0).hover()   // rola até a linha: com o aviso de edições por aplicar ela começa debaixo da barra de módulos
   await page.mouse.down()
   const selecao = page.getByRole('region', { name: 'Seleção' })
   await expect(selecao).toContainText('1 selecionada')
