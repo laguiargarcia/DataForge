@@ -911,7 +911,9 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
 - CI job `telas-ninho` runs `npm test`, builds, and runs `scripts/ci_telas_build.py` (the page's
   files exist, its icons are the two expected) and uploads the build as artifact `telas-dist`; `windows-smoke`
   downloads it before `uv build` and checks the ninho wheel's copy with `--installed`. Prod's screens are built on
-  Linux too (`deploy.sh`, in WSL). The browser test stays local.
+  Linux too (`deploy.sh`, in WSL). CI job `e2e-telas` runs every browser test (`npm run test:e2e`, Chromium)
+  and `scripts/ci_e2e_telas.py`, which fails it on a failed, skipped or retried test, or none (df-t9lt);
+  only a docs-only PR and a push of a tested tree skip it.
 
 ### The Android shell (`ninho/celular`, df-8x0m.23.8.3)
 

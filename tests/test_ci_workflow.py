@@ -690,7 +690,7 @@ DOCS_OUTPUTS = {"docs_only": "true", "head_tree": "false", "tested_tree": "false
 # (df-8x0m.23.14.7): every other run skips it, as it skips tests-docs.
 PRODUCT_TESTS = "tests-ninho"
 # The jobs a docs-only PR skips; it runs every other one.
-DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "apk-ninho", "sonar", "orders", "orders-getfinance",
+DOCS_SKIPPED = {"tests-shard", "tests-gui", "tests-getfinance", "telas-ninho", "e2e-telas", "apk-ninho", "sonar", "orders", "orders-getfinance",
                 "tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "testloop-tools", "mutation", "durations",
                 PRODUCT_TESTS}
 # classify's whole commands: the event's values come in through env: only, each quoted.
@@ -782,7 +782,7 @@ TESTED_OUTPUTS = {"docs_only": "false", "head_tree": "false", "tested_tree": "tr
 HEAD_TREE_OUTPUTS = NOT_DOCS_OUTPUTS | {"head_tree": "true"}
 MARKER = "tested-head-tree"
 # The jobs a push of a tested tree skips besides those every push skips.
-TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "telas-ninho", "apk-ninho"}
+TESTED_SKIPPED = {"tests-windows-shard", "tests-getfinance-windows", "windows-smoke", "telas-ninho", "e2e-telas", "apk-ninho"}
 # The jobs every push skips, tested tree or not (df-n8ac.77): the PR run before the merge did them.
 PUSH_SKIPPED = {"orders", "orders-getfinance", "testloop-tools"}
 # Of those, the required checks: skipped counts as green, and the PR run they repeat passed them.
@@ -1347,6 +1347,7 @@ def test_the_checks_cover_the_steps_that_matter():
     assert {"tests / Every part passed", "tests-windows / Every part passed", "mutation-ok / Check the mutation jobs"} <= steps["needs"]
     assert {"mutation-ok / Gate each target on its shards", "mutation / Mutate",
             "telas-ninho / The build holds the page and the files it asks for", "tests-shard / Engine tests",
+            "e2e-telas / Browser tests", "e2e-telas / No test failed, was skipped or ran none",
             "arquitetura / Validate the model", "arquitetura / modelo.json is the export of the .c4, and every view edge reads at its word",
             "arquitetura / Every mark of the target carries a bead, and every unmarked component arrow mirrors today",
             "arquitetura / The component model matches the code",

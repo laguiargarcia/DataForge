@@ -35,6 +35,8 @@ export const soAgenda = { nome: 'dani', senha: 'e-mais-uma-senha-falsa-da-tela' 
 export default defineConfig({
   testDir: './e2e',
   testMatch: /\.spec\.ts/,
+  // No CI, um test.only esquecido não deixa os outros de fora calados: o Playwright recusa a rodada.
+  forbidOnly: !!process.env.CI,
   fullyParallel: false,
   workers: 1,
   reporter: 'list',
