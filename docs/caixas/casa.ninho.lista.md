@@ -43,8 +43,10 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   bought items go to the history (`limpo_em` set), nothing is deleted, and it answers their ids
   (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). Those ids come back, bought, with
   `::desfazer_limpeza`.
-- The history keeps each text once per list, with the last time it was bought, the 30 most recent
-  (`ninho/lista/itens.py::historico`, `::LIMITE_HISTORICO`). "Comprar de novo" is a plain new item.
+- The history has each item once per list, its texts compared without accents nor case
+  (`ninho/lista/itens.py::chave`: "Açúcar" is "acucar"), with the spelling and time of its last purchase
+  and how many times it was bought (`vezes`), most recent first (`ninho/lista/itens.py::historico`,
+  df-w96xp). "Comprar de novo" and a tap on a frequent item are a plain new item.
 - A database from before the history gets the column `limpo_em` on first use, once (`ninho/lista/itens.py::_tabelas`).
 - Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 

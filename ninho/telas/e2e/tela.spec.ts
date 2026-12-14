@@ -332,6 +332,29 @@ test('na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz 
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('na Lista, o campo vazio mostra os mais comprados e digitar sem acento sugere o item do histórico', async ({ page }) => {
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await campo.fill('Açúcar mascavo')
+  await campo.press('Enter')
+  await page.getByRole('checkbox', { name: 'Açúcar mascavo' }).click()
+  await expect(page.getByRole('list', { name: 'Comprados' }).getByRole('checkbox', { name: 'Açúcar mascavo' })).toBeChecked()
+  await page.getByRole('button', { name: 'Limpar comprados' }).click()
+
+  // Campo vazio: o que foi comprado aparece entre os frequentes, para um toque.
+  const frequentes = page.getByRole('list', { name: 'Frequentes' })
+  await expect(frequentes.getByRole('button', { name: 'Açúcar mascavo' })).toBeVisible()
+  // Digitar sem acento nem maiúscula sugere o item como foi escrito; o toque o põe na lista.
+  await campo.fill('acucar')
+  const sugestoes = page.getByRole('list', { name: 'Sugestões' })
+  await sugestoes.getByRole('button', { name: 'Açúcar mascavo' }).click()
+  await expect(page.getByRole('list', { name: 'A comprar' }).getByRole('checkbox', { name: 'Açúcar mascavo' })).not.toBeChecked()
+  await expect(campo).toHaveValue('')
+  // Já na lista, ele sai das sugestões.
+  await expect(page.getByRole('button', { name: 'Açúcar mascavo', exact: true })).toHaveCount(0)
+})
+
 test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
   await page.goto('?tela=lista')
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
