@@ -252,9 +252,9 @@ model {
       ]
     }
   }
-  casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões' {
+  casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões; o registrar, também a gravação do backup.json' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
+      codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py', 'ninho/financas/pipeline/scripts/backup/registrar_backup.py']
     }
   }
   casaHoje.pipelineHoje.publicadasHoje -> casaHoje.pipelineHoje.functionsHoje 'Carrega por exec: conexões' {

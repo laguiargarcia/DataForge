@@ -25,6 +25,7 @@ A folder of zip files, outside any repository, written only by the `backup` job 
   2026-12-01; `docs/architecture-v2/operations.md`, df-8x0m.19).
 - Restoring is unzipping by hand: the backup job only checks each new zip by restoring it into a temp
   folder, never over the real data ([backup](casa.pipeline.backupDados.md), "Rules and invariants"; df-x53m1).
+  Besides the zips it writes `backup.json`, how its last run ended (`registrar_backup.py`; df-fghwr).
 
 ## Rules and invariants
 

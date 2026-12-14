@@ -17,7 +17,8 @@ anyone else: the finance router (``/api/financas``, ``ninho.financas.rotas``) ne
 ``ninho.lista.rotas``) needs ``lista``, the wishlist's (``/api/desejos``, ``ninho.desejos.rotas``)
 needs ``desejos``, the agenda's (``/api/agenda``, ``ninho.agenda.rotas``) needs ``agenda``. ``GET /api/eu`` says who is logged in and which modules they have;
 ``GET /api/pessoas``, the people of the house. The ``/api/admin/`` routes (whose each account is,
-also in ``ninho.financas.rotas``) answer only to a person with the admin mark, 403 to anyone else.
+also in ``ninho.financas.rotas``, and how the last backup and deploy went, ``ninho.servidor.saude``)
+answer only to a person with the admin mark, 403 to anyone else.
 
 The same server hands out the built screen (``ninho/telas/dist``) at ``/`` to anyone: it holds no
 data, and the login form is part of it.
@@ -38,6 +39,7 @@ from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.financas.rotas import APELIDO, CONTAS_E_DONOS, CORRECOES, DECISOES, EXPLICACOES, rotas as rotas_financas, rotas_admin as rotas_contas
 from ninho.lista.rotas import rotas as rotas_lista
 from ninho.servidor import dependencias, sessoes
+from ninho.servidor.saude import rotas as rotas_saude
 from ninho.servidor.dependencias import Casa, Pessoa, conexao, entrar, exigir, exigir_admin
 
 TELAS = Path(__file__).resolve().parents[1] / "telas" / "dist"
@@ -82,6 +84,7 @@ async def corpo_invalido(request: Request, erro: RequestValidationError) -> Resp
 
 app.include_router(rotas_financas, dependencies=[Depends(exigir("financas"))])
 app.include_router(rotas_contas, dependencies=[Depends(exigir_admin)])
+app.include_router(rotas_saude, dependencies=[Depends(exigir_admin)])
 app.include_router(rotas_lista, dependencies=[Depends(exigir("lista"))])
 app.include_router(rotas_desejos, dependencies=[Depends(exigir("desejos"))])
 app.include_router(rotas_agenda, dependencies=[Depends(exigir("agenda"))])

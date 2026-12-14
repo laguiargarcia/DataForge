@@ -546,9 +546,9 @@ model {
       codigo ['ninho/servidor/app.py']
     }
   }
-  casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Inclui o router /api/financas (só para quem tem o módulo financas)' {
+  casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Inclui o router /api/financas (só para quem tem o módulo financas); a rota /api/admin/saude lê o backup.json pelo leitor de avisos' {
     metadata {
-      codigo ['ninho/servidor/app.py']
+      codigo ['ninho/servidor/app.py', 'ninho/servidor/saude.py']
     }
   }
   casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Inclui o router /api/lista (só para quem tem o módulo lista)' {

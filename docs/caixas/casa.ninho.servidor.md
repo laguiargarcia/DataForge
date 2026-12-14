@@ -16,13 +16,13 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 
 - Opens and ends sessions (`POST /api/entrar`, `POST /api/sair`; `ninho/servidor/app.py::abrir_sessao`, `::encerrar_sessao`)
   and answers who is in, with their modules and whether they have the admin mark (`/api/eu`), and the people of the house (`/api/pessoas`; `::eu`, `::pessoas_da_casa`).
-- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, mounted behind it at `ninho/servidor/app.py:72`; the routes are `ninho/financas/rotas.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)).
+- A person may have the admin mark (`ninho/servidor/pessoas.py::definir_admin`, set by `python -m ninho pessoas admin <nome> [--tirar]`); a route only for the admin depends on `ninho/servidor/dependencias.py::exigir_admin` (403 for anyone else). The routes of the accounts' owners use it (`/api/admin/contas`, mounted behind it at `ninho/servidor/app.py:86`; the routes are `ninho/financas/rotas.py::contas_e_donos`, `::marcar_dono`; [finanças](casa.ninho.financasNinho.md)). So does `GET /api/admin/saude` (`ninho/servidor/saude.py`, df-fghwr): the backup job's `backup.json` (beside the pipeline's notices) and the deploy's `deploy.json` (`NINHO_DEPLOY`), as written, each `null` when missing or unreadable; only their known fields leave.
 - Gives every module's route the person of the session, the module check and a connection to the
   app database (`ninho/servidor/dependencias.py::entrar`, `::exigir`, `::conexao`).
 - Holds the checks of the list fields the list and wishlist modules share (a colour `#rrggbb`, a
   true-or-false mark, a place in the order within ±1 000 000) and their error `Invalido`, which each
   of those modules takes as its own (`ninho/servidor/campos.py`): the modules may not import each other.
-- Mounts the finance, list and wishlist routers behind their module (`app.py:71-74`); the finance
+- Mounts the finance, list and wishlist routers behind their module (`app.py:85-90`); the finance
   routes and the work behind them are [Finanças](casa.ninho.financasNinho.md).
 - Serves the built screen `ninho/telas/dist` (not versioned; built by the deploy and CI) at `/` to anyone (`ninho/servidor/app.py::tela`).
 - Does not create people or change passwords: only `python -m ninho pessoas` does

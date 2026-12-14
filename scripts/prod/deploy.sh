@@ -96,9 +96,17 @@ echo "running $sha $(date -Iseconds)" > "$state"
 # went through. scripts/prod/deploy_status.py tells a session when that is long ago (df-yxaly).
 pending="$PROD_TMP/df-deploy.pending"
 [[ -f $pending ]] || date +%s > "$pending"
+# $PROD_HOME/deploy.json, what the ninho admin panel says of the deploys (df-fghwr): rewritten at the start
+# and at the end. Failing to write it only warns: the deploy itself goes on.
+record() {
+    python3 "$top/scripts/prod/deploy_status.py" record "$sha" "$1" ||
+        echo "deploy: $PROD_HOME/deploy.json was not written; the ninho panel shows the deploy before" >&2
+}
+record running
 finished() {
     echo "finished $sha $1" > "$state"
     [[ $1 != 0 ]] || rm -f "$pending"
+    record "$1"
 }
 
 # DEPLOY_NOW (any `date -d` time) stands for the clock in the tests.

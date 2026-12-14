@@ -3797,17 +3797,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Inclui o router /api/financas (só para quem tem o módulo financas)",
+      "id": "casaAlvo.servidorAlvo.nucleoAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo: Inclui o router /api/financas (só para quem tem o módulo financas); a rota /api/admin/saude lê o backup.json pelo leitor de avisos",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/servidor/app.py"
+        "codigo": [
+          "ninho/servidor/app.py",
+          "ninho/servidor/saude.py"
+        ]
       },
       "source": "casaAlvo.servidorAlvo.nucleoAlvo",
       "tags": [],
       "target": "casaAlvo.servidorAlvo.financasNinhoAlvo",
       "technology": null,
-      "title": "Inclui o router /api/financas (só para quem tem o módulo financas)"
+      "title": "Inclui o router /api/financas (só para quem tem o módulo financas); a rota /api/admin/saude lê o backup.json pelo leitor de avisos"
     },
     {
       "description": null,
@@ -5300,17 +5303,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Inclui o router /api/financas (só para quem tem o módulo financas)",
+      "id": "casaHoje.ninhoHoje.servidorHoje -> casaHoje.ninhoHoje.financasNinhoHoje: Inclui o router /api/financas (só para quem tem o módulo financas); a rota /api/admin/saude lê o backup.json pelo leitor de avisos",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/servidor/app.py"
+        "codigo": [
+          "ninho/servidor/app.py",
+          "ninho/servidor/saude.py"
+        ]
       },
       "source": "casaHoje.ninhoHoje.servidorHoje",
       "tags": [],
       "target": "casaHoje.ninhoHoje.financasNinhoHoje",
       "technology": null,
-      "title": "Inclui o router /api/financas (só para quem tem o módulo financas)"
+      "title": "Inclui o router /api/financas (só para quem tem o módulo financas); a rota /api/admin/saude lê o backup.json pelo leitor de avisos"
     },
     {
       "description": null,
@@ -5434,17 +5440,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: conexões",
+      "id": "casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: conexões; o registrar, também a gravação do backup.json",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/backup/backup_dados.py"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/backup/backup_dados.py",
+          "ninho/financas/pipeline/scripts/backup/registrar_backup.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.backupDadosHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.functionsHoje",
       "technology": null,
-      "title": "Carrega por exec: conexões"
+      "title": "Carrega por exec: conexões; o registrar, também a gravação do backup.json"
     },
     {
       "description": null,

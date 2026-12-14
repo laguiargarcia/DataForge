@@ -11,3 +11,25 @@ tasks:
     params:
       destino: ../../../_backups/GetFinance
       manter: 8
+
+  # Trip-wire (df-fghwr): a rodada fica `failed` quando o zip não foi feito. Sem ele, o registrar abaixo,
+  # que aceita a falha do backup, deixaria a rodada `success` (a regra do motor: docs/architecture-v2/engine-interface.md).
+  - name: backup_falhou
+    type: error
+    depends_on:
+      - {task: backup, when: failed}
+    params:
+      message: "backup: o zip não foi feito (ver a saída da tarefa backup)"
+
+  # Grava em backup.json (conexão avisos) o último sucesso, ou a falha que fica até o próximo sucesso limpar;
+  # o painel do admin do ninho mostra os dois (df-fghwr). Roda no fim de toda rodada. Tentado de novo como o
+  # alert_failure do finance_daily: no Windows a troca do arquivo falha enquanto o servidor o lê.
+  - name: registrar
+    script: backup/registrar_backup.py
+    params:
+      destino: ../../../_backups/GetFinance
+    depends_on:
+      - {task: backup_falhou, when: [failed, skipped]}
+    retry:
+      attempts: 3
+      delay_seconds: 10
