@@ -60,6 +60,17 @@ const linhas = (page: Page) => page.getByRole('region', { name: 'Transações do
 const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const pendencia = (page: Page) => page.getByText('Há edições não aplicadas')
 
+// Apaga os desejos das listas "Desejos" que a pessoa vê: os casos que contam com elas vazias as
+// esvaziam no começo, porque o CI repete um caso mudado no mesmo banco (e2e/mudados.mjs).
+async function esvaziarDesejos(page: Page) {
+  const listas = (await (await page.request.get('api/desejos/listas')).json()).listas as { id: string; nome: string }[]
+  const alvo = new Set(listas.filter(l => l.nome === 'Desejos').map(l => l.id))
+  const desejos = (await (await page.request.get('api/desejos')).json()).desejos as { id: string; lista_id: string }[]
+  for (const d of desejos.filter(x => alvo.has(x.lista_id))) {
+    expect((await page.request.delete(`api/desejos/${d.id}`)).status()).toBe(204)
+  }
+}
+
 test('abre no mês do endereço, cabe na largura do iPhone e troca de mês', async ({ page }) => {
   await page.goto(`?mes=${MES}`)
   await expect(mes(page)).toHaveValue('2026-06')
@@ -416,6 +427,7 @@ async function abrirLista(p: Page, grupo: string, nome = 'Desejos') {
 
 test('nas Listas, cria um desejo dos dois com um texto e um link, move para a lista da ana, marca realizado e apaga', async ({ page }) => {
   const LINK = 'https://exemplo.invalid/bicicleta'
+  await esvaziarDesejos(page)
   // Montada e escondida, a tela das listas não pede nada antes de ser aberta.
   const pedidosDesejos: string[] = []
   page.on('request', r => { if (new URL(r.url()).pathname.startsWith('/api/desejos')) pedidosDesejos.push(r.url()) })
@@ -501,16 +513,20 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(realizado).toBeVisible()
   await realizado.click()
   await expect(page.getByRole('button', { name: 'Desmarcar realizado' })).toBeVisible()
+  // Apagar não pergunta (df-d0b9v): o desejo some e o aviso oferece Desfazer, que o devolve.
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  const confirmar = page.getByRole('group', { name: 'Confirmar apagar' })
-  await expect(confirmar).toContainText('Apagar “bicicleta”?')
-  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
-  await expect(confirmar).toHaveCount(0)
-  await expect(realizado).toBeVisible()
-  await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await confirmar.getByRole('button', { name: 'Apagar', exact: true }).click()
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
+  await page.getByRole('status').filter({ hasText: '“bicicleta” foi apagado' }).getByRole('button', { name: 'Desfazer' }).click()
+  await page.getByText('Realizados (1)').click()
+  await expect(realizado).toBeVisible()
+  // Sem Desfazer, sair da lista leva o apagar ao servidor.
+  await realizado.click()
+  await page.getByRole('button', { name: 'Apagar desejo' }).click()
+  await expect(page.getByText('Realizados (1)')).toHaveCount(0)
+  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
+  await voltar(page).click()
+  expect((await apagou).status()).toBe(204)
   await page.reload()
   await abrirLista(page, 'De ana')
   await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
@@ -714,6 +730,8 @@ const menorLado = async (alvo: Locator) => {
   const caixa = (await alvo.boundingBox())!
   return Math.min(caixa.width, caixa.height)
 }
+// O prazo do aviso de Desfazer (DURACAO de src/desfazer.tsx), para adiantar o relógio até o fim dele.
+const AVISO_DE_DESFAZER = 8000
 const cabeNaLargura = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
 test('nas Listas, o Enter antes de os desejos da lista chegarem já manda o desejo, que aparece quando chegam (df-js3pv)', async ({ page }) => {
@@ -738,6 +756,7 @@ test('nas Listas, o Enter antes de os desejos da lista chegarem já manda o dese
 test('nas Listas, um título recusado fica no campo, um título e um endereço longos cabem, e os Realizados recolhem ao trocar de lista', async ({ page }) => {
   const LONGO = `${'desejo-'.repeat(28)}fim!`   // 200 caracteres sem espaço
   const ENDERECO = `https://exemplo.invalid/${'a'.repeat(300)}`
+  await esvaziarDesejos(page)
   await page.goto('?tela=desejos')
   const abertos = abertosDe(page)
   const realizados = page.getByRole('list', { name: 'Realizados' })
@@ -790,17 +809,14 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
   await expect(anotacoes.getByRole('link')).toHaveCount(1)
   expect(await cabeNaLargura(page)).toBe(true)
 
-  // A confirmação de apagar: a pergunta numa linha só dela, os botões com 44 px, e ainda cabe.
+  // O aviso de Desfazer de um título longo cabe, com o botão de 44 px; Desfazer devolve o desejo.
+  expect(await menorLado(salvar)).toBeGreaterThanOrEqual(44)
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  const confirmar = page.getByRole('group', { name: 'Confirmar apagar' })
-  const pergunta = (await confirmar.getByRole('paragraph').boundingBox())!
-  const caixa = (await confirmar.boundingBox())!
-  expect(pergunta.width).toBeGreaterThan(caixa.width - 40)
-  for (const alvo of [confirmar.getByRole('button', { name: 'Cancelar' }), confirmar.getByRole('button', { name: 'Apagar', exact: true }), salvar]) {
-    expect(await menorLado(alvo)).toBeGreaterThanOrEqual(44)
-  }
+  const desfazer = page.getByRole('status').filter({ hasText: 'foi apagado' }).getByRole('button', { name: 'Desfazer' })
+  expect(await menorLado(desfazer)).toBeGreaterThanOrEqual(44)
   expect(await cabeNaLargura(page)).toBe(true)
-  await confirmar.getByRole('button', { name: 'Cancelar' }).click()
+  await desfazer.click()
+  await longo.click()   // apagar fechou o cartão; o desejo volta fechado
 
   // Apagar uma anotação vale também depois de recarregar.
   await page.getByRole('button', { name: `Apagar a anotação ${ENDERECO}` }).click()
@@ -836,6 +852,7 @@ test('nas Listas, um título recusado fica no campo, um título e um endereço l
 })
 
 test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam ao que mostravam', async ({ page }) => {
+  await page.clock.install()   // o apagar de um desejo espera o fim do aviso de Desfazer: o teste o adianta
   const semRede = (caminho: string) => page.route(caminho, r => r.fulfill(recusa(503, 'sem rede')))
   const releituraFalhou = (caminho: string) =>
     page.waitForResponse(r => new URL(r.url()).pathname === caminho && r.request().method() === 'GET' && r.status() === 503)
@@ -868,14 +885,18 @@ test('sem rede, apagar falha e a releitura também: a Lista e os Desejos voltam 
   await semRede('**/api/desejos**')
   falhou = releituraFalhou('/api/desejos')
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await page.getByRole('group', { name: 'Confirmar apagar' }).getByRole('button', { name: 'Apagar', exact: true }).click()
+  await expect(rede).toHaveCount(0)
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
   await falhou
   await expect(page.getByRole('alert')).toContainText('sem rede')
   await expect(rede).toBeVisible()
   await page.unrouteAll()
   await rede.click()
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await page.getByRole('group', { name: 'Confirmar apagar' }).getByRole('button', { name: 'Apagar', exact: true }).click()
+  await expect(rede).toHaveCount(0)
+  const apagou = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith('/api/desejos/'))
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
+  expect((await apagou).status()).toBe(204)
   await expect(rede).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 503'))
@@ -1082,15 +1103,16 @@ test('corrige a categoria de uma transação, aplica e vê a categoria nova', as
 })
 
 test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendência aparece sem recarregar', async ({ page }) => {
+  await page.clock.install()   // o apagar espera o fim do aviso de Desfazer: o teste o adianta
   await page.goto('?parte=categorias')
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await expect(dicionario.getByRole('button', { name: 'Adicionar categoria' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await expect(pendencia(page)).toHaveCount(0)
 
-  // Categoria: criar. A faixa de pendência aparece sem recarregar a página.
+  // Categoria: criar. A faixa de pendência aparece sem recarregar a página (repetido no mesmo banco, o
+  // CI já a encontra lá: as edições da rodada anterior seguem pendentes até um Aplicar).
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await dicionario.getByLabel('Subcategoria').fill('Subcat e2e')
   await dicionario.getByLabel('Categoria', { exact: true }).fill('Grupo e2e')
@@ -1128,20 +1150,29 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(regra('padraoe2eqq2')).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toBeVisible()
 
-  // Apagar pede confirmação: "Voltar" mantém, "Confirmar apagar" apaga.
+  // Apagar não pergunta (df-d0b9v): a linha some e o aviso oferece Desfazer, que a devolve.
   await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
-  await expect(regras.getByText('Apagar esta regra?')).toBeVisible()
-  await regras.getByRole('button', { name: 'Voltar' }).click()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  await page.getByRole('status').filter({ hasText: 'Regra apagada: padraoe2eqq2' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
+  await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
-  await regras.getByRole('button', { name: 'Confirmar apagar' }).click()
   await expect(regra('padraoe2eqq2')).toHaveCount(0)
 
+  // O aviso da categoria toma o lugar do da regra, que vai ao servidor; o da categoria vai quando termina.
+  const apagou = (tipo: string) =>
+    page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith(`/api/financas/${tipo}/`))
+  const regraApagada = apagou('regras')
   await categoria('Subcat e2e 2').click()
   await dicionario.getByRole('button', { name: 'Apagar' }).click()
-  await expect(dicionario.getByText('Apagar esta categoria?')).toBeVisible()
-  await dicionario.getByRole('button', { name: 'Confirmar apagar' }).click()
+  expect((await regraApagada).status()).toBe(204)
+  await expect(categoria('Subcat e2e 2')).toHaveCount(0)
+  const categoriaApagada = apagou('categorias')
+  await page.clock.fastForward(AVISO_DE_DESFAZER)
+  expect((await categoriaApagada).status()).toBe(204)
+  await page.reload()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })

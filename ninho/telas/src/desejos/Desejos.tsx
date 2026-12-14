@@ -7,6 +7,7 @@ import {
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
 import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
@@ -16,7 +17,8 @@ import { useVoltar } from '../voltar'
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
 // anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
 // recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
-// para outra lista, marcar realizado e apagar; numa lista de desejos de outra pessoa, "Vou dar este"
+// para outra lista, marcar realizado e apagar (sem perguntar: o aviso oferece Desfazer, e o apagar só
+// vai ao servidor quando ele termina, df-d0b9v); numa lista de desejos de outra pessoa, "Vou dar este"
 // e depois "Dei" (o presente-surpresa em dois passos, df-8x0m.23.23.2, df-yataq). A lista é lida ao
 // abrir a tela e de novo cada vez que a tela ou a página volta a aparecer (src/dados.ts). Quem a monta
 // dá `key` com o id da lista: a tela de outra lista começa do zero.
@@ -63,7 +65,7 @@ function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
 
 type CartaoProps = Readonly<{
   desejo: Desejo; lista: Lista; eu: string; aberto: boolean; alternar: () => void; fechar: () => void
-  opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar
+  opcoes: readonly { id: string; rotulo: string }[]; nome: string; ocupado: boolean; alterar: Alterar; apagar: () => void
 }>
 
 // Os botões de cada passo da marca: o que leva adiante, cheio; o que volta, discreto.
@@ -74,10 +76,9 @@ const BOTOES_DO_PRESENTE = {
   dei: [{ rotulo: 'Ainda não dei', acao: desfazerDado, classe: classeDesmarcar }],
 } as const
 
-function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar }: CartaoProps) {
+function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocupado, alterar, apagar }: CartaoProps) {
   const [nota, setNota] = useState('')
   const [titulo, setTitulo] = useState(desejo.titulo)
-  const [confirmando, setConfirmando] = useState(false)
   const campoNota = useRef<HTMLInputElement>(null)
   // O campo do título segue o título do servidor enquanto a pessoa não mexeu nele (a outra pode
   // tê-lo mudado); o que ela digitou e ainda não salvou fica, também quando salvar falha.
@@ -87,7 +88,6 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
     tituloVisto.current = desejo.titulo
   }, [desejo.titulo])
   useEffect(() => { if (aberto) setTitulo(tituloVisto.current) }, [aberto])
-  useEffect(() => { if (!aberto) setConfirmando(false) }, [aberto])
 
   const enviarNota = (evento: FormEvent) => {
     evento.preventDefault()
@@ -181,28 +181,11 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
             <button type="button" disabled={ocupado} onClick={realizar} className={classeBotao}>
               {desejo.realizado ? 'Desmarcar realizado' : 'Realizado'}
             </button>
-            {!confirmando && (
-              <button type="button" disabled={ocupado} onClick={() => setConfirmando(true)}
-                className={`${classeDiscreto} text-alerta`}>
-                Apagar {nome}
-              </button>
-            )}
+            <button type="button" disabled={ocupado} onClick={() => { fechar(); apagar() }}
+              className={`${classeDiscreto} text-alerta`}>
+              Apagar {nome}
+            </button>
           </div>
-          {/* Apagar leva o item e as anotações de vez, também os da outra pessoa: só depois de confirmar. */}
-          {confirmando && (
-            <fieldset aria-label="Confirmar apagar" className="m-0 p-0 border-0 min-w-0">
-              <div className="rounded-[20px] bg-fundo px-4 py-3 flex flex-wrap items-center justify-end gap-2">
-                <p className="m-0 basis-full min-w-0 break-words">Apagar “{desejo.titulo}”?</p>
-                <button type="button" onClick={() => setConfirmando(false)} className={`${classeDiscreto} text-secundario`}>
-                  Cancelar
-                </button>
-                <button type="button" disabled={ocupado} className={classeBotao}
-                  onClick={() => { fechar(); alterar(() => apagar(desejo.id), ds => ds.filter(d => d.id !== desejo.id)) }}>
-                  Apagar
-                </button>
-              </div>
-            </fieldset>
-          )}
         </div>
       )}
     </li>
@@ -236,8 +219,19 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
     const de = donoDaLista(l, pessoas)
     return { id: l.id, rotulo: de ? `${l.nome} · ${de}` : l.nome }
   })
-  const abertos = dados?.desejos.filter(d => !d.realizado) ?? []
-  const realizados = dados?.desejos.filter(d => d.realizado) ?? []
+  // Apagar some na hora e só vai ao servidor quando o aviso termina sem Desfazer (df-d0b9v): o servidor
+  // apaga de vez, com as anotações e a marca de presente da outra pessoa, e o Desfazer devolve tudo.
+  const { aviso, oferecer } = useDesfazer()
+  const [apagados, setApagados] = useState<ReadonlySet<string>>(new Set())
+  const voltar = (id: string) => setApagados(s => new Set([...s].filter(x => x !== id)))
+  const apagarDesejo = (d: Desejo) => {
+    setApagados(s => new Set(s).add(d.id))
+    oferecer(`“${d.titulo}” foi apagado`, () => voltar(d.id),
+      () => alterar(() => apagar(d.id).finally(() => voltar(d.id)), ds => ds.filter(x => x.id !== d.id)))
+  }
+  const visiveis = dados?.desejos.filter(d => !apagados.has(d.id)) ?? []
+  const abertos = visiveis.filter(d => !d.realizado)
+  const realizados = visiveis.filter(d => d.realizado)
 
   // O item vai para esta lista mesmo antes de ela chegar; recusado, o texto volta ao campo.
   const enviar = (evento: FormEvent) => {
@@ -257,7 +251,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
   const chave = (d: Desejo) => `${d.id}:${d.realizado}`
   const cartao = (d: Desejo) => (
     <Cartao key={d.id} desejo={d} lista={lista} eu={eu.id} aberto={aberto === chave(d)} opcoes={opcoes} nome={nome}
-      ocupado={ocupado} alterar={alterar}
+      ocupado={ocupado} alterar={alterar} apagar={() => apagarDesejo(d)}
       alternar={() => setAberto(a => (a === chave(d) ? null : chave(d)))} fechar={() => setAberto(null)} />
   )
 
@@ -317,6 +311,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
           )}
         </section>
       </main>
+      {aviso}
     </div>
   )
 }

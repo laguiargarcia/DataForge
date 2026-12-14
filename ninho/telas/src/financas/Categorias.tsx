@@ -6,10 +6,12 @@ import { SEM_DONO } from './deQuem'
 import { textoEfeito } from './efeito'
 import { useLeitura } from './leitura'
 import { useVoltar } from '../voltar'
+import { useDesfazer } from '../desfazer'
 
 // A parte Categorias do módulo finanças (df-8x0m.23.19.5): as regras
 // (padrão na descrição → subcategoria) e o dicionário (subcategoria → categoria → tipo) da pessoa,
-// para criar, mudar e apagar (apagar pede confirmação). Cada gravação vale na hora no servidor; os
+// para criar, mudar e apagar (apagar não pergunta: a linha some e o aviso oferece Desfazer; o pedido
+// só vai ao servidor quando o aviso termina, df-d0b9v). Cada gravação vale na hora no servidor; os
 // números só mudam no próximo aplicar, e o aviso "Há edições não aplicadas" (em Transações.tsx)
 // aparece por `aoGravar`. Lista vazia é o estado normal da pessoa nova. Com os dados de outra pessoa as listas
 // só mostram: nenhuma linha abre e nada se adiciona; as contas sem dono não têm categorias nem regras.
@@ -34,7 +36,9 @@ type SecaoProps<T extends Record<string, string>> = Readonly<{
   linha: (item: T) => [string, string]
   salvar: (antiga: string | null, item: T) => Promise<Aviso | null>
   apagar: (chave: string) => Promise<void>
-  avisoDeApagar: string
+  /** O começo do aviso de Desfazer, antes da chave: "Regra apagada". */
+  apagado: string
+  oferecer: ReturnType<typeof useDesfazer>['oferecer']
   /** Os dados de outra pessoa: só a lista, sem formulário. */
   soLeitura: boolean
 }>
@@ -45,23 +49,31 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
   const [rascunho, setRascunho] = useState<T>(p.novo)
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [confirmando, setConfirmando] = useState(false)
-  // Na confirmação de apagar, o voltar do celular faz o que o "Voltar" dela faz: volta ao formulário.
-  useVoltar(aberta !== null && confirmando, () => setConfirmando(false))
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  // As linhas apagadas que ainda esperam o fim do aviso de Desfazer, e a recusa do apagar quando ele foi.
+  const [escondidas, setEscondidas] = useState<ReadonlySet<string>>(new Set())
+  const [falha, setFalha] = useState<string | null>(null)
+  const mostrar = (chave: string) => setEscondidas(s => new Set([...s].filter(x => x !== chave)))
+  const apagarLinha = (chave: string) => {
+    setAberta(null)
+    setFalha(null)
+    setEscondidas(s => new Set(s).add(chave))
+    p.oferecer(`${p.apagado}: ${chave}`, () => mostrar(chave),
+      () => p.apagar(chave).then(() => mostrar(chave), (e: unknown) => { mostrar(chave); setFalha(mensagem(e)) }))
+  }
+  const itens = p.itens.filter(i => !escondidas.has(p.chave(i)))
 
   const abrir = (chave: string, item: T) => {
     setAberta(aberta === chave ? null : chave)
     setRascunho(item)
     setErro(null)
-    setConfirmando(false)
     setAviso(null)
   }
   const executar = (pedido: Promise<Aviso | null | void>) => {
     setGravando(true)
     setErro(null)
     pedido.then(
-      resultado => { setGravando(false); setAberta(null); setConfirmando(false); setAviso(resultado ?? null) },
+      resultado => { setGravando(false); setAberta(null); setAviso(resultado ?? null) },
       e => { setGravando(false); setErro(mensagem(e)) },
     )
   }
@@ -86,24 +98,13 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
         </label>
       ))}
       {erro && <p role="alert" className="m-0 text-[14px] text-alerta break-words">{erro}</p>}
-      {confirmando ? (
-        <div className="flex flex-col gap-2">
-          <p className="m-0">{p.avisoDeApagar}</p>
-          <div className="flex gap-3">
-            <button type="button" disabled={gravando} onClick={() => executar(p.apagar(antiga!).then(() => null))}
-              className="h-11 px-5 rounded-[999px] bg-alerta text-fundo font-semibold disabled:opacity-40">Confirmar apagar</button>
-            <button type="button" disabled={gravando} onClick={() => setConfirmando(false)} className={botaoLeve}>Voltar</button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex gap-3 flex-wrap">
-          <button type="submit" disabled={gravando || !completo} className={botao}>Salvar</button>
-          <button type="button" disabled={gravando} onClick={() => setAberta(null)} className={botaoLeve}>Cancelar</button>
-          {antiga !== null && (
-            <button type="button" disabled={gravando} onClick={() => setConfirmando(true)} className="h-11 px-4 rounded-[999px] text-alerta font-medium disabled:opacity-40">Apagar</button>
-          )}
-        </div>
-      )}
+      <div className="flex gap-3 flex-wrap">
+        <button type="submit" disabled={gravando || !completo} className={botao}>Salvar</button>
+        <button type="button" disabled={gravando} onClick={() => setAberta(null)} className={botaoLeve}>Cancelar</button>
+        {antiga !== null && (
+          <button type="button" disabled={gravando} onClick={() => apagarLinha(antiga)} className="h-11 px-4 rounded-[999px] text-alerta font-medium disabled:opacity-40">Apagar</button>
+        )}
+      </div>
     </form>
   )
 
@@ -116,9 +117,10 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
           {aviso.aviso && <span className="block mt-1 text-alerta">{aviso.aviso}</span>}
         </output>
       )}
-      {p.itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}{!p.soLeitura && ` Toque em ${p.adicionar}.`}</p>}
+      {falha && <p role="alert" className="m-0 mx-4 mb-2 text-[14px] text-alerta break-words">Não foi possível apagar: {falha}</p>}
+      {itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}{!p.soLeitura && ` Toque em ${p.adicionar}.`}</p>}
       <ul className="m-0 p-0 list-none">
-        {p.itens.map(item => {
+        {itens.map(item => {
           const chave = p.chave(item)
           const [destaque, detalhe] = p.linha(item)
           const texto = (
@@ -166,6 +168,7 @@ export function Categorias(props: Props) {
 }
 
 function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
+  const { aviso, oferecer } = useDesfazer()
   const ler = useCallback(() => lerEdicoes(pessoa), [pessoa])
   const { carga, carregar } = useLeitura(ler, aplicados)
   const soLeitura = pessoa !== null
@@ -202,7 +205,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
         linha={r => [r.padrao, r.subcategoria]}
         salvar={(antigo, r) => gravou(salvarRegra(antigo, r)).then(({ efeito }) => (efeito ? textoEfeito(efeito, r.subcategoria) : null))}
         apagar={chave => gravou(apagarRegra(chave))}
-        avisoDeApagar="Apagar esta regra?" soLeitura={soLeitura}
+        apagado="Regra apagada" oferecer={oferecer} soLeitura={soLeitura}
       />
       <Secao<Categoria>
         titulo="Dicionário de categorias" adicionar="Adicionar categoria" vazio="Nenhuma categoria ainda."
@@ -215,8 +218,9 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
         linha={c => [c.subcategoria, `${c.categoria} · ${c.tipo}`]}
         salvar={(antiga, c) => gravou(salvarCategoria(antiga, c)).then(() => null)}
         apagar={chave => gravou(apagarCategoria(chave))}
-        avisoDeApagar="Apagar esta categoria?" soLeitura={soLeitura}
+        apagado="Categoria apagada" oferecer={oferecer} soLeitura={soLeitura}
       />
+      {aviso}
     </div>
   )
 }

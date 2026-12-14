@@ -930,7 +930,8 @@ item shows its title and its notes, and a note the server marks `link: true` is 
 `<a target="_blank" rel="noopener noreferrer">` with the text as its href (never HTML built from the
 text). A tap on the title opens the item: add a note (one field, text or address), ✕ deletes a note,
 change the title, "Mover para" another list not archived (each named "<list> · <owner>", since the
-three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (asks on the screen first).
+three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (does not ask: the item hides and the notice offers "Desfazer" for 8 s; the
+delete reaches the server only when the notice ends, so undoing keeps the other person's notes and gift mark).
 Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
 A person without the module `desejos` does not see it in the bar and the page never calls
 `/api/desejos` (browser test: `beto`).
