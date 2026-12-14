@@ -41,11 +41,14 @@ status: pronto
   archived ones collapsed, one list edited at a time), the row with its open count and pencil, the new-list
   form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit (name, icon
   and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
+  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
+  (`topo`: Desejos' "Meus presentes").
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
   of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar
   and, with the keyboard open, just above it (`::folgaDoTeclado`, from `visualViewport`); the page leaves
-  `::classeFolgaDoPolegar` at its end so the last row is not under it.
-  Each module gives its sections, its icons and its server calls (`::AcoesDaLista`).
+  `::classeFolgaDoPolegar` at its end so the last row is not under it. Its height changes (Compras' suggestions
+  come and go), so it publishes it as `--altura-do-polegar` on the screen, which that padding and the
+  Desfazer notice (below) read.
 - **Desfazer instead of confirming** (`src/desfazer.tsx::useDesfazer`, df-ah1t0): `oferecer(mensagem,
   desfazer)` shows a notice above the bottom bar and the field near the thumb with "Desfazer" for `::DURACAO` (8 s); a new one
   replaces it. The action is already done; undoing is the caller's. Used by [Compras](casa.telasNinho.listaTelas.md)

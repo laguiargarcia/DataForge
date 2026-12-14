@@ -7,6 +7,7 @@ import { Categorias } from './Categorias'
 import { Conferencia } from './Conferencia'
 import { avisoSoLeitura, deQuemInicial, deQuemValido, extratosSoLeitura, opcoesDeQuem } from './deQuem'
 import { Extratos } from './Extratos'
+import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
 import { opcoesDeMes, vizinho } from './filtro'
 import { deslocar, mesDe, mesValido, rotuloMes } from './formato'
@@ -17,7 +18,7 @@ import { Logo } from '../Logo'
 import { mudarEndereco } from '../voltar'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (hoje Transações,
-// Resumo, Investimentos, Categorias, Conferência e Extratos) e a troca
+// Resumo, Investimentos, Categorias, Conferência, Extratos e O que mudou) e a troca
 // de mês, que vale para a parte aberta. O mês e a parte ficam no endereço (?mes= e ?parte=) para
 // recarregar a página no mesmo lugar. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
@@ -33,6 +34,7 @@ const PARTES = [
   { id: 'categorias', rotulo: 'Categorias' },
   { id: 'conferencia', rotulo: 'Conferência' },
   { id: 'extratos', rotulo: 'Extratos' },
+  { id: 'historico', rotulo: 'O que mudou' },
 ] as const
 type Parte = (typeof PARTES)[number]['id']
 const PARTE_INICIAL: Parte = 'transacoes'
@@ -181,6 +183,7 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
           {parte === 'extratos' && (soLeitura
             ? <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">{extratosSoLeitura(deQuem)}</p>
             : <Extratos aoTerminar={aoAplicar} />)}
+          {parte === 'historico' && <Historico pessoa={deQuem} />}
         </main>
       )}
     </div>

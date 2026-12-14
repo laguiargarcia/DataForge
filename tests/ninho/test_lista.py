@@ -186,21 +186,21 @@ def test_desfazer_sem_ids_e_422(lista, corpo):
     assert lista.post("/api/lista/desfazer-limpeza", json=corpo, auth=AUTH).status_code == 422
 
 
-_COMPRAS = st.lists(st.tuples(st.sampled_from([0, 1]), st.sampled_from(["pão", "Pão", "leite", "ovo"]), st.booleans()),
+_COMPRAS = st.lists(st.tuples(st.sampled_from([0, 1]), st.sampled_from(["pão", "Pão", "pao", "leite", "ovo"]), st.booleans()),
                     max_size=12)
 
 
 @given(_COMPRAS)
-def test_o_historico_tem_cada_texto_uma_vez_pela_ultima_compra(compras):
-    """Whatever is bought and cleared, each list's history has each text once with the last time it
-    was bought, the most recent first, at most LIMITE_HISTORICO of them; what was not cleared is not in it."""
-    relogio = itertools.count()
+def test_o_historico_tem_cada_item_uma_vez_com_quantas_vezes_foi_comprado(compras):
+    """Whatever is bought and cleared, each list's history has each item once (texts compared without
+    accents nor case), with the spelling and time of its last purchase and how many times it was bought,
+    the most recent first; what was not cleared is not in it."""
+    relogio = (f"2026-01-01T00:{n:06d}" for n in itertools.count())   # each call one tick later
     with (contextlib.closing(sqlite3.connect(":memory:")) as conn,
-          mock.patch.object(itens, "_agora", lambda: f"2026-01-01T00:{next(relogio):06d}"),
-          mock.patch.object(itens, "LIMITE_HISTORICO", 2)):
+          mock.patch.object(itens, "_agora", side_effect=relogio)):
         listas = [li["id"] for li in itens.listar_listas(conn)]
         pendentes: dict[str, list[tuple[str, str]]] = {lista_id: [] for lista_id in listas}
-        ultima: dict[tuple[str, str], str] = {}
+        esperado: dict[tuple[str, str], dict] = {}
         for qual, texto, limpar in compras:
             lista_id = listas[qual]
             item = itens.adicionar(conn, texto, "ana", lista_id)
@@ -208,13 +208,17 @@ def test_o_historico_tem_cada_texto_uma_vez_pela_ultima_compra(compras):
             if limpar:
                 itens.limpar_comprados(conn, lista_id)
                 for texto_limpo, quando in pendentes[lista_id]:
-                    ultima[lista_id, texto_limpo] = quando
+                    antes = esperado.get((lista_id, itens.chave(texto_limpo)), {"vezes": 0})
+                    esperado[lista_id, itens.chave(texto_limpo)] = {
+                        "lista_id": lista_id, "texto": texto_limpo, "comprado_em": quando, "vezes": antes["vezes"] + 1}
                 pendentes[lista_id] = []
-        esperado = []
-        for lista_id in listas:
-            da_lista = sorted(((quando, texto) for (de, texto), quando in ultima.items() if de == lista_id), reverse=True)
-            esperado += [{"lista_id": lista_id, "texto": texto, "comprado_em": quando} for quando, texto in da_lista[:2]]
-        assert itens.historico(conn) == sorted(esperado, key=lambda i: i["comprado_em"], reverse=True)
+        assert itens.historico(conn) == sorted(esperado.values(), key=lambda i: i["comprado_em"], reverse=True)
+
+
+@pytest.mark.parametrize(("um", "outro"), [("Açúcar", "acucar"), ("PÃO", "pão"), ("café", "cafe\u0301")])
+def test_a_chave_iguala_acento_e_caixa(um, outro):
+    assert itens.chave(um) == itens.chave(outro)
+    assert itens.chave("pão") != itens.chave("pá")
 
 
 def test_o_item_sobrevive_a_reabrir_o_banco(lista, banco):

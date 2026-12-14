@@ -11,15 +11,16 @@ import logging
 import os
 import sqlite3
 import uuid
+from contextlib import suppress
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
+from ninho.financas import aplicar, avisos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.dependencias import Pessoa, conexao
 
@@ -37,6 +38,8 @@ _DECISOES = "/decisoes"
 DECISOES = rotas.prefix + _DECISOES
 _REVISOES = "/revisoes"
 REVISOES = rotas.prefix + _REVISOES
+_DIVISOES = "/divisoes"
+DIVISOES = rotas.prefix + _DIVISOES
 CONTAS = "/contas"
 CONTAS_E_DONOS = rotas_admin.prefix + CONTAS
 
@@ -168,6 +171,29 @@ def ler_edicoes(dono: DeQuem, financistas: Financistas,
         return edicoes.ler(workspace, dono, financistas)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
+
+
+@rotas.get("/historico")
+def historico(dono: DeQuem, financistas: Financistas, conn: Conexao, workspace: Workspace) -> dict:
+    """What changed in the person's edits, newest first, with who changed it (no route changes or deletes
+    a line: the history only grows). ``pessoas`` names the ids the lines cite (an id that left the house
+    is missing), ``contas`` the published name of each account they cite. The rows nobody owns have no
+    edits: 422."""
+    if dono is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "as linhas sem dono não têm edições")
+    try:
+        linhas = edicoes.historico(workspace, dono, financistas)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+    citadas = {linha[lado]["pessoa"] for linha in linhas if linha["o_que"] == "dono"
+               for lado in ("antes", "depois") if linha[lado]} | {linha["autor"] for linha in linhas}
+    contas = {linha["chave"] for linha in linhas if linha["o_que"] == "dono"}
+    publicadas = {}
+    if contas:
+        with suppress(leitura.TabelaAusente):
+            publicadas = {c["account_uuid"]: c["nome"] for c in leitura.contas_publicadas(workspace) if c["account_uuid"] in contas}
+    return {"historico": linhas, "contas": publicadas,
+            "pessoas": {p["id"]: p["nome"] for p in pessoas.listar(conn) if p["id"] in citadas}}
 
 
 @rotas.put(_CORRECOES)
@@ -389,6 +415,32 @@ def desrevisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, wo
     _revisar(corpo, pessoa, financistas, workspace, False)
 
 
+class Divisao(Transacao):
+    modo: Literal["metade", "tudo_do_outro"]   # the part of the other person: half or all of it
+    outra_pessoa: str
+
+
+@rotas.put(_DIVISOES)
+def dividir(corpo: Divisao, pessoa: Propria, conn: Conexao, workspace: Workspace) -> dict:
+    """Split an expense of the person logged in with another person of the house who has finances. Not an
+    edit: it counts at once, with no "apply". Another person's transaction is 404, as one that does not exist."""
+    try:
+        return divisoes.dividir(conn, workspace, pessoa["id"], corpo.transacao_id, corpo.modo, corpo.outra_pessoa)
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    except divisoes.Recusa as recusa:
+        raise HTTPException(_STATUS[recusa.motivo], str(recusa)) from recusa
+
+
+@rotas.delete(_DIVISOES, status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_divisao(corpo: Transacao, pessoa: Propria, conn: Conexao) -> None:
+    """The expense is the person's alone again; 404 when she had not split it."""
+    try:
+        divisoes.desfazer(conn, pessoa["id"], corpo.transacao_id)
+    except divisoes.Recusa as recusa:
+        raise HTTPException(_STATUS[recusa.motivo], str(recusa)) from recusa
+
+
 def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:
     """The reason goes to the server's log, not to the screen: it can carry paths of this machine."""
     _log.error("o DataForge não respondeu: %s", erro)
@@ -560,7 +612,7 @@ def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
 
 
 @rotas_admin.put(CONTAS)
-def marcar_dono(corpo: Dono, financistas: Financistas, conn: Conexao,
+def marcar_dono(corpo: Dono, admin: Pessoa, financistas: Financistas, conn: Conexao,
                 workspace: Workspace) -> Dono:
     """Say whose an account is (``{"account_uuid": ..., "pessoa_id": <id>}``) or that it is nobody's
     (``"pessoa_id": null``). Admin only. An account that was not published or a person who does not
@@ -568,7 +620,7 @@ def marcar_dono(corpo: Dono, financistas: Financistas, conn: Conexao,
     if corpo.pessoa_id is not None and pessoas.por_id(conn, corpo.pessoa_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "essa pessoa não existe")
     try:
-        donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id)
+        donos.marcar(workspace, financistas, corpo.account_uuid, corpo.pessoa_id, admin["id"])
     except leitura.TabelaAusente as erro:
         raise _CONTAS_AUSENTES from erro
     except edicoes.Recusa as recusa:

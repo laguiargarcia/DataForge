@@ -80,6 +80,12 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   `edicoes.py::explicar`, `::desfazer_explicacao`): it takes the difference the interval has now in the published table,
   and refuses (422) an interval that does not exist, one that already closes, an end that is not an instant or an empty
   reason; an interval of another person's account is "not found" (422) too; undoing what is not marked is 404. The explanation shows in `conferencia_saldo` only after the next "apply".
+- Answers what changed in the person's edits (`GET /api/financas/historico`, the admin's `?pessoa=` too; 422 for the rows
+  nobody owns; `rotas.py::historico`, `edicoes.py::historico`; df-1jt6e): every change of a category, a correction or an
+  account's owner, newest first, with the author's id, the time, the before and the after, and the names of the people
+  and of the published accounts the rows cite. No route changes or deletes a row; an owner change records the admin
+  who made it (`rotas.py::marcar_dono` passes her to `donos.py::marcar`). The contract: [edits](../architecture-v2/edits.md),
+  "The history of the edits".
 - Keeps the logged person's decisions on the cases of her queue (`GET`, `PUT` and `DELETE` on
   `/api/financas/decisoes`; `edicoes.py::decisoes`, `::decidir`, `::desfazer_decisao`, `leitura.py::caso_da_fila`,
   `::lancamento_de`; df-5exw.9). `PUT` takes `{"transacao_id", "decisao", "motivo", "mesmo_que"}`: `decisao` is
@@ -90,6 +96,15 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   an edit of hers: her version goes up. Refusals: 404 a case not in her queue (another person's too) or, on
   `DELETE`, a case with no answer of hers; 422 a decision outside the list, a `mesmo_que` that is not an entry of
   hers, and a fixed 422 that does not say the body back; 503 naming the published table that is missing.
+- Keeps the split of an expense between two people of the house (`PUT` and `DELETE /api/financas/divisoes`;
+  `ninho/financas/divisoes.py::dividir`, `::desfazer`, `leitura.py::valor`; df-rzldh.2). Who paid is the owner of the
+  account, so only she marks it: `PUT` takes `{"transacao_id", "modo", "outra_pessoa"}`, `modo` `metade` (half is the
+  other's) or `tudo_do_outro` (all of it), and replaces the split it had; `DELETE` takes `{"transacao_id"}` and makes it
+  hers alone again. A row of `financas_divisoes` in the app database, made on first use. It is data of ninho only, not
+  an edit: the pipeline does not read it, no version goes up and it counts at once, with no "apply" (Lucas, df-rzldh.1).
+  Refusals: 404 a transaction she did not publish (another person's is the same bytes as one that does not exist) or,
+  on `DELETE`, one she has not split; 422 an income, an `outra_pessoa` who is herself, does not exist or has no
+  finances, and a fixed 422 that does not say the body back; 503 while `fact_transaction_classified` is not published.
 - Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...], "ultima_rodada_boa": ...}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The
@@ -147,7 +162,7 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
 Run and route shapes: `docs/commands.md`, "ninho house server".
 
 ```bash
-pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py tests/ninho/test_investimentos.py tests/ninho/test_por_pessoa.py
+pytest tests/ninho/test_leitura.py tests/ninho/test_edicoes.py tests/ninho/test_aplicar.py tests/ninho/test_donos.py tests/ninho/test_avisos.py tests/ninho/test_investimentos.py tests/ninho/test_por_pessoa.py tests/ninho/test_divisoes.py
 ```
 
 `test_leitura.py` runs `finance_demo` on a scratch copy of the workspace (synthetic data), twice: the second run
@@ -198,6 +213,7 @@ after ana adopts the demo, so every row is hers (`tests/ninho/conftest.py::monta
 | Here → DataForge CLI: `run --detach --if-busy refuse`, `run-state --wait` | `docs/architecture-v2/engine-interface.md` |
 | Here → lake: reads `fact_transaction_classified`, the `report_*` of the summary, `report_investimentos_holdings`, `edicao_aplicada`, `dim_account` | `docs/architecture-v2/published-tables.md` |
 | Here → the edits tables of the app database: reads and writes corrections and the owner of each account | `docs/architecture-v2/edits.md` |
+| Here → its own tables of the app database: `financas_extratos_enviados`, `financas_divisoes` | `docs/architecture-v2/server-modules.md` |
 | Here → the rules and checks the pipeline also imports (`ninho/financas/regras`, `ninho/financas/conferencias`) | `docs/architecture-v2/edits.md`; [regras](casa.pipeline.regras.md) |
 | Here → workspace files: `connections.yaml` | none written; `ninho/banco.py::caminho`, `ninho/financas/avisos.py::caminho` |
 | Here → the pending notices file: reads it | [operations.md](../architecture-v2/operations.md), "Notice of a failure"; [validation](casa.pipeline.validation.md) |

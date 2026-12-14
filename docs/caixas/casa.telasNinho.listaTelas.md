@@ -39,7 +39,13 @@ status: pronto
 
 - `LIMITE` (200) mirrors `LIMITE` of `ninho/lista/itens.py` and caps the field
   (`src/lista/api.ts::LIMITE`, `src/lista/Lista.tsx::Lista`).
-- The history hides a text already on the list, compared without case (`src/lista/Lista.tsx::Lista`).
+- The history, the frequent items and the suggestions leave out what is already on the list, compared
+  without accents nor case (`src/lista/api.ts::chave`, `::foraDaLista`); the history shows the 30
+  bought last (`src/lista/Lista.tsx::LIMITE_HISTORICO`).
+- Under the field, a row of one-tap buttons (df-w96xp): with the field empty, "Frequentes", the items
+  bought most often; while typing, "Sugestões", the history's items that contain what was typed, without
+  accents nor case ("acucar" finds "açúcar"), most bought first, 8 at most (`src/lista/api.ts::sugerir`).
+  A tap adds the item as it was written; it waits while a change is on its way, so two quick taps add it once.
 - An item is added to the open list (`lista_id`), never to the server's default
   (`src/lista/api.ts::adicionar`).
 
@@ -47,7 +53,8 @@ status: pronto
 
 `npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
 list, an item that stays in its list, the counts, deleting an empty list), "na Lista, adiciona um item…" (add, reload,
-mark, clear, undo, buy again from the history), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
+mark, clear, undo, buy again from the history), "na Lista, o campo vazio mostra os mais comprados…" (frequent items, a
+suggestion without accents), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
 releitura que falha mantém os itens…" (a failed re-read keeps the items; a stale read). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 
