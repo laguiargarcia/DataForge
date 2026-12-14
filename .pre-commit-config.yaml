@@ -39,6 +39,13 @@ repos:
         # pyproject.toml holds the rules, the contracts and the dependencies deptry checks;
         # ninho/pyproject.toml, the product's dependencies (df-8x0m.23.14.8).
         files: '\.py$|^(ninho/)?pyproject\.toml$'
+      - id: telas-caixa
+        name: telas file names differ beyond case (df-9d1gl.3)
+        # Windows and macOS do not tell them apart and tsc refuses the build there; checks the staged
+        # files with the versioned ones. CI runs the same function (tests/test_ci_telas_build.py).
+        entry: python3 scripts/quality/telas_caixa.py
+        language: unsupported
+        files: '^ninho/telas/src/'
       - id: marcas-bd
         name: target marks name open beads (marcas.py --bd, df-iy12)
         entry: scripts/arquitetura/marcas-bd.sh

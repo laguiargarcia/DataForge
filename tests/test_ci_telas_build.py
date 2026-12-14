@@ -10,6 +10,10 @@ spec = importlib.util.spec_from_file_location("ci_telas_build", SRC)
 check = importlib.util.module_from_spec(spec)
 sys.modules["ci_telas_build"] = check
 spec.loader.exec_module(check)
+CAIXA = Path(__file__).resolve().parent.parent / "scripts" / "quality" / "telas_caixa.py"
+caixa_spec = importlib.util.spec_from_file_location("telas_caixa", CAIXA)
+caixa = importlib.util.module_from_spec(caixa_spec)
+caixa_spec.loader.exec_module(caixa)
 
 PAGE = ('<link rel="icon" href="./icone-64.png"><link rel="apple-touch-icon" href="./icone-180.png">'
         '<script src="./assets/a.js"></script><link href="./assets/a.css">')
@@ -73,15 +77,7 @@ def test_installed_checks_the_telas_folder_of_the_imported_ninho(tmp_path, monke
 
 
 def test_no_two_source_files_of_the_screens_differ_only_in_case():
-    """`import './Avisos'` beside an `avisos.ts` resolves to the wrong file on a disk that ignores
-    case (Windows, macOS), and tsc refuses the build there (df-n8ac.56.8)."""
-    src = Path(__file__).resolve().parent.parent / "ninho" / "telas" / "src"
-    clashes = []
-    for folder in [src, *(p for p in src.rglob("*") if p.is_dir())]:
-        stems: dict[str, set[str]] = {}
-        for file in folder.iterdir():
-            if file.is_file():
-                stem = file.name.split(".")[0]
-                stems.setdefault(stem.lower(), set()).add(stem)
-        clashes += [f"{folder.relative_to(src)}: {sorted(names)}" for names in stems.values() if len(names) > 1]
-    assert clashes == []
+    """The pre-commit's check (scripts/quality/telas_caixa.py), run on the checkout's files."""
+    root = Path(__file__).resolve().parent.parent
+    files = [p.relative_to(root).as_posix() for p in (root / caixa.SRC).rglob("*") if p.is_file()]
+    assert caixa.clashes(files) == []
