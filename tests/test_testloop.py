@@ -1,6 +1,7 @@
 """Black-box tests for scripts/testloop/cli.py (runs the CLI in a subprocess)."""
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -538,6 +539,11 @@ def _git(repo, *args):
     subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], cwd=repo, check=True, capture_output=True)
 
 
+# The [tool.coverage.*] tables of the repo's pyproject.toml, so the diff-cover runs judge with its settings.
+REPO_PYPROJECT = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+COVERAGE_CONFIG = "".join(re.findall(r"^\[tool\.coverage\..*?(?=^\[(?!tool\.coverage\.)|\Z)", REPO_PYPROJECT, re.M | re.S))
+
+
 @pytest.fixture
 def change_repo(tmp_path):
     """A git repo whose branch `main` holds dataforge/mod.py and a test reaching half of it."""
@@ -548,6 +554,7 @@ def change_repo(tmp_path):
     (tmp_path / "tests" / "test_mod.py").write_text(TEST_POS.replace("sample.mod", "dataforge.mod"))
     (tmp_path / "conftest.py").write_text("")  # puts the repo root first on sys.path: this dataforge, not ours
     (tmp_path / "testloop.toml").write_text(TOML)
+    (tmp_path / "pyproject.toml").write_text(COVERAGE_CONFIG)  # the repo's own coverage settings
     _git(tmp_path, "init", "-q", "-b", "main")
     _git(tmp_path, "add", "-A")
     _git(tmp_path, "commit", "-qm", "init")
@@ -593,20 +600,23 @@ def test_diff_cover_judges_a_workspaces_scripts_with_its_own_tests(change_repo):
 
 
 # The product's folder (df-0gtj.1) and the repo tooling's (df-0gtj.2), by the tool's own lists: these
-# tooling tests name no product.
-@pytest.mark.parametrize("pkg", [PRODUCT[-1], TOOLING])
-def test_diff_cover_judges_the_product_and_the_tools_with_the_engine_tests(change_repo, pkg):
+# tooling tests name no product. The last case is a subfolder with no __init__.py, as most of the
+# tooling's are: its untested file must be listed too, not left out of the report.
+@pytest.mark.parametrize(("folder", "package"), [(PRODUCT[-1], True), (TOOLING, True), (f"{TOOLING}/sub", False)])
+def test_diff_cover_judges_the_product_and_the_tools_with_the_engine_tests(change_repo, folder, package):
     """A new line of the folder no test runs is listed, as tests-shard measures it in CI."""
-    (change_repo / pkg).mkdir()
-    (change_repo / pkg / "__init__.py").write_text("")
-    (change_repo / pkg / "casa.py").write_text("def nome():\n    return 'casa'\n")
-    _git(change_repo, "add", pkg)  # staged: diff-cover does not read untracked files
+    (change_repo / folder).mkdir(parents=True)
+    if package:
+        (change_repo / folder / "__init__.py").write_text("")
+    (change_repo / folder / "casa.py").write_text("def nome():\n    return 'casa'\n")
+    _git(change_repo, "add", folder)  # staged: diff-cover does not read untracked files
     proc = run(change_repo, "diff-cover", "--compare-branch", "main")
     assert proc.returncode == 1, proc.stdout + proc.stderr
-    assert f"{pkg}/casa.py" in proc.stdout
+    assert f"{folder}/casa.py" in proc.stdout
 
+    module = folder.replace("/", ".")
     (change_repo / "tests" / "test_casa.py").write_text(
-        f"from {pkg}.casa import nome\n\n\ndef test_nome():\n    assert nome() == 'casa'\n"
+        f"from {module}.casa import nome\n\n\ndef test_nome():\n    assert nome() == 'casa'\n"
     )
     proc = run(change_repo, "diff-cover", "--compare-branch", "main")
     assert proc.returncode == 0, proc.stdout + proc.stderr
