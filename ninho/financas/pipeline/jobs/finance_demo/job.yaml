@@ -205,34 +205,44 @@ tasks:
       target: curated
     depends_on: [seed_edicao, curate, fact_fatura_mes]
 
-  - name: report
-    script: report/report_curated.py
-    params:
-      source: curated
-      target: curated
-    depends_on: [classify, fact_balance, fact_investments, fact_fatura_mes]
-
   # Conferência pelo saldo (df-z4fh.1): por conta BANK e intervalo entre dois snapshots, a variação do
-  # saldo menos os lançamentos. Real data deps: raw.accounts (fetch), cleansed.transactions (transform)
-  # and curated.dim_account (dim_accounts, via fact_balance). depends_on report is a serialization edge
-  # (the last curated writer). Its only warning is a break that a new snapshot made the account's
-  # third-newest interval (new_balance_break_rule in functions.py).
+  # saldo menos os lançamentos, e o saldo calculado de um saldo que o banco contradiz (df-27rx1). Real data
+  # deps: raw.accounts (fetch), cleansed.transactions (transform) and curated.dim_account (dim_accounts, via
+  # fact_balance). Before report, which reads the calculated balance; depends_on classify and
+  # fact_investments are serialization edges (the curated writers before it). Its only warning is a break
+  # that a new snapshot made the account's third-newest interval (new_balance_break_rule in functions.py).
   - name: conferencia_saldo
     script: cleansed2curated/cleansed2curated_conferencia_saldo.py
     params:
       source: raw
       target: curated
-    depends_on: [transform, fact_balance, report]
+    depends_on: [transform, fact_balance, fact_investments, classify]
+
+  # The cash of an account whose balance the bank contradicts is conferencia_saldo's calculated one
+  # (df-27rx1). `when: completed`: when the check failed, report still runs, and a snapshot the check did not
+  # see keeps the bank's balance (report_lib._saldo_calculado).
+  - name: report
+    script: report/report_curated.py
+    params:
+      source: curated
+      target: curated
+    depends_on:
+      - classify
+      - fact_balance
+      - fact_investments
+      - fact_fatura_mes
+      - {task: conferencia_saldo, when: completed}
 
   # Lançamentos suspeitos (df-z4fh.2): cada lançamento que um motivo marca, com o intervalo da conferência
   # em que cai. Real data deps: curated.conferencia_saldo (conferencia_saldo), cleansed.transactions and
-  # cleansed.transactions_saidas (transform); it is the last curated writer. It only marks: no suspicious finding of its own.
+  # cleansed.transactions_saidas (transform); depends_on report is a serialization edge, and it is the last
+  # curated writer. It only marks: no suspicious finding of its own.
   - name: lancamentos_suspeitos
     script: cleansed2curated/cleansed2curated_lancamentos_suspeitos.py
     params:
       source: cleansed
       target: curated
-    depends_on: [conferencia_saldo]
+    depends_on: [conferencia_saldo, report]
 
   # Tabelas publicadas (df-8x0m.23.45.2): compares every published table (ninho/financas/publicadas/__init__.py)
   # with its declared schema and fails naming each difference; job_failed turns that into a failed run
@@ -318,7 +328,7 @@ tasks:
   # failure still fails the run through job_failed. The same for lancamentos_suspeitos, which is also
   # skipped when the balance check failed, for extrato, for veredito_suspeitos, skipped when the suspect
   # marking did not succeed, and for conferencia_fatura, skipped when fact_card_statement did not succeed.
-  # When report did not succeed, conferencia_saldo is skipped and so is this task.
+  # When a task upstream of conferencia_saldo did not succeed, it is skipped and so is this task.
   - name: data_warnings
     script: validation/data_warnings.py
     depends_on:
@@ -348,7 +358,7 @@ tasks:
   # Trip-wire: forces the run to `failed` whenever any task failed: report did not succeed
   # (something upstream failed and the rest was skipped), a check task or calendar failed. The
   # data_warnings edge is never the one that fires (data_warnings
-  # is skipped only when report did not succeed, which its own edge catches). It was added so
+  # is skipped only when conferencia_saldo was, after a failure upstream that report's edge catches). It was added so
   # data_warnings would not be a leaf, which under the old leaf-only rule kept a suspicious finding
   # from failing the run. Since core PR #49 it no longer does that: a `when: skipped` edge does not
   # take a failure over. alert_warnings is what takes it over: with the notice written the run is

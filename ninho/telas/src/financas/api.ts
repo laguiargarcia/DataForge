@@ -85,6 +85,8 @@ export type Resumo = {
   sobrou: number | null
   fatura: number | null
   na_conta: number | null
+  /** O na_conta conta o saldo calculado de uma conta cujo saldo o banco contradisse (df-27rx1). */
+  na_conta_corrigido: boolean
   investido: number | null
   categorias: CategoriaDoResumo[]
 }

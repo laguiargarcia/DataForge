@@ -38,28 +38,32 @@ tasks:
       target: curated
     depends_on: [dono_das_contas]
 
-  - name: report
-    script: report/report_curated.py
-    params:
-      source: curated
-      target: curated
-    depends_on: [dim_investments]
-
   # A conferência pelo saldo e os suspeitos (df-y26v): o Aplicar também leva à tela Conferência um intervalo
   # marcado como explicado nas edições (banco do app). Leem raw/accounts, cleansed e curated só para ler; não chamam o Pluggy.
+  # A conferência vem antes do report, que lê dela o saldo calculado de um saldo que o banco contradiz (df-27rx1).
   - name: conferencia_saldo
     script: cleansed2curated/cleansed2curated_conferencia_saldo.py
     params:
       source: raw
       target: curated
-    depends_on: [report]
+    depends_on: [dim_investments]
+
+  # `when: completed`, as in finance_daily: when the check failed, report still runs (the Resumo follows the
+  # categories classify already marked as applied), and a snapshot the check did not see keeps the bank's balance.
+  - name: report
+    script: report/report_curated.py
+    params:
+      source: curated
+      target: curated
+    depends_on:
+      - {task: conferencia_saldo, when: completed}
 
   - name: lancamentos_suspeitos
     script: cleansed2curated/cleansed2curated_lancamentos_suspeitos.py
     params:
       source: cleansed
       target: curated
-    depends_on: [conferencia_saldo]
+    depends_on: [conferencia_saldo, report]
 
   # Tabelas publicadas (df-8x0m.23.45.2): compares the published tables this job rebuilds with their
   # declared schema (ninho/financas/publicadas/__init__.py) and fails naming each difference. Not fact_transaction:

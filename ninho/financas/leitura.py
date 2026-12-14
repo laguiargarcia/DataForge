@@ -29,6 +29,8 @@ SAUDE = "report_saude"
 SAUDE_CATEGORIA = "report_saude_categoria"
 FATURA = ("report_cartao", "proxima_fatura")
 NA_CONTA = ("report_liquidity", "caixa_saldo")
+# Whether that figure counts an account by its calculated balance, because the bank's contradicted itself (df-27rx1).
+NA_CONTA_CORRIGIDO = ("report_liquidity", "caixa_corrigido")
 INVESTIDO = ("report_investimentos", "posicao")
 GRUPO_ENTRADAS = "Entradas"   # the group of the incomes in report_saude_categoria; the others are the outgoings' Tipo
 
@@ -115,7 +117,11 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
     saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_mes("grupo", "categoria", "valor")).filter(
         pl.col("grupo") != GRUPO_ENTRADAS).to_dicts(), key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
     fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
-    na_conta = figura(_ler(workspace, NA_CONTA[0], do_mes(NA_CONTA[1])), NA_CONTA[1])
+    # A report_liquidity written before df-27rx1 has no caixa_corrigido until the next run: not corrected.
+    conta = _ler(workspace, NA_CONTA[0], lambda t: do_mes(NA_CONTA[1], NA_CONTA_CORRIGIDO[1])(
+        t if NA_CONTA_CORRIGIDO[1] in t.collect_schema() else t.with_columns(pl.lit(False).alias(NA_CONTA_CORRIGIDO[1]))))
+    na_conta = figura(conta, NA_CONTA[1])
+    na_conta_corrigido = bool(figura(conta, NA_CONTA_CORRIGIDO[1]))
     investido = figura(_ler(workspace, INVESTIDO[0], do_mes(INVESTIDO[1])), INVESTIDO[1])
     caixa = _ler(workspace, TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag") & _de(dono)).select(
         "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
@@ -132,7 +138,8 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
                        for t in caixa if t["Tipo"] == c["grupo"] and t["categoria"] == c["categoria"]],
     } for c in saidas]
     return {"entrou": saude["entradas"], "saiu": total, "sobrou": saude["sobra"], "fatura": fatura,
-            "na_conta": na_conta, "investido": investido, "categorias": categorias}
+            "na_conta": na_conta, "na_conta_corrigido": na_conta_corrigido, "investido": investido,
+            "categorias": categorias}
 
 
 def _alfabetica(nome: str) -> tuple[str, str]:

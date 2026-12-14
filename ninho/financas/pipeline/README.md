@@ -173,7 +173,9 @@ the edits tables (connection `banco_app`; in the database each name carries the 
 real names: never put it in git, a canvas or a public repo. A correction reaches every report that
 reads categories: `report_saude*`, the classified list, the bill items and the investment flows of
 `report_investimentos` (a row corrected to `Investimentos` counts as applied, one corrected away from
-it no longer does). `report_cartao` and `report_liquidity` come from balances and installments.
+it no longer does). `report_cartao` and `report_liquidity` come from balances and installments. A BANK balance the bank
+contradicts (negative, with no overdraft in use to cover it) counts in `report_liquidity` as the calculated
+one of `conferencia_saldo`, marked `caixa_corrigido` (df-27rx1), so `conferencia_saldo` runs before `report`.
 
 ## Leak guard
 
