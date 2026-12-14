@@ -37,7 +37,7 @@ uv sync                                              # the pinned tools (`qualit
 
 | When | What | Notes |
 | --- | --- | --- |
-| Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
+| Claude Code, after each Edit/Write of a `.py` | fast gate on that file | exit 2 feeds findings back to Claude; a gate that passes with a warning hands it back as context, once a turn; `scripts/quality/hook.sh` (see "The Claude Code hook" below) |
 | Claude Code, end of each turn | full gate on the files this session edited, once per checkout | another session's work in progress never blocks it; one retry, then the turn ends. When the gate passes, the hook hands back once the doc lines that cite code those files changed ("Stale docs" below; df-k0gc3) |
 | Claude Code, after a Bash call that ran `gh pr create` or `scripts/dev/pr_open.py` | the docs to review of the branch | context for Claude, never a block: judge each doc and say in the PR what was decided ("Stale docs" below; df-quc8b) |
 | `pre-commit` | full gate | isolated env with the same pins; runs when a `.py` file or `pyproject.toml` is staged |
@@ -114,9 +114,9 @@ check failed: <error>`, drops the suffix and goes on: it does not fail the gate.
 Neither the warnings nor the docs to review change the exit code or the baseline: read each sentence
 or doc they name, and fix it when the change made it false. Tests: `tests/test_docs_parados.py`.
 
-Who sees it: the CI report, whoever runs `gate.py check`, and the session that made the change. The
-hook only feeds the gate's output back to Claude when the gate fails, so at the end of a turn whose
-gate passed it asks `python scripts/quality/docs_parados.py FILE...` (the files the session edited,
+Who sees it: the CI report, whoever runs `gate.py check`, and the session that made the change: after
+each edit, as context of the passing gate ("The Claude Code hook" below), and at the end of a turn whose
+gate passed, when the hook asks `python scripts/quality/docs_parados.py FILE...` (the files the session edited,
 `scripts/quality/docs_parados.py::citacoes_dos_arquivos`) and, when a doc cites a symbol those files
 changed, hands those lines back once (exit 2); the next stop runs the full gate again, so an edit made after reading them is still judged, and ends the turn when it passes (df-k0gc3). A worktree
 made before this check has an older `docs_parados.py`, which prints nothing: it gets the warning
@@ -144,6 +144,14 @@ to the clone's gate.
 - The hooks are wired in the clone's `.claude/settings.json`, so they fire in sessions **started in
   the clone** (`~/src/DataForge`), wherever the edited file is. A session started inside a worktree
   loads no project hooks (a worktree has no `.claude/`): there, `pre-commit` and CI are the gate.
+- **A passing gate's warning reaches the session as context** (df-9d1gl.2). Claude Code shows the
+  session a hook's stderr only on exit 2, so after an edit whose gate passes, the hook hands back as
+  `additionalContext` every line of the gate's output but the blank ones, the final `quality gate: ok`,
+  the `docs: N of M in sketch` count and the `review:` lines (those reach the session when it opens
+  its PR). A line already handed back this turn is not repeated; the turn's end forgets them.
+- **Run by hand, the hook refuses at once:** it reads its JSON on stdin, so from a terminal it would
+  wait forever; it names the command to use instead, `.venv/bin/python scripts/quality/gate.py check
+  [--full] <files>`.
 - Tests: `tests/test_quality_gate_hook.py`.
 
 ## When it fails
