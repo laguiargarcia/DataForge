@@ -13,7 +13,8 @@ status: pronto
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
   (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência and Extratos)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
-  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
+  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`); neither enters the
+  history, so the phone's back never walks through parts or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
