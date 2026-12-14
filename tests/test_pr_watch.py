@@ -144,14 +144,33 @@ def test_the_first_failed_check_stops_with_its_log_read_while_the_run_goes_on(fa
     assert ("api", "repos/owner/repo/actions/jobs/42/logs") in f.calls
 
 
-def test_a_new_head_pushed_mid_wait_is_the_one_followed(fake):
+def test_a_new_head_pushed_mid_wait_is_the_one_followed_and_gets_its_own_time_to_start(fake, monkeypatch):
     other = "c" * 40
-    f = fake(Fake([pr(checks=[check("tests", "IN_PROGRESS", None)]),
-                   pr(checks=[check("tests", "QUEUED", None)], headRefOid=other),
+    f = fake(Fake([pr(checks=[check("tests", "IN_PROGRESS", None)])] * 10 +  # 20 min on the first head
+                  [pr(headRefOid=other), pr(checks=[check("tests", "QUEUED", None)], headRefOid=other),
                    pr(checks=GREEN, headRefOid=other), pr("MERGED", GREEN, headRefOid=other)],
-                  sonar=sonar_clean(analysed=other)))
+                  runs=[("in_progress",)] * 10 + [(), ("queued",), ("completed",)], sonar=sonar_clean(analysed=other)))
+    clock(monkeypatch, 60)
     assert "Merged as" in pr_watch.follow(URL, routes=[])
     assert ("run", "list", "-R", "owner/repo", "--commit", other, "--json", "status") in f.calls
+
+
+def test_a_failed_sonar_check_says_why_its_gate_failed(fake):
+    answers = sonar_clean([ISSUE])
+    answers["qualitygates/project_status"] = {"projectStatus": {"status": "ERROR", "conditions": [
+        {"status": "ERROR", "metricKey": "new_coverage", "actualValue": "61.0", "comparator": "LT", "errorThreshold": "80"}]}}
+    fake(Fake([pr(checks=[check("classify"), check("sonar", conclusion="FAILURE")])], sonar=answers))
+    text = stopped()
+    assert "✗ sonar: failure" in text
+    assert "gate new_coverage: 61.0 against LT 80" in text
+    assert "issue python:S1 MAJOR scripts/a.py:3 m" in text
+
+
+def test_sonar_with_more_than_a_page_says_its_total(fake):
+    answers = sonar_clean([ISSUE])
+    answers["issues/search"]["paging"] = {"total": 130}
+    fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)], sonar=answers))
+    assert "130 open issue(s), 0 hotspot(s) to review (only the first 100 of each are listed)" in pr_watch.follow(URL, routes=[])
 
 
 def test_sonar_left_open_is_said_after_the_auto_merge(fake):
@@ -203,12 +222,25 @@ def test_a_busy_or_failed_deploy_of_the_merge_stops(fake, prod, code, expected):
     assert code == "3" or "step x broke" in text
 
 
-def test_a_red_main_after_the_merge_stops_unless_a_later_run_goes_on(fake, prod):
+def test_a_red_main_after_the_merge_stops(fake, prod):
     (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
     fake(Fake([pr("MERGED", GREEN)], main_runs=[main_run(conclusion="failure", created="2")], compare="behind"))
-    assert "Main's CI is red on the merge bbbbbbb: u2" in stopped()
-    later = [main_run("in_progress", "", "d" * 40, "3"), main_run(conclusion="failure", created="2")]
-    assert pr_watch.main_red(later, MERGE) is None
+    assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2" in stopped()
+
+
+NEXT = "d" * 40
+
+
+@pytest.mark.parametrize(("runs", "red"), [
+    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")], None),  # a fix may come
+    ([main_run(sha=NEXT, created="3"), main_run(conclusion="failure")], None),  # it came: the next deploy holds the merge
+    ([main_run(conclusion="failure", sha=NEXT, created="3"), main_run(conclusion="cancelled")], "u3"),  # queue cancelled ours
+    ([main_run(conclusion="failure", sha=NEXT, created="1"), main_run()], None),  # red before the merge
+    ([main_run(sha=NEXT)], None),  # the merge's run not there yet
+])
+def test_main_is_red_for_the_merge_only_when_its_newest_run_since_the_merge_failed(runs, red):
+    found = pr_watch.main_red(runs, MERGE)
+    assert (found and found["url"]) == red
 
 
 def test_the_deploy_waits_past_a_refusal_that_is_tried_again(prod, monkeypatch):
@@ -255,6 +287,7 @@ def test_a_route_prod_does_not_serve_or_a_prod_that_hangs_stops(monkeypatch):
     ("gh pr create --title t --body b", (URL, None, None)),
     ("python3 scripts/dev/pr_open.py --title t --body b", (f"pushed\n{URL}\n", None, None)),
     ("scripts/dev/pr_open.py --title t --body b", (URL, None, None)),
+    ("uv run python3 -u scripts/dev/pr_open.py", (URL, None, None)),
     ("cd .worktrees/x && GETFINANCE_DATA=/d gh pr create -t 'a && b'", (f"warn\n{URL}\n", None, None)),
     ("git add . && GETFINANCE_DATA=/d git push -u origin feat/x", ("", "", "feat/x")),
     ("cd wt\nGETFINANCE_DATA=/d git push -u origin feat/y", ("", "wt", "feat/y")),
@@ -365,6 +398,15 @@ def test_a_deploy_left_running_is_said_once_nothing_changes(fake, prod, monkeypa
     assert "running bbbbbbb" in text
 
 
+def test_a_watcher_that_breaks_after_the_merge_keeps_what_it_had(fake, monkeypatch):
+    fake(Fake([pr(checks=GREEN), pr("MERGED", GREEN)]))
+    monkeypatch.setattr(pr_watch, "wait_deploy", lambda pull, start: 1 / 0)
+    text = stopped()
+    assert "Merged as bbbbbbb" in text
+    assert "pr_watch.py broke here" in text
+    assert "ZeroDivisionError" in text
+
+
 def test_a_signal_stops_the_watch_with_what_it_had(fake, monkeypatch):
     fake(Fake([pr(checks=GREEN)]))
     monkeypatch.setattr(pr_watch, "sonar_lines", lambda pull: pr_watch.interrupted(signal.SIGALRM, None))
@@ -391,6 +433,7 @@ def test_main_wakes_the_session_with_a_report_or_with_its_own_failure(entry, mon
     err = capsys.readouterr().err
     assert "ci red" in err
     assert "Verdict: stopped" in err
+    assert f"pr_watch.py {URL}` follows it again" in err
     assert "bead labeled pr-watch" in err
     monkeypatch.setattr(pr_watch, "follow", lambda *a: "all fine")
     assert pr_watch.main(["7"]) == 2
@@ -445,7 +488,7 @@ def test_cleanup_removes_the_worktree_and_branch_only_when_nothing_else_would_go
     monkeypatch.setattr(pr_watch, "git", git)
     lines = pr_watch.clean(pr("MERGED"))
     assert (("worktree", "remove", str(tree)) in calls) is removed
-    assert (("branch", "-D", "feat/x") in calls) is removed
+    assert (("update-ref", "-d", "refs/heads/feat/x", HEAD) in calls) is removed
     assert lines[0].startswith("Cleanup: removed") is removed
     assert removed or "left as" in lines[0]
 

@@ -47,8 +47,8 @@ from deploy_status import TRIED_AGAIN, read_config
 from shellwords import split_commands, strip_prefix
 
 POLL = 30
-DEADLINE = 100 * 60  # the waits give up here, with what they saw
-HARD_LIMIT = 115 * 60  # SIGALRM: the whole watch, under the hook's timeout of 120 min
+DEADLINE = 100 * 60  # each wait (the PR's CI, the deploy after the merge) gives up here, with what it saw
+HARD_LIMIT = 235 * 60  # SIGALRM: the whole watch, under the hook's timeout of 240 min
 STILL = 50 * 60  # nothing watched changed for this long, above the longest job's timeout (mutation, 45 min)
 NO_RUN_LIMIT = 10 * 60
 SONAR_WAIT = 5 * 60
@@ -143,7 +143,7 @@ def hook_target(event: dict) -> str | None:
         commands = [strip_prefix(words) for words in split_commands(command)]
     except ValueError:
         return None
-    opened = any(words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words[:2])
+    opened = any(words[:3] == ["gh", "pr", "create"] or any(w.endswith("pr_open.py") for w in words)
                  for words in commands)
     if opened and (url := PR_URL.search(printed)):
         return url.group(0)
@@ -236,27 +236,28 @@ def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
 
 def wait_ci(pr: str, start: float) -> dict:
     """Step 1: the PR once its head's CI ended green, or once it closed."""
-    moving = Moving()
+    moving, heads = Moving(), {}
     while True:
         pull = retried(view, pr)
         if pull["state"] != "OPEN":
             return pull
+        head_since = heads.setdefault(pull["headRefOid"], time.monotonic())  # a new head gets its run in its own time
         repo, rollup = repo_of(pull), pull["statusCheckRollup"]
         if pull["mergeStateStatus"] == "DIRTY":
             raise Stop(f"The branch conflicts with {pull['baseRefName']}: merge origin/{pull['baseRefName']} into "
                        "it and push (no CI runs on a PR that conflicts).")
         if any(failed(c) for c in rollup):
-            raise Stop("\n".join(checks_lines(repo, rollup)))
+            sonar_failed = any(failed(c) and name(c) == "sonar" for c in rollup)  # its gate failed: say why
+            raise Stop("\n".join(checks_lines(repo, rollup) + (sonar_lines(pull)[0] if sonar_failed else [])))
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--commit", pull["headRefOid"], "--json", "status"))
-        waited = time.monotonic() - start
         if runs and all(r["status"] == "completed" for r in runs) and not any(pending(c) for c in rollup):
             return pull
         statuses = sorted(r["status"] for r in runs)
         moving.check((pull["headRefOid"], statuses, sorted(f"{name(c)} {result(c)}" for c in rollup)),
                      "\n".join([f"Runs of the head: {', '.join(statuses) or 'none'}", *checks_lines(repo, rollup)]))
-        if not runs and waited > NO_RUN_LIMIT:
+        if not runs and time.monotonic() - head_since > NO_RUN_LIMIT:
             raise Stop(f"No CI run started for the head in {NO_RUN_LIMIT // 60} min.")
-        if waited > DEADLINE:
+        if time.monotonic() - start > DEADLINE:
             raise Stop(f"CI still running after {DEADLINE // 60} min.\n" + "\n".join(checks_lines(repo, rollup)))
         time.sleep(POLL)
 
@@ -280,12 +281,17 @@ def sonar_lines(pull: dict) -> tuple[list[str], bool]:
                 break
             time.sleep(POLL)
         gate = sonar("qualitygates/project_status", projectKey=key, pullRequest=pr)["projectStatus"]
-        issues = sonar("issues/search", componentKeys=key, pullRequest=pr, resolved="false", ps="100")["issues"]
-        hotspots = sonar("hotspots/search", projectKey=key, pullRequest=pr, status="TO_REVIEW", ps="100")["hotspots"]
+        found = sonar("issues/search", componentKeys=key, pullRequest=pr, resolved="false", ps="100")
+        spots = sonar("hotspots/search", projectKey=key, pullRequest=pr, status="TO_REVIEW", ps="100")
+        issues, hotspots = found["issues"], spots["hotspots"]
     except (OSError, ValueError, KeyError) as error:
         return [f"Sonar: could not read ({error})"], True
+    counts = [(found.get("paging", {}).get("total", len(issues)), len(issues)),
+              (spots.get("paging", {}).get("total", len(hotspots)), len(hotspots))]
+    cut = "" if all(total == listed for total, listed in counts) else " (only the first 100 of each are listed)"
     stale = "" if analysed == sha else f" (its last analysis is of {str(analysed)[:7]}, not the head)"
-    lines = [f"Sonar: gate {gate['status']}{stale}, {len(issues)} open issue(s), {len(hotspots)} hotspot(s) to review"]
+    lines = [f"Sonar: gate {gate['status']}{stale}, {counts[0][0]} open issue(s), {counts[1][0]} hotspot(s) to "
+             f"review{cut}"]
     lines += [f"  gate {c['metricKey']}: {c.get('actualValue')} against {c['comparator']} {c['errorThreshold']}"
               for c in gate.get("conditions", []) if c["status"] != "OK"]
     lines += [f"  issue {i['rule']} {i['severity']} {where(i)} {i['message']}" for i in issues]
@@ -323,10 +329,14 @@ def deploy_state(tmp: Path) -> tuple[str, str, str]:
 
 
 def main_red(runs: list[dict], commit: str) -> dict | None:
-    """The failed CI run of main on the merge, when no later run of main still goes (it may bring a fix)."""
-    red = next((r for r in runs if r["headSha"] == commit and r["conclusion"] == "failure"), None)
-    later = red and any(r["status"] != "completed" and r["createdAt"] > red["createdAt"] for r in runs)
-    return None if later else red
+    """The newest CI run of main from the merge's own on, when it ended red: nothing that holds the merge
+    deploys until a fix lands. A newer run that goes on or went green (it holds the merge, and maybe the fix)
+    is waited for; the merge's own run may have been cancelled by the queue."""
+    mine = next((r for r in runs if r["headSha"] == commit), None)
+    if mine is None:
+        return None
+    newest = max((r for r in runs if r["createdAt"] >= mine["createdAt"]), key=lambda r: r["createdAt"])
+    return newest if newest["status"] == "completed" and newest["conclusion"] == "failure" else None
 
 
 def wait_deploy(pull: dict, start: float) -> list[str]:
@@ -353,7 +363,7 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
                                   "--workflow", "ci", "--limit", "10", "--json", "headSha,status,conclusion,url,createdAt"))
         if red := main_red(runs, commit):
-            raise Stop(f"Main's CI is red on the merge {commit[:7]}: {red['url']}; no later run of main goes on, so "
+            raise Stop(f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: {red['url']}; "
                        "nothing deploys until a fix is merged.")
         seen = f"df-deploy.state: {what} {sha[:7]} {code}; main's last runs: " + (
             ", ".join(f"{r['headSha'][:7]} {r['status']} {r['conclusion']}".strip() for r in runs[:3]) or "none")
@@ -403,13 +413,13 @@ def clean(pull: dict) -> list[str]:
         if gone.returncode != 0:
             return [*lines, f"Cleanup: {tree} not removed: {gone.stderr.strip()}"]
         lines.append(f"Cleanup: removed {tree}")
-    if git(root, "branch", "-D", branch).returncode == 0:
+    if git(root, "update-ref", "-d", f"refs/heads/{branch}", head).returncode == 0:  # only while it is still the head
         lines.append(f"Cleanup: deleted the local branch {branch} (its commits are in the merge)")
     return lines
 
 
 def follow(pr: str, routes: list[str]) -> str:
-    start, lines = time.monotonic(), []
+    start, lines = time.monotonic(), []  # the CI's deadline; the deploy's starts at the merge
     try:
         pull = wait_ci(pr, start)
         if pull["state"] == "CLOSED":
@@ -421,7 +431,7 @@ def follow(pr: str, routes: list[str]) -> str:
         lines.append(f"Merged as {pull['mergeCommit']['oid'][:7]}")
         if open_:
             lines.append("Sonar left the above open: fix it in a new PR, or open a bead for it.")
-        lines += wait_deploy(pull, start)
+        lines += wait_deploy(pull, time.monotonic())
         routes = routes or (m.group(1).split() if (m := ROUTES_LINE.search(pull.get("body") or "")) else [])
         lines += ask_routes(routes) or ["No routes asked (--routes, or a `prod-routes:` line in the PR body): when "
                                         "the bead changes what a screen or the API reads, ask them with "
@@ -429,6 +439,8 @@ def follow(pr: str, routes: list[str]) -> str:
         lines += clean(pull)
     except Stop as stop:
         raise Stop("\n".join([*lines, str(stop)])) from None
+    except Exception:  # noqa: BLE001 -- keep what was found before the watcher broke
+        raise Stop("\n".join([*lines, f"pr_watch.py broke here:\n{traceback.format_exc()}"])) from None
     return "\n".join(lines)
 
 
@@ -479,7 +491,8 @@ def main(argv: list[str]) -> int:
         try:
             body, ending = follow(pr, args.routes), "Verdict: merged and on prod; close the bead."
         except Stop as stop:
-            body, ending = str(stop), "Verdict: stopped, act on what is above."
+            body, ending = str(stop), (f"Verdict: stopped, act on what is above. `python3 scripts/dev/pr_watch.py "
+                                       f"{pr}` follows it again from where it is.")
         finally:
             signal.alarm(0)
             held.close()

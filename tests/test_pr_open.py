@@ -19,7 +19,8 @@ def world(monkeypatch, tmp_path):
     (tmp_path / "prod.env").write_text("PROD_HOME=/mnt/c/prod\n", encoding="utf-8")
     monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
     monkeypatch.delenv("GETFINANCE_DATA", raising=False)
-    state = {"calls": [], "env": None, "branch": "feat/x", "commits": "a commit\n", "listed": "", "merge": (0, "")}
+    state = {"calls": [], "env": None, "branch": "feat/x", "commits": "a commit\n", "listed": "", "merge": (0, ""),
+             "body": "old body"}
 
     def fake(args, **kwargs):
         args = list(args)
@@ -27,7 +28,7 @@ def world(monkeypatch, tmp_path):
         if args[:2] == ["git", "push"]:
             state["env"] = kwargs["env"]
         out = {("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
-               ("pr", "create"): f"{URL}\n"}.get((args[0], args[1]) if args[0] == "git" else (args[1], args[2]), "")
+               ("pr", "create"): f"{URL}\n", ("pr", "view"): state["body"]}.get((args[0], args[1]) if args[0] == "git" else (args[1], args[2]), "")
         code, err = state["merge"] if args[1:3] == ["pr", "merge"] and "--auto" in args else (0, "")
         return subprocess.CompletedProcess(args, code, stdout=out, stderr=err)
 
@@ -45,12 +46,29 @@ def test_it_pushes_with_the_leak_guard_data_opens_the_pr_with_its_routes_and_tur
     assert capsys.readouterr().out.strip().splitlines()[-1] == URL
 
 
-def test_a_branch_with_its_pr_is_pushed_and_its_pr_not_opened_again(world, tmp_path):
+def test_a_branch_with_its_pr_is_pushed_and_its_pr_not_opened_again(world, tmp_path, capsys):
     world["listed"] = URL
     (tmp_path / "body.md").write_text("b", encoding="utf-8")
     assert pr_open.main(["--title", "t", "--body-file", str(tmp_path / "body.md")]) == 0
     assert not any(c[1:3] == ["pr", "create"] for c in world["calls"])
     assert ["gh", "pr", "merge", URL, "--auto", "--merge"] in world["calls"]
+    assert "left as they are" in capsys.readouterr().err
+
+
+def test_routes_given_later_are_added_to_the_body_of_the_open_pr_once(world):
+    world["listed"] = URL
+    assert pr_open.main(["--routes", "/api/a"]) == 0
+    patch = next(c for c in world["calls"] if c[1:2] == ["api"])
+    assert patch[patch.index("-f") + 1] == "body=old body\n\nprod-routes: /api/a\n"
+    world["body"], world["calls"] = "old body\n\nprod-routes: /api/a\n", []
+    assert pr_open.main(["--routes", "/api/a"]) == 0
+    assert not any(c[1:2] == ["api"] for c in world["calls"])
+
+
+def test_a_new_pr_needs_a_title_and_a_body(world):
+    with pytest.raises(SystemExit, match="needs --title"):
+        pr_open.main(["--title", "t"])
+    assert not any(c[:2] == ["git", "push"] for c in world["calls"])
 
 
 def test_a_pr_whose_ci_is_green_already_is_merged_now(world):
@@ -66,7 +84,8 @@ def test_auto_merge_refused_for_another_reason_is_said(world):
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("title", "Fix x Generated with Claude Code"), ("body", "b\n\nCo-Authored-By: someone"), ("commits", "x\nCo-authored-by: y"),
+    ("body", "b\n\n🤖 Generated with [Claude Code](https://claude.com)"), ("body", "b\n\nCo-Authored-By: someone"),
+    ("commits", "x\n\nCo-authored-by: y <y@example.com>"),
 ])
 def test_an_attribution_line_is_refused_before_anything_is_pushed(world, field, value):
     world["commits"] = value if field == "commits" else "ok"
@@ -74,6 +93,10 @@ def test_an_attribution_line_is_refused_before_anything_is_pushed(world, field, 
     with pytest.raises(SystemExit, match="Refused"):
         pr_open.main(["--title", args["title"], "--body", args["body"]])
     assert not any(c[:2] == ["git", "push"] for c in world["calls"])
+
+
+def test_a_text_that_only_names_the_forbidden_lines_passes(world):
+    assert pr_open.main(["--title", "Refuse Co-Authored-By", "--body", "It refuses a Co-Authored-By trailer."]) == 0
 
 
 @pytest.mark.parametrize("branch", ["main", ""])

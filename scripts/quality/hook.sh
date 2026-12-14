@@ -66,7 +66,7 @@ pr_checkout() {
 
 case "${1:-}" in
   pr)
-    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[;&|][[:space:]]*)([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*(gh[[:space:]]+pr[[:space:]]+create\b|(python3?[[:space:]]+)?[^[:space:];&|]*pr_open\.py\b)' || exit 0
+    printf '%s' "$input" | jq -r '.tool_input.command // ""' | grep -qE '(^|[;&|][[:space:]]*)([[:alnum:]_]+=[^[:space:]]*[[:space:]]+)*(gh[[:space:]]+pr[[:space:]]+create\b|((uv[[:space:]]+run[[:space:]]+)?python3?([[:space:]]+-[[:alnum:]]+)*[[:space:]]+)?[^[:space:];&|"'\'']*pr_open\.py([[:space:]]|$))' || exit 0
     top=$(pr_checkout) || exit 0
     [[ -f "$top/scripts/quality/docs_parados.py" ]] || exit 0
     py="$top/.venv/bin/python"
