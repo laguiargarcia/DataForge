@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { adicionar, apagar, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, type Item, type Lista as ListaDeCompras } from './api'
 import { useDados } from '../dados'
 import { Esqueleto } from '../Esqueleto'
-import { Logo } from '../Logo'
+import { Canto } from '../Canto'
 import { classeBotao, IconeDaLista, Voltar } from '../listas'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
@@ -86,7 +86,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
             <Voltar aoVoltar={aoVoltar} />
             <IconeDaLista lista={lista} />
             <h1 className="m-0 flex-1 min-w-0 font-titulo text-[26px] leading-tight font-bold text-acento break-words">{lista.nome}</h1>
-            <Logo />
+            <Canto />
           </div>
           <form className="flex gap-2" onSubmit={enviar}>
             <input ref={campo} type="text" aria-label="Novo item" placeholder="Novo item" value={texto} maxLength={LIMITE}

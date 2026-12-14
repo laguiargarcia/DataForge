@@ -321,7 +321,7 @@
       "title": "Tela da agenda"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
       "links": [
@@ -343,7 +343,8 @@
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
-          "ninho/telas/src/admin"
+          "ninho/telas/src/admin",
+          "ninho/telas/src/Ajustes.tsx"
         ]
       },
       "tags": [
@@ -354,7 +355,7 @@
       "title": "Casca"
     },
     {
-      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram",
+      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram",
       "id": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "kind": "componente",
       "links": [
@@ -372,7 +373,8 @@
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
           "ninho/telas/src/quando.ts",
-          "ninho/telas/src/voltar.ts"
+          "ninho/telas/src/voltar.ts",
+          "ninho/telas/src/Canto.tsx"
         ]
       },
       "tags": [
@@ -2010,7 +2012,7 @@
       "title": "Casca Android"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, que só tem os módulos; os Ajustes, que a engrenagem do cabeçalho abre, com as partes de pouco uso de Finanças, o Sair e, para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma",
       "id": "casaHoje.telasNinhoHoje.cascaHoje",
       "kind": "componente",
       "links": [
@@ -2028,7 +2030,8 @@
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/Entrar.tsx",
           "ninho/telas/src/eu.ts",
-          "ninho/telas/src/admin"
+          "ninho/telas/src/admin",
+          "ninho/telas/src/Ajustes.tsx"
         ]
       },
       "tags": [
@@ -2038,7 +2041,7 @@
       "title": "Casca"
     },
     {
-      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram",
+      "description": "O pedido ao servidor (o fetch com o cookie da sessão, a mensagem de uma recusa e o aviso à casca num 401), a leitura e releitura dos dados de uma tela de módulo, que a lista, os desejos e a agenda usam, o Logo, que importa o logo-ninho.svg de ninho/identidade, o canto do cabeçalho com a engrenagem que abre os Ajustes e o voltar para eles, e a leitura das pessoas da casa (/api/pessoas), que os desejos, a agenda e as finanças usam, o índice de listas que Compras e Desejos dividem (a página, a linha, a lista nova e a edição) e o dia e a hora de um instante, que a agenda, as finanças e o painel do admin mostram",
       "id": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "kind": "componente",
       "links": [
@@ -2056,7 +2059,8 @@
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
           "ninho/telas/src/quando.ts",
-          "ninho/telas/src/voltar.ts"
+          "ninho/telas/src/voltar.ts",
+          "ninho/telas/src/Canto.tsx"
         ]
       },
       "tags": [
@@ -2369,7 +2373,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar e no painel, que lê e relê as contas",
+      "id": "casaAlvo.appCelularAlvo.cascaAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2377,14 +2381,15 @@
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
-          "ninho/telas/src/admin"
+          "ninho/telas/src/admin",
+          "ninho/telas/src/Ajustes.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.cascaAlvo",
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar e no painel, que lê e relê as contas"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes"
     },
     {
       "description": null,
@@ -6129,7 +6134,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar e no painel, que lê e relê as contas",
+      "id": "casaHoje.telasNinhoHoje.cascaHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6137,14 +6142,15 @@
           "ninho/telas/src/App.tsx",
           "ninho/telas/src/eu.ts",
           "ninho/telas/src/Entrar.tsx",
-          "ninho/telas/src/admin"
+          "ninho/telas/src/admin",
+          "ninho/telas/src/Ajustes.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.cascaHoje",
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar e no painel, que lê e relê as contas"
+      "title": "Pede ao servidor, ouve o 401 e avisa a troca de sessão; mostra o Logo no entrar, nos Ajustes e no painel, que lê e relê as contas; dá às telas a engrenagem dos Ajustes"
     },
     {
       "description": null,

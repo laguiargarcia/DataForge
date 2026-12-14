@@ -95,9 +95,11 @@ export function useCasca(tela: string | null, inicial: string | undefined, irAoI
   }, [tela, inicial, irAoInicio])
 }
 
-/** Enquanto `aberta`, a camada fecha com o voltar do celular, chamando `fechar`. */
-export function useVoltar(aberta: boolean, fechar: () => void) {
-  const modulo = useContext(ModuloDaTela)
+/** Enquanto `aberta`, a camada fecha com o voltar do celular, chamando `fechar`. A camada é do módulo
+ * da tela em que está; a casca, que fica fora delas, diz de que módulo é a sua (`doModulo`). */
+export function useVoltar(aberta: boolean, fechar: () => void, doModulo?: string | null) {
+  const daTelaEmQueEsta = useContext(ModuloDaTela)
+  const modulo = doModulo ?? daTelaEmQueEsta
   const atual = useRef(fechar)
   useEffect(() => { atual.current = fechar })
   useEffect(() => {
