@@ -251,7 +251,7 @@ corrompidos no pipeline) também fica sem vista. Cada vista diz qual teste a exe
 
 ```
 dynamic view fluxo-lista {
-  link ../ninho/telas/e2e/tela.spec.ts 'e2e: na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados'
+  link ../ninho/telas/e2e/tela.spec.ts 'e2e: na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico'
   ...
 }
 ```

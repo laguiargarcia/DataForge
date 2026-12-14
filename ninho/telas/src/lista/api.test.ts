@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  adicionar, apagar, apagarLista, criarLista, editarLista, indice, lerItens, lerListas, limparComprados, marcar, separar,
+  adicionar, apagar, apagarLista, criarLista, desfazerLimpeza, editarLista, indice, lerHistorico, lerItens, lerListas, limparComprados, marcar, separar,
   type Item, type Lista,
 } from './api'
 
@@ -55,12 +55,21 @@ describe('api da lista', () => {
     expect(f.mock.calls[0]).toEqual(['api/lista/itens/x1', { method: 'DELETE' }])
   })
 
-  it('limpar os comprados de uma lista diz quantos saíram', async () => {
-    const f = falso(resposta(200, { apagados: 2 }))
-    expect(await limparComprados('m')).toBe(2)
-    const [url, opcoes] = f.mock.calls[0]
-    expect(url).toBe('api/lista/limpar-comprados')
-    expect(opcoes).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
+  it('limpar os comprados de uma lista responde os ids que foram ao histórico, e desfazer os devolve', async () => {
+    const f = falso(resposta(200, { limpos: ['a', 'b'] }), resposta(200, { devolvidos: 2 }))
+    expect(await limparComprados('m')).toEqual(['a', 'b'])
+    expect(f.mock.calls[0][0]).toBe('api/lista/limpar-comprados')
+    expect(f.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ lista_id: 'm' }) })
+    expect(await desfazerLimpeza(['a', 'b'])).toEqual({ devolvidos: 2 })
+    expect(f.mock.calls[1][0]).toBe('api/lista/desfazer-limpeza')
+    expect(f.mock.calls[1][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ ids: ['a', 'b'] }) })
+  })
+
+  it('lê o histórico de todas as listas', async () => {
+    const comprado = { lista_id: 'm', texto: 'pão', comprado_em: '2026-01-01T00:00:00+00:00' }
+    const f = falso(resposta(200, { itens: [comprado] }))
+    expect(await lerHistorico()).toEqual([comprado])
+    expect(f.mock.calls[0][0]).toBe('api/lista/historico')
   })
 
   it('lê, cria, edita e apaga as listas, com o id num segmento só', async () => {
