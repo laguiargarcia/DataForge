@@ -65,7 +65,8 @@ The commands (`npm ci`, `npm test`, `npm run build`, `npm run test:e2e`, `npm ru
 browser test needs are in [commands.md, "The ninho screen"](../commands.md). Unit tests sit next to
 the code (`src/**/*.test.ts`; a component test is a `.test.tsx` that renders it with Testing Library in
 jsdom against a fake `fetch`, e.g. `src/financas/Transacoes.test.tsx`); the browser tests are every `e2e/*.spec.ts`, against `scripts/dev/esqueleto.py` (`playwright.config.ts`, its `webServer`),
-locally and in CI job `e2e-telas`, which also fails on a skipped test (df-t9lt).
+locally and in CI job `e2e-telas`, which also fails on a skipped test (df-t9lt) and, on a PR, runs
+the tests the PR changed again and again (`e2e/mudados.mjs`, df-dht4f; commands.md has how).
 
 ## Known traps
 

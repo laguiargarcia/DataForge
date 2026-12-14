@@ -312,7 +312,7 @@ EXIT = re.compile(r"\bexit\b")
 # calls in $STUB_CALLS, and the call number $STUB_FAIL fails alone (df-qn1u.1; failing them all, an
 # earlier command stopped the script under -e before the pipe that had lost pipefail): it exits 1,
 # except git, which reports a changed file (dist differs).
-STUBBED = ("uv", "npm", "npx", "pytest", "python", "python3", "jq", "git")
+STUBBED = ("uv", "npm", "npx", "node", "pytest", "python", "python3", "jq", "git")
 STUB = """#!/bin/bash
 tool="${0##*/}"
 if [ "$tool" = jq ]; then echo target; exit 0; fi
