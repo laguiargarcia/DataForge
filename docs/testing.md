@@ -35,7 +35,7 @@ status: pronto
   `git push` of a branch that has an open PR; it wakes the session once, with one report that needs no further
   call to gh or Sonar. It stops, with what it found, at the first of: a check that failed (the lines of its
   log that matter, read through the jobs API while the run goes on: pytest-randomly's seed, error marks, then
-  the tail up to the last `##[error]`; a failed `orders` job also gets the command that reproduces its order), a conflict
+  the tail up to the last `##[error]`; a failed `orders` job also gets the command that reproduces its order; when only `orders` failed it waits for the run to end, since `gh run rerun --failed` refuses before that, and gives that rerun: df-otskv), a conflict
   with the base, a failed `sonar` check (with the gate's conditions, issues and hotspots), a green PR that
   auto-merge does not merge (off, a draft, or still open after 3 minutes), main's newest CI run since the merge
   ended red (with its failed jobs and their logs; main's own Sonar gate shows as its `sonar` job), a deploy that failed or was refused because prod is busy, a

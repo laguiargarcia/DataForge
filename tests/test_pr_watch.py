@@ -372,6 +372,27 @@ def test_a_failed_orders_job_gives_its_seed_and_how_to_reproduce(fake, monkeypat
     assert "--randomly-seed=4242 --hypothesis-profile=explore --hypothesis-seed=4242" in text
 
 
+def test_a_failed_orders_alone_waits_for_the_run_to_end_and_gives_the_rerun(fake):
+    """df-otskv: `gh run rerun --failed` refuses while the run goes on, so the report waits for its end."""
+    orders = check("orders-getfinance", conclusion="FAILURE", job=5)
+    f = fake(Fake([pr(checks=[orders, check("tests", "IN_PROGRESS", None)]), pr(checks=[orders, check("tests")])],
+                  runs=[("in_progress",), ("completed",)]))
+    text = stopped()
+    assert sum(call[:2] == ("run", "list") for call in f.calls) == 2
+    assert "CI: 1 passed or skipped, 1 not passed, 0 pending" in text
+    assert "`gh run rerun 9 --failed -R owner/repo`" in text
+    assert "force-cancel" not in text
+
+
+def test_a_failed_orders_with_another_failure_stops_at_once_without_a_rerun(fake):
+    f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE"), check("arquitetura", conclusion="FAILURE"),
+                              check("tests", "IN_PROGRESS", None)])], runs=[("in_progress",)]))
+    text = stopped()
+    assert sum(call[:2] == ("pr", "view") for call in f.calls) == 1
+    assert "✗ arquitetura: failure" in text
+    assert "gh run rerun 9" not in text
+
+
 def test_a_log_gh_cannot_give_is_said_in_its_place(monkeypatch):
     monkeypatch.setattr(pr_watch.time, "sleep", lambda s: None)
     monkeypatch.setattr(pr_watch, "gh", lambda *a: (_ for _ in ()).throw(subprocess.CalledProcessError(1, "gh", stderr="gone")))

@@ -7,7 +7,9 @@
 
 Steps, each one stopping the watch with a report when it goes wrong:
 1. the CI of the PR's head, following each new head: it stops at the first check that fails, with the
-   lines of its log that matter (a conflict with the base stops it too: no CI runs then);
+   lines of its log that matter (a conflict with the base stops it too: no CI runs then); a failed `orders`
+   job alone waits for the run to end, since `gh run rerun --failed` refuses before that, and its report
+   gives that rerun (df-otskv);
 2. Sonar, once it analysed the head: the gate, each open issue and hotspot;
 3. the merge that auto-merge makes (a PR left open with auto-merge off is said);
 4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red with nothing after it, a
@@ -62,7 +64,7 @@ LOG_MARKS = 20
 OK = {"SUCCESS", "SKIPPED", "NEUTRAL"}
 BUSY = "3"
 PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/(\d+)")
-JOB_URL = re.compile(r"/actions/runs/\d+/job/(\d+)")
+JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")
 ROUTES_LINE = re.compile(r"^prod-routes:(.*)$", re.MULTILINE)
 ROUTE = re.compile(r"/[\w/.?=&-]*")
 NOT_A_PUSH = {"--dry-run", "-n", "--delete", "-d", "--tags", "--help"}
@@ -224,7 +226,7 @@ def failed_log(repo: str, check: dict) -> list[str]:
     if not job or check.get("conclusion") == "CANCELLED":
         return []
     try:
-        return excerpt(retried(gh, "api", f"repos/{repo}/actions/jobs/{job.group(1)}/logs"))
+        return excerpt(retried(gh, "api", f"repos/{repo}/actions/jobs/{job.group(2)}/logs"))
     except subprocess.CalledProcessError as error:
         return [f"(log not read: {error.stderr.strip()})"]
     except subprocess.TimeoutExpired:
@@ -244,19 +246,31 @@ def checks_lines(repo: str, rollup: list[dict]) -> list[str]:
                          f"`pytest <the test's file> -p randomly --randomly-seed={seed.group(1)} "
                          f"--hypothesis-profile=explore --hypothesis-seed={seed.group(1)}`.")
     lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}" for c in still]
+    reruns = sorted({m.group(1) for c in bad if (m := JOB_URL.search(c.get("detailsUrl") or ""))})
+    if reruns and not still and only_orders(bad):
+        lines.append("  The run ended with only `orders` red. A failure this branch did not cause (it fails on main "
+                     "too, or no change here touches it) gets its bead (docs/testing.md), then: "
+                     + "; ".join(f"`gh run rerun {run} --failed -R {repo}`" for run in reruns)
+                     + ", and the Verdict's command follows the rerun.")
     if still:
         lines.append("  A job stuck in progress ignores `gh run cancel`: `gh api -X POST repos/<repo>/actions/runs/<id>/"
                      "force-cancel`, then `gh run rerun <id> --failed`.")
     return lines
 
 
-def stop_on_red(pull: dict) -> None:
-    """Stop at a conflict with the base or at the first check that failed (a failed sonar says why)."""
+def only_orders(checks: list[dict]) -> bool:
+    return all(name(c).startswith("orders") for c in checks)
+
+
+def stop_on_red(pull: dict, ended: bool) -> None:
+    """Stop at a conflict with the base or at the first check that failed (a failed sonar says why); a failed
+    `orders` alone stops only once the CI `ended`, when its failed jobs can be run again."""
     rollup = pull["statusCheckRollup"]
     if pull["mergeStateStatus"] == "DIRTY":
         raise Stop(f"The branch conflicts with {pull['baseRefName']}: merge origin/{pull['baseRefName']} into "
                    "it and push (no CI runs on a PR that conflicts).")
-    if any(failed(c) for c in rollup):
+    bad = [c for c in rollup if failed(c)]
+    if bad and (ended or not only_orders(bad)):
         sonar_failed = any(failed(c) and name(c) == "sonar" for c in rollup)
         raise Stop("\n".join(checks_lines(repo_of(pull), rollup) + (sonar_lines(pull)[0] if sonar_failed else [])))
 
@@ -274,9 +288,10 @@ def wait_ci(pr: str, start: float) -> dict:
             return pull
         head_since = heads.setdefault(pull["headRefOid"], time.monotonic())  # a new head gets its run in its own time
         repo, rollup = repo_of(pull), pull["statusCheckRollup"]
-        stop_on_red(pull)
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--commit", pull["headRefOid"], "--json", "status"))
-        if ci_ended(runs, rollup):
+        ended = ci_ended(runs, rollup)
+        stop_on_red(pull, ended)
+        if ended:
             return pull
         statuses = sorted(r["status"] for r in runs)
         moving.check((pull["headRefOid"], statuses, sorted(f"{name(c)} {result(c)}" for c in rollup)),
