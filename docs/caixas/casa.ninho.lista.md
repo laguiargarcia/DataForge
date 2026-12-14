@@ -15,7 +15,7 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
 
 - Serves `/api/lista` (`ninho/lista/rotas.py::rotas`; what each route takes and answers:
   `docs/commands.md`, "The shopping lists"), with the rules in `ninho/lista/itens.py`: the items
-  (`::listar` to `::limpar_comprados`) and the lists (`::listar_listas` to `::apagar_lista`).
+  (`::listar` to `::historico`) and the lists (`::listar_listas` to `::apagar_lista`).
 - `rotas.py` only translates to HTTP; the rules have no FastAPI (`itens.py:1-2`).
 - Does not check who calls: the [núcleo](casa.ninho.servidor.md) mounts it behind the login and
   the module `lista` (`ninho/servidor/app.py:88`). No list or item is anyone's: everyone sees all.
@@ -29,14 +29,22 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
 - Marking bought keeps the time; unmarking clears it (`ninho/lista/itens.py::marcar`).
-- Order: items to buy, newest first; then bought ones, most recently bought first (`ninho/lista/itens.py::listar`).
+- Order: items to buy, newest first; then bought ones, most recently bought first; the history is not
+  among them (`ninho/lista/itens.py::listar`).
 - Every item is on one list (`lista_id`). A new item without `lista_id` goes to the first list not
   archived, so a screen from before the lists keeps adding; with none, 422 (`ninho/lista/itens.py::_destino`).
 - A list has a name (at most 60 characters), an icon (at most 16), a colour `#rrggbb`, pinned,
-  archived and a place in the order; only an empty list is deleted (`ninho/lista/itens.py::_EDITAVEIS`, `::apagar_lista`).
+  archived and a place in the order; only a list with no item on it is deleted, and its history goes with it
+  (`ninho/lista/itens.py::_EDITAVEIS`, `::apagar_lista`).
 - The first use of a database from before the lists makes Mercado and Diversos and puts every item
   in Mercado, once, in one write transaction checked again inside it (`ninho/lista/itens.py::_migrar`).
-- "Limpar comprados" clears one list (an unknown one is 404), or every list without `lista_id` (`ninho/lista/itens.py::limpar_comprados`).
+- "Limpar comprados" clears one list (an unknown one is 404), or every list without `lista_id`: the
+  bought items go to the history (`limpo_em` set), nothing is deleted, and it answers their ids
+  (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). Those ids come back, bought, with
+  `::desfazer_limpeza`.
+- The history keeps each text once per list, with the last time it was bought, the 30 most recent
+  (`ninho/lista/itens.py::historico`, `::LIMITE_HISTORICO`). "Comprar de novo" is a plain new item.
+- A database from before the history gets the column `limpo_em` on first use, once (`ninho/lista/itens.py::_tabelas`).
 - Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 
 ## How to run and test

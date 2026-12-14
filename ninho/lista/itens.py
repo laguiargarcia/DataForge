@@ -2,7 +2,10 @@
 ``lista_itens`` of the app database, created on first use. No FastAPI here: the routes only translate.
 
 Every item lives on one list (``lista_id``, df-jck71). The first use of a database from before the
-lists migrates it, once: it makes the lists Mercado and Diversos and puts every item in Mercado."""
+lists migrates it, once: it makes the lists Mercado and Diversos and puts every item in Mercado.
+
+Clearing the bought items moves them to the history (``limpo_em``, df-ah1t0): they leave the list,
+stay as past purchases and come back with ``desfazer_limpeza``."""
 import sqlite3
 import unicodedata
 import uuid
@@ -15,6 +18,7 @@ from ninho.servidor.campos import Invalido
 
 LIMITE = 200
 LIMITE_NOME = 60
+LIMITE_HISTORICO = 30     # the most recent different texts of each list's history
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 MIGRADAS = (("Mercado", "🛒", "#addcaa"), ("Diversos", "📦", "#99b2d9"))   # the first takes the items from before
 
@@ -39,6 +43,7 @@ CREATE TABLE lista_listas (
     criada_em TEXT NOT NULL
 )"""
 _COLUNAS = "id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id"
+_NA_LISTA = "limpo_em IS NULL"   # an item not cleared to the history
 _CAMPOS_LISTA = ("id", "nome", "icone", "cor", "fixada", "arquivada", "ordem", "criada_em")
 _LEITURA_LISTAS = f"SELECT {', '.join(_CAMPOS_LISTA)} FROM lista_listas"  # noqa: S608 -- fixed column names
 
@@ -64,12 +69,20 @@ def _com_listas(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lista_listas'").fetchone() is not None
 
 
+def _com_historico(conn: sqlite3.Connection) -> bool:
+    return any(coluna[1] == "limpo_em" for coluna in conn.execute("PRAGMA table_info(lista_itens)"))
+
+
 def _tabelas(conn: sqlite3.Connection) -> None:
-    """The tables, created on first use as they were before the lists, and migrated to the lists.
-    Called before any transaction of the caller: the migration takes its own."""
+    """The tables, created on first use as they were before the lists, and migrated to the lists and
+    the history. Called before any transaction of the caller: each migration takes its own."""
     conn.execute(_TABELA)
     if not _com_listas(conn):
         _migrar(conn)
+    if not _com_historico(conn):
+        with _escrita(conn):
+            if not _com_historico(conn):   # checked again inside: two first uses at once add it once
+                conn.execute("ALTER TABLE lista_itens ADD COLUMN limpo_em TEXT")
 
 
 def _migrar(conn: sqlite3.Connection) -> None:
@@ -125,10 +138,10 @@ def _um(conn: sqlite3.Connection, id_: str) -> dict:
 
 def listar(conn: sqlite3.Connection) -> list[dict]:
     """The items of every list, each with its ``lista_id``: the ones still to buy, newest first, then
-    the bought ones, most recently bought first."""
+    the bought ones, most recently bought first. The history is not here (``historico``)."""
     _tabelas(conn)
     linhas = conn.execute(
-        f"SELECT {_COLUNAS} FROM lista_itens "  # noqa: S608 -- the columns are a constant
+        f"SELECT {_COLUNAS} FROM lista_itens WHERE {_NA_LISTA} "  # noqa: S608 -- the columns are a constant
         "ORDER BY comprado, CASE WHEN comprado THEN comprado_em ELSE criado_em END DESC, rowid DESC"
     ).fetchall()
     return [_item(linha) for linha in linhas]
@@ -176,16 +189,38 @@ def apagar(conn: sqlite3.Connection, id_: str) -> None:
         raise Ausente(id_)
 
 
-def limpar_comprados(conn: sqlite3.Connection, lista_id: str | None = None) -> int:
-    """Delete every bought item of the list <lista_id> (Ausente when there is none), or of every list
-    without it; answers how many went."""
+def limpar_comprados(conn: sqlite3.Connection, lista_id: str | None = None) -> list[str]:
+    """Move every bought item of the list <lista_id> (Ausente when there is none), or of every list
+    without it, to the history; answers the ids that went, for ``desfazer_limpeza``."""
     _tabelas(conn)
     with _escrita(conn):
         if lista_id is not None:
             _uma_lista(conn, lista_id)
-        cursor = conn.execute("DELETE FROM lista_itens WHERE comprado = 1 AND (? IS NULL OR lista_id = ?)",
-                              (lista_id, lista_id))
-    return cursor.rowcount
+        linhas = conn.execute(f"UPDATE lista_itens SET limpo_em = ? WHERE comprado = 1 AND {_NA_LISTA} "  # noqa: S608 -- a constant
+                              "AND (? IS NULL OR lista_id = ?) RETURNING id", (_agora(), lista_id, lista_id)).fetchall()
+    return [id_ for (id_,) in linhas]
+
+
+def desfazer_limpeza(conn: sqlite3.Connection, ids: list[str]) -> int:
+    """Put the items <ids> back on their lists, bought, as they were before the clearing; answers how
+    many came back (an id not in the history, or of a list deleted since, is skipped)."""
+    _tabelas(conn)
+    with conn:
+        return conn.executemany("UPDATE lista_itens SET limpo_em = NULL WHERE id = ? AND limpo_em IS NOT NULL",
+                                [(id_,) for id_ in ids]).rowcount
+
+
+def historico(conn: sqlite3.Connection) -> list[dict]:
+    """What was bought and cleared, per list: each text once, with the last time it was bought, most
+    recent first, the ``LIMITE_HISTORICO`` most recent of each list."""
+    _tabelas(conn)
+    linhas = conn.execute(
+        "SELECT lista_id, texto, comprado_em FROM ("
+        " SELECT lista_id, texto, MAX(comprado_em) AS comprado_em,"
+        "  ROW_NUMBER() OVER (PARTITION BY lista_id ORDER BY MAX(comprado_em) DESC, texto) AS n"
+        " FROM lista_itens WHERE limpo_em IS NOT NULL GROUP BY lista_id, texto)"
+        " WHERE n <= ? ORDER BY comprado_em DESC, texto", (LIMITE_HISTORICO,)).fetchall()
+    return [{"lista_id": lista_id, "texto": texto, "comprado_em": comprado_em} for lista_id, texto, comprado_em in linhas]
 
 
 # What a list may change, each with its check.
@@ -252,10 +287,11 @@ def editar_lista(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, obje
 
 
 def apagar_lista(conn: sqlite3.Connection, id_: str) -> None:
-    """Delete an empty list; Invalido while an item is in it, bought or not."""
+    """Delete an empty list, with its history; Invalido while an item is in it, bought or not."""
     _tabelas(conn)
     with _escrita(conn):
         _uma_lista(conn, id_)
-        if conn.execute("SELECT 1 FROM lista_itens WHERE lista_id = ?", (id_,)).fetchone() is not None:
+        if conn.execute(f"SELECT 1 FROM lista_itens WHERE lista_id = ? AND {_NA_LISTA}", (id_,)).fetchone() is not None:  # noqa: S608 -- a constant
             raise Invalido("a lista tem itens: só uma lista vazia se apaga")
+        conn.execute("DELETE FROM lista_itens WHERE lista_id = ?", (id_,))
         conn.execute("DELETE FROM lista_listas WHERE id = ?", (id_,))

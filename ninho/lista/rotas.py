@@ -27,6 +27,10 @@ class Limpeza(BaseModel, extra="forbid"):
     lista_id: str | None = None
 
 
+class Devolucao(BaseModel, extra="forbid"):
+    ids: list[str]
+
+
 class NovaLista(BaseModel, extra="forbid"):   # a misspelt field is 422, not silently ignored
     nome: str
     icone: str
@@ -128,8 +132,21 @@ def apagar(id_: str, conn: Conexao) -> None:
 
 @rotas.post("/limpar-comprados")
 def limpar_comprados(conn: Conexao, corpo: Limpeza | None = None) -> dict:
-    """Delete the bought items of the list sent (an unknown one is 404), or of every list without one."""
+    """Move the bought items of the list sent (an unknown one is 404), or of every list without one,
+    to the history; answers their ids, which /desfazer-limpeza takes."""
     try:
-        return {"apagados": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
+        return {"limpos": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
     except itens.Ausente as erro:
         raise _lista_ausente() from erro
+
+
+@rotas.post("/desfazer-limpeza")
+def desfazer_limpeza(corpo: Devolucao, conn: Conexao) -> dict:
+    """Put the cleared items back on their lists; answers how many came back."""
+    return {"devolvidos": itens.desfazer_limpeza(conn, corpo.ids)}
+
+
+@rotas.get("/historico")
+def historico(conn: Conexao) -> dict:
+    """What each list bought and cleared: each text once, most recently bought first."""
+    return {"itens": itens.historico(conn)}
