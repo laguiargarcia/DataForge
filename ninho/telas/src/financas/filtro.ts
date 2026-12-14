@@ -30,6 +30,8 @@ export function categoriasDe(txs: Transacao[]): string[] {
 export const contasDe = (txs: Transacao[]): string[] => [...new Set(txs.map(t => t.account_type))].sort((a, b) => a.localeCompare(b))
 
 export const haFiltro = (f: Filtro) => f.busca.trim() !== '' || f.categoria !== null || f.conta !== null
+// Quantos dos filtros atrás do botão Filtros estão escolhidos (a busca fica à vista e não conta).
+export const escolhidosEm = (f: Filtro) => [f.categoria, f.conta].filter(v => v !== null).length
 
 /** O mês existente mais perto de `mes` no sentido pedido (-1 antes, 1 depois), ou null; `meses` são AAAA-MM. */
 export function vizinho(meses: string[], mes: string, sentido: -1 | 1): string | null {
