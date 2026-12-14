@@ -9,6 +9,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -651,23 +652,39 @@ def moved(folder, old, new):
 
 @pytest.fixture
 def inbox():
-    """A listening Unix socket standing for a session's messaging socket, under a short path (a socket
-    path holds about 107 bytes, less than a pytest tmp_path may take)."""
+    """A session's messaging socket, under a short path (a socket path holds about 107 bytes, less than a
+    pytest tmp_path may take). `inbox(transcript)` starts the session behind it: it takes one line and,
+    as Claude Code does with a message it accepts, queues it in its transcript; with None it drops it.
+    Returns (socket path, the lines it got)."""
     folder = tempfile.mkdtemp(prefix="inbox-")
     path = str(Path(folder) / "s.sock")
     server = socket.socket(socket.AF_UNIX)
     server.bind(path)
     server.listen(1)
-    server.settimeout(5)
-    yield path, server
+    server.settimeout(10)
+    got, threads = [], []
+
+    def session(transcript):
+        conn, _ = server.accept()
+        with conn:
+            got.append(json.loads(b"".join(iter(lambda: conn.recv(65536), b""))))
+        if transcript is not None:
+            content = got[-1]["message"]["content"]
+            record = {"type": "queue-operation", "operation": "enqueue", "content": content}
+            with open(transcript, "a", encoding="utf-8") as f:
+                f.write(json.dumps(record) + "\n")
+
+    def start(transcript):
+        thread = threading.Thread(target=session, args=(transcript,), daemon=True)
+        thread.start()
+        threads.append(thread)
+        return path, got
+
+    yield start
+    for thread in threads:
+        thread.join(15)
     server.close()
     shutil.rmtree(folder)
-
-
-def received(server) -> dict:
-    conn, _ = server.accept()
-    with conn:
-        return json.loads(b"".join(iter(lambda: conn.recv(65536), b"")))
 
 
 @pytest.fixture
@@ -688,19 +705,36 @@ def run_hook_for(monkeypatch, session, transcript):
 def test_a_report_that_ends_after_the_conversation_moved_wakes_the_session_it_is_in(entry, monkeypatch, inbox, capsys, transcripts):
     repo = make_repo(entry)
     monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
-    path, server = inbox
+    third = transcripts / f"{THIRD_SESSION}.jsonl"
+    write(third, json.dumps({"type": "user", "sessionId": THIRD_SESSION}) + "\n")
+    path, got = inbox(third)
     first = moved(transcripts, OTHER_SESSION, ME)
     register(repo, ME, transcript_path=moved(transcripts.with_name("-other"), ME, THIRD_SESSION))  # moved twice
-    register(repo, THIRD_SESSION, messaging_socket=path, transcript_path=transcripts / f"{THIRD_SESSION}.jsonl")
+    register(repo, THIRD_SESSION, messaging_socket=path, transcript_path=third)
     assert run_hook_for(monkeypatch, OTHER_SESSION, first) == 2
     assert "Verdict: merged and on prod" in capsys.readouterr().err  # exit 2 still wakes whoever started it
-    line = received(server)
+    [line] = got
     assert (line["msgV"], line["type"], line["priority"], line["message"]["role"]) == (1, "user", "next", "user")
     content = line["message"]["content"]
     assert content.startswith('<cross-session-message from="pr_watch" from-name="pr_watch" from-mode="prompting">')
     assert "Verdict: merged and on prod" in content
     assert f"session {OTHER_SESSION[:8]} started the watcher" in content
     assert not (state.Repo(repo).registry / state.REPORTS_DIR).exists()
+
+
+def test_a_message_the_session_never_took_is_kept_for_its_next_start(entry, monkeypatch, inbox, transcripts):
+    repo = make_repo(entry)
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
+    monkeypatch.setattr(pr_watch, "DELIVERY_WAIT", 0)
+    mine = transcripts / f"{ME}.jsonl"
+    write(mine, json.dumps({"type": "user", "sessionId": ME}) + "\n")
+    path, _ = inbox(None)  # the socket takes the line, the session drops it
+    register(repo, ME, messaging_socket=path, transcript_path=mine)
+    assert run_hook_for(monkeypatch, OTHER_SESSION, moved(transcripts, OTHER_SESSION, ME)) == 2
+    event = {"session_id": ME, "cwd": str(repo), "source": "resume", "transcript_path": str(mine)}
+    text = lifecycle.on_start(state.Repo(repo), event, {}, background=False, bd_exe=None)
+    assert "did not see it arrive" in text
+    assert "Verdict: merged and on prod" in text
 
 
 def test_a_report_the_moved_conversation_cannot_take_now_waits_for_its_next_start(entry, monkeypatch, tmp_path, transcripts):

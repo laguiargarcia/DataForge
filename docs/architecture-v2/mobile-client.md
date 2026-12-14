@@ -35,7 +35,17 @@ Lucas, 2026-12-10 (df-8x0m.23.8.1):
   Capacitor project is a real Android project that takes native Kotlin pieces (a widget, background
   work, a notification) without rewriting the screens; Kotlin now means two code bases for good (the
   iPhone stays web), the offline queue written twice and the Android SDK in CI from the start.
-- **Still to test on her phone: opening ninho over the private network.** It decides what the shell
-  does to join the network: if Android's always-on VPN keeps Tailscale up, the shell does nothing;
-  if not, the shell asks the Tailscale app to connect when it opens (the
-  `com.tailscale.ipn.CONNECT_VPN` broadcast, not checked at the source yet). The result goes here.
+Lucas, 2026-12-11 and 2026-12-12 (df-8x0m.23.8.3):
+
+- **The shell does both things to join the private network.** When ninho opens, it asks the
+  Tailscale app to connect (`com.tailscale.ipn.CONNECT_VPN`, read in the manifest of
+  tailscale-android: an exported activity, with the broadcast as a fallback); with the network
+  already up, the request changes nothing. And Android's always-on VPN for Tailscale, which she turns
+  on once from the system's VPN screen that the shell opens, keeps the network up if a later
+  Tailscale version drops the request.
+- **The shell loads the server's screens over the private network**, not a copy inside the APK: each
+  deploy reaches the phone with no new APK, and the login is the same one.
+
+Lucas, 2026-12-14 (df-8x0m.23.8.1): **approved by use.** She installed the APK and uses ninho on her
+Android phone over the private network with no complaint. The connect request with Tailscale off was
+not tested on its own.
