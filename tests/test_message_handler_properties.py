@@ -163,18 +163,17 @@ def test_trigger_and_start_come_from_the_run_s_row(trigger, started):
     assert abs(_instant(body) - started) < _A_DAY
 
 
-@pytest.mark.parametrize("run_id", [_RUN, None], ids=["no-run-row", "no-run-id"])
-def test_a_run_without_a_row_or_an_id_reads_manual_and_starts_with_the_task(run_id):
-    """Without a run row for its run id, or without a run id, {trigger} is 'manual' and {started_at}
-    is when the message task started; without a run id, {run_id} is empty."""
+def test_a_run_without_a_row_reads_manual_and_starts_with_the_task():
+    """Without a run row for its run id, {trigger} is 'manual' and {started_at} is when the message
+    task started."""
     params = {"channels": ["outbox"], "recipients": {"outbox": "ops"},
               "subject": "{trigger}|{run_id}", "body": "{started_at}"}
     with _stores() as (ws, url):
         now = utcnow()
-        rc, outbox = _send((ws, url), run_id=run_id, params=params)
+        rc, outbox = _send((ws, url), params=params)
     assert rc == 0
     [(_, subject, body, _)] = outbox.sent
-    assert subject == f"manual|{run_id or ''}"
+    assert subject == f"manual|{_RUN}"
     assert abs(_instant(body) - now) < _A_DAY
 
 

@@ -28,7 +28,7 @@ def test_error_handler_always_fails_and_writes_row(tmp_path):
     init_db(url)
     task = Task(name="boom", type="error", params={"message": "explicit fail"})
     job = Job(name="j", tasks=[task], retry=_NO_RETRY)
-    rc = ErrorHandler().run(task, job, tmp_path, url, run_id=None)
+    rc = ErrorHandler().run(task, job, tmp_path, url, run_id="r1")
     assert rc == 1
     eng = init_db(url)
     with Session(eng) as s:

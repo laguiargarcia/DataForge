@@ -1,7 +1,6 @@
 """run_job's bookkeeping: the global JobRunORM row (running, then the final status) and the
 ExecucaoORM row a skipped task leaves. Tasks run through a fake runner unless the handler is
 what matters, so each test states only the outcome it needs."""
-import re
 
 import pytest
 from sqlalchemy import select
@@ -109,22 +108,14 @@ def test_a_skipped_task_leaves_a_zero_length_skipped_row_in_its_run(tmp_path, db
 def test_a_skipped_parent_satisfies_a_when_skipped_edge(tmp_path, db_url, outcomes):
     t2 = task("t2", depends_on=[{"task": "t1", "when": "failed"}])
     t3 = task("t3", depends_on=[{"task": "t2", "when": "skipped"}])
-    assert run_job(job(task("t1"), t2, t3), tmp_path, db_url) == {"t1": 0, "t2": "skipped", "t3": 0}
+    assert run_job(job(task("t1"), t2, t3), tmp_path, db_url, "run-1") == {"t1": 0, "t2": "skipped", "t3": 0}
 
 
 def test_an_edge_to_an_inactive_task_is_dropped(tmp_path, db_url, outcomes):
     """The inactive task is pruned with its edges, so its dependent runs as a root."""
     t1 = task("t1", active=False)
     t2 = task("t2", depends_on=["t1"])
-    assert run_job(job(t1, t2), tmp_path, db_url) == {"t1": None, "t2": 0}
-
-
-def test_a_local_run_gets_a_synthesized_run_id(tmp_path, db_url, outcomes):
-    """Without a caller's run_id, the run's rows still share one, so handlers can filter by it."""
-    t2 = task("t2", depends_on=[{"task": "t1", "when": "failed"}])
-    run_job(job(task("t1"), t2), tmp_path, db_url)
-    [row] = rows(db_url, "t2")
-    assert re.fullmatch(r"local-[0-9a-f]{12}", row.run_id)
+    assert run_job(job(t1, t2), tmp_path, db_url, "run-1") == {"t1": None, "t2": 0}
 
 
 def test_retry_waits_between_attempts_but_not_after_the_last(tmp_path, db_url, monkeypatch):
@@ -133,7 +124,7 @@ def test_retry_waits_between_attempts_but_not_after_the_last(tmp_path, db_url, m
     monkeypatch.setattr(engine.time, "sleep", sleeps.append)
     monkeypatch.setattr(engine, "run_task", lambda *_a, **_k: calls.append(1) or 7)
     t = Task(name="t", script="t.py", retry=RetryConfig(attempts=3, delay_seconds=5))
-    assert run_task_with_retry(t, job(t), tmp_path, db_url) == 7
+    assert run_task_with_retry(t, job(t), tmp_path, db_url, "run-1") == 7
     assert len(calls) == 3
     assert sleeps == [5, 5]
 

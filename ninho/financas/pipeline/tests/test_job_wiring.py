@@ -142,7 +142,7 @@ def test_transform_extrato_runs_once(monkeypatch, tmp_path, job_name):
     task = next(t for t in job.tasks if t.name == "transform_extrato")
     calls = []
     monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
-    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://", "run-1") == 1
     assert calls == ["transform_extrato"]
 
 
@@ -174,7 +174,7 @@ def test_alert_warnings_is_tried_again(monkeypatch, tmp_path):
     calls, waits = [], []
     monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
     monkeypatch.setattr(engine.time, "sleep", waits.append)
-    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://", "run-1") == 1
     assert calls == ["alert_warnings"] * 3
     assert waits == [10] * 2
 
@@ -227,7 +227,7 @@ def test_alert_failure_is_tried_again(monkeypatch, tmp_path):
     calls, waits = [], []
     monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
     monkeypatch.setattr(engine.time, "sleep", waits.append)
-    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://", "run-1") == 1
     assert calls == ["alert_failure"] * 3
     assert waits == [10] * 2
 
@@ -287,7 +287,7 @@ def test_data_warnings_runs_once(monkeypatch, tmp_path):
     task = next(t for t in job.tasks if t.name == "data_warnings")
     calls = []
     monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
-    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://", "run-1") == 1
     assert calls == ["data_warnings"]
 
 
@@ -300,7 +300,7 @@ def test_fetch_waits_up_to_thirty_minutes_for_the_network(monkeypatch, tmp_path)
     calls, waits = [], []
     monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
     monkeypatch.setattr(engine.time, "sleep", waits.append)
-    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://", "run-1") == 1
     assert calls == ["fetch"] * 7
     assert waits == [300] * 6
 

@@ -1,6 +1,5 @@
 import time
 from collections.abc import Callable
-import uuid
 from dataclasses import dataclass, field
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -24,7 +23,7 @@ def run_task(
     job: Job,
     workspace_dir: Path,
     db_url: str,
-    run_id: str | None = None,
+    run_id: str,
 ) -> int:
     handler = get_handler(task.type)
     return handler.run(task, job, workspace_dir, db_url, run_id)
@@ -35,7 +34,7 @@ def run_task_with_retry(
     job: Job,
     workspace_dir: Path,
     db_url: str,
-    run_id: str | None = None,
+    run_id: str,
 ) -> int:
     rc = 1
     for attempt in range(task.retry.attempts):
@@ -153,18 +152,13 @@ def run_job(  # noqa: PLR0913 -- on_running and on_wait are the two optional cal
     job: Job,
     workspace_dir: Path,
     db_url: str,
-    run_id: str | None = None,
+    run_id: str,
     on_running: Callable[[], None] | None = None,
     on_wait: Callable[[], None] | None = None,
     wait: bool = True,
 ) -> dict[str, TaskResult]:
-    # Synthesize run_id when caller didn't provide one (B-F1). Allows handlers
-    # to filter ExecucaoORM rows by run_id even on local CLI runs. JobRunORM
-    # creation remains caller's responsibility — the finalize block silently
-    # no-ops via `if run:` when no global row exists (R2-F6).
-    if run_id is None:
-        run_id = f"local-{uuid.uuid4().hex[:12]}"
-
+    # The caller's run_id tags every task row, so handlers filter by it. JobRunORM creation remains
+    # the caller's responsibility: the finalize block no-ops via `if run:` when no global row exists.
     # on_wait: called once if another job of this workspace holds the run lock (the CLI says so).
     # wait=False: raises runlock.WorkspaceBusy instead of queueing (the caller asked to be refused).
     with workspace_run_lock(workspace_dir, run_id, on_wait=on_wait, wait=wait):
