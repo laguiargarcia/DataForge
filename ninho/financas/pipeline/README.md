@@ -125,22 +125,24 @@ of prod, beside `workspaces/` (create the folder the first time; any file name e
 statement of the same account and period that an earlier upload saved; a file saved by hand under another
 name with different bytes (another export of the same period) is not seen as the same one, so it is
 accepted and both stay (no entry is counted twice: each day's entries come from one file). The next
-`finance_daily` reads them all into `curated.extrato` (one row per entry) and
-`curated.extrato_saldos` (each daily balance and whether it closes with the entries), and the weekly
+`finance_daily` reads them all, before the transactions, into `cleansed.extrato` (one row per entry) and
+`cleansed.extrato_saldos` (each daily balance and whether it closes with the entries), by Pluggy account
+id; `curated.extrato` and `curated.extrato_saldos` are the same with the account and its owner, and the weekly
 backup keeps them. Overlapping periods are fine: each day's entries come from one file only, the newest
 (by its "Emitido em") of the files that have entries that day, so an entry the bank removed later does not
 stay. The day's balance comes from that same file when it has it, otherwise from the newest file. When two
 files print different balances for one day, the run does not stop: that balance is kept, the day gets
-`divergente` = true in `curated.extrato_saldos`, and the task prints a warning with the dates. A PDF the
+`divergente` = true in `cleansed.extrato_saldos`, and the task prints a warning with the dates. A PDF the
 task cannot read, or whose agency and account match no BANK account, is left out (the others are still
-read) and the run fails naming it and why: move it out and tell a session. The log names a file by its
+read) with a warning, a data notice on the Finanças screen naming its position (the log says why); the run
+goes on: move it out and tell a session. The log names a file by its
 position in the folder (by name order) and its period, never by its name. The reading needs `pypdf`, a
 DataForge dependency (`uv.lock`); without it the task only warns and leaves the tables as they were.
 Then every suspect transaction gets the statement's verdict (`curated.veredito_suspeitos`: in the
 statement, not in it, or not covered), the statement lines with no transaction go to
 `curated.extrato_sem_lancamento`, and `curated.acerto_por_motivo` counts how often each suspect reason is
 right (df-z4fh.3).
-The job `extrato` runs only these two tasks, on demand and without calling the bank: it reads the
+The job `extrato` runs only the statement tasks and the verdict, on demand and without calling the bank: it reads the
 folder again and redoes the verdict over the data the last `finance_daily` left (df-7xk9.1).
 Statements hold real names and amounts: never put one in git, a canvas or a public repo.
 

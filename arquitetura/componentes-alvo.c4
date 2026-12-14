@@ -13,7 +13,7 @@
 //   contêiner ou banco do alvo.c4 (servidorHoje é nucleoAlvo; historicoHoje, historicoRunsAlvo).
 // - Os zips do backup não têm caixa no alvo (README): a seta de hoje para eles fica fora. Os extratos em
 //   PDF têm (extratosAlvo, em alvo.c4: a pasta ninho-dados/extratos, df-8x0m.23.35): o servidor grava,
-//   a task extrato e o backup leem. O ninho.db é o banco do app.
+//   a task transform_extrato e o backup leem. O ninho.db é o banco do app.
 // - O que saiu do DataForge saiu do hoje e do alvo: a hospedagem de apps, a janela do app e o atalho
 //   (df-8x0m.23.62), a rota genérica de tabelas e as leituras Delta (df-8x0m.23.63).
 // - Uma aresta de vista que junta relações com marcas diferentes pegaria a cor da regra de tag: cada
@@ -268,8 +268,8 @@ model {
     // Segue no alvo como hoje: o cleansed continua refeito do raw (docs/architecture-v2/README.md, Lake).
     raw2cleansedAlvo = componente 'raw2cleansed' {
       link ../docs/caixas/casa.pipeline.raw2cleansed.md 'doc'
-      description 'Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/'
-      technology 'Python, polars, deltalake'
+      description 'Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed, e leem os extratos em PDF do banco (transform_extrato); o mapa de estabelecimentos vem de config/'
+      technology 'Python, polars, deltalake, pypdf'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
       }
@@ -277,7 +277,7 @@ model {
     cleansed2curatedAlvo = componente 'cleansed2curated' {
       link ../docs/caixas/casa.pipeline.cleansed2curated.md 'doc'
       description 'Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/'
-      technology 'Python, polars, deltalake, pypdf'
+      technology 'Python, polars, deltalake'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
       }
@@ -714,9 +714,9 @@ model {
       codigo ['ninho/financas/pipeline/scripts/backup/backup_dados.py']
     }
   }
-  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.extratosAlvo 'Lê os PDFs (task extrato)' {
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -[leitura]-> casaAlvo.extratosAlvo 'Lê os PDFs (task transform_extrato)' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê as explicações (conferência de saldo), os apelidos dos investimentos (dim_investments) e os donos das contas (dim_accounts)' {
@@ -729,9 +729,9 @@ model {
       codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
     }
   }
-  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa extrato e as conferências' {
+  casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa as conferências' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py']
+      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py', 'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py']
     }
   }
   casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.regrasAlvo 'Importa classificacao e edicao' {
@@ -766,9 +766,9 @@ model {
       codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
     }
   }
-  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa conferencia_fatura' {
+  casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo 'Importa conferencia_fatura e extrato' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py', 'ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
     }
   }
   casaAlvo.pipelineAlvo.reportAlvo -[leitura]-> casaAlvo.bancoAppAlvo 'Lê categorias, regras e correções (classify); a semente das edições sai do pipeline' {

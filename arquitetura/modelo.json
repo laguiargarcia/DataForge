@@ -870,7 +870,7 @@
         "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "tags": [],
-      "technology": "Python, polars, deltalake, pypdf",
+      "technology": "Python, polars, deltalake",
       "title": "cleansed2curated"
     },
     {
@@ -943,7 +943,7 @@
       "title": "Tabelas publicadas"
     },
     {
-      "description": "Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/",
+      "description": "Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed, e leem os extratos em PDF do banco (transform_extrato); o mapa de estabelecimentos vem de config/",
       "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
       "kind": "componente",
       "links": [
@@ -956,7 +956,7 @@
         "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
       },
       "tags": [],
-      "technology": "Python, polars, deltalake",
+      "technology": "Python, polars, deltalake, pypdf",
       "title": "raw2cleansed"
     },
     {
@@ -1752,7 +1752,7 @@
         "codigo": "ninho/financas/pipeline/scripts/cleansed2curated"
       },
       "tags": [],
-      "technology": "Python, polars, deltalake, pypdf",
+      "technology": "Python, polars, deltalake",
       "title": "cleansed2curated"
     },
     {
@@ -1852,7 +1852,7 @@
       "title": "Tabelas publicadas"
     },
     {
-      "description": "Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/",
+      "description": "Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed, e leem os extratos em PDF do banco (transform_extrato); o mapa de estabelecimentos vem de config/",
       "id": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "kind": "componente",
       "links": [
@@ -1865,7 +1865,7 @@
         "codigo": "ninho/financas/pipeline/scripts/raw2cleansed"
       },
       "tags": [],
-      "technology": "Python, polars, deltalake",
+      "technology": "Python, polars, deltalake, pypdf",
       "title": "raw2cleansed"
     },
     {
@@ -3207,20 +3207,6 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.extratosAlvo: Lê os PDFs (task extrato)",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py"
-      },
-      "source": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo",
-      "tags": [],
-      "target": "casaAlvo.extratosAlvo",
-      "technology": null,
-      "title": "Lê os PDFs (task extrato)"
-    },
-    {
-      "description": null,
       "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.lagoAlvo: Lê raw, cleansed e curated, grava o curated (Delta)",
       "kind": null,
       "links": [],
@@ -3235,14 +3221,13 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa extrato e as conferências",
+      "id": "casaAlvo.pipelineAlvo.cleansed2curatedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa as conferências",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py"
         ]
@@ -3251,7 +3236,7 @@
       "tags": [],
       "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
       "technology": null,
-      "title": "Importa extrato e as conferências"
+      "title": "Importa as conferências"
     },
     {
       "description": null,
@@ -3356,6 +3341,20 @@
     },
     {
       "description": null,
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.extratosAlvo: Lê os PDFs (task transform_extrato)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
+      },
+      "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
+      "tags": [],
+      "target": "casaAlvo.extratosAlvo",
+      "technology": null,
+      "title": "Lê os PDFs (task transform_extrato)"
+    },
+    {
+      "description": null,
       "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.lagoAlvo: Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)",
       "kind": null,
       "links": [],
@@ -3384,17 +3383,20 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa conferencia_fatura",
+      "id": "casaAlvo.pipelineAlvo.raw2cleansedAlvo -> casaAlvo.pipelineAlvo.conferenciasAlvo: Importa conferencia_fatura e extrato",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py",
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
+        ]
       },
       "source": "casaAlvo.pipelineAlvo.raw2cleansedAlvo",
       "tags": [],
       "target": "casaAlvo.pipelineAlvo.conferenciasAlvo",
       "technology": null,
-      "title": "Importa conferencia_fatura"
+      "title": "Importa conferencia_fatura e extrato"
     },
     {
       "description": null,
@@ -5465,20 +5467,6 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.extratosHoje: Lê os PDFs (task extrato)",
-      "kind": "leitura",
-      "links": [],
-      "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py"
-      },
-      "source": "casaHoje.pipelineHoje.cleansed2curatedHoje",
-      "tags": [],
-      "target": "casaHoje.extratosHoje",
-      "technology": null,
-      "title": "Lê os PDFs (task extrato)"
-    },
-    {
-      "description": null,
       "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.lagoHoje: Lê raw, cleansed e curated, grava o curated (Delta)",
       "kind": null,
       "links": [],
@@ -5521,14 +5509,13 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa extrato e as conferências",
+      "id": "casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa as conferências",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py",
-          "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py",
           "ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py"
         ]
@@ -5537,7 +5524,7 @@
       "tags": [],
       "target": "casaHoje.pipelineHoje.conferenciasHoje",
       "technology": null,
-      "title": "Importa extrato e as conferências"
+      "title": "Importa as conferências"
     },
     {
       "description": null,
@@ -5693,6 +5680,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.extratosHoje: Lê os PDFs (task transform_extrato)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
+      },
+      "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
+      "tags": [],
+      "target": "casaHoje.extratosHoje",
+      "technology": null,
+      "title": "Lê os PDFs (task transform_extrato)"
+    },
+    {
+      "description": null,
       "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.lagoHoje: Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)",
       "kind": null,
       "links": [],
@@ -5735,17 +5736,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa conferencia_fatura",
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa conferencia_fatura e extrato",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py",
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.conferenciasHoje",
       "technology": null,
-      "title": "Importa conferencia_fatura"
+      "title": "Importa conferencia_fatura e extrato"
     },
     {
       "description": null,

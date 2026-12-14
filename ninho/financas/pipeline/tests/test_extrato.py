@@ -1,5 +1,6 @@
-"""Extrato do banco em PDF (df-z4fh.5): o texto das páginas vira lançamentos e saldos do dia, e a task grava
-curated.extrato, curated.extrato_saldos e curated.extrato_arquivos a partir da pasta da conexão extratos.
+"""Extrato do banco em PDF (df-z4fh.5): o texto das páginas vira lançamentos e saldos do dia; a task
+transform_extrato grava cleansed.extrato, cleansed.extrato_saldos e cleansed.extrato_arquivos a partir da pasta da
+conexão extratos, pelo id de conta do Pluggy, e a task extrato as passa ao curated com o dono (df-5exw.8).
 
 A leitura pura (ninho/financas/conferencias/extrato.py) sobre texto no layout do PDF do banco, e a task rodada como
 processo num workspace de mentira, com PDFs feitos aqui. Dados falsos: nenhum nome, conta, descrição ou
@@ -434,13 +435,15 @@ def _pdf(paginas):
     return bytes(saida)
 
 
-def _workspace(tmp_path, extratos=None, transfer_number="901/0001/0001234567-8", dono=None):
-    """`dono`: the owner dim_account gives the BANK account (pessoa; df-8x0m.23.6.8.4)."""
+def _workspace(tmp_path, extratos=None, transfer_number="901/0001/0001234567-8", dono=None, contas=True):
+    """`dono`: the owner dim_account gives the BANK account (pessoa; df-8x0m.23.6.8.4). `contas=False` leaves
+    cleansed.accounts for the test to build."""
     ws = tmp_path / "ws"
     data = ws / "data"
-    _delta_util.seed(data, "cleansed", "accounts", pl.DataFrame(
-        {"id": [BANK, "p-card-1"], "type": ["BANK", "CREDIT"], "number": ["0001234567-8", "1234"],
-         "transfer_number": [transfer_number, None]}))
+    if contas:
+        _delta_util.seed(data, "cleansed", "accounts", pl.DataFrame(
+            {"id": [BANK, "p-card-1"], "type": ["BANK", "CREDIT"], "number": ["0001234567-8", "1234"],
+             "transfer_number": [transfer_number, None]}))
     _delta_util.seed(data, "curated", "dim_account", pl.DataFrame(
         {"pluggy_account_id": [BANK, "p-card-1"], "account_uuid": ["banco-checking-3456", "banco-credit-1234"],
          "pessoa": [dono, None]}, schema_overrides={"pessoa": pl.String}))
@@ -457,28 +460,41 @@ class _Saida(NamedTuple):
     stderr: str
 
 
+def _saida(ns, capsys):
+    # O código de saída e o que o script imprimiu, como um processo: um SystemExit com texto sai 1 com o texto
+    # no stderr.
+    saida = capsys.readouterr()
+    codigo = getattr(ns.get("_system_exit"), "code", None)
+    if isinstance(codigo, str):
+        return _Saida(1, saida.out, saida.err + codigo + "\n")
+    return _Saida(codigo or 0, saida.out, saida.err)
+
+
 @pytest.fixture
 def rodar(capsys, monkeypatch):
-    """Roda a task no processo do teste (a cobertura vê o script), com `pypdf` no lugar do pacote: o real, um
-    de mentira ou None (o import falha). Devolve o código de saída e o que ela imprimiu, como um processo: um
-    SystemExit com texto sai 1 com o texto no stderr."""
+    """Roda a leitura (transform_extrato) no processo do teste (a cobertura vê o script), com `pypdf` no lugar
+    do pacote: o real, um de mentira ou None (o import falha)."""
     def _rodar(ws, pypdf=pypdf):
         monkeypatch.setitem(sys.modules, "pypdf", pypdf)  # noqa: DF007 -- troca a biblioteca de terceiro e não código do produto
-        ns = _delta_util.run_script("cleansed2curated", "cleansed2curated_extrato",
-                                    ["--source", "extratos", "--target", "curated"], ws / "data")
-        saida = capsys.readouterr()
-        codigo = getattr(ns.get("_system_exit"), "code", None)
-        if isinstance(codigo, str):
-            return _Saida(1, saida.out, saida.err + codigo + "\n")
-        return _Saida(codigo or 0, saida.out, saida.err)
+        return _saida(_delta_util.run_script("raw2cleansed", "raw2cleansed_extrato",
+                                             ["--source", "extratos", "--target", "cleansed"], ws / "data"), capsys)
     return _rodar
+
+
+@pytest.fixture
+def curar(capsys):
+    """Roda a task extrato do curated (cleansed.extrato* com o account_uuid e o dono) no processo do teste."""
+    def _curar(ws):
+        return _saida(_delta_util.run_script("cleansed2curated", "cleansed2curated_extrato",
+                                             ["--source", "cleansed", "--target", "curated"], ws / "data"), capsys)
+    return _curar
 
 
 def _rodar_processo(ws):
     # Só este roda a task como processo, porque o que ele confere não existe no processo do teste: o
     # ambiente que o engine dá à task na prod (dataforge/tasks/python_handler.py), com PYTHONIOENCODING=utf-8,
     # em que o script imprime em UTF-8 e o engine lê de volta em UTF-8, qualquer que seja o locale.
-    for arquivo in ("cleansed2curated/cleansed2curated_extrato.py", "functions/functions.py"):
+    for arquivo in ("raw2cleansed/raw2cleansed_extrato.py", "functions/functions.py"):
         (ws / "scripts" / arquivo).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(_delta_util.SCRIPTS / arquivo, ws / "scripts" / arquivo)
     (ws / "connections").mkdir()
@@ -491,8 +507,8 @@ def _rodar_processo(ws):
     pasta.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(ws / "data" / "extratos", pasta)
     return subprocess.run(
-        [sys.executable, str(ws / "scripts" / "cleansed2curated" / "cleansed2curated_extrato.py"),
-         "--source", "extratos", "--target", "curated"],
+        [sys.executable, str(ws / "scripts" / "raw2cleansed" / "raw2cleansed_extrato.py"),
+         "--source", "extratos", "--target", "cleansed"],
         capture_output=True, encoding=OUTPUT_ENCODING, cwd=ws, check=False,
         env={**os.environ, "PYTHONIOENCODING": OUTPUT_ENCODING})
 
@@ -505,8 +521,15 @@ def _cifrado(paginas):
     return saida.getvalue()
 
 
-def _tabela(ws, nome):
-    return _delta_util.read(ws / "data", "curated", nome)
+TABELAS = ("extrato", "extrato_saldos", "extrato_arquivos")
+
+
+def _tabela(ws, nome, camada="cleansed"):
+    return _delta_util.read(ws / "data", camada, nome)
+
+
+def _achados(ws, verificacao):
+    return json.loads((ws / "data" / "validation" / f"{verificacao}.json").read_text())["findings"]
 
 
 def test_o_pdf_feito_aqui_tem_o_texto_que_o_banco_poe():
@@ -521,29 +544,73 @@ def test_task_no_processo_do_engine_imprime_em_utf8(tmp_path):
     assert "extrato: 1 arquivo(s) lido(s), 4 lançamentos, 3 saldos do dia, 0 dia(s) que não fecham" in result.stdout
 
 
-def test_task_grava_extrato_saldos_e_arquivos_por_account_uuid(tmp_path, rodar):
+def test_task_grava_extrato_saldos_e_arquivos_no_cleansed_pelo_id_de_conta_do_pluggy(tmp_path, rodar):
     ws = _workspace(tmp_path, {"a.pdf": A, "b.PDF": B})
     (ws / "data" / "extratos" / "leia-me.txt").write_text("não é PDF", encoding="utf-8")
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
-    extrato, dias, arquivos = (_tabela(ws, t) for t in ("extrato", "extrato_saldos", "extrato_arquivos"))
-    assert extrato.columns == ["arquivo", "account_uuid", "pessoa", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
-    assert set(extrato["account_uuid"]) == set(dias["account_uuid"]) == {"banco-checking-3456"}
+    extrato, dias, arquivos = (_tabela(ws, t) for t in TABELAS)
+    assert extrato.columns == list(COLUNAS)
+    assert dias.columns == list(COLUNAS_SALDOS)
+    assert set(extrato["account_id"]) == set(dias["account_id"]) == {BANK}
     assert (extrato.height, dias.height) == (6, 5)
-    assert arquivos.select("arquivo", "account_uuid", "n_lancamentos", "n_saldos", "linhas_ignoradas").rows() == [
-        ("a.pdf", "banco-checking-3456", 4, 3, 0), ("b.PDF", "banco-checking-3456", 3, 3, 0)]
+    assert arquivos.select("arquivo", "account_id", "n_lancamentos", "n_saldos", "linhas_ignoradas").rows() == [
+        ("a.pdf", BANK, 4, 3, 0), ("b.PDF", BANK, 3, 3, 0)]
     assert "extrato: 2 arquivo(s) lido(s), 6 lançamentos, 5 saldos do dia, 0 dia(s) que não fecham" in result.stdout
-    for tabela in ("curated.extrato", "curated.extrato_saldos", "curated.extrato_arquivos"):
-        assert json.loads((ws / "data" / "validation" / f"{tabela}.json").read_text())["findings"] == []
+    for verificacao in ("raw.extratos", "cleansed.extrato", "cleansed.extrato_saldos", "cleansed.extrato_arquivos"):
+        assert _achados(ws, verificacao) == []
+    assert not (ws / "data" / "curated" / "extrato").exists()   # o curated é da task extrato
+
+
+def _conta_bank_no_raw(raw, conta_id, item, dia):
+    # Uma partição de raw/accounts com a conta BANK do extrato sob `conta_id`, como o Pluggy a entrega.
+    pasta = raw / "accounts" / f"ingestion_date={dia}"
+    pasta.mkdir(parents=True)
+    pl.DataFrame({"id": [conta_id], "itemId": [item], "type": ["BANK"], "subtype": ["CHECKING_ACCOUNT"],
+                  "name": ["Conta"], "balance": ["10.0"], "currencyCode": ["BRL"], "number": ["0001234567-8"],
+                  "bankData": ["{'transferNumber': '901/0001/0001234567-8'}"], "ingested_at": [dia]}
+                 ).write_parquet(pasta / "data.parquet")
+
+
+def test_conta_recriada_no_pluggy_continua_achando_exatamente_uma_conta(tmp_path, rodar):
+    # df-plnmm: a conta apagada e recriada no Pluggy volta com outro id; cleansed.accounts fica com uma linha,
+    # a do id atual, e o PDF casa com ela.
+    ws = _workspace(tmp_path, {"a.pdf": A}, contas=False)
+    _conta_bank_no_raw(ws / "data" / "raw", "p-bank-velho", "item-velho", "2026-06-01")
+    _conta_bank_no_raw(ws / "data" / "raw", "p-bank-novo", "item-novo", "2026-06-02")
+    _delta_util.run_script("raw2cleansed", "raw2cleansed_accounts", ["--source", "raw", "--target", "cleansed"],
+                           ws / "data")
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert "AVISO" not in result.stdout
+    assert set(_tabela(ws, "extrato")["account_id"]) == {"p-bank-novo"}
+    assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == ["p-bank-novo"]
 
 
 @pytest.mark.parametrize("dono", ["pessoa-ana", None])
-def test_task_carimba_o_dono_da_conta_e_conta_sem_dono_fica_nula_sem_perder_linha(tmp_path, rodar, dono):
+def test_o_curated_leva_o_account_uuid_e_o_dono_pelo_dim_account_sem_perder_linha(tmp_path, rodar, curar, dono):
     ws = _workspace(tmp_path, {"a.pdf": A, "b.PDF": B}, dono=dono)
     assert rodar(ws).returncode == 0
-    tabelas = [_tabela(ws, t) for t in ("extrato", "extrato_saldos", "extrato_arquivos")]
-    assert [t.height for t in tabelas] == [6, 5, 2]
-    assert all(t["pessoa"].to_list() == [dono] * t.height for t in tabelas)
+    result = curar(ws)
+    assert result.returncode == 0, result.stderr
+    extrato, dias, arquivos = (_tabela(ws, t, "curated") for t in TABELAS)
+    assert extrato.columns == ["arquivo", "account_uuid", "pessoa", "dia", "ordem", "descricao", "valor",
+                               "saldo_do_dia"]
+    assert [t.height for t in (extrato, dias, arquivos)] == [6, 5, 2]
+    for tabela in (extrato, dias, arquivos):
+        assert tabela["account_uuid"].to_list() == ["banco-checking-3456"] * tabela.height
+        assert tabela["pessoa"].to_list() == [dono] * tabela.height
+    assert extrato.drop("account_uuid", "pessoa").equals(_tabela(ws, "extrato").drop("account_id"))
+    for tabela in TABELAS:
+        assert _achados(ws, f"curated.{tabela}") == []
+
+
+def test_o_curated_sem_o_extrato_no_cleansed_nao_grava_nada(tmp_path, curar):
+    ws = _workspace(tmp_path)
+    result = curar(ws)
+    assert result.returncode == 0, result.stderr
+    assert "nada gravado" in result.stdout
+    assert not (ws / "data" / "curated" / "extrato").exists()
 
 
 def test_task_imprime_e_grava_as_linhas_ignoradas_sem_achado(tmp_path, rodar):
@@ -554,7 +621,7 @@ def test_task_imprime_e_grava_as_linhas_ignoradas_sem_achado(tmp_path, rodar):
             in result.stdout)
     assert "a.pdf" not in result.stdout
     assert _tabela(ws, "extrato_arquivos")["linhas_ignoradas"].to_list() == [1]
-    assert json.loads((ws / "data" / "validation" / "curated.extrato_arquivos.json").read_text())["findings"] == []
+    assert _achados(ws, "cleansed.extrato_arquivos") == []
 
 
 def test_task_imprime_os_dias_que_nao_fecham_sem_valores(tmp_path, rodar):
@@ -562,7 +629,7 @@ def test_task_imprime_os_dias_que_nao_fecham_sem_valores(tmp_path, rodar):
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
     assert "1 dia(s) que não fecham 2026-06-04" in result.stdout
-    assert not any(v in result.stdout for v in ("1.234", "1234", "FICTICIA", "banco-checking", "12345"))
+    assert not any(v in result.stdout for v in ("1.234", "1234", "FICTICIA", BANK, "12345"))
 
 
 @pytest.mark.parametrize("extratos", [None, {}], ids=["pasta-ausente", "pasta-vazia"])
@@ -571,7 +638,7 @@ def test_pasta_vazia_ou_ausente_grava_tabelas_vazias_e_nao_falha(tmp_path, rodar
     ws = _workspace(tmp_path, extratos)
     result = rodar(ws, None if sem_pypdf else pypdf)
     assert result.returncode == 0, result.stderr
-    for tabela in ("extrato", "extrato_saldos", "extrato_arquivos"):
+    for tabela in TABELAS:
         assert _tabela(ws, tabela).height == 0
     assert "extrato: 0 arquivo(s) lido(s), 0 lançamentos, 0 saldos do dia, 0 dia(s) que não fecham" in result.stdout
     assert "AVISO" not in result.stdout
@@ -579,9 +646,10 @@ def test_pasta_vazia_ou_ausente_grava_tabelas_vazias_e_nao_falha(tmp_path, rodar
 
 
 def test_pdf_na_pasta_sem_pypdf_avisa_nao_mexe_nas_tabelas_e_nao_falha(tmp_path, rodar):
+    # O que o extrato provou não volta numa rodada sem a biblioteca (df-5exw.8).
     ws = _workspace(tmp_path, {"a.pdf": A})
     assert rodar(ws).returncode == 0
-    antes = {tabela: _tabela(ws, tabela) for tabela in ("extrato", "extrato_saldos", "extrato_arquivos")}
+    antes = {tabela: _tabela(ws, tabela) for tabela in TABELAS}
     assert antes["extrato"].height == 4
     result = rodar(ws, None)
     assert result.returncode == 0, result.stderr
@@ -594,7 +662,7 @@ def test_pdf_na_pasta_sem_pypdf_e_sem_tabelas_nao_grava_nada(tmp_path, rodar):
     ws = _workspace(tmp_path, {"a.pdf": A})
     result = rodar(ws, None)
     assert result.returncode == 0, result.stderr
-    assert not (ws / "data" / "curated" / "extrato").exists()
+    assert not (ws / "data" / "cleansed" / "extrato").exists()
 
 
 _ERROS = {"OSError": OSError, "KeyError": KeyError, "NotImplementedError": NotImplementedError,
@@ -625,30 +693,36 @@ def _pypdf_de_mentira():
     return modulo
 
 
+def _motivos(stdout):
+    # {"arquivo N de M": motivo} do aviso dos arquivos ruins.
+    aviso = next(linha for linha in stdout.splitlines() if "ficaram de fora: " in linha)
+    return dict(parte.split(": ", 1) for parte in aviso.split("ficaram de fora: ", 1)[1].strip().split("; "))
+
+
 @pytest.mark.parametrize("erro", ["OSError", "KeyError", "NotImplementedError", "zlib.error", "RuntimeError"])
-def test_qualquer_erro_lendo_um_pdf_isola_o_arquivo_e_o_nomeia(tmp_path, rodar, erro):
+def test_qualquer_erro_lendo_um_pdf_isola_o_arquivo_e_avisa_sem_falhar(tmp_path, rodar, erro):
     ws = _workspace(tmp_path, {})
     (ws / "data" / "extratos" / "a.pdf").write_text("\f".join(A), encoding="utf-8")
     (ws / "data" / "extratos" / "conta-ficticia-99.pdf").write_text(erro, encoding="utf-8")
     result = rodar(ws, _pypdf_de_mentira())
-    assert result.returncode != 0
-    assert "extrato: 1 arquivo(s) ruim(ns) ficaram de fora: arquivo 2 de 2: não deu para ler: " in result.stderr
-    assert erro.split(".")[-1] in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert "extrato: AVISO: 1 arquivo(s) ruim(ns) ficaram de fora: arquivo 2 de 2: não deu para ler: " in result.stdout
+    assert erro.split(".")[-1] in _motivos(result.stdout)["arquivo 2 de 2"]
     assert "conta-ficticia-99" not in result.stderr + result.stdout
     assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["a.pdf"]
 
 
-def test_arquivos_ruins_ficam_de_fora_os_bons_sao_gravados_e_a_task_falha_nomeando_todos(tmp_path, rodar):
+def test_arquivos_ruins_ficam_de_fora_com_um_aviso_e_os_bons_sao_gravados(tmp_path, rodar):
     ws = _workspace(tmp_path, {"a.pdf": A, "cortado.pdf": [A[0].replace(RODAPE, "")],
                                "data-ruim.pdf": [A[0].replace("02/06/2026 1.000,00", "31/02/2026 1.000,00")],
                                "outra-conta.pdf": [A[0].replace("conta: 1234567-8", "conta: 9999999-0")]})
     (ws / "data" / "extratos" / "quebrado.pdf").write_bytes(b"isto nao e um pdf")
     (ws / "data" / "extratos" / "cifrado.pdf").write_bytes(_cifrado(A))
     result = rodar(ws)
-    assert result.returncode != 0
-    assert "extrato: 5 arquivo(s) ruim(ns) ficaram de fora" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert "extrato: AVISO: 5 arquivo(s) ruim(ns) ficaram de fora" in result.stdout
     # Pela ordem do nome: a, cifrado, cortado, data-ruim, outra-conta, quebrado.
-    motivos = dict(parte.split(": ", 1) for parte in result.stderr.split("ficaram de fora: ", 1)[1].strip().split("; "))
+    motivos = _motivos(result.stdout)
     assert list(motivos) == [f"arquivo {posicao} de 6" for posicao in range(2, 7)]
     for posicao, motivo in ((2, "não deu para ler"), (3, "que fecha a lista"), (4, "data impossível 31/02/2026"),
                             (5, "casam com 0 contas BANK"), (6, "não deu para ler")):
@@ -658,6 +732,9 @@ def test_arquivos_ruins_ficam_de_fora_os_bons_sao_gravados_e_a_task_falha_nomean
     assert set(_tabela(ws, "extrato")["arquivo"]) == {"a.pdf"}
     assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["a.pdf"]
     assert "extrato: 1 arquivo(s) lido(s), 4 lançamentos" in result.stdout
+    # O aviso que chega à tela (data_warnings): um achado com a posição de cada arquivo, nunca o nome.
+    (achado,) = _achados(ws, "raw.extratos")
+    assert (achado["count"], achado["keys"]) == (5, [f"arquivo {posicao} de 6" for posicao in range(2, 7)])
 
 
 def test_saldos_diferentes_no_mesmo_dia_nao_param_a_task_e_o_dia_sai_marcado(tmp_path, rodar):
@@ -670,4 +747,4 @@ def test_saldos_diferentes_no_mesmo_dia_nao_param_a_task_e_o_dia_sai_marcado(tmp
     dias = _tabela(ws, "extrato_saldos")
     assert dias.filter(pl.col("divergente"))["dia"].to_list() == [_d("2026-06-04")]
     assert _tabela(ws, "extrato").height == 6
-    assert json.loads((ws / "data" / "validation" / "curated.extrato_saldos.json").read_text())["findings"] == []
+    assert _achados(ws, "cleansed.extrato_saldos") == []

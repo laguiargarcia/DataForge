@@ -31,7 +31,7 @@ module's docstring states its rule in full; read it before changing one.
   and `julgamento.julgar`, which decides what stays in `cleansed.transactions` and what goes to
   `cleansed.transactions_saidas` (at `saidas`).
 - Reads no file and no PDF: `extrato.ler` takes the page texts (`ninho/financas/conferencias/extrato.py::ler`); the PDF is opened
-  by the caller (`scripts/cleansed2curated/cleansed2curated_extrato.py::lido`,
+  by the caller (`scripts/raw2cleansed/raw2cleansed_extrato.py::lido`,
   `ninho/financas/extratos.py::_ler_extrato`).
 - Classification rules are not here: `conferencia_saldo` and `lancamentos_suspeitos` import
   `eh_aplicacao_automatica` from [regras](casa.pipeline.regras.md).
@@ -66,7 +66,7 @@ module's docstring states its rule in full; read it before changing one.
 
 | Arrow | Contract |
 | --- | --- |
-| raw2cleansed → conferencias: imports `conferencia_fatura` and `julgamento` | none (same workspace) |
-| cleansed2curated → conferencias: imports `extrato` and the checks | none (same workspace) |
+| raw2cleansed → conferencias: imports `conferencia_fatura`, `julgamento` and `extrato` | none (same workspace) |
+| cleansed2curated → conferencias: imports the checks | none (same workspace) |
 | Finanças backend routes → conferencias: import `extrato` | none written; the module move is [edits.md](../architecture-v2/edits.md), "The rules" |
 | conferencias → regras: imports `classificacao` | [edits.md](../architecture-v2/edits.md), "The rules" |

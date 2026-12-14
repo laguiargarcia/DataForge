@@ -32,8 +32,8 @@ model {
     }
     raw2cleansedHoje = componente 'raw2cleansed' {
       link ../docs/caixas/casa.pipeline.raw2cleansed.md 'doc'
-      description 'Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed; o mapa de estabelecimentos vem de config/'
-      technology 'Python, polars, deltalake'
+      description 'Tasks transform*: limpam e deduplicam o raw de contas, faturas, investimentos e transações para o cleansed, e leem os extratos em PDF do banco (transform_extrato); o mapa de estabelecimentos vem de config/'
+      technology 'Python, polars, deltalake, pypdf'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/raw2cleansed']
       }
@@ -41,7 +41,7 @@ model {
     cleansed2curatedHoje = componente 'cleansed2curated' {
       link ../docs/caixas/casa.pipeline.cleansed2curated.md 'doc'
       description 'Tasks das dimensões e fatos do curated (contas, calendário, investimentos, saldos, faturas, contrapartes) e das conferências (saldo, fatura, lançamentos suspeitos, extrato e veredito); as contas usam o config/'
-      technology 'Python, polars, deltalake, pypdf'
+      technology 'Python, polars, deltalake'
       metadata {
         codigo ['ninho/financas/pipeline/scripts/cleansed2curated']
       }
@@ -261,17 +261,16 @@ model {
   }
 
   // Imports das regras: os pacotes de ninho.financas, pelo nome.
-  casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa conferencia_fatura' {
+  casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa conferencia_fatura e extrato' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py', 'ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
     }
   }
-  casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa extrato e as conferências' {
+  casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.pipelineHoje.conferenciasHoje 'Importa as conferências' {
     metadata {
       codigo [
         'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_fatura.py',
         'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_conferencia_saldo.py',
-        'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py',
         'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_lancamentos_suspeitos.py',
         'ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_veredito_suspeitos.py'
       ]
@@ -357,9 +356,9 @@ model {
       codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py']
     }
   }
-  casaHoje.pipelineHoje.cleansed2curatedHoje -[leitura]-> casaHoje.extratosHoje 'Lê os PDFs (task extrato)' {
+  casaHoje.pipelineHoje.raw2cleansedHoje -[leitura]-> casaHoje.extratosHoje 'Lê os PDFs (task transform_extrato)' {
     metadata {
-      codigo ['ninho/financas/pipeline/scripts/cleansed2curated/cleansed2curated_extrato.py']
+      codigo ['ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py']
     }
   }
   casaHoje.pipelineHoje.reportHoje -> casaHoje.lagoHoje 'Lê e regrava o curated (Delta)' {
