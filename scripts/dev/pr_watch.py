@@ -13,7 +13,8 @@ Steps, each one stopping the watch with a report when it goes wrong:
 2. Sonar, once it analysed the head: the gate, each open issue and hotspot;
 3. the merge that auto-merge makes (a PR left open with auto-merge off is said; a clean one left open with it
    on gets it turned off and on again once);
-4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red with nothing after it, a
+4. the deploy of the merge (needs ~/.config/dataforge/prod.env): main's CI red on the merge's own run
+   (even with a newer run going on) or on the newest run after it, a
    failed deploy or one refused because prod is busy stop it; another refusal is tried again by itself;
 5. the routes prod must serve: --routes, else the PR body's line `prod-routes: /api/a /api/b`, asked through
    scripts/prod/ninho-com-login.sh; the report gives the `Servido pela prod:` line;
@@ -437,14 +438,16 @@ def deploy_state(tmp: Path) -> tuple[str, str, str]:
 
 
 def main_red(runs: list[dict], commit: str) -> dict | None:
-    """The newest CI run of main from the merge's own on, when it ended red: nothing that holds the merge
-    deploys until a fix lands. A newer run that goes on or went green (it holds the merge, and maybe the fix)
-    is waited for; the merge's own run may have been cancelled by the queue."""
+    """The CI run of main that stops the watch: the merge's own run when it ended red (the session hears of it
+    now, even while a newer run that may bring a fix goes on: df-wrtw7), and the newest run since it when that
+    one ended red (the queue may have cancelled the merge's own). A newer run that went green holds the merge."""
     mine = next((r for r in runs if r["headSha"] == commit), None)
     if mine is None:
         return None
     newest = max((r for r in runs if r["createdAt"] >= mine["createdAt"]), key=lambda r: r["createdAt"])
-    return newest if newest["status"] == "completed" and newest["conclusion"] == "failure" else None
+    if newest["status"] == "completed":
+        return newest if newest["conclusion"] == "failure" else None
+    return mine if mine["status"] == "completed" and mine["conclusion"] == "failure" else None
 
 
 def deployed(tmp: Path, sha: str, code: str) -> str | None:
@@ -488,8 +491,12 @@ def wait_deploy(pull: dict, start: float) -> list[str]:
         runs = json.loads(retried(gh, "run", "list", "-R", repo, "--branch", pull["baseRefName"], "--event", "push",
                                   "--workflow", "ci", "--limit", "10", "--json", "databaseId,headSha,status,conclusion,url,createdAt"))
         if red := main_red(runs, commit):
+            later = [r for r in runs if r["createdAt"] > red["createdAt"]]
+            after = (f"; a newer run of main ({later[0]['headSha'][:7]} {later[0]['status']})"
+                     " may still deploy it: run the watcher again on this PR to follow it" if later
+                     else "; nothing deploys until a fix is merged")
             raise Stop("\n".join([f"Main's CI is red at {red['headSha'][:7]}, which holds the merge {commit[:7]}: "
-                                  f"{red['url']}; nothing deploys until a fix is merged.", *red_jobs(repo, red)]))
+                                  f"{red['url']}{after}.", *red_jobs(repo, red)]))
         seen = f"df-deploy.state: {what} {sha[:7]} {code}; main's last runs: " + (
             ", ".join(f"{r['headSha'][:7]} {r['status']} {r['conclusion']}".strip() for r in runs[:3]) or "none")
         moving.check(seen, f"{seen}. docs/commands.md, 'The automatic deploy'.")

@@ -296,17 +296,28 @@ def test_a_red_main_after_the_merge_stops(fake, prod):
     assert "quality" not in text
 
 
+def test_a_red_run_of_the_merge_stops_at_once_while_a_newer_run_goes_on(fake, prod):
+    (prod / "df-deploy.state").write_text("finished " + "0" * 40 + " 0\n", encoding="utf-8")
+    runs = [main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")]
+    fake(Fake([pr("MERGED", GREEN)], main_runs=runs, compare="behind"))
+    text = stopped()
+    assert "Main's CI is red at bbbbbbb, which holds the merge bbbbbbb: u2; a newer run of main (ddddddd in_progress)" in text
+    assert "run the watcher again on this PR" in text
+    assert "✗ sonar: failure" in text
+
+
 NEXT = "d" * 40
 
 
 @pytest.mark.parametrize(("runs", "red"), [
-    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")], None),  # a fix may come
+    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="failure")], "u2"),  # said now, though a fix may come
+    ([main_run("in_progress", "", NEXT, "3"), main_run(conclusion="cancelled")], None),  # the newer run holds the merge
     ([main_run(sha=NEXT, created="3"), main_run(conclusion="failure")], None),  # it came: the next deploy holds the merge
     ([main_run(conclusion="failure", sha=NEXT, created="3"), main_run(conclusion="cancelled")], "u3"),  # queue cancelled ours
     ([main_run(conclusion="failure", sha=NEXT, created="1"), main_run()], None),  # red before the merge
     ([main_run(sha=NEXT)], None),  # the merge's run not there yet
 ])
-def test_main_is_red_for_the_merge_only_when_its_newest_run_since_the_merge_failed(runs, red):
+def test_main_is_red_for_the_merge_when_its_own_run_or_the_newest_since_failed(runs, red):
     found = pr_watch.main_red(runs, MERGE)
     assert (found and found["url"]) == red
 
