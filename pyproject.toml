@@ -248,9 +248,9 @@ relative_files = true
 patch = ["subprocess"]
 
 [tool.coverage.report]
-# A subprocess started in another folder (a workspace's, an old checkout's) records its files relative
-# to that folder, and the merged report finds no such file at the repo root (df-0gtj.2): skip them.
-# The repo's files are found, so their lines still count.
+# A test that runs a temporary copy of a workspace (its cwd there) records the copy's files relative to
+# it, and the merged report finds no such file at the repo root: skip them. They are copies, not repo
+# files, so no repo line is lost (df-0gtj.2, df-6g2if).
 ignore_errors = true
 # A file no test runs is listed at 0% even in a folder with no __init__.py (most of scripts/ and the
 # pipeline's scripts/): otherwise it is left out of the report and diff-cover passes it (df-0gtj.2).
