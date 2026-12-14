@@ -4,8 +4,13 @@ people-and-visibility.md), read from the routes the app registers, not from a li
 module but that one; an /api/admin/ route, 401 and 403 to a person without the admin mark; a route
 outside both is in ``FORA_DOS_MODULOS``, and a new one that is in neither fails here until it is
 placed. The answer comes from the router's dependency, before the route reads its body or
-parameters, so no route needs a workspace or a valid body for it. People are invented."""
+parameters, so no route needs a workspace or a valid body for it. People are invented.
+
+The routes come from the app's OpenAPI schema: FastAPI keeps an included router's routes out of
+``app.routes``. A route left out of the schema would escape the walk, so the only one allowed is the
+screen's catch-all (``FORA_DO_ESQUEMA``), and a new one fails ``test_nenhuma_rota_nova_fica_fora_do_esquema``."""
 import re
+from pathlib import Path
 
 import pytest
 
@@ -24,6 +29,12 @@ FORA_DOS_MODULOS = {
     "/api/pessoas": "sessão",
 }
 _PARAMETRO = re.compile(r"\{[^}]+\}")
+NINHO = Path(__file__).resolve().parents[2] / "ninho"
+# Ways to register a route the schema does not show, and the one place each is allowed.
+_FORA_DO_ESQUEMA = re.compile(r"include_in_schema\s*=\s*False|\.add_route\(|\.add_api_route\(|\.mount\(|\.add_websocket_route\(")
+FORA_DO_ESQUEMA = {("ninho/servidor/app.py", '@app.get("/{caminho:path}", include_in_schema=False)')}   # the built screen, no data
+_COMO_PROTEGER = {"modulo": "Depends(exigir('{m}')) no include_router do módulo em ninho/servidor/app.py",
+                  "admin": "Depends(exigir_admin) no include_router em ninho/servidor/app.py"}
 
 
 def _rotas() -> list[tuple[str, str]]:
@@ -65,6 +76,14 @@ def test_cada_modulo_e_o_admin_tem_rotas():
     assert DE_ADMIN
 
 
+def test_nenhuma_rota_nova_fica_fora_do_esquema():
+    achadas = {(arquivo.relative_to(NINHO.parent).as_posix(), linha.strip())
+               for arquivo in NINHO.rglob("*.py") if "node_modules" not in arquivo.parts
+               for linha in arquivo.read_text(encoding="utf-8").splitlines() if _FORA_DO_ESQUEMA.search(linha)}
+    assert achadas == FORA_DO_ESQUEMA, (f"rota fora do esquema OpenAPI, que este teste não vê: {sorted(achadas - FORA_DO_ESQUEMA)}; "
+                                        "registre-a num router com o esquema, ou acrescente-a a FORA_DO_ESQUEMA com o motivo")
+
+
 def test_toda_rota_da_api_e_de_um_modulo_do_admin_ou_esta_listada():
     sem_dono = sorted({caminho for _, caminho in ROTAS if not _modulo(caminho)
                        and not caminho.startswith(f"{ADMIN}/") and caminho not in FORA_DOS_MODULOS})
@@ -79,14 +98,15 @@ def test_rota_de_modulo_recusa_sem_sessao_e_sem_o_modulo(servidor, metodo, camin
     assert "www-authenticate" not in sem_sessao.headers   # nothing that makes a browser show its own box
     sem_modulo = servidor.request(metodo, caminho, auth=(_sem(modulo), SENHA))
     assert sem_modulo.status_code == 403, (f"{metodo.upper()} {caminho} a quem não tem {modulo}: {sem_modulo.status_code}; "
-                                           f"o include_router do módulo perdeu o Depends(exigir('{modulo}'))?")
+                                           f"falta {_COMO_PROTEGER['modulo'].format(m=modulo)}?")
 
 
 @pytest.mark.parametrize(("metodo", "caminho"), DE_ADMIN)
 def test_rota_de_admin_recusa_sem_sessao_e_sem_a_marca(servidor, metodo, caminho):
     assert servidor.request(metodo, caminho).status_code == 401, f"{metodo.upper()} {caminho} sem sessão"
     sem_marca = servidor.request(metodo, caminho, auth=("sem-admin", SENHA))
-    assert sem_marca.status_code == 403, f"{metodo.upper()} {caminho} a quem não é admin: {sem_marca.status_code}"
+    assert sem_marca.status_code == 403, (f"{metodo.upper()} {caminho} a quem não é admin: {sem_marca.status_code}; "
+                                          f"falta {_COMO_PROTEGER['admin']}?")
 
 
 @pytest.mark.parametrize(("metodo", "caminho"), SO_COM_SESSAO)
