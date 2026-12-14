@@ -917,8 +917,7 @@ any failed change. Browser test: `caio` (wishlist only) marks a wish of `ana` in
 own, and every `/api/desejos` answer `ana`'s page gets has `presente` null on her wishes.
 
 ```bash
-cd ninho/telas
-npm ci
+cd ninho/telas     # scripts/dev/new-worktree.sh already ran npm ci and npm run build here
 npm test           # unit tests (vitest); a *.test.tsx marked `@vitest-environment jsdom` renders components
 npm run build      # type-check (src/ for the browser, tsconfig.node.json for e2e/ and the configs) + build dist/
                    # (served by the ninho server; not versioned)
