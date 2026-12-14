@@ -62,16 +62,15 @@ export function useDados<T>(aberta: boolean, ler: () => Promise<T>, oQue: string
   // A outra pessoa mexe com a tela aberta: o carimbo é barato, a leitura só vem quando ele muda. Não
   // mexe no que se digita (o campo não é dos dados) e não pergunta com uma mudança no caminho, que
   // relê sozinha; a primeira volta relê sempre, porque o carimbo da abertura não se conhece. Uma
-  // falha aqui não avisa nem apaga um aviso: a próxima volta tenta de novo.
+  // falha aqui (do carimbo ou da leitura) não avisa nem apaga um aviso: a próxima volta tenta de novo.
   useEffect(() => {
     if (!aberta || !carimbo) return
     let visto: string | null = null
     const olhar = () => {
       if (document.visibilityState !== 'visible' || emCurso.current > 0 || !carregou.current) return
-      carimbo().then(atual => {
+      carimbo().then(async atual => {
         if (atual === visto || emCurso.current > 0) return
-        visto = atual
-        reler(true)
+        if (!await reler(true)) visto = atual   // uma leitura que falhou fica para a próxima volta
       }, () => {})
     }
     const relogio = setInterval(olhar, INTERVALO)

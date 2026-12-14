@@ -70,6 +70,19 @@ describe('useDados com carimbo', () => {
     expect(ler).toHaveBeenCalledTimes(2)
   })
 
+  it('uma leitura que falha depois de o carimbo mudar é tentada de novo na próxima volta', async () => {
+    const { ler, tela } = montar(['a', 'b', 'b'])
+    await passar(INTERVALO)   // a primeira volta: lê com o carimbo a
+    expect(ler).toHaveBeenCalledTimes(2)
+    ler.mockRejectedValueOnce(new Error('sem rede'))
+    await passar(INTERVALO)   // b: a leitura falha
+    expect(ler).toHaveBeenCalledTimes(3)
+    expect(tela.result.current.falha).toBeNull()
+    await passar(INTERVALO)   // b de novo: lê outra vez
+    expect(ler).toHaveBeenCalledTimes(4)
+    expect(tela.result.current.carga).toEqual({ fase: 'ok', valor: 3 })   // a que falhou não contou
+  })
+
   it('sem carimbo, nada de relógio', async () => {
     const ler = vi.fn(() => Promise.resolve(1))
     renderHook(() => useDados(true, ler, 'os desejos'))
