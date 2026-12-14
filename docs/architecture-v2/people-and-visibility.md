@@ -68,7 +68,32 @@ only a label. This contract replaces it with people.
   ana: status, content type and bytes, and her list afterwards, must be equal. A change that lets
   the mark reach the owner makes these comparisons fail.
 
+## The first finance data both people see: a split expense
+
+Finances are per person (below, "Finances per person"), and every account keeps one owner (df-5sypa). The split of
+an expense (df-rzldh; `edits.md`, "The split of an expense is not an edit") is the one finance datum two people see: who paid marks
+her expense `metade` or `tudo_do_outro` with another person who has finances, and both read it at
+`GET /api/financas/divisoes` (df-rzldh.3).
+
+- **What the other person sees of the transaction:** its date, description, value (what went out), her part (half
+  or all of it) and who paid, as a person's id. Never the account, the category, the transaction's id nor any
+  other column of the payer's rows: the server builds the answer for the person calling, field by field
+  (`ninho/financas/divisoes.py::ver`), and only who paid gets `transacao_id` (to undo it). The screen hides nothing
+  the server sent.
+- **What each person owes:** `saldos`, one per person she has splits with whose sum is not zero:
+  `{deve, a, valor}`, the net of every part, the same for both of them (exact to the half-cent, the odd
+  half-cent to the even cent). A list, not one figure, because a split may be with any person who has
+  finances; in a couple it has one item or none.
+- **What drops out:** a split whose transaction is no longer published as the payer's (its id changed, or its
+  account has another owner now) counts for nobody and is not listed; its row stays.
+- **Who:** only the two people of a split see it, the admin too (`?pessoa=` of anyone else is 403): he is not
+  given the splits of others.
+- **Check.** `tests/ninho/test_divisoes.py` asks every other `GET` of `/api/financas` as the other person on a lake
+  with the payer's rows and her split, and on one without either: status and bytes must be equal, as the
+  surprise gift's check.
+
 ## Lists hidden from one person
+
 
 The exception to "everyone with the module sees everything" in the wishlist (decision df-q0f5n, built
 in df-q0f5n.3), for things such as a list of gift ideas for the other person.

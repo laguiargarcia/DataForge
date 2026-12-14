@@ -122,6 +122,9 @@ the lists are of each person's own last card month. With one owner every table i
   for, the admin's neither: its owner is unknown. Without `dim_account`, or without its `pessoa` or
   `pluggy_account_id`, no upload is accepted (503, it fails closed). The owner checked is the one of the last
   run that wrote `dim_account` (the daily job or an apply), not a mark made after it.
+  One read crosses people on purpose: `GET /api/financas/divisoes` reads the payer's rows of the splits the person
+  is in, and hands the other person only date, description, value, her part and who paid (`leitura.py::divididas`;
+  `people-and-visibility.md`, "The first finance data both people see").
   Not per person: `GET /api/financas/avisos` (the pipeline's notices about its run), `POST /aplicar`,
   `POST /extratos/job` and the run states (one job of the house runs over everyone's rows), and
   `GET /api/admin/contas` (the admin's list of every account).

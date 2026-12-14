@@ -193,6 +193,15 @@ def valor(workspace: Path, transacao_id: str, dono: str) -> float | None:
     return linhas["amount_signed"][0] if linhas.height else None
 
 
+def divididas(workspace: Path, pares: set[tuple[str, str]]) -> dict[tuple[str, str], dict]:
+    """The ``date``, ``description_normalized`` and ``amount_signed`` of each published transaction (owner, id) of
+    <pares>, whoever owns it (a split is seen by two people): one read. A pair whose id is no longer published, or
+    whose account has another owner now, is absent."""
+    linhas = _ler(workspace, TABELA, lambda t: t.filter(pl.col("id").is_in([i for _, i in pares])).select(
+        "pessoa", "id", "date", "description_normalized", "amount_signed"))
+    return {(linha["pessoa"], linha["id"]): linha for linha in linhas.to_dicts() if (linha["pessoa"], linha["id"]) in pares}
+
+
 def caso_da_fila(workspace: Path, transacao_id: str, motivo: str, dono: str) -> dict | None:
     """The row of ``dono`` in the published ``lancamentos_suspeitos`` for this entry and reason (its
     ``status`` and ``amount``), or None when the queue has no such case of hers."""
