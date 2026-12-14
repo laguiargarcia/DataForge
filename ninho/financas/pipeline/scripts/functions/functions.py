@@ -618,7 +618,8 @@ def no_dim_account_rule(dim_account):
             not_in("account_uuid", dim_account["account_uuid"]))
 
 
-MIRROR_WINDOW_DAYS = 3   # the two legs of a bill payment (bank debit, card inflow) are within ±3 days
+MIRROR_WINDOW_DAYS = 3   # the two legs of a bill payment (bank debit, card inflow) or of a transfer between two
+                         # BANK accounts of the house are within ±3 days (cleansed2curated.py)
 
 
 def bill_payment_leg_without_pair_rule(fact, today=None):
