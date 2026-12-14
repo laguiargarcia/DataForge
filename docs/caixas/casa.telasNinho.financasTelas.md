@@ -162,7 +162,8 @@ status: pronto
   `::opcoesDeMes`). Moving to another month clears the search and filters.
 - Search (description, ignoring case and accents) and the filters by category and by account type are
   applied on the device over the loaded month. The search sits beside a "Filtros" button that opens the two
-  filters, each the full width so its text is never cut, and counts the chosen ones ("Filtros (2)"); df-j54dc (`src/financas/filtro.ts::filtrar`, `::categoriasDe`,
+  filters, each the full width so its text is never cut, and counts the chosen ones ("Filtros (2)";
+  `src/financas/filtro.ts::escolhidosEm`); df-j54dc (`src/financas/filtro.ts::filtrar`, `::categoriasDe`,
   `::contasDe`).
 - "Há edições não aplicadas" shows while the edits are pending, nothing is applying and no apply error
   shows (`src/financas/Transacoes.tsx::Transacoes`).

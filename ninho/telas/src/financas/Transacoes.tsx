@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
-import { categoriasDe, contasDe, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
+import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
 import { brl, rotuloDia, rotuloMes, tipoConta } from './formato'
 import { Linha, OpcoesDeCategoria } from './Linha'
 import { gravarLote, passosPara, porDia, textoDoLote, type Passo } from './lote'
@@ -40,6 +40,16 @@ type Props = Readonly<{
   gravacoes: number
 }>
 
+// O botão que abre a categoria e o tipo de conta, com quantos estão escolhidos.
+function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: number; aberto: boolean; aoTocar: () => void }>) {
+  return (
+    <button type="button" aria-expanded={aberto} aria-controls="filtros-do-mes" onClick={aoTocar}
+      className={`h-11 px-4 rounded-[999px] font-semibold shrink-0 ${escolhidos > 0 ? 'bg-marca' : 'bg-cartao'} text-texto`}>
+      {escolhidos > 0 ? `Filtros (${escolhidos})` : 'Filtros'}
+    </button>
+  )
+}
+
 export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props) {
   const soLeitura = pessoa !== null
   const mesAtual = useRef(mes)
@@ -49,7 +59,6 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
   // A categoria e o tipo de conta ficam atrás do botão Filtros, que conta os escolhidos (df-j54dc).
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
-  const escolhidos = (filtro.categoria ? 1 : 0) + (filtro.conta ? 1 : 0)
   const [aberta, setAberta] = useState<string | null>(null)
   // null: a seleção desligada; ligada, os ids marcados (só os que os filtros mostram contam).
   const [marcadas, setMarcadas] = useState<ReadonlySet<string> | null>(null)
@@ -203,10 +212,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
               <input type="search" aria-label="Buscar" placeholder="Buscar pela descrição" value={filtro.busca}
                 onChange={e => setFiltro({ ...filtro, busca: e.target.value })}
                 className="flex-1 min-w-0 h-11 rounded-[10px] bg-cartao px-3 text-texto placeholder:text-secundario" />
-              <button type="button" aria-expanded={filtrosAbertos} aria-controls="filtros-do-mes" onClick={() => setFiltrosAbertos(!filtrosAbertos)}
-                className={`h-11 px-4 rounded-[999px] font-semibold shrink-0 ${escolhidos > 0 ? 'bg-marca' : 'bg-cartao'} text-texto`}>
-                {escolhidos > 0 ? `Filtros (${escolhidos})` : 'Filtros'}
-              </button>
+              <BotaoFiltros escolhidos={escolhidosEm(filtro)} aberto={filtrosAbertos} aoTocar={() => setFiltrosAbertos(!filtrosAbertos)} />
             </div>
             {filtrosAbertos && (
               <div id="filtros-do-mes" className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3">

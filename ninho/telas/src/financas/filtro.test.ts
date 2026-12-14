@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transacao } from './api'
-import { categoriasDe, contasDe, filtrar, haFiltro, opcoesDeMes, SEM_CATEGORIA, SEM_FILTRO, vizinho } from './filtro'
+import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_CATEGORIA, SEM_FILTRO, vizinho } from './filtro'
 
 const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK'): Transacao => ({
   id, date: '2026-06-01', anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
@@ -40,6 +40,14 @@ describe('o que a tela oferece', () => {
   it('tipos de conta sem repetir', () => {
     expect(contasDe(txs)).toEqual(['BANK', 'CREDIT'])
   })
+  it('escolhidosEm conta a categoria e a conta, não a busca', () => {
+    expect(escolhidosEm(SEM_FILTRO)).toBe(0)
+    expect(escolhidosEm({ busca: 'mercado', categoria: null, conta: null })).toBe(0)
+    expect(escolhidosEm({ busca: '', categoria: 'Groceries', conta: null })).toBe(1)
+    expect(escolhidosEm({ busca: '', categoria: null, conta: 'BANK' })).toBe(1)
+    expect(escolhidosEm({ busca: '', categoria: 'Groceries', conta: 'BANK' })).toBe(2)
+  })
+
   it('haFiltro vê busca só de espaços como nenhuma', () => {
     expect(haFiltro(SEM_FILTRO)).toBe(false)
     expect(haFiltro({ ...SEM_FILTRO, busca: '  ' })).toBe(false)
