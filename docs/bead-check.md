@@ -166,12 +166,12 @@ The refusal gives how to check (df-8x0m.23.64):
   which asks each route with Lucas's session and prints `<route> <status>`, or the screen opened on
   the phone or the PC (`docs/commands.md`, "Prod is busy").
 - **A route with no login** (the DataForge admin API, port 8000, with `dataforge serve` of
-  `.venv-prod` up), from WSL: `curl.exe -s -o NUL -w '%{http_code}\n' 'http://127.0.0.1:<port><route>'`.
+  `.venv-prod` up), from WSL: `scripts/prod/win.sh http <port> <route>`.
   It prints the status whatever it is.
 - **A bead that deletes a served part** shows the opposite: after the deploy, the deleted route
   answers 404 on the prod server (the command with no login: a route that does not exist answers
   404 before any login is asked), and the screens that stay still answer 200. E.g. `Servido pela
-  prod: curl.exe .../api/rota-apagada 404 depois do deploy; ninho-com-login.sh /api/eu 200`.
+  prod: win.sh http .../api/rota-apagada 404 depois do deploy; ninho-com-login.sh /api/eu 200`.
 
 A bead that changed only docs on a covered box still writes the mark, saying why nothing was
 served: `Servido pela prod: não se aplica, só docs` (Lucas, 2026-11-30; df-fdy5). The rule keeps no

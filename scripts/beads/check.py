@@ -163,7 +163,7 @@ NEGATED = re.compile(r"\bn[ãa]o\s*$", re.IGNORECASE)  # "Não servido pela prod
 NO_PROD_TYPES = frozenset({"decision"})  # a decision serves nothing
 DESIGN_ONLY = "arquitetura/"  # a bead that changed only the drawing serves nothing either
 PROD_CHECK = "scripts/prod/ninho-com-login.sh <rota>..."  # a ninho data route, with Lucas's session
-PROD_STATUS = "curl.exe -s -o NUL -w '%{http_code}\\n' 'http://127.0.0.1:<porta><rota>'"  # no login, any status
+PROD_STATUS = "scripts/prod/win.sh http <porta> <rota>"  # no login, any status
 SAME_LINE_STEPS = ("[bd update ", "[bd close ")  # gaps that labels set earlier in the line can fill
 # closes whose reason bd writes itself: the flag naming the other bead, and the reason read here, a
 # no-work prefix as in `bd close --reason "duplicado: ..."` (the mark check still applies)
@@ -1187,7 +1187,7 @@ def prod_problems(model: dict | None, issue: dict, reason: str, extra_labels, ch
             "servido confere o contrário: depois do deploy, a rota apagada responde 404 no servidor da "
             "prod (o mesmo comando sem login) e as telas que ficam seguem em 200. Escreva no `--reason` "
             "`Servido pela prod:` com o que rodou e o status (ex.: `Servido pela prod: ninho-com-login.sh "
-            "/api/lista/itens 200`, ou `Servido pela prod: curl.exe .../api/rota-apagada 404 depois do "
+            "/api/lista/itens 200`, ou `Servido pela prod: win.sh http .../api/rota-apagada 404 depois do "
             "deploy`)."]
 
 
