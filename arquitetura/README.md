@@ -319,6 +319,23 @@ elemento liga. A docstring do script dá a API que os outros scripts usam (`docs
 `spec.c4` define os tipos de elemento, os de nó de implantação e as tags. Nada é instalado no repositório: o LikeC4 roda por
 `npx` com a versão fixa.
 
+## Sintaxe do LikeC4 1.61.1 que já pegou
+
+- A tag vem primeiro no corpo do elemento ou da seta (`{ #novo ... }`); depois dela, o resto.
+- Um valor de `metadata` pode ser lista: `bead ['df-a', 'df-b']`, `codigo [...]`.
+- A cor de uma seta é da vista, não da seta: `include * -> * where tag is #muda with { color amber }`
+  pinta as setas marcadas que a vista já mostra e não traz nó novo. A de um elemento também:
+  `style element.tag = #sai { color red; border dotted; opacity 40% }`. Exemplo completo: a vista
+  `alvo-componentes-dataforge` em `componentes-alvo.c4`.
+- Vista não leva `metadata` (``Expecting token of type '}' but found `metadata` ``): só `tags` e
+  `link` (por isso os links `e2e:` dos fluxos, acima).
+
+Para testar um `.c4` avulso sem tocar no repositório: uma pasta scratch com o arquivo, e o
+`validate` de "Comandos" (abaixo) com essa pasta no lugar de `arquitetura`; para ver o `modelo.json` que ele daria, um
+script que importe `scripts/arquitetura/modelo.py` e chame
+`modelo.gerar(Path('<pasta>'), Path('<saida>.json'))`. A CLI do `modelo.py` não aceita caminhos
+(df-8x0m.23.43, por causa do Sonar S8705/S8707: `docs/testing.md`).
+
 ## Comandos (a partir da raiz do repositório)
 
 ```bash
