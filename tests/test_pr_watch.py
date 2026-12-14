@@ -20,7 +20,7 @@ _SPEC = importlib.util.spec_from_file_location(
 pr_watch = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(pr_watch)
 
-import lifecycle  # on sys.path through tests.sessions_repo, as is state
+import lifecycle  # scripts/sessions is on sys.path: pr_watch put it there when it was loaded above
 import state
 from tests.sessions_repo import ME, OTHER_SESSION, make_repo, register, write
 

@@ -7,6 +7,7 @@ import os
 import shlex
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -56,7 +57,9 @@ def start(repo, event, tmp_path, env=None):
 def continued(folder, old, new):
     """The transcript of session `old` after Claude Code moved it to the background as `new`."""
     path = folder / f"{old}.jsonl"
-    records = [{"type": "user", "sessionId": old}, {"type": "continued-in", "sessionId": old, "continuedInSessionId": new},
+    records = [{"type": "user", "sessionId": old, "timestamp": "2026-01-01T10:00:00.000Z"},
+               {"type": "continued-in", "sessionId": old, "continuedInSessionId": new, "timestamp": "2026-01-01T10:05:00.000Z"},
+               {"type": "user", "sessionId": old, "timestamp": "2026-01-01T10:04:59.000Z"},  # interrupted by the move
                {"type": "queue-operation", "operation": "enqueue", "sessionId": old}]
     write(path, "".join(json.dumps(r) + "\n" for r in records))
     return path
@@ -135,6 +138,41 @@ def test_a_fork_takes_over_the_worktrees_of_the_session_it_continues(repo, tmp_p
         assert state.holders(wt, ME, None, entries) == []  # the guard lets the fork work there
         assert [s["session_id"] for s in board.live_sessions(wt, entries)] == [ME]
     assert text == ""  # the old process is not another live session
+
+
+def test_a_fork_that_starts_before_the_old_session_wrote_its_record_waits_for_it(repo, tmp_path, monkeypatch):
+    wt = add_worktree(repo, "df-abc1")
+    old = tmp_path / f"{OTHER_SESSION}.jsonl"
+    write(old, json.dumps({"type": "user", "sessionId": OTHER_SESSION}) + "\n")
+    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=old)
+    monkeypatch.setattr(lifecycle, "FORK_WAIT", 10)
+    late = threading.Timer(0.5, lambda: continued(tmp_path, OTHER_SESSION, ME))
+    late.start()
+    start(repo, start_event(repo, source="fork"), tmp_path)
+    late.join()
+    assert str(wt) in state.load_entries(state.Repo(repo))[ME]["worktrees"]
+
+
+def test_a_session_resumed_after_it_moved_holds_its_worktrees_again(repo, tmp_path):
+    wt = add_worktree(repo, "df-abc1")
+    old = continued(tmp_path, OTHER_SESSION, ME)
+    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=old, continued_in=ME)
+    with open(old, "a", encoding="utf-8") as f:  # the user resumed it: a new turn in the same transcript
+        f.write(json.dumps({"type": "user", "sessionId": OTHER_SESSION, "timestamp": "2026-01-01T11:00:00.000Z"}) + "\n")
+    assert state.continued_in(str(old)) is None
+    start(repo, start_event(repo, session=OTHER_SESSION, source="resume") | {"transcript_path": str(old)}, tmp_path)
+    entries = state.load_entries(state.Repo(repo))
+    assert "continued_in" not in entries[OTHER_SESSION]
+    assert [s["session_id"] for s in board.live_sessions(wt, entries)] == [OTHER_SESSION]
+
+
+def test_a_report_nobody_took_for_a_week_is_dropped(repo, tmp_path):
+    r = state.Repo(repo)
+    state.leave_report(r, "https://github.com/o/r/pull/7", ME, None, "old news")
+    path = r.registry / state.REPORTS_DIR / "https___github.com_o_r_pull_7.json"
+    state.write_json(path, {**state.read_json(path), "at": "2026-01-01T00:00:00+00:00"})
+    assert start(repo, start_event(repo, source="resume"), tmp_path)[0] == ""
+    assert not path.exists()
 
 
 def test_a_fork_of_a_session_nobody_registered_takes_nothing(repo, tmp_path):

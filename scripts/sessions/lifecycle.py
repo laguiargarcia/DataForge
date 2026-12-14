@@ -383,6 +383,7 @@ def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = Tru
     # Read once per repository, then cached: the session bead id is exported right away.
     prefix = repo.bead_prefix() or (bead_prefix(repo, Bd(repo.main, exe=bd_exe)) if bd_exe else None)
     entry = entries.get(sid) or state.new_entry(sid, prefix, None)
+    entry.pop("continued_in", None)  # resumed after it moved: the conversation is here again
     pid = state.find_claude_pid()
     entry.update({
         "pid": pid, "pid_start": state.proc_start(pid) if pid else None, "host": state.host_key(),
@@ -405,7 +406,8 @@ def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = Tru
         state.write_json(repo.registry / state.STARTING_DIR / state.entry_path(repo, sid).name, entry)
         if background:
             spawn(repo, "bg-start")
-    return "\n\n".join(part for part in (left_reports(repo, sid), brief(repo, sid, entries)) if part)
+    others = brief(repo, sid, entries)
+    return "\n\n".join(part for part in (left_reports(repo, sid), others) if part)  # taken last, once shown
 
 
 def on_end(repo: state.Repo, event: dict, *, background: bool = True) -> None:

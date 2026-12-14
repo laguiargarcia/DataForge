@@ -25,7 +25,7 @@ import re
 import socket
 import sys
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 REGISTRY_DIR = "df-sessions"
@@ -33,6 +33,8 @@ ENDING_DIR = "ending"
 STARTING_DIR = "starting"
 REPORTS_DIR = "pr-reports"
 TRANSCRIPT_TAIL = 1024 * 1024  # a `continued-in` record is among the last lines of a transcript
+REPORT_DAYS = 7  # a report nobody started to take in this long is dropped
+TURN_TYPES = frozenset({"user", "assistant"})
 PREFIX_CACHE = "bead-prefix"
 CLAUDE_NAMES = frozenset({"claude", "claude.exe"})
 # Without a cached bd prefix, a bead id is the first `<letters>-<id>` in a worktree or branch name
@@ -356,7 +358,8 @@ def continued_in(transcript: str | None) -> str | None:
 
     When Claude Code moves a session to the background, the conversation goes on in a new session (its
     own id, process and messaging socket), the old process may live on, and the old transcript gets a
-    `continued-in` record naming the new session (df-5ra8k).
+    `continued-in` record naming the new session (df-5ra8k). A turn after that record means the old
+    session was resumed and the conversation went on there: then nothing took it over.
     """
     if not transcript:
         return None
@@ -367,14 +370,18 @@ def continued_in(transcript: str | None) -> str | None:
             tail = f.read().decode("utf-8", "replace")
     except OSError:
         return None
-    found = None
+    found, since = None, ""
     for line in tail.splitlines():
-        if '"continued-in"' not in line:
+        if not any(f'"{kind}"' in line for kind in ("continued-in", *TURN_TYPES)):
             continue
         with contextlib.suppress(ValueError):
             record = json.loads(line)
-            if isinstance(record, dict) and record.get("type") == "continued-in" and record.get("continuedInSessionId"):
-                found = str(record["continuedInSessionId"])
+            if not isinstance(record, dict):
+                continue
+            if record.get("type") == "continued-in" and record.get("continuedInSessionId"):
+                found, since = str(record["continuedInSessionId"]), str(record.get("timestamp", ""))
+            elif found and record.get("type") in TURN_TYPES and str(record.get("timestamp", "")) > since:
+                found = None  # a turn interrupted by the move is written after the record, dated before it
     return found
 
 
@@ -402,12 +409,18 @@ def leave_report(repo: Repo, key: str, session_id: str, transcript: str | None, 
 
 
 def take_reports(repo: Repo, session_id: str) -> list[str]:
-    """The reports left for this session's conversation, each taken once (removed as it is read)."""
+    """The reports left for this session's conversation, each taken once (removed as it is read). One
+    older than REPORT_DAYS is dropped: its conversation never started again."""
     folder = repo.registry / REPORTS_DIR
+    stale = (datetime.now(timezone.utc) - timedelta(days=REPORT_DAYS)).replace(microsecond=0).isoformat()
     taken = []
     for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         report = read_json(path)
-        if not report or current_session(repo, str(report.get("session_id")), report.get("transcript"))[0] != session_id:
+        if not report or str(report.get("at", "")) < stale:
+            with contextlib.suppress(OSError):
+                path.unlink()
+            continue
+        if current_session(repo, str(report.get("session_id")), report.get("transcript"))[0] != session_id:
             continue
         try:
             path.unlink()
