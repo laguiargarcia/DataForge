@@ -136,8 +136,9 @@ def test_account_owners_reads_dim_account_and_one_without_the_column_stops_the_r
     ns = _load_functions(tmp_path)
     dim = pl.DataFrame({"account_uuid": ["a", "b"], "pessoa": ["pessoa-ana", None]})
     assert ns["account_owners"](dim) == {"a": "pessoa-ana"}
+    sem_coluna = dim.drop("pessoa")
     with pytest.raises(pl.exceptions.ColumnNotFoundError, match="pessoa"):
-        ns["account_owners"](dim.drop("pessoa"))
+        ns["account_owners"](sem_coluna)
 
 
 # --- the owner of each bank connection (df-8x0m.23.6.8.13) ------------------------------------------
