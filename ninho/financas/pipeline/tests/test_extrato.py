@@ -737,6 +737,75 @@ def test_arquivos_ruins_ficam_de_fora_com_um_aviso_e_os_bons_sao_gravados(tmp_pa
     assert (achado["count"], achado["keys"]) == (5, [f"arquivo {posicao} de 6" for posicao in range(2, 7)])
 
 
+def _estragar(ws, nome):
+    (ws / "data" / "extratos" / nome).write_bytes(b"isto nao e um pdf")
+
+
+def test_pdf_lido_que_passa_a_falhar_mantem_o_que_ganhou_e_o_dia_inteiro(tmp_path, rodar, curar):
+    # b.pdf (emitido depois de a.pdf) ganhou 05/06, 06/06 e 08/06; ruim na segunda rodada, ele continua com esses
+    # dias inteiros (lançamentos e saldo): a.pdf, mais velho, não fica com a metade de 05/06 (df-5exw.8.1).
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
+    assert rodar(ws).returncode == 0
+    antes = {tabela: _tabela(ws, tabela) for tabela in TABELAS}
+    _estragar(ws, "b.pdf")
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert ("extrato: AVISO: 1 desses arquivo(s) ruim(ns) já tinham sido lidos e mantêm as linhas da rodada "
+            "anterior, nos dias em que são os emitidos mais tarde: arquivo 2 de 2") in result.stdout
+    assert "extrato: 1 arquivo(s) lido(s), 6 lançamentos" in result.stdout
+    assert "b.pdf" not in result.stdout
+    for tabela in TABELAS:
+        assert _tabela(ws, tabela).equals(antes[tabela]), tabela
+    assert _tabela(ws, "extrato").filter(pl.col("dia") == _d("2026-06-05"))["arquivo"].to_list() == ["b.pdf"]
+    (achado,) = _achados(ws, "raw.extratos")
+    assert achado["keys"] == ["arquivo 2 de 2"]
+    assert curar(ws).returncode == 0
+    assert _tabela(ws, "extrato", "curated")["account_uuid"].null_count() == 0
+
+
+def test_pdf_bom_mais_novo_ganha_o_dia_de_um_mantido_com_lancamentos_e_saldo(tmp_path, rodar):
+    # c.pdf, emitido depois de b.pdf e com outro saldo em 08/06, chega quando b.pdf fica ruim: os dias que os dois
+    # trazem ficam com c.pdf, o saldo também, e o saldo diferente de b.pdf só marca o dia divergente.
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
+    assert rodar(ws).returncode == 0
+    _estragar(ws, "b.pdf")
+    c = [B[0].replace("08/06/2026 09:00:00", "09/06/2026 09:00:00").replace("08/06/2026 1.195,00",
+                                                                          "08/06/2026 1.194,00")]
+    (ws / "data" / "extratos" / "c.pdf").write_bytes(_pdf(c))
+    assert rodar(ws).returncode == 0
+    extrato = _tabela(ws, "extrato")
+    assert set(extrato.filter(pl.col("dia") >= _d("2026-06-05"))["arquivo"]) == {"c.pdf"}
+    assert extrato.height == 6
+    saldos = _tabela(ws, "extrato_saldos").filter(pl.col("dia") >= _d("2026-06-05"))
+    assert saldos.select("dia", "arquivo", "saldo_do_dia", "divergente").rows() == [
+        (_d("2026-06-05"), "c.pdf", 1230.0, False), (_d("2026-06-08"), "c.pdf", 1194.0, True)]
+    assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["a.pdf", "c.pdf", "b.pdf"]
+
+
+def test_pdf_apagado_da_pasta_sai_das_tabelas(tmp_path, rodar):
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
+    assert rodar(ws).returncode == 0
+    (ws / "data" / "extratos" / "b.pdf").unlink()
+    assert rodar(ws).returncode == 0
+    for tabela in TABELAS:
+        assert set(_tabela(ws, tabela)["arquivo"]) == {"a.pdf"}, tabela
+
+
+def test_pdf_lido_que_passa_a_falhar_numa_conta_que_saiu_do_cleansed_nao_volta(tmp_path, rodar):
+    # Sem a conta em cleansed.accounts o curated não acharia o dono: as linhas antigas não voltam.
+    ws = _workspace(tmp_path, {"a.pdf": A})
+    assert rodar(ws).returncode == 0
+    _delta_util.seed(ws / "data", "cleansed", "accounts", pl.DataFrame(
+        {"id": ["p-card-1"], "type": ["CREDIT"], "number": ["1234"], "transfer_number": [None]},
+        schema_overrides={"transfer_number": pl.String}))
+    _estragar(ws, "a.pdf")
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert "mantêm as linhas" not in result.stdout
+    for tabela in TABELAS:
+        assert _tabela(ws, tabela).is_empty(), tabela
+
+
 def test_saldos_diferentes_no_mesmo_dia_nao_param_a_task_e_o_dia_sai_marcado(tmp_path, rodar):
     ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": [B[0].replace("04/06/2026 1.240,00", "04/06/2026 1.239,00")]})
     result = rodar(ws)

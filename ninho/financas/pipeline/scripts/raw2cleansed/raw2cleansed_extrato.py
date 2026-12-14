@@ -4,14 +4,21 @@
 # saldo do dia) e cleansed.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou), todas
 # pelo id de conta do Pluggy (account_id). Roda antes do transform de transações; o dono e o account_uuid entram
 # no curated (cleansed2curated_extrato.py). Flat, top-to-bottom.
-# Lê os PDFs e cleansed.accounts (uma linha por conta, já pelo id atual de uma conta recriada: df-plnmm); só
-# grava essas três tabelas (inteiras). A leitura está em ninho/financas/conferencias/extrato.py.
+# Lê os PDFs, cleansed.accounts (uma linha por conta, já pelo id atual de uma conta recriada: df-plnmm) e, quando
+# um PDF lido antes fica ruim, as três tabelas que ela mesma gravou na rodada anterior; só grava essas três
+# tabelas (inteiras). A leitura está em ninho/financas/conferencias/extrato.py.
 # - Pasta vazia ou ausente: grava as tabelas vazias.
 # - PDF na pasta e a biblioteca pypdf não instalada: avisa, não mexe nas tabelas (as que já existem ficam como
 #   estão, e o que o extrato provou não volta numa rodada) e não falha.
 # - Um PDF que não deu para ler (qualquer erro: cifrado, quebrado, outro layout, data impossível) ou cuja
 #   agência e conta não casam com exatamente uma conta BANK de cleansed.accounts fica de fora com um aviso (um
 #   achado suspicious que nomeia a posição dele); os bons são gravados e a task não falha.
+# - Um PDF ruim que a rodada anterior leu (está no cleansed.extrato_arquivos dela) mantém a linha dele em
+#   extrato_arquivos e volta à junção com os lançamentos e saldos que ganhou naquela rodada, com a mesma data de
+#   emissão (df-5exw.8.1): cada dia fica, como entre dois bons, com o arquivo emitido mais tarde, então um PDF
+#   bom mais novo ganha o dia e um mais velho não troca o dia pela metade. Um arquivo trocado ou um layout que o
+#   leitor deixou de entender não tira da Conferência o que o extrato já provou; o achado continua. Só se a conta
+#   dele ainda é uma conta BANK de cleansed.accounts (senão o curated não acharia o dono). Um PDF apagado sai.
 # - Dois arquivos com saldos diferentes para o mesmo dia: fica o saldo do arquivo dos lançamentos do dia, o dia
 #   sai com divergente verdadeiro em cleansed.extrato_saldos, a task avisa e não falha por isso.
 # - No log e no achado, um arquivo é nomeado pela posição na pasta (na ordem do nome) e pelo período, nunca pelo
@@ -48,9 +55,10 @@ contas = read_delta_table(args.target, "accounts") if arquivos else None
 origem = {"arquivo": pl.String, "emitido_em": pl.Datetime("us"), "account_id": pl.String}
 lancamentos = [pl.DataFrame(schema={**origem, **LANCAMENTOS})]
 saldos = [pl.DataFrame(schema={**origem, **SALDOS})]
-lidos = []    # (arquivo, account_id, emitido_em, lançamentos, saldos, linhas ignoradas) de cada PDF bom
+lidos = []    # (arquivo, account_id, emitido_em, lançamentos, saldos, linhas ignoradas) de cada PDF bom e mantido
 log = []      # uma linha por PDF bom, sem o nome dele
 ruins = []    # (posição, motivo)
+nomes_ruins = {}   # nome do arquivo -> posição, dos ruins
 for posicao, arquivo in enumerate(arquivos, start=1):
     nome = f"arquivo {posicao} de {len(arquivos)}"
     try:
@@ -58,11 +66,13 @@ for posicao, arquivo in enumerate(arquivos, start=1):
     except Exception as erro:   # noqa: BLE001 -- any error reading one PDF leaves only that file out and names it
         motivo = f"{type(erro).__name__}: {erro}".replace(str(arquivo), "<arquivo>").replace(arquivo.name, "<arquivo>")
         ruins.append((nome, f"não deu para ler: {motivo}"))
+        nomes_ruins[arquivo.name] = nome
         continue
     ids = contas_do_extrato(lido, contas)
     if len(ids) != 1:
         ruins.append((nome, f"a agência e a conta do cabeçalho casam com {len(ids)} contas BANK de "
                             "cleansed.accounts (precisa ser 1)"))
+        nomes_ruins[arquivo.name] = nome
         continue
     marca = {"arquivo": pl.lit(arquivo.name), "emitido_em": pl.lit(lido.emitido_em), "account_id": pl.lit(ids[0])}
     lancamentos.append(lido.lancamentos.with_columns(**marca))
@@ -71,6 +81,20 @@ for posicao, arquivo in enumerate(arquivos, start=1):
     dias_do_arquivo = pl.concat([lido.lancamentos["dia"], lido.saldos["dia"]])
     log.append(f"extrato: {nome} ({dias_do_arquivo.min()} a {dias_do_arquivo.max()}): {lido.lancamentos.height} "
                f"lançamentos, {lido.saldos.height} saldos, {lido.ignoradas} linha(s) ignorada(s)")
+
+mantidos = []
+if nomes_ruins and delta_table_exists(args.target, "extrato_arquivos"):
+    contas_bank = contas.filter(pl.col("type") == "BANK").select(pl.col("id").alias("account_id"))
+    antes = (read_delta_table(args.target, "extrato_arquivos").filter(pl.col("arquivo").is_in(list(nomes_ruins)))
+             .join(contas_bank, on="account_id", how="semi"))
+    mantidos = antes["arquivo"].to_list()
+    emitido = antes.select("arquivo", "emitido_em")
+    lancamentos.append(read_delta_table(args.target, "extrato").join(emitido, on="arquivo")
+                       .select(*origem, *LANCAMENTOS))
+    saldos.append(read_delta_table(args.target, "extrato_saldos").join(emitido, on="arquivo")
+                  .select(*origem, "dia", pl.col("saldo_do_dia").alias("saldo")))
+    lidos.extend(antes.select("arquivo", "account_id", "emitido_em", "n_lancamentos", "n_saldos",
+                              "linhas_ignoradas").rows())
 
 extrato, dias = juntar(pl.concat(lancamentos, how="diagonal_relaxed"), pl.concat(saldos, how="diagonal_relaxed"))
 por_arquivo = pl.DataFrame(lidos, orient="row", schema={
@@ -97,8 +121,13 @@ if divergentes:
           "do arquivo dos lançamentos do dia; divergente em cleansed.extrato_saldos):"
           + "".join(f" {d}" for d in divergentes))
 nao_fecham = dias.filter(~pl.col("fecha"))["dia"].to_list()
-print(f"extrato: {len(lidos)} arquivo(s) lido(s), {extrato.height} lançamentos, {dias.height} saldos do dia, "
+lidos_agora = len(lidos) - len(mantidos)
+print(f"extrato: {lidos_agora} arquivo(s) lido(s), {extrato.height} lançamentos, {dias.height} saldos do dia, "
       f"{len(nao_fecham)} dia(s) que não fecham" + "".join(f" {d}" for d in nao_fecham))
 if ruins:
     print(f"extrato: AVISO: {len(ruins)} arquivo(s) ruim(ns) ficaram de fora: "
           + "; ".join(f"{nome}: {motivo}" for nome, motivo in ruins))
+if mantidos:
+    print(f"extrato: AVISO: {len(mantidos)} desses arquivo(s) ruim(ns) já tinham sido lidos e mantêm as linhas da "
+          "rodada anterior, nos dias em que são os emitidos mais tarde: "
+          + ", ".join(nome for arquivo, nome in nomes_ruins.items() if arquivo in mantidos))

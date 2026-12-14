@@ -1304,18 +1304,20 @@ LANCAMENTOS_SUSPEITOS_RULES = [
 # repeat it every day). cleansed has them by Pluggy account id, as read (transform_extrato, df-5exw.8); curated
 # adds account_uuid and the owner.
 # A PDF of the folder that was left out (unreadable, or not exactly one BANK account) is the one warning: it
-# stays out until someone acts on it. The key is its position in the folder, never its name.
+# stays out until someone acts on it (a PDF read before keeps last run's rows meanwhile, df-5exw.8.1). The
+# key is its position in the folder, never its name.
 EXTRATOS_RUINS_RULES = [
     ("a statement PDF was left out (unreadable, or its account is not exactly one BANK account)", SUSPICIOUS,
      pl.col("arquivo").is_not_null()),
 ]
+EXTRATO_DUPLICATED_POSITION = "more than one row per account, day and position"
 CLEANSED_EXTRATO_COLUMNS = ["arquivo", "account_id", "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
 CLEANSED_EXTRATO_RULES = [
     expected_columns_rule(CLEANSED_EXTRATO_COLUMNS),
     null_rule("account_id"),
     null_rule("dia"),
     null_rule("valor"),
-    ("more than one row per account, day and position", IMPOSSIBLE, duplicated("account_id", "dia", "ordem")),
+    (EXTRATO_DUPLICATED_POSITION, IMPOSSIBLE, duplicated("account_id", "dia", "ordem")),
 ]
 CLEANSED_EXTRATO_SALDOS_COLUMNS = [
     "account_id", "dia", "arquivo", "saldo_do_dia", "saldo_anterior", "soma_lancamentos", "n_lancamentos",
@@ -1341,7 +1343,7 @@ EXTRATO_RULES = [
     null_rule("account_uuid"),
     null_rule("dia"),
     null_rule("valor"),
-    ("more than one row per account, day and position", IMPOSSIBLE, duplicated("account_uuid", "dia", "ordem")),
+    (EXTRATO_DUPLICATED_POSITION, IMPOSSIBLE, duplicated("account_uuid", "dia", "ordem")),
 ]
 EXTRATO_SALDOS_COLUMNS = [
     "account_uuid", OWNER, "dia", "arquivo", "saldo_do_dia", "saldo_anterior", "soma_lancamentos", "n_lancamentos",
@@ -1386,7 +1388,7 @@ EXTRATO_SEM_LANCAMENTO_COLUMNS = ["arquivo", "account_uuid", "dia", "ordem", "de
 EXTRATO_SEM_LANCAMENTO_RULES = [
     expected_columns_rule(EXTRATO_SEM_LANCAMENTO_COLUMNS),
     null_rule("account_uuid"),
-    ("more than one row per account, day and position", IMPOSSIBLE, duplicated("account_uuid", "dia", "ordem")),
+    (EXTRATO_DUPLICATED_POSITION, IMPOSSIBLE, duplicated("account_uuid", "dia", "ordem")),
 ]
 ACERTO_POR_MOTIVO_COLUMNS = ["motivo", "n", "n_no_extrato", "n_fora_do_extrato"]
 ACERTO_POR_MOTIVO_RULES = [

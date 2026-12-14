@@ -25,7 +25,8 @@ server (the PC Finanças app, the other writer, was deleted in df-8x0m.23.61): `
 ([Finanças](casa.ninho.financasNinho.md)). Who sent a file is kept in the app database, not in the folder. The upload
 refuses with the pipeline's own reader before the file is named (unknown layout,
 not exactly one BANK account, same period of the account already sent), because a PDF the task cannot read is
-left out of every later run, with a data notice, until someone moves it (df-5exw.8).
+left out of every later run, with a data notice, until someone moves it (df-5exw.8); one that was read
+before and turned bad keeps the days it had proved (df-5exw.8.1).
 
 ## What it does, and what not
 
