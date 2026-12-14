@@ -27,6 +27,7 @@ TOOLING = (
     "test_beads_avisos_financas.py",  # the finance job's notices become beads of the product
     "test_testloop_affected.py",  # the mutation tool follows the imports of the product's package
     "marca_produto.py", "test_marca_produto.py",  # the mark of the tests that name the product
+    "test_pr_open.py", "test_pr_watch.py",  # the PR tools push with the finance data and ask ninho's routes
 )
 
 

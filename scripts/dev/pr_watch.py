@@ -200,8 +200,11 @@ class Moving:
 
 
 def excerpt(log: str) -> list[str]:
-    """The lines of a failed log that matter: its error marks, then its tail, without prefixes or colours."""
+    """The lines of a failed log that matter: its error marks, then its tail up to its last `##[error]` (what
+    comes after is the job's own cleanup), without prefixes or colours."""
     lines = [ANSI.sub("", LOG_LINE.sub("", line)).rstrip() for line in log.splitlines()]
+    last = max((i for i, line in enumerate(lines) if line.startswith("##[error]")), default=len(lines) - 1)
+    lines = lines[:last + 1]
     tail = lines[-LOG_TAIL:]
     marks = [line for line in lines[:-LOG_TAIL] if MARK.search(line)][-LOG_MARKS:]
     return [*marks, *(["…"] if marks else []), *tail]

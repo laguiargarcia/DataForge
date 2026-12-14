@@ -335,6 +335,12 @@ def test_the_log_excerpt_keeps_error_marks_and_the_tail_without_prefixes(prefix)
     assert len(lines) == pr_watch.LOG_TAIL + 2  # the mark and the "…" before the tail
 
 
+def test_the_log_excerpt_ends_at_the_last_error_not_at_the_jobs_cleanup():
+    log = "\n".join(["2026-01-01T00:00:00.0Z FAILED t", "2026-01-01T00:00:00.0Z ##[error]Process completed with exit code 1.",
+                      *[f"2026-01-01T00:00:00.0Z Post job cleanup {i}" for i in range(40)]])
+    assert pr_watch.excerpt(log) == ["FAILED t", "##[error]Process completed with exit code 1."]
+
+
 def test_a_log_gh_cannot_give_is_said_in_its_place(monkeypatch):
     monkeypatch.setattr(pr_watch.time, "sleep", lambda s: None)
     monkeypatch.setattr(pr_watch, "gh", lambda *a: (_ for _ in ()).throw(subprocess.CalledProcessError(1, "gh", stderr="gone")))
