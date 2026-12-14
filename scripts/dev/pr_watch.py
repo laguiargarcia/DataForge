@@ -32,6 +32,7 @@ import fcntl
 import json
 import os
 import re
+import shlex
 import signal
 import subprocess
 import sys
@@ -75,6 +76,7 @@ REBUILT = re.compile(r"(?:^|/)(?:\.venv|__pycache__|[^/]+\.egg-info|\.pytest_cac
                      r"node_modules|dist)/$|(?:^|/)\.coverage$")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 SEED = re.compile(r"--randomly-seed=(\d+)")
+FAILED_TEST = re.compile(r"^FAILED (.+?)(?: - .*)?$")  # pytest's summary: `FAILED tests/test_a.py::test_b - why`
 MARK = re.compile(r"##\[error\]|^E\s|^FAILED |^ERROR |Error:|error:|Traceback|AssertionError|What went wrong|surviving")
 FOOTER = ("This report comes from scripts/dev/pr_watch.py, the one PR watcher every session shares. If it broke, "
           "missed something, or you had to ask gh, Sonar or prod again for something it should have said: fix it "
@@ -233,6 +235,28 @@ def failed_log(repo: str, check: dict) -> list[str]:
         return ["(log not read: gh did not answer)"]
 
 
+def orders_lines(check: dict, log: list[str], seed: str) -> list[str]:
+    """How to reproduce a failed `orders` job and, when its log names the tests, the bead the failure becomes
+    (docs/testing.md: an order-dependent failure or a new counterexample is a real finding; df-n8tr8)."""
+    tests = list(dict.fromkeys(m.group(1) for m in map(FAILED_TEST.match, log) if m))
+    files = " ".join(dict.fromkeys(shlex.quote(t.split("::")[0]) for t in tests)) or "<the test's file>"
+    reproduce = (f"pytest {files} -p randomly --randomly-seed={seed} --hypothesis-profile=explore "
+                 f"--hypothesis-seed={seed}")
+    lines = [f"  `orders` runs the suite in another random order (and Hypothesis' explore profile): a test that "
+             f"passed in `tests` and fails here depends on the order or on a new example. Reproduce: `{reproduce}`."]
+    if tests:
+        more = f" (+{len(tests) - 1})" if len(tests) > 1 else ""
+        title = f"Instável: {tests[0]}{more} falha no {name(check)} com a seed {seed}"
+        about = (f"O job {name(check)} ({check.get('detailsUrl') or '?'}) falhou com --randomly-seed={seed} e o perfil "
+                 f"explore do Hypothesis: {', '.join(tests)}. Passou no job tests, então depende da ordem (estado de "
+                 f"módulo, variável de ambiente, arquivo que sobrou) ou de um exemplo novo. Reproduz: {reproduce}")
+        done = "o comando de reprodução passa, com o vazamento corrigido ou o contraexemplo como teste fixo"
+        lines.append("  The bead it becomes, to check and run (c4: the test's box, when it has one):\n    bd create "
+                     f"{shlex.quote(title)} -t bug -p 2 -l erro:instavel,ci,origem:defeito,vol:1,inc:2,c4:transversal "
+                     f"-d {shlex.quote(about)} --acceptance {shlex.quote(done)}")
+    return lines
+
+
 def checks_lines(repo: str, rollup: list[dict], merged: bool = False) -> list[str]:
     """The checks of a head; `merged`: auto-merge merged without waiting for the jobs still pending, none required."""
     bad, still = [c for c in rollup if failed(c)], [c for c in rollup if pending(c)]
@@ -242,10 +266,7 @@ def checks_lines(repo: str, rollup: list[dict], merged: bool = False) -> list[st
         log = failed_log(repo, check)
         lines.extend(f"    {line}" for line in log)
         if name(check).startswith("orders") and (seed := next((m for m in map(SEED.search, log) if m), None)):
-            lines.append(f"  `orders` runs the suite in another random order (and Hypothesis' explore profile): a test "
-                         "that passed in `tests` and fails here depends on the order or on a new example. Reproduce: "
-                         f"`pytest <the test's file> -p randomly --randomly-seed={seed.group(1)} "
-                         f"--hypothesis-profile=explore --hypothesis-seed={seed.group(1)}`.")
+            lines += orders_lines(check, log, seed.group(1))
     lines += [f"… {name(c)}: {result(c).lower()} since {c.get('startedAt') or '?'}"
               f"{' (not required: the merge did not wait for it)' if merged else ''}" for c in still]
     reruns = sorted({m.group(1) for c in bad if (m := JOB_URL.search(c.get("detailsUrl") or ""))})

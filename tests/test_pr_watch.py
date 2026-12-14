@@ -2,6 +2,7 @@
 import importlib.util
 import io
 import json
+import shlex
 import signal
 import subprocess
 import sys
@@ -379,7 +380,34 @@ def test_a_failed_orders_job_gives_its_seed_and_how_to_reproduce(fake, monkeypat
     monkeypatch.setattr(f, "_api", lambda args: log)
     text = stopped()
     assert "    Using --randomly-seed=4242\n    …" in text
-    assert "--randomly-seed=4242 --hypothesis-profile=explore --hypothesis-seed=4242" in text
+    assert ("`pytest tests/test_a.py -p randomly --randomly-seed=4242 --hypothesis-profile=explore "
+            "--hypothesis-seed=4242`") in text
+
+
+def test_a_failed_orders_job_gives_the_bead_its_failure_becomes(fake, monkeypatch):
+    """df-n8tr8: the `bd create` of the instability bead, ready to check and run."""
+    log = "\n".join(["2026-01-01T00:00:00.0Z Using --randomly-seed=4242",
+                     "2026-01-01T00:00:00.0Z FAILED tests/test_a.py::test_b[x y] - AssertionError: it's 2",
+                     "2026-01-01T00:00:00.0Z FAILED tests/test_c.py::test_d - E", "2026-01-01T00:00:00.0Z ##[error]exit 1"])
+    f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE", job=8)])]))
+    monkeypatch.setattr(f, "_api", lambda args: log)
+    command = next(line for line in stopped().splitlines() if line.startswith("    bd create "))
+    words = shlex.split(command)
+    assert words[2] == "Instável: tests/test_a.py::test_b[x y] (+1) falha no orders (1/2) com a seed 4242"
+    assert words[words.index("-l") + 1] == "erro:instavel,ci,origem:defeito,vol:1,inc:2,c4:transversal"
+    about = words[words.index("-d") + 1]
+    assert "actions/runs/9/job/8" in about
+    assert "tests/test_a.py::test_b[x y], tests/test_c.py::test_d" in about
+    assert "pytest tests/test_a.py tests/test_c.py -p randomly --randomly-seed=4242" in about
+    assert "--acceptance" in words
+
+
+def test_a_failed_orders_log_without_a_failed_test_gives_no_bead(fake, monkeypatch):
+    f = fake(Fake([pr(checks=[check("orders (1/2)", conclusion="FAILURE")])]))
+    monkeypatch.setattr(f, "_api", lambda args: "2026-01-01T00:00:00.0Z Using --randomly-seed=7\n2026-01-01T00:00:00.0Z ##[error]x")
+    text = stopped()
+    assert "pytest <the test's file> -p randomly --randomly-seed=7" in text
+    assert "bd create" not in text
 
 
 def test_a_failed_orders_alone_waits_for_the_run_to_end_and_gives_the_rerun(fake):
