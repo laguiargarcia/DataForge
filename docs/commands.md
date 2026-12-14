@@ -55,9 +55,16 @@ differ and how its tests work.
 dataforge run GetFinance finance_demo                 # the whole pipeline on synthetic data, no .env (~6 s)
 dataforge run GetFinance finance_daily                # the real job: Pluggy fetch, needs a .env (prod)
 pytest ninho/financas/pipeline -m 'not integration'     # the workspace's pipeline tests, fake data (CI job tests-getfinance)
-GETFINANCE_DATA=<win>/ninho-dados/financas/data pytest ninho/financas/pipeline -m integration   # real data, read-only
-GETFINANCE_DATA=<win>/ninho-dados/financas/data git commit -m '... (<issue>)'                 # the guard checks real values
+pytest ninho/financas/pipeline -m integration         # real data (GETFINANCE_DATA), read-only
+git commit -m '... (<issue>)'                          # the guard checks the real values of GETFINANCE_DATA
 ```
+
+A Claude session has `GETFINANCE_DATA` (`<win>/ninho-dados/financas/data`) in every Bash command,
+its subagents' included: the SessionStart hook `scripts/sessions/lifecycle.py` derives it from
+`~/.config/dataforge/prod.env` and writes it to `CLAUDE_ENV_FILE` (df-77r53). A session that set it
+already keeps its own; without prod.env nothing is exported. So a plain `pytest
+ninho/financas/pipeline` also runs the `integration` tests on the real data: keep `-m 'not
+integration'` for the everyday run.
 
 The demo writes the workspace's state folder of the checkout it runs in, `ninho-dados/financas/`
 (`workspaces.yaml`; its `data/`, `dataforge.db` and the demo's `ninho-dados/ninho.db`, all gitignored;
@@ -70,9 +77,9 @@ One leak guard covers the whole repo, the workspace included: `scripts/leakguard
 CI job `leak-scan`). It is the command; its parts are `scripts/leakguard_checkout.py`,
 `leakguard_patterns.py`, `leakguard_values.py` and `leakguard_files.py`, each a mutation target in
 `testloop.toml` with its tests in `tests/test_leakguard_<part>.py` (df-n8ac.36). It reads the real values from `GETFINANCE_DATA`, `.leakguard-workspaces` or the
-main checkout's `ninho-dados/financas/data/` (the finance workspace's state folder), and fails outside CI when it finds none: then set
-`GETFINANCE_DATA` on the command, never `LEAKGUARD_NO_REAL_DATA` on this machine (that waiver is for
-someone with no real data at all). The workspace's own README, section "Leak guard", has the detail.
+main checkout's `ninho-dados/financas/data/` (the finance workspace's state folder), and fails outside CI when it finds none: a
+session has `GETFINANCE_DATA` already (above); a shell outside one sets it on the command, never
+`LEAKGUARD_NO_REAL_DATA` on this machine (that waiver is for someone with no real data at all). The workspace's own README, section "Leak guard", has the detail.
 
 ## Updating prod (Windows)
 
