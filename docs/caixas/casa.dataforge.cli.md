@@ -15,8 +15,8 @@ is in [agendador](agendador.md).
 
 ## What it does, and what not
 
-- **Runs.** `run` runs a job in this process and exits 1 when it failed (`dataforge/cli.py::run`,
-  df-h864). A workspace or job that cannot run is refused first, with exit 2 and nothing written to
+- **Runs.** `run` runs a job in this process, prints each task's status and exits 1 when it failed
+  (`dataforge/cli.py::run`, df-h864), after the first failed task and the end of its output (df-vqiis). A workspace or job that cannot run is refused first, with exit 2 and nothing written to
   `job_runs`, as with `--detach` (`dataforge/run_request.py::load_request`; df-8x0m.23.16). `run --detach` records the run, starts it detached and answers its id as one JSON
   object; `--if-busy refuse` (either form) is refused with exit 3 when another run holds the
   workspace, naming it in `held_by` (default `wait`: queue; df-8x0m.23.56); `run-state [--wait]` answers the state (`dataforge/cli.py::_request_run`, `::run_state_cmd`). `scheduled-run`, which the OS

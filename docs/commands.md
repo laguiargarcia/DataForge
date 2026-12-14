@@ -390,16 +390,21 @@ they are deploy.sh's, with the ninho screens built into the ninho one (df-n8ac.5
 
 Any session may run any prod job to test something, without asking (Lucas, 2026-11-18). Today:
 GetFinance `finance_daily`, `reclassificar`, `backup`. A job's writes (raw partition, cleansed,
-curated, `job_runs`, backup zips) are the pipeline's own, not an experiment's. Run it with prod's own
-DataForge, from WSL (the trigger runs `scheduled-run <ws> <trigger>`; one job is `run`):
+curated, `job_runs`, backup zips) are the pipeline's own, not an experiment's. Run it from the clone
+or a worktree, with nothing to build by hand (df-vqiis):
 
 ```bash
-powershell.exe -NoProfile -NonInteractive -Command \
-  "$env:DATAFORGE_HOME='<WIN>'; & '<WIN>\.venv-prod\Scripts\dataforge.exe' run <workspace> <job>"
+scripts/prod/run-job.sh GetFinance finance_daily
 ```
 
-- Not between 05:30 and 06:30 (the daily trigger), not on Sunday near 10:00 (the backup trigger),
-  and not while a deploy runs.
+It runs `dataforge run <workspace> <job>` of prod's `.venv-prod` with `DATAFORGE_HOME` at prod
+(from `~/.config/dataforge/prod.env`), waits for the end and prints each task's status, the first
+failed task with the end of its output, and the run's status as the last line. It refuses, running
+nothing, in the closed windows (05:30-06:30, the daily trigger; Sunday 09:30-10:30, the backup;
+Brasilia time, `scripts/prod/closed-window.sh`, which the deploy shares; exit 5) and while a deploy
+runs (exit 4). Its other exit codes are `dataforge run`'s: 0 success, 1 failed, 3 the workspace is
+busy. A run's history is in the run's own output: no need to read `dataforge.db` by hand.
+
 - A second `finance_daily` fetch in a UTC day is appended to that day's raw file as a fetch of its
   own (df-5exw.1): nothing is lost or overwritten.
 - `backup` keeps the 8 newest zips, so each manual run pushes the oldest weekly one out.
