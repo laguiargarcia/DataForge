@@ -113,6 +113,8 @@ ninho/financas/pipeline/docs/workbook.md
 node_modules/
 test-results/
 playwright-report/
+# the JSON report the local rtk wrapper writes when it runs vitest
+.vitest/
 
 # ── Narrow whitelists (MUST stay last; negations override the broad ignores above) ──
 arquitetura/dist/
