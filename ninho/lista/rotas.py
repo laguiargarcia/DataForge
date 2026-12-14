@@ -1,10 +1,10 @@
-"""The routes of the list under ``/api/lista``. The server mounts this router behind the login, for
-people who have the module ``lista``; here the calls of ``itens`` are only translated to HTTP."""
+"""The routes of the shopping lists under ``/api/lista``. The server mounts this router behind the
+login, for people who have the module ``lista``; here the calls of ``itens`` are only translated to HTTP."""
 import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, StrictBool, StrictInt
 
 from ninho.lista import itens
 from ninho.servidor.dependencias import Pessoa, conexao
@@ -16,29 +16,98 @@ Conexao = Annotated[sqlite3.Connection, Depends(conexao)]
 
 class NovoItem(BaseModel):
     texto: str
+    lista_id: str | None = None   # without it: the first open list, for the screen from before the lists
 
 
 class Marca(BaseModel):
     comprado: bool
 
 
-def _ausente() -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, "item não encontrado")
+class Limpeza(BaseModel, extra="forbid"):
+    lista_id: str | None = None
+
+
+class NovaLista(BaseModel, extra="forbid"):   # a misspelt field is 422, not silently ignored
+    nome: str
+    icone: str
+    cor: str
+    fixada: StrictBool = False
+    arquivada: StrictBool = False
+
+
+class EdicaoLista(BaseModel, extra="forbid"):
+    nome: str | None = None
+    icone: str | None = None
+    cor: str | None = None
+    fixada: StrictBool | None = None
+    arquivada: StrictBool | None = None
+    ordem: StrictInt | None = None
+
+
+def _ausente(mensagem: str = "item não encontrado") -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, mensagem)
+
+
+def _lista_ausente() -> HTTPException:
+    return _ausente("lista não encontrada")
+
+
+def _invalido(erro: itens.Invalido) -> HTTPException:
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro))
+
+
+@rotas.get("/listas")
+def listar_listas(conn: Conexao) -> dict:
+    """Every list, in its order."""
+    return {"listas": itens.listar_listas(conn)}
+
+
+@rotas.post("/listas", status_code=status.HTTP_201_CREATED)
+def criar_lista(corpo: NovaLista, conn: Conexao) -> dict:
+    try:
+        return itens.criar_lista(conn, corpo.model_dump())
+    except itens.Invalido as erro:
+        raise _invalido(erro) from erro
+
+
+@rotas.patch("/listas/{lista_id}")
+def editar_lista(lista_id: str, corpo: EdicaoLista, conn: Conexao) -> dict:
+    """Change the name, icon, colour, pinned, archived or its place; only the fields sent change."""
+    try:
+        return itens.editar_lista(conn, lista_id, corpo.model_dump(exclude_unset=True))
+    except itens.Invalido as erro:
+        raise _invalido(erro) from erro
+    except itens.Ausente as erro:
+        raise _lista_ausente() from erro
+
+
+@rotas.delete("/listas/{lista_id}", status_code=status.HTTP_204_NO_CONTENT)
+def apagar_lista(lista_id: str, conn: Conexao) -> None:
+    """Delete an empty list; one with items is 422."""
+    try:
+        itens.apagar_lista(conn, lista_id)
+    except itens.Invalido as erro:
+        raise _invalido(erro) from erro
+    except itens.Ausente as erro:
+        raise _lista_ausente() from erro
 
 
 @rotas.get("/itens")
 def listar(conn: Conexao) -> dict:
-    """Every item: the ones to buy first (newest on top), then the bought ones."""
+    """Every item of every list, each with its lista_id: the ones to buy first (newest on top), then
+    the bought ones."""
     return {"itens": itens.listar(conn)}
 
 
 @rotas.post("/itens", status_code=status.HTTP_201_CREATED)
 def adicionar(corpo: NovoItem, conn: Conexao, quem: Pessoa) -> dict:
-    """The new item, with the name of the person logged in as who added it."""
+    """The new item on its list, with the name of the person logged in as who added it."""
     try:
-        return itens.adicionar(conn, corpo.texto, quem["nome"])
+        return itens.adicionar(conn, corpo.texto, quem["nome"], corpo.lista_id)
     except itens.Invalido as erro:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro)) from erro
+        raise _invalido(erro) from erro
+    except itens.Ausente as erro:
+        raise _lista_ausente() from erro
 
 
 @rotas.patch("/itens/{id_}")
@@ -58,5 +127,9 @@ def apagar(id_: str, conn: Conexao) -> None:
 
 
 @rotas.post("/limpar-comprados")
-def limpar_comprados(conn: Conexao) -> dict:
-    return {"apagados": itens.limpar_comprados(conn)}
+def limpar_comprados(conn: Conexao, corpo: Limpeza | None = None) -> dict:
+    """Delete the bought items of the list sent (an unknown one is 404), or of every list without one."""
+    try:
+        return {"apagados": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
+    except itens.Ausente as erro:
+        raise _lista_ausente() from erro

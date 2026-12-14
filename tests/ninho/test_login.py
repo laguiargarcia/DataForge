@@ -55,7 +55,11 @@ LISTA = [("GET", "/api/lista/itens", None, 200),
          ("POST", "/api/lista/itens", {"texto": "pão"}, 201),
          ("PATCH", "/api/lista/itens/{id}", {"comprado": True}, 200),
          ("DELETE", "/api/lista/itens/{id}", None, 204),
-         ("POST", "/api/lista/limpar-comprados", None, 200)]
+         ("POST", "/api/lista/limpar-comprados", None, 200),
+         ("GET", "/api/lista/listas", None, 200),
+         ("POST", "/api/lista/listas", {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"}, 201),
+         ("PATCH", "/api/lista/listas/{compras}", {"fixada": True}, 200),
+         ("DELETE", "/api/lista/listas/{compras}", None, 204)]
 DESEJOS = [("GET", "/api/desejos", None, 200),
            ("POST", "/api/desejos", {"titulo": "bicicleta", "lista_id": "{lista}"}, 201),
            ("PATCH", "/api/desejos/{desejo}", {"realizado": True}, 200),
@@ -117,7 +121,7 @@ def servidor(banco, tmp_path, monkeypatch):
 
 def _pedir(servidor, banco, rota, auth):
     _, metodo, caminho, corpo, _ = rota
-    if "{" in caminho or "{" in str(corpo):   # an item, a wish of ana, a note and an empty list that exist, so the route answers its own success
+    if "{" in caminho or "{" in str(corpo):   # an item, a wish of ana, a note and empty lists that exist, so the route answers its own success
         with banco_do_app.aberto(banco) as conn:
             ana = pessoas.achar(conn, "ana")[0]["id"]
             casa = desejos.Casa({ana: "ana"}, {ana})
@@ -126,7 +130,8 @@ def _pedir(servidor, banco, rota, auth):
             lista = desejos.criar_lista(conn, {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples",
                                                "dono": None}, ana, casa)
             valores = {"id": itens.adicionar(conn, "leite", "ana")["id"], "desejo": desejo["id"],
-                       "anotacao": desejo["anotacoes"][0]["id"], "lista": lista["id"]}
+                       "anotacao": desejo["anotacoes"][0]["id"], "lista": lista["id"],
+                       "compras": itens.criar_lista(conn, {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"})["id"]}
             caminho = caminho.format(**valores)
             corpo = corpo and {k: v.format(**valores) if isinstance(v, str) else v for k, v in corpo.items()}
     if caminho.startswith("/api/financas/extratos?"):   # the upload: the raw PDF, not JSON
