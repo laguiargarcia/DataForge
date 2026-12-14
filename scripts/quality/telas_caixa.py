@@ -7,7 +7,7 @@ xxxLogica.ts (df-fghwr).
 
 The pre-commit hook passes the staged files of ninho/telas/src; they are checked together with the
 versioned ones (`git ls-files`), since a new file can clash with one already there. Exits 1 and names
-each clashing set; tests/test_ci_telas_build.py runs the same check on the checkout's files.
+each clashing set; tests/test_ci_telas_build.py tests it and runs it on the checkout.
 """
 
 import subprocess
