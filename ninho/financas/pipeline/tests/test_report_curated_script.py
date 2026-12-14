@@ -17,6 +17,7 @@ from polars.testing import assert_frame_equal
 
 from tests._delta_util import read, run_script, seed
 
+from ninho.financas.publicadas import PUBLICADAS
 from ninho.financas.relatorio.cartao_listas import itens_proxima_fatura, parcelas_ativas, ultimo_mes
 from ninho.financas.regras.edicao import abrir, semear_donos
 from ninho.financas.relatorio.report_lib import cartao_per_month, extend_liquidity_v3, investimentos_per_month, liquidity_per_month
@@ -49,6 +50,8 @@ _POS = {"holding_uuid": pl.String, "snapshot_date": pl.Date, "invested_amount": 
 _HOLD = {"holding_uuid": pl.String, "pluggy_holding_id": pl.String, "name": pl.String, "type": pl.String,
          "subtype": pl.String, "issuer": pl.String, "institution": pl.String, "due_date": pl.Date,
          "pessoa": pl.String}
+# A conferência pelo saldo sem nenhum saldo contraditório: o caixa é o do banco (df-27rx1).
+SEM_CONFERENCIA = pl.DataFrame(schema=PUBLICADAS["conferencia_saldo"])
 _CONTA = {"account_uuid": pl.String, "pluggy_account_id": pl.String, "name": pl.String, "institution": pl.String,
           "type": pl.String, "currency": pl.String, "pessoa": pl.String}
 
@@ -74,7 +77,7 @@ def _dim_account(donos):
 def _semear(tmp_path, tabelas, donos):
     """O curated, o dicionário das fixtures e o dono de cada conta (no banco de edições, que o classify lê, e no
     dim_account, que o report lê), como a diária deixa os dois."""
-    for tabela, df in (tabelas | {"dim_account": _dim_account(donos)}).items():
+    for tabela, df in ({"conferencia_saldo": SEM_CONFERENCIA} | tabelas | {"dim_account": _dim_account(donos)}).items():
         seed(tmp_path, "curated", tabela, df)
     run_script("report", "carga_inicial_edicao", _CARGA, tmp_path)
     with closing(abrir(tmp_path / "banco_app")) as conn:
@@ -186,6 +189,7 @@ def _antes(tabelas, classificada):
     """O report de antes das pessoas: as mesmas funções sobre as tabelas inteiras (report_curated.py até
     df-8x0m.23.6.8.5)."""
     fact, snap, fatura = tabelas["fact_transaction"], tabelas["fact_balance_snapshot"], tabelas["fact_fatura_mes"]
+    conferencia = tabelas.get("conferencia_saldo", SEM_CONFERENCIA).drop("pessoa")
     cartao = cartao_per_month(snap, fatura, fact)
     corrigidas = classificada.filter(pl.col("corrigida")).select("id", "subcategoria")
     invest = investimentos_per_month(fact, tabelas["fact_investment_position"], corrigidas, tabelas["dim_investment"])
@@ -195,7 +199,7 @@ def _antes(tabelas, classificada):
         "report_saude_categoria": saude_por_categoria(classificada),
         "report_parcelas": parcelas_ativas(fact, classificada, fatura, mes),
         "report_fatura_itens": itens_proxima_fatura(classificada, fatura, mes),
-        "report_liquidity": extend_liquidity_v3(liquidity_per_month(snap, fact), cartao, invest),
+        "report_liquidity": extend_liquidity_v3(liquidity_per_month(snap, fact, conferencia), cartao, invest),
         "report_cartao": cartao,
         "report_investimentos": invest,
     }

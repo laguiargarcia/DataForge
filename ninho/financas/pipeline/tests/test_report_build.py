@@ -1,6 +1,10 @@
 import polars as pl
 from datetime import date
 from ninho.financas.relatorio.report_lib import liquidity_per_month
+from ninho.financas.publicadas import PUBLICADAS
+
+# Nenhum saldo contraditório: o caixa é o do banco (df-27rx1).
+SEM_CONFERENCIA = pl.DataFrame(schema=PUBLICADAS["conferencia_saldo"])
 
 def test_latest_snapshot_per_account_summed():
     # two snapshots same month/account → only the latest counts
@@ -13,7 +17,7 @@ def test_latest_snapshot_per_account_summed():
         "card_outstanding": [0.0, 0.0, 115.40],
     })
     fact = pl.DataFrame({"date": [date(2026,6,5)], "account_type": ["BANK"], "amount_signed": [-1245.43]})
-    out = liquidity_per_month(snap, fact).filter(pl.col("anomes_key")==202606).row(0, named=True)
+    out = liquidity_per_month(snap, fact, SEM_CONFERENCIA).filter(pl.col("anomes_key")==202606).row(0, named=True)
     assert out["cash_disponivel"] == 2874.15
     assert out["caixa_saldo"] == 2874.15
     assert out["card_outstanding"] == 115.40
@@ -25,7 +29,7 @@ def test_no_snapshot_month_blank():
                          "account_type":["BANK"],"available":[100.0],"balance":[100.0],
                          "card_outstanding":[0.0]})
     fact = pl.DataFrame({"date": [date(2026,5,1)], "account_type":["BANK"], "amount_signed":[-5.0]})
-    out = liquidity_per_month(snap, fact)
+    out = liquidity_per_month(snap, fact, SEM_CONFERENCIA)
     assert 202605 not in out["anomes_key"].to_list()   # no fabricated carry-forward
 
 def test_snapshot_month_no_bank_outflow_saidas_zero():
@@ -41,7 +45,7 @@ def test_snapshot_month_no_bank_outflow_saidas_zero():
     fact = pl.DataFrame({"date": pl.Series([], dtype=pl.Date),
                          "account_type": pl.Series([], dtype=pl.String),
                          "amount_signed": pl.Series([], dtype=pl.Float64)})
-    out = liquidity_per_month(snap, fact).row(0, named=True)
+    out = liquidity_per_month(snap, fact, SEM_CONFERENCIA).row(0, named=True)
     assert out["saidas_conta"] == 0.0
 
 def test_empty_snap_returns_empty_with_schema():
@@ -54,6 +58,50 @@ def test_empty_snap_returns_empty_with_schema():
         "card_outstanding": pl.Series([], dtype=pl.Float64),
     })
     fact = pl.DataFrame({"date": [date(2026,6,1)], "account_type": ["BANK"], "amount_signed": [-10.0]})
-    out = liquidity_per_month(snap, fact)
+    out = liquidity_per_month(snap, fact, SEM_CONFERENCIA)
     assert len(out) == 0
-    assert set(out.columns) == {"anomes_key","mes_ano","cash_disponivel","caixa_saldo","card_outstanding","saldo_disponivel","saidas_conta"}
+    assert set(out.columns) == {"anomes_key","mes_ano","cash_disponivel","caixa_saldo","card_outstanding","saldo_disponivel","saidas_conta","caixa_corrigido"}
+
+
+def _conferencia(*linhas):
+    # Intervalos de conferencia_saldo: (conta, coletado_em, saldo_ate, saldo_contraditorio, saldo_calculado).
+    base = {c: None for c in SEM_CONFERENCIA.columns}
+    return pl.DataFrame([base | {"account_uuid": conta, "coletado_em": dia, "saldo_ate": saldo,
+                                 "saldo_contraditorio": contraditorio, "saldo_calculado": calculado}
+                         for conta, dia, saldo, contraditorio, calculado in linhas], schema=SEM_CONFERENCIA.schema)
+
+
+def _caixa(saldos, conferencia):
+    # saldos: (conta, dia, saldo) de snapshots BANK; o caixa e a marca de corrigido do mês de junho.
+    snap = pl.DataFrame([{"account_uuid": c, "snapshot_date": d, "account_type": "BANK", "available": v,
+                          "balance": v, "card_outstanding": None} for c, d, v in saldos],
+                        schema={"account_uuid": pl.String, "snapshot_date": pl.Date, "account_type": pl.String,
+                                "available": pl.Float64, "balance": pl.Float64, "card_outstanding": pl.Float64})
+    fact = pl.DataFrame({"date": pl.Series([], dtype=pl.Date), "account_type": pl.Series([], dtype=pl.String),
+                         "amount_signed": pl.Series([], dtype=pl.Float64)})
+    out = liquidity_per_month(snap, fact, conferencia).row(0, named=True)
+    return out["caixa_saldo"], out["cash_disponivel"], out["caixa_corrigido"]
+
+
+def test_saldo_contraditorio_conta_pelo_calculado():
+    # df-27rx1, com valores falsos: o banco manda -40 numa conta e a conferência calcula 0; a outra conta soma 25.
+    conf = _conferencia(("a", date(2026, 6, 14), 90.0, False, 90.0), ("a", date(2026, 6, 15), -40.0, True, 0.0))
+    assert _caixa([("a", date(2026, 6, 15), -40.0), ("b", date(2026, 6, 15), 25.0)], conf) == (25.0, 25.0, True)
+
+
+def test_dia_que_repete_o_snapshot_contraditorio_tambem_corrige():
+    # Sem snapshot novo no dia 16, a coleta repete o de 15: o intervalo mais novo ainda é o dele.
+    conf = _conferencia(("a", date(2026, 6, 15), -40.0, True, 0.0))
+    assert _caixa([("a", date(2026, 6, 16), -40.0)], conf) == (0.0, 0.0, True)
+
+
+def test_snapshot_que_a_conferencia_nao_viu_vale_como_veio():
+    # A conferência falhou na rodada: o snapshot do dia tem outro saldo que o do intervalo mais novo.
+    conf = _conferencia(("a", date(2026, 6, 15), -40.0, True, 0.0))
+    assert _caixa([("a", date(2026, 6, 16), -55.0)], conf) == (-55.0, -55.0, False)
+
+
+def test_intervalo_novo_que_nao_contradiz_vence_o_antigo():
+    # Um contraditório antigo com o mesmo saldo não vale para um snapshot mais novo que o banco não contradiz.
+    conf = _conferencia(("a", date(2026, 6, 10), -40.0, True, 0.0), ("a", date(2026, 6, 15), -40.0, False, -40.0))
+    assert _caixa([("a", date(2026, 6, 15), -40.0)], conf) == (-40.0, -40.0, False)

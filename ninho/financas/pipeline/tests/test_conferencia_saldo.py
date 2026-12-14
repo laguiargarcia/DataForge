@@ -72,8 +72,58 @@ def test_intervalo_que_fecha():
         "account_id": BANK, "de": _utc(DE), "ate": _utc(ATE), "coletado_em": date(2026, 6, 2),
         "saldo_de": 100.0, "saldo_ate": 70.0,
         "variacao_saldo": -30.0, "soma_lancamentos": -30.0, "n_lancamentos": 1, "diferenca": 0.0,
-        "diferenca_acumulada": 0.0, "estado": FECHA,
+        "diferenca_acumulada": 0.0, "estado": FECHA, "saldo_contraditorio": False, "saldo_calculado": 70.0,
     }]
+
+
+def _snap_cheque(day, balance, usado="0", acima="0"):
+    # Um snapshot BANK com o bankData do Pluggy (o texto do dict, como o raw guarda): o cheque especial usado e o
+    # valor acima do limite; None quando o banco não manda o campo.
+    return {**_snap(BANK, f"2026-06-{day:02d}T19:00:00.000Z", balance),
+            "bankData": f"{{'closingBalance': {balance}, 'overdraftContractedLimit': 100, "
+                        f"'overdraftUsedLimit': {usado}, 'unarrangedOverdraftAmount': {acima}}}"}
+
+
+def _calculo(*snaps, txns=()):
+    out = _conferir(_accounts(*snaps), _transactions(*txns))
+    return out.select("saldo_ate", "saldo_contraditorio", "saldo_calculado").rows()
+
+
+def test_saldo_negativo_sem_cheque_especial_usado_e_contraditorio():
+    # df-27rx1, o caso de 14/12/2026 com valores falsos: os lançamentos zeram a conta, o banco manda -40 e diz que
+    # não usou cheque especial. O saldo calculado é o anterior mais os lançamentos: zero.
+    assert _calculo(_snap_cheque(1, 90.0), _snap_cheque(2, -40.0),
+                    txns=[_txn("t1", BANK, "2026-06-02", -90.0, quando="2026-06-02T12:00:00Z")]) == [(-40.0, True, 0.0)]
+
+
+def test_saldo_negativo_coberto_pelo_cheque_especial_vale():
+    # A conta ficou mesmo negativa: o cheque especial usado (dentro e acima do limite) cobre o negativo.
+    assert _calculo(_snap_cheque(1, 90.0), _snap_cheque(2, -40.0, usado="30", acima="10"),
+                    txns=[_txn("t1", BANK, "2026-06-02", -130.0, quando="2026-06-02T12:00:00Z")]) == [(-40.0, False, -40.0)]
+
+
+def test_sem_os_campos_do_cheque_especial_o_saldo_vale_como_veio():
+    # Outro banco, ou um registro sem os campos: não há como saber.
+    assert _calculo(_snap_cheque(1, 90.0), _snap_cheque(2, -40.0, usado="None", acima="None")) == [(-40.0, False, -40.0)]
+    assert _calculo(_snap(BANK, DE, 90.0), _snap(BANK, ATE, -40.0)) == [(-40.0, False, -40.0)]
+
+
+def test_saldo_calculado_segue_enquanto_o_banco_contradiz():
+    # Dois snapshots seguidos contraditórios: o segundo parte do calculado do primeiro, não do saldo do banco.
+    assert _calculo(_snap_cheque(1, 90.0), _snap_cheque(2, -40.0), _snap_cheque(3, -40.0), _snap_cheque(4, 15.0),
+                    txns=[_txn("t1", BANK, "2026-06-02", -90.0, quando="2026-06-02T12:00:00Z"),
+                          _txn("t2", BANK, "2026-06-03", 20.0, quando="2026-06-03T12:00:00Z")]) == [
+        (-40.0, True, 0.0), (-40.0, True, 20.0), (15.0, False, 15.0)]
+
+
+@settings(max_examples=60, deadline=None)
+@given(saldos=st.lists(st.floats(-500, 500, allow_nan=False).map(lambda v: round(v, 2)), min_size=2, max_size=6))
+def test_sem_contradicao_o_calculado_e_o_saldo_do_banco(saldos):
+    # Propriedade: o saldo calculado só difere do banco num snapshot contraditório.
+    snaps = [_snap_cheque(d, v, usado=str(max(-v, 0.0))) for d, v in enumerate(saldos, 1)]
+    for saldo, contraditorio, calculado in _calculo(*snaps):
+        assert not contraditorio
+        assert calculado == saldo
 
 
 def test_linha_de_aplicacao_automatica_nao_entra_na_soma():

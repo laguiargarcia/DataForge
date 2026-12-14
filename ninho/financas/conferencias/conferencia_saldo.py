@@ -21,6 +21,13 @@ Cada intervalo tem um `estado`:
 - explicado: um intervalo nao_fecha ou em_aberto que o dono marcou como divergência explicada (df-y26v, a
   tabela explicacoes das edições, via aplicar_explicacoes), enquanto a diferença for a da marcação;
 - nao_fecha: o resto.
+Saldo contraditório (df-27rx1): um saldo negativo que o cheque especial usado, no mesmo registro do banco
+(bankData.overdraftUsedLimit + unarrangedOverdraftAmount), não cobre não existe: o banco não deixa a conta
+ficar negativa sem usar o cheque especial. Em 14/12/2026 o Pluggy mandou um saldo assim, e o banco mostrava
+zero. O snapshot fica `saldo_contraditorio`, e `saldo_calculado` é o último saldo não contraditório da conta
+mais os lançamentos desde ele; num snapshot que não é contraditório é o próprio saldo. Sem os dois campos do
+cheque especial (outro banco, ou o registro não os traz) não se sabe, e o saldo vale como veio.
+
 A `diferenca` crua fica sempre na linha, e `coletado_em` é o dia em que o snapshot `ate` chegou pela
 primeira vez (a regra do aviso, em functions.py, olha se o snapshot mais novo da conta chegou na rodada).
 
@@ -56,6 +63,8 @@ COLUNAS = {
     "diferenca": pl.Float64,
     "diferenca_acumulada": pl.Float64,
     "estado": pl.String,
+    "saldo_contraditorio": pl.Boolean,
+    "saldo_calculado": pl.Float64,
 }
 
 
@@ -70,24 +79,38 @@ def instante(col: str) -> pl.Expr:
     return com_fuso.str.to_datetime("%Y-%m-%dT%H:%M:%S%.f%:z", time_unit="us", time_zone="UTC", strict=False)
 
 
+def _campo_bank_data(campo: str) -> pl.Expr:
+    # Um número de bankData, que o raw guarda como o texto do dict do Pluggy ({'campo': 1.5, ...}); nulo
+    # quando o campo falta ou é None.
+    return pl.col("bankData").str.extract(rf"'{campo}': (-?[0-9.]+)").cast(pl.Float64, strict=False)
+
+
 def _snapshots(accounts_raw: pl.DataFrame) -> pl.DataFrame:
     # Um snapshot por (conta BANK, updatedAt): coletas que repetem o updatedAt são o mesmo snapshot. O saldo
     # é o da coleta mais nova; coletado_em é o dia da primeira coleta que o trouxe (uma coleta que só
     # repete o updatedAt não é snapshot novo). Um snapshot sem updatedAt legível ou sem saldo não tem como
     # entrar na conta.
+    # O cheque especial usado vem do bankData da mesma coleta (nulo sem ele; ver saldo contraditório).
+    if "bankData" not in accounts_raw.columns:
+        accounts_raw = accounts_raw.with_columns(pl.lit(None, dtype=pl.String).alias("bankData"))
     return (
         accounts_raw.filter(pl.col("type") == "BANK")
         .select(
             pl.col("id").alias("account_id"),
             instante("updatedAt").alias("ate"),
             pl.col("balance").cast(pl.Float64, strict=False).alias("saldo_ate"),
+            (_campo_bank_data("overdraftUsedLimit") + _campo_bank_data("unarrangedOverdraftAmount"))
+            .alias("cheque_usado"),
             pl.col("ingested_at"),
             pl.col("ingested_at").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("coletado_em"),
         )
         .drop_nulls(["ate", "saldo_ate"])
         .sort("account_id", "ate", "ingested_at")
         .group_by("account_id", "ate", maintain_order=True)
-        .agg(pl.col("saldo_ate").last(), pl.col("coletado_em").min())
+        .agg(pl.col("saldo_ate").last(), pl.col("cheque_usado").last(), pl.col("coletado_em").min())
+        .with_columns(
+            ((pl.col("saldo_ate") < -TOLERANCIA) & (pl.col("saldo_ate") + pl.col("cheque_usado") < -TOLERANCIA))
+            .fill_null(False).alias("saldo_contraditorio"))
     )
 
 
@@ -156,9 +179,24 @@ def conferencia_saldo(accounts_raw: pl.DataFrame, transactions: pl.DataFrame) ->
         .sort("account_id", "ate")
         .with_columns(pl.col("diferenca").cum_sum().over("account_id").round(2).alias("diferenca_acumulada"))
     )
-    estados = [e for _, conta in out.group_by("account_id", maintain_order=True)
-               for e in _estados(conta["diferenca"].to_list())]
-    return out.with_columns(pl.Series("estado", estados, dtype=pl.String)).select(list(COLUNAS)).cast(COLUNAS)
+    estados, calculados = [], []
+    for _, conta in out.group_by("account_id", maintain_order=True):
+        estados += _estados(conta["diferenca"].to_list())
+        calculados += _calculados(conta["saldo_de"][0], conta["saldo_ate"].to_list(),
+                                  conta["soma_lancamentos"].to_list(), conta["saldo_contraditorio"].to_list())
+    return out.with_columns(pl.Series("estado", estados, dtype=pl.String),
+                            pl.Series("saldo_calculado", calculados, dtype=pl.Float64),
+                            ).select(list(COLUNAS)).cast(COLUNAS)
+
+
+def _calculados(saldo_inicial: float, saldos: list[float], somas: list[float], contraditorios: list[bool]) -> list[float]:
+    # O saldo calculado de cada snapshot de uma conta, na ordem: o do banco quando não é contraditório; senão o
+    # calculado do anterior mais os lançamentos do intervalo. O primeiro intervalo parte do saldo_de dele.
+    calculados, anterior = [], saldo_inicial
+    for saldo, soma, contraditorio in zip(saldos, somas, contraditorios, strict=True):
+        anterior = round(anterior + soma, 2) if contraditorio else saldo
+        calculados.append(anterior)
+    return calculados
 
 
 def aplicar_explicacoes(conferencia: pl.DataFrame, explicacoes: pl.DataFrame) -> pl.DataFrame:

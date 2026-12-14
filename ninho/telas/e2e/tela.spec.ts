@@ -103,7 +103,7 @@ test('o Resumo mostra os totais do mês, abre o detalhe de uma categoria e vai �
   await expect(page).toHaveURL(/\?mes=2026-05$/)
 })
 
-const RESUMO_VAZIO = { mes: MES, entrou: null, saiu: null, sobrou: null, fatura: null, na_conta: null, investido: null, categorias: [] }
+const RESUMO_VAZIO = { mes: MES, entrou: null, saiu: null, sobrou: null, fatura: null, na_conta: null, na_conta_corrigido: false, investido: null, categorias: [] }
 const resumoDe = (mes: string, categoria: string, parcela: number | null) => ({
   ...RESUMO_VAZIO, mes, entrou: 100, saiu: 50, sobrou: 50, fatura: 10, na_conta: 20, investido: 30,
   categorias: [{ grupo: 'Fixo', categoria, valor: 50, parcela, largura: 0, transacoes: [] }],
@@ -114,6 +114,16 @@ test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async (
   await page.goto(`?mes=${MES}&parte=resumo`)
   await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
+})
+
+test('no Resumo, o Na conta calculado pelos lançamentos diz isso, e o do banco não diz nada', async ({ page }) => {
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByText('Na conta')).toBeVisible()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toHaveCount(0)
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_corrigido: true } }))
+  await page.reload()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toBeVisible()
 })
 
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {
