@@ -23,7 +23,7 @@ database lives in the clone's `.beads`, backed up to C: by the `dataforge-beads-
 git clone git@github.com:<owner>/DataForge.git ~/src/DataForge && cd ~/src/DataForge
 uv sync --frozen                                      # runtime + groups dev, quality and produto (ninho), both packages editable
 .venv/bin/pre-commit install                          # gitleaks, leakguard (files and commit message), quality gate, target marks, the C4 checks (`scripts/arquitetura/conferir.py`); post-merge: the prod deploy ("Updating prod")
-printf '%s\n' <win>/workspaces/GetFinance > .leakguard-workspaces   # commits checked against its real values
+printf '%s\n' <win>/ninho-dados/financas > .leakguard-workspaces  # the state folder: commits checked against its real values
 
 # Per task: a worktree with its own venv (uv sync --frozen of its own uv.lock; ~1 s + fetch)
 scripts/dev/new-worktree.sh <issue> <branch> [<base>]  # base defaults to origin/main
@@ -76,7 +76,8 @@ reach them.
 One leak guard covers the whole repo, the workspace included: `scripts/leakguard.py` (pre-commit and
 CI job `leak-scan`). It is the command; its parts are `scripts/leakguard_checkout.py`,
 `leakguard_patterns.py`, `leakguard_values.py` and `leakguard_files.py`, each a mutation target in
-`testloop.toml` with its tests in `tests/test_leakguard_<part>.py` (df-n8ac.36). It reads the real values from `GETFINANCE_DATA`, `.leakguard-workspaces` or the
+`testloop.toml` with its tests in `tests/test_leakguard_<part>.py` (df-n8ac.36). It reads the real values from `GETFINANCE_DATA`, `.leakguard-workspaces` (state folders, each with
+`data/raw`; a listed folder without it fails) or the
 main checkout's `ninho-dados/financas/data/` (the finance workspace's state folder), and fails outside CI when it finds none: a
 session has `GETFINANCE_DATA` already (above); a shell outside one sets it on the command, never
 `LEAKGUARD_NO_REAL_DATA` on this machine (that waiver is for someone with no real data at all). The workspace's own README, section "Leak guard", has the detail.

@@ -34,7 +34,7 @@ audits every version of every file, every commit message and every path ever com
    the gitignored .leakguard-workspaces at the main checkout's root, and from the main checkout's
    finance workspace's data/ (scripts/finance_workspace.py) when it holds raw/ and is not the demo's synthetic data
    (raw/SYNTHETIC); all of these also from a worktree.
-   A source that names no data, or yields no value, fails the check. With no source at all the
+   A source that names no data (a listed folder without data/raw included), or yields no value, fails the check. With no source at all the
    check fails too, and says what to set, except in CI (no real data there by design) and where
    LEAKGUARD_NO_REAL_DATA=1 declares that this machine has no real data: an absent variable or
    listing never passes for "no real data".
