@@ -47,6 +47,9 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   // null: as linhas sem dono, que não têm edições.
   const [edicoes, setEdicoes] = useState<Carga<Edicoes | null>>({ fase: 'carregando' })
   const [filtro, setFiltro] = useState<Filtro>(SEM_FILTRO)
+  // A categoria e o tipo de conta ficam atrás do botão Filtros, que conta os escolhidos (df-j54dc).
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false)
+  const escolhidos = (filtro.categoria ? 1 : 0) + (filtro.conta ? 1 : 0)
   const [aberta, setAberta] = useState<string | null>(null)
   // null: a seleção desligada; ligada, os ids marcados (só os que os filtros mostram contam).
   const [marcadas, setMarcadas] = useState<ReadonlySet<string> | null>(null)
@@ -195,23 +198,31 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
         )}
 
         {transacoes.fase === 'ok' && lista.length > 0 && (
-          <search className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3" aria-label="Busca e filtros">
-            <input type="search" aria-label="Buscar" placeholder="Buscar pela descrição" value={filtro.busca}
-              onChange={e => setFiltro({ ...filtro, busca: e.target.value })}
-              className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto placeholder:text-secundario" />
-            <div className="flex gap-3">
-              <select aria-label="Categoria" value={filtro.categoria ?? ''} className="flex-1 min-w-0 h-11 rounded-[10px] bg-faixa px-3 text-texto"
-                onChange={e => setFiltro({ ...filtro, categoria: e.target.value || null })}>
-                <option value="">Todas as categorias</option>
-                {categoriasDe(lista).map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <select aria-label="Tipo de conta" value={filtro.conta ?? ''} className="flex-1 min-w-0 h-11 rounded-[10px] bg-faixa px-3 text-texto"
-                onChange={e => setFiltro({ ...filtro, conta: e.target.value || null })}>
-                <option value="">Todas as contas</option>
-                {contasDe(lista).map(c => <option key={c} value={c}>{tipoConta(c)}</option>)}
-              </select>
+          <search className="flex flex-col gap-2" aria-label="Busca e filtros">
+            <div className="flex gap-2">
+              <input type="search" aria-label="Buscar" placeholder="Buscar pela descrição" value={filtro.busca}
+                onChange={e => setFiltro({ ...filtro, busca: e.target.value })}
+                className="flex-1 min-w-0 h-11 rounded-[10px] bg-cartao px-3 text-texto placeholder:text-secundario" />
+              <button type="button" aria-expanded={filtrosAbertos} aria-controls="filtros-do-mes" onClick={() => setFiltrosAbertos(!filtrosAbertos)}
+                className={`h-11 px-4 rounded-[999px] font-semibold shrink-0 ${escolhidos > 0 ? 'bg-marca' : 'bg-cartao'} text-texto`}>
+                {escolhidos > 0 ? `Filtros (${escolhidos})` : 'Filtros'}
+              </button>
             </div>
-            <div className="flex items-center justify-between gap-3 text-[14px] text-secundario">
+            {filtrosAbertos && (
+              <div id="filtros-do-mes" className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3">
+                <select aria-label="Categoria" value={filtro.categoria ?? ''} className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto"
+                  onChange={e => setFiltro({ ...filtro, categoria: e.target.value || null })}>
+                  <option value="">Todas as categorias</option>
+                  {categoriasDe(lista).map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <select aria-label="Tipo de conta" value={filtro.conta ?? ''} className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto"
+                  onChange={e => setFiltro({ ...filtro, conta: e.target.value || null })}>
+                  <option value="">Todas as contas</option>
+                  {contasDe(lista).map(c => <option key={c} value={c}>{tipoConta(c)}</option>)}
+                </select>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3 px-1 text-[14px] text-secundario">
               <span>{visiveis.length === 1 ? '1 transação' : `${visiveis.length} transações`}</span>
               <span className="flex">
                 {haFiltro(filtro) && (
