@@ -3,6 +3,7 @@ import { lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } 
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
+import { useVoltar } from '../voltar'
 
 // A parte Resumo do módulo finanças (df-8x0m.23.19.3): o que sobrou no
 // mês, o que entrou e saiu, as três faixas (na conta, investido, próxima fatura) e "Para onde foi",
@@ -69,6 +70,7 @@ function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResu
 export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pessoa: DeQuem; aplicados: number }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [aberta, setAberta] = useState<string | null>(null)
+  useVoltar(aberta !== null, () => setAberta(null))
 
   // Cada leitura (a primeira, a de outro mês, a de "Tentar de novo", a de depois de um aplicar) tem o
   // seu número: só a última vale, e sair da tela invalida a que estiver no ar.

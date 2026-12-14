@@ -1,6 +1,6 @@
 ---
 topic: "Comum às telas"
-read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, shows the logo, writes a date and time, or the index of lists that Compras and Desejos share"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, shows the logo, writes a date and time, closes what it opened with the phone's back, or the index of lists that Compras and Desejos share"
 code:
   - ninho/telas/src/Esqueleto.tsx
   - ninho/telas/src/Logo.tsx
@@ -9,6 +9,7 @@ code:
   - ninho/telas/src/pedido.ts
   - ninho/telas/src/pessoas.ts
   - ninho/telas/src/quando.ts
+  - ninho/telas/src/voltar.ts
 status: pronto
 ---
 
@@ -27,6 +28,10 @@ status: pronto
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), [Agenda](casa.telasNinho.agendaTelas.md) and the
   admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.
+- **The phone's back** (`src/voltar.ts`, df-ezrzv): a screen calls `useVoltar(aberta, fechar)` for
+  whatever it opens that has its own Voltar or Fechar (a list, a wish, an editor, a detail), and back
+  calls `fechar`, the last opened first; every change of the address goes through `mudarEndereco`.
+  The rules are the shell's: [Casca](casa.telasNinho.casca.md), "The phone's back".
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
   (the admin's "De quem"). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.

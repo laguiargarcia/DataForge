@@ -7,6 +7,7 @@ import { Desejos } from './Desejos'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
 import { useDados } from '../dados'
+import { useVoltar } from '../voltar'
 import { comMarcas, FormularioNovaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
 
 // A tela inicial do módulo desejos, rotulado "Listas" na barra (df-q0f5n.5, desenho aprovado: o índice
@@ -91,6 +92,9 @@ export function Listas({ aberta, eu }: Props) {
     setListaAberta(lista)
     window.scrollTo(0, 0)
   }
+  // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts).
+  useVoltar(listaAberta !== null, () => trocar(null))
+  useVoltar(criando, () => setCriando(false))
   const acoes: AcoesDaLista<Lista> = {
     salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
     marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<Lista, Dados>(lista.id, marcas)),

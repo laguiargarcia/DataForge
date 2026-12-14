@@ -371,7 +371,8 @@
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
-          "ninho/telas/src/quando.ts"
+          "ninho/telas/src/quando.ts",
+          "ninho/telas/src/voltar.ts"
         ]
       },
       "tags": [
@@ -2054,7 +2055,8 @@
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
-          "ninho/telas/src/quando.ts"
+          "ninho/telas/src/quando.ts",
+          "ninho/telas/src/voltar.ts"
         ]
       },
       "tags": [
@@ -2566,7 +2568,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2589,7 +2591,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
     },
     {
       "description": null,
@@ -6283,7 +6285,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6306,7 +6308,7 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
     },
     {
       "description": null,
