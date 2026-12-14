@@ -28,6 +28,10 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 | Tables | Its own tables in the app database, named with the module's prefix. The module creates them on first use, and migrates them there too: once, in one write transaction, never losing a row of the prod database (the wishlist's lists, `ninho/desejos/desejos.py::_migrar`). No module reads or writes another module's tables. |
 | Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows. |
 
+A module whose screen queues changes without a network (`mobile-client.md`) also accepts an item id
+made on the phone, writes only the fields a change names, and keeps the `op_id`s it applied so a
+change sent twice is applied once.
+
 What the server gives every module: the login and the check that the person has the module, the
 person who is calling (the name is shown as "who added it"), the connection to the app
 database, the people of the house (id and name, for a module that marks data as someone's:
@@ -86,5 +90,6 @@ Lucas, 2026-11-24:
 - Each person logs in with their own password (`people-and-visibility.md`); the server knows who
   is calling from the session.
 
-Still open: what the thin calendar has (df-8x0m.23.21), and working without a network
-(`mobile-client.md`, df-8x0m.23.8: list and calendar are the first candidates for the phone's queue).
+Still open: what the thin calendar has (df-8x0m.23.21). Working without a network is decided in
+`mobile-client.md`: the shopping list and the wishes queue their changes, the calendar is read-only
+without a network.

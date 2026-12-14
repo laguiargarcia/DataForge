@@ -7,6 +7,7 @@ import { brl, rotuloDia, rotuloMes, tipoConta } from './formato'
 import { Linha, OpcoesDeCategoria } from './Linha'
 import { gravarLote, passosPara, porDia, textoDoLote, type Passo } from './lote'
 import { Esqueleto } from '../Esqueleto'
+import { useVoltar } from '../voltar'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
 // transações do mês que a casca do módulo (Financas.tsx) escolheu, em grupos por dia com a soma do dia, busca e
@@ -52,6 +53,10 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
   const [paraOnde, setParaOnde] = useState('')
   const [gravandoLote, setGravandoLote] = useState(false)
   const [lote, setLote] = useState<Lote | null>(null)
+  // Escondida (outra parte de Finanças na tela), a linha aberta não é um passo do voltar: a pessoa não a vê.
+  useVoltar(visivel && aberta !== null, () => setAberta(null))
+  // A seleção ligada é um passo do voltar, como o "Cancelar" dela.
+  useVoltar(visivel && marcadas !== null, () => setMarcadas(null))
   // Do toque em "Aplicar" (ou da página aberta com um aplicar em curso) até as leituras voltarem.
   const [aplicando, setAplicando] = useState(false)
   const [execucao, setExecucao] = useState<Execucao | null>(null)

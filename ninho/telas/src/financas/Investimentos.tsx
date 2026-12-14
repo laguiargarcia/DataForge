@@ -5,6 +5,7 @@ import { mensagem } from './aplicar'
 import { brl, brlOuTraco } from './formato'
 import { APELIDO_MAXIMO, apelidoValido, detalhe, esperaAplicar, titulo } from './investimentosLogica'
 import { useLeitura } from './leitura'
+import { useVoltar } from '../voltar'
 
 // A parte Investimentos do módulo finanças (df-jppv.6): o Investido e cada holding publicado com o
 // valor, os que contam no Investido primeiro. Tocar num holding abre o apelido, o nome que a pessoa
@@ -82,6 +83,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
   const { carga, carregar } = useLeitura(ler, aplicados)
   const soLeitura = pessoa !== null
   const [aberto, setAberto] = useState<string | null>(null)   // o holding_uuid da linha aberta
+  useVoltar(aberto !== null, () => setAberto(null))
 
   if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {

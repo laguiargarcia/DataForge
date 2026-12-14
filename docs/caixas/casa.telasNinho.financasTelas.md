@@ -13,7 +13,8 @@ status: pronto
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
   (`::PARTES`: Transações, Resumo, Investimentos, Categorias, Conferência and Extratos)
   and the month switcher, which applies to the open part. `?parte=` keeps the part (absent: Transações,
-  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`). The
+  `::PARTE_INICIAL`) and `?mes=AAAA-MM` the month, else today's (`::mesInicial`, `::parteInicial`); neither enters the
+  history, so the phone's back never walks through parts or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
   (`src/financas/Transacoes.tsx::Transacoes`, `visivel`).
@@ -60,7 +61,7 @@ status: pronto
   finger that moves more than 10 px is scrolling and selects nothing; Android's long-press, which arrives as the
   context menu, counts as the hold and the menu does not open), or "Selecionar" beside the count, turns the selection on. Then a
   tap marks or unmarks a row instead of opening it, and a bar floats above the bar of modules: "N selecionadas",
-  "Todas" (every row the filters show), "Cancelar", the select "Nova categoria" and "Mudar". Only marked rows that the
+  "Todas" (every row the filters show), "Cancelar", the select "Nova categoria" and "Mudar". The phone's back turns the selection off, like "Cancelar". Only marked rows that the
   filters show count. "Mudar" writes one correction per row through the same `PUT /correcoes` of a single row, one at
   a time (there is no batch route: df-y9pkz), skipping a row already in that category, by its
   correction or, with none, by the rules, like "Salvar" of one row (`src/financas/lote.ts::passosPara`,
