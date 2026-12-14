@@ -49,9 +49,10 @@ run_gate() {
 }
 
 # warnings: the lines of a passing gate's output (stdin) that say something: not blank, not the final
-# `quality gate: ok` line, not the sketch count, and not the docs to review (`hook.sh pr` hands those).
+# `quality gate: ok` line, not the sketch count, not the docs to review (`hook.sh pr` hands those), and
+# not a lowered baseline (`baseline lowered:` and its `  <file>  <code>: a -> b` rows: nothing to fix).
 warnings() {
-  grep -vE '^[[:space:]]*$|^quality gate: ok|^docs: [0-9]+ of [0-9]+ in sketch|^review: ' || true
+  grep -vE '^[[:space:]]*$|^quality gate: ok|^docs: [0-9]+ of [0-9]+ in sketch|^review: |^baseline lowered:|^  [^ ].*: [0-9]+ -> [0-9]+$' || true
 }
 
 # citations <checkout> <files...>: the doc sentences that cite a symbol these files changed, from that

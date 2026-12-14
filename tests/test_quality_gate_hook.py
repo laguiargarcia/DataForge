@@ -21,7 +21,8 @@ pytestmark = pytest.mark.skipif(
     sys.platform == "win32" or not shutil.which("jq"), reason="the hook is a bash script that needs jq"
 )
 
-# Records "<checkout>|<arguments>" and fails when an argument names a file called bad*.py; for a file
+# Records "<checkout>|<arguments>" and fails, printing a finding, when an argument names a file called
+# bad*.py; for a file
 # called warn*.py it passes with a warning, printed between the lines a passing gate always prints.
 STUB_GATE = """\
 import os, sys
@@ -32,9 +33,14 @@ for a in sys.argv[1:]:
     if Path(a).name.startswith("warn"):
         print("docs: 0 of 3 in sketch (status esboço)")
         print(f"warning: docs/x.md:3 cites {Path(a).name}::f, which this branch changed: read the sentence")
+        print("baseline lowered:")
+        print("  a.py  E501: 2 -> 1")
         print("review: docs/y.md covers 1 changed file (a.py) and the branch left it as it was: does it still hold?")
         print("quality gate: ok (0 findings, none new; 1 doc citation to read, 0 updated, 1 doc to review)")
-sys.exit(1 if any(Path(a).name.startswith("bad") for a in sys.argv[1:]) else 0)
+bad = [a for a in sys.argv[1:] if Path(a).name.startswith("bad")]
+for a in bad:
+    print(f"New findings: {Path(a).name} line 1: E999")
+sys.exit(1 if bad else 0)
 """
 
 
@@ -95,9 +101,16 @@ def test_a_clone_file_goes_to_the_gate_of_the_clone(clone, tmp_path):
     assert runs == [f"{clone}|check {clone / 'mod.py'}"]
 
 
-def test_a_finding_in_a_worktree_file_is_fed_back(clone, tmp_path):
-    code, _ = _edit(clone, tmp_path, clone / ".worktrees" / "wt" / "bad.py")
-    assert code == 2
+def test_a_finding_in_a_worktree_file_is_fed_back_on_stderr(clone, tmp_path):
+    """Claude Code shows the session a hook's stderr on exit 2, not its stdout."""
+    file = clone / ".worktrees" / "wt" / "bad.py"
+    file.write_text("x = 1\n", encoding="utf-8")
+    code, out, err = _call(clone, tmp_path, "post", tool_input={"file_path": str(file)})
+    assert (code, out) == (2, "")
+    assert "New findings: bad.py line 1: E999" in err
+    code, out, err = _call(clone, tmp_path, "stop")
+    assert (code, out) == (2, "")
+    assert "New findings: bad.py line 1: E999" in err
 
 
 def test_a_worktree_without_a_venv_uses_the_clone_venv_on_its_own_gate(clone, tmp_path):
@@ -120,14 +133,24 @@ def test_a_file_that_is_not_python_runs_no_gate(clone, tmp_path):
     assert (code, runs) == (0, [])
 
 
-def _post(clone: Path, tmp_path: Path, file: Path) -> tuple[int, str]:
-    file.write_text("x = 1\n", encoding="utf-8")
+def _call(clone: Path, tmp_path: Path, verb: str, **payload) -> tuple[int, str, str]:
+    """Runs the hook with `verb` and the payload; its exit code, stdout and stderr."""
     env = {"CLAUDE_PROJECT_DIR": str(clone), "GATE_LOG": str(tmp_path / "gate.log"),
            "PATH": f"{Path(shutil.which('jq')).parent}:{Path(shutil.which('git')).parent}:/usr/bin:/bin"}
-    payload = {"session_id": "s1", "tool_input": {"file_path": str(file)}}
-    r = subprocess.run(["bash", str(HOOK), "post"], input=json.dumps(payload), text=True, env=env, check=False,
-                       capture_output=True)
-    return r.returncode, r.stdout
+    r = subprocess.run(["bash", str(HOOK), verb], input=json.dumps({"session_id": "s1", **payload}),
+                       text=True, env=env, check=False, capture_output=True)
+    return r.returncode, r.stdout, r.stderr
+
+
+def _post(clone: Path, tmp_path: Path, file: Path) -> tuple[int, str]:
+    file.write_text("x = 1\n", encoding="utf-8")
+    code, out, _ = _call(clone, tmp_path, "post", tool_input={"file_path": str(file)})
+    return code, out
+
+
+def _stop(clone: Path, tmp_path: Path, **payload) -> tuple[int, str]:
+    code, _, err = _call(clone, tmp_path, "stop", **payload)
+    return code, err
 
 
 def test_a_warning_of_a_passing_gate_is_handed_back_as_context_once_a_turn(clone, tmp_path):
@@ -137,7 +160,7 @@ def test_a_warning_of_a_passing_gate_is_handed_back_as_context_once_a_turn(clone
     context = json.loads(out)["hookSpecificOutput"]
     assert context["hookEventName"] == "PostToolUse"
     assert "warning: docs/x.md:3 cites warn.py::f" in context["additionalContext"]
-    for noise in ("quality gate: ok", "in sketch", "review: "):
+    for noise in ("quality gate: ok", "in sketch", "review: ", "baseline lowered", "E501"):
         assert noise not in context["additionalContext"]
     assert _post(clone, tmp_path, clone / "warn.py") == (0, "")       # the same warning, not again
     assert _post(clone, tmp_path, clone / "plain.py") == (0, "")      # a gate that only passes says nothing
@@ -199,14 +222,6 @@ for a in sys.argv[1:]:
     if Path(a).name.startswith("cited"):
         print(f"warning: docs/x.md:3 cites {Path(a).name}::f, which this branch changed: read the sentence")
 """
-
-
-def _stop(clone: Path, tmp_path: Path, **payload) -> tuple[int, str]:
-    env = {"CLAUDE_PROJECT_DIR": str(clone), "GATE_LOG": str(tmp_path / "gate.log"),
-           "PATH": f"{Path(shutil.which('jq')).parent}:{Path(shutil.which('git')).parent}:/usr/bin:/bin"}
-    r = subprocess.run(["bash", str(HOOK), "stop"], input=json.dumps({"session_id": "s1", **payload}),
-                       text=True, env=env, check=False, capture_output=True)
-    return r.returncode, r.stderr
 
 
 def test_stop_hands_back_once_the_doc_lines_that_cite_what_the_session_changed(clone, tmp_path):

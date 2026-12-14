@@ -147,8 +147,8 @@ to the clone's gate.
 - **A passing gate's warning reaches the session as context** (df-9d1gl.2). Claude Code shows the
   session a hook's stderr only on exit 2, so after an edit whose gate passes, the hook hands back as
   `additionalContext` every line of the gate's output but the blank ones, the final `quality gate: ok`,
-  the `docs: N of M in sketch` count and the `review:` lines (those reach the session when it opens
-  its PR). A line already handed back this turn is not repeated; the turn's end forgets them.
+  the `docs: N of M in sketch` count, the `review:` lines (those reach the session when it opens
+  its PR) and a `baseline lowered:` block (nothing to fix). A line already handed back this turn is not repeated; the turn's end forgets them.
 - **Run by hand, the hook refuses at once:** it reads its JSON on stdin, so from a terminal it would
   wait forever; it names the command to use instead, `.venv/bin/python scripts/quality/gate.py check
   [--full] <files>`.
