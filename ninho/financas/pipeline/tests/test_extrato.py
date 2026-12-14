@@ -533,55 +533,6 @@ def test_conta_recriada_no_pluggy_continua_achando_exatamente_uma_conta(tmp_path
     assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == ["p-bank-novo"]
 
 
-CONJUNTA = "p-bank-2"
-
-
-def _conta_conjunta(tmp_path, extratos):
-    """A conta corrente conectada no Pluggy pelas duas pessoas: duas contas BANK de mesma agência e conta, BANK
-    da ana e CONJUNTA do beto."""
-    ws = _workspace(tmp_path, extratos, contas=False)
-    _delta_util.seed(ws / "data", "cleansed", "accounts", pl.DataFrame(
-        {"id": [BANK, CONJUNTA], "type": ["BANK", "BANK"], "number": ["0001234567-8"] * 2,
-         "transfer_number": ["901/0001/0001234567-8"] * 2}))
-    _delta_util.seed(ws / "data", "curated", "dim_account", pl.DataFrame(
-        {"pluggy_account_id": [BANK, CONJUNTA], "account_uuid": ["banco-checking-3456", "banco-checking-3457"],
-         "pessoa": ["pessoa-ana", "pessoa-beto"]}))
-    return ws
-
-
-def test_conta_conjunta_o_extrato_vai_inteiro_para_a_conta_de_cada_pessoa(tmp_path, rodar, curar):
-    # df-pmqoa: o PDF que uma pessoa envia confere as duas cópias da conta, cada uma com o seu dono.
-    ws = _conta_conjunta(tmp_path, {"a.pdf": A})
-    result = rodar(ws)
-    assert result.returncode == 0, result.stderr
-    assert "AVISO" not in result.stdout
-    assert "extrato: 1 arquivo(s) lido(s), 8 lançamentos" in result.stdout
-    extrato, dias, arquivos = (_tabela(ws, t) for t in TABELAS)
-    for conta in (BANK, CONJUNTA):
-        assert extrato.filter(pl.col("account_id") == conta).drop("account_id").equals(
-            extrato.filter(pl.col("account_id") == BANK).drop("account_id"))
-        assert dias.filter(pl.col("account_id") == conta).height == 3
-    assert arquivos.select("arquivo", "account_id").sort("account_id").rows() == [("a.pdf", BANK), ("a.pdf", CONJUNTA)]
-    assert curar(ws).returncode == 0
-    curados = _tabela(ws, "extrato_arquivos", "curated").sort("pessoa")
-    assert curados.select("account_uuid", "pessoa").rows() == [("banco-checking-3456", "pessoa-ana"),
-                                                                ("banco-checking-3457", "pessoa-beto")]
-    for tabela in TABELAS:
-        assert _achados(ws, f"cleansed.{tabela}") == _achados(ws, f"curated.{tabela}") == []
-
-
-def test_conta_conjunta_pdf_lido_que_passa_a_falhar_mantem_as_duas_copias_sem_duplicar(tmp_path, rodar):
-    ws = _conta_conjunta(tmp_path, {"a.pdf": A})
-    assert rodar(ws).returncode == 0
-    antes = {tabela: _tabela(ws, tabela) for tabela in TABELAS}
-    _estragar(ws, "a.pdf")
-    result = rodar(ws)
-    assert result.returncode == 0, result.stderr
-    assert "1 desses arquivo(s) ruim(ns) já tinham sido lidos" in result.stdout
-    for tabela in TABELAS:
-        assert _tabela(ws, tabela).sort(pl.all()).equals(antes[tabela].sort(pl.all())), tabela
-
-
 @pytest.mark.parametrize("dono", ["pessoa-ana", None])
 def test_o_curated_leva_o_account_uuid_e_o_dono_pelo_dim_account_sem_perder_linha(tmp_path, rodar, curar, dono):
     ws = _workspace(tmp_path, {"a.pdf": A, "b.PDF": B}, dono=dono)
@@ -720,7 +671,7 @@ def test_arquivos_ruins_ficam_de_fora_com_um_aviso_e_os_bons_sao_gravados(tmp_pa
     motivos = _motivos(result.stdout)
     assert list(motivos) == [f"arquivo {posicao} de 6" for posicao in range(2, 7)]
     for posicao, motivo in ((2, "não deu para ler"), (3, "que fecha a lista"), (4, "data impossível 31/02/2026"),
-                            (5, "não casam com nenhuma conta BANK"), (6, "não deu para ler")):
+                            (5, "casam com 0 contas BANK"), (6, "não deu para ler")):
         assert motivo in motivos[f"arquivo {posicao} de 6"], posicao
     for nome in ("cifrado.pdf", "cortado.pdf", "data-ruim.pdf", "outra-conta.pdf", "quebrado.pdf"):
         assert nome not in result.stderr + result.stdout, nome

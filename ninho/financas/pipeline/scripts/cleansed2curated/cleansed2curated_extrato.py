@@ -33,7 +33,7 @@ por_arquivo = por_arquivo.select(EXTRATO_ARQUIVOS_COLUMNS)
 
 validate(extrato, "curated.extrato", EXTRATO_RULES, ["dia", "ordem"])
 validate(dias, "curated.extrato_saldos", EXTRATO_SALDOS_RULES, ["dia"])
-validate(por_arquivo, "curated.extrato_arquivos", EXTRATO_ARQUIVOS_RULES, ["arquivo", "account_uuid"])
+validate(por_arquivo, "curated.extrato_arquivos", EXTRATO_ARQUIVOS_RULES, ["arquivo"])
 write_delta_overwrite(args.target, "extrato", extrato)
 write_delta_overwrite(args.target, "extrato_saldos", dias)
 write_delta_overwrite(args.target, "extrato_arquivos", por_arquivo)

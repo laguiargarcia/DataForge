@@ -32,9 +32,8 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 - The person's decisions (`::decisions`, df-5exw.10) are read from the app database (`banco_app`), read only,
   every person's, by `transacao_id`; a "não é real" that stopped holding marks the row `conflito_decisao`.
 - `transform_extrato` reads every PDF of the `extratos` folder with the statement reader of
-  [conferencias](casa.pipeline.conferencias.md) and puts it on every BANK account of `cleansed.accounts` its
-  header matches (a re-created account has one row, under its current id; a joint account connected by both
-  people gets a copy per person, df-pmqoa). A bad PDF is left out with a suspicious finding
+  [conferencias](casa.pipeline.conferencias.md) and matches each to one BANK account of `cleansed.accounts`
+  (a re-created account has one row, under its current id). A bad PDF is left out with a suspicious finding
   (`raw.extratos`, keyed by its position, never its name) and the good ones are written; one the previous run
   read keeps the rows it won, and each day still goes to the file issued last (df-5exw.8.1); PDFs without `pypdf`
   leave the tables as they were (the header of `raw2cleansed_extrato.py`). The columns: the workspace's

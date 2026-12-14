@@ -45,10 +45,6 @@ before and turned bad keeps the days it had proved (df-5exw.8.1).
   The same account is the same Pluggy id in the row, or the same agency and account in the kept PDF: a
   reconnection of the Pluggy gives the account a new id and the row keeps the old one (`::_mesma_conta`,
   df-f1uar). The file is written as a temp file and then linked to a free name (`::_gravar`).
-- The upload counts only the sender's accounts, the task all of `cleansed.accounts`. A joint account
-  connected in the Pluggy by both people is two BANK accounts with the same agency and account: the task
-  puts the PDF, whole, on each account it matches, so each person checks their own copy; it is left out
-  only when it matches none (`raw2cleansed_extrato.py`, df-pmqoa).
 - A PDF of the same period placed by hand under another name does not block the upload; the task
   then reads both, and a day whose balances differ becomes `divergente`
   (the comment over `transform_extrato` in `jobs/finance_daily/job.yaml`).

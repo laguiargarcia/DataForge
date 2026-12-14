@@ -1303,11 +1303,11 @@ LANCAMENTOS_SUSPEITOS_RULES = [
 # two files disagree on is printed and kept in `divergente`, never a suspicious finding (an old statement would
 # repeat it every day). cleansed has them by Pluggy account id, as read (transform_extrato, df-5exw.8); curated
 # adds account_uuid and the owner.
-# A PDF of the folder that was left out (unreadable, or no BANK account) is the one warning: it
+# A PDF of the folder that was left out (unreadable, or not exactly one BANK account) is the one warning: it
 # stays out until someone acts on it (a PDF read before keeps last run's rows meanwhile, df-5exw.8.1). The
 # key is its position in the folder, never its name.
 EXTRATOS_RUINS_RULES = [
-    ("a statement PDF was left out (unreadable, or its account is no BANK account)", SUSPICIOUS,
+    ("a statement PDF was left out (unreadable, or its account is not exactly one BANK account)", SUSPICIOUS,
      pl.col("arquivo").is_not_null()),
 ]
 EXTRATO_DUPLICATED_POSITION = "more than one row per account, day and position"
@@ -1335,7 +1335,7 @@ CLEANSED_EXTRATO_ARQUIVOS_COLUMNS = ["arquivo", "account_id", "emitido_em", "n_l
 CLEANSED_EXTRATO_ARQUIVOS_RULES = [
     expected_columns_rule(CLEANSED_EXTRATO_ARQUIVOS_COLUMNS),
     null_rule("account_id"),
-    ("more than one row per file and account", IMPOSSIBLE, duplicated("arquivo", "account_id")),
+    ("more than one row per file", IMPOSSIBLE, duplicated("arquivo")),
 ]
 EXTRATO_COLUMNS = ["arquivo", "account_uuid", OWNER, "dia", "ordem", "descricao", "valor", "saldo_do_dia"]
 EXTRATO_RULES = [
@@ -1356,14 +1356,14 @@ EXTRATO_SALDOS_RULES = [
     null_rule("divergente"),
     ("more than one balance per account and day", IMPOSSIBLE, duplicated("account_uuid", "dia")),
 ]
-# One row per PDF read and account it went to, with what it gave and how many lines of its list were neither an entry nor a balance.
+# One row per PDF read, with what it gave and how many lines of its list were neither an entry nor a balance.
 # Ignored lines are printed and kept here, never a finding: the file stays in the folder, so it would repeat.
 EXTRATO_ARQUIVOS_COLUMNS = ["arquivo", "account_uuid", OWNER, "emitido_em", "n_lancamentos", "n_saldos",
                             "linhas_ignoradas"]
 EXTRATO_ARQUIVOS_RULES = [
     expected_columns_rule(EXTRATO_ARQUIVOS_COLUMNS),
     null_rule("account_uuid"),
-    ("more than one row per file and account", IMPOSSIBLE, duplicated("arquivo", "account_uuid")),
+    ("more than one row per file", IMPOSSIBLE, duplicated("arquivo")),
 ]
 
 # The statement's verdict on each suspect (df-z4fh.3): one row per (transaction, reason), the statement lines no

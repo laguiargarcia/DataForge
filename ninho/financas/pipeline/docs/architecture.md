@@ -279,11 +279,8 @@ each account from `curated.dim_account` in place of `account_id`.
   the code; `cleansed.accounts` has one row per account, a re-created one under its current id), and which
   file a day takes its entries and balance from when files overlap, are the docstring of
   `ninho/financas/conferencias/extrato.py`.
-- A file whose header matches several BANK accounts goes, whole, to each: a joint account connected in the
-  Pluggy by both people is two accounts with the same agency and number, and each person checks their own
-  copy (df-pmqoa). So `extrato_arquivos` has one row per file and account.
 - A bad file (any error reading it: unreadable or encrypted, another layout, an impossible date; or an
-  account that matches no BANK account) is left out with a warning: a suspicious finding
+  account that matches no BANK account or more than one) is left out with a warning: a suspicious finding
   of the check `raw.extratos`, keyed by the file's position, and the reason in the log. A bad file the
   previous run read (it is in that run's `extrato_arquivos`) keeps its `extrato_arquivos` row and goes back
   into the join with the entries and balances it won in that run, under its own issue time: each day then

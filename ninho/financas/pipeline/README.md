@@ -115,9 +115,9 @@ the server again; sessions older than the copy are still valid, newer ones log i
 
 The bank only exports the checking-account statement as a PDF. Add it on the **Extratos** screen of the
 ninho finance module: "Escolher PDF" sends it to `POST /api/financas/extratos` of the house server, which checks the file,
-saves it in `../../ninho-dados/extratos/` as `extrato_<from>_<to>.pdf` and runs the job `extrato` at once; the screen
-shows whether it was accepted (or why not), its period and counts, the days whose balance differs from a
-stored statement, and follows the job until the Conferência has the new verdict. If the file was saved
+saves it in `../../ninho-dados/extratos/` under the name it was sent with and runs the job `extrato` at once; the
+screen shows whether it was accepted (or why not) and its period, and follows the job until the Conferência has
+the new verdict. If the file was saved
 but the job could not be asked for (502), the verdict comes with the next daily run: sending the same
 file again would be refused as already stored. The screen also lists the stored statements
 (`GET /api/financas/extratos`). Saving the PDF by hand still works: as the bank's app exports it, in `ninho-dados/extratos/`
