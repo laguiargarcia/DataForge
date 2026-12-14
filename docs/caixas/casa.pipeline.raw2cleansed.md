@@ -46,7 +46,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   `docs/architecture.md`, "cleansed"; its code is `ninho/financas/conferencias/julgamento.py::julgar`,
   `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` and `scripts/functions/functions.py::kept_bill_ids`, which
   `scripts/cleansed2curated/fact_card_statement.py` reads too; `cleansed.bills` itself keeps every bill. Every
-  `vale_como` chain must end on a kept id or on a saída without `vale_como` (`::VALE_COMO_RULES`).
+  `vale_como` chain must end on a kept id or on a saída without `vale_como` (`scripts/functions/functions.py::VALE_COMO_RULES`).
 - `transform` reads `cleansed.bills`, so `transform_bills` runs first (`jobs/finance_daily/job.yaml`;
   the comment over the entity map of `scripts/reprocess.py`).
 
