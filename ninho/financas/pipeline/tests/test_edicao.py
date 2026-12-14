@@ -214,7 +214,7 @@ def test_quem_nao_conhece_pessoas_migra_para_o_dono_provisorio_e_o_ninho_o_adota
     leitura.close()
     conn = abrir(antigo, [ANA])
     assert dono_unico(conn) == ANA
-    assert _tudo(conn, ANA)[4] == 7
+    assert _tudo(conn, ANA)[4] == 8   # a do provisório mais 1
     conn.close()
 
 
@@ -348,7 +348,7 @@ def test_um_banco_com_linhas_do_provisorio_e_da_pessoa_se_cura_na_abertura_do_ni
     _provisorio_e_ana(caminho)
     conn = abrir(caminho, [ANA])
     assert sorted(ler_dicionario(conn, ANA)["subcategoria"]) == ["Lazer", "Mercado"]
-    assert ler_versao(conn, ANA) == 5   # a soma: nunca volta, e difere da aplicada
+    assert ler_versao(conn, ANA) == 6   # a soma mais 1: maior que a dela, então difere da aplicada
     assert dono_unico(conn) == ANA
     assert conn.execute("SELECT editado_em FROM financas_versao").fetchone()[0] == "2026-11-21T12:00:00Z"
     assert conn.execute("SELECT COUNT(*) FROM financas_versao").fetchone()[0] == 1
@@ -608,7 +608,24 @@ def test_a_adocao_passa_as_contas_do_provisorio_com_as_edicoes(tmp_path):
         marcar_dono(conn, CONTA_B, BETO)
     with closing(abrir(caminho, [ANA])) as conn:
         assert ler_donos(conn) == {CONTA_A: ANA, CONTA_B: BETO}
-        assert ler_versoes(conn) == {BETO: 1}
+        assert ler_versoes(conn) == {ANA: 1, BETO: 1}
+
+
+@pytest.mark.parametrize("versao_dela", [None, 0, 4])
+def test_a_adocao_da_semente_deixa_a_versao_de_quem_adota_acima_da_de_antes(tmp_path, versao_dela):
+    """df-8x0m.23.6.8.26: a semente do finance_demo tem versão 0 (ou nenhuma linha de versão); a soma
+    sozinha deixaria a versão de quem adota igual à que o pipeline aplicou para ela, e nada pediria
+    aplicar com as tabelas publicadas ainda do provisório."""
+    caminho = tmp_path / "edicao.db"
+    with closing(abrir(caminho)) as conn:
+        carga_inicial(conn, DONO_PROVISORIO, DIC, RULES)
+        semear_donos(conn, {CONTA_A: DONO_PROVISORIO})
+        if versao_dela is not None:
+            with conn:
+                conn.execute("INSERT INTO financas_versao (pessoa, numero) VALUES (?, ?)", (ANA, versao_dela))
+        assert DONO_PROVISORIO not in ler_versoes(conn)
+    with closing(abrir(caminho, [ANA])) as conn:
+        assert ler_versoes(conn) == {ANA: (versao_dela or 0) + 1}
 
 
 def test_so_as_contas_do_provisorio_tambem_sao_adotadas(tmp_path):
@@ -749,7 +766,7 @@ def test_o_apelido_de_quem_nao_conhece_pessoas_fica_do_provisorio_e_o_ninho_o_ad
     with closing(abrir(caminho, [ANA])) as conn:
         assert (ler_apelidos(conn, ANA), ler_apelidos(conn, DONO_PROVISORIO), dono_unico(conn)) == (
             {HOLDING_A: "Reserva"}, {}, ANA)
-        assert ler_versao(conn, ANA) == 1
+        assert ler_versao(conn, ANA) == 2   # a do apelido gravado, mais 1 da adoção
 
 
 def test_banco_de_antes_das_pessoas_ganha_a_tabela_de_apelidos_na_migracao(tmp_path):

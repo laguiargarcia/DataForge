@@ -248,7 +248,7 @@ def test_o_aviso_de_pendente_compara_a_versao_de_cada_um_com_a_linha_dele_de_edi
         versao=pl.when(pl.col("pessoa") == BETO_ID).then(3).otherwise(pl.col("versao"))).write_delta(
         str(tabela), mode="overwrite")
     ana, beto = (cliente.get("/api/financas/edicoes", auth=quem).json() for quem in (ANA, BETO))
-    assert (ana["versao_aplicada"], ana["pendente"]) == (0, False)
+    assert (ana["versao_aplicada"], ana["pendente"]) == (1, False)   # a adoção da semente: 0 mais 1
     assert (beto["versao_aplicada"], beto["pendente"]) == (3, True)
 
 
