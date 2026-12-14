@@ -1162,6 +1162,64 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   problemas = problemas.filter(p => !p.startsWith('console: Failed to load resource: the server responded with a status of 409'))
 })
 
+// Depois dos testes das Categorias, que deixam edições por aplicar: este também deixa (a versão sobe a cada
+// gravação), e o de corrigir uma transação, acima, começa sem nenhuma.
+test('nas Transações, cada dia tem a sua soma, segurar uma linha liga a seleção, e a categoria de duas muda de uma vez e é desfeita', async ({ page }) => {
+  type Correcao = { transacao_id: string; subcategoria: string }
+  const correcoes = async () => ((await (await page.request.get('api/financas/edicoes')).json()).correcoes as Correcao[])
+    .map(c => `${c.transacao_id}=${c.subcategoria}`).sort((a, b) => a.localeCompare(b))
+  const { transacoes } = await (await page.request.get(`api/financas/transacoes?mes=${MES}`)).json() as
+    { transacoes: { id: string; date: string; amount_signed: number }[] }
+  const antes = await correcoes()
+
+  await page.goto(`?mes=${MES}`)
+  await expect(linhas(page)).toHaveCount(transacoes.length)
+  // O primeiro dia da lista: o cabeçalho diz o dia e a soma das linhas dele.
+  const dia = transacoes[0].date.slice(0, 10)
+  const doDia = transacoes.filter(t => t.date.slice(0, 10) === dia)
+  const soma = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(doDia.reduce((s, t) => s + t.amount_signed, 0))
+  const cabecalho = page.getByRole('region', { name: 'Transações do mês' }).getByRole('heading').first()
+  await expect(cabecalho).toContainText(`${dia.slice(8, 10)}/${dia.slice(5, 7)}`)
+  await expect(cabecalho).toContainText(soma)
+  await expect(page.getByRole('region', { name: 'Transações do mês' }).getByRole('list').first().getByRole('listitem')).toHaveCount(doDia.length)
+
+  // Segurar o botão parado numa linha liga a seleção com ela marcada; o clique de quando ele sobe não a desmarca.
+  const toque = (n: number) => linhas(page).nth(n).getByRole('button').first()
+  await toque(0).hover()   // rola até a linha: com o aviso de edições por aplicar ela começa debaixo da barra de módulos
+  await page.mouse.down()
+  const selecao = page.getByRole('region', { name: 'Seleção' })
+  await expect(selecao).toContainText('1 selecionada')
+  await page.mouse.up()
+  await expect(toque(0)).toHaveAttribute('aria-pressed', 'true')
+  await toque(1).click()
+  await expect(selecao).toContainText('2 selecionadas')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  // A barra fica inteira acima da barra de módulos.
+  const barra = (await selecao.boundingBox())!
+  const modulos = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
+  expect(barra.y + barra.height).toBeLessThanOrEqual(modulos.y)
+
+  // Uma categoria em que nenhuma das duas está, nem pela correção nem pelas regras: as duas mudam.
+  const escolha = selecao.getByLabel('Nova categoria')
+  const publicadas = await Promise.all([0, 1].map(n => linhas(page).nth(n).locator('[data-campo="categoria"]').innerText()))
+  const nova = (await escolha.locator('option:not([disabled])').allInnerTexts())
+    .find(o => !publicadas.includes(o) && !antes.some(c => c.endsWith(`=${o}`)))!
+  await escolha.selectOption(nova)
+  await selecao.getByRole('button', { name: 'Mudar' }).click()
+  const aviso = page.getByRole('region', { name: 'Lote' })
+  await expect(aviso).toContainText(`2 transações mudadas para ${nova}.`)
+  await expect(selecao).toHaveCount(0)
+  for (const n of [0, 1]) await expect(linhas(page).nth(n)).toContainText(`→ ${nova} (falta aplicar)`)
+  await expect(pendencia(page)).toBeVisible()
+  expect(await correcoes()).not.toEqual(antes)
+
+  // Desfazer devolve as correções ao que eram, no servidor também.
+  await aviso.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(aviso).toHaveCount(0)
+  for (const n of [0, 1]) await expect(linhas(page).nth(n)).not.toContainText(`→ ${nova}`)
+  expect(await correcoes()).toEqual(antes)
+})
+
 test('nos Investimentos, a soma é o Investido do Resumo, e o apelido de um holding é gravado, fica ao recarregar e é tirado', async ({ page }) => {
   await page.goto('?parte=investimentos')
   await expect(page.getByRole('heading', { name: 'Investimentos', exact: true })).toBeVisible()
