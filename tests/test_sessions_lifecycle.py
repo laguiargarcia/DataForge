@@ -74,7 +74,7 @@ def continued(folder, old, new):
 
 def exported(env_file):
     """What the env file gives a Bash command. The shell starts with PATH and HOME only: the test's own
-    environment (a Claude Code session exports GETFINANCE_DATA, BEADS_ACTOR...) must not answer for the
+    environment (a Claude Code session exports what its SessionStart hooks set) must not answer for the
     file (df-7eb7h)."""
     bare = {key: os.environ[key] for key in ("PATH", "HOME") if key in os.environ}
     out = subprocess.run(["bash", "-c", f"source {shlex.quote(str(env_file))}; env"],
