@@ -47,6 +47,10 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   bought items go to the history (`limpo_em` set), nothing is deleted, and it answers their ids
   (`ninho/lista/itens.py::limpar_comprados`, df-ah1t0). Those ids come back, bought, with
   `::desfazer_limpeza`.
+- `/carimbo` is a short digest of every list and item, history included (`::carimbo`, df-7xeyb): any
+  change gives another one, even one that leaves no time behind (unmarking, an aisle, a rename), and
+  undoing a change brings the old one back. The screen asks for it every ~10 s and re-reads only when
+  it changed.
 - The history has each item once per list, its texts compared without accents nor case
   (`ninho/lista/itens.py::chave`: "Açúcar" is "acucar"), with the spelling and time of its last purchase
   and how many times it was bought (`vezes`), most recent first (`ninho/lista/itens.py::historico`,

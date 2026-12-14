@@ -154,6 +154,12 @@ def desfazer_limpeza(corpo: Devolucao, conn: Conexao) -> dict:
     return {"devolvidos": itens.desfazer_limpeza(conn, corpo.ids)}
 
 
+@rotas.get("/carimbo")
+def carimbo(conn: Conexao) -> dict:
+    """What changes when any list or item changes: the screen re-reads only when it differs."""
+    return {"carimbo": itens.carimbo(conn)}
+
+
 @rotas.get("/historico")
 def historico(conn: Conexao) -> dict:
     """What each list bought and cleared: each text once, most recently bought first."""

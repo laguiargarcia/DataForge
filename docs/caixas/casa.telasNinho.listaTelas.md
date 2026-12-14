@@ -32,7 +32,8 @@ status: pronto
   (`src/lista/Lista.tsx::Linha`): every row is one line, so more items fit on the first screen.
 - `src/lista/api.ts`, `::lerListas` to `::lerHistorico`, is the client of `/api/lista`; `::separar` keeps one
   list's items and splits to-buy and bought in the server's order.
-- Loading, re-reading on open and on page visible, and the optimistic mark/delete come from
+- Loading, re-reading on open and on page visible, and every ~10 s while visible when `/api/lista/carimbo`
+  changed (another person's change shows up without leaving the screen, df-7xeyb), and the optimistic mark/delete come from
   `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)). The behaviour in full:
   [commands.md, "The ninho screen"](../commands.md).
 - Does not work offline today: no local copy, no queue (`src/dados.ts:3-6`).
@@ -56,7 +57,7 @@ status: pronto
 `npm test` runs `src/lista/api.test.ts`; browser tests `e2e/tela.spec.ts` "Compras abre no índice…" (the index, a new
 list, an item that stays in its list, the counts, deleting an empty list), "na Lista, adiciona um item…" (add, reload,
 mark, clear, undo, buy again from the history), "na Lista, o campo vazio mostra os mais comprados…" (frequent items, a
-suggestion without accents), "na Lista, cada item vai para um corredor…" (aisles and their counts), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
+suggestion without accents), "na Lista, cada item vai para um corredor…" (aisles and their counts), "na Lista, um item que a outra sessão põe…" (the ~10 s re-read, with the field kept), "sem rede, apagar falha e a releitura também…" (offline and failed re-read) and "na Lista, uma
 releitura que falha mantém os itens…" (a failed re-read keeps the items; a stale read). Commands:
 [commands.md, "The ninho screen"](../commands.md).
 

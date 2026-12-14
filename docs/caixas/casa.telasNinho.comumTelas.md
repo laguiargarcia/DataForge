@@ -26,7 +26,9 @@ status: pronto
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
 - **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page
-  becomes visible again, `alterar` = change then re-read, `tentar` after a failed first load. Used by
+  becomes visible again and, with a `carimbo` (the Lista's), every `INTERVALO` (10 s) while visible when the
+  stamp changed: not while a change is on its way, and a failure there shows nothing (df-7xeyb);
+  `alterar` = change then re-read, `tentar` after a failed first load. Used by
   [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md), [Agenda](casa.telasNinho.agendaTelas.md) and the
   admin's panel of the [shell](casa.telasNinho.casca.md);
   [Finanças](casa.telasNinho.financasTelas.md) has its own loading.

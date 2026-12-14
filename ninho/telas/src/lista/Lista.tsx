@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import {
-  adicionar, apagar, categorizar, CORREDORES, desfazerLimpeza, foraDaLista, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, porCorredor, separar, sugerir,
+  adicionar, apagar, categorizar, CORREDORES, desfazerLimpeza, foraDaLista, lerCarimbo, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, porCorredor, separar, sugerir,
   type Comprado, type Item, type Lista as ListaDeCompras,
 } from './api'
 import { useDados } from '../dados'
@@ -74,7 +74,7 @@ function Linha({ item, eu, ocupado, alterar, comCorredor = false }: LinhaProps) 
 }
 
 export function Lista({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
-  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista')
+  const { carga, ocupado, falha, alterar: alterarDados, tentar } = useDados(aberta, lerDados, 'a lista', lerCarimbo)
   // As mudanças otimistas das linhas mexem só nos itens.
   const alterar = useCallback<Alterar>((acao, antes) =>
     alterarDados(acao, antes && (v => ({ ...v, itens: antes(v.itens) }))), [alterarDados])

@@ -56,6 +56,8 @@ export const apagar = (id: string) => pedir<void>('DELETE', `itens/${segmento(id
 export const limparComprados = (lista_id: string) =>
   pedir<{ limpos: string[] }>('POST', 'limpar-comprados', { lista_id }).then(c => c.limpos)
 export const desfazerLimpeza = (ids: readonly string[]) => pedir<{ devolvidos: number }>('POST', 'desfazer-limpeza', { ids })
+/** Muda com qualquer mudança nas listas e nos itens: a tela relê só quando ele mudou (df-7xeyb). */
+export const lerCarimbo = () => pedir<{ carimbo: string }>('GET', 'carimbo').then(c => c.carimbo)
 /** O histórico de todas as listas: cada item uma vez, o comprado por último primeiro. */
 export const lerHistorico = () => pedir<{ itens: Comprado[] }>('GET', 'historico').then(c => c.itens)
 
