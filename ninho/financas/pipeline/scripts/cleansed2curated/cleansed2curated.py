@@ -3,7 +3,7 @@ import polars as pl
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.classificacao import TAG_APLICACAO_AUTOMATICA, eh_aplicacao_automatica
+from ninho.financas.regras.classificacao import TAG_APLICACAO_AUTOMATICA, TAG_TRANSFERENCIA, eh_aplicacao_automatica
 
 # Pluggy taxonomy code for "Credit card payment" — tags both bill-settlement legs
 # (checking-side debit + card-side payment) identically across any institution.
@@ -259,6 +259,26 @@ _anothers_card_ids = _bank_with_card.filter(
 df = df.with_columns(
     etl_tag=pl.when(pl.col("id").is_in(_anothers_card_ids.implode()))
     .then(pl.lit(TAG_PAID_ANOTHERS_CARD))
+    .otherwise(pl.col("etl_tag"))
+)
+
+# A transfer between two accounts of the house (df-83m8o, decided by Lucas 2026-12-14): the money only changes
+# place, so both legs get TAG_TRANSFERENCIA and the classification makes them neutral. The pair is an untagged
+# BANK debit and an untagged BANK credit on another account, equal |amount| within the window, each the other's
+# only candidate: with two candidates neither leg is tagged. The owner does not matter, a transfer between two
+# people of the house is neutral too; the rows tagged above (bill payment, another's card, investment) stay.
+_bank_untagged = df.filter((pl.col("account_type") == "BANK") & pl.col("etl_tag").is_null()).select(
+    "id", "account_uuid", "txn_type", "date", pl.col("amount").abs().round(2).alias("_pay_abs"))
+_transfers = (
+    _bank_untagged.filter(pl.col("txn_type") == "DEBIT")
+    .join(_bank_untagged.filter(pl.col("txn_type") == "CREDIT"), on="_pay_abs", suffix="_in")
+    .filter((pl.col("account_uuid") != pl.col("account_uuid_in"))
+            & ((pl.col("date") - pl.col("date_in")).dt.total_days().abs() <= MIRROR_WINDOW_DAYS))
+    .filter((pl.len().over("id") == 1) & (pl.len().over("id_in") == 1))
+)
+df = df.with_columns(
+    etl_tag=pl.when(pl.col("id").is_in(pl.concat([_transfers["id"], _transfers["id_in"]]).implode()))
+    .then(pl.lit(TAG_TRANSFERENCIA))
     .otherwise(pl.col("etl_tag"))
 )
 

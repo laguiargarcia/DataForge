@@ -71,6 +71,13 @@ where to look up the script that writes a table; what each curated table holds:
   person (both accounts owned), becomes `paid_anothers_card` (`functions.py::TAG_PAID_ANOTHERS_CARD`,
   df-8x0m.23.6.8.19): an expense of the payer, which `bill_payment_leg_without_pair_rule` counts as the
   bank side of that card leg. With an account nobody owns on either side it stays a payment.
+- **A transfer between two accounts of the house tags both legs `transferencia`** (`cleansed2curated.py`, the
+  comment over `_transfers`; `ninho/financas/regras/classificacao.py::TAG_TRANSFERENCIA`; df-83m8o, decided by
+  Lucas): an untagged BANK debit and an untagged BANK credit on another account, the same |amount| within
+  `MIRROR_WINDOW_DAYS`, each the other's only candidate; with two candidates neither leg is tagged. Unlike the
+  bill-payment mirrors it crosses people: between two people of the house the money only changes place too.
+  It runs after every other tag, so a bill payment, `paid_anothers_card` or an investment is never a transfer
+  leg. The classification makes both legs neutral ([regras](casa.pipeline.regras.md)).
 - `dim_investments` reads from it, read-only too, the alias the owner gave each holding
   (`cleansed2curated_investments.py::apelidos`, df-jppv.3): `dim_investment.name` is that alias, else the
   bank's name. With edits of two people it uses nobody's

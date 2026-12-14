@@ -498,3 +498,85 @@ def test_the_debit_that_paid_anothers_card_is_the_bank_side_of_the_pair_for_the_
     assert _alone([_leg("b", "paid_anothers_card", day, -90.0)]) == ["b"]
     assert _alone([_leg("b", "paid_anothers_card", day, -90.0), _leg("b2", "card_payment_bank", day, -90.0)]) == [
         "b", "b2"]
+
+
+# df-83m8o (decision of 2026-12-14): a transfer between two accounts of the house is neutral, so both legs
+# get the tag transferencia: an untagged BANK debit and an untagged BANK credit on another account, equal |amount|
+# within the mirror window, each the other's only candidate. The owner does not matter.
+_HOUSE = {"acc-bank-ana": "pessoa-ana", "acc-bank-ana2": "pessoa-ana", "acc-bank-bia": "pessoa-bia",
+          "acc-bank-sem": None, "acc-card-ana": "pessoa-ana"}
+
+
+def _move(id_, account, txn_type, amount=-137.42, day=10, **extra):
+    account_type = "CREDIT" if "card" in account else "BANK"
+    return {"id": id_, "date": f"2026-10-{day:02d}", "accountId": account, "account_type": account_type,
+            "txn_type": txn_type, "categoryId": "04000000", "operation_type": "PIX",
+            "amount": amount if txn_type == "DEBIT" else -amount, **extra}
+
+
+@pytest.mark.parametrize("to_account", ["acc-bank-ana2", "acc-bank-bia", "acc-bank-sem"])
+def test_a_transfer_between_two_accounts_of_the_house_tags_both_legs(tmp_path, to_account):
+    # One person's own accounts, two people of the house, or an account nobody was given yet.
+    _seed_owned(tmp_path, [_move("out", "acc-bank-ana", "DEBIT"), _move("in", to_account, "CREDIT")], _HOUSE)
+    _run_c2c(tmp_path)
+    assert _tags(tmp_path) == {"out": "transferencia", "in": "transferencia"}
+
+
+@pytest.mark.parametrize("days_apart, paired", [(0, True), (3, True), (4, False)])
+def test_the_legs_of_a_transfer_are_within_the_mirror_window(tmp_path, days_apart, paired):
+    _seed_owned(tmp_path, [_move("out", "acc-bank-ana", "DEBIT"),
+                           _move("in", "acc-bank-ana2", "CREDIT", day=10 + days_apart)], _HOUSE)
+    _run_c2c(tmp_path)
+    assert set(_tags(tmp_path).values()) == ({"transferencia"} if paired else {None})
+
+
+@pytest.mark.parametrize("legs", [
+    [_move("out", "acc-bank-ana", "DEBIT"), _move("in", "acc-bank-ana", "CREDIT")],              # same account
+    [_move("out", "acc-bank-ana", "DEBIT"), _move("in", "acc-bank-ana2", "CREDIT", -137.43)],    # one cent off
+    [_move("out", "acc-bank-ana", "DEBIT"), _move("in", "acc-card-ana", "CREDIT")],              # a card is no bank
+    [_move("out", "acc-bank-ana", "DEBIT"), _move("in", "acc-bank-ana2", "CREDIT"),              # two candidates
+     _move("in2", "acc-bank-bia", "CREDIT")],
+    [_move("out", "acc-bank-ana", "DEBIT"), _move("out2", "acc-bank-bia", "DEBIT"),              # two the other way
+     _move("in", "acc-bank-ana2", "CREDIT")],
+])
+def test_no_leg_is_tagged_without_one_sure_pair(tmp_path, legs):
+    _seed_owned(tmp_path, legs, _HOUSE)
+    _run_c2c(tmp_path)
+    assert "transferencia" not in _tags(tmp_path).values()
+
+
+def test_a_leg_already_tagged_is_not_a_transfer_leg(tmp_path):
+    # The bill payment keeps its tag; the credit of the same amount on another bank account finds no pair.
+    _seed_owned(tmp_path, [
+        _move("bill", "acc-bank-ana", "DEBIT", categoryId="05100000", operation_type="OUTROS"),
+        _move("card-leg", "acc-card-ana", "CREDIT", categoryId="05100000"),
+        _move("in", "acc-bank-ana2", "CREDIT"),
+    ], _HOUSE)
+    _run_c2c(tmp_path)
+    assert _tags(tmp_path) == {"bill": "card_payment_bank", "card-leg": "card_payment_card", "in": None}
+
+
+_TRANSFER_ROW = st.fixed_dictionaries({
+    "account": st.sampled_from(list(_HOUSE)),
+    "txn_type": st.sampled_from(["DEBIT", "CREDIT"]),
+    "amount": st.sampled_from([-80.0, -125.5]),
+    "day": st.integers(1, 6),
+})
+
+
+@settings(max_examples=25, deadline=None)
+@given(rows=st.lists(_TRANSFER_ROW, min_size=1, max_size=8))
+def test_transfer_legs_come_in_whole_pairs_whoever_owns_the_accounts(rows):
+    txns = [_move(f"t{i}", r["account"], r["txn_type"], r["amount"], r["day"]) for i, r in enumerate(rows)]
+    tags = _tags_of(txns, _HOUSE)
+    legs = [t for t in txns if tags[t["id"]] == "transferencia"]
+    # Each tagged debit has exactly one tagged credit of its |amount| on another BANK account in the window.
+    for leg in legs:
+        others = [o for o in legs if o["txn_type"] != leg["txn_type"] and abs(o["amount"]) == abs(leg["amount"])
+                  and o["accountId"] != leg["accountId"]
+                  and abs(int(o["date"][-2:]) - int(leg["date"][-2:])) <= F["MIRROR_WINDOW_DAYS"]]
+        assert len(others) == 1
+        assert leg["account_type"] == "BANK"
+    assert sum(t["txn_type"] == "DEBIT" for t in legs) == sum(t["txn_type"] == "CREDIT" for t in legs)
+    # The owner does not matter: with nobody owning anything the tags are the same.
+    assert _tags_of(txns, dict.fromkeys(_HOUSE)) == tags
