@@ -192,9 +192,10 @@ repo this way (df-k37o). Audit the whole history with `scripts/leakguard.py --hi
 
 Where the real values come from (any of them; the guard reads them all):
 
-- `GETFINANCE_DATA=<state folder>/data`, set on the command (`GETFINANCE_DATA=<state folder>/data git
-  commit ...`): the `data/` with the real data, with `raw/` in it; on this machine prod's
-  `ninho-dados/financas/data`.
+- `GETFINANCE_DATA=<state folder>/data`: the `data/` with the real data, with `raw/` in it; on this
+  machine prod's `ninho-dados/financas/data`. A Claude session gets it from the SessionStart hook,
+  which reads prod.env (DataForge's `docs/commands.md`, "Setup"); a shell outside one sets it on
+  the command (`GETFINANCE_DATA=<state folder>/data git commit ...`).
 - DataForge's gitignored `.leakguard-workspaces` at the main checkout's root: one workspace
   directory per line.
 - This folder's `data/` in the main checkout, found with nothing set, when it holds `raw/`
@@ -219,9 +220,9 @@ whose coverage goes to SonarQube Cloud with the engine's, and again on Windows i
   this checkout, a worktree or the main one) and `REAL_DATA`. When the environment variable
   `GETFINANCE_DATA` is set, `REAL_DATA` is the directory it names: prod's `ninho-dados/financas/data`
   (with `raw/`), read-only; it wins over any `data/` in the checkout. Without it, `REAL_DATA` is
-  `data/` of this folder in the main checkout, since a worktree has none. The variable lasts per
-  shell or per command (a tool that runs each command in a fresh shell drops an `export`), so put it
-  on the command: `GETFINANCE_DATA=<state folder>/data python -m pytest ninho/financas/pipeline -m integration`.
+  `data/` of this folder in the main checkout, since a worktree has none. A Claude session on this
+  machine has it set (above), so `python -m pytest ninho/financas/pipeline -m integration` reads the
+  real data; elsewhere put it on the command.
   No hardcoded workspace paths.
 - **Two tiers.** Deterministic tests build their data in `tmp_path` and run in CI
   (`-m "not integration"`). Tests that read the real data are marked `integration`, read

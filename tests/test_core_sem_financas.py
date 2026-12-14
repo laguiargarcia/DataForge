@@ -28,6 +28,7 @@ TOOLING = (
     "test_testloop_affected.py",  # the mutation tool follows the imports of the product's package
     "marca_produto.py", "test_marca_produto.py",  # the mark of the tests that name the product
     "test_pr_open.py", "test_pr_watch.py",  # the PR tools push with the finance data and ask ninho's routes
+    "test_sessions_finance_data.py",  # the session hook exports the finance data for the leak guard
 )
 
 
