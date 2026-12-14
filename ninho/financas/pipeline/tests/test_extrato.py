@@ -741,30 +741,45 @@ def _estragar(ws, nome):
     (ws / "data" / "extratos" / nome).write_bytes(b"isto nao e um pdf")
 
 
-def test_pdf_lido_que_passa_a_falhar_mantem_as_linhas_nos_dias_que_nenhum_bom_cobre(tmp_path, rodar, curar):
-    # b.pdf (emitido depois) ganhou o dia 05/06 na primeira rodada; ruim na segunda, o dia volta para a.pdf, que
-    # o cobre, e os dias só dele (06/06, 08/06 e o saldo de 05/06) ficam como estavam (df-5exw.8.1).
+def test_pdf_lido_que_passa_a_falhar_mantem_o_que_ganhou_e_o_dia_inteiro(tmp_path, rodar, curar):
+    # b.pdf (emitido depois de a.pdf) ganhou 05/06, 06/06 e 08/06; ruim na segunda rodada, ele continua com esses
+    # dias inteiros (lançamentos e saldo): a.pdf, mais velho, não fica com a metade de 05/06 (df-5exw.8.1).
     ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
     assert rodar(ws).returncode == 0
-    saldos_antes = _tabela(ws, "extrato_saldos").drop("arquivo")
-    arquivos_antes = _tabela(ws, "extrato_arquivos")
+    antes = {tabela: _tabela(ws, tabela) for tabela in TABELAS}
     _estragar(ws, "b.pdf")
     result = rodar(ws)
     assert result.returncode == 0, result.stderr
     assert ("extrato: AVISO: 1 desses arquivo(s) ruim(ns) já tinham sido lidos e mantêm as linhas da rodada "
-            "anterior, nos dias que nenhum arquivo bom cobre: arquivo 2 de 2") in result.stdout
+            "anterior, nos dias em que são os emitidos mais tarde: arquivo 2 de 2") in result.stdout
     assert "extrato: 1 arquivo(s) lido(s), 6 lançamentos" in result.stdout
     assert "b.pdf" not in result.stdout
-    extrato = _tabela(ws, "extrato")
-    por_dia = dict(extrato.group_by("dia").agg(pl.col("arquivo").unique()).iter_rows())
-    assert por_dia == {_d("2026-06-02"): ["a.pdf"], _d("2026-06-04"): ["a.pdf"], _d("2026-06-05"): ["a.pdf"],
-                       _d("2026-06-06"): ["b.pdf"], _d("2026-06-08"): ["b.pdf"]}
-    assert _tabela(ws, "extrato_saldos").drop("arquivo").equals(saldos_antes)
-    assert _tabela(ws, "extrato_arquivos").equals(arquivos_antes)
+    for tabela in TABELAS:
+        assert _tabela(ws, tabela).equals(antes[tabela]), tabela
+    assert _tabela(ws, "extrato").filter(pl.col("dia") == _d("2026-06-05"))["arquivo"].to_list() == ["b.pdf"]
     (achado,) = _achados(ws, "raw.extratos")
     assert achado["keys"] == ["arquivo 2 de 2"]
     assert curar(ws).returncode == 0
     assert _tabela(ws, "extrato", "curated")["account_uuid"].null_count() == 0
+
+
+def test_pdf_bom_mais_novo_ganha_o_dia_de_um_mantido_com_lancamentos_e_saldo(tmp_path, rodar):
+    # c.pdf, emitido depois de b.pdf e com outro saldo em 08/06, chega quando b.pdf fica ruim: os dias que os dois
+    # trazem ficam com c.pdf, o saldo também, e o saldo diferente de b.pdf só marca o dia divergente.
+    ws = _workspace(tmp_path, {"a.pdf": A, "b.pdf": B})
+    assert rodar(ws).returncode == 0
+    _estragar(ws, "b.pdf")
+    c = [B[0].replace("08/06/2026 09:00:00", "09/06/2026 09:00:00").replace("08/06/2026 1.195,00",
+                                                                          "08/06/2026 1.194,00")]
+    (ws / "data" / "extratos" / "c.pdf").write_bytes(_pdf(c))
+    assert rodar(ws).returncode == 0
+    extrato = _tabela(ws, "extrato")
+    assert set(extrato.filter(pl.col("dia") >= _d("2026-06-05"))["arquivo"]) == {"c.pdf"}
+    assert extrato.height == 6
+    saldos = _tabela(ws, "extrato_saldos").filter(pl.col("dia") >= _d("2026-06-05"))
+    assert saldos.select("dia", "arquivo", "saldo_do_dia", "divergente").rows() == [
+        (_d("2026-06-05"), "c.pdf", 1230.0, False), (_d("2026-06-08"), "c.pdf", 1194.0, True)]
+    assert _tabela(ws, "extrato_arquivos")["arquivo"].to_list() == ["a.pdf", "c.pdf", "b.pdf"]
 
 
 def test_pdf_apagado_da_pasta_sai_das_tabelas(tmp_path, rodar):

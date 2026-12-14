@@ -35,7 +35,7 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   [conferencias](casa.pipeline.conferencias.md) and matches each to one BANK account of `cleansed.accounts`
   (a re-created account has one row, under its current id). A bad PDF is left out with a suspicious finding
   (`raw.extratos`, keyed by its position, never its name) and the good ones are written; one the previous run
-  read keeps its rows on the days no good file covers (df-5exw.8.1); PDFs without `pypdf`
+  read keeps the rows it won, and each day still goes to the file issued last (df-5exw.8.1); PDFs without `pypdf`
   leave the tables as they were (the header of `raw2cleansed_extrato.py`). The columns: the workspace's
   `docs/architecture.md`, "extrato".
 - It does not build dimensions or facts ([cleansed2curated](casa.pipeline.cleansed2curated.md)): the
