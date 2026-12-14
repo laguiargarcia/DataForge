@@ -202,7 +202,8 @@ first arrived. From raw on, every script uses the current id (`functions.py::to_
 - Transactions: the new item brings its window again under new ids. A transaction of the old id
   leaves cleansed when the new id has, or ever had in raw, one of the same day, amount and
   description, repeats counted (`ninho/financas/conferencias/julgamento.py::gemeos`: of two old ids of one key,
-  the copy is the one seen last, then the posted one); raw keeps it. Every version raw
+  the copy is the one seen last, then the posted one; it counts as the new id that appeared first, the one
+  of its own status on a tie); raw keeps it. Every version raw
   holds counts, so a description Pluggy rewrites later does not bring the old copy back. What only the old id has stays: the days before
   the new window, and inside it the judgement of any other day applies (gone from the latest fetch
   alone removes nothing; a PENDING one is replaced or expires, `ninho/financas/conferencias/julgamento.py`).

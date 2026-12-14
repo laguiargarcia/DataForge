@@ -269,6 +269,16 @@ def test_o_gemeo_empatado_na_ultima_coleta_da_conta_velha_e_o_lancado_e_nao_o_pe
     assert dict(gemeos(pl.DataFrame(linhas, schema=_SCHEMA)).iter_rows()) == {"f-velho": "fundo", "b-lancado": "novo"}
 
 
+def test_o_pendente_da_conta_velha_e_gemeo_do_pendente_recriado_e_nao_do_lancado_que_veio_junto():
+    # Contra-exemplo do CI (df-5exw.17): a recriação trouxe juntos o pendente de novo (p) e o lançado dele (l).
+    d0, d1, d2, d3 = (_antiga(d) for d in range(4))
+    linhas = (_vem("f-velho", [d0, d1], 0, amount=-999.0, original_account=VELHA) + _vem("fundo", [d2, d3], 0, amount=-999.0)
+              + _vem("p-velho", [d1], 1, "PENDING", original_account=VELHA) + _vem("p", [d2], 1, "PENDING")
+              + _vem("l", [d2, d3], 1))
+    assert _saidas(linhas) == {"f-velho": (GEMEO_DE_CONTA, "fundo"), "p-velho": (GEMEO_DE_CONTA, "l"),
+                               "p": (SUBSTITUIDO, "l")}
+
+
 # --- decisões da pessoa (df-5exw.10) ---------------------------------------------------------------------
 
 def _vivo(vivos, id_):

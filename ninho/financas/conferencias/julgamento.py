@@ -74,10 +74,11 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     gêmea. O que só o id velho tem (os dias antes da janela nova, ou uma linha que o Pluggy não trouxe de novo)
     não é gêmeo, nem nenhum id que a conta atual já trouxe. Numa geração, os ids de uma chave contam do que veio
     por último ao que parou antes e, empatando, o lançado antes do pendente: o pendente que parou não leva a vez
-    do lançado que a conta nova trouxe de novo. O n-ésimo gêmeo de uma chave vale como o n-ésimo da geração mais
-    nova que tem n da mesma chave, nela contados do que apareceu primeiro e, empatando, o lançado antes do
-    pendente: a cópia volta na recriação, e o id que veio depois (um pendente recriado) é outro elo, que a
-    substituição julga.
+    do lançado que a conta nova trouxe de novo. Os gêmeos de uma chave, nessa ordem, tomam cada um o seu par em
+    cada geração mais nova, o que apareceu primeiro entre os que ainda não têm cópia e, empatando, o do mesmo
+    status que a cópia (Lucas, 2026-12-14: o pendente da conta velha é o pendente que a recriação trouxe, não o
+    lançado que veio junto); vale como o par da geração mais nova que lhe deu um. A cópia volta na recriação, e o
+    id que veio depois (um pendente recriado ou o lançado dele) é outro elo, que a substituição julga.
     """
     chave = ["accountId", "date", "amount", "description"]
     geracoes = (
@@ -88,10 +89,6 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
         .with_columns(pl.int_range(pl.len()).over("accountId").alias("geracao"))
         .select("accountId", "original_account", "geracao")
     )
-    def na_ordem(df, colunas, descending, nome):
-        return df.sort(colunas, descending=descending).with_columns(
-            (pl.int_range(pl.len()).over([*chave, "geracao"]) + 1).alias(nome))
-
     ids = (
         versoes.with_columns(pl.col("ingested_at").min().over("id").alias("primeira_do_id"),
                              pl.col("ingested_at").max().over("id").alias("ultima_do_id"),
@@ -99,13 +96,25 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
         .join(geracoes, on=["accountId", "original_account"], nulls_equal=True)
         .unique(["id", "geracao", *chave])
     )
-    copias = na_ordem(ids, ["ultima_do_id", "lancado", "id"], [True, True, False], "n")
-    pares = na_ordem(ids, ["primeira_do_id", "lancado", "id"], [False, True, False], "n")
-    da_conta_atual = ids.filter(pl.col("geracao") == 0)["id"]
+    por_chave: dict[tuple, list[dict]] = {}
+    for par in ids.sort("primeira_do_id", "id").iter_rows(named=True):
+        por_chave.setdefault((*(par[c] for c in chave), par["geracao"]), []).append(par)
+    da_conta_atual = set(ids.filter(pl.col("geracao") == 0)["id"])
+    livres: dict[tuple, list[dict]] = {}   # os pares ainda sem cópia, por geração da cópia, chave e geração do par
+    achados = []
+    for copia in ids.sort(["ultima_do_id", "lancado", "id"], descending=[True, True, False]).iter_rows(named=True):
+        k = tuple(copia[c] for c in chave)
+        for geracao_viva in range(copia["geracao"]):
+            fila = livres.setdefault((copia["geracao"], *k, geracao_viva), list(por_chave.get((*k, geracao_viva), [])))
+            if not fila:
+                continue
+            par = next((p for p in fila if p["primeira_do_id"] == fila[0]["primeira_do_id"]
+                        and p["lancado"] == copia["lancado"]), fila[0])
+            fila.remove(par)
+            if copia["id"] not in da_conta_atual:
+                achados.append((copia["id"], geracao_viva, par["id"]))
     return (
-        copias.join(pares.select(*chave, "n", pl.col("geracao").alias("geracao_viva"), pl.col("id").alias("vale_como")),
-                    on=[*chave, "n"], nulls_equal=True)
-        .filter((pl.col("geracao_viva") < pl.col("geracao")) & ~pl.col("id").is_in(da_conta_atual.implode()))
+        pl.DataFrame(achados, schema={"id": pl.Utf8, "geracao_viva": pl.Int64, "vale_como": pl.Utf8}, orient="row")
         .sort("id", "geracao_viva", "vale_como")
         .unique("id", keep="first", maintain_order=True)
         .select("id", "vale_como")
