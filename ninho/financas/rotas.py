@@ -13,13 +13,13 @@ import sqlite3
 import uuid
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
+from ninho.financas import aplicar, avisos, divisoes, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.dependencias import Pessoa, conexao
 
@@ -37,6 +37,8 @@ _DECISOES = "/decisoes"
 DECISOES = rotas.prefix + _DECISOES
 _REVISOES = "/revisoes"
 REVISOES = rotas.prefix + _REVISOES
+_DIVISOES = "/divisoes"
+DIVISOES = rotas.prefix + _DIVISOES
 CONTAS = "/contas"
 CONTAS_E_DONOS = rotas_admin.prefix + CONTAS
 
@@ -401,6 +403,32 @@ def revisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, works
 def desrevisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
     """Take the reviewed mark off transactions of the person logged in; 404 as the mark's route."""
     _revisar(corpo, pessoa, financistas, workspace, False)
+
+
+class Divisao(Transacao):
+    modo: Literal["metade", "tudo_do_outro"]   # the part of the other person: half or all of it
+    outra_pessoa: str
+
+
+@rotas.put(_DIVISOES)
+def dividir(corpo: Divisao, pessoa: Propria, conn: Conexao, workspace: Workspace) -> dict:
+    """Split an expense of the person logged in with another person of the house who has finances. Not an
+    edit: it counts at once, with no "apply". Another person's transaction is 404, as one that does not exist."""
+    try:
+        return divisoes.dividir(conn, workspace, pessoa["id"], corpo.transacao_id, corpo.modo, corpo.outra_pessoa)
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    except divisoes.Recusa as recusa:
+        raise HTTPException(_STATUS[recusa.motivo], str(recusa)) from recusa
+
+
+@rotas.delete(_DIVISOES, status_code=status.HTTP_204_NO_CONTENT)
+def desfazer_divisao(corpo: Transacao, pessoa: Propria, conn: Conexao) -> None:
+    """The expense is the person's alone again; 404 when she had not split it."""
+    try:
+        divisoes.desfazer(conn, pessoa["id"], corpo.transacao_id)
+    except divisoes.Recusa as recusa:
+        raise HTTPException(_STATUS[recusa.motivo], str(recusa)) from recusa
 
 
 def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:

@@ -221,6 +221,14 @@ in a queue; the decision is kept in the app, lasts, wins over the pipeline and f
   the reason in the body; [finanças](../caixas/casa.ninho.financasNinho.md)).
 - Tests: `ninho/financas/pipeline/tests/test_edicao.py` (`-k decis`), `tests/ninho/test_decisoes.py`.
 
+## The split of an expense is not an edit (df-rzldh.2, 2026-12-14)
+
+The table `financas_divisoes` (who paid, the transaction, `metade` or `tudo_do_outro`, the other person) lives in the
+same file but is not one of these tables: the pipeline does not read it and no published number changes with it, so
+it raises no version and needs no "apply"; it counts at once (Lucas, df-rzldh.1). "An edit goes through the apply"
+(Decision, below) is about what the pipeline reads. The server makes and writes it (`ninho/financas/divisoes.py`);
+routes and refusals: [finanças](../caixas/casa.ninho.financasNinho.md).
+
 ## Left to the implementer
 
 Which database engine the app database is (SQLite with a single writer is enough to start), whether
