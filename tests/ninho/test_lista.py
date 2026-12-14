@@ -514,10 +514,11 @@ def test_o_carimbo_muda_com_cada_mudanca_e_so_com_ela(lista):
     vistos = [_carimbo(lista)]
     for mudar in mudancas:
         assert mudar().status_code < 300
-        for rota in ("/api/lista/itens", "/api/lista/listas", "/api/lista/historico"):
+        depois = _carimbo(lista)
+        for rota in ("/api/lista/itens", "/api/lista/listas", "/api/lista/historico", "/api/lista/carimbo"):
             lista.get(rota, auth=AUTH)
-        assert _carimbo(lista) == _carimbo(lista)
-        vistos.append(_carimbo(lista))
+        assert _carimbo(lista) == depois   # reading changes nothing
+        vistos.append(depois)
     assert all(antes != depois for antes, depois in itertools.pairwise(vistos))
     assert vistos[2] == vistos[0]
 
