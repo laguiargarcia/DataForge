@@ -33,7 +33,8 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
   every person's, by `transacao_id`; a "não é real" that stopped holding marks the row `conflito_decisao`.
 - `transform_extrato` reads every PDF of the `extratos` folder with the statement reader of
   [conferencias](casa.pipeline.conferencias.md) and matches each to one BANK account of `cleansed.accounts`
-  (a re-created account has one row, under its current id). A bad PDF is left out with a suspicious finding
+  (a re-created account has one row, under its current id; a PDF sent through the screen goes to the account
+  the upload chose, read from `banco_app`, when that one matches: the joint account, df-vbd5o). A bad PDF is left out with a suspicious finding
   (`raw.extratos`, keyed by its position, never its name) and the good ones are written; one the previous run
   read keeps the rows it won, and each day still goes to the file issued last (df-5exw.8.1); PDFs without `pypdf`
   leave the tables as they were (the header of `raw2cleansed_extrato.py`). The columns: the workspace's

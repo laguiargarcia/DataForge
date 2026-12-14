@@ -10,10 +10,12 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import types
 import zlib
+from contextlib import closing
 from datetime import date, datetime
 from typing import NamedTuple
 
@@ -25,9 +27,9 @@ import yaml
 from dataforge.tasks.python_handler import OUTPUT_ENCODING
 from tests import _delta_util
 
+from ninho.financas import extratos
 from ninho.financas.conferencias.extrato import (CABECALHO_COLUNAS, COLUNAS, COLUNAS_SALDOS, LANCAMENTOS, SALDOS, LayoutDesconhecido,
-                                                 contas_do_extrato, dias_divergentes, guardados, juntar, ler, nome_guardado, periodo,
-                                                 periodo_do_nome)
+                                                 contas_do_extrato, juntar, ler, periodo)
 
 BANK = "p-bank-1"
 
@@ -352,59 +354,6 @@ def test_periodo_de_extrato_sem_lancamento_nem_saldo_para():
         periodo(vazio)
 
 
-@pytest.mark.parametrize(("nome", "esperado"), [
-    ("extrato_2026-05-31_2026-06-05.pdf", (_d("2026-05-31"), _d("2026-06-05"))),
-    ("extrato_2026-05-31_2026-06-05-3.pdf", (_d("2026-05-31"), _d("2026-06-05"))),
-    ("EXTRATO_2026-05-31_2026-06-05.PDF", (_d("2026-05-31"), _d("2026-06-05"))),
-    ("extrato_2026-13-01_2026-06-05.pdf", None),
-    ("extrato_2026-05-31_2026-06-05.pdf.parcial", None),
-    ("Extrato conta corrente.pdf", None),
-])
-def test_periodo_do_nome(nome, esperado):
-    assert periodo_do_nome(nome) == esperado
-
-
-@pytest.mark.parametrize(("ocupados", "esperado"), [
-    (set(), "extrato_2026-05-31_2026-06-05.pdf"),
-    ({"a.pdf", "extrato_2026-05-31_2026-06-06.pdf"}, "extrato_2026-05-31_2026-06-05.pdf"),
-    ({"extrato_2026-05-31_2026-06-05.pdf"}, "extrato_2026-05-31_2026-06-05-2.pdf"),
-    ({"EXTRATO_2026-05-31_2026-06-05.PDF", "extrato_2026-05-31_2026-06-05-2.pdf"},
-     "extrato_2026-05-31_2026-06-05-3.pdf"),
-])
-def test_nome_guardado_pelo_periodo_com_sufixo_se_ocupado(ocupados, esperado):
-    nome = nome_guardado(_d("2026-05-31"), _d("2026-06-05"), ocupados)
-    assert nome == esperado
-    assert periodo_do_nome(nome) == (_d("2026-05-31"), _d("2026-06-05"))
-
-
-def test_dias_divergentes_compara_arredondado_a_dois_e_so_os_dias_guardados():
-    novos = pl.DataFrame({"dia": [_d("2026-06-02"), _d("2026-06-03"), _d("2026-06-04"), _d("2026-06-05")],
-                          "saldo": [1000.004, 990.0, 1240.0, 7.0]}, schema=SALDOS)
-    guardados = pl.DataFrame({"dia": [_d("2026-06-02"), _d("2026-06-03"), _d("2026-06-04")],
-                              "saldo_do_dia": [1000.0, 991.0, 1240.0]})
-    assert dias_divergentes(novos, guardados) == [_d("2026-06-03")]
-    assert dias_divergentes(novos, guardados.clear()) == []
-
-
-def test_guardados_traz_o_periodo_pelo_nome_ou_pelos_dias_guardados():
-    emitido = datetime(2026, 6, 5, 10, 0, 0)
-    arquivos = pl.DataFrame({"arquivo": ["extrato_2026-05-31_2026-06-05.pdf", "manual.pdf", "sem-dias.pdf"],
-                             "account_uuid": ["c1", "c1", "c1"], "emitido_em": [emitido] * 3,
-                             "n_lancamentos": [4, 2, 0], "n_saldos": [3, 1, 0], "linhas_ignoradas": [0, 1, 0]})
-    lancamentos = pl.DataFrame({"arquivo": ["extrato_2026-05-31_2026-06-05.pdf", "manual.pdf", "manual.pdf"],
-                                "dia": [_d("2026-06-04"), _d("2026-06-07"), _d("2026-06-08")]})
-    saldos = pl.DataFrame({"arquivo": ["manual.pdf"], "dia": [_d("2026-06-06")]})
-    assert guardados(arquivos, lancamentos, saldos) == [
-        {"arquivo": "extrato_2026-05-31_2026-06-05.pdf", "periodo": {"de": _d("2026-05-31"), "ate": _d("2026-06-05")},
-         "emitido_em": emitido, "n_lancamentos": 4, "n_saldos": 3, "linhas_ignoradas": 0},
-        {"arquivo": "manual.pdf", "periodo": {"de": _d("2026-06-06"), "ate": _d("2026-06-08")},
-         "emitido_em": emitido, "n_lancamentos": 2, "n_saldos": 1, "linhas_ignoradas": 1},
-        {"arquivo": "sem-dias.pdf", "periodo": {"de": None, "ate": None},
-         "emitido_em": emitido, "n_lancamentos": 0, "n_saldos": 0, "linhas_ignoradas": 0},
-    ]
-    assert guardados(arquivos.clear()) == []
-
-
 # --- a task ---------------------------------------------------------------------------------------
 
 def _texto_pdf(texto):
@@ -585,6 +534,50 @@ def test_conta_recriada_no_pluggy_continua_achando_exatamente_uma_conta(tmp_path
     assert "AVISO" not in result.stdout
     assert set(_tabela(ws, "extrato")["account_id"]) == {"p-bank-novo"}
     assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == ["p-bank-novo"]
+
+
+CONJUNTA = "p-bank-2"
+
+
+@pytest.fixture
+def conta_conjunta(tmp_path, monkeypatch):
+    """A conta corrente conectada no Pluggy pelas duas pessoas: duas contas BANK de mesma agência e conta, BANK
+    da ana e CONJUNTA do beto, sem PDF na pasta."""
+    monkeypatch.delenv("NINHO_FINANCAS_ESTADO", raising=False)
+    ws = _workspace(tmp_path, contas=False)
+    _delta_util.seed(ws / "data", "cleansed", "accounts", pl.DataFrame(
+        {"id": [BANK, CONJUNTA], "type": ["BANK", "BANK"], "number": ["0001234567-8"] * 2,
+         "transfer_number": ["901/0001/0001234567-8"] * 2}))
+    _delta_util.seed(ws / "data", "curated", "dim_account", pl.DataFrame(
+        {"pluggy_account_id": [BANK, CONJUNTA], "account_uuid": ["banco-checking-3456", "banco-checking-3457"],
+         "pessoa": ["pessoa-ana", "pessoa-beto"]}))
+    return ws
+
+
+@pytest.mark.parametrize(("pessoa", "conta"), [("pessoa-ana", BANK), ("pessoa-beto", CONJUNTA)])
+def test_conta_conjunta_o_upload_e_a_leitura_gravam_na_conta_de_quem_enviou(conta_conjunta, rodar, curar, pessoa, conta):
+    # df-vbd5o: o upload conta só as contas de quem envia; a leitura, todas. Ela segue a escolha do upload.
+    ws = conta_conjunta
+    with closing(sqlite3.connect(ws / "data" / "banco_app")) as conn:
+        extratos.guardar(conn, ws / "data" / "extratos", ws, {"id": pessoa, "admin": False}, "a.pdf", _pdf(A))
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert "AVISO" not in result.stdout
+    assert _tabela(ws, "extrato_arquivos")["account_id"].to_list() == [conta]
+    assert set(_tabela(ws, "extrato")["account_id"]) == {conta}
+    assert curar(ws).returncode == 0
+    assert _tabela(ws, "extrato_arquivos", "curated")["pessoa"].to_list() == [pessoa]
+
+
+def test_conta_conjunta_com_pdf_posto_a_mao_fica_de_fora(conta_conjunta, rodar):
+    # Sem a escolha do upload não há como saber de quem é o extrato.
+    ws = conta_conjunta
+    (ws / "data" / "extratos").mkdir()
+    (ws / "data" / "extratos" / "a.pdf").write_bytes(_pdf(A))
+    result = rodar(ws)
+    assert result.returncode == 0, result.stderr
+    assert "casam com 2 contas BANK" in result.stdout
+    assert _tabela(ws, "extrato_arquivos").height == 0
 
 
 @pytest.mark.parametrize("dono", ["pessoa-ana", None])

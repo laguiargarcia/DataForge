@@ -12,7 +12,10 @@
 #   estão, e o que o extrato provou não volta numa rodada) e não falha.
 # - Um PDF que não deu para ler (qualquer erro: cifrado, quebrado, outro layout, data impossível) ou cuja
 #   agência e conta não casam com exatamente uma conta BANK de cleansed.accounts fica de fora com um aviso (um
-#   achado suspicious que nomeia a posição dele); os bons são gravados e a task não falha.
+#   achado suspicious que nomeia a posição dele); os bons são gravados e a task não falha. Um PDF enviado pela
+#   tela fica na conta que o upload escolheu (financas_extratos_enviados, na conexão banco_app, só lida) quando
+#   ela está entre as que casam: uma conta conjunta conectada pelas duas pessoas são duas contas BANK com a mesma
+#   agência e conta, e o upload escolhe a de quem enviou (df-vbd5o).
 # - Um PDF ruim que a rodada anterior leu (está no cleansed.extrato_arquivos dela) mantém a linha dele em
 #   extrato_arquivos e volta à junção com os lançamentos e saldos que ganhou naquela rodada, com a mesma data de
 #   emissão (df-5exw.8.1): cada dia fica, como entre dois bons, com o arquivo emitido mais tarde, então um PDF
@@ -26,12 +29,14 @@
 #   cleansed.extrato_arquivos.
 import argparse
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.extrato import LANCAMENTOS, SALDOS, contas_do_extrato, juntar, ler
+from ninho.financas.regras.edicao import abrir_leitura
 
 try:
     from pypdf import PdfReader
@@ -51,6 +56,11 @@ if arquivos and PdfReader is None:
           "na prod)")
     sys.exit(0)
 contas = read_delta_table(args.target, "accounts") if arquivos else None
+# arquivo -> a conta que o upload escolheu (a tabela é do servidor, ninho/financas/extratos.py; nasce no 1º upload).
+enviados = {}
+with closing(abrir_leitura(_connection_root("banco_app"))) as conn:
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'financas_extratos_enviados'").fetchone():
+        enviados = dict(conn.execute("SELECT arquivo, conta_id FROM financas_extratos_enviados").fetchall())
 
 origem = {"arquivo": pl.String, "emitido_em": pl.Datetime("us"), "account_id": pl.String}
 lancamentos = [pl.DataFrame(schema={**origem, **LANCAMENTOS})]
@@ -69,6 +79,8 @@ for posicao, arquivo in enumerate(arquivos, start=1):
         nomes_ruins[arquivo.name] = nome
         continue
     ids = contas_do_extrato(lido, contas)
+    if enviados.get(arquivo.name) in ids:
+        ids = [enviados[arquivo.name]]
     if len(ids) != 1:
         ruins.append((nome, f"a agência e a conta do cabeçalho casam com {len(ids)} contas BANK de "
                             "cleansed.accounts (precisa ser 1)"))

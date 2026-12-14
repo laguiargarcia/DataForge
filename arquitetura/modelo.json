@@ -5666,17 +5666,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.bancoNinhoHoje: Lê as decisões da pessoa sobre a fila (julgar)",
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.bancoNinhoHoje: Lê as decisões da pessoa sobre a fila (julgar) e a conta que o upload escolheu para cada extrato",
       "kind": "leitura",
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py",
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê as decisões da pessoa sobre a fila (julgar)"
+      "title": "Lê as decisões da pessoa sobre a fila (julgar) e a conta que o upload escolheu para cada extrato"
     },
     {
       "description": null,
@@ -5767,17 +5770,20 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao (lê as decisões da pessoa)",
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao (abre o banco do app só para leitura)",
       "kind": null,
       "links": [],
       "metadata": {
-        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+        "codigo": [
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py",
+          "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed_extrato.py"
+        ]
       },
       "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
       "tags": [],
       "target": "casaHoje.pipelineHoje.regrasHoje",
       "technology": null,
-      "title": "Importa edicao (lê as decisões da pessoa)"
+      "title": "Importa edicao (abre o banco do app só para leitura)"
     },
     {
       "description": null,
