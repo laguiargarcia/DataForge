@@ -124,3 +124,68 @@ def test_a_failing_workspace_suite_names_the_workspace(fake, monkeypatch):
     monkeypatch.setattr(diffcover_cmd.subprocess, "run", run)
     with pytest.raises(ToolError, match="workspaces/W tests failed"):
         diffcover_cmd.main(fake["config"], "main")
+
+
+def _write(repo: Path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+
+
+def test_a_test_names_a_package_module_by_its_dotted_name_and_a_script_by_its_bare_name_or_path(tmp_path):
+    """df-1rwtd: what --changed runs. A bare `mod` names no module of a package; `tool` in a dotted name names no script."""
+    _write(tmp_path, {
+        "pkg/__init__.py": "", "pkg/mod.py": "", "scripts/tool.py": "",
+        "tests/test_dotted.py": "from pkg.mod import f\n", "tests/test_from.py": "    from pkg import a, mod\n",
+        "tests/test_bare.py": "import os, tool\n", "tests/test_path.py": 'SPEC = Path("scripts") / "tool.py"\n',
+        "tests/test_other.py": "import mod\nfrom other.tool import g\nimport tool.x\nimport toolbox\n# tool and mod\n",
+        "tests/test_gui_x.py": "import tool\n", "tests/test_changed.py": "",
+    })
+    assert diffcover_cmd.named_tests(tmp_path, "tests", ["pkg/mod.py"]) == ["tests/test_dotted.py", "tests/test_from.py"]
+    assert diffcover_cmd.named_tests(tmp_path, "tests", ["scripts/tool.py"]) == ["tests/test_bare.py", "tests/test_path.py"]
+    assert diffcover_cmd.named_tests(tmp_path, "tests", ["tests/test_changed.py"]) == ["tests/test_changed.py"]
+    assert diffcover_cmd.named_tests(tmp_path, "tests", ["pkg/__init__.py"]) == ["tests/test_dotted.py", "tests/test_from.py"]
+
+
+def test_changed_runs_each_suite_on_its_named_tests_and_leaves_out_a_suite_with_none(fake, monkeypatch):
+    repo = fake["config"].repo
+    _write(repo, {"dataforge/__init__.py": "", "dataforge/x.py": "", "tests/test_x.py": "from dataforge.x import f\n",
+                  "tests/test_y.py": "", "workspaces/W/pytest.ini": "[pytest]\n", "workspaces/W/tests/test_w.py": ""})
+    monkeypatch.setattr(diffcover_cmd, "changed_python", lambda config, ref: ["dataforge/x.py"])
+    assert diffcover_cmd.main(fake["config"], "main", changed=True) == 0
+    (tests, _), (diff, _) = fake["calls"]
+    assert tests[tests.index("no:randomly") + 1:tests.index("-m", 3)] == ["tests/test_x.py"]
+    assert "tests" not in tests
+    assert diff[:3] == ["py", "-m", "diff_cover.diff_cover_tool"]
+
+
+def test_changed_with_no_measured_python_file_runs_nothing(fake, monkeypatch, capsys):
+    _write(fake["config"].repo, {"docs/x.py": "", "tests/test_x.py": "import x\n"})
+    monkeypatch.setattr(diffcover_cmd, "changed_python", lambda config, ref: ["docs/x.py"])
+    assert diffcover_cmd.main(fake["config"], "main", changed=True) == 0
+    assert fake["calls"] == []
+    assert "nothing to run" in capsys.readouterr().out
+
+
+def test_changed_python_holds_commits_edits_and_new_files_but_not_deleted_ones(tmp_path):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    _write(tmp_path, {"a.py": "", "gone.py": "", "same.py": "", "notes.md": ""})
+    git("add", ".")
+    git("commit", "-qm", "base")
+    git("checkout", "-qb", "feat")
+    _write(tmp_path, {"b.py": "x = 1\n", "notes.md": "x"})
+    git("add", "b.py")
+    git("rm", "-q", "gone.py")
+    git("commit", "-qm", "feat")
+    _write(tmp_path, {"a.py": "x = 1\n", "new.py": ""})
+    assert diffcover_cmd.changed_python(Config(repo=tmp_path), "main") == ["a.py", "b.py", "new.py"]
+
+
+def test_changed_python_with_an_unknown_base_is_a_tool_error(tmp_path):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    with pytest.raises(ToolError, match="merge-base"):
+        diffcover_cmd.changed_python(Config(repo=tmp_path), "nope")

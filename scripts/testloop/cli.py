@@ -1,4 +1,4 @@
-"""Test loop CLI. Usage: cli.py <command> <module> [options], or cli.py diff-cover [--compare-branch REF]
+"""Test loop CLI. Usage: cli.py <command> <module> [options], or cli.py diff-cover [--compare-branch REF] [--changed]
 
 mutate takes --shard I/N to mutate one of N parts of the module; gate sums the target's `shards`.
 mutate --cache-dir DIR keeps mutmut's verdicts in DIR between runs: the next run tests again the mutants
@@ -57,8 +57,10 @@ COMMANDS = {
 }
 # command name -> (module with main(config, **options) -> exit code, option adder); no module, no result file
 REPO_COMMANDS = {
-    "diff-cover": (diffcover_cmd, lambda parser: parser.add_argument(
-        "--compare-branch", default="origin/main", help="git ref the change is measured against")),
+    "diff-cover": (diffcover_cmd, lambda parser: (
+        parser.add_argument("--compare-branch", default="origin/main", help="git ref the change is measured against"),
+        parser.add_argument("--changed", action="store_true",
+                            help="run only the test files that name a changed Python file (quicker, may list more)"))),
 }
 
 

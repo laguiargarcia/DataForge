@@ -465,6 +465,8 @@ pytest tests -p no:randomly
 
 # Changed lines and branches no test runs (engine and workspace suites), against origin/main (exit 1 if any); before a PR
 python scripts/testloop/cli.py diff-cover [--compare-branch REF]
+# The same on the test files that name a changed file only (~10 s; pr_open.py runs it before the push)
+python scripts/testloop/cli.py diff-cover --changed
 ```
 
 See `docs/testing.md`.

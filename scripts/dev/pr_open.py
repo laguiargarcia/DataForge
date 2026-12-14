@@ -10,11 +10,17 @@ they carry a Co-Authored-By trailer or a "Generated with Claude Code" line (CLAU
 has its PR already, it pushes, adds the routes to its body and turns auto-merge on again; a title or body
 given then is said to be left aside. The last line printed is the PR's URL: the hook of scripts/dev/pr_watch.py
 reads it and starts the watcher.
+
+Before the push it says on stderr, never stopping it, two things CI would say a round later: the mutation
+targets the branch touches (scripts/testloop/affected.py, under a second), each with the commands that
+mutate and gate it here (df-est99); and the changed lines no test of the changed files runs (`cli.py
+diff-cover --changed`, about 10 s; df-1rwtd), which Sonar's gate counts on the PR.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -27,6 +33,10 @@ from deploy_status import finance_data
 
 BASE = "main"
 MERGE_TRIES = 6
+TOP = Path(__file__).resolve().parents[2]
+TESTLOOP = "scripts/testloop"
+VENV_PYTHON = ".venv/bin/python"
+CHECK_SECONDS = 600
 # The lines CLAUDE.md forbids, as the harness writes them; a text that only names them passes.
 FORBIDDEN = re.compile(r"^\s*co-authored-by:|^\W*generated with \[?claude code", re.IGNORECASE | re.MULTILINE)
 
@@ -36,6 +46,45 @@ def run(*args: str, env: dict | None = None) -> str:
     if done.returncode != 0:
         sys.exit(f"{' '.join(args[:3])} failed:\n{done.stdout}{done.stderr}")
     return done.stdout.strip()
+
+
+def check(*args: str) -> subprocess.CompletedProcess | str:
+    """A check run before the push, from the repo root; what went wrong as text when it could not run."""
+    try:
+        return subprocess.run(args, capture_output=True, check=False, encoding="utf-8", cwd=TOP, timeout=CHECK_SECONDS)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"{args[1]} did not run: {exc}"
+
+
+def mutation_targets() -> list[str]:
+    """The targets CI will mutate for the branch, each with its local mutate and gate (docs/testing.md)."""
+    done = check(sys.executable, f"{TESTLOOP}/affected.py", "--base-ref", f"origin/{BASE}")
+    try:
+        picked = json.loads(done.stdout) if not isinstance(done, str) and done.returncode == 0 else None
+    except ValueError:
+        picked = None
+    if picked is None:
+        return [f"mutation: the targets are unknown, affected.py failed: {done if isinstance(done, str) else done.stderr.strip()[-1000:]}"]
+    reasons = dict(line.removeprefix("affected: ").split(": ", 1) for line in done.stderr.splitlines()
+                   if line.startswith("affected: ") and line.count(": ") > 1)
+    if not picked:
+        return []
+    return [f"mutation: CI will mutate {len(picked)} target(s) of this branch. Mutate here the ones whose module or tests"
+            " you edited and leave the rest to CI (docs/testing.md):"] + [
+        f"  {module} ({reasons.get(module, '')}): {VENV_PYTHON} {TESTLOOP}/cli.py mutate {module} && "
+        f"{VENV_PYTHON} {TESTLOOP}/cli.py gate {module}" for module in picked]
+
+
+def uncovered_lines() -> list[str]:
+    """The changed lines no test of the changed files runs (`diff-cover --changed`)."""
+    done = check(VENV_PYTHON, f"{TESTLOOP}/cli.py", "diff-cover", "--changed", "--compare-branch", f"origin/{BASE}")
+    if isinstance(done, str) or done.returncode not in (0, 1):
+        why = done if isinstance(done, str) else (done.stdout + done.stderr).strip()[-2000:]
+        return [f"coverage: diff-cover --changed could not judge the branch: {why}"]
+    if done.returncode == 0:
+        return []
+    return ["coverage: changed lines that no test of the changed files runs (Sonar fails a PR under 80% on new"
+            " code; a test elsewhere may run them, the full answer is cli.py diff-cover):", done.stdout.strip()]
 
 
 def push_env() -> dict:
@@ -98,6 +147,8 @@ def main(argv: list[str]) -> int:
     if FORBIDDEN.search(f"{args.title or ''}\n{text}\n{run('git', 'log', f'origin/{BASE}..HEAD', '--format=%B')}"):
         sys.exit("Refused: the title, body or a commit carries a Co-Authored-By or 'Generated with Claude Code' line "
                  "(CLAUDE.md forbids them).")
+    for line in mutation_targets() + uncovered_lines():
+        print(line, file=sys.stderr)
     run("git", "push", "-u", "origin", branch, env=push_env())
     if not url:
         url = run("gh", "pr", "create", "--base", BASE, "--head", branch, "--title", args.title, "--body",
