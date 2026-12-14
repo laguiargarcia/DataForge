@@ -67,6 +67,9 @@ status: pronto
   which wakes it even idle; a session it cannot reach (the daemon stops an idle background session after
   about an hour) gets the report at its next start, from `df-sessions/pr-reports/` (df-5ra8k). The message
   line is the one SendMessage writes, seen in Claude Code 2.1.347: the docs give the socket, not the line.
+  So a socket that takes the bytes proves nothing: the message carries a mark, and only that mark in the
+  session's transcript within 30 s counts as delivered; otherwise the report is kept as well, saying it may
+  have arrived already (df-b5dur).
 - Reading Sonar on a PR (every PR, even when its check is green): the issues, the security hotspots
   and the gate conditions; fix each issue, or justify it and mark it in Sonar. The watcher reads them;
   the public API it calls, no token:
