@@ -45,23 +45,26 @@ only a label. This contract replaces it with people.
 ## The first hidden data: the surprise gift
 
 - **What is hidden, from whom.** The "vou dar" mark on a wish of one person (table
-  `desejos_presentes`: the wish, who will give it, when) is hidden from the owner of the wish, who is
-  the owner of its list. Every other person sees it as `presente: {de: <name>, meu: <bool>}`. A wish of
+  `desejos_presentes`: the wish, who will give it, when, and when it was given) is hidden from the
+  owner of the wish, who is the owner of its list. It has two steps, "vou dar" and "dei" (df-yataq;
+  Lucas, 2026-12-13: no "comprei" step, so no purchase is lost when a mark is deleted), and both are
+  hidden alike. Every other person sees it as `presente: {de: <name>, meu: <bool>, dado: <bool>}`. The
+  owner's "recebi" is the wish's own `realizado`, apart from the mark. A wish of
   both has no mark (422): there is nobody to hide it from; nor has one of a 'simples' list (df-q0f5n).
 - **How it is kept hidden.** One function of `ninho/desejos/desejos.py` (`_vista`) builds every
   wish a route answers, for the person calling; for the owner it gives `presente: null` whatever the
   mark, and a wish, its list and its mark are read in one statement, so no change between two reads can
-  show the mark to a new owner. The gift routes (`PUT`/`DELETE /api/desejos/{id}/presente`) refuse the owner
+  show the mark to a new owner. The gift routes (`PUT`/`DELETE /api/desejos/{id}/presente` and `.../presente/dado`) refuse the owner
   (422) before they read the mark. The order of the list, the counts and the error texts never
   use the mark, and the app writes no log line of its own about it. One place does show it: the
-  server's access log has the line of the giver's `PUT`/`DELETE .../presente`. Whoever operates the
+  server's access log has the line of the giver's `PUT`/`DELETE .../presente` (and `.../dado`). Whoever operates the
   server machine can read that line if the log is kept; in prod the server runs with a hidden window
   and no log file (accepted, 2026-11-24, df-8x0m.23.23.1). Moving the wish to a list that is not a 'desejos' list of the same owner deletes the mark, so the secret never
   crosses to someone who may be the giver. The mark of a person who no longer has the module
   `desejos` counts as no mark for everyone: nobody sees it and another person marks over it
   (df-8x0m.23.23.6).
 - **Check.** `tests/ninho/test_desejos.py` builds the same house twice with fixed ids and times,
-  once with beto's mark on ana's wish and once without, and asks every route that touches a wish as
+  once without beto's mark on ana's wish, once with "vou dar" and once with "dei", and asks every route that touches a wish as
   ana: status, content type and bytes, and her list afterwards, must be equal. A change that lets
   the mark reach the owner makes these comparisons fail.
 

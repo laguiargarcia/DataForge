@@ -286,7 +286,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.8",
+        "bead": "df-4x4ht",
         "codigo": [
           "ninho/telas",
           "ninho/identidade",
@@ -300,7 +300,7 @@
       "title": "App no celular"
     },
     {
-      "description": "Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local (df-8x0m.23.8)",
+      "description": "Os próximos dias com evento das agendas do Google dos dois, só leitura: cada evento com a hora no fuso do aparelho (ou dia inteiro), o título e de quem é, e o filtro Todos, Em conjunto ou uma pessoa; avisa quando a cópia está desatualizada e quando ainda não há conta do Google; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local, só leitura (df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
       "kind": "componente",
       "links": [
@@ -310,7 +310,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.8",
+        "bead": "df-4x4ht",
         "codigo": "ninho/telas/src/agenda"
       },
       "tags": [
@@ -321,7 +321,7 @@
       "title": "Tela da agenda"
     },
     {
-      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas, a decidir em df-8x0m.23.8",
+      "description": "A página (index.html, main.tsx, a folha de estilo com as cores da identidade) e o App: pergunta quem entrou antes de montar qualquer tela, mostra o formulário de entrar sem sessão, monta só as telas dos módulos da pessoa e troca entre elas pela barra de baixo, com o Sair; para quem tem a marca de admin, o painel de controle (src/admin), que lista as contas publicadas e marca de quem é cada uma. Muda: monta também a tela da agenda (df-8x0m.23.21); sem rede, saber quem entrou e abrir as telas (contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.cascaAlvo",
       "kind": "componente",
       "links": [
@@ -333,7 +333,7 @@
       "metadata": {
         "bead": [
           "df-8x0m.23.21",
-          "df-8x0m.23.8"
+          "df-4x4ht"
         ],
         "codigo": [
           "ninho/telas/index.html",
@@ -367,11 +367,13 @@
         "codigo": [
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
+          "ninho/telas/src/desfazer.tsx",
           "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
-          "ninho/telas/src/quando.ts"
+          "ninho/telas/src/quando.ts",
+          "ninho/telas/src/voltar.ts"
         ]
       },
       "tags": [
@@ -381,7 +383,7 @@
       "title": "Comum às telas"
     },
     {
-      "description": "Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (a última escrita vence, por item). A lista e a agenda com certeza; o que mais entra (as edições de finanças, a sessão sem rede) decide df-8x0m.23.8; o aplicar exige rede",
+      "description": "Guarda no aparelho o que as telas mostram e a fila das mudanças feitas sem rede, e envia a fila ao servidor quando a rede volta (vence a última a chegar ao servidor, por campo). Compras e Desejos enfileiram; a Agenda só lê; Finanças só lê a cópia, e editar e aplicar exigem rede (df-8x0m.23.8.5). Contrato em docs/architecture-v2/mobile-client.md, a construir em df-4x4ht",
       "id": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "kind": "componente",
       "links": [
@@ -391,7 +393,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "tags": [
         "novo",
@@ -439,7 +441,7 @@
       "title": "Tela de finanças"
     },
     {
-      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-8x0m.23.8)",
+      "description": "O índice das listas de compras (criar, editar, fixar, arquivar e apagar a vazia) e a tela de uma lista: acrescentar um item nela (o campo limpa e fica pronto para o próximo), marcar comprado, apagar e limpar os comprados; relê ao abrir e quando a página volta a aparecer. Muda: sem rede, mostra a cópia local e põe as mudanças na fila (df-4x4ht)",
       "id": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "kind": "componente",
       "links": [
@@ -449,7 +451,7 @@
         }
       ],
       "metadata": {
-        "bead": "df-8x0m.23.8",
+        "bead": "df-4x4ht",
         "codigo": "ninho/telas/src/lista"
       },
       "tags": [
@@ -2050,11 +2052,13 @@
         "codigo": [
           "ninho/telas/src/pedido.ts",
           "ninho/telas/src/dados.ts",
+          "ninho/telas/src/desfazer.tsx",
           "ninho/telas/src/Esqueleto.tsx",
           "ninho/telas/src/Logo.tsx",
           "ninho/telas/src/pessoas.ts",
           "ninho/telas/src/listas.tsx",
-          "ninho/telas/src/quando.ts"
+          "ninho/telas/src/quando.ts",
+          "ninho/telas/src/voltar.ts"
         ]
       },
       "tags": [
@@ -2274,7 +2278,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "source": "casaAlvo.appCelularAlvo",
       "tags": [
@@ -2307,7 +2311,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "source": "casaAlvo.appCelularAlvo.agendaTelasAlvo",
       "tags": [
@@ -2470,7 +2474,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "tags": [
@@ -2486,7 +2490,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "tags": [
@@ -2502,7 +2506,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "source": "casaAlvo.appCelularAlvo.copiaLocalAlvo",
       "tags": [
@@ -2566,7 +2570,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo",
+      "id": "casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2590,7 +2594,7 @@
       "tags": [],
       "target": "casaAlvo.appCelularAlvo.comumTelasAlvo",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
     },
     {
       "description": null,
@@ -2633,7 +2637,7 @@
       "kind": null,
       "links": [],
       "metadata": {
-        "bead": "df-8x0m.23.8"
+        "bead": "df-4x4ht"
       },
       "source": "casaAlvo.appCelularAlvo.listaTelasAlvo",
       "tags": [
@@ -2645,7 +2649,7 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
+      "id": "casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -2658,7 +2662,7 @@
       "tags": [],
       "target": "casaAlvo.servidorAlvo.listaAlvo",
       "technology": null,
-      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
+      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)"
     },
     {
       "description": null,
@@ -5860,6 +5864,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa os nomes dos estados da conferência de saldo",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/relatorio/report_lib.py"
+      },
+      "source": "casaHoje.pipelineHoje.reportHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.conferenciasHoje",
+      "technology": null,
+      "title": "Importa os nomes dos estados da conferência de saldo"
+    },
+    {
+      "description": null,
       "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: Delta, validação, conexões",
       "kind": null,
       "links": [],
@@ -6284,7 +6302,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo",
+      "id": "casaHoje.telasNinhoHoje.financasTelasHoje -> casaHoje.telasNinhoHoje.comumTelasHoje: Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6308,11 +6326,11 @@
       "tags": [],
       "target": "casaHoje.telasNinhoHoje.comumTelasHoje",
       "technology": null,
-      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo"
+      "title": "Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular"
     },
     {
       "description": null,
-      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)",
+      "id": "casaHoje.telasNinhoHoje.listaTelasHoje -> casaHoje.ninhoHoje.listaHoje: Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)",
       "kind": null,
       "links": [],
       "metadata": {
@@ -6326,7 +6344,7 @@
       "tags": [],
       "target": "casaHoje.ninhoHoje.listaHoje",
       "technology": null,
-      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens e limpa os comprados (/api/lista)"
+      "title": "Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)"
     },
     {
       "description": null,
@@ -6857,11 +6875,11 @@
       "viewOf": null
     },
     {
-      "description": "Abre Mercado no índice, adiciona um item, recarrega, marca como comprado e limpa os comprados",
+      "description": "Abre Mercado no índice, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico",
       "id": "fluxo-lista",
       "links": [
         {
-          "title": "e2e: na Lista, adiciona um item, recarrega, marca como comprado e limpa os comprados",
+          "title": "e2e: na Lista, adiciona um item, recarrega, marca como comprado, limpa, desfaz e compra de novo do histórico",
           "url": "../ninho/telas/e2e/tela.spec.ts"
         }
       ],
@@ -6879,7 +6897,7 @@
         {
           "source": "casaHoje.telasNinhoHoje.listaTelasHoje",
           "target": "casaHoje.ninhoHoje.listaHoje",
-          "title": "Lê as listas e os itens; acrescenta na lista aberta, marca e limpa os comprados dela (/api/lista)"
+          "title": "Lê as listas, os itens e o histórico; acrescenta na lista aberta, marca, leva os comprados dela ao histórico e desfaz (/api/lista)"
         },
         {
           "source": "casaHoje.ninhoHoje.listaHoje",

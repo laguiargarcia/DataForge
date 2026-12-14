@@ -18,9 +18,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura, pastas
+from ninho.financas import aplicar, avisos, donos, edicoes, extratos, investimentos, leitura, pastas, revisoes
 from ninho.servidor import banco, pessoas
 from ninho.servidor.dependencias import Pessoa, conexao
 
@@ -36,6 +36,8 @@ _EXPLICACOES = "/explicacoes"
 EXPLICACOES = rotas.prefix + _EXPLICACOES
 _DECISOES = "/decisoes"
 DECISOES = rotas.prefix + _DECISOES
+_REVISOES = "/revisoes"
+REVISOES = rotas.prefix + _REVISOES
 CONTAS = "/contas"
 CONTAS_E_DONOS = rotas_admin.prefix + CONTAS
 
@@ -370,6 +372,45 @@ def desfazer_decisao(corpo: Caso, pessoa: Propria, financistas: Financistas, wor
         edicoes.desfazer_decisao(workspace, pessoa["id"], financistas, corpo.transacao_id, corpo.motivo)
     except edicoes.Recusa as recusa:
         raise _recusada(recusa) from recusa
+
+
+class Lancamentos(BaseModel):
+    transacao_ids: Annotated[list[str], Field(min_length=1)]   # in the body, never in the path (the access log keeps it)
+
+
+def _lancamentos_dela(workspace: Path, pessoa: str, ids: list[str]) -> None:
+    """404 when any of the transactions is not one of hers the pipeline published (then none is changed)."""
+    try:
+        ausentes = set(ids) - leitura.existentes(workspace, ids, pessoa)
+    except leitura.TabelaAusente as erro:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela publicada ausente: {leitura.TABELA}") from erro
+    if ausentes:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "lançamento que não é seu ou não foi publicado")
+
+
+def _revisar(corpo: Lancamentos, pessoa: dict, financistas: list[str], workspace: Path, marca: bool) -> None:
+    _lancamentos_dela(workspace, pessoa["id"], corpo.transacao_ids)
+    try:
+        with edicoes.aberto(workspace, financistas) as conn:
+            if marca:
+                revisoes.marcar(conn, pessoa["id"], corpo.transacao_ids, "pessoa")
+            else:
+                revisoes.desmarcar(conn, pessoa["id"], corpo.transacao_ids)
+    except edicoes.Recusa as recusa:
+        raise _recusada(recusa) from recusa
+
+
+@rotas.put(_REVISOES, status_code=status.HTTP_204_NO_CONTENT)
+def revisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
+    """Mark transactions of the person logged in as reviewed (not an edit: no new version, nothing to apply);
+    marking again changes nothing. One that is not hers or not published is 404 and none is marked."""
+    _revisar(corpo, pessoa, financistas, workspace, True)
+
+
+@rotas.delete(_REVISOES, status_code=status.HTTP_204_NO_CONTENT)
+def desrevisar(corpo: Lancamentos, pessoa: Propria, financistas: Financistas, workspace: Workspace) -> None:
+    """Take the reviewed mark off transactions of the person logged in; 404 as the mark's route."""
+    _revisar(corpo, pessoa, financistas, workspace, False)
 
 
 def _sem_motor(erro: aplicar.SemMotor) -> HTTPException:

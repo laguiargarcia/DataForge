@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { adicionar, apagar, lerItens, lerListas, LIMITE, limparComprados, marcar, separar, type Item, type Lista as ListaDeCompras } from './api'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
+import {
+  adicionar, apagar, desfazerLimpeza, lerHistorico, lerItens, lerListas, LIMITE, limparComprados, marcar, separar,
+  type Comprado, type Item, type Lista as ListaDeCompras,
+} from './api'
 import { useDados } from '../dados'
+import { useDesfazer } from '../desfazer'
 import { Esqueleto } from '../Esqueleto'
 import { Logo } from '../Logo'
-import { classeBotao, IconeDaLista, Voltar } from '../listas'
+import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 
 // A tela de uma lista de compras (df-8x0m.23.20.3, df-jck71.2), para a tela de um iPhone: o voltar
 // para o índice, o ícone e o nome da lista no alto; adicionar um item nela, marcar e desmarcar
-// comprado, apagar um e limpar os comprados dela. As listas são de todos: a tela é lida ao abrir e de
+// comprado, apagar um, levar os comprados dela ao histórico (com desfazer) e comprar de novo do
+// histórico (df-ah1t0). As listas são de todos: a tela é lida ao abrir e de
 // novo cada vez que ela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id
 // da lista: a tela de outra lista começa do zero.
 
-type Dados = { itens: Item[]; listas: ListaDeCompras[] }
+type Dados = { itens: Item[]; listas: ListaDeCompras[]; historico: Comprado[] }
 type Props = Readonly<{ aberta: boolean; lista: ListaDeCompras; aoVoltar: () => void }>
 
 
@@ -22,7 +27,8 @@ const Xis = () => (
 type Alterar = (acao: () => Promise<unknown>, antes?: (itens: Item[]) => Item[]) => void
 
 // Uma função do módulo, estável: a releitura da tela depende dela.
-const lerDados = (): Promise<Dados> => Promise.all([lerItens(), lerListas()]).then(([itens, listas]) => ({ itens, listas }))
+const lerDados = (): Promise<Dados> =>
+  Promise.all([lerItens(), lerListas(), lerHistorico()]).then(([itens, listas, historico]) => ({ itens, listas, historico }))
 
 function Linha({ item, ocupado, alterar }: Readonly<{ item: Item; ocupado: boolean; alterar: Alterar }>) {
   return (
@@ -52,7 +58,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
   const alterar = useCallback<Alterar>((acao, antes) =>
     alterarDados(acao, antes && (v => ({ ...v, itens: antes(v.itens) }))), [alterarDados])
   const [texto, setTexto] = useState('')
-  const [confirmando, setConfirmando] = useState(false)
+  const { aviso, oferecer } = useDesfazer()
   const campo = useRef<HTMLInputElement>(null)
 
   const enviar = (evento: FormEvent) => {
@@ -74,9 +80,19 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
   // A lista como o servidor a manda agora (a outra pessoa pode tê-la renomeado); até lá, a que o índice deu.
   const lista = dados?.listas.find(l => l.id === doIndice.id) ?? doIndice
   const { faltam, comprados } = separar(dados?.itens ?? [], lista.id)
-  // Sem comprados não há o que confirmar: a pergunta não volta sozinha quando um item for marcado depois.
-  const semComprados = comprados.length === 0
-  useEffect(() => { if (semComprados) setConfirmando(false) }, [semComprados])
+  // O histórico desta lista, sem o que já está nela de novo.
+  const naLista = new Set([...faltam, ...comprados].map(i => i.texto.toLocaleLowerCase()))
+  const historico = (dados?.historico ?? []).filter(c => c.lista_id === lista.id && !naLista.has(c.texto.toLocaleLowerCase()))
+
+  // Limpar não pergunta: os comprados vão ao histórico e o aviso oferece desfazer.
+  const limpar = () => alterar(
+    () => limparComprados(lista.id).then(ids => {
+      if (ids.length > 0) {
+        oferecer(ids.length === 1 ? '1 item foi para o histórico' : `${ids.length} itens foram para o histórico`,
+          () => alterar(() => desfazerLimpeza(ids)))
+      }
+    }),
+    itens => itens.filter(i => !(i.lista_id === lista.id && i.comprado)))
 
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
@@ -111,7 +127,7 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
             </div>
           )}
           {dados && faltam.length + comprados.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">A lista está vazia. Escreva acima o que falta comprar.</p>
           )}
           {faltam.length > 0 && (
             <ul aria-label="A comprar" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
@@ -122,38 +138,34 @@ export function Lista({ aberta, lista: doIndice, aoVoltar }: Props) {
             <>
               <div className="flex items-center justify-between gap-3 pt-2">
                 <h2 className="m-0 text-[16px] font-semibold text-secundario">Comprados</h2>
-                {!confirmando && (
-                  <button type="button" disabled={ocupado} onClick={() => setConfirmando(true)}
-                    className="h-11 px-4 rounded-[999px] text-acento font-medium disabled:opacity-40">
-                    Limpar comprados
-                  </button>
-                )}
+                <button type="button" disabled={ocupado} onClick={limpar} className={`${classeDiscreto} text-acento`}>
+                  Limpar comprados
+                </button>
               </div>
-              {/* Limpar apaga de vez, e também o que a outra pessoa marcou: só depois de confirmar. */}
-              {confirmando && (
-                <fieldset aria-label="Confirmar limpeza" className="m-0 p-0 border-0 min-w-0">
-                  <div className="rounded-[20px] bg-cartao px-4 py-3 flex items-center gap-2">
-                    <p className="m-0 flex-1 min-w-0">
-                      {comprados.length === 1 ? 'Apagar 1 item comprado?' : `Apagar ${comprados.length} itens comprados?`}
-                    </p>
-                    <button type="button" onClick={() => setConfirmando(false)}
-                      className="h-11 px-4 rounded-[999px] text-secundario font-medium shrink-0">
-                      Cancelar
-                    </button>
-                    <button type="button" disabled={ocupado} className={classeBotao}
-                      onClick={() => { setConfirmando(false); alterar(() => limparComprados(lista.id)) }}>
-                      Apagar
-                    </button>
-                  </div>
-                </fieldset>
-              )}
               <ul aria-label="Comprados" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
                 {comprados.map(i => <Linha key={i.id} item={i} ocupado={ocupado} alterar={alterar} />)}
               </ul>
             </>
           )}
+          {historico.length > 0 && (
+            <details className="flex flex-col gap-3">
+              <summary className="cursor-pointer py-3 font-semibold text-secundario">Histórico ({historico.length})</summary>
+              <ul aria-label="Histórico" className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
+                {historico.map(c => (
+                  <li key={c.texto} className="flex items-center gap-2 min-h-14 pl-4 pr-1 border-b border-linha last:border-b-0">
+                    <span className="flex-1 min-w-0 break-words">{c.texto}</span>
+                    <button type="button" aria-label={`Comprar de novo ${c.texto}`} disabled={ocupado}
+                      onClick={() => alterar(() => adicionar(c.texto, lista.id))} className={`${classeDiscreto} text-acento`}>
+                      Comprar de novo
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </section>
       </main>
+      {aviso}
     </div>
   )
 }

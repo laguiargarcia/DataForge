@@ -46,6 +46,8 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("GET", "/api/financas/decisoes", None, 200),
             ("PUT", "/api/financas/decisoes", {"transacao_id": "t1", "decisao": "e_real", "motivo": "uma_coleta_so"}, 200),
             ("DELETE", "/api/financas/decisoes", {"transacao_id": "t1", "motivo": "uma_coleta_so"}, 204),
+            ("PUT", "/api/financas/revisoes", {"transacao_ids": ["t1"]}, 204),
+            ("DELETE", "/api/financas/revisoes", {"transacao_ids": ["t1"]}, 204),
             ("POST", "/api/financas/aplicar", None, 202),
             ("GET", f"/api/financas/aplicar/{RUN}", None, 200),
             ("GET", "/api/financas/extratos", None, 200),
@@ -57,6 +59,8 @@ LISTA = [("GET", "/api/lista/itens", None, 200),
          ("PATCH", "/api/lista/itens/{id}", {"comprado": True}, 200),
          ("DELETE", "/api/lista/itens/{id}", None, 204),
          ("POST", "/api/lista/limpar-comprados", None, 200),
+         ("POST", "/api/lista/desfazer-limpeza", {"ids": []}, 200),
+         ("GET", "/api/lista/historico", None, 200),
          ("GET", "/api/lista/listas", None, 200),
          ("POST", "/api/lista/listas", {"nome": "Farmácia", "icone": "F", "cor": "#f2c6c2"}, 201),
          ("PATCH", "/api/lista/listas/{compras}", {"fixada": True}, 200),
@@ -69,6 +73,8 @@ DESEJOS = [("GET", "/api/desejos", None, 200),
            ("DELETE", "/api/desejos/{desejo}/anotacoes/{anotacao}", None, 204),
            ("PUT", "/api/desejos/{desejo}/presente", None, 200),
            ("DELETE", "/api/desejos/{desejo}/presente", None, 204),
+           ("PUT", "/api/desejos/{desejo}/presente/dado", None, 200),
+           ("DELETE", "/api/desejos/{desejo}/presente/dado", None, 200),
            ("GET", "/api/desejos/listas", None, 200),
            ("POST", "/api/desejos/listas", {"nome": "livros", "icone": "L", "cor": "#addcaa", "tipo": "simples", "dono": None},
             201),
@@ -112,6 +118,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "decisoes", lambda *_: [])
     monkeypatch.setattr(edicoes, "decidir", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_decisao", lambda *_: None)
+    monkeypatch.setattr("ninho.financas.rotas._revisar", lambda *_: None)
     monkeypatch.setattr(avisos, "pendentes", lambda *_: [])
     monkeypatch.setattr(avisos, "ultima_rodada_boa", lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})

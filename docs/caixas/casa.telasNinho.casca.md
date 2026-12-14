@@ -58,7 +58,7 @@ status: pronto
 ## Rules and invariants
 
 - Every screen stays mounted and hidden; it gets `aberta` and `eu` (`src/App.tsx::Modulo`, `::App`).
-- `?tela=` is the shell's only part of the address; a module the person lacks falls to the first
+- `?tela=` is the shell's only part of the address, written through `src/voltar.ts::mudarEndereco`; a module the person lacks falls to the first
   one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
@@ -82,8 +82,7 @@ status: pronto
 
 Lucas chose the Material pattern on 2026-12-14. The Android back button and the iPhone's back
 gesture (in the installed app) undo what the person opened, one level at a time, and only then leave
-the app. Today none of this exists: the shell and Finanças only call `history.replaceState`, so back
-leaves the app at once. It is built by df-ezrzv.
+the app (built in df-ezrzv, `src/voltar.ts`).
 
 - **Modules.** Back from any module other than the first one the person has returns to that first
   one (the start screen); back from the start screen leaves the app. Switching modules does not pile
@@ -96,9 +95,18 @@ leaves the app at once. It is built by df-ezrzv.
   returns to the list it came from (a category of Resumo, an interval of Conferência).
 - **What does not enter the history:** the parts of Finanças (`?parte=`) and the month (`?mes=`).
   Changing them keeps `replaceState`, so back never steps through months or tabs.
+- **How.** The history holds at most one entry above the page's own, a guard, while there is something
+  to undo (a module other than the start one, or a layer open in the module on screen). Back takes the
+  guard away; `popstate` undoes one step (the last layer of the module on screen, else the start
+  module) and puts the guard back if something is left; with nothing left the shell drops the guard
+  itself, so the next back leaves (`src/voltar.ts::sincronizar`, `::aoVoltar`). Each screen marks
+  its layers with `useVoltar`, under the module the shell gives it (`::ModuloDaTela`, `src/App.tsx::App`);
+  every address change goes through `src/voltar.ts::mudarEndereco`, which keeps the guard where it is.
 - **The address still opens straight to the place.** `?tela=`, `?parte=` and `?mes=` opened
   directly open the right screen, as today; one press of back from there goes to the start screen
-  (or leaves it, when it is the start screen).
+  (or leaves it, when it is the start screen) once the person has touched the page. Before the first
+  touch back leaves: Chrome skips history entries a page adds before any touch, so the guard waits
+  for it (`src/voltar.ts::tocou`).
 - Options turned down: every change in the history (back would walk through months and tabs) and
   leaving it as it is (back leaves the app from anywhere).
 
@@ -107,7 +115,7 @@ leaves the app at once. It is built by df-ezrzv.
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
 `src/admin/api.test.ts` and `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
 nobody else sees the panel, the backup and deploy lines),
-`e2e/entrar.spec.ts` (login, Sair, session ended on the server, the sliding bar at the iPhone widths), the bar tests of
+`e2e/entrar.spec.ts` (login, Sair, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…" and "quem só tem a lista vê a barra…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
 

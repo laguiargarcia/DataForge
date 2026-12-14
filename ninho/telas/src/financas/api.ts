@@ -87,6 +87,8 @@ export type Resumo = {
   na_conta: number | null
   /** O na_conta conta o saldo calculado de uma conta cujo saldo o banco contradisse (df-27rx1). */
   na_conta_corrigido: boolean
+  /** Um saldo do na_conta não fecha com os lançamentos e não foi corrigido: só um aviso (df-19vnu). */
+  na_conta_nao_fecha: boolean
   investido: number | null
   categorias: CategoriaDoResumo[]
 }

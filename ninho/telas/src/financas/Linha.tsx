@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { corrigir, desfazer, type Categoria, type Correcao, type Transacao } from './api'
-import { brl, diaMes, tipoConta } from './formato'
+import { brl, tipoConta } from './formato'
+import { useSegurar } from './segurar'
 
 type Props = Readonly<{
   transacao: Transacao
@@ -9,8 +10,13 @@ type Props = Readonly<{
   /** Os dados de outra pessoa: a linha só mostra, não abre para corrigir. */
   soLeitura: boolean
   aberta: boolean
+  /** O toque na linha: abre ou fecha a correção; com a seleção ligada, marca ou desmarca. */
   alternar: () => void
   gravado: () => void
+  /** Com a seleção ligada, se esta linha está marcada; undefined com ela desligada. */
+  marcada?: boolean
+  /** Segurar o dedo na linha (liga a seleção). */
+  segurar?: () => void
 }>
 
 /** O que muda no próximo aplicar, ou null quando a linha já mostra o que está gravado. */
@@ -26,9 +32,23 @@ function porCategoria(categorias: Categoria[]): [string, Categoria[]][] {
   return [...grupos]
 }
 
+/** As opções de um select de categoria: as subcategorias da pessoa, agrupadas pela categoria. */
+export const OpcoesDeCategoria = ({ categorias }: Readonly<{ categorias: Categoria[] }>) => porCategoria(categorias).map(([grupo, itens]) => (
+  <optgroup key={grupo} label={grupo}>
+    {itens.map(c => <option key={c.subcategoria} value={c.subcategoria}>{c.subcategoria}</option>)}
+  </optgroup>
+))
+
+const Marca = ({ marcada }: Readonly<{ marcada: boolean }>) => (
+  <span aria-hidden="true" className={`shrink-0 mt-0.5 w-6 h-6 rounded-[999px] flex items-center justify-center ${marcada ? 'bg-marca text-texto' : 'border-2 border-secundario'}`}>
+    {marcada && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}
+  </span>
+)
+
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado }: Props) {
+export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, alternar, gravado, marcada, segurar }: Props) {
+  const { toques, segurou } = useSegurar(segurar)
   const atual = correcao?.subcategoria ?? t.subcategoria ?? ''
   const [escolhida, setEscolhida] = useState(atual)
   const [gravando, setGravando] = useState(false)
@@ -47,7 +67,7 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
       <span className="flex-1 min-w-0">
         <span className="block font-medium truncate">{t.description_normalized}</span>
         <span className="block text-[14px] text-secundario">
-          {diaMes(t.date)} · {tipoConta(t.account_type)} · <span data-campo="categoria">{t.subcategoria ?? 'Sem categoria'}</span>
+          {tipoConta(t.account_type)} · <span data-campo="categoria">{t.subcategoria ?? 'Sem categoria'}</span>
           {t.corrigida && <span className="text-acento"> · corrigida</span>}
         </span>
         {mudanca && <span className="block text-[14px] text-acento">→ {mudanca} (falta aplicar)</span>}
@@ -61,8 +81,16 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
   if (soLeitura) return <li className={`border-b border-linha last:border-b-0 text-left ${classeResumo}`}>{resumo}</li>
   return (
     <li className="border-b border-linha last:border-b-0">
-      <button type="button" aria-expanded={aberta} onClick={() => { setEscolhida(atual); setErro(null); alternar() }}
-        className={classeResumo}>
+      {/* Sem seleção de texto nem o balão do iPhone: segurar o dedo aqui liga a seleção das linhas. */}
+      <button type="button" {...(marcada === undefined ? { 'aria-expanded': aberta } : { 'aria-pressed': marcada })} {...toques}
+        onClick={() => {
+          if (segurou()) return
+          setEscolhida(atual)
+          setErro(null)
+          alternar()
+        }}
+        className={`${classeResumo} select-none [-webkit-touch-callout:none] ${marcada ? 'bg-ativa' : ''}`}>
+        {marcada !== undefined && <Marca marcada={marcada} />}
         {resumo}
       </button>
       {aberta && (
@@ -72,11 +100,7 @@ export function Linha({ transacao: t, correcao, categorias, soLeitura, aberta, a
             <select value={escolhida} onChange={e => setEscolhida(e.target.value)} disabled={gravando}
               className="w-full h-11 rounded-[10px] bg-faixa px-3 text-texto">
               {!categorias.some(c => c.subcategoria === escolhida) && <option value={escolhida} disabled>Escolha</option>}
-              {porCategoria(categorias).map(([grupo, itens]) => (
-                <optgroup key={grupo} label={grupo}>
-                  {itens.map(c => <option key={c.subcategoria} value={c.subcategoria}>{c.subcategoria}</option>)}
-                </optgroup>
-              ))}
+              <OpcoesDeCategoria categorias={categorias} />
             </select>
           </label>
           {erro && <p role="alert" className="m-0 text-[14px] text-alerta">{erro}</p>}
