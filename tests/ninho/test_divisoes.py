@@ -190,9 +190,9 @@ DIVISAO = st.tuples(st.sampled_from(["ana", "beto"]), st.sampled_from(["metade",
                     st.integers(min_value=1, max_value=10**7))
 
 
-@given(st.lists(DIVISAO, max_size=8))
-def test_o_saldo_e_o_mesmo_para_as_duas_e_e_a_soma_das_partes(lista):
-    """Any splits between ana and beto (who paid, how, cents): both see the same balance, the net of the parts."""
+def _vistas(lista: list[tuple[str, str, int]]) -> list[dict]:
+    """``divisoes.ver`` for ana and for beto over splits between them (who paid, how, cents), every transaction
+    published as the payer's."""
     publicadas = {}
     with closing(sqlite3.connect(":memory:")) as conn, pytest.MonkeyPatch.context() as mp:
         conn.execute(divisoes._TABELA)
@@ -201,7 +201,13 @@ def test_o_saldo_e_o_mesmo_para_as_duas_e_e_a_soma_das_partes(lista):
             conn.execute("INSERT INTO financas_divisoes VALUES (?, ?, ?, ?, 'x')", (pagou, f"t{n}", modo, outra))
             publicadas[(pagou, f"t{n}")] = {"date": n, "description_normalized": "LOJA", "amount_signed": -centavos / 100}
         mp.setattr(leitura, "divididas", lambda _w, pares: {p: publicadas[p] for p in pares})
-        ana, beto = (divisoes.ver(conn, Path("ws"), quem) for quem in ("ana", "beto"))
+        return [divisoes.ver(conn, Path("ws"), q) for q in ("ana", "beto")]
+
+
+@given(st.lists(DIVISAO, max_size=8))
+def test_o_saldo_e_o_mesmo_para_as_duas_e_e_a_soma_das_partes(lista):
+    """Any splits between ana and beto (who paid, how, cents): both see the same balance, the net of the parts."""
+    ana, beto = _vistas(lista)
 
     meios = sum((c if m == "metade" else 2 * c) * (1 if p == "ana" else -1) for p, m, c in lista)
     liquido = round(meios / 2)   # cents; an odd half-cent goes to the even cent
@@ -210,6 +216,31 @@ def test_o_saldo_e_o_mesmo_para_as_duas_e_e_a_soma_das_partes(lista):
         {"deve": "beto", "a": "ana", "valor": liquido / 100} if liquido > 0 else {"deve": "ana", "a": "beto", "valor": -liquido / 100}]
     assert ana["saldos"] == esperado
     assert len(ana["transacoes"]) == len(beto["transacoes"]) == len(lista)
+
+
+@pytest.mark.parametrize(("lista", "saldos"), [
+    ([("ana", "metade", 1)], []),                                            # half a cent: to the even cent, 0
+    ([("ana", "metade", 1)] * 3, [{"deve": "beto", "a": "ana", "valor": 0.02}]),   # 1.5 cents: to 2
+    ([("ana", "metade", 1000), ("beto", "tudo_do_outro", 300)], [{"deve": "beto", "a": "ana", "valor": 2.0}]),
+], ids=["meio-centavo", "um-centavo-e-meio", "liquido"])
+def test_o_saldo_de_casos_fixos(lista, saldos):
+    assert _vistas(lista)[0]["saldos"] == saldos
+
+
+def test_quem_nao_esta_na_divisao_nao_ve_nada_dela_e_cada_par_tem_seu_saldo():
+    """caio and ana split, and ana and beto: beto never sees the split of the other two, and ana has one balance each."""
+    publicadas = {("ana", "t0"): {"date": 1, "description_normalized": "LOJA", "amount_signed": -6.0},
+                  ("beto", "t1"): {"date": 2, "description_normalized": "FEIRA", "amount_signed": -4.0}}
+    with closing(sqlite3.connect(":memory:")) as conn, pytest.MonkeyPatch.context() as mp:
+        conn.execute(divisoes._TABELA)
+        conn.executemany("INSERT INTO financas_divisoes VALUES (?, ?, 'metade', ?, 'x')",
+                         [("ana", "t0", "caio"), ("beto", "t1", "ana")])
+        mp.setattr(leitura, "divididas", lambda _w, pares: {p: publicadas[p] for p in pares})
+        ana, beto, caio = (divisoes.ver(conn, Path("ws"), q) for q in ("ana", "beto", "caio"))
+    assert ana["saldos"] == [{"deve": "ana", "a": "beto", "valor": 2.0}, {"deve": "caio", "a": "ana", "valor": 3.0}]
+    assert [t["descricao"] for t in beto["transacoes"]] == ["FEIRA"]
+    assert [t["descricao"] for t in caio["transacoes"]] == ["LOJA"]
+    assert beto["saldos"] == [{"deve": "ana", "a": "beto", "valor": 2.0}]
 
 
 def _outras_leituras(cliente, workspace, monkeypatch) -> dict[str, tuple[int, bytes]]:

@@ -92,6 +92,8 @@ her expense `metade` or `tudo_do_outro` with another person who has finances, an
   with the payer's rows and her split, and on one without either: status and bytes must be equal, as the
   surprise gift's check.
 
+## Lists hidden from one person
+
 
 The exception to "everyone with the module sees everything" in the wishlist (decision df-q0f5n, built
 in df-q0f5n.3), for things such as a list of gift ideas for the other person.
