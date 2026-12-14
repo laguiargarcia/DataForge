@@ -26,13 +26,14 @@ def listar(workspace: Path, financistas: list[str]) -> dict:
             "pendente": any(c["pessoa_id"] != publicados.get(c["account_uuid"]) for c in listadas)}
 
 
-def marcar(workspace: Path, financistas: list[str], conta: str, pessoa: str | None) -> None:
-    """Say the account is the person's (None: nobody's). The account must be a published one; whether
-    the person exists is the caller's to check, this module does not know the people."""
+def marcar(workspace: Path, financistas: list[str], conta: str, pessoa: str | None, autor: str) -> None:
+    """Say the account is the person's (None: nobody's); ``autor`` is who said it, for the history. The
+    account must be a published one; whether the person exists is the caller's to check, this module does
+    not know the people."""
     if conta not in {c["account_uuid"] for c in leitura.contas_publicadas(workspace)}:
         raise edicoes.Recusa("ausente", "essa conta não existe")
     with edicoes.aberto(workspace, financistas) as conn:
-        edicao.marcar_dono(conn, conta, pessoa)
+        edicao.marcar_dono(conn, conta, pessoa, autor)
 
 
 def marcar_sem_dono(workspace: Path, financistas: list[str], pessoa: str) -> int:

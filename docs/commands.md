@@ -746,6 +746,10 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   answers the case (the entry under that `motivo` in `lancamentos_suspeitos`) and `DELETE` (body `{"transacao_id",
   "motivo"}`) undoes that answer: 404 for a case not in her queue, 422 for a decision outside the list or a `mesmo_que`
   not of hers, 503 naming the table not published (df-5exw.9).
+- `PUT /api/financas/divisoes` (body `{"transacao_id", "modo", "outra_pessoa"}`, `modo` one of `metade`, `tudo_do_outro`)
+  splits an expense of the logged person with another person who has finances, at once (no apply); `DELETE` (body
+  `{"transacao_id"}`) undoes it: 404 for a transaction not hers or not split, 422 for an income or a wrong
+  `outra_pessoa` (df-rzldh.2).
 - Tests: `pytest tests/ninho/test_leitura.py` (runs `finance_demo` on a scratch copy, ~10 s).
 
 **The shopping lists** (`ninho/lista`, df-8x0m.23.20.1, lists df-jck71): lists shared by everyone, in
@@ -918,7 +922,8 @@ in an offset that is never the machine's, and CI runs them with `TZ=America/Sao_
 
 The Desejos module opens on its index, "Listas" in the bar (`src/desejos/Listas.tsx`, df-q0f5n.5): it
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
-shows the pinned lists on top, then a group per person ("De <name>") and "Dos dois", the archived
+shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
+opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived
 ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" asks name, icon, colour, type
 ("Desejos" or "Simples"), owner and, on a person's list, whom it is hidden from. The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty

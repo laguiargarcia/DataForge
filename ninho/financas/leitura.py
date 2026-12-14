@@ -182,6 +182,17 @@ def existentes(workspace: Path, transacao_ids: list[str], dono: str) -> set[str]
     return set(achadas["id"].to_list())
 
 
+def ids_publicados(workspace: Path, dono: str) -> set[str]:
+    """The ids of every transaction the pipeline published for ``dono``, over all months: one read."""
+    return set(_ler(workspace, TABELA, lambda t: t.filter(_de(dono)).select("id"))["id"].to_list())
+
+
+def valor(workspace: Path, transacao_id: str, dono: str) -> float | None:
+    """The ``amount_signed`` of the transaction of ``dono`` the pipeline published with this id; None when she has none."""
+    linhas = _ler(workspace, TABELA, lambda t: t.filter((pl.col("id") == transacao_id) & _de(dono)).select("amount_signed"))
+    return linhas["amount_signed"][0] if linhas.height else None
+
+
 def caso_da_fila(workspace: Path, transacao_id: str, motivo: str, dono: str) -> dict | None:
     """The row of ``dono`` in the published ``lancamentos_suspeitos`` for this entry and reason (its
     ``status`` and ``amount``), or None when the queue has no such case of hers."""

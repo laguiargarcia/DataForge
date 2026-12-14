@@ -12,7 +12,7 @@ from fastapi.routing import APIRoute
 from ninho.desejos import desejos
 from ninho.desejos.rotas import rotas as rotas_desejos
 from ninho.agenda.rotas import rotas as rotas_agenda
-from ninho.financas import aplicar, avisos, edicoes, extratos, investimentos, leitura
+from ninho.financas import aplicar, avisos, divisoes, edicoes, extratos, investimentos, leitura, revisoes
 from ninho.financas.rotas import rotas as rotas_financas
 from ninho.lista import itens
 from ninho.lista.rotas import rotas as rotas_lista
@@ -27,6 +27,7 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("GET", "/api/financas/meses", None, 200),
             ("GET", "/api/financas/resumo?mes=2026-01", None, 200),
             ("GET", "/api/financas/edicoes", None, 200),
+            ("GET", "/api/financas/historico", None, 200),
             ("PUT", "/api/financas/correcoes", {"transacao_id": "t1", "subcategoria": "Mercado"}, 200),
             ("DELETE", "/api/financas/correcoes", {"transacao_id": "t1"}, 204),
             ("POST", "/api/financas/categorias", {"subcategoria": "Pets", "categoria": "Casa", "tipo": "Essencial"}, 201),
@@ -45,6 +46,9 @@ FINANCAS = [("GET", "/api/financas/transacoes?mes=2026-01", None, 200),
             ("GET", "/api/financas/decisoes", None, 200),
             ("PUT", "/api/financas/decisoes", {"transacao_id": "t1", "decisao": "e_real", "motivo": "uma_coleta_so"}, 200),
             ("DELETE", "/api/financas/decisoes", {"transacao_id": "t1", "motivo": "uma_coleta_so"}, 204),
+            ("GET", "/api/financas/revisoes", None, 200),
+            ("PUT", "/api/financas/divisoes", {"transacao_id": "t1", "modo": "metade", "outra_pessoa": "p2"}, 200),
+            ("DELETE", "/api/financas/divisoes", {"transacao_id": "t1"}, 204),
             ("PUT", "/api/financas/revisoes", {"transacao_ids": ["t1"]}, 204),
             ("DELETE", "/api/financas/revisoes", {"transacao_ids": ["t1"]}, 204),
             ("POST", "/api/financas/aplicar", None, 202),
@@ -102,6 +106,7 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(leitura, "meses", lambda *_: [])
     monkeypatch.setattr(leitura, "resumo", lambda *_: {})
     monkeypatch.setattr(edicoes, "ler", lambda *_: {"correcoes": []})
+    monkeypatch.setattr(edicoes, "historico", lambda *_: [])
     monkeypatch.setattr(edicoes, "corrigir", lambda *_: None)
     monkeypatch.setattr(edicoes, "desfazer", lambda *_: None)
     for escrita in ("salvar_categoria", "excluir_categoria", "salvar_regra", "excluir_regra", "efeito_da_regra"):
@@ -117,7 +122,11 @@ def servidor(banco, tmp_path, monkeypatch):
     monkeypatch.setattr(edicoes, "decisoes", lambda *_: [])
     monkeypatch.setattr(edicoes, "decidir", lambda *_: {})
     monkeypatch.setattr(edicoes, "desfazer_decisao", lambda *_: None)
+    monkeypatch.setattr(leitura, "ids_publicados", lambda *_: set())
+    monkeypatch.setattr(revisoes, "lidos", lambda *_: set())
     monkeypatch.setattr("ninho.financas.rotas._revisar", lambda *_: None)
+    monkeypatch.setattr(divisoes, "dividir", lambda *_: {})
+    monkeypatch.setattr(divisoes, "desfazer", lambda *_: None)
     monkeypatch.setattr(avisos, "pendentes", lambda *_: [])
     monkeypatch.setattr(avisos, "ultima_rodada_boa", lambda *_: None)
     monkeypatch.setattr(aplicar, "pedir", lambda *_: {"run_id": RUN})
