@@ -123,6 +123,17 @@ def auto_merge(url: str) -> None:
         sys.exit(f"Auto-merge not turned on for {url}:\n{merged.stderr}")
 
 
+def feature_branch() -> str:
+    """The branch to push; refused when it is main or a detached HEAD, or has no commit ahead of main."""
+    branch = run("git", "branch", "--show-current")
+    if branch in ("", BASE):
+        sys.exit(f"pr_open.py opens the PR of a feature branch, not of {branch or 'a detached HEAD'}.")
+    if run("git", "rev-list", "--count", f"origin/{BASE}..HEAD") == "0":
+        sys.exit(f"Refused: {branch} has no commit ahead of origin/{BASE}: the commit was not made, or the "
+                 "pre-commit hook stopped it (its output says why).")
+    return branch
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--title")
@@ -131,12 +142,7 @@ def main(argv: list[str]) -> int:
     body.add_argument("--body-file", type=Path)
     parser.add_argument("--routes", nargs="+", default=[], help="what prod must serve once the merge is there")
     args = parser.parse_args(argv)
-    branch = run("git", "branch", "--show-current")
-    if branch in ("", BASE):
-        sys.exit(f"pr_open.py opens the PR of a feature branch, not of {branch or 'a detached HEAD'}.")
-    if run("git", "rev-list", "--count", f"origin/{BASE}..HEAD") == "0":
-        sys.exit(f"Refused: {branch} has no commit ahead of origin/{BASE}: the commit was not made, or the "
-                 "pre-commit hook stopped it (its output says why).")
+    branch = feature_branch()
     url = run("gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url", "-q", ".[0].url")
     given = args.body is not None or args.body_file is not None
     if not url and not (args.title and given):
