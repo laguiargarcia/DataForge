@@ -45,21 +45,18 @@ describe('idadeDoDado', () => {
   const depois = (horas: number) => new Date(FIM.getTime() + horas * 60 * 60 * 1000)
   const idade = (horas: number) => idadeDoDado(FIM.toISOString(), depois(horas))
 
-  it('no mesmo dia e no dia seguinte, diz de quando é sem alarmar', () => {
-    expect(idade(0)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
-    expect(idade(23.9)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
-    expect(idade(24)).toEqual({ texto: 'Última rodada boa há 1 dia (15/01).', velho: false })
-    expect(idade(29.9)).toEqual({ texto: 'Última rodada boa há 1 dia (15/01).', velho: false })
+  it('até 30 horas, diz o dia e a hora da rodada sem alarmar', () => {
+    const recente = { texto: 'Última rodada boa em 15/01 às 06:03.', velho: false }
+    expect(idade(0)).toEqual(recente)
+    expect(idade(29.9)).toEqual(recente)
   })
   it('30 horas sem rodada boa (a rodada diária não aconteceu), avisa que o dado pode estar velho', () => {
-    const maisDeUmDia = { texto: 'A última rodada boa foi há mais de um dia (15/01): os dados podem estar velhos.', velho: true }
-    expect(idade(30)).toEqual(maisDeUmDia)
-    expect(idade(47.9)).toEqual(maisDeUmDia)
-    expect(idade(48)).toEqual({ texto: 'A última rodada boa foi há 2 dias (15/01): os dados podem estar velhos.', velho: true })
-    expect(idade(24 * 9 + 5).texto).toBe('A última rodada boa foi há 9 dias (15/01): os dados podem estar velhos.')
+    const velho = { texto: 'A última rodada boa foi em 15/01 às 06:03: os dados podem estar velhos.', velho: true }
+    expect(idade(30)).toEqual(velho)
+    expect(idade(24 * 9 + 5)).toEqual(velho)
   })
-  it('um relógio atrasado em relação ao servidor não dá dias negativos', () => {
-    expect(idade(-3)).toEqual({ texto: 'Última rodada boa há menos de um dia (15/01).', velho: false })
+  it('um relógio atrasado em relação ao servidor não alarma', () => {
+    expect(idade(-3)).toEqual({ texto: 'Última rodada boa em 15/01 às 06:03.', velho: false })
   })
   it('sem rodada boa registrada, ou com um texto que não é um instante, diz que não há registro', () => {
     const semRegistro = { texto: 'Ainda sem registro de uma rodada boa do pipeline.', velho: false }

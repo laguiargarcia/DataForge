@@ -1,12 +1,13 @@
 ---
 topic: "Comum às telas"
-read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, shows the logo, or the index of lists that Compras and Desejos share"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, applies an optimistic change, shows the logo, writes a date and time, or the index of lists that Compras and Desejos share"
 code:
   - ninho/telas/src/Logo.tsx
   - ninho/telas/src/dados.ts
   - ninho/telas/src/listas.tsx
   - ninho/telas/src/pedido.ts
   - ninho/telas/src/pessoas.ts
+  - ninho/telas/src/quando.ts
 status: pronto
 ---
 
@@ -36,6 +37,10 @@ status: pronto
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`).
 - **`Logo`** imports `ninho/identidade/logo-ninho.svg` and keeps its ratio, as the identity says
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
+- **When something happened** (`src/quando.ts::diaEHora`, `::horaLocal`, df-xca50): an instant as "10/12 às 14:32"
+  in the device's zone, never "há N dias". Used by the [Agenda](casa.telasNinho.agendaTelas.md) (the copy's time and
+  each event's hour), [Finanças](casa.telasNinho.financasTelas.md) (the last good run) and the admin's panel of the
+  [shell](casa.telasNinho.casca.md) (backup and deploy).
 - No local store, no queue: needs the network (`src/dados.ts:3-6`).
 
 ## Rules and invariants

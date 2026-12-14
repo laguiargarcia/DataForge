@@ -1,4 +1,5 @@
 import type { Aviso } from './api'
+import { diaEHora } from '../quando'
 import { diaMes } from './formato'
 
 // Os textos do aviso do pipeline no topo das telas de finanças (df-8x0m.23.68). O arquivo de avisos traz a
@@ -35,21 +36,14 @@ export const tituloAvisos = (n: number) => (n === 1 ? '1 aviso do pipeline' : `$
  * meio-dia (df-8x0m.23.69; o limite: df-8x0m.23.72, que Lucas deixou com a sessão em 2026-12-02). */
 export const HORAS_PARA_VELHO = 30
 const HORA_EM_MS = 60 * 60 * 1000
-const doisDigitos = (n: number) => String(n).padStart(2, '0')
 
 /** De quando é o dado: a frase e se já passou do limite. `ultima` é o instante em que a última rodada boa
- * terminou (null: nenhuma registrada; um texto que não é um instante vale o mesmo). A idade é o tempo entre esse
- * instante e `agora`, dita em dias inteiros de 24 h; o dia mostrado é o do fuso de quem olha. */
+ * terminou (null: nenhuma registrada; um texto que não é um instante vale o mesmo). Velho é o que passou de
+ * HORAS_PARA_VELHO até `agora`; a frase diz o dia e a hora, no fuso de quem olha. */
 export function idadeDoDado(ultima: string | null, agora: Date): { texto: string; velho: boolean } {
   const fim = ultima === null ? Number.NaN : Date.parse(ultima)
   if (Number.isNaN(fim)) return { texto: 'Ainda sem registro de uma rodada boa do pipeline.', velho: false }
-  const horas = Math.max(0, (agora.getTime() - fim) / HORA_EM_MS)
-  const dias = Math.floor(horas / 24)
-  const quando = new Date(fim)
-  const dia = `${doisDigitos(quando.getDate())}/${doisDigitos(quando.getMonth() + 1)}`
-  if (horas < HORAS_PARA_VELHO) {
-    return { texto: `Última rodada boa ${dias === 0 ? 'há menos de um dia' : 'há 1 dia'} (${dia}).`, velho: false }
-  }
-  const ha = dias < 2 ? 'há mais de um dia' : `há ${dias} dias`
-  return { texto: `A última rodada boa foi ${ha} (${dia}): os dados podem estar velhos.`, velho: true }
+  const quando = diaEHora(new Date(fim))
+  if (agora.getTime() - fim < HORAS_PARA_VELHO * HORA_EM_MS) return { texto: `Última rodada boa em ${quando}.`, velho: false }
+  return { texto: `A última rodada boa foi em ${quando}: os dados podem estar velhos.`, velho: true }
 }
