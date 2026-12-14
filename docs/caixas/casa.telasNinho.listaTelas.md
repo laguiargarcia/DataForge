@@ -18,7 +18,8 @@ status: pronto
   the form and the edit are shared with Desejos ([Comum às telas](casa.telasNinho.comumTelas.md),
   `src/listas.tsx`). The index stays mounted and hidden while a list is open and re-reads on coming back.
 - A tap on a list opens its screen (`src/lista/Lista.tsx::Lista`): "Voltar para as listas", its icon
-  and name on top (as the server sends it now, else as the index gave it); a field with "Adicionar",
+  and name on top (as the server sends it now, else as the index gave it); a field with "Adicionar" at the
+  bottom, near the thumb (`src/listas.tsx::PertoDoPolegar`, df-8p78f);
   the items still to buy, by aisle in the order of `CORREDORES`, each aisle with how many are still to buy
   and those without one at the end (no headings while no item has an aisle; `src/lista/api.ts::porCorredor`,
   df-mjn1g), each row with its aisle to change; then the bought ones struck through; a tap marks or unmarks, ✕ deletes,
@@ -27,6 +28,8 @@ status: pronto
   each text not already on the list (`src/lista/Lista.tsx::Linha`, `::Lista`, df-ah1t0).
 - The field clears at once and keeps the focus for the next item; a refusal puts the text back
   (`src/lista/Lista.tsx::Lista`).
+- Who added an item goes on the item's own line, smaller, and only when it is not the person looking
+  (`src/lista/Lista.tsx::Linha`): every row is one line, so more items fit on the first screen.
 - `src/lista/api.ts`, `::lerListas` to `::lerHistorico`, is the client of `/api/lista`; `::separar` keeps one
   list's items and splits to-buy and bought in the server's order.
 - Loading, re-reading on open and on page visible, and every ~10 s while visible when `/api/lista/carimbo`

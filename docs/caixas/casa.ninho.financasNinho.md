@@ -55,6 +55,20 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   and, with no file or no table, nobody reviewed anything: it never creates either. The admin reads another person's
   count and flags with `?pessoa=<id>`; `?pessoa=sem-dono` is 0; anyone else asking for another person is 403; the
   published table missing is 503 (`revisoes.py::lidos`; `rotas.py::para_revisar`, `::transacoes`).
+- Triages a load by command, not by route: `python -m ninho financas triagem <nome> --relatorio <arquivo>` marks as
+  reviewed, with `origem` "triagem", every published transaction of that person (one read, `leitura.py::para_triagem`,
+  and her suspects, `::lancamentos_suspeitos`) that falls in none of the criteria below, and leaves the rest with no
+  mark (df-8ghce.3, approved by Lucas). Left in the queue: (A) `subcategoria` "(sem categoria)"; (B) a `subcategoria`
+  that is not in her dictionary (`financas_categorias`, compared as the classifier's join does: the text as it is, with
+  no case, accent or blank folding) and is not neutral (Investimentos, Aplicação automática, Transferência, Pagamento
+  cartão), that is, the category the bank sent went straight through; (C) the id is in `lancamentos_suspeitos`. The
+  pipeline does not publish which path classified a row, so a rule that classifies wrongly passes, and a bank
+  category that happens to equal one of her dictionary passes. A mark of any `origem` is never touched and none is
+  taken off: running again marks only what now passes. It is not an edit (the edits version stays). It prints counts
+  only (marked now, already marked, left in the queue, by criterion), never an id, a description or an amount; the
+  detail goes to the report, which holds real values, so a `--relatorio` inside a git repository (some folder above it
+  has a `.git`) is refused before anything is read or written
+  (`revisoes.py::ler_do_lago`, `::triar`, `::relatorio`; `__main__.py::_triagem`). A table the pipeline has not published (`fact_transaction_classified` or `lancamentos_suspeitos`) refuses the command before any database is opened; the report file is opened for writing (an existing one is overwritten) before any mark is made.
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
@@ -113,6 +127,13 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   Refusals: 404 a transaction she did not publish (another person's is the same bytes as one that does not exist) or,
   on `DELETE`, one she has not split; 422 an income, an `outra_pessoa` who is herself, does not exist or has no
   finances, and a fixed 422 that does not say the body back; 503 while `fact_transaction_classified` is not published.
+- Answers the splits the person logged in is in, as who paid or as the other (`GET /api/financas/divisoes`,
+  `{"saldos": [{"deve", "a", "valor"}], "transacoes": [{"data", "descricao", "valor", "parte", "pagou"}]}`, newest first;
+  `transacao_id` only on the payer's lines; `ninho/financas/divisoes.py::ver`, `leitura.py::divididas`; df-rzldh.3). The
+  published rows are read by (payer, id), whoever owns them, so a split whose id left the table or whose account
+  changed owner counts for nobody. What the other person sees and why: [people-and-visibility.md](../architecture-v2/people-and-visibility.md),
+  "The first finance data both people see". Only her own, the admin's too (`?pessoa=` of another is 403); no table
+  yet is no split, and the read never creates it; with a split, 503 while `fact_transaction_classified` is not published.
 - Answers what the pipeline left pending (`GET /api/financas/avisos`, `{"avisos": [...], "ultima_rodada_boa": ...}`): the lines of
   `data/avisos/pendentes.jsonl` of the workspace, found by its `avisos` connection
   (`ninho/financas/avisos.py::pendentes`, `::caminho`; the file: [validation](casa.pipeline.validation.md), "The

@@ -3687,7 +3687,8 @@
           "ninho/banco.py",
           "ninho/financas/donos.py",
           "ninho/financas/edicoes.py",
-          "ninho/financas/investimentos.py"
+          "ninho/financas/investimentos.py",
+          "ninho/financas/revisoes.py"
         ]
       },
       "source": "casaAlvo.servidorAlvo.financasNinhoAlvo",
@@ -5173,7 +5174,8 @@
           "ninho/banco.py",
           "ninho/financas/donos.py",
           "ninho/financas/edicoes.py",
-          "ninho/financas/investimentos.py"
+          "ninho/financas/investimentos.py",
+          "ninho/financas/revisoes.py"
         ]
       },
       "source": "casaHoje.ninhoHoje.financasNinhoHoje",

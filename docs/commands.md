@@ -868,6 +868,7 @@ python -m ninho pessoas modulos <nome> lista                     # replaces the 
 python -m ninho pessoas admin <nome> [--tirar]                   # gives (or takes) the admin mark: sees everyone's finances, says which account is whose
 python -m ninho pessoas listar                                   # name, modules, 'admin' when marked, created at (UTC); never the hash
 python -m ninho financas contas-sem-dono <nome>                  # one-time: every published account nobody owns becomes <nome>'s; prints how many, never which (--workspace or NINHO_WORKSPACE)
+python -m ninho financas triagem <nome> --relatorio <arquivo>   # first load: marks as reviewed (origin triagem) what passes the criteria of docs/caixas/casa.ninho.financasNinho.md, prints counts only; the report has real values, so a path inside a git repository is refused (--workspace or NINHO_WORKSPACE)
 ```
 
 - The database is `--banco <file>` (after the action; it wins over `NINHO_BANCO`) or `NINHO_BANCO`;
@@ -898,10 +899,10 @@ The Compras module (the module `lista`, shown as "Compras" in the bar since df-8
 index of shopping lists (`src/lista/Indice.tsx`, df-jck71.2), like the Desejos index without owners: pinned lists on top,
 then the others, the archived ones in a collapsed "Arquivadas (n)", each with how many items are still to buy; "+ Nova
 lista" asks name, icon and colour, and the pencil edits them, pins, archives and deletes an empty list. A tap on a list
-opens its screen (df-8x0m.23.20.3), with "Voltar para as listas", its icon and name on top: a field with "Adicionar" on top (Enter also adds;
+opens its screen (df-8x0m.23.20.3), with "Voltar para as listas", its icon and name on top: a field with "Adicionar" at the bottom, just above the bar and the keyboard (df-8p78f; Enter also adds;
 the field clears and keeps the focus), the items to buy, then the bought ones struck through, a tap
 marks or unmarks one, ✕ deletes one, "Limpar comprados" (of this list only) shows only when something is bought; who
-added an item shows under it when not empty. The shell keeps every screen mounted and passes each
+added an item shows on its line, smaller, when it is someone else. The shell keeps every screen mounted and passes each
 `aberta`: the list reads `/api/lista` only when its screen is open, and again when it is reopened or
 the page becomes visible again (the other person may have changed it). Each change goes to the
 server and then the whole list is read again; marking and deleting show on the tap, and a tap
@@ -924,20 +925,21 @@ The Desejos module opens on its index, "Listas" in the bar (`src/desejos/Listas.
 reads `/api/desejos/listas`, `/api/pessoas` and `/api/desejos` (to count each list's open items) and
 shows "Meus presentes" on top (df-pgm5t: the gifts I marked, by person, and how many are still to give; a tap
 opens them with "Dei" and "Ainda não dei"), then the pinned lists, a group per person ("De <name>") and "Dos dois", the archived
-ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" asks name, icon, colour, type
+ones in a collapsed "Arquivadas (n)" at the end. "+ Nova lista" (at the bottom, above the bar, in both indexes) asks name, icon, colour, type
 ("Desejos" or "Simples"), owner and, on a person's list, whom it is hidden from. The pencil of a row
 edits name, icon and colour, "Fixar no alto"/"Desafixar", "Arquivar"/"Desarquivar" and, on an empty
 list, "Apagar lista". A tap on a list opens it:
 The Desejos screen of one list (`src/desejos/Desejos.tsx`, df-8x0m.23.22.3, df-q0f5n.4), in the
 Lista's mould (same loading, empty, error and re-read states, the same change-then-re-read): it reads
 `GET /api/desejos?lista=<id>`, `/api/desejos/listas` and `/api/pessoas`. On top, a back button to the
-index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). Below,
-a field adds to this list ("Novo desejo" on a 'desejos' list, "Novo item" on a 'simples' one); each
+index, the list's icon on its colour, its name and its owner (a person's name or "Nós dois"). At the
+bottom, above the bar, a field adds to this list ("Novo desejo" on a 'desejos' list, "Novo item" on a 'simples' one); each
 item shows its title and its notes, and a note the server marks `link: true` is an
 `<a target="_blank" rel="noopener noreferrer">` with the text as its href (never HTML built from the
 text). A tap on the title opens the item: add a note (one field, text or address), ✕ deletes a note,
 change the title, "Mover para" another list not archived (each named "<list> · <owner>", since the
-three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (asks on the screen first).
+three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (does not ask: the item hides and the notice offers "Desfazer" for 8 s; the
+delete reaches the server only when the notice ends, so undoing keeps the other person's notes and gift mark).
 Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
 A person without the module `desejos` does not see it in the bar and the page never calls
 `/api/desejos` (browser test: `beto`).

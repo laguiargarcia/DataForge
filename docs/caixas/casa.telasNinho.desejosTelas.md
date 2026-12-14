@@ -14,7 +14,7 @@ status: pronto
   module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
   ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
   person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
-  "+ Nova lista" asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
+  "+ Nova lista" (at the bottom, near the thumb) asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
   never the owner nor who creates it, never on a list of both); the pencil edits name, icon and
   colour, pins, archives and deletes an empty list. The index stays mounted and hidden while a list
   is open and re-reads on coming back. The page, the row, the form and the edit are shared with
@@ -32,7 +32,7 @@ status: pronto
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
 - Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
   gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desfazerDado`; the screen's description is
-  `src/desejos/Desejos.tsx:13-20`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+  `src/desejos/Desejos.tsx:16-24`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 
 ## Rules and invariants

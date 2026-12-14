@@ -3,11 +3,11 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DURACAO, useDesfazer } from './desfazer'
 
-function Tela({ desfazer }: Readonly<{ desfazer: (qual: string) => void }>) {
+function Tela({ desfazer, fazer = () => undefined }: Readonly<{ desfazer: (qual: string) => void; fazer?: (qual: string) => void }>) {
   const { aviso, oferecer } = useDesfazer()
   return (
     <>
-      <button type="button" onClick={() => oferecer('A saiu', () => desfazer('A'))}>A</button>
+      <button type="button" onClick={() => oferecer('A saiu', () => desfazer('A'), () => fazer('A'))}>A</button>
       <button type="button" onClick={() => oferecer('B saiu', () => desfazer('B'))}>B</button>
       {aviso}
     </>
@@ -50,6 +50,32 @@ describe('useDesfazer', () => {
     expect(screen.getByRole('button', { name: 'Desfazer' })).toBeTruthy()
     act(() => { vi.advanceTimersByTime(1) })
     expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
+  })
+
+  it('fazer roda uma vez quando o prazo acaba, e nunca depois de Desfazer', () => {
+    const fazer = vi.fn()
+    render(<Tela desfazer={vi.fn()} fazer={fazer} />)
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    act(() => { vi.advanceTimersByTime(DURACAO - 1) })
+    expect(fazer).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(DURACAO * 2) })
+    expect(fazer).toHaveBeenCalledExactlyOnceWith('A')
+    fazer.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    act(() => { vi.advanceTimersByTime(DURACAO * 2) })
+    expect(fazer).not.toHaveBeenCalled()
+  })
+
+  it('fazer roda quando outro aviso toma o lugar e quando a tela sai', () => {
+    const fazer = vi.fn()
+    const { unmount } = render(<Tela desfazer={vi.fn()} fazer={fazer} />)
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    fireEvent.click(screen.getByRole('button', { name: 'B' }))
+    expect(fazer).toHaveBeenCalledExactlyOnceWith('A')
+    fireEvent.click(screen.getByRole('button', { name: 'A' }))
+    unmount()
+    expect(fazer).toHaveBeenCalledTimes(2)
   })
 
   it('um aviso novo troca o anterior e conta o prazo do zero', () => {

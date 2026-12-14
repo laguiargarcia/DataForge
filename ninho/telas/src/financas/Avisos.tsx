@@ -6,9 +6,10 @@ import { idadeDoDado, textoAviso, tituloAvisos } from './avisosLogica'
 // O aviso do pipeline no topo das telas de finanças (df-8x0m.23.68): o que a rodada deixou pendente (um
 // dado suspeito, a rodada que falhou e quais tasks), em qualquer parte. A tela não limpa nada: mostra o que o arquivo
 // traz, e o pipeline o limpa na rodada boa seguinte. Relê quando a página volta a ficar visível (o app deixado
-// aberto vê o aviso da rodada da manhã) e quando um aplicar ou um job de extrato termina. Abaixo dele, de
+// aberto vê o aviso da rodada da manhã) e quando um aplicar ou um job de extrato termina. Depois dele, de
 // quando é o dado (df-8x0m.23.69): a rodada que nem começou não deixa aviso, então a tela diz há quantos dias
-// foi a última rodada boa, e avisa quando passa do limite.
+// foi a última rodada boa, e avisa quando passa do limite. Em dia, essa linha discreta vai para o fim do conteúdo
+// (order-last; df-j54dc); o alerta de dado velho fica no alto.
 
 type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | ({ fase: 'ok' } & AvisosDoPipeline)
 
@@ -46,9 +47,11 @@ export function Avisos({ aplicados }: Readonly<{ aplicados: number }>) {
           </ul>
         </section>
       )}
-      {idade.velho
-        ? <p role="alert" className="m-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta">{idade.texto}</p>
-        : <p className="m-0 px-1 text-[14px] text-secundario">{idade.texto}</p>}
+      {/* A chave troca o parágrafo inteiro quando o dado envelhece, para o leitor de tela anunciar o alerta. */}
+      <p key={idade.velho ? 'alerta' : 'em-dia'} role={idade.velho ? 'alert' : undefined}
+        className={idade.velho
+          ? 'm-0 rounded-[20px] bg-alerta-fundo px-4 py-3 text-alerta'
+          : 'm-0 px-1 text-[14px] text-secundario order-last'}>{idade.texto}</p>
     </>
   )
 }
