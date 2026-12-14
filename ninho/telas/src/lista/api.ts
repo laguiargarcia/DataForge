@@ -13,6 +13,7 @@ export type Item = {
   criado_em: string
   comprado_em: string | null
   lista_id: string
+  categoria: string | null
 }
 
 /** Um item que a lista `lista_id` comprou e limpou (o histórico): a grafia e a hora da última compra
@@ -21,6 +22,11 @@ export type Comprado = { lista_id: string; texto: string; comprado_em: string; v
 
 /** Uma lista de compras: de todos da casa, sem dono. */
 export type Lista = ListaBase
+
+/** Os corredores de um mercado, na ordem em que a lista os mostra (CORREDORES de ninho/lista/itens.py). */
+export const CORREDORES: readonly string[] = [
+  'Hortifrúti', 'Padaria', 'Carnes', 'Frios e laticínios', 'Mercearia', 'Bebidas', 'Congelados', 'Limpeza', 'Higiene',
+]
 
 /** O tamanho máximo do texto de um item (LIMITE em ninho/lista/itens.py). */
 export const LIMITE = 200
@@ -43,6 +49,8 @@ export const apagarLista = (id: string) => pedir<void>('DELETE', `listas/${segme
 export const lerItens = () => pedir<{ itens: Item[] }>('GET', 'itens').then(c => c.itens)
 export const adicionar = (texto: string, lista_id: string) => pedir<Item>('POST', 'itens', { texto, lista_id })
 export const marcar = (id: string, comprado: boolean) => pedir<Item>('PATCH', `itens/${segmento(id)}`, { comprado })
+/** Põe o item num corredor de CORREDORES, ou em nenhum (null). */
+export const categorizar = (id: string, categoria: string | null) => pedir<Item>('PATCH', `itens/${segmento(id)}`, { categoria })
 export const apagar = (id: string) => pedir<void>('DELETE', `itens/${segmento(id)}`)
 /** Leva os comprados da lista <lista_id> ao histórico; responde os ids deles, para desfazer. */
 export const limparComprados = (lista_id: string) =>
@@ -72,6 +80,13 @@ export function sugerir(comprados: readonly Comprado[], digitado: string, limite
 export function separar(itens: readonly Item[], lista_id: string): { faltam: Item[]; comprados: Item[] } {
   const da = itens.filter(i => i.lista_id === lista_id)
   return { faltam: da.filter(i => !i.comprado), comprados: da.filter(i => i.comprado) }
+}
+
+/** <itens> por corredor, na ordem de CORREDORES, e os sem corredor (ou de um que a tela não conhece) no
+ * fim, com `corredor` null; só os grupos com itens, cada um na ordem em que veio. */
+export function porCorredor(itens: readonly Item[]): { corredor: string | null; itens: Item[] }[] {
+  const de = (i: Item) => (i.categoria !== null && CORREDORES.includes(i.categoria) ? i.categoria : null)
+  return [...CORREDORES, null].map(corredor => ({ corredor, itens: itens.filter(i => de(i) === corredor) })).filter(g => g.itens.length > 0)
 }
 
 /** O índice: as fixadas no alto, depois as outras, e as arquivadas à parte, no fim; na ordem do servidor. */

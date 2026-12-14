@@ -390,6 +390,32 @@ test('na Lista, o campo vazio mostra os mais comprados e digitar sem acento suge
   await expect(page.getByRole('button', { name: 'Açúcar mascavo', exact: true })).toHaveCount(0)
 })
 
+test('na Lista, cada item vai para um corredor e a lista se agrupa por corredor, com quantos faltam em cada um', async ({ page }) => {
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  for (const texto of ['alface', 'detergente', 'tomate']) {
+    await campo.fill(texto)
+    await campo.press('Enter')
+    await expect(page.getByRole('checkbox', { name: texto })).toBeVisible()
+  }
+  const aComprar = page.getByRole('list', { name: 'A comprar' })
+  await expect(aComprar.getByRole('heading')).toHaveCount(0)   // nenhum corredor ainda: a lista fica como era
+
+  await page.getByRole('combobox', { name: 'Corredor de alface' }).selectOption('Hortifrúti')
+  await page.getByRole('combobox', { name: 'Corredor de tomate' }).selectOption('Hortifrúti')
+  await page.getByRole('combobox', { name: 'Corredor de detergente' }).selectOption('Limpeza')
+  await expect(aComprar.getByRole('heading')).toHaveText([/^Hortifrúti\s*2 a comprar$/, /^Limpeza\s*1 a comprar$/])
+  await page.reload()
+  await abrirCompras(page)
+  await expect(page.getByRole('list', { name: 'Hortifrúti' }).getByRole('checkbox')).toHaveCount(2)
+
+  // Comprar um tira-o do corredor e o contador desce.
+  await page.getByRole('checkbox', { name: 'alface' }).click()
+  await expect(aComprar.getByRole('heading')).toHaveText([/^Hortifrúti\s*1 a comprar$/, /^Limpeza\s*1 a comprar$/])
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
   await page.goto('?tela=lista')
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
