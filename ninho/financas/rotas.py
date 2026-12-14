@@ -11,6 +11,7 @@ import logging
 import os
 import sqlite3
 import uuid
+from contextlib import suppress
 from datetime import date
 from pathlib import Path
 from typing import Annotated
@@ -183,10 +184,10 @@ def historico(dono: DeQuem, financistas: Financistas, conn: Conexao, workspace: 
     citadas = {linha[lado]["pessoa"] for linha in linhas if linha["o_que"] == "dono"
                for lado in ("antes", "depois") if linha[lado]} | {linha["autor"] for linha in linhas}
     contas = {linha["chave"] for linha in linhas if linha["o_que"] == "dono"}
-    try:
-        publicadas = {c["account_uuid"]: c["nome"] for c in leitura.contas_publicadas(workspace) if c["account_uuid"] in contas}
-    except leitura.TabelaAusente:
-        publicadas = {}
+    publicadas = {}
+    if contas:
+        with suppress(leitura.TabelaAusente):
+            publicadas = {c["account_uuid"]: c["nome"] for c in leitura.contas_publicadas(workspace) if c["account_uuid"] in contas}
     return {"historico": linhas, "contas": publicadas,
             "pessoas": {p["id"]: p["nome"] for p in pessoas.listar(conn) if p["id"] in citadas}}
 
