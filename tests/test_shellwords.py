@@ -26,14 +26,32 @@ _spec.loader.exec_module(shellwords)
     ("echo a\\ #b ; c", [["echo", "a #b"], ["c"]]),
     ("a >| f ; b <> g ; c 2>>'x y' d", [["a"], ["b"], ["c", "d"]]),
     ("echo '# x' \"#y\" \\#z", [["echo", "# x", "#y", "#z"]]),
+    # Here-documents: the body is data (df-2c0aq), whatever quotes or operators it holds.
+    ("python3 - <<'EOF'\nprint(\"it's\")\nEOF\ngit add -A && python3 scripts/dev/pr_open.py 2>&1 | tail -1",
+     [["python3", "-"], ["git", "add", "-A"], ["python3", "scripts/dev/pr_open.py"], ["tail", "-1"]]),
+    ("cat <<-X | grep a\n\tit's `x` && y\n\tX\necho done", [["cat"], ["grep", "a"], ["echo", "done"]]),
+    ("cat <<A <<\"B\"\na'\nA\nb\"\nB\nnext", [["cat"], ["next"]]),
+    ("cat <<\\E\n$(rm x) ; y\nE\nz", [["cat"], ["z"]]),
+    ("echo '<<E'\nE\nx", [["echo", "<<E"], ["E"], ["x"]]),  # quoted: no here-document
+    ("cat <<<'a b' ; c", [["cat"], ["c"]]),  # a here-string has no body
 ])
 def test_split_commands(command, expected):
     assert shellwords.split_commands(command) == expected
 
 
-def test_an_unreadable_line_raises_value_error():
+@pytest.mark.parametrize("command", ["git commit -m 'unbalanced", "cat <<E\nnever closed '\n"])
+def test_an_unreadable_line_raises_value_error(command):
     with pytest.raises(ValueError):
-        shellwords.split_commands("git commit -m 'unbalanced")
+        shellwords.split_commands(command)
+
+
+@given(st.lists(st.text(st.sampled_from("<>&|;()$`'\"#\\ \tab-") | st.characters(exclude_characters="\n"))
+                .filter(lambda line: line.lstrip("\t") != "EOF"), max_size=4),
+       st.sampled_from(["<<EOF", "<<'EOF'", '<< "EOF"', "<<-EOF", "<<\\EOF"]))
+def test_a_here_document_body_never_reaches_the_hooks(body, operator):
+    tabs = "\t" if operator == "<<-EOF" else ""
+    command = "\n".join([f"python3 - {operator}", *body, f"{tabs}EOF", "git pull && make x"])
+    assert shellwords.split_commands(command) == [["python3", "-"], ["git", "pull"], ["make", "x"]]
 
 
 # Excluded: a backslash-newline (read as a line continuation) and an argument made only of operator
