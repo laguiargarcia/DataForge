@@ -5,13 +5,15 @@ import os
 import re
 import yaml
 import polars as pl
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.conferencia_fatura import copias_pela_fatura
 from ninho.financas.conferencias.conferencia_saldo import instante
-from ninho.financas.conferencias.julgamento import COPIA_NA_FATURA, julgar
+from ninho.financas.conferencias.julgamento import CONFLITO_DECISAO, COPIA_NA_FATURA, julgar
+from ninho.financas.regras.edicao import SCHEMA_DECISOES, abrir_leitura, ler_decisoes, ler_versoes
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are derived ONCE here at the
 # cleansed insert (mirroring the df-pzu counterparty freeze) and carried by cleansed2curated.
@@ -208,12 +210,18 @@ _INSTANT = instante("date").alias("instante")
 # account-currency amount, the one curated sums.
 _AMOUNT = pl.coalesce("amountInAccountCurrency", "amount").cast(pl.Float64, strict=False).alias("amount")
 
+# The person's decisions on the queue (R4), by transacao_id, from the app database, read only. Only the account's
+# owner can decide (the server checks it), so every person's decisions are read.
+with closing(abrir_leitura(_connection_root("banco_app"))) as _conn:
+    decisions = pl.concat([pl.DataFrame(schema=SCHEMA_DECISOES),
+                           *(ler_decisoes(_conn, person) for person in ler_versoes(_conn))])
+
 # The judgement of every id (ninho/financas/conferencias/julgamento.py): the ids that count and the ones that
-# leave (twin of a re-created account, replaced pending, expired pending), each with its reason and the id it
-# counts as. Gone from the latest fetch alone removes nothing (R1).
+# leave (twin of a re-created account, replaced pending, same as another or not real by the person, expired
+# pending), each with its reason and the id it counts as. Gone from the latest fetch alone removes nothing (R1).
 newest_fetch = txn_raw["ingested_at"].max()
-_, saidas = julgar(txn_raw.select("id", "accountId", "original_account", _DAY, _INSTANT, _AMOUNT, "description",
-                                  "status", "ingested_at"), newest_fetch)
+kept, saidas = julgar(txn_raw.select("id", "accountId", "original_account", _DAY, _INSTANT, _AMOUNT, "description",
+                                     "status", "ingested_at"), decisions, newest_fetch)
 
 # The fetches of each id: the first and the last (instants, or the day in old fetches) and the days it came.
 presence = txn_raw.group_by("id").agg(
@@ -286,6 +294,8 @@ new_rows = (
         _INSTANT,
     )
     .join(presence, on="id")
+    .join(kept.select("id", CONFLITO_DECISAO), on="id", how="left")
+    .with_columns(pl.col(CONFLITO_DECISAO).fill_null(False))
 )
 
 # df-mk25: Pluggy returns a card entry under two ids, and the bill is the card's judge. The rule runs on the
@@ -308,12 +318,15 @@ copies, _ = copias_pela_fatura(
     _card.select(pl.col("accountId").alias("account_uuid"), "date", "amount", "categoryId", "cc_bill_id",
                  "id", "txn_type", "createdAt", "ultima_coleta"),
     newest_fetch)
+# A copy the person said is real ("é real" against copia_na_fatura) stays, and the bill takes no other in its place.
+copies = copies.filter(~pl.col("id").is_in(
+    kept.filter(pl.col("protegido_de").list.contains(COPIA_NA_FATURA))["id"].implode()))
 saidas = pl.concat([saidas, copies.select("id", pl.lit(COPIA_NA_FATURA).alias("saida"),
                                           pl.col("mantido").alias("vale_como"))])
 
 # Two disjoint tables whose union is every id of raw: the transactions that count, and the ones that left.
 transactions = new_rows.filter(~pl.col("id").is_in(saidas["id"].implode()))
-transactions_saidas = new_rows.join(saidas, on="id")
+transactions_saidas = new_rows.drop(CONFLITO_DECISAO).join(saidas, on="id")
 validate(transactions, "cleansed.transactions", CLEANSED_TRANSACTIONS_RULES)
 validate(vale_como_ends(saidas, transactions["id"]), "cleansed.transactions_saidas", VALE_COMO_RULES)
 # unique: a run killed between the two writes leaves an id that moved in both tables.

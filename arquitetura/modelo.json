@@ -3271,12 +3271,13 @@
     },
     {
       "description": null,
-      "id": "casaAlvo.pipelineAlvo.conferenciasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa classificacao",
+      "id": "casaAlvo.pipelineAlvo.conferenciasAlvo -> casaAlvo.pipelineAlvo.regrasAlvo: Importa classificacao e os nomes das decisões de edicao",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/financas/conferencias/conferencia_saldo.py",
+          "ninho/financas/conferencias/julgamento.py",
           "ninho/financas/conferencias/lancamentos_suspeitos.py"
         ]
       },
@@ -3284,7 +3285,7 @@
       "tags": [],
       "target": "casaAlvo.pipelineAlvo.regrasAlvo",
       "technology": null,
-      "title": "Importa classificacao"
+      "title": "Importa classificacao e os nomes das decisões de edicao"
     },
     {
       "description": null,
@@ -5334,7 +5335,7 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje: Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras",
+      "id": "casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje: Lê categorias, regras, correções, explicações e decisões; o job backup copia; só no finance_demo, a semente grava categorias e regras",
       "kind": null,
       "links": [],
       "metadata": {},
@@ -5342,7 +5343,7 @@
       "tags": [],
       "target": "casaHoje.bancoNinhoHoje",
       "technology": null,
-      "title": "Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras"
+      "title": "Lê categorias, regras, correções, explicações e decisões; o job backup copia; só no finance_demo, a semente grava categorias e regras"
     },
     {
       "description": null,
@@ -5570,12 +5571,13 @@
     },
     {
       "description": null,
-      "id": "casaHoje.pipelineHoje.conferenciasHoje -> casaHoje.pipelineHoje.regrasHoje: Importa classificacao",
+      "id": "casaHoje.pipelineHoje.conferenciasHoje -> casaHoje.pipelineHoje.regrasHoje: Importa classificacao e os nomes das decisões de edicao",
       "kind": null,
       "links": [],
       "metadata": {
         "codigo": [
           "ninho/financas/conferencias/conferencia_saldo.py",
+          "ninho/financas/conferencias/julgamento.py",
           "ninho/financas/conferencias/lancamentos_suspeitos.py"
         ]
       },
@@ -5583,7 +5585,7 @@
       "tags": [],
       "target": "casaHoje.pipelineHoje.regrasHoje",
       "technology": null,
-      "title": "Importa classificacao"
+      "title": "Importa classificacao e os nomes das decisões de edicao"
     },
     {
       "description": null,
@@ -5674,6 +5676,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.bancoNinhoHoje: Lê as decisões da pessoa sobre a fila (julgar)",
+      "kind": "leitura",
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+      },
+      "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
+      "tags": [],
+      "target": "casaHoje.bancoNinhoHoje",
+      "technology": null,
+      "title": "Lê as decisões da pessoa sobre a fila (julgar)"
+    },
+    {
+      "description": null,
       "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.lagoHoje: Lê o raw (parquet) e o cleansed, grava o cleansed (Delta)",
       "kind": null,
       "links": [],
@@ -5741,6 +5757,20 @@
       "target": "casaHoje.pipelineHoje.functionsHoje",
       "technology": null,
       "title": "Carrega por exec: leitura do raw, Delta, validação"
+    },
+    {
+      "description": null,
+      "id": "casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.pipelineHoje.regrasHoje: Importa edicao (lê as decisões da pessoa)",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/pipeline/scripts/raw2cleansed/raw2cleansed.py"
+      },
+      "source": "casaHoje.pipelineHoje.raw2cleansedHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.regrasHoje",
+      "technology": null,
+      "title": "Importa edicao (lê as decisões da pessoa)"
     },
     {
       "description": null,

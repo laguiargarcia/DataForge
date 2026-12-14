@@ -105,7 +105,7 @@ model {
   casaHoje.dataforgeHoje -> casaHoje.dbDataforgeHoje 'Lê e escreve o histórico de execuções'
 
   casaHoje.pipelineHoje -> casaHoje.lagoHoje 'Grava raw, cleansed e curated; o job backup copia o raw'
-  casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções e explicações; o job backup copia; só no finance_demo, a semente grava categorias e regras'
+  casaHoje.pipelineHoje -> casaHoje.bancoNinhoHoje 'Lê categorias, regras, correções, explicações e decisões; o job backup copia; só no finance_demo, a semente grava categorias e regras'
   casaHoje.pipelineHoje -[leitura]-> casaHoje.extratosHoje 'O job extrato relê; o job backup copia'
 
   casaHoje.ninhoHoje -> casaHoje.bancoNinhoHoje 'Lê e escreve: pessoas, sessões, lista, desejos, agenda e as edições de finanças'
@@ -137,6 +137,7 @@ views {
     exclude
       casaHoje.pipelineHoje.reportHoje -> casaHoje.bancoNinhoHoje where kind is leitura,
       casaHoje.pipelineHoje.cleansed2curatedHoje -> casaHoje.bancoNinhoHoje,
+      casaHoje.pipelineHoje.raw2cleansedHoje -> casaHoje.bancoNinhoHoje,
       casaHoje.pipelineHoje.backupDadosHoje -> casaHoje.bancoNinhoHoje
     // As leituras dos arquivos e dos scripts do workspace também: o título de cada seta de contêiner já as
     // diz (df-8x0m.23.47.14, df-8x0m.23.47.18).

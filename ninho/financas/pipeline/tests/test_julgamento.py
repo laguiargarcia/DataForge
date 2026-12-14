@@ -1,5 +1,6 @@
-"""julgar() e gemeos() (df-5exw.2): o juízo de cada id do Pluggy em vivos e saídas, com grupos de identidade
-(gêmeos de conta recriada, substituição do pendente) e pendente vencido.
+"""julgar() e gemeos() (df-5exw.2, df-5exw.10): o juízo de cada id do Pluggy em vivos e saídas, com grupos de
+identidade (gêmeos de conta recriada, substituição do pendente, "são o mesmo" da pessoa), as decisões de existência
+da pessoa ("não é real", "é real") e pendente vencido.
 
 A função pura é ninho/financas/conferencias/julgamento.py. Dados falsos: nenhum id, nome ou valor vem do dado real.
 """
@@ -10,7 +11,9 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from ninho.financas.conferencias.julgamento import GEMEO_DE_CONTA, PENDENTE_VENCIDO, SUBSTITUIDO, gemeos, julgar
+from ninho.financas.conferencias.julgamento import (CONFLITO_DECISAO, COPIA_NA_FATURA, GEMEO_DE_CONTA, MESMO_QUE,
+                                                    PENDENTE_VENCIDO, SUBSTITUIDO, gemeos, julgar)
+from ninho.financas.regras.edicao import E_REAL, NAO_E_REAL, SAO_O_MESMO, SCHEMA_DECISOES
 
 CONTA, VELHA, MAIS_VELHA = "conta-nova", "conta-velha", "conta-mais-velha"
 INICIO = date(2026, 1, 1)
@@ -44,13 +47,24 @@ def _fundo(coletas):
     return _vem("fundo", coletas, 0, amount=-999.0)
 
 
-def _julgar(linhas):
+def _decide(id_, decisao, status_visto="PENDING", valor_visto=-10.0, motivo=PENDENTE_VENCIDO):
+    # A resposta da pessoa ao caso de `id_`, vendo o lançamento com status_visto e valor_visto.
+    return {"transacao_id": id_, "decisao": decisao, "mesmo_que": None, "motivo_respondido": motivo,
+            "status_visto": status_visto, "valor_visto": valor_visto, "decidido_em": "2026-01-01T00:00:00+00:00"}
+
+
+def _mesmo(id_, fica):
+    # A pessoa diz, num caso ambíguo, que `id_` é o mesmo lançamento que `fica`.
+    return _decide(id_, SAO_O_MESMO, motivo="ambiguo") | {"mesmo_que": fica}
+
+
+def _julgar(linhas, decisoes=()):
     versoes = pl.DataFrame(linhas, schema=_SCHEMA)
-    return julgar(versoes, versoes["ingested_at"].max())
+    return julgar(versoes, pl.DataFrame(list(decisoes), schema=SCHEMA_DECISOES), versoes["ingested_at"].max())
 
 
-def _saidas(linhas):
-    return {r["id"]: (r["saida"], r["vale_como"]) for r in _julgar(linhas)[1].iter_rows(named=True)}
+def _saidas(linhas, decisoes=()):
+    return {r["id"]: (r["saida"], r["vale_como"]) for r in _julgar(linhas, decisoes)[1].iter_rows(named=True)}
 
 
 def test_o_lancado_que_aparece_depois_que_o_pendente_parou_o_substitui():
@@ -255,6 +269,89 @@ def test_o_gemeo_empatado_na_ultima_coleta_da_conta_velha_e_o_lancado_e_nao_o_pe
     assert dict(gemeos(pl.DataFrame(linhas, schema=_SCHEMA)).iter_rows()) == {"f-velho": "fundo", "b-lancado": "novo"}
 
 
+# --- decisões da pessoa (df-5exw.10) ---------------------------------------------------------------------
+
+def _vivo(vivos, id_):
+    return vivos.filter(pl.col("id") == id_).row(0, named=True)
+
+
+@pytest.mark.parametrize("decidido", ["p1", "p2"])
+def test_nao_e_real_num_pendente_tira_tambem_o_pendente_recriado_com_id_novo(decidido):
+    linhas = _fundo(range(4)) + _vem("p1", [0, 1], 0, "PENDING") + _vem("p2", [2, 3], 0, "PENDING")
+    vivos = _julgar(linhas, [_decide(decidido, NAO_E_REAL)])[0]
+    assert _saidas(linhas, [_decide(decidido, NAO_E_REAL)]) == {"p1": (SUBSTITUIDO, "p2"), "p2": (NAO_E_REAL, None)}
+    assert vivos["id"].to_list() == ["fundo"]
+
+
+@pytest.mark.parametrize(("depois", "vivo"), [
+    (_vem("p", [2, 3], 0), "p"),                          # o mesmo id foi lançado
+    (_vem("l", [2, 3], 1), "l"),                          # o lançado veio com id novo e substituiu o pendente
+    (_vem("p", [2, 3], 0, "PENDING", amount=-12.0), "p"),  # o valor mudou
+], ids=["lancado", "lancado_com_id_novo", "outro_valor"])
+def test_nao_e_real_com_o_estado_mudado_nao_vale_e_o_caso_vai_para_a_fila(depois, vivo):
+    linhas = _fundo(range(4)) + _vem("p", [0, 1], 0, "PENDING") + depois
+    vivos, saidas = _julgar(linhas, [_decide("p", NAO_E_REAL)])
+    assert NAO_E_REAL not in set(saidas["saida"])
+    assert _vivo(vivos, vivo)[CONFLITO_DECISAO]
+    assert not _vivo(vivos, "fundo")[CONFLITO_DECISAO]
+
+
+def test_e_real_num_pendente_nao_impede_o_lancado_de_substitui_lo():
+    linhas = _fundo(range(4)) + _vem("p", [0, 1], 0, "PENDING") + _vem("l", [2, 3], 1)
+    vivos, _ = _julgar(linhas, [_decide("p", E_REAL)])
+    assert _saidas(linhas, [_decide("p", E_REAL)]) == {"p": (SUBSTITUIDO, "l")}
+    assert vivos["id"].to_list() == ["fundo", "l"]
+    assert _vivo(vivos, "l")["protegido_de"] == []   # o estado mudou: o "é real" do pendente não vale para o lançado
+
+
+@pytest.mark.parametrize(("decisao", "vence"), [
+    (_decide("p", E_REAL), False),
+    (_decide("p", E_REAL, motivo=COPIA_NA_FATURA), True),   # protege só do motivo a que respondeu
+    (_decide("p", E_REAL, valor_visto=-12.0), True),        # com outro estado, não protege
+])
+def test_e_real_protege_o_grupo_so_do_motivo_respondido_e_no_estado_visto(decisao, vence):
+    linhas = _fundo([0, 1, 5, 9]) + _vem("p", [0, 1], 0, "PENDING")
+    vivos, _ = _julgar(linhas, [decisao])
+    assert _saidas(linhas, [decisao]) == ({"p": (PENDENTE_VENCIDO, None)} if vence else {})
+    assert ("p" in vivos["id"].to_list()) is not vence
+    assert not vivos[CONFLITO_DECISAO].any()   # é real barrando ou não, nada vai para a fila por conflito
+
+
+def test_e_real_no_id_que_saiu_protege_o_vivo_do_grupo():
+    linhas = _fundo([0, 1, 2, 3, 6, 12]) + _vem("p1", [0, 1], 0, "PENDING") + _vem("p2", [2, 3], 0, "PENDING")
+    assert _saidas(linhas, [_decide("p1", E_REAL)]) == {"p1": (SUBSTITUIDO, "p2")}
+
+
+@pytest.mark.parametrize(("sai", "fica"), [("a", "b"), ("b", "a")])
+def test_sao_o_mesmo_junta_dois_ids_e_o_vivo_e_o_que_a_pessoa_escolheu(sai, fica):
+    # a (lançado) e b (pendente) ainda vêm, de valores diferentes: só a pessoa os junta, e a escolha dela vale
+    # mesmo contra o lançado.
+    linhas = _fundo(range(4)) + _vem("a", range(4), 0) + _vem("b", range(4), 1, "PENDING", amount=-11.0)
+    decisao = _mesmo(sai, fica)
+    vivos, _ = _julgar(linhas, [decisao])
+    assert _saidas(linhas, [decisao]) == {sai: (MESMO_QUE, fica)}
+    assert vivos["id"].to_list() == sorted(["fundo", fica])
+
+
+def test_o_escolhido_pela_pessoa_ainda_e_substituido_pelo_lancado_dele():
+    linhas = (_fundo(range(4)) + _vem("x", range(4), 0, amount=-11.0) + _vem("p", [0, 1], 0, "PENDING")
+              + _vem("l", [2, 3], 1))
+    decisao = _mesmo("x", "p")
+    assert _saidas(linhas, [decisao]) == {"x": (MESMO_QUE, "l"), "p": (SUBSTITUIDO, "l")}
+
+
+def test_sao_o_mesmo_com_um_id_que_o_raw_nao_tem_nao_junta_nada():
+    linhas = _fundo(range(4)) + _vem("a", range(4), 0)
+    assert _saidas(linhas, [_mesmo("a", "sumido")]) == {}
+
+
+def test_nao_e_real_no_grupo_de_um_sao_o_mesmo_tira_os_dois():
+    linhas = _fundo(range(4)) + _vem("a", range(4), 0) + _vem("b", range(4), 1, amount=-11.0)
+    decisoes = [_mesmo("a", "b"),
+                _decide("b", NAO_E_REAL, status_visto="POSTED", valor_visto=-11.0)]
+    assert _saidas(linhas, decisoes) == {"a": (MESMO_QUE, "b"), "b": (NAO_E_REAL, None)}
+
+
 # --- gemeos -----------------------------------------------------------------------------------------------
 
 # Um lançamento: (geração do id de conta por que veio: 0 a atual, 1 e 2 mais velhas; dia; valor).
@@ -390,3 +487,56 @@ def test_cada_compra_real_conta_uma_vez_e_a_que_nunca_liquidou_sai(compras, gaps
     assert all(f in vivo or saida[f][1] is None for f in _fins(vivo, saida).values())
     for n, dela in ids.items():
         assert len(dela & vivo) == (1 if real[n] else 0), (n, sorted(dela), saida)
+
+
+_DECISAO = st.sampled_from([None, NAO_E_REAL, E_REAL, SAO_O_MESMO])
+
+
+@settings(max_examples=400, deadline=None)
+@given(compras=st.lists(_COMPRA, min_size=1, max_size=6), gaps=_GAPS, recriada_em=_RECRIADA_EM,
+       antiga=st.booleans(), data=st.data())
+def test_a_decisao_da_pessoa_vale_para_a_compra_inteira_enquanto_o_estado_e_o_visto(compras, gaps, recriada_em,
+                                                                                     antiga, data):
+    # As histórias da propriedade acima, cada compra com o seu valor, e a pessoa decide sobre um id qualquer de
+    # cada compra: "não é real" ou "é real" (contra o vencido) vendo o estado final da compra ou outro, ou "são o
+    # mesmo" que o último id de outra compra real. Depois de duas coletas de folga: "não é real" no estado final
+    # tira a compra; noutro estado não vale e o vivo dela vai para a fila; "é real" no estado final segura o
+    # pendente que nunca liquidou; as duas compras que são a mesma contam uma vez juntas.
+    compras = [(c[0], c[1], -10.0 * (n + 1), [(*f[:3], antiga and f[3]) for f in c[3]], *c[4:])
+               for n, c in enumerate(compras)]
+    linhas, ids, real = _historia(compras, _gaps_antigos(gaps, antiga), recriada_em, folga=True, antiga=antiga)
+    ultimo = {}
+    for linha in sorted(linhas, key=lambda r: r["ingested_at"]):
+        ultimo[linha["description"]] = linha["id"]
+    decisoes, esperado, juntas, em_conflito = [], {n: int(real[n]) for n in ids}, [], set()
+    livres = set(ids) - {0}
+    for n in sorted(livres):
+        if n not in livres:
+            continue
+        decisao, id_, bate = data.draw(_DECISAO), data.draw(st.sampled_from(sorted(ids[n]))), data.draw(st.booleans())
+        final = "POSTED" if real[n] else "PENDING"
+        visto = final if bate else {"POSTED": "PENDING", "PENDING": "POSTED"}[final]
+        outras = sorted(m for m in livres - {n} if real[m])
+        livres.discard(n)
+        if decisao == SAO_O_MESMO and outras:
+            m = data.draw(st.sampled_from(outras))
+            livres.discard(m)
+            decisoes.append(_mesmo(id_, ultimo[f"Compra {m}"]))
+            juntas.append((n, m))
+        elif decisao in (NAO_E_REAL, E_REAL):
+            decisoes.append(_decide(id_, decisao, status_visto=visto, valor_visto=-10.0 * n))
+            if bate:
+                esperado[n] = int(decisao == E_REAL)
+            elif decisao == NAO_E_REAL and real[n]:
+                em_conflito.add(n)
+    vivos, saidas = _julgar(linhas, decisoes)
+    vivo = set(vivos["id"])
+    saida = {r["id"]: (r["saida"], r["vale_como"]) for r in saidas.iter_rows(named=True)}
+    assert not vivo & set(saida)
+    assert vivo | set(saida) == {r["id"] for r in linhas}
+    assert all(f in vivo or saida[f][1] is None for f in _fins(vivo, saida).values())
+    conta = {n: len(dela & vivo) for n, dela in ids.items()}
+    for n, m in juntas:
+        assert conta.pop(n) + conta.pop(m) == 1, (n, m, saida)
+    assert conta == {n: esperado[n] for n in conta}, (decisoes, saida)
+    assert set(vivos.filter(CONFLITO_DECISAO)["id"]) == {i for n in em_conflito for i in ids[n] & vivo}

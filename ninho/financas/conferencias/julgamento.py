@@ -17,26 +17,39 @@ Sumir da coleta nunca tira um lançamento sozinho (R1). Os passos, nesta ordem:
      nos dois sentidos. Na dúvida, não junta: o ambíguo não casa, conta até vencer e a pessoa decide na fila.
    A substituição vem depois dos gêmeos e é entre lançamentos: os gêmeos de um são um candidato só (o que seria
    o vivo deles), com a primeira e a última coleta de todos; o lançado que a conta recriada trouxe de novo não
-   "apareceu" na recriação. O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa: o
-   POSTED (lançado não volta a ser pendente); senão o da conta atual (o id veio pela conta de hoje, não por uma
-   recriada); senão o visto por último (ultima_coleta mais nova: o pendente que ainda vem fica); senão o de
-   primeira_coleta mais nova; empatando, o maior id. Os outros
-   saem com vale_como = o vivo: GEMEO_DE_CONTA o gêmeo de conta recriada (ou o par dele) que veio por outro id
-   da conta que o vivo, SUBSTITUIDO o resto.
-2. Pendente vencido: um vivo PENDING que não vem há VENCE_DIAS dias (da última aparição até a coleta mais
+   "apareceu" na recriação. A terceira aresta é a da pessoa (R4): "são o mesmo" junta o lançamento a `mesmo_que`
+   (só entre ids que o raw tem). O grupo é a classe de união das arestas. O vivo do grupo segue uma ordem fixa:
+   a escolha da pessoa (o id que ela disse ser o mesmo que outro só é o vivo se nenhum outro do grupo pode ser:
+   assim o lançado que depois substitui o que ela escolheu ainda o substitui); senão o POSTED (lançado não volta
+   a ser pendente); senão o da conta atual (o id veio pela conta de hoje, não por uma recriada); senão o visto
+   por último (ultima_coleta mais nova: o pendente que ainda vem fica); senão o de primeira_coleta mais nova;
+   empatando, o maior id. Os outros saem com vale_como = o vivo: MESMO_QUE o id que a pessoa disse ser o mesmo
+   que outro, GEMEO_DE_CONTA o gêmeo de conta recriada (ou o par dele) que veio por outro id da conta que o
+   vivo, SUBSTITUIDO o resto.
+2. Decisões de existência da pessoa (R4), sobre o grupo: a decisão sobre qualquer id dele vale para o vivo, e só
+   enquanto o estado do vivo (status e valor) for o que ela viu. "Não é real" tira o grupo: o vivo sai com
+   NAO_E_REAL e vale_como nulo (um pendente recriado com id novo continua fora). Com o estado mudado (o pendente
+   virou lançado) a decisão não vale: o vivo fica e vai para a fila (conflito_decisao). "É real" protege o grupo
+   só do motivo a que respondeu (motivo_respondido é o motivo da saída que ele barra: PENDENTE_VENCIDO aqui,
+   COPIA_NA_FATURA no raw2cleansed); barrado, o motivo não gera nada, e com o estado mudado ele não protege.
+3. Pendente vencido: um vivo PENDING que não vem há VENCE_DIAS dias (da última aparição até a coleta mais
    nova) e faltou em coletas da conta de ao menos VENCE_COLETAS dias distintos sai, com vale_como nulo. É
    motivo da fila: a pessoa vê o aviso.
 
-Invariante: toda cadeia vale_como termina num vivo ou numa saída com vale_como nulo (o grupo cujo vivo venceu).
+Invariante: toda cadeia vale_como termina num vivo ou numa saída com vale_como nulo (o grupo cujo vivo venceu
+ou que a pessoa disse não ser real).
 Função pura, sem I/O.
 """
 import polars as pl
 
 from ninho.financas.conferencias.veredito_extrato import dia_do_banco
+from ninho.financas.regras.edicao import E_REAL, NAO_E_REAL, SAO_O_MESMO
 
 GEMEO_DE_CONTA = "gemeo_de_conta"
 SUBSTITUIDO = "substituido"
 PENDENTE_VENCIDO = "pendente_vencido"
+MESMO_QUE = "mesmo_que"               # o id que a pessoa disse ser o mesmo que outro
+CONFLITO_DECISAO = "conflito_decisao"   # o "não é real" que deixou de valer porque o estado mudou (fila)
 COPIA_NA_FATURA = "copia_na_fatura"   # a cópia que a fatura prova (copias_pela_fatura, aplicada pelo raw2cleansed)
 
 # O lançado cai no dia do pendente até 8 dias depois; -1 porque o pendente pode levar o dia seguinte.
@@ -132,13 +145,15 @@ def _grupos(arestas: list[tuple[str, str]]) -> pl.DataFrame:
     return pl.DataFrame({"id": list(pai), "grupo": [raiz(x) for x in pai]}, schema={"id": pl.Utf8, "grupo": pl.Utf8})
 
 
-def julgar(versoes: pl.DataFrame, coleta_mais_nova: str) -> tuple[pl.DataFrame, pl.DataFrame]:
+def julgar(versoes: pl.DataFrame, decisoes: pl.DataFrame, coleta_mais_nova: str) -> tuple[pl.DataFrame, pl.DataFrame]:
     """(vivos, saidas) de todos os ids de `versoes`, disjuntos.
 
     `versoes` tem todas as linhas do raw (uma por id e coleta), com a conta já no id atual: id, accountId,
-    original_account, date, instante (UTC), amount, description, status, ingested_at. `coleta_mais_nova` é o
-    ingested_at da coleta mais nova, o "hoje" do vencido. vivos: a versão mais nova de cada id que vale, com
-    primeira_coleta e ultima_coleta. saidas: id, saida (o motivo) e vale_como (o id vivo do grupo, ou nulo).
+    original_account, date, instante (UTC), amount, description, status, ingested_at. `decisoes` são as da
+    pessoa (edicao.SCHEMA_DECISOES), por transacao_id. `coleta_mais_nova` é o ingested_at da coleta mais nova, o
+    "hoje" do vencido. vivos: a versão mais nova de cada id que vale, com primeira_coleta, ultima_coleta,
+    protegido_de (os motivos de que um "é real" que vale protege o grupo) e conflito_decisao. saidas: id, saida
+    (o motivo) e vale_como (o id vivo do grupo, ou nulo).
     """
     coletas = versoes.select("accountId", "ingested_at").unique()
     ultima_da_conta = coletas.group_by("accountId").agg(pl.col("ingested_at").max().alias("ultima_da_conta"))
@@ -149,8 +164,12 @@ def julgar(versoes: pl.DataFrame, coleta_mais_nova: str) -> tuple[pl.DataFrame, 
                    .join(presenca, on="id")
                    .with_columns(dia_do_banco().alias("dia")))
 
-    ordem = [pl.col("status") == "POSTED", pl.col("original_account") == pl.col("accountId"), "ultima_coleta",
-             "primeira_coleta", "id"]
+    conhecidos = lancamentos["id"].implode()
+    da_pessoa = decisoes.filter((pl.col("decisao") == SAO_O_MESMO) & pl.col("transacao_id").is_in(conhecidos)
+                                & pl.col("mesmo_que").is_in(conhecidos))
+    disse_que_sai = da_pessoa["transacao_id"].implode()
+    ordem = [~pl.col("id").is_in(disse_que_sai), pl.col("status") == "POSTED",
+             pl.col("original_account") == pl.col("accountId"), "ultima_coleta", "primeira_coleta", "id"]
     gemeo = gemeos(versoes)
     com_gemeo = pl.concat([gemeo["id"], gemeo["vale_como"]]).implode()
     # A substituição é entre lançamentos: os gêmeos de um lançamento são um candidato só, com a presença de todos.
@@ -159,23 +178,44 @@ def julgar(versoes: pl.DataFrame, coleta_mais_nova: str) -> tuple[pl.DataFrame, 
     presenca_da_classe = classes.group_by("grupo").agg(pl.col("primeira_coleta").min(), pl.col("ultima_coleta").max())
     por_classe = (classes.sort(ordem, descending=True).unique("grupo", keep="first", maintain_order=True)
                   .drop("primeira_coleta", "ultima_coleta").join(presenca_da_classe, on="grupo"))
-    arestas = [*gemeo.iter_rows(), *_substituicoes(por_classe, ultima_da_conta).iter_rows()]
+    arestas = [*gemeo.iter_rows(), *_substituicoes(por_classe, ultima_da_conta).iter_rows(),
+               *da_pessoa.select("transacao_id", "mesmo_que").iter_rows()]
     membros = lancamentos.join(_grupos(arestas), on="id").sort(ordem, descending=True)
     vivo_do_grupo = membros.group_by("grupo").agg(pl.col("id").first().alias("vale_como"),
                                                   pl.col("original_account").first().alias("conta_do_vivo"))
     mesmos = (membros.join(vivo_do_grupo, on="grupo").filter(pl.col("id") != pl.col("vale_como"))
-              .select("id", pl.when(pl.col("id").is_in(com_gemeo) & (pl.col("original_account") != pl.col("conta_do_vivo")))
+              .select("id", pl.when(pl.col("id").is_in(disse_que_sai)).then(pl.lit(MESMO_QUE))
+                      .when(pl.col("id").is_in(com_gemeo) & (pl.col("original_account") != pl.col("conta_do_vivo")))
                       .then(pl.lit(GEMEO_DE_CONTA)).otherwise(pl.lit(SUBSTITUIDO)).alias("saida"), "vale_como"))
-
     restam = lancamentos.filter(~pl.col("id").is_in(mesmos["id"].implode()))
+
+    # As decisões de existência, cada uma no vivo do grupo do id decidido, valem com o estado que a pessoa viu.
+    vivo_do_id = pl.concat([mesmos.select("id", "vale_como"), restam.select("id", pl.col("id").alias("vale_como"))])
+    decididas = (decisoes.filter(pl.col("decisao") != SAO_O_MESMO)
+                 .join(vivo_do_id, left_on="transacao_id", right_on="id")
+                 .join(restam.select(pl.col("id").alias("vale_como"), "status", "amount"), on="vale_como")
+                 .with_columns((pl.col("status").eq_missing(pl.col("status_visto"))
+                                & (pl.col("amount").round(2) == pl.col("valor_visto").round(2))).alias("vale")))
+    nao_e_real = decididas.filter(pl.col("decisao") == NAO_E_REAL)
+    nao_existem = nao_e_real.filter("vale")["vale_como"].unique().implode()
+    em_conflito = nao_e_real.filter(~pl.col("vale_como").is_in(nao_existem))["vale_como"].implode()
+    protecao = (decididas.filter((pl.col("decisao") == E_REAL) & pl.col("vale"))
+                .group_by(pl.col("vale_como").alias("id")).agg(pl.col("motivo_respondido").unique().sort().alias("protegido_de")))
+    restam = (restam.filter(~pl.col("id").is_in(nao_existem)).join(protecao, on="id", how="left")
+              .with_columns(pl.col("protegido_de").fill_null(pl.lit([], dtype=pl.List(pl.Utf8))),
+                            pl.col("id").is_in(em_conflito).alias(CONFLITO_DECISAO)))
+    nao_reais = lancamentos.filter(pl.col("id").is_in(nao_existem)).select(
+        "id", pl.lit(NAO_E_REAL).alias("saida"), pl.lit(None, dtype=pl.Utf8).alias("vale_como"))
+
     ultimo_dia = pl.col("ultima_coleta").str.slice(0, 10).str.to_date()
-    faltou = (restam.filter(pl.col("status") == "PENDING").select("id", "accountId", "ultima_coleta")
+    faltou = (restam.filter((pl.col("status") == "PENDING") & ~pl.col("protegido_de").list.contains(PENDENTE_VENCIDO))
+              .select("id", "accountId", "ultima_coleta")
               .join(coletas, on="accountId").filter(pl.col("ingested_at") > pl.col("ultima_coleta"))
               .group_by("id", "ultima_coleta").agg(pl.col("ingested_at").str.slice(0, 10).n_unique().alias("dias_sem")))
     vencidos = (faltou.filter((pl.col("dias_sem") >= VENCE_COLETAS)
                               & ((pl.lit(coleta_mais_nova[:10]).str.to_date() - ultimo_dia).dt.total_days() >= VENCE_DIAS))
                 .select("id", pl.lit(PENDENTE_VENCIDO).alias("saida"), pl.lit(None, dtype=pl.Utf8).alias("vale_como")))
 
-    saidas = pl.concat([mesmos, vencidos]).cast(SAIDAS_COLUNAS).sort("id")
+    saidas = pl.concat([mesmos, nao_reais, vencidos]).cast(SAIDAS_COLUNAS).sort("id")
     vivos = restam.filter(~pl.col("id").is_in(vencidos["id"].implode())).drop("dia").sort("id")
     return vivos, saidas
