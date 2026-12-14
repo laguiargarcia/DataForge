@@ -13,7 +13,7 @@ exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(enc
 from ninho.financas.conferencias.conferencia_fatura import copias_pela_fatura
 from ninho.financas.conferencias.conferencia_saldo import instante
 from ninho.financas.conferencias.julgamento import CONFLITO_DECISAO, COPIA_NA_FATURA, julgar
-from ninho.financas.regras.edicao import SCHEMA_DECISOES, abrir_leitura, ler_decisoes, ler_versoes
+from ninho.financas.regras.edicao import SCHEMA_DECISOES, abrir_leitura, ler_decisoes, ler_versoes, retrato
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are derived ONCE here at the
 # cleansed insert (mirroring the df-pzu counterparty freeze) and carried by cleansed2curated.
@@ -211,8 +211,8 @@ _INSTANT = instante("date").alias("instante")
 _AMOUNT = pl.coalesce("amountInAccountCurrency", "amount").cast(pl.Float64, strict=False).alias("amount")
 
 # The person's decisions on the queue (R4), by transacao_id, from the app database, read only. Only the account's
-# owner can decide (the server checks it), so every person's decisions are read.
-with closing(abrir_leitura(_connection_root("banco_app"))) as _conn:
+# owner can decide (the server checks it), so every person's decisions are read, all in one snapshot.
+with closing(abrir_leitura(_connection_root("banco_app"))) as _conn, retrato(_conn):
     decisions = pl.concat([pl.DataFrame(schema=SCHEMA_DECISOES),
                            *(ler_decisoes(_conn, person) for person in ler_versoes(_conn))])
 

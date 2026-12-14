@@ -32,8 +32,9 @@ Sumir da coleta nunca tira um lançamento sozinho (R1). Os passos, nesta ordem:
    virou lançado) a decisão não vale: o vivo fica e vai para a fila (conflito_decisao). "É real" protege o grupo
    só do motivo a que respondeu (motivo_respondido é o motivo da saída que ele barra: PENDENTE_VENCIDO aqui,
    COPIA_NA_FATURA no raw2cleansed); barrado, o motivo não gera nada, e com o estado mudado ele não protege.
-3. Pendente vencido: um vivo PENDING que não vem há VENCE_DIAS dias (da última aparição até a coleta mais
-   nova) e faltou em coletas da conta de ao menos VENCE_COLETAS dias distintos sai, com vale_como nulo. É
+3. Pendente vencido: um vivo PENDING cujo grupo não vem há VENCE_DIAS dias (da última aparição de qualquer id
+   do grupo até a coleta mais nova) e faltou em coletas da conta de ao menos VENCE_COLETAS dias distintos sai,
+   com vale_como nulo (o lançado que ainda vem segura o pendente que a pessoa escolheu como o mesmo). É
    motivo da fila: a pessoa vê o aviso.
 
 Invariante: toda cadeia vale_como termina num vivo ou numa saída com vale_como nulo (o grupo cujo vivo venceu
@@ -207,9 +208,15 @@ def julgar(versoes: pl.DataFrame, decisoes: pl.DataFrame, coleta_mais_nova: str)
     nao_reais = lancamentos.filter(pl.col("id").is_in(nao_existem)).select(
         "id", pl.lit(NAO_E_REAL).alias("saida"), pl.lit(None, dtype=pl.Utf8).alias("vale_como"))
 
+    # O vencido é do lançamento: conta a última aparição de qualquer id do grupo (o vivo que a pessoa escolheu
+    # pode ser um pendente parado enquanto o lançado do grupo ainda vem).
+    visto_no_grupo = (mesmos.join(presenca, on="id").group_by(pl.col("vale_como").alias("id"))
+                      .agg(pl.col("ultima_coleta").max().alias("do_grupo")))
     ultimo_dia = pl.col("ultima_coleta").str.slice(0, 10).str.to_date()
     faltou = (restam.filter((pl.col("status") == "PENDING") & ~pl.col("protegido_de").list.contains(PENDENTE_VENCIDO))
-              .select("id", "accountId", "ultima_coleta")
+              .join(visto_no_grupo, on="id", how="left")
+              .select("id", "accountId", pl.when(pl.col("do_grupo") > pl.col("ultima_coleta")).then("do_grupo")
+                      .otherwise("ultima_coleta").alias("ultima_coleta"))
               .join(coletas, on="accountId").filter(pl.col("ingested_at") > pl.col("ultima_coleta"))
               .group_by("id", "ultima_coleta").agg(pl.col("ingested_at").str.slice(0, 10).n_unique().alias("dias_sem")))
     vencidos = (faltou.filter((pl.col("dias_sem") >= VENCE_COLETAS)
