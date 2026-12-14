@@ -5,6 +5,7 @@ from contextlib import closing
 from datetime import date
 
 import polars as pl
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 from pathlib import Path
@@ -72,9 +73,10 @@ def _seed_institution_via_accounts(tmp_path: Path, institutions: dict) -> None:
             "institution": [institutions[it] for it in items],
             "type": ["BANK" for _ in items],
             "currency": ["BRL" for _ in items],
+            "pessoa": [None for _ in items],
         },
         schema={"account_uuid": pl.Utf8, "pluggy_account_id": pl.Utf8, "name": pl.Utf8,
-                "institution": pl.Utf8, "type": pl.Utf8, "currency": pl.Utf8},
+                "institution": pl.Utf8, "type": pl.Utf8, "currency": pl.Utf8, "pessoa": pl.Utf8},
     )
     _delta_util.seed(tmp_path, "curated", "dim_account", dim)
 
@@ -613,9 +615,12 @@ def test_a_holding_takes_the_one_owner_of_its_connection_and_no_holding_is_dropp
                      "inv-sem-conta": None}
 
 
-def test_a_dim_account_from_before_the_owner_gives_every_holding_a_null_owner(tmp_path):
+def test_a_dim_account_without_the_owner_column_stops_the_run(tmp_path):
+    # df-8x0m.23.6.8.15: read as 'nobody owns anything', it emptied every screen but the admin's in silence.
     _seed_cleansed_investments(tmp_path, [{"id": "inv-1", "itemId": "item-ficticio", "type": "FIXED_INCOME",
                                            "name": "CDB"}])
     _seed_institution_via_accounts(tmp_path, institutions={"item-ficticio": "Banco Fictício"})
-    _run(tmp_path)
-    assert [r["pessoa"] for r in _read_dim(tmp_path)] == [None]
+    dim = _delta_util.read(tmp_path, "curated", "dim_account").drop("pessoa")
+    _delta_util.seed(tmp_path, "curated", "dim_account", dim)
+    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="pessoa"):
+        _run(tmp_path)

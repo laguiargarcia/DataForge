@@ -250,7 +250,7 @@ GONE = dict(accountId=["a1"], ids_in_window=[100], ids_newly_removed=[21])
 COPIES = dict(statement_id=["f1"], conta=["lancamentos"], candidatos=[2], removidos=[1], retida=[False])
 DIM_ACC = dict(id=["a1", "a2"], pluggy_account_id=["a1", "a2"],
                account_uuid=["bank-checking-0001", "bank-credit-0002"],
-               institution=["Banco Fictício", "Banco Fictício"])
+               institution=["Banco Fictício", "Banco Fictício"], pessoa=["pessoa-ana", "pessoa-bia"])
 FACT_TXN = {c: [None, None] for c in [
     "etl_merchant_key", "description_normalized", "category", "categoryId",
     "counterparty_document", "payment_method", "cc_bill_id", "cc_installment_number",
@@ -420,6 +420,10 @@ RULE_CASES = [
      _set(DIM_ACC, account_uuid=["bank-checking-0001", None])),
     ("DIM_ACCOUNT_RULES", "account_uuid has no account digits", _frame, DIM_ACC,
      _set(DIM_ACC, account_uuid=["bank-checking-", "bank-credit-0002"])),
+    ("DIM_ACCOUNT_RULES", "account has no owner", _frame, _set(DIM_ACC, pessoa=[None, None]),
+     _set(DIM_ACC, pessoa=["pessoa-ana", None])),
+    ("DIM_ACCOUNT_RULES", "no account has an owner: edits database missing or nobody marked", _frame,
+     _set(DIM_ACC, pessoa=["pessoa-ana", None]), _set(DIM_ACC, pessoa=[None, None])),
     ("FACT_TRANSACTION_RULES", "expected columns are present", _frame, FACT_TXN,
      _set(FACT_TXN, cash_flag=...)),
     ("FACT_TRANSACTION_RULES", "id is null", _frame, FACT_TXN, _set(FACT_TXN, id=["t1", None])),

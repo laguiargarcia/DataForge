@@ -51,7 +51,11 @@ where to look up the script that writes a table; what each curated table holds:
   [edits.md](../architecture-v2/edits.md).
 - `dim_accounts` reads from it, read-only too, the owner of each account (`contas_donos`, through
   `ninho/financas/regras/edicao.py::ler_donos`; df-8x0m.23.6.8.4) and stamps it as `dim_account.pessoa`, null for an
-  account nobody marked: no account is dropped for it. `fact_transaction`, `conferencia_saldo`,
+  account nobody marked: no account is dropped for it, but each run warns (`DIM_ACCOUNT_RULES`, a data
+  notice on top of the finance screens): "account has no owner" names the unmarked account when others
+  have one (df-8x0m.23.6.8.20), and "no account has an owner" says the edits database was not found where
+  `banco_app` points or nobody marked any account (df-8x0m.23.6.8.15). A `dim_account` without the column
+  stops the scripts that read it (`account_owners`) instead of reading as "nobody owns anything". `fact_transaction`, `conferencia_saldo`,
   `lancamentos_suspeitos` and the three `extrato*` tables take `pessoa` from `dim_account` by `account_uuid`
   (`scripts/functions/functions.py::account_owners`, `::with_owner`); the contract is
   [published-tables.md](../architecture-v2/published-tables.md), "The owner of each row". Investments have no
