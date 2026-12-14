@@ -1,6 +1,6 @@
 ---
 topic: "Tela da agenda"
-read_when: "When changing the Agenda screen of the ninho: the days it lists, which day an event belongs to, the filter of whose, or its states (loading, error, outdated, authorize again, no account)"
+read_when: "When changing the Agenda screen of the ninho: the days it lists, which day an event belongs to, the filter of whose, or its states (loading, error, outdated, authorize again, no account), or the colour and initial of each person"
 code:
   - ninho/telas/src/agenda
 status: pronto
@@ -22,7 +22,12 @@ status: pronto
 - The filter, one choice, in the header: Todos, Em conjunto and one entry per person, named as `/api/pessoas`
   says (`src/agenda/api.ts::filtros`, `::filtrar`). An event whose `de_quem` is nobody known still shows
   under Todos, with no mark of whose it is (`::quemE`). A filter whose person left the house falls back to Todos.
-- The pure functions (dates, grouping, filter, texts) are in `src/agenda/api.ts`, tested in `src/agenda/api.test.ts`.
+- Each person has a fixed colour, always with the initial of the name, never colour alone (df-cg9gu): a round mark
+  beside the event and in that person's filter chip, so the filter is the legend. The colours are the list colours
+  of the identity (`src/listas.tsx::CORES`), given in the order the people were created (`/api/pessoas`); an event
+  em conjunto, and the "Em conjunto" chip, carry the marks of everyone; Todos and an unknown `de_quem` carry none
+  (`src/agenda/api.ts::marcas`). The marks are `aria-hidden`: the name is written beside them.
+- The pure functions (dates, grouping, filter, marks, texts) are in `src/agenda/api.ts`, tested in `src/agenda/api.test.ts`.
 
 ## Which day an event belongs to
 
@@ -48,7 +53,7 @@ status: pronto
 | first read failed | "Não foi possível carregar a agenda: <the server's message>" and "Tentar de novo" |
 | a re-read failed, data on screen | the old list stays, with an alert "Não foi possível reler a agenda: <message>" |
 | `sem_conta` | "Ainda não há conta do Google ligada à agenda. Ela é ligada no servidor da casa, não por aqui." (no button, no filter) |
-| no event in the window | "Nenhum evento nos próximos dias." (under a filter: "Nenhum evento em conjunto nos próximos dias." or "Nenhum evento de <name> nos próximos dias."; `src/agenda/api.ts::semEventos`) |
+| no event in the window | "Nenhum evento nos próximos dias. Os eventos são marcados na agenda do Google." (under a filter: "Nenhum evento em conjunto nos próximos dias." or "Nenhum evento de <name> nos próximos dias.", with the same second sentence; `src/agenda/api.ts::semEventos`) |
 | `desatualizada` | a discreet line above the days: "A agenda pode estar desatualizada: a última cópia é de 10/12 às 14:32." (without the time when `copiado_em` is null) |
 | `reautorizar` not empty | in place of the outdated line: "O Google não aceita mais a conta de ana: ela precisa ser autorizada de novo no servidor da casa. Até lá, a agenda mostra a última cópia, de 10/12 às 14:32." The events stay (`src/agenda/api.ts::aviso`, df-5zh6l) |
 
@@ -62,7 +67,7 @@ status: pronto
 
 `npm test` in `ninho/telas` runs `src/agenda/api.test.ts` (its timed events are written in an offset that is never the machine's, and CI runs it with `TZ=America/Sao_Paulo`: under UTC a screen that read the UTC hour would pass).
 The browser test `e2e/agenda.spec.ts` mocks `/api/agenda/eventos` (the skeleton has no Google account) and checks
-the day by the device's zone, the order, the filter, the margin, the outdated notice, the authorize-again notice, the error with retry, and
+the day by the device's zone, the order, the filter and its marks, the margin, the outdated notice, the authorize-again notice, the error with retry, and
 the real server's "sem conta". It logs in as a person who has only the agenda (`NINHO_ESQUELETO_NOME_AGENDA`,
 [commands.md](../commands.md)). Commands: [commands.md, "The ninho screen"](../commands.md).
 

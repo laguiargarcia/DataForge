@@ -3,6 +3,7 @@ import { desfazerExplicacao, explicar, lerConferencia, type DeQuem } from './api
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { montarConferencia, type Conferencia as Montada, type Intervalo, type Suspeito } from './conferenciaLogica'
+import { useVoltar } from '../voltar'
 
 // A parte Conferência do módulo finanças (df-8x0m.23.19.7), com as regras de conferencia.ts:
 // a diferença acumulada de cada conta, os intervalos entre coletas (os que não fecham primeiro), os
@@ -71,6 +72,7 @@ const AVISO_DA_MARCA = {
 
 function Explicacao({ i, aoMudar, soLeitura }: Readonly<{ i: Intervalo; aoMudar: () => Promise<void>; soLeitura: boolean }>) {
   const [motivo, setMotivo] = useState<string | null>(null)   // null: formulário fechado
+  useVoltar(motivo !== null, () => setMotivo(null))
   const [gravando, setGravando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -166,7 +168,7 @@ function Lista({ c, ativo, escolher, escondida, secao }: Readonly<{ c: Montada; 
   return (
     <section ref={secao} aria-label="Intervalos entre coletas" className={`rounded-[20px] bg-cartao py-3 flex flex-col min-w-0 ${escondida ? 'max-lg:hidden' : ''}`}>
       <h2 className="m-0 mx-4 mb-2 text-[16px] font-semibold">Intervalos entre coletas</h2>
-      {c.intervalos.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum intervalo.</p>}
+      {c.intervalos.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.</p>}
       <ul className="m-0 p-0 list-none">
         {c.intervalos.map(i => (
           <li key={i.id} className="border-t border-linha">
@@ -222,6 +224,8 @@ export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
     voltarPara.current = null
     alvo?.focus({ preventScroll: true })
   }, [ativo])
+  const voltar = () => { voltarPara.current = ativo; setAtivo(null) }
+  useVoltar(ativo !== null, voltar)
   // Gravou: a faixa de pendência e a conferência relêem, sem voltar ao esqueleto.
   const aoMudar = useCallback(async () => {
     aoGravar()
@@ -239,7 +243,6 @@ export function Conferencia({ pessoa, aplicados, aoGravar }: Readonly<{
   }
 
   const c = carga.valor
-  const voltar = () => { voltarPara.current = ativo; setAtivo(null) }
   const intervalo = c.intervalos.find(i => i.id === ativo) ?? null
   return (
     <div className="flex flex-col gap-3 lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  agruparPorDia, aviso, copiadoEm, filtrar, filtros, janela, lerEventos, quemE, semEventos, tituloDe, tituloDoDia, TODOS,
+  agruparPorDia, aviso, copiadoEm, filtrar, filtros, janela, lerEventos, marcas, quemE, semEventos, tituloDe, tituloDoDia, TODOS,
   type Agenda as Resposta, type Dia, type EventoDoDia,
 } from './api'
 import { lerPessoas, type Pessoa } from '../pessoas'
@@ -28,12 +28,29 @@ const lerDados = (): Promise<Dados> => {
 const classeBotao = 'h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40'
 const classeCartao = 'm-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario'
 
+// As marcas ficam fora da árvore de acessibilidade: o nome de quem é já está escrito ao lado.
+function Marcas({ chave, pessoas }: Readonly<{ chave: string; pessoas: readonly Pessoa[] }>) {
+  const lista = marcas(chave, pessoas)
+  if (lista.length === 0) return null
+  return (
+    <span aria-hidden="true" className="flex gap-0.5 shrink-0">
+      {lista.map(m => (
+        <span key={m.id} style={{ backgroundColor: m.cor }}
+          className="w-6 h-6 rounded-[999px] flex items-center justify-center text-[12px] font-semibold text-texto">
+          {m.inicial}
+        </span>
+      ))}
+    </span>
+  )
+}
+
 function Linha({ item, pessoas }: Readonly<{ item: EventoDoDia; pessoas: readonly Pessoa[] }>) {
   const { evento, quando } = item
   const dono = quemE(evento.de_quem, pessoas)
   return (
     <li className="flex gap-3 px-4 py-3 min-h-14 border-b border-linha last:border-b-0">
       <span className="w-[5.5rem] shrink-0 text-secundario">{quando}</span>
+      <Marcas chave={evento.de_quem} pessoas={pessoas} />
       <span className="flex-1 min-w-0">
         <span className="block font-semibold break-words">{tituloDe(evento)}</span>
         {evento.local && <span className="block text-[14px] text-secundario break-words">{evento.local}</span>}
@@ -96,8 +113,9 @@ export function Agenda({ aberta }: Props) {
               <div className="flex flex-wrap gap-2">
                 {escolhas.map(f => (
                   <button key={f.chave} type="button" aria-pressed={f.chave === atual} onClick={() => setEscolha(f.chave)}
-                    className={`h-11 px-4 rounded-[999px] font-semibold max-w-full truncate ${f.chave === atual ? 'bg-marca text-texto' : 'bg-cartao text-secundario'}`}>
-                    {f.rotulo}
+                    className={`h-11 px-4 rounded-[999px] font-semibold max-w-full flex items-center gap-2 ${f.chave === atual ? 'bg-marca text-texto' : 'bg-cartao text-secundario'}`}>
+                    <Marcas chave={f.chave} pessoas={dados.pessoas} />
+                    <span className="truncate">{f.rotulo}</span>
                   </button>
                 ))}
               </div>
