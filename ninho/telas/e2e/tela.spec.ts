@@ -397,6 +397,26 @@ test('na Lista, cada item vai para um corredor e a lista se agrupa por corredor,
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('na Lista, um item que a outra sessão põe aparece em até 10 s com a tela aberta, sem mexer no que se digita', async ({ page, browser, baseURL }) => {
+  await page.clock.install()
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  const campo = page.getByRole('textbox', { name: 'Novo item' })
+  await campo.fill('meio digitado')
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+
+  const outra = await browser.newContext({ baseURL })
+  await entrar(outra, login)
+  const r = await outra.request.post('api/lista/itens', { data: { texto: 'leite' } })
+  expect(r.status()).toBe(201)
+  await outra.close()
+
+  await page.clock.runFor(10_000)
+  await expect(page.getByRole('checkbox', { name: 'leite' })).toBeVisible()
+  await expect(campo).toHaveValue('meio digitado')
+  await expect(campo).toBeFocused()
+})
+
 test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
   await page.goto('?tela=lista')
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })

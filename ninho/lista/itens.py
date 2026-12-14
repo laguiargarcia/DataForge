@@ -7,6 +7,7 @@ lists migrates it, once: it makes the lists Mercado and Diversos and puts every 
 Clearing the bought items moves them to the history (``limpo_em``, df-ah1t0): they leave the list, stay as
 past purchases and come back with ``desfazer_limpeza``. Each item may have an aisle (``categoria``, one of
 ``CORREDORES``, df-mjn1g); a new one takes the aisle the same item last had on its list."""
+import hashlib
 import sqlite3
 import unicodedata
 import uuid
@@ -240,6 +241,18 @@ def desfazer_limpeza(conn: sqlite3.Connection, ids: list[str]) -> int:
 def chave(texto: str) -> str:
     """<texto> compared without accents nor case: "Açúcar" and "acucar" are the same item."""
     return "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c)).casefold()
+
+
+def carimbo(conn: sqlite3.Connection) -> str:
+    """A short digest of every list and item, history included: it changes with any change to them (a
+    mark undone or an aisle leaves no time behind), so a screen asks for it and re-reads only when it
+    changed (df-7xeyb)."""
+    _tabelas(conn)
+    resumo = hashlib.blake2b(digest_size=8)
+    for tabela in ("lista_listas", "lista_itens"):
+        for linha in conn.execute(f"SELECT * FROM {tabela} ORDER BY rowid"):  # noqa: S608 -- the two names above
+            resumo.update(repr(linha).encode())
+    return resumo.hexdigest()
 
 
 def historico(conn: sqlite3.Connection) -> list[dict]:

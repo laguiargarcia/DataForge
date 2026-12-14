@@ -21,7 +21,7 @@ from tests.ninho.conftest import AUTH, BETO, Cliente
 ROTAS = [("get", "/api/lista/itens", None), ("post", "/api/lista/itens", {"texto": "pão"}),
          ("patch", "/api/lista/itens/x", {"comprado": True}), ("delete", "/api/lista/itens/x", None),
          ("post", "/api/lista/limpar-comprados", None), ("post", "/api/lista/desfazer-limpeza", {"ids": []}),
-         ("get", "/api/lista/historico", None), ("get", "/api/lista/listas", None),
+         ("get", "/api/lista/historico", None), ("get", "/api/lista/carimbo", None), ("get", "/api/lista/listas", None),
          ("post", "/api/lista/listas", {"nome": "Farmácia", "icone": "💊", "cor": "#f2c6c2"}),
          ("patch", "/api/lista/listas/x", {"nome": "y"}), ("delete", "/api/lista/listas/x", None)]
 HORA = "2026-01-01T00:00:00+00:00"
@@ -489,6 +489,37 @@ def test_um_banco_com_historico_ganha_o_corredor_uma_vez_sem_mudar_nada(banco):
         assert [(i["texto"], i["categoria"]) for i in itens.listar(conn)] == [("pão", None)]
         assert [c["texto"] for c in itens.historico(conn)] == ["sal"]
         assert _itens_crus(conn) == [(*linha, None) for linha in antes]
+
+
+def _carimbo(lista):
+    return lista.get("/api/lista/carimbo", auth=AUTH).json()["carimbo"]
+
+
+def test_o_carimbo_muda_com_cada_mudanca_e_so_com_ela(lista):
+    """Each change to a list or an item gives a stamp other than the one before, also those that leave
+    no time behind (unmarking, an aisle, a list renamed); reading gives the same one. It is a digest of
+    what is there: unmarking brings back the stamp from before the mark, and the screen has nothing new."""
+    mercado, _ = _listas(lista)
+    item, sal = _adicionar(lista, "pão"), _adicionar(lista, "sal")
+    mudancas = [
+        lambda: lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH),
+        lambda: lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": False}, auth=AUTH),
+        lambda: _corredor(lista, item, "Padaria"),
+        lambda: lista.patch(f"/api/lista/listas/{mercado['id']}", json={"nome": "Feira"}, auth=AUTH),
+        lambda: lista.post("/api/lista/itens", json={"texto": "café"}, auth=AUTH),
+        lambda: lista.patch(f"/api/lista/itens/{item['id']}", json={"comprado": True}, auth=AUTH),
+        lambda: lista.post("/api/lista/limpar-comprados", auth=AUTH),
+        lambda: lista.delete(f"/api/lista/itens/{sal['id']}", auth=AUTH),
+    ]
+    vistos = [_carimbo(lista)]
+    for mudar in mudancas:
+        assert mudar().status_code < 300
+        for rota in ("/api/lista/itens", "/api/lista/listas", "/api/lista/historico"):
+            lista.get(rota, auth=AUTH)
+        assert _carimbo(lista) == _carimbo(lista)
+        vistos.append(_carimbo(lista))
+    assert all(antes != depois for antes, depois in itertools.pairwise(vistos))
+    assert vistos[2] == vistos[0]
 
 
 def test_os_corredores_da_tela_sao_os_do_servidor():
