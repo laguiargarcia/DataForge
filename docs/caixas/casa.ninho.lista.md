@@ -1,6 +1,6 @@
 ---
 topic: "Lista de compras"
-read_when: "When changing the shopping list's routes (/api/lista) or the rules and table of its items"
+read_when: "When changing the shopping lists' routes (/api/lista) or the rules and tables of the lists and their items"
 code:
   - ninho/lista
 status: pronto
@@ -25,7 +25,7 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
 
 - An item's text loses the spaces at its ends, must not be empty, has at most 200 characters and
   no line break, tab, NUL or other control character (an emoji's joiner stays)
-  (`ninho/lista/itens.py::LIMITE`, `::adicionar`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
+  (`ninho/lista/itens.py::LIMITE`, `::_texto`); a bad one is 422 (`ninho/lista/rotas.py::adicionar`).
 - `adicionado_por` is the name of the person logged in, taken from the session, never from the body
   (`ninho/lista/rotas.py::adicionar`).
 - Marking bought keeps the time; unmarking clears it (`ninho/lista/itens.py::marcar`).
@@ -36,7 +36,7 @@ and any the house makes. It follows the module contract (`docs/architecture-v2/s
   archived and a place in the order; only an empty list is deleted (`ninho/lista/itens.py::_EDITAVEIS`, `::apagar_lista`).
 - The first use of a database from before the lists makes Mercado and Diversos and puts every item
   in Mercado, once, in one write transaction checked again inside it (`ninho/lista/itens.py::_migrar`).
-- "Limpar comprados" clears one list, or every list without `lista_id` (`ninho/lista/itens.py::limpar_comprados`).
+- "Limpar comprados" clears one list (an unknown one is 404), or every list without `lista_id` (`ninho/lista/itens.py::limpar_comprados`).
 - Its tables: [ninho.db](casa.bancoNinho.md); an unknown id is 404: `docs/commands.md`, "The shopping lists".
 
 ## How to run and test

@@ -729,7 +729,7 @@ curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"comprad
   http://127.0.0.1:8100/api/lista/itens/<id>                               # the item; unknown id: 404
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/lista/itens/<id>         # 204; unknown id: 404
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"lista_id": "<id>"}' \
-  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"apagados": n}, of that list; no body: of every list
+  http://127.0.0.1:8100/api/lista/limpar-comprados                         # {"apagados": n}, of that list (unknown: 404); no body: of every list
 ```
 
 - Tests: `pytest tests/ninho/test_lista.py` (~2 s). Who gets in to each route of finances, the list

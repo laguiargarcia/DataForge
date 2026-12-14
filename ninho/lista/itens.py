@@ -180,9 +180,12 @@ def apagar(conn: sqlite3.Connection, id_: str) -> None:
 
 
 def limpar_comprados(conn: sqlite3.Connection, lista_id: str | None = None) -> int:
-    """Delete every bought item of the list <lista_id>, or of every list without it; answers how many went."""
+    """Delete every bought item of the list <lista_id> (Ausente when there is none), or of every list
+    without it; answers how many went."""
     _tabelas(conn)
-    with conn:
+    with _escrita(conn):
+        if lista_id is not None:
+            _uma_lista(conn, lista_id)
         cursor = conn.execute("DELETE FROM lista_itens WHERE comprado = 1 AND (? IS NULL OR lista_id = ?)",
                               (lista_id, lista_id))
     return cursor.rowcount

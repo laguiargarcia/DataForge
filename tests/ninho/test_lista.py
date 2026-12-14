@@ -247,6 +247,9 @@ def test_limpar_comprados_de_uma_lista_so_limpa_ela(lista):
     r = lista.post("/api/lista/limpar-comprados", json={"lista_id": diversos["id"]}, auth=AUTH)
     assert r.json() == {"apagados": 1}
     assert _textos(lista) == [("leite", True)]
+    r = lista.post("/api/lista/limpar-comprados", json={"lista_id": "nao-existe"}, auth=AUTH)
+    assert (r.status_code, r.json()["detail"]) == (404, "lista não encontrada")
+    assert _textos(lista) == [("leite", True)]
 
 
 def test_criar_uma_lista_vai_para_o_fim(lista):
@@ -328,8 +331,9 @@ def test_a_migracao_poe_todo_item_no_mercado_sem_perder_nem_mudar_nada(linhas):
     with contextlib.closing(sqlite3.connect(":memory:")) as conn:
         _banco_de_antes_das_listas(conn, [(i, t, int(c), q, h, e) for i, t, c, q, h, e in linhas])
         antes = _itens_crus(conn)
-        mercado = itens.listar_listas(conn)[0]
-        assert mercado["nome"] == "Mercado"
+        listas = itens.listar_listas(conn)
+        assert [li["nome"] for li in listas] == ["Mercado", "Diversos"]
+        mercado = listas[0]
         assert _itens_crus(conn) == [(*linha, mercado["id"]) for linha in antes]
 
 
@@ -338,6 +342,7 @@ def test_a_migracao_roda_uma_vez_so(banco):
         _banco_de_antes_das_listas(conn, [("i1", "pão", 0, "ana", HORA, None)])
         itens.listar(conn)
         migrado = (_itens_crus(conn), itens.listar_listas(conn))
+        assert [li["nome"] for li in migrado[1]] == ["Mercado", "Diversos"]
     with banco_do_app.aberto(banco) as conn:
         itens.listar(conn)
         assert (_itens_crus(conn), itens.listar_listas(conn)) == migrado
@@ -395,3 +400,40 @@ def test_a_migracao_que_falha_no_meio_deixa_o_banco_como_estava(banco, monkeypat
             itens.listar(conn)
         assert not itens._com_listas(conn)
         assert _itens_crus(conn) == antes
+
+
+def test_apagar_a_lista_enquanto_um_item_entra_nela_nao_deixa_item_sem_lista(lista, banco, monkeypatch):
+    """Adding checks the list and inserts in one write transaction: a delete that comes between the
+    check and the insert waits for it, finds the item and is refused."""
+    diversos = _listas(lista)[1]
+    checou, apagou = threading.Event(), threading.Event()
+    uma_lista, de_quem_adiciona = itens._uma_lista, threading.local()
+
+    def uma_lista_e_espera(conn, id_):
+        resposta = uma_lista(conn, id_)
+        if getattr(de_quem_adiciona, "sim", False):
+            checou.set()
+            apagou.wait(timeout=1)   # without the transaction, the delete ends here, before the insert
+        return resposta
+
+    monkeypatch.setattr(itens, "_uma_lista", uma_lista_e_espera)
+
+    def adicionar():
+        de_quem_adiciona.sim = True
+        with banco_do_app.aberto(banco) as conn:
+            itens.adicionar(conn, "pilha", "ana", diversos["id"])
+
+    def apagar():
+        checou.wait(timeout=5)
+        with banco_do_app.aberto(banco) as conn, contextlib.suppress(itens.Invalido):
+            itens.apagar_lista(conn, diversos["id"])
+        apagou.set()
+
+    threads = [threading.Thread(target=adicionar), threading.Thread(target=apagar)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert {i["lista_id"] for i in lista.get("/api/lista/itens", auth=AUTH).json()["itens"]} <= {
+        li["id"] for li in _listas(lista)}
+    assert diversos["id"] in {li["id"] for li in _listas(lista)}

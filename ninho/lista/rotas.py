@@ -128,5 +128,8 @@ def apagar(id_: str, conn: Conexao) -> None:
 
 @rotas.post("/limpar-comprados")
 def limpar_comprados(conn: Conexao, corpo: Limpeza | None = None) -> dict:
-    """Delete the bought items of the list sent, or of every list without one."""
-    return {"apagados": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
+    """Delete the bought items of the list sent (an unknown one is 404), or of every list without one."""
+    try:
+        return {"apagados": itens.limpar_comprados(conn, corpo.lista_id if corpo else None)}
+    except itens.Ausente as erro:
+        raise _lista_ausente() from erro
