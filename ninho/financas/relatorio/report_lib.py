@@ -101,8 +101,9 @@ def liquidity_per_month(snap: pl.DataFrame, fact: pl.DataFrame, conferencia: pl.
               card_outstanding (Float64, nullable).
         fact: fact_transaction rows. Required columns:
               date (Date), account_type (Utf8), amount_signed (Float64).
-        conferencia: conferencia_saldo rows (account_uuid, coletado_em, saldo_ate, saldo_contraditorio,
-              saldo_calculado): a BANK balance the bank contradicts counts as calculated (_saldo_calculado).
+        conferencia: conferencia_saldo rows (account_uuid, coletado_em, ate, saldo_ate, saldo_contraditorio,
+              saldo_calculado, estado): a BANK balance the bank contradicts counts as calculated, and one
+              that does not close otherwise only marks caixa_nao_fecha (_saldo_calculado).
 
     Returns:
         DataFrame with columns: anomes_key, mes_ano, cash_disponivel,

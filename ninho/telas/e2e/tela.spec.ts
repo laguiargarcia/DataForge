@@ -128,8 +128,13 @@ test('no Resumo, o Na conta diz quando é o saldo calculado ou quando não fecha
   // df-19vnu: um saldo que não fecha e não foi corrigido só avisa, sem afirmar qual lado errou.
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_nao_fecha: true } }))
   await page.reload()
-  await expect(page.getByText(/O saldo não fecha com os lançamentos: pode faltar um lançamento/)).toBeVisible()
+  await expect(page.getByText(/O saldo de uma conta não fecha com os lançamentos: pode faltar um lançamento/)).toBeVisible()
   await expect(page.getByText(/Calculado pelos lançamentos/)).toHaveCount(0)
+  // Uma conta corrigida e outra que não fecha no mesmo mês: as duas notas, em sequência.
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: {
+    ...resumoDe(MES, 'Mercado', null), na_conta_corrigido: true, na_conta_nao_fecha: true } }))
+  await page.reload()
+  await expect(page.getByText(/^Calculado pelos lançamentos: .* O saldo de uma conta não fecha com os lançamentos/)).toBeVisible()
 })
 
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {

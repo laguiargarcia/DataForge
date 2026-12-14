@@ -187,23 +187,35 @@ def test_resumo_do_mes_confere_com_a_conta_feita_a_mao(cliente, monkeypatch, tmp
 def test_resumo_diz_quando_o_na_conta_e_o_saldo_calculado(cliente, monkeypatch, tmp_path):
     # df-27rx1: o banco contradisse o saldo de uma conta e o caixa do mês conta o calculado; a tela avisa.
     workspace = _workspace_falso(tmp_path)
-    pl.DataFrame({"anomes_key": [202604], "caixa_saldo": [0.0], "caixa_corrigido": [True], "caixa_nao_fecha": [True],
+    pl.DataFrame({"anomes_key": [202604], "caixa_saldo": [0.0], "caixa_corrigido": [True], "caixa_nao_fecha": [False],
                   "pessoa": [IDS["ana"]]}).write_delta(str(workspace / "data" / "curated" / "report_liquidity"),
                                                        mode="append")
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     corpo = cliente.get(RESUMO, params={"mes": "2026-04"}, auth=AUTH).json()
-    assert (corpo["na_conta"], corpo["na_conta_corrigido"], corpo["na_conta_nao_fecha"]) == (0.0, True, True)
+    assert (corpo["na_conta"], corpo["na_conta_corrigido"], corpo["na_conta_nao_fecha"]) == (0.0, True, False)
 
 
-def test_resumo_de_tabela_de_antes_da_coluna_nao_falha(cliente, monkeypatch, tmp_path):
-    # Do deploy até a rodada seguinte, report_liquidity ainda não tem caixa_corrigido (df-27rx1): não é corrigido.
+def test_resumo_diz_quando_um_saldo_do_na_conta_nao_fecha(cliente, monkeypatch, tmp_path):
+    # df-19vnu: um saldo não fecha com os lançamentos e não foi corrigido; a tela só avisa.
     workspace = _workspace_falso(tmp_path)
-    pl.DataFrame({"anomes_key": [202603], "caixa_saldo": [1234.5], "pessoa": [IDS["ana"]]}).write_delta(
+    pl.DataFrame({"anomes_key": [202604], "caixa_saldo": [500.0], "caixa_corrigido": [False], "caixa_nao_fecha": [True],
+                  "pessoa": [IDS["ana"]]}).write_delta(str(workspace / "data" / "curated" / "report_liquidity"),
+                                                       mode="append")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-04"}, auth=AUTH).json()
+    assert (corpo["na_conta"], corpo["na_conta_corrigido"], corpo["na_conta_nao_fecha"]) == (500.0, False, True)
+
+
+@pytest.mark.parametrize("colunas", [{}, {"caixa_corrigido": [True]}], ids=["antes-df-27rx1", "antes-df-19vnu"])
+def test_resumo_de_tabela_de_antes_da_coluna_nao_falha(cliente, monkeypatch, tmp_path, colunas):
+    # Do deploy até a rodada seguinte, report_liquidity ainda não tem a marca nova (df-27rx1, df-19vnu): falsa.
+    workspace = _workspace_falso(tmp_path)
+    pl.DataFrame({"anomes_key": [202603], "caixa_saldo": [1234.5], "pessoa": [IDS["ana"]]} | colunas).write_delta(
         str(workspace / "data" / "curated" / "report_liquidity"), mode="overwrite",
         delta_write_options={"schema_mode": "overwrite"})
     monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
     corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
-    assert (corpo["na_conta"], corpo["na_conta_corrigido"], corpo["na_conta_nao_fecha"]) == (1234.5, False, False)
+    assert (corpo["na_conta"], corpo["na_conta_corrigido"], corpo["na_conta_nao_fecha"]) == (1234.5, bool(colunas), False)
 
 
 def test_resumo_nao_traz_transacao_de_outro_mes(cliente, monkeypatch, tmp_path):

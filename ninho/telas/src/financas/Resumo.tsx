@@ -28,7 +28,7 @@ function Faixa({ rotulo, valor, nota }: Readonly<{ rotulo: string; valor: number
 // O saldo que o banco mandou se contradisse e o número é o calculado pelos lançamentos (df-27rx1).
 const NOTA_SALDO_CALCULADO = 'Calculado pelos lançamentos: o saldo que o banco mandou não fecha com eles.'
 // Um saldo não fecha com os lançamentos e não se sabe qual lado errou: o número é o do banco (df-19vnu).
-const NOTA_SALDO_NAO_FECHA = 'O saldo não fecha com os lançamentos: pode faltar um lançamento ou o banco pode ter errado.'
+const NOTA_SALDO_NAO_FECHA = 'O saldo de uma conta não fecha com os lançamentos: pode faltar um lançamento ou o banco pode ter errado.'
 
 // As duas valem juntas quando uma conta foi corrigida e outra não fecha no mesmo mês.
 function notaNaConta(r: DoMes) {

@@ -72,7 +72,7 @@ def _conferencia(*linhas):
                                  "saldo_contraditorio": contraditorio, "saldo_calculado": calculado,
                                  "ate": datetime.combine(dia, time(hora), tzinfo=timezone.utc), "estado": estado}
                          for conta, dia, saldo, contraditorio, calculado, *resto in linhas
-                         for hora, estado in [(*resto, 19, "fecha")[:2] if len(resto) < 2 else resto]],
+                         for hora, estado in [(*resto, *(19, "fecha")[len(resto):])]],
                         schema=SEM_CONFERENCIA.schema)
 
 
