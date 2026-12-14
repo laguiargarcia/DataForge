@@ -6,6 +6,7 @@ import { categoriasDe, contasDe, filtrar, haFiltro, SEM_FILTRO, type Filtro } fr
 import { brl, rotuloDia, rotuloMes, tipoConta } from './formato'
 import { Linha, OpcoesDeCategoria } from './Linha'
 import { gravarLote, passosPara, porDia, textoDoLote, type Passo } from './lote'
+import { Esqueleto } from '../Esqueleto'
 
 // A parte Transações do módulo finanças (df-8x0m.23.13.5), feita para a tela de um iPhone: as
 // transações do mês que a casca do módulo (Financas.tsx) escolheu, em grupos por dia com a soma do dia, busca e
@@ -221,7 +222,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
 
         {/* Cada dia no molde da Agenda: o título em cima, as linhas num cartão. */}
         <section ref={regiaoLista} tabIndex={-1} className="flex flex-col gap-2 outline-none" aria-label="Transações do mês">
-          {transacoes.fase === 'carregando' && <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Carregando…</p>}
+          {transacoes.fase === 'carregando' && <Esqueleto linhas={6} />}
           {transacoes.fase === 'erro' && (
             <div className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
               <p className="m-0">Não foi possível carregar as transações: {transacoes.mensagem}</p>

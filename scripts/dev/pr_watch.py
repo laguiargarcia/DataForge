@@ -68,6 +68,7 @@ MERGE_WAIT = 3 * 60
 GH_RETRIES = 5
 GH_TIMEOUT = 90
 ROUTES_TIMEOUT = 180
+DELIVERY_WAIT = 30  # a message the session took shows in its transcript within seconds
 SONAR = "https://sonarcloud.io/api"
 LOG_TAIL = 30
 LOG_MARKS = 20
@@ -610,15 +611,16 @@ def claim(pr: str):
     return handle
 
 
-def post(inbox: str | None, text: str) -> bool:
+def post(inbox: str | None, text: str, mark: str) -> bool:
     """One message into a Claude Code session's messaging socket ($CLAUDE_CODE_MESSAGING_SOCKET), which
     starts a turn in an idle session. The line is what SendMessage writes (seen in Claude Code 2.1.347;
-    the docs give the socket, not the line): False when nothing could take it."""
+    the docs give the socket, not the line): True only says the socket took the bytes, `delivered` says
+    whether the session took the message. False when nothing could take it."""
     if not inbox:
         return False
     body = (f'<cross-session-message from="pr_watch" from-name="pr_watch" from-mode="prompting">\n{text}\n'
             "</cross-session-message>")
-    line = {"msgV": 1, "msg_id": str(uuid.uuid4()), "type": "user", "message": {"role": "user", "content": body},
+    line = {"msgV": 1, "msg_id": mark, "type": "user", "message": {"role": "user", "content": body},
             "priority": "next", "from": "pr_watch"}
     try:
         with socket.socket(socket.AF_UNIX) as conn:
@@ -627,6 +629,18 @@ def post(inbox: str | None, text: str) -> bool:
             conn.sendall((json.dumps(line) + "\n").encode("utf-8"))
     except OSError:
         return False
+    return True
+
+
+def delivered(transcript: str | None, mark: str) -> bool:
+    """The session took the message: its transcript holds the mark (a message lands there as a queued
+    prompt, or as the user turn it starts) within DELIVERY_WAIT. A line the session dropped (a later Claude
+    Code that reads another format) or one held for approval never shows there (df-b5dur)."""
+    deadline = time.monotonic() + DELIVERY_WAIT
+    while mark not in state.transcript_tail(transcript):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(1)
     return True
 
 
@@ -640,11 +654,19 @@ def hand_over(event: dict, key: str, report: str) -> None:
         now, transcript = state.current_session(repo, started, event.get("transcript_path"))
         if now == started:
             return
+        mark = str(uuid.uuid4())
         text = (f"This report reaches you through your messaging socket: session {started[:8]} started the "
-                f"watcher, and this conversation went on here (df-5ra8k).\n\n{report}")
+                f"watcher, and this conversation went on here (df-5ra8k; delivery {mark}).\n\n{report}")
         entry = state.load_entries(repo).get(now) or {}
-        if not (state.entry_alive(entry) and post(entry.get("messaging_socket"), text)):
-            state.leave_report(repo, key, now, entry.get("transcript_path") or transcript, report)
+        transcript = entry.get("transcript_path") or transcript
+        posted = state.entry_alive(entry) and post(entry.get("messaging_socket"), text, mark)
+        if posted and delivered(transcript, mark):
+            return
+        if posted:
+            report = (f"pr_watch posted this report to this session's messaging socket, but did not see it arrive "
+                      f"in {DELIVERY_WAIT} s (held for approval, or a line format this Claude Code no longer "
+                      f"reads: df-b5dur); it may have reached you already.\n\n{report}")
+        state.leave_report(repo, key, now, transcript, report)
     except Exception:  # noqa: BLE001 -- the report already went to stderr; say why it went no further
         print(f"pr_watch.py could not hand the report over:\n{traceback.format_exc()}", file=sys.stderr)
 

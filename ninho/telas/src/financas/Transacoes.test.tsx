@@ -48,7 +48,8 @@ function mostrar(pessoa: string | null = null) {
 }
 
 const pendencia = () => screen.queryByText('Há edições não aplicadas')
-const andamento = () => screen.queryByRole('status')
+// O esqueleto da lista que ainda vem também é um status: o do aplicar é o outro.
+const andamento = () => screen.queryAllByRole('status').find(s => s.textContent !== 'Carregando…') ?? null
 
 beforeEach(() => localStorage.clear())
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })

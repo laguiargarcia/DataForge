@@ -1,6 +1,6 @@
 ---
 topic: "Casca"
-read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, or adding a module screen"
+read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Sair button, the ?tela= address, the admin's control panel, what the phone's back undoes, or adding a module screen"
 code:
   - ninho/telas/index.html
   - ninho/telas/public
@@ -77,6 +77,30 @@ status: pronto
   the button (`src/index.css::.barra-deslizante`).
 - Not checked on WebKit here (only Chromium is installed): the mask during momentum scrolling and the
   hidden scroll indicator on iOS Safari are checked on a real phone.
+
+## The phone's back (decision df-c0vna)
+
+Lucas chose the Material pattern on 2026-12-14. The Android back button and the iPhone's back
+gesture (in the installed app) undo what the person opened, one level at a time, and only then leave
+the app. Today none of this exists: the shell and Finanças only call `history.replaceState`, so back
+leaves the app at once. It is built by df-ezrzv.
+
+- **Modules.** Back from any module other than the first one the person has returns to that first
+  one (the start screen); back from the start screen leaves the app. Switching modules does not pile
+  up: going through three modules and pressing back once lands on the start screen, not on the
+  previous module.
+- **Inside a module, what has its own on-screen Voltar or Fechar closes with back**, before the
+  module itself goes back: an open list returns to its index (the Listas index; the same for a
+  Compras list and its index), an open wish closes, an open editor closes (a list's edit, a
+  transaction or category row being corrected, an investment nickname), and a detail with its Voltar
+  returns to the list it came from (a category of Resumo, an interval of Conferência).
+- **What does not enter the history:** the parts of Finanças (`?parte=`) and the month (`?mes=`).
+  Changing them keeps `replaceState`, so back never steps through months or tabs.
+- **The address still opens straight to the place.** `?tela=`, `?parte=` and `?mes=` opened
+  directly open the right screen, as today; one press of back from there goes to the start screen
+  (or leaves it, when it is the start screen).
+- Options turned down: every change in the history (back would walk through months and tabs) and
+  leaving it as it is (back leaves the app from anywhere).
 
 ## How to run and test
 

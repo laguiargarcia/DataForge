@@ -145,7 +145,7 @@ def _workspace_falso(tmp_path):
         "grupo": ["Entradas", "Essencial", "Essencial", "Não Essencial", "Não Essencial", "Essencial"],
         "categoria": ["Salário", "Mercado", "Transporte", "Lazer", "Compras", "Mercado"],
         "valor": [5000.0, 200.0, 100.0, 50.0, 50.0, 10.0]})
-    gravar("report_liquidity", {"anomes_key": [202603], "caixa_saldo": [1234.5]})
+    gravar("report_liquidity", {"anomes_key": [202603], "caixa_saldo": [1234.5], "caixa_corrigido": [False]})
     gravar("report_investimentos", {"anomes_key": [202603], "posicao": [None]})
     gravar("report_cartao", {"anomes_key": [202603], "proxima_fatura": [321.0]})
     gravar(leitura.TABELA, {
@@ -169,7 +169,7 @@ def test_resumo_do_mes_confere_com_a_conta_feita_a_mao(cliente, monkeypatch, tmp
     corpo = r.json()
     assert {k: v for k, v in corpo.items() if k != "categorias"} == {
         "mes": "2026-03", "entrou": 5000.0, "saiu": 400.0, "sobrou": 4600.0,
-        "fatura": 321.0, "na_conta": 1234.5, "investido": None}
+        "fatura": 321.0, "na_conta": 1234.5, "na_conta_corrigido": False, "investido": None}
     assert [(c["grupo"], c["categoria"], c["valor"], c["parcela"], c["largura"]) for c in corpo["categorias"]] == [
         ("Essencial", "Mercado", 200.0, 0.5, 1.0),
         ("Essencial", "Transporte", 100.0, 0.25, 0.5),
@@ -181,6 +181,28 @@ def test_resumo_do_mes_confere_com_a_conta_feita_a_mao(cliente, monkeypatch, tmp
         {"id": "c", "date": "2026-03-09", "nome": None, "valor": 30.0, "conta": "BANK"},
         {"id": "a", "date": "2026-03-05", "nome": "feira", "valor": 120.0, "conta": "CREDIT"}]
     assert [t["id"] for t in corpo["categorias"][3]["transacoes"]] == ["e"]
+
+
+def test_resumo_diz_quando_o_na_conta_e_o_saldo_calculado(cliente, monkeypatch, tmp_path):
+    # df-27rx1: o banco contradisse o saldo de uma conta e o caixa do mês conta o calculado; a tela avisa.
+    workspace = _workspace_falso(tmp_path)
+    pl.DataFrame({"anomes_key": [202604], "caixa_saldo": [0.0], "caixa_corrigido": [True],
+                  "pessoa": [IDS["ana"]]}).write_delta(str(workspace / "data" / "curated" / "report_liquidity"),
+                                                       mode="append")
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-04"}, auth=AUTH).json()
+    assert (corpo["na_conta"], corpo["na_conta_corrigido"]) == (0.0, True)
+
+
+def test_resumo_de_tabela_de_antes_da_coluna_nao_falha(cliente, monkeypatch, tmp_path):
+    # Do deploy até a rodada seguinte, report_liquidity ainda não tem caixa_corrigido (df-27rx1): não é corrigido.
+    workspace = _workspace_falso(tmp_path)
+    pl.DataFrame({"anomes_key": [202603], "caixa_saldo": [1234.5], "pessoa": [IDS["ana"]]}).write_delta(
+        str(workspace / "data" / "curated" / "report_liquidity"), mode="overwrite",
+        delta_write_options={"schema_mode": "overwrite"})
+    monkeypatch.setenv("NINHO_WORKSPACE", str(workspace))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
+    assert (corpo["na_conta"], corpo["na_conta_corrigido"]) == (1234.5, False)
 
 
 def test_resumo_nao_traz_transacao_de_outro_mes(cliente, monkeypatch, tmp_path):
@@ -208,7 +230,7 @@ def test_resumo_de_mes_sem_dados_responde_vazio(cliente, monkeypatch, tmp_path):
     r = cliente.get(RESUMO, params={"mes": "1999-01"}, auth=AUTH)
     assert r.status_code == 200
     assert r.json() == {"mes": "1999-01", "entrou": None, "saiu": None, "sobrou": None, "fatura": None,
-                        "na_conta": None, "investido": None, "categorias": []}
+                        "na_conta": None, "na_conta_corrigido": False, "investido": None, "categorias": []}
 
 
 def test_resumo_sem_saida_nao_divide_por_zero(cliente, monkeypatch, tmp_path):

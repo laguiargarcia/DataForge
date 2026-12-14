@@ -16,7 +16,7 @@ module's docstring states its rule in full; read it before changing one.
 
 | Module | Judges | Rule in |
 | --- | --- | --- |
-| `ninho/financas/conferencias/conferencia_saldo.py` | BANK account: balance change between two snapshots vs the sum of its transactions (df-z4fh.1) | docstring; states `fecha`, `fecha_com_vizinho`, `em_aberto`, `explicado`, `nao_fecha`; `ninho/financas/conferencias/conferencia_saldo.py::TOLERANCIA` |
+| `ninho/financas/conferencias/conferencia_saldo.py` | BANK account: balance change between two snapshots vs the sum of its transactions (df-z4fh.1); a balance the bank contradicts and its calculated one (df-27rx1) | docstring; states `fecha`, `fecha_com_vizinho`, `em_aberto`, `explicado`, `nao_fecha`; `saldo_contraditorio`, `saldo_calculado`; `ninho/financas/conferencias/conferencia_saldo.py::TOLERANCIA` |
 | `ninho/financas/conferencias/conferencia_fatura.py` | card: each closed bill's total vs its transactions and payments (df-acz4); also `copias_pela_fatura`, the card-copy rule for purchases (df-mk25) and bill payments (df-75ol) | docstring, `ninho/financas/conferencias/conferencia_fatura.py::copias_pela_fatura` |
 | `ninho/financas/conferencias/lancamentos_suspeitos.py` | marks transactions by named reasons (df-z4fh.2) | `ninho/financas/conferencias/lancamentos_suspeitos.py::MOTIVOS` |
 | `ninho/financas/conferencias/extrato.py` | reads the text of the bank's PDF statement into transactions and daily balances (df-z4fh.5) | docstring; `ninho/financas/conferencias/extrato.py::LayoutDesconhecido` |
@@ -25,6 +25,9 @@ module's docstring states its rule in full; read it before changing one.
 
 ## What it does, and what not
 
+- `saldo_calculado` is what `report_liquidity` counts for a balance the bank contradicts
+  (`ninho/financas/relatorio/report_lib.py::_saldo_calculado`): the one figure of a screen that a check
+  here changes (df-27rx1). The bank's balance stays in `saldo_ate` and in `fact_balance_snapshot`.
 - Measures and marks only: nothing here changes a transaction (docstrings of `ninho/financas/conferencias/conferencia_saldo.py` and
   `ninho/financas/conferencias/lancamentos_suspeitos.py`). The exceptions in effect are `copias_pela_fatura`, whose
   answer `raw2cleansed` uses to move card copies out (the df-mk25 block of `scripts/raw2cleansed/raw2cleansed.py`, at `copies`),

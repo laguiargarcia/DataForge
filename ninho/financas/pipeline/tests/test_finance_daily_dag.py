@@ -193,16 +193,16 @@ def test_classify_and_report_run_after_what_they_read():
     lvl = _level_index(_load())
     assert lvl["curate"] < lvl["classify"]
     assert lvl["fact_fatura_mes"] < lvl["classify"]
-    for upstream in ("classify", "fact_balance", "fact_investments", "fact_fatura_mes"):
+    for upstream in ("classify", "fact_balance", "fact_investments", "fact_fatura_mes", "conferencia_saldo"):
         assert lvl[upstream] < lvl["report"], f"report must run after {upstream}"
 
 
 def test_conferencia_saldo_runs_after_what_it_reads_and_before_the_warnings():
     """conferencia_saldo reads raw.accounts, cleansed.transactions and curated.dim_account (df-z4fh.1),
-    is serialized after the last curated writer (report), and records its finding before data_warnings
-    reads the findings."""
+    is serialized after the curated writers before it (classify, fact_investments) and before report, which
+    reads its calculated balance (df-27rx1), and records its finding before data_warnings reads the findings."""
     lvl = _level_index(_load())
-    for upstream in ("transform", "fact_balance", "report"):
+    for upstream in ("transform", "fact_balance", "fact_investments", "classify"):
         assert lvl[upstream] < lvl["conferencia_saldo"], f"conferencia_saldo must run after {upstream}"
     assert lvl["conferencia_saldo"] < lvl["data_warnings"]
 
@@ -213,6 +213,7 @@ def test_lancamentos_suspeitos_runs_after_the_balance_check_and_before_the_warni
     job = _load()
     lvl = _level_index(job)
     assert lvl["conferencia_saldo"] < lvl["lancamentos_suspeitos"] < lvl["data_warnings"]
+    assert lvl["report"] < lvl["lancamentos_suspeitos"]   # serialized after the last curated writer before it
     edges = {e.task: e.when for e in _by_name(job)["data_warnings"].depends_on}
     assert edges["conferencia_saldo"] == ["succeeded", "failed"]
 
