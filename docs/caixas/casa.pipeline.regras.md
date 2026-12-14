@@ -53,6 +53,10 @@ and by the ninho server (df-8x0m.23.14.4):
   `::excluir_decisao`, `::ler_decisoes`; df-5exw.9): the answers to the cases of the queue, "não é real", "é real"
   (one per reason answered) or "são o mesmo" (these two one per entry), with the status and amount seen. An edit of hers like a correction (`::_EDITAVEIS`); the contract
   is [edits.md](../architecture-v2/edits.md), "The decisions on the queue".
+- The history is the table `historico` (`ninho/financas/regras/edicao.py::_registrar`, `::ler_historico`; df-1jt6e): each change
+  of a category, correction or account owner adds a row (author, time, before, after) in the write's own transaction,
+  and triggers refuse to change or delete one. Not an edit: no version, no owner of edits, not adopted
+  ([edits.md](../architecture-v2/edits.md), "The history of the edits").
 - The ETL only reads, through `ninho/financas/regras/edicao.py::abrir_leitura` (df-8x0m.23.13.3; the contract is
   [edits.md](../architecture-v2/edits.md)). A file whose tables are still without the prefix is refused, not read as empty (the write open renames them: `::_prefixar`). With no file yet it reads an empty database, which has no
   categories, so `classify` then fails (`::exigir_categorias`; [report](casa.pipeline.report.md)).

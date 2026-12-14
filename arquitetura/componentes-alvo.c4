@@ -627,14 +627,14 @@ model {
       codigo ['ninho/telas/src/desejos/api.ts', 'ninho/telas/src/desejos/Desejos.tsx', 'ninho/telas/src/desejos/Listas.tsx']
     }
   }
-  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência e extratos; pede o aplicar e o acompanha (/api/financas)' {
+  casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.servidorAlvo.financasNinhoAlvo 'Lê e edita as finanças: transações, resumo, categorias e regras, conferência, extratos e o que mudou; pede o aplicar e o acompanha (/api/financas)' {
     metadata {
       codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/pedido.ts']
     }
   }
   casaAlvo.appCelularAlvo.financasTelasAlvo -> casaAlvo.appCelularAlvo.comumTelasAlvo 'Pede ao servidor e trata a recusa do servidor, mostra o Logo, fecha o que abriu com o voltar do celular' {
     metadata {
-      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx']
+      codigo ['ninho/telas/src/financas/api.ts', 'ninho/telas/src/financas/aplicar.ts', 'ninho/telas/src/financas/extratosLogica.ts', 'ninho/telas/src/financas/Financas.tsx', 'ninho/telas/src/financas/deQuem.ts', 'ninho/telas/src/financas/avisosLogica.ts', 'ninho/telas/src/financas/Categorias.tsx', 'ninho/telas/src/financas/Conferencia.tsx', 'ninho/telas/src/financas/Extratos.tsx', 'ninho/telas/src/financas/Investimentos.tsx', 'ninho/telas/src/financas/Resumo.tsx', 'ninho/telas/src/financas/Transacoes.tsx', 'ninho/telas/src/financas/Historico.tsx']
     }
   }
   casaAlvo.appCelularAlvo.listaTelasAlvo -> casaAlvo.servidorAlvo.listaAlvo 'Lê, cria, edita e apaga as listas; lê, acrescenta, marca e apaga itens, leva os comprados ao histórico e desfaz (/api/lista)' {
