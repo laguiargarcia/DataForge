@@ -60,6 +60,13 @@ status: pronto
   from the deploy; every stopped report ends with that command. On a branch that has its PR, `pr_open.py`
   pushes, adds the `--routes` to the PR body and turns auto-merge on again; a title or body given then is said to be left aside. Exit 2 always carries the report; 0 means nothing to watch, a PR of another repository,
   or another watcher of that PR already runs (a lock the kernel drops when it ends). Linux only (WSL).
+  Exit 2 reaches only the session that started the hook. Moving a session to the background (`/background`,
+  `←`) makes Claude Code go on with the conversation in a new session (new id, process and messaging socket;
+  the old transcript gets a `continued-in` record), so the watcher follows those records and, when the
+  conversation moved, posts the report into the new session's messaging socket (from the session registry),
+  which wakes it even idle; a session it cannot reach (the daemon stops an idle background session after
+  about an hour) gets the report at its next start, from `df-sessions/pr-reports/` (df-5ra8k). The message
+  line is the one SendMessage writes, seen in Claude Code 2.1.347: the docs give the socket, not the line.
 - Reading Sonar on a PR (every PR, even when its check is green): the issues, the security hotspots
   and the gate conditions; fix each issue, or justify it and mark it in Sonar. The watcher reads them;
   the public API it calls, no token:

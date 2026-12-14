@@ -3,9 +3,12 @@ import importlib.util
 import io
 import json
 import shlex
+import shutil
 import signal
+import socket
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -16,6 +19,10 @@ _SPEC = importlib.util.spec_from_file_location(
     "pr_watch", Path(__file__).resolve().parent.parent / "scripts" / "dev" / "pr_watch.py")
 pr_watch = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(pr_watch)
+
+import lifecycle  # scripts/sessions is on sys.path: pr_watch put it there when it was loaded above
+import state
+from tests.sessions_repo import ME, OTHER_SESSION, make_repo, register, write
 
 URL = "https://github.com/owner/repo/pull/7"
 HEAD = "a" * 40
@@ -630,6 +637,91 @@ def test_a_second_watcher_of_the_same_pr_steps_aside_until_the_first_ends(entry,
     again = pr_watch.claim(URL)
     assert again is not None
     again.close()
+
+
+THIRD_SESSION = "cccccccc-3333-4000-8000-000000000003"
+
+
+def moved(folder, old, new):
+    """Session `old`'s transcript after Claude Code moved it to the background as session `new`."""
+    path = folder / f"{old}.jsonl"
+    write(path, json.dumps({"type": "continued-in", "sessionId": old, "continuedInSessionId": new}) + "\n")
+    return path
+
+
+@pytest.fixture
+def inbox():
+    """A listening Unix socket standing for a session's messaging socket, under a short path (a socket
+    path holds about 107 bytes, less than a pytest tmp_path may take)."""
+    folder = tempfile.mkdtemp(prefix="inbox-")
+    path = str(Path(folder) / "s.sock")
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(path)
+    server.listen(1)
+    server.settimeout(5)
+    yield path, server
+    server.close()
+    shutil.rmtree(folder)
+
+
+def received(server) -> dict:
+    conn, _ = server.accept()
+    with conn:
+        return json.loads(b"".join(iter(lambda: conn.recv(65536), b"")))
+
+
+@pytest.fixture
+def transcripts(monkeypatch, tmp_path):
+    """Claude Code's config dir: the watcher reads transcripts only under its projects/."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    return tmp_path / "projects" / "-repo"
+
+
+def run_hook_for(monkeypatch, session, transcript):
+    monkeypatch.setattr(pr_watch, "hook_target", lambda event: URL)
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: "all fine")
+    event = {"session_id": session, "transcript_path": str(transcript), "cwd": "/"}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(event)))
+    return pr_watch.main(["--hook"])
+
+
+def test_a_report_that_ends_after_the_conversation_moved_wakes_the_session_it_is_in(entry, monkeypatch, inbox, capsys, transcripts):
+    repo = make_repo(entry)
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
+    path, server = inbox
+    first = moved(transcripts, OTHER_SESSION, ME)
+    register(repo, ME, transcript_path=moved(transcripts.with_name("-other"), ME, THIRD_SESSION))  # moved twice
+    register(repo, THIRD_SESSION, messaging_socket=path, transcript_path=transcripts / f"{THIRD_SESSION}.jsonl")
+    assert run_hook_for(monkeypatch, OTHER_SESSION, first) == 2
+    assert "Verdict: merged and on prod" in capsys.readouterr().err  # exit 2 still wakes whoever started it
+    line = received(server)
+    assert (line["msgV"], line["type"], line["priority"], line["message"]["role"]) == (1, "user", "next", "user")
+    content = line["message"]["content"]
+    assert content.startswith('<cross-session-message from="pr_watch" from-name="pr_watch" from-mode="prompting">')
+    assert "Verdict: merged and on prod" in content
+    assert f"session {OTHER_SESSION[:8]} started the watcher" in content
+    assert not (state.Repo(repo).registry / state.REPORTS_DIR).exists()
+
+
+def test_a_report_the_moved_conversation_cannot_take_now_waits_for_its_next_start(entry, monkeypatch, tmp_path, transcripts):
+    repo = make_repo(entry)
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
+    register(repo, ME, messaging_socket=str(tmp_path / "gone.sock"), transcript_path=transcripts / f"{ME}.jsonl")
+    assert run_hook_for(monkeypatch, OTHER_SESSION, moved(transcripts, OTHER_SESSION, ME)) == 2
+    event = {"session_id": ME, "cwd": str(repo), "source": "resume", "transcript_path": str(transcripts / f"{ME}.jsonl")}
+    text = lifecycle.on_start(state.Repo(repo), event, {}, background=False, bd_exe=None)
+    assert "Verdict: merged and on prod" in text
+    assert lifecycle.on_start(state.Repo(repo), event, {}, background=False, bd_exe=None) == ""
+
+
+def test_a_report_of_a_conversation_that_never_moved_goes_nowhere_else(entry, monkeypatch, transcripts):
+    repo = make_repo(entry)
+    monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
+    monkeypatch.setattr(pr_watch, "post", lambda *a: pytest.fail("posted although the conversation never moved"))
+    transcript = transcripts / f"{OTHER_SESSION}.jsonl"
+    write(transcript, json.dumps({"type": "user", "sessionId": OTHER_SESSION}) + "\n")
+    assert run_hook_for(monkeypatch, OTHER_SESSION, transcript) == 2
+    assert not (state.Repo(repo).registry / state.REPORTS_DIR).exists()
 
 
 @pytest.mark.parametrize(("tip", "status", "removed"), [
