@@ -142,7 +142,7 @@ def test_criar_de_cada_pessoa_e_dos_dois(servidor, ids):
     assert dos_dois == {"id": dos_dois["id"], "titulo": "viagem", "lista_id": _desejos_de(servidor, None),
                         "de_quem": None, "adicionado_por": "ana",
                         "realizado": False, "realizado_em": None, "criado_em": dos_dois["criado_em"], "anotacoes": [],
-                        "presente": None}
+                        "presente": None, "prioridade": None}
     assert dos_dois["criado_em"].endswith("+00:00")
     assert len(dos_dois["id"]) == 32
 
@@ -483,6 +483,87 @@ def test_so_quem_marcou_desmarca_e_um_presente_por_desejo(banco):
         assert desejos.marcar(conn, desejo["id"], "c", CASA)["presente"] == {"de": "caio", "meu": True}
 
 
+# The priority (df-j8t5v): only a 'desejos' list shows it and orders by it; a 'simples' one keeps it hidden.
+
+def _prioridades(servidor, lista_id, auth=ANA):
+    """(title, priority) of the open wishes of <lista_id>, in the server's order."""
+    r = servidor.get(f"/api/desejos?lista={lista_id}", auth=auth)
+    assert r.status_code == 200, r.text
+    return [(d["titulo"], d["prioridade"]) for d in r.json()["desejos"] if not d["realizado"]]
+
+
+def test_quero_muito_sobe_e_em_duvida_desce_sem_prioridade_conta_como_seria_bom(servidor, ids):
+    lista = _desejos_de(servidor, ids["ana"])
+    for titulo in ("tênis", "livro", "violão", "bola"):   # the newest is on top while all are equal
+        _criar(servidor, titulo, ids["ana"])
+    assert [t for t, _ in _prioridades(servidor, lista)] == ["bola", "violão", "livro", "tênis"]
+    por_titulo = {d["titulo"]: d["id"] for d in _todos(servidor)}
+    for titulo, prioridade in (("tênis", 3), ("bola", 1), ("livro", 2)):
+        r = servidor.patch(f"/api/desejos/{por_titulo[titulo]}", json={"prioridade": prioridade}, auth=ANA)
+        assert (r.status_code, r.json()["prioridade"]) == (200, prioridade)
+    assert _prioridades(servidor, lista) == [("tênis", 3), ("violão", None), ("livro", 2), ("bola", 1)]
+    assert _prioridades(servidor, lista, BETO) == _prioridades(servidor, lista)   # the other person sees the same
+    r = servidor.patch(f"/api/desejos/{por_titulo['tênis']}", json={"prioridade": None}, auth=ANA)
+    assert (r.status_code, r.json()["prioridade"]) == (200, None)
+
+
+def test_os_realizados_nao_se_ordenam_pela_prioridade(servidor, ids):
+    lista = _desejos_de(servidor, ids["ana"])
+    primeiro, segundo = (_criar(servidor, titulo, ids["ana"]) for titulo in ("tênis", "livro"))
+    servidor.patch(f"/api/desejos/{segundo['id']}", json={"prioridade": 3}, auth=ANA)
+    for desejo in (segundo, primeiro):   # tênis fulfilled last
+        servidor.patch(f"/api/desejos/{desejo['id']}", json={"realizado": True}, auth=ANA)
+    r = servidor.get(f"/api/desejos?lista={lista}", auth=ANA)
+    assert [d["titulo"] for d in r.json()["desejos"]] == ["tênis", "livro"]
+
+
+@pytest.mark.parametrize("valor", [0, 4, -1, True, "3", 2.0])
+def test_prioridade_fora_dos_tres_niveis_e_422(servidor, ids, valor):
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    r = servidor.patch(f"/api/desejos/{desejo['id']}", json={"prioridade": valor}, auth=ANA)
+    assert r.status_code == 422
+    assert _todos(servidor)[0]["prioridade"] is None
+
+
+def test_lista_simples_nao_mostra_nem_aceita_prioridade_mas_a_guarda(servidor, ids):
+    """Lucas (2026-12-14): turning 'simples' keeps the priority without showing it; it comes back with
+    'desejos', and so it does when the wish moves to a 'simples' list and back."""
+    lista = _desejos_de(servidor, ids["ana"])
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    servidor.patch(f"/api/desejos/{desejo['id']}", json={"prioridade": 3}, auth=ANA)
+    assert servidor.patch(f"/api/desejos/listas/{lista}", json={"tipo": "simples"}, auth=ANA).status_code == 200
+    assert _prioridades(servidor, lista) == [("tênis", None)]
+    r = servidor.patch(f"/api/desejos/{desejo['id']}", json={"prioridade": 1}, auth=ANA)
+    assert (r.status_code, r.json()["detail"]) == (422, "um item de lista simples não tem prioridade")
+    assert servidor.patch(f"/api/desejos/listas/{lista}", json={"tipo": "desejos"}, auth=ANA).status_code == 200
+    assert _prioridades(servidor, lista) == [("tênis", 3)]
+    simples = _criar_lista(servidor, dono=ids["ana"])["id"]
+    r = servidor.patch(f"/api/desejos/{desejo['id']}", json={"lista_id": simples}, auth=ANA)
+    assert (r.status_code, r.json()["prioridade"]) == (200, None)
+    r = servidor.patch(f"/api/desejos/{desejo['id']}", json={"lista_id": lista}, auth=ANA)
+    assert (r.status_code, r.json()["prioridade"]) == (200, 3)
+
+
+def test_mover_e_priorizar_juntos_vale_a_lista_de_destino(servidor, ids):
+    desejo = _criar(servidor, "tênis", ids["ana"])
+    simples = _criar_lista(servidor, dono=ids["ana"])["id"]
+    r = servidor.patch(f"/api/desejos/{desejo['id']}", json={"lista_id": simples, "prioridade": 3}, auth=ANA)
+    assert r.status_code == 422
+    assert _todos(servidor)[0]["lista_id"] == desejo["lista_id"]   # nothing changed
+    r = servidor.patch(f"/api/desejos/{desejo['id']}", json={"lista_id": _desejos_de(servidor, None), "prioridade": 3},
+                       auth=ANA)
+    assert (r.status_code, r.json()["prioridade"]) == (200, 3)
+
+
+def test_um_banco_de_antes_da_prioridade_ganha_a_coluna_vazia(banco):
+    with banco_do_app.aberto(banco) as conn:
+        desejo = desejos.adicionar(conn, {"titulo": "tênis", "lista_id": _desejos_nas_regras(conn, "a")}, "a", CASA)["id"]
+        conn.execute("ALTER TABLE desejos_desejos DROP COLUMN prioridade")
+        conn.commit()
+        assert desejos.listar(conn, "a", CASA)[0]["prioridade"] is None
+        assert desejos.editar(conn, desejo, {"prioridade": 2}, "a", CASA)["prioridade"] == 2
+
+
 HORA = "2026-01-02T03:04:05+00:00"
 # What ana, the owner, can ask about her own wish: (method, path, body). {desejo}, {anotacao}, {ana}
 # and {beto} are filled in.
@@ -497,6 +578,7 @@ DO_DONO = [("GET", "/api/desejos", None),
            ("PUT", "/api/desejos/{desejo}/presente", None),
            ("DELETE", "/api/desejos/{desejo}/presente", None),
            ("PATCH", "/api/desejos/{desejo}", {"realizado": False}),
+           ("PATCH", "/api/desejos/{desejo}", {"prioridade": 3}),
            ("PATCH", "/api/desejos/{desejo}", {"lista_id": "{da_beto}", "titulo": "tênis novo"}),
            ("PATCH", "/api/desejos/{desejo}", {"de_quem": "{beto}"}),
            ("POST", "/api/desejos/{desejo}/anotacoes", {"texto": ""}),

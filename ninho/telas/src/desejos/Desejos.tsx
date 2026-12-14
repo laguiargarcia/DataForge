@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   acaoDoPresente, adicionar, anotar, apagar, desanotar, desmarcarPresente, destinos, donoDaLista, editar, lerDesejos,
-  lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, type Anotacao, type Desejo, type Lista,
+  lerListas, LIMITE_ANOTACAO, LIMITE_ANOTACOES, LIMITE_TITULO, marcarPresente, PRIORIDADES, type Anotacao, type Desejo,
+  type Lista, type Prioridade,
 } from './api'
 import type { Eu } from '../eu'
 import { lerPessoas, type Pessoa } from '../pessoas'
@@ -14,8 +15,8 @@ import { classeBotao, classeDiscreto, IconeDaLista, Voltar } from '../listas'
 // molde da Lista: o voltar para o índice e o nome da lista no alto, os itens da lista com as suas
 // anotações (a que o servidor diz ser um endereço vira link, aberto em outra aba), e os realizados
 // recolhidos no fim. Tocar num item abre-o para anotar, apagar uma anotação, mudar o título, mover
-// para outra lista, marcar realizado e apagar; numa lista de desejos de outra pessoa, "Vou dar este"
-// (o presente-surpresa, df-8x0m.23.23.2). A lista é lida ao abrir a tela e de novo cada vez que a
+// para outra lista, marcar realizado e apagar; numa lista de desejos, dar a prioridade (df-j8t5v), e
+// numa de outra pessoa, "Vou dar este" (o presente-surpresa, df-8x0m.23.23.2). A lista é lida ao abrir a tela e de novo cada vez que a
 // tela ou a página volta a aparecer (src/dados.ts). Quem a monta dá `key` com o id da lista: a tela
 // de outra lista começa do zero.
 
@@ -50,6 +51,17 @@ const mudado = (desejo: Desejo, mudancas: Partial<Desejo>) =>
 
 // A marca e o botão do presente seguem só o que o servidor manda: para o dono `presente` vem sempre
 // null, e a tela nunca adivinha (sem mudança otimista: uma suposição poderia piscar a marca errada).
+// A prioridade, com ícone e rótulo em texto: o servidor só a manda numa lista de desejos.
+function MarcaDaPrioridade({ desejo }: Readonly<{ desejo: Desejo }>) {
+  const prioridade = PRIORIDADES.find(p => p.valor === desejo.prioridade)
+  if (!prioridade) return null
+  return (
+    <p className="m-0 px-4 pb-2 text-[14px] text-secundario">
+      <span aria-hidden="true" className="text-texto">{prioridade.icone}</span> {prioridade.rotulo}
+    </p>
+  )
+}
+
 function MarcaDoPresente({ desejo }: Readonly<{ desejo: Desejo }>) {
   if (!desejo.presente) return null
   return (
@@ -106,6 +118,11 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
     fechar()
     alterar(() => editar(desejo.id, { realizado: !desejo.realizado }), mudado(desejo, { realizado: !desejo.realizado }))
   }
+  // Sobe ou desce na lista: a ordem vem do servidor, na releitura.
+  const priorizar = (valor: string) => {
+    const prioridade = valor === '' ? null : Number(valor) as Prioridade
+    alterar(() => editar(desejo.id, { prioridade }), mudado(desejo, { prioridade }))
+  }
   const cheio = desejo.anotacoes.length >= LIMITE_ANOTACOES
   const presente = acaoDoPresente(desejo, lista, eu)
 
@@ -118,6 +135,7 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
         </span>
         <Seta aberto={aberto} />
       </button>
+      <MarcaDaPrioridade desejo={desejo} />
       <MarcaDoPresente desejo={desejo} />
       {desejo.anotacoes.length > 0 && (
         <ul aria-label={`Anotações de ${desejo.titulo}`} className="m-0 px-4 pb-2 list-none flex flex-col">
@@ -157,6 +175,16 @@ function Cartao({ desejo, lista, eu, aberto, alternar, fechar, opcoes, nome, ocu
               {opcoes.map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
             </select>
           </label>
+          {lista.tipo === 'desejos' && (
+            <label className="flex items-center gap-3">
+              <span className="shrink-0 text-secundario">Prioridade</span>
+              <select value={desejo.prioridade ?? ''} disabled={ocupado} onChange={e => priorizar(e.target.value)}
+                className="flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40">
+                <option value="">Sem prioridade</option>
+                {PRIORIDADES.map(p => <option key={p.valor} value={p.valor}>{p.icone} {p.rotulo}</option>)}
+              </select>
+            </label>
+          )}
           {presente && (
             <button type="button" disabled={ocupado}
               onClick={() => alterar(() => (presente === 'marcar' ? marcarPresente : desmarcarPresente)(desejo.id))}

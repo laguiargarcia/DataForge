@@ -581,6 +581,45 @@ test('nas Listas, cria uma lista simples dos dois, fixa, abre, adiciona um item,
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
+test('nas Listas, um desejo marcado "Quero muito" sobe na lista e mostra o rótulo; numa lista simples não há prioridade', async ({ page }) => {
+  // Títulos desta rodada: o CI repete o teste no mesmo banco.
+  const rodada = Math.random().toString(36).slice(2, 8)
+  const [antigo, novo, simples] = ['bicicleta', 'patins', 'Mercado'].map(t => `${t} ${rodada}`)
+  const titulos = async () => abertosDe(page).locator(':scope > li > button').allTextContents()
+  const cartaoDe = (titulo: string) =>
+    abertosDe(page).getByRole('listitem').filter({ has: page.getByRole('button', { name: titulo, exact: true }) })
+  await page.goto('?tela=desejos')
+  await abrirLista(page, 'Dos dois')
+  for (const titulo of [antigo, novo]) {
+    await page.getByRole('textbox', { name: 'Novo desejo' }).fill(titulo)
+    await page.getByRole('textbox', { name: 'Novo desejo' }).press('Enter')
+    await expect(abertosDe(page).getByRole('button', { name: titulo, exact: true })).toBeVisible()
+  }
+  // O mais novo vem em cima; marcado "Quero muito", o antigo passa à frente e mostra ícone e rótulo.
+  expect((await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([novo, antigo])
+  await abertosDe(page).getByRole('button', { name: antigo, exact: true }).click()
+  const prioridade = page.getByRole('combobox', { name: 'Prioridade' })
+  expect(await menorLado(prioridade)).toBeGreaterThanOrEqual(44)
+  await prioridade.selectOption({ label: '★★★ Quero muito' })
+  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Quero muito' })).toBeVisible()
+  await expect.poll(async () => (await titulos()).map(t => t.trim()).filter(t => t === antigo || t === novo)).toEqual([antigo, novo])
+  await page.reload()
+  await abrirLista(page, 'Dos dois')
+  await expect(cartaoDe(antigo).getByRole('paragraph').filter({ hasText: 'Quero muito' })).toBeVisible()
+  await expect(cartaoDe(novo).getByRole('paragraph')).toHaveCount(0)
+
+  // Uma lista simples: o item aberto não tem prioridade.
+  const lista = await (await page.request.post('api/desejos/listas', {
+    data: { nome: simples, icone: '🛍️', cor: '#addcaa', tipo: 'simples', dono: null } })).json() as { id: string }
+  expect((await page.request.post('api/desejos', { data: { titulo: 'pão', lista_id: lista.id } })).status()).toBe(201)
+  await page.reload()
+  await abrirLista(page, 'Dos dois', simples)
+  await abertosDe(page).getByRole('button', { name: 'pão', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Realizado' })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Prioridade' })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
 type DesejoVisto = { titulo: string; de_quem: string | null; presente: unknown }
 
 test('o presente-surpresa: caio marca "Vou dar este" num desejo da ana, e a página da ana nunca recebe a marca', async ({ page, browser, baseURL }) => {

@@ -804,7 +804,7 @@ Only who marked unmarks (anyone else not the owner: 409, as is marking a wish so
 ```bash
 curl -b ninho.cookies http://127.0.0.1:8100/api/desejos             # {"desejos": [...]}: not fulfilled first (newest on top), then fulfilled (most recent on top); notes in the order written; ?lista=<id> only that list's (unknown list: 404)
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json'   -d '{"titulo": "bicicleta", "lista_id": "<lista>", "anotacoes": ["https://exemplo.invalid/bici"]}'   http://127.0.0.1:8100/api/desejos                                       # 201 with the wish; anotacoes is optional; no list, or an unknown one: 422
-curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?: the wish; unknown id: 404; unknown list: 422
+curl -b ninho.cookies -X PATCH -H 'Content-Type: application/json' -d '{"realizado": true}'   http://127.0.0.1:8100/api/desejos/<id>                                  # titulo?, lista_id? (moves it), realizado?, prioridade? (1 em dúvida, 2 seria bom, 3 quero muito, null: none; on a 'simples' list: 422): the wish; unknown id: 404; unknown list: 422
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>                       # 204, with its notes
 curl -b ninho.cookies -X POST -H 'Content-Type: application/json' -d '{"texto": "a cor azul"}'   http://127.0.0.1:8100/api/desejos/<id>/anotacoes                        # 201 with the wish, the note at the end
 curl -b ninho.cookies -X DELETE http://127.0.0.1:8100/api/desejos/<id>/anotacoes/<anotacao_id>  # 204; a note of another wish: 404
@@ -922,6 +922,10 @@ text). A tap on the title opens the item: add a note (one field, text or address
 change the title, "Mover para" another list not archived (each named "<list> · <owner>", since the
 three migrated lists are all called "Desejos"), "Realizado" and "Apagar" (asks on the screen first).
 Fulfilled items sit in a collapsed "Realizados (n)" at the end, where they can be unmarked or deleted.
+On a 'desejos' list an open wish has a "Prioridade" select (Quero muito ★★★, Seria bom ★★, Em dúvida ★, or
+none); the wish shows the stars and the label under its title, and the open wishes come highest priority
+first (none counts as "Seria bom"), newest on top within one (df-j8t5v). A 'simples' list shows no
+priority and refuses one; the server keeps it and it comes back when the list turns 'desejos' again.
 A person without the module `desejos` does not see it in the bar and the page never calls
 `/api/desejos` (browser test: `beto`).
 The surprise gift (df-8x0m.23.23.2): an open wish on a 'desejos' list of another person (not one's

@@ -14,6 +14,11 @@ it: whatever the owner asks, the answer is the one it would be with no mark. The
 who no longer has the module counts as no mark: nobody sees it and another person may mark over it
 (df-8x0m.23.23.6).
 
+The priority (df-j8t5v): a wish may be "Em dúvida" (1), "Seria bom" (2) or "Quero muito" (3), or have
+none (None, ordered as "Seria bom"). Only a 'desejos' list shows it and orders by it: on a 'simples'
+list the wish answers ``prioridade: None`` and refuses a new one, but the column keeps it, so it comes
+back when the list turns 'desejos' again or the wish moves to one (Lucas, 2026-12-14).
+
 The lists (df-q0f5n): ``desejos_listas`` holds lists, each with a name, icon, colour, a type
 ('desejos' or 'simples') and an owner (a person, or None for both). The first use of a database from
 before the lists migrates it, once: the three parts become three 'desejos' lists named 'Desejos', one
@@ -44,6 +49,7 @@ LIMITE_ANOTACOES = 50   # notes per wish
 LIMITE_NOME = 60
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 TIPOS = ("desejos", "simples")
+PRIORIDADES = (1, 2, 3)   # "Em dúvida", "Seria bom", "Quero muito"
 COR_DAS_MIGRADAS, ICONE_DAS_MIGRADAS = "#99b2d9", "\U0001F381"   # the brand blue and a gift
 
 _TABELAS = ("""
@@ -54,7 +60,8 @@ CREATE TABLE IF NOT EXISTS desejos_desejos (
     adicionado_por TEXT NOT NULL DEFAULT '',
     realizado INTEGER NOT NULL DEFAULT 0,
     realizado_em TEXT,
-    criado_em TEXT NOT NULL
+    criado_em TEXT NOT NULL,
+    prioridade INTEGER
 )""", """
 CREATE TABLE IF NOT EXISTS desejos_anotacoes (
     id TEXT PRIMARY KEY,
@@ -89,7 +96,7 @@ _COM_LISTA = f"desejos_desejos d JOIN {_VISIVEIS} l ON l.id = d.lista_id"
 # A wish, its list and its mark come in one statement: between two, a move and a new mark could show
 # the mark to the new owner (df-8x0m.23.23.3).
 _LEITURA = ("SELECT d.id, d.titulo, d.lista_id, l.dono, l.tipo, d.adicionado_por, d.realizado, d.realizado_em, "  # noqa: S608 -- a fixed join
-            f"d.criado_em, p.quem FROM {_COM_LISTA} LEFT JOIN desejos_presentes p ON p.desejo_id = d.id")
+            f"d.criado_em, d.prioridade, p.quem FROM {_COM_LISTA} LEFT JOIN desejos_presentes p ON p.desejo_id = d.id")
 
 
 @dataclass(frozen=True)
@@ -127,11 +134,26 @@ def _tabelas(conn: sqlite3.Connection, casa: Casa) -> None:
         conn.execute(comando)
     if _de_antes(conn):
         _migrar(conn, casa)
+    if not _com_prioridade(conn):
+        _migrar_prioridade(conn)
 
 
 def _de_antes(conn: sqlite3.Connection) -> bool:
     """Whether the wishes still have the column ``de_quem``: not yet moved to the lists."""
     return "de_quem" in {coluna[1] for coluna in conn.execute("PRAGMA table_info(desejos_desejos)")}
+
+
+def _com_prioridade(conn: sqlite3.Connection) -> bool:
+    """Whether the wishes have the column ``prioridade`` (df-j8t5v)."""
+    return "prioridade" in {coluna[1] for coluna in conn.execute("PRAGMA table_info(desejos_desejos)")}
+
+
+def _migrar_prioridade(conn: sqlite3.Connection) -> None:
+    """Add ``prioridade`` to the wishes, empty. Checked again inside the write transaction, so two
+    first uses at once add it once."""
+    with _escrita(conn):
+        if not _com_prioridade(conn):
+            conn.execute("ALTER TABLE desejos_desejos ADD COLUMN prioridade INTEGER")
 
 
 def _com_listas(conn: sqlite3.Connection) -> bool:
@@ -244,12 +266,12 @@ def _vista(conn: sqlite3.Connection, linha: tuple, eu: str, casa: Casa) -> dict:
     """The one place a wish becomes what <eu> sees, from a row of ``_LEITURA``. The owner of its list
     always gets ``presente: None``, whatever the mark; a wish of a 'simples' list or of a list of both
     has no mark. Anyone else gets who will give it and whether it is <eu>, or None when nobody who
-    still has the module marked it."""
-    id_, titulo, lista_id, dono, tipo, adicionado_por, realizado, realizado_em, criado_em, quem_da = linha
+    still has the module marked it. The priority shows only on a 'desejos' list."""
+    id_, titulo, lista_id, dono, tipo, adicionado_por, realizado, realizado_em, criado_em, prioridade, quem_da = linha
     sem_presente = tipo != "desejos" or dono is None or dono == eu or quem_da not in casa.com_modulo
     return {"id": id_, "titulo": titulo, "lista_id": lista_id, "de_quem": dono, "adicionado_por": adicionado_por,
             "realizado": bool(realizado), "realizado_em": realizado_em, "criado_em": criado_em,
-            "anotacoes": _anotacoes(conn, id_),
+            "prioridade": prioridade if tipo == "desejos" else None, "anotacoes": _anotacoes(conn, id_),
             "presente": None if sem_presente else {"de": casa.nomes.get(quem_da, ""), "meu": quem_da == eu}}
 
 
@@ -262,7 +284,8 @@ def _um(conn: sqlite3.Connection, id_: str, eu: str, casa: Casa) -> dict:
 
 def listar(conn: sqlite3.Connection, eu: str, casa: Casa, lista_id: str | None = None) -> list[dict]:
     """Every wish as <eu> sees it, or only those of the list <lista_id> (Ausente when there is no such
-    list it sees): the ones not fulfilled first, newest on top, then the fulfilled ones, most recently
+    list it sees): the ones not fulfilled first, on a 'desejos' list the highest priority first (none
+    counts as "Seria bom") and newest on top within one, then the fulfilled ones, most recently
     fulfilled on top; each with its notes in the order they were written. The order never looks at
     the marks."""
     _tabelas(conn, casa)
@@ -270,7 +293,8 @@ def listar(conn: sqlite3.Connection, eu: str, casa: Casa, lista_id: str | None =
         _uma_lista(conn, lista_id, eu)
     linhas = conn.execute(
         f"{_LEITURA} WHERE ? IS NULL OR d.lista_id = ? "
-        "ORDER BY d.realizado, CASE WHEN d.realizado THEN d.realizado_em ELSE d.criado_em END DESC, d.rowid DESC",
+        "ORDER BY d.realizado, CASE WHEN NOT d.realizado AND l.tipo = 'desejos' THEN COALESCE(d.prioridade, 2) END DESC, "
+        "CASE WHEN d.realizado THEN d.realizado_em ELSE d.criado_em END DESC, d.rowid DESC",
         (eu, lista_id, lista_id)).fetchall()
     return [_vista(conn, linha, eu, casa) for linha in linhas]
 
@@ -318,9 +342,10 @@ def adicionar(conn: sqlite3.Connection, pedido: Mapping[str, object], eu: str, c
 
 def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], eu: str,
            casa: Casa) -> dict:
-    """Change what <mudancas> gives of a wish: ``titulo``, ``lista_id`` (moving it to that list) or
-    ``realizado``. Fulfilling keeps the time (the first one, when it already was); undoing clears it."""
-    desconhecidos = sorted(set(mudancas) - {"titulo", "lista_id", "realizado"})
+    """Change what <mudancas> gives of a wish: ``titulo``, ``lista_id`` (moving it to that list),
+    ``realizado`` or ``prioridade`` (one of PRIORIDADES, or None; only when the list it ends on is a
+    'desejos' list). Fulfilling keeps the time (the first one, when it already was); undoing clears it."""
+    desconhecidos = sorted(set(mudancas) - {"titulo", "lista_id", "realizado", "prioridade"})
     if desconhecidos:
         raise Invalido(f"campo desconhecido: {', '.join(desconhecidos)}")
     validos: dict[str, object] = {}
@@ -330,17 +355,30 @@ def editar(conn: sqlite3.Connection, id_: str, mudancas: Mapping[str, object], e
         if not isinstance(mudancas["realizado"], bool):
             raise Invalido("realizado tem de ser verdadeiro ou falso")
         validos["realizado"] = int(mudancas["realizado"])
+    if "prioridade" in mudancas:
+        validos["prioridade"] = _prioridade(mudancas["prioridade"])
     _tabelas(conn, casa)
     with _escrita(conn):
-        dono = _da_lista(conn, id_, eu)[0]
+        dono, tipo = _da_lista(conn, id_, eu)
         if "lista_id" in mudancas:
-            _mover(conn, id_, dono, _destino(conn, mudancas["lista_id"], eu))
+            destino = _destino(conn, mudancas["lista_id"], eu)
+            _mover(conn, id_, dono, destino)
+            tipo = destino[2]
+        if "prioridade" in validos and tipo != "desejos":
+            raise Invalido("um item de lista simples não tem prioridade")
         for coluna, valor in validos.items():   # the column names come from the keys above, never from outside
             conn.execute(f"UPDATE desejos_desejos SET {coluna} = ? WHERE id = ?", (valor, id_))  # noqa: S608 -- a fixed column name
         if "realizado" in validos:
             conn.execute("UPDATE desejos_desejos SET realizado_em = CASE WHEN realizado "
                          "THEN COALESCE(realizado_em, ?) END WHERE id = ?", (_agora(), id_))
     return _um(conn, id_, eu, casa)
+
+
+def _prioridade(prioridade: object) -> int | None:
+    """One of PRIORIDADES, or None for none; Invalido for anything else (a bool is not a number here)."""
+    if prioridade is not None and (isinstance(prioridade, bool) or prioridade not in PRIORIDADES):
+        raise Invalido("a prioridade tem de ser 1 (em dúvida), 2 (seria bom), 3 (quero muito) ou nada")
+    return prioridade
 
 
 def _da_lista(conn: sqlite3.Connection, id_: str, eu: str) -> tuple[str | None, str]:
