@@ -317,13 +317,20 @@ test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) =
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   const painel = barra(page).getByRole('button', { name: 'Painel', exact: true })
   await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
-  await page.setViewportSize({ width: 568, height: 320 })   // deitado, a lista alarga e o que estava rolado muda
+  await girar(page, 568, 320)   // deitado, a lista alarga e o que estava rolado muda
   await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
   // Em pé de novo, com a lista no começo: sem a barra trazer o ativo, o Painel ficaria além da borda.
   await barra(page).getByRole('list').evaluate(n => { n.scrollLeft = 0 })
-  await page.setViewportSize({ width: 320, height: 568 })
+  await girar(page, 320, 568)
   await expect.poll(() => dentroDaLista(page, painel)).toBe(true)
 })
+
+// A barra só vê a largura nova num quadro desenhado (ResizeObserver). Deitar e voltar sem quadro no meio
+// não muda a largura que ela viu, e ela não traz o ativo; num aparelho não há giro tão rápido (df-h3lyp).
+async function girar(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height })
+  await page.evaluate(() => new Promise(feito => requestAnimationFrame(() => requestAnimationFrame(feito))))
+}
 
 test('abrir com ?tela= de um item além da borda rola a barra até ele', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
