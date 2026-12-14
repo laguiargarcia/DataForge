@@ -1097,7 +1097,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras dos itens (texto, comprado, quem adicionou) na tabela lista_itens do ninho.db, criada no primeiro uso",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso",
       "id": "casaAlvo.servidorAlvo.listaAlvo",
       "kind": "componente",
       "links": [
@@ -1601,7 +1601,7 @@
       "title": "Finanças"
     },
     {
-      "description": "Rotas /api/lista e as regras dos itens (texto, comprado, quem adicionou) na tabela lista_itens do ninho.db, criada no primeiro uso",
+      "description": "Rotas /api/lista e as regras das listas de compras (nome, ícone, cor, fixada, arquivada; o primeiro uso cria Mercado e Diversos) e dos itens de cada lista (texto, comprado, quem adicionou) nas tabelas lista_listas e lista_itens do ninho.db, criadas no primeiro uso",
       "id": "casaHoje.ninhoHoje.listaHoje",
       "kind": "componente",
       "links": [
