@@ -177,6 +177,10 @@ writes `dim_investment` and cleansed's `holding_identities`,
   card legs (each counted for the bill paid nearest to it) do not add up to `paid_amount`
   (`paid_bill_without_payment_leg_rule`, suspicious, checked by `fact_fatura_mes.py`, df-ghcuc) is a payment
   that sits on the card without its tag: while it has no bill it lowers the open bill, and no other check sees it.
+- `vivo_do_id` — written by `cleansed2curated.py` after `fact_transaction`: one row per id of
+  `cleansed.transactions_saidas` whose `vale_como` chain ends on a transaction that counts (`id`, that live id
+  `vivo`, the id's own `primeira_coleta`), the group a correction follows (DataForge df-5exw.6; `classify` and
+  `ninho/financas/regras/classificacao.py::no_vivo`). A live id is not in it. Full overwrite.
 - `fact_balance_snapshot` — full overwrite each run, rebuilt from every `raw.accounts` partition
   (the comment over `fact_balance_snapshot.py::df`; the write at `fact_balance_snapshot.py:122`).
 - `fact_investment_position` — the one curated table that accumulates, by `(holding_uuid, snapshot_date)`;

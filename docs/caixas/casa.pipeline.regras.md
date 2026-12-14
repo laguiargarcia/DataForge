@@ -12,8 +12,9 @@ The package `ninho.financas.regras` (`ninho/financas/regras/`), imported by name
 and by the ninho server (df-8x0m.23.14.4):
 
 - `ninho/financas/regras/classificacao.py`: pure functions that give each live transaction subcategory, category, Tipo and
-  side; no I/O (its docstring). `ninho/financas/regras/classificacao.py::classificar`, and `::efeito_da_regra`
-  for the edit screen's warning.
+  side; no I/O (its docstring). `ninho/financas/regras/classificacao.py::classificar`, `::efeito_da_regra`
+  for the edit screen's warning, and `::no_vivo`, which takes a table keyed by `transacao_id` (the corrections)
+  to the live id of each transaction's group (`curated.vivo_do_id`, df-5exw.6).
 - `ninho/financas/regras/edicao.py`: the edited tables in SQLite (categories, rules, corrections, explanations) and their
   version (its docstring; `ninho/financas/regras/edicao.py::T_CATEGORIAS` and the table names after it, each with the module's prefix `financas_`: `::PREFIXO`, df-oh8va).
 

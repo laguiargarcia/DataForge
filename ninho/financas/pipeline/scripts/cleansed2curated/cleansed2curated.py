@@ -336,4 +336,12 @@ validate(
 
 write_delta_overwrite(args.target, "fact_transaction", df)
 
-print(f"fact_transaction: {len(df)} rows -> curated")
+# df-5exw.6: each id that left for a live one (its vale_como chain ends on a cleansed transaction) -> that live
+# id and its own first fetch: classify applies a correction made on any id of the group to the live one.
+saidas = read_delta_table(args.source, "transactions_saidas")
+vivo_do_id = (vale_como_fim(saidas).filter(pl.col("fim").is_in(transactions["id"].implode()))
+              .join(saidas.select("id", "primeira_coleta"), on="id")
+              .select("id", pl.col("fim").alias("vivo"), "primeira_coleta"))
+write_delta_overwrite(args.target, "vivo_do_id", vivo_do_id)
+
+print(f"fact_transaction: {len(df)} rows -> curated | vivo_do_id: {vivo_do_id.height} ids of a live one")

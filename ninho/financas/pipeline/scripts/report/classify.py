@@ -1,5 +1,6 @@
 # classify.py — task `classify` (df-cns etapa 1): aplica o roteamento de categorias do Resumo v3 a
-# cada transação viva, com o dicionário, o mapeamento e as correções do banco de edição. Flat,
+# cada transação viva, com o dicionário, o mapeamento e as correções do banco de edição (a de qualquer id do
+# grupo do lançamento vale para o vivo, curated.vivo_do_id). Flat,
 # top-to-bottom. Lê curated.fact_transaction + as edições (a conexão banco_app; com o dono de cada conta, df-8x0m.23.6.8.4).
 # Por pessoa (df-8x0m.23.6.8.5): a transação de uma conta usa as edições do dono dela; a de conta sem
 # dono, as de ninguém (só a regra do ETL e o padrão do lado). Grava curated.fact_transaction_classified
@@ -14,7 +15,7 @@ from pathlib import Path
 import polars as pl
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
-from ninho.financas.regras.classificacao import SUB_SEM_CATEGORIA, classificar
+from ninho.financas.regras.classificacao import SUB_SEM_CATEGORIA, classificar, no_vivo
 from ninho.financas.regras.edicao import (abrir_leitura, exigir_categorias, ler_correcoes, ler_dicionario, ler_donos, ler_mapeamento,
                                           ler_versoes, retrato)
 
@@ -24,13 +25,17 @@ parser.add_argument("--target", required=True)   # curated
 args = parser.parse_args()
 
 fact = read_delta_table(args.source, "fact_transaction")
+# A correção de qualquer id do grupo vale para o vivo dele (df-5exw.6). O Aplicar que roda antes da primeira
+# rodada diária com esta tabela segue sem grupos: cada correção vale só para o seu id, como antes.
+vivo_do_id = (read_delta_table(args.source, "vivo_do_id") if delta_table_exists(args.source, "vivo_do_id")
+              else pl.DataFrame(schema={"id": pl.String, "vivo": pl.String, "primeira_coleta": pl.String}))
 # Fecha também quando a leitura falha. Tudo no mesmo retrato do banco, os donos das contas também: a
 # versão que este passo grava como aplicada cobre a marca de dono que ele carimbou (o Aplicar não refaz o
 # fact_transaction, que tem a da rodada diária).
 with closing(abrir_leitura(_connection_root("banco_app"))) as conn, retrato(conn):
     exigir_categorias(conn)
     fact = with_owner(fact, ler_donos(conn))
-    edicoes = {pessoa: (ler_dicionario(conn, pessoa), ler_mapeamento(conn, pessoa), ler_correcoes(conn, pessoa))
+    edicoes = {pessoa: (ler_dicionario(conn, pessoa), ler_mapeamento(conn, pessoa), no_vivo(ler_correcoes(conn, pessoa), vivo_do_id))
                for pessoa in [None, *fact[OWNER].drop_nulls().unique().sort()]}
     versoes = ler_versoes(conn)
 

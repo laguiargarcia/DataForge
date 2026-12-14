@@ -164,7 +164,8 @@ The report logic:
   the app does (the column `pessoa`, df-8x0m.23.6.8.4).
 
 Categories (`categorias`), rules (`mapeamento`), per-transaction corrections (`correcoes`, Pluggy id
-→ subcategory; a correction beats every other step, `etl_tag` included) and explained divergences of the
+→ subcategory; a correction beats every other step, `etl_tag` included, and follows the transaction's
+group: one made on a pending id applies to the posted one that replaced it) and explained divergences of the
 balance check (`explicacoes`: account, interval end, the `diferenca` at marking, reason) are user data in
 the edits tables (connection `banco_app`; in the database each name carries the prefix `financas_`), with `versao`, a counter every write bumps. Their content has
 real names: never put it in git, a canvas or a public repo. A correction reaches every report that

@@ -9,7 +9,7 @@ import polars as pl
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
-from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra
+from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, no_vivo
 from tests.test_classificacao import _FACT_SCHEMA, DIC, ENTRADA, SAIDA, _corr, _row, _rules
 
 # Linhas, regras e correções sorteadas de um vocabulário pequeno, para que regra, correção, etl_tag e
@@ -126,3 +126,30 @@ def test_propriedade_efeito_da_regra_conta_o_que_o_roteamento_faz(linhas, regras
     assert mudou <= efeito["vence"]
     if efeito["vence"] == 0:
         assert sem.equals(com)
+
+
+# Grupos de lançamento (df-5exw.6): ids que saíram para um vivo, com a primeira coleta sorteada de poucos
+# valores para o desempate pelo maior id aparecer.
+_IDS = [f"t{i}" for i in range(8)]
+_grupos_sorteados = st.dictionaries(st.sampled_from(_IDS), st.tuples(
+    st.sampled_from(["v0", "v1", "v2"]), st.sampled_from([None, "2026-06-01", "2026-06-01T10:00:00Z", "2026-06-02"])))
+_correcoes_do_grupo = st.dictionaries(st.sampled_from([*_IDS, "v0", "v1", "v2"]), st.sampled_from(_SUBS))
+
+
+@settings(max_examples=300, deadline=None)
+@given(grupos=_grupos_sorteados, correcoes=_correcoes_do_grupo)
+def test_propriedade_no_vivo_fica_com_uma_correcao_por_vivo_pela_ordem_fixa(grupos, correcoes):
+    vivo_do_id = pl.DataFrame([(i, v, c) for i, (v, c) in grupos.items()],
+                              schema={"id": pl.String, "vivo": pl.String, "primeira_coleta": pl.String}, orient="row")
+    out = no_vivo(_corr(*correcoes.items()), vivo_do_id)
+    # O modelo: o vivo de cada correção; por vivo, a do próprio vivo, senão a de primeira_coleta mais nova,
+    # senão a do maior id.
+    esperado = {}
+    for transacao_id, sub in correcoes.items():
+        vivo, coleta = grupos.get(transacao_id, (transacao_id, None))
+        chave = (transacao_id == vivo, coleta or "", transacao_id)
+        if vivo not in esperado or chave > esperado[vivo][0]:
+            esperado[vivo] = (chave, sub)
+    assert out.columns == ["transacao_id", "subcategoria"]
+    assert dict(out.iter_rows()) == {vivo: sub for vivo, (_, sub) in esperado.items()}
+    assert out.height == len(esperado)

@@ -2,8 +2,9 @@
 
 Cada transação viva ganha subcategoria -> categoria -> Tipo, e o lado (entrada/saida/neutro).
 Precedência (E3):
-  0. correção do usuário para aquela transação (tabela correcoes, df-cns.8) — vence tudo, inclusive o
-     etl_tag; categoria e Tipo vêm do dicionário como em qualquer subcategoria;
+  0. correção do usuário para aquela transação (tabela correcoes, df-cns.8; a de outro id do grupo dela chega
+     aqui por `no_vivo`) — vence tudo, inclusive o etl_tag; categoria e Tipo vêm do dicionário como em
+     qualquer subcategoria;
   1. etl_tag estrutural do ETL — nenhuma regra do usuário sobrepõe;
   2. regra do mapeamento: contains sem diferenciar maiúsculas, vence o padrão mais longo
      (empate: subcategoria ascendente). Portão de direção (E3a) só na regra vencedora: alvo de
@@ -45,6 +46,21 @@ _SUBS_NEUTRAS = (SUB_INVESTIMENTOS, SUB_APLICACAO_AUTOMATICA)
 def eh_aplicacao_automatica() -> pl.Expr:
     """True na linha cuja description (a do cleansed, sem normalizar) é de aplicação ou resgate automático."""
     return pl.col("description").str.contains(PADRAO_APLICACAO_AUTOMATICA).fill_null(False)
+
+
+def no_vivo(tabela: pl.DataFrame, vivo_do_id: pl.DataFrame) -> pl.DataFrame:
+    """`tabela` (chaveada por transacao_id) com cada transacao_id trocado pelo id vivo do grupo dele
+    (`vivo_do_id`: id, vivo, primeira_coleta; um id fora dele é o próprio vivo), uma linha por vivo: a do
+    próprio vivo; senão a do id de primeira_coleta mais nova; empate, a do maior id (df-5exw.6)."""
+    return (
+        tabela.join(vivo_do_id.rename({"id": "transacao_id"}), on="transacao_id", how="left")
+        .with_columns(pl.coalesce("vivo", "transacao_id").alias("vivo"))
+        .sort([pl.col("transacao_id") == pl.col("vivo"), "primeira_coleta", "transacao_id"],
+              descending=True, nulls_last=True)
+        .unique("vivo", keep="first")
+        .with_columns(pl.col("vivo").alias("transacao_id"))
+        .select(tabela.columns)
+    )
 
 
 def _vazio_para_nulo(col: str) -> pl.Expr:

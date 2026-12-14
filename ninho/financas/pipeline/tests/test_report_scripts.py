@@ -28,7 +28,7 @@ from ninho.financas.relatorio.saude import saude_por_mes
 
 # As tabelas do curated que as tasks classify e report leem e não gravam (test_job_wiring confere com os scripts).
 ENTRADAS = ["fact_transaction", "fact_fatura_mes", "fact_balance_snapshot", "fact_investment_position",
-            "dim_investment", "dim_account"]
+            "dim_investment", "dim_account", "vivo_do_id"]
 _SAIDAS = ["report_saude", "report_saude_categoria", "report_parcelas", "report_fatura_itens",
            "report_liquidity", "report_cartao", "report_investimentos"]
 _ARGV = ["--source", "curated", "--target", "curated"]

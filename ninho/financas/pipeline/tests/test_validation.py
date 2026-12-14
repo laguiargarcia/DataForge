@@ -792,6 +792,13 @@ def test_a_vale_como_chain_ends_on_a_kept_id_or_on_a_saida_without_vale_como(F):
     assert dict(ends.rows()) == {"s1": True, "s2": True, "s3": True, "s4": False, "s5": False, "s6": False}
 
 
+def test_vale_como_fim_is_the_end_of_the_chain_or_null_when_it_loops(F):
+    saidas = pl.DataFrame({"id": ["s1", "s2", "s3", "s4", "s5", "s6"],
+                           "vale_como": ["s2", "v", None, "unknown", "s6", "s5"]})
+    assert dict(F["vale_como_fim"](saidas).rows()) == {
+        "s1": "v", "s2": "v", "s3": "s3", "s4": "unknown", "s5": None, "s6": None}
+
+
 # --- wiring in the scripts -----------------------------------------------------------------------
 
 VALIDATED_SCRIPTS = {

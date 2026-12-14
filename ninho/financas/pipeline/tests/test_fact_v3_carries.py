@@ -95,6 +95,7 @@ def _seed_cleansed(tmp_path, txns: list[dict]):
         {c: [r.get(c) for r in rows] for c in _CLEANSED_SCHEMA}, schema=_CLEANSED_SCHEMA
     ).with_columns(pl.col("date").str.to_date("%Y-%m-%d"))
     _delta_util.seed(tmp_path, "cleansed", "transactions", df)
+    _delta_util.seed_saidas(tmp_path)
     dim = pl.DataFrame({
         "account_uuid": ["u-bank", "u-card"],
         "pluggy_account_id": ["acc-bank", "acc-card"],

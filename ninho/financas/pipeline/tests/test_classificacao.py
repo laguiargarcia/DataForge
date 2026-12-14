@@ -5,7 +5,8 @@ from datetime import date
 import polars as pl
 import pytest
 
-from ninho.financas.regras.classificacao import TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, eh_aplicacao_automatica
+from ninho.financas.regras.classificacao import (TIPOS_ENTRADA, TIPOS_SAIDA, classificar, efeito_da_regra, eh_aplicacao_automatica,
+                                                 no_vivo)
 
 DIC = pl.DataFrame(
     [("Groceries", "Alimentação", "Essencial"),
@@ -247,3 +248,39 @@ def test_efeito_nao_conta_etl_tag_nem_correcao_nem_anulada():
 def test_efeito_de_padrao_que_nao_casa():
     assert efeito_da_regra(_fact(_row("1", SAIDA, "A")), DIC, _rules(("ZZZ", "Contas")), "ZZZ") == {
         "casa": 0, "vence": 0, "barradas": 0}
+
+
+# --- no_vivo: a correção segue o grupo do lançamento (df-5exw.6) ----------------------------------------
+
+def _vivo_do_id(*linhas):
+    return pl.DataFrame(list(linhas), schema={"id": pl.String, "vivo": pl.String, "primeira_coleta": pl.String},
+                        orient="row")
+
+
+def _no_vivo(correcoes, *grupos):
+    return dict(no_vivo(_corr(*correcoes), _vivo_do_id(*grupos)).iter_rows())
+
+
+def test_no_vivo_leva_a_correcao_ao_vivo_e_um_id_fora_do_mapa_fica_com_a_sua():
+    tabela = pl.DataFrame({"transacao_id": ["pendente", "fora"], "subcategoria": ["Contas", "Groceries"],
+                           "outra": [1, 2]})
+    out = no_vivo(tabela, _vivo_do_id(("pendente", "lancado", "2026-06-01")))
+    assert out.columns == ["transacao_id", "subcategoria", "outra"]
+    assert sorted(out.rows()) == [("fora", "Groceries", 2), ("lancado", "Contas", 1)]
+
+
+def test_no_vivo_a_correcao_do_proprio_vivo_vence_a_de_coleta_mais_nova():
+    assert _no_vivo([("velho", "Contas"), ("v", "Groceries")], ("velho", "v", "2026-06-30")) == {"v": "Groceries"}
+    assert _no_vivo([("v", "Groceries"), ("velho", "Contas")], ("velho", "v", "2026-06-30")) == {"v": "Groceries"}
+
+
+def test_no_vivo_sem_a_do_vivo_vence_a_primeira_coleta_mais_nova_e_a_nula_perde():
+    grupos = [("a", "v", "2026-06-01T10:00:00Z"), ("b", "v", "2026-06-01"), ("c", "v", None)]
+    assert _no_vivo([("b", "Contas"), ("a", "Groceries"), ("c", "Salario")], *grupos) == {"v": "Groceries"}
+    assert _no_vivo([("c", "Salario"), ("b", "Contas")], *grupos) == {"v": "Contas"}
+
+
+def test_no_vivo_empate_de_coleta_vence_o_maior_id():
+    grupos = [("a", "v", "2026-06-02"), ("b", "v", "2026-06-02")]
+    assert _no_vivo([("b", "Contas"), ("a", "Groceries")], *grupos) == {"v": "Contas"}
+    assert _no_vivo([("a", "Groceries"), ("b", "Contas")], *grupos) == {"v": "Contas"}

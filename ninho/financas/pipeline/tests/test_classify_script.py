@@ -190,3 +190,64 @@ def test_com_um_dono_so_a_classificacao_e_a_de_antes_das_pessoas(tmp_path):
     assert classificada.drop("pessoa").equals(antes)
     assert classificada["pessoa"].to_list() == [DONO_PROVISORIO] * antes.height
     assert read(tmp_path, "curated", "edicao_aplicada").select("pessoa", "versao").rows() == [(DONO_PROVISORIO, 3)]
+
+
+# --- the correction follows the group of the transaction (df-5exw.6) --------------------------------
+
+_SUBS = ("Mercado", "Padaria", "Carro", "Farmacia")
+
+
+def _grupos(tmp_path, vivos, vivo_do_id):
+    """ana's account holds the live ids `vivos`; curated.vivo_do_id maps the ids that left to their live one."""
+    seed(tmp_path, "curated", "fact_transaction", pl.DataFrame(
+        [_row(v, SAIDA, "loja inventada", account_uuid=CONTA_ANA) for v in vivos],
+        schema={**_FACT_SCHEMA, "account_uuid": pl.String}))
+    seed(tmp_path, "curated", "vivo_do_id", pl.DataFrame(
+        vivo_do_id, schema={"id": pl.String, "vivo": pl.String, "primeira_coleta": pl.String}, orient="row"))
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        carga_inicial(conn, ANA, pl.DataFrame([(s, s, "Essencial") for s in _SUBS], schema=_DIC_SCHEMA, orient="row"),
+                      pl.DataFrame(schema=_MAP_SCHEMA))
+        marcar_dono(conn, CONTA_ANA, ANA)
+
+
+def _corrigir(tmp_path, *pares):
+    with closing(abrir(tmp_path / "banco_app")) as conn:
+        for transacao_id, subcategoria in pares:
+            salvar_correcao(conn, ANA, transacao_id, subcategoria)
+
+
+def test_a_correcao_do_pendente_vale_para_o_lancado_que_o_substituiu(tmp_path):
+    _grupos(tmp_path, ["lancado"], [("pendente", "lancado", "2026-06-10T09:00:00Z")])
+    _corrigir(tmp_path, ("pendente", "Farmacia"))
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    assert _por_id(tmp_path, "subcategoria", "corrigida")["lancado"] == ("Farmacia", True)
+
+
+def test_a_correcao_do_id_antigo_de_conta_recriada_vale_para_o_novo(tmp_path):
+    _grupos(tmp_path, ["novo"], [("antigo", "novo", "2026-05-01")])
+    _corrigir(tmp_path, ("antigo", "Carro"))
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    assert _por_id(tmp_path, "subcategoria", "corrigida")["novo"] == ("Carro", True)
+
+
+def test_com_correcoes_em_dois_ids_do_grupo_vale_a_do_vivo_senao_a_mais_nova_senao_a_do_maior_id(tmp_path):
+    # Three ids per group, the winner saved in the middle: neither the first nor the last saved wins.
+    _grupos(tmp_path, ["v1", "v2", "v3"], [
+        ("a1", "v1", "2026-06-20T00:00:00Z"), ("a2", "v1", "2026-06-21T00:00:00Z"),    # newer than v1: v1 still wins
+        ("b1", "v2", "2026-06-01T00:00:00Z"), ("b2", "v2", "2026-06-03T00:00:00Z"),    # the newer first fetch wins
+        ("b3", "v2", "2026-06-02T00:00:00Z"),
+        ("c1", "v3", "2026-06-02T00:00:00Z"), ("c2", "v3", "2026-06-02T00:00:00Z"),    # a tie: the larger id wins
+        ("c3", "v3", "2026-06-02T00:00:00Z"),
+    ])
+    _corrigir(tmp_path, ("a1", "Padaria"), ("v1", "Mercado"), ("a2", "Carro"),
+              ("b1", "Padaria"), ("b2", "Carro"), ("b3", "Farmacia"),
+              ("c1", "Mercado"), ("c3", "Farmacia"), ("c2", "Padaria"))
+
+    run_script("report", "classify", _ARGV, tmp_path)
+
+    por_id = _por_id(tmp_path, "subcategoria")
+    assert (por_id["v1"], por_id["v2"], por_id["v3"]) == (("Mercado",), ("Carro",), ("Farmacia",))
