@@ -31,6 +31,8 @@ FATURA = ("report_cartao", "proxima_fatura")
 NA_CONTA = ("report_liquidity", "caixa_saldo")
 # Whether that figure counts an account by its calculated balance, because the bank's contradicted itself (df-27rx1).
 NA_CONTA_CORRIGIDO = ("report_liquidity", "caixa_corrigido")
+# Whether an account's balance in that figure does not close with its transactions (df-19vnu): only a notice.
+NA_CONTA_NAO_FECHA = ("report_liquidity", "caixa_nao_fecha")
 INVESTIDO = ("report_investimentos", "posicao")
 GRUPO_ENTRADAS = "Entradas"   # the group of the incomes in report_saude_categoria; the others are the outgoings' Tipo
 
@@ -117,11 +119,17 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
     saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_mes("grupo", "categoria", "valor")).filter(
         pl.col("grupo") != GRUPO_ENTRADAS).to_dicts(), key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
     fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
-    # A report_liquidity written before df-27rx1 has no caixa_corrigido until the next run: not corrected.
-    conta = _ler(workspace, NA_CONTA[0], lambda t: do_mes(NA_CONTA[1], NA_CONTA_CORRIGIDO[1])(
-        t if NA_CONTA_CORRIGIDO[1] in t.collect_schema() else t.with_columns(pl.lit(False).alias(NA_CONTA_CORRIGIDO[1]))))
+    # A report_liquidity written before df-27rx1 or df-19vnu lacks their flag until the next run: False.
+    marcas = (NA_CONTA_CORRIGIDO[1], NA_CONTA_NAO_FECHA[1])
+
+    def com_marcas(t):
+        faltam = [m for m in marcas if m not in t.collect_schema()]
+        return do_mes(NA_CONTA[1], *marcas)(t.with_columns(pl.lit(False).alias(m) for m in faltam))
+
+    conta = _ler(workspace, NA_CONTA[0], com_marcas)
     na_conta = figura(conta, NA_CONTA[1])
     na_conta_corrigido = bool(figura(conta, NA_CONTA_CORRIGIDO[1]))
+    na_conta_nao_fecha = bool(figura(conta, NA_CONTA_NAO_FECHA[1]))
     investido = figura(_ler(workspace, INVESTIDO[0], do_mes(INVESTIDO[1])), INVESTIDO[1])
     caixa = _ler(workspace, TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag") & _de(dono)).select(
         "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
@@ -138,7 +146,8 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
                        for t in caixa if t["Tipo"] == c["grupo"] and t["categoria"] == c["categoria"]],
     } for c in saidas]
     return {"entrou": saude["entradas"], "saiu": total, "sobrou": saude["sobra"], "fatura": fatura,
-            "na_conta": na_conta, "na_conta_corrigido": na_conta_corrigido, "investido": investido,
+            "na_conta": na_conta, "na_conta_corrigido": na_conta_corrigido, "na_conta_nao_fecha": na_conta_nao_fecha,
+            "investido": investido,
             "categorias": categorias}
 
 
@@ -165,6 +174,12 @@ def _ler(workspace: Path, tabela: str, consulta, camada: str = "curated") -> pl.
 def existe(workspace: Path, transacao_id: str, dono: str) -> bool:
     """Whether the pipeline published a transaction of ``dono`` with this id."""
     return _ler(workspace, TABELA, lambda t: t.filter((pl.col("id") == transacao_id) & _de(dono)).select("id")).height > 0
+
+
+def existentes(workspace: Path, transacao_ids: list[str], dono: str) -> set[str]:
+    """Which of ``transacao_ids`` the pipeline published for ``dono``: ``existe`` for many ids, one read."""
+    achadas = _ler(workspace, TABELA, lambda t: t.filter(pl.col("id").is_in(transacao_ids) & _de(dono)).select("id"))
+    return set(achadas["id"].to_list())
 
 
 def caso_da_fila(workspace: Path, transacao_id: str, motivo: str, dono: str) -> dict | None:

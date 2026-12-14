@@ -56,7 +56,7 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await expect(page).toHaveURL(new RegExp(`[?&]pessoa=${beto}(&|$)`))
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
   // O beto não tem conta: o mês dele é vazio, e nada da ana fica na tela.
-  await expect(page.getByText('Nenhuma transação em junho de 2026.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
   await expect(linhas(page)).toHaveCount(0)
   await parte(page, 'Resumo').click()
   await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
@@ -94,7 +94,7 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
   await expect(page.getByText('As contas sem dono não têm categorias nem regras')).toBeVisible()
   await parte(page, 'Transações').click()
-  await expect(page.getByText('Nenhuma transação em junho de 2026.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
   // As linhas sem dono não têm edições (o servidor diria 422): a tela nem pede.
   expect(feitos.filter(f => f.startsWith('GET /api/financas/edicoes'))).toEqual([])
   expect(feitos.filter(f => f.startsWith('GET /api/financas/transacoes')).every(f => f.includes('pessoa=sem-dono'))).toBe(true)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, mesValido, percentual, rotuloMes, tipoConta } from './formato'
+import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, mesValido, percentual, rotuloDia, rotuloMes, tipoConta } from './formato'
 
 // Intl separa "R$" do número com NBSP.
 const semNbsp = (texto: string) => texto.replaceAll(' ', ' ')
@@ -50,6 +50,9 @@ describe('meses', () => {
 
   it('mostra dia e mês de uma data da tabela', () => {
     expect(diaMes('2026-06-30')).toBe('30/06')
+    // O dia da semana é o da data escrita, em qualquer fuso do aparelho.
+    expect(rotuloDia('2026-06-30')).toBe('ter., 30/06')
+    expect(rotuloDia('2026-06-01')).toBe('seg., 01/06')
   })
 })
 

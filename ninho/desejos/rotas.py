@@ -185,6 +185,30 @@ def marcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
         raise HTTPException(status.HTTP_409_CONFLICT, str(erro)) from erro
 
 
+def _dar(id_: str, dado: bool, conn: sqlite3.Connection, quem: dict, casa: desejos.Casa) -> dict:
+    try:
+        return desejos.dar(conn, id_, dado, quem["id"], casa)
+    except desejos.Invalido as erro:
+        raise _invalido(erro) from erro
+    except desejos.Ausente as erro:
+        raise _ausente() from erro
+    except desejos.DeOutraPessoa as erro:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(erro)) from erro
+
+
+@rotas.put("/{id_}/presente/dado")
+def dar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
+    """"Dei": the second step of the person calling's "vou dar" (marking it, when nobody had); answers
+    the wish. The same 422 as marking for the owner, a wish of both and one of a 'simples' list."""
+    return _dar(id_, True, conn, quem, casa)
+
+
+@rotas.delete("/{id_}/presente/dado")
+def desfazer_dado(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> dict:
+    """Back from "dei" to "vou dar"; answers the wish."""
+    return _dar(id_, False, conn, quem, casa)
+
+
 @rotas.delete("/{id_}/presente", status_code=status.HTTP_204_NO_CONTENT)
 def desmarcar(id_: str, conn: Conexao, quem: Pessoa, casa: DaCasa) -> None:
     """Undo one's own "vou dar"; the owner, a wish of both and one of a 'simples' list get the same

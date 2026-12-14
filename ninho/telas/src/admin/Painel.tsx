@@ -73,7 +73,7 @@ export function Painel({ aberta }: Props) {
             </div>
           )}
           {carga.fase === 'ok' && carga.valor.contas.length === 0 && (
-            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma conta publicada ainda.</p>
+            <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">Nenhuma conta publicada ainda. Elas chegam com a rodada das finanças.</p>
           )}
           {sem > 0 && (
             <p className="m-0 text-[14px] text-secundario">

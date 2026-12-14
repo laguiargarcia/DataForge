@@ -405,9 +405,28 @@ def test_the_hook_finds_the_pr_of_a_create_or_of_the_branch_a_push_pushed(monkey
         assert asked == [str(tmp_path / folder) if folder else str(tmp_path)]
 
 
+def test_the_hook_finds_the_pr_of_a_create_after_a_here_document_with_an_apostrophe():
+    command = "python3 - <<'EOF'\nprint(\"it's\")\nEOF\ngit commit -qm x && python3 scripts/dev/pr_open.py 2>&1 | tail -1"
+    event = {"tool_input": {"command": command}, "tool_response": {"stdout": URL + "\n"}}
+    assert pr_watch.hook_target(event) == URL
+
+
+def test_a_command_the_hook_cannot_read_that_may_open_a_pr_wakes_the_session(entry, monkeypatch, capsys):
+    unreadable = {"tool_input": {"command": "python3 scripts/dev/pr_open.py --title 'unbalanced"},
+                  "tool_response": {"stdout": URL}}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(unreadable)))
+    monkeypatch.setattr(pr_watch, "follow", lambda *a: pytest.fail("followed a PR it could not tell"))
+    assert pr_watch.main(["--hook"]) == 2
+    err = capsys.readouterr().err
+    assert "could not read this Bash command" in err
+    assert "pr_watch.py <number>" in err
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps({"tool_input": {"command": "echo 'unbalanced"}})))
+    assert pr_watch.main(["--hook"]) == 0  # nothing in it could open a PR
+
+
 @pytest.mark.parametrize("command", [
     "gh pr view 7", "echo gh pr create", "git status", 'git commit -m "x && git push"', "echo 'a; git push'",
-    "git push --dry-run", "git push origin --delete feat/x", "git push 'unclosed",
+    "git push --dry-run", "git push origin --delete feat/x",
 ])
 def test_the_hook_ignores_what_creates_or_pushes_nothing(monkeypatch, command):
     f = Fake([pr()])

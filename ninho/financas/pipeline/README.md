@@ -176,6 +176,8 @@ reads categories: `report_saude*`, the classified list, the bill items and the i
 it no longer does). `report_cartao` and `report_liquidity` come from balances and installments. A BANK balance the bank
 contradicts (negative, with no overdraft in use to cover it) counts in `report_liquidity` as the calculated
 one of `conferencia_saldo`, marked `caixa_corrigido` (df-27rx1), so `conferencia_saldo` runs before `report`.
+Any other balance that does not close with its transactions (`em_aberto`, `nao_fecha`) stays the bank's, marked
+`caixa_nao_fecha` (df-19vnu): a notice, not a correction.
 
 ## Leak guard
 
