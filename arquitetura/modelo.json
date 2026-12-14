@@ -1989,7 +1989,7 @@
       "title": "Tela da agenda"
     },
     {
-      "description": "O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Ainda sem teste no aparelho (df-8x0m.23.8.3)",
+      "description": "O app Android (Capacitor) que abre no celular dela as telas do servidor: a página de entrada pergunta uma vez o endereço do ninho na rede privada, espera ele responder e libera a WebView só para ele; ao abrir, pede ao app do Tailscale para conectar e oferece a tela de VPN do sistema. Instalado e em uso no aparelho dela desde 2026-12-14 (df-8x0m.23.8.3)",
       "id": "casaHoje.telasNinhoHoje.cascaAndroidHoje",
       "kind": "componente",
       "links": [
