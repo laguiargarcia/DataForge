@@ -122,6 +122,7 @@ MAX_CANDIDATES = 5
 COMMITS_PER_FILE = 3
 MAX_FILES = 40
 BD_TIMEOUT = 20
+BD_NOT_FOUND = "no issue found"  # in bd's stderr for an id it does not know
 GIT_TIMEOUT = 10
 MODEL_ON_MAIN = "origin/main:arquitetura/modelo.json"
 
@@ -1191,25 +1192,38 @@ def prod_problems(model: dict | None, issue: dict, reason: str, extra_labels, ch
 
 
 class Bd:
-    """The few bd reads the checks need. Each returns None when bd cannot answer."""
+    """The few bd reads the checks need. Each returns None when bd cannot answer, and `error` says why."""
 
     def __init__(self, cwd: Path):
         self.cwd = cwd
+        self.error = ""
 
     def _json(self, sub: str, bead: str):
+        self.error = ""
         if not BEAD_ID.match(bead):
-            return None  # not an id bd could know; never passed on, so it cannot read as a flag
+            self.error = f'{BD_NOT_FOUND} matching "{bead}"'  # never passed on, so it cannot read as a flag
+            return None
         try:
             r = subprocess.run(["bd", sub, "--json", "--readonly", "--", bead], cwd=self.cwd, capture_output=True,
                                text=True, timeout=BD_TIMEOUT, check=False)
-        except (OSError, subprocess.SubprocessError):
+        except subprocess.TimeoutExpired:
+            self.error = f"o bd demorou mais de {BD_TIMEOUT} s"
+            return None
+        except (OSError, subprocess.SubprocessError) as e:
+            self.error = str(e)
             return None
         if r.returncode != 0:
+            self.error = r.stderr.strip() or f"o bd saiu com {r.returncode}"
             return None
         try:
             return json.loads(r.stdout)
         except ValueError:
+            self.error = f"o bd devolveu JSON ilegível: {r.stdout[:200]!r}"
             return None
+
+    def missing(self) -> bool:
+        """The last read had no answer because the bead does not exist, not because bd failed."""
+        return BD_NOT_FOUND in self.error
 
     def show(self, bead: str) -> dict | None:
         data = self._json("show", bead)
