@@ -25,9 +25,9 @@ status: pronto
   index gave it. Whoever mounts it keys it by the list id, so another list starts afresh.
 - "Mover para" offers this list and the others not archived (`src/desejos/api.ts::destinos`), each
   with its owner (`::donoDaLista`); a moved wish leaves the screen on the tap.
-- Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark and unmark the
-  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desmarcarPresente`; the screen's description is
-  `src/desejos/Desejos.tsx:14-21`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
+- Create, edit title, move to another list, mark fulfilled, delete, add and delete notes, mark, give and unmark the
+  gift: the client is `src/desejos/api.ts`, `::lerDesejos` to `::desfazerDado`; the screen's description is
+  `src/desejos/Desejos.tsx:15-22`. The behaviour in full: [commands.md, "The ninho screen"](../commands.md).
 - Loading and re-reading come from `useDados` ([Comum às telas](casa.telasNinho.comumTelas.md)).
 
 ## Rules and invariants
@@ -35,7 +35,7 @@ status: pronto
 - A note is a link only when the server says so, and its text goes in `href` as text, never as built
   HTML (`src/desejos/Desejos.tsx::TextoDaAnotacao`).
 - The gift mark only shows what the server sends (`presente` is null for the owner) and is never
-  optimistic; "Vou dar este" shows only on a 'desejos' list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::acaoDoPresente`); the secret is the
+  optimistic; "Vou dar este", then "Dei", show only on a 'desejos' list of another person (`src/desejos/Desejos.tsx::MarcaDoPresente`, `src/desejos/api.ts::passoDoPresente`); the secret is the
   server's ([people-and-visibility](../architecture-v2/people-and-visibility.md), "The first hidden
   data").
 - The limits mirror `ninho/desejos/desejos.py` (`src/desejos/api.ts::LIMITE_TITULO` and the two after it).
@@ -44,7 +44,7 @@ status: pronto
 
 `npm test` runs `src/desejos/api.test.ts`; browser tests `e2e/tela.spec.ts` "nas Listas, cria um desejo dos dois…"
 (create, link, move to another list, fulfil, delete), "nas Listas, cria uma lista simples dos dois…" (create,
-pin, open, add, back, archive), "o presente-surpresa…" (the gift, seen by two people), "nas Listas, o Enter
+pin, open, add, back, archive), "o presente-surpresa…" (the gift in its two steps, seen by two people), "nas Listas, o Enter
 antes de os desejos da lista chegarem…" (an Enter before the load) and "nas Listas, um título recusado…"
 (refused title, long text, collapsed Realizados). Commands: [commands.md, "The ninho screen"](../commands.md).
 

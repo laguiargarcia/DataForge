@@ -18,7 +18,9 @@ type Casca = { tela: string | null; inicial: string | undefined; irAoInicio: () 
 
 const camadas: Camada[] = []
 let casca: Casca = { tela: null, inicial: undefined, irAoInicio: () => undefined }
-let busca = globalThis.location?.search ?? ''   // o endereço como a tela o escreveu por último, que vale para qualquer entrada
+// O endereço como a tela o escreveu por último, que vale para qualquer entrada. Fora de um navegador (o teste de
+// um módulo de regras que importa este por tabela, como src/agenda/api.test.ts) não há endereço (df-q5dcr).
+let busca = globalThis.location?.search ?? ''
 let tirandoGuarda = false     // um history.back() nosso a caminho: o popstate dele não é um voltar da pessoa
 let esperandoToque = false
 
