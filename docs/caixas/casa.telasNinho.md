@@ -15,8 +15,8 @@ status: pronto
 - One React + TypeScript + Vite + Tailwind front, sized for an iPhone, in `ninho/telas`. The ninho
   server hands out its build `ninho/telas/dist` at `/` (`ninho/servidor/app.py::tela`;
   `vite.config.ts:8` builds with `base: './'`).
-- Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar),
-  [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo) and one screen per
+- Its parts are the boxes below: [Casca](casa.telasNinho.casca.md) (page, login, bar, Ajustes),
+  [Comum às telas](casa.telasNinho.comumTelas.md) (request, read/re-read, Logo and the gear of the header) and one screen per
   module: [Compras](casa.telasNinho.listaTelas.md), [Desejos](casa.telasNinho.desejosTelas.md) (labelled "Listas" in the bar),
   [Agenda](casa.telasNinho.agendaTelas.md), [Finanças](casa.telasNinho.financasTelas.md). The admin's control panel, which says whose each
   account is, is part of the shell.
