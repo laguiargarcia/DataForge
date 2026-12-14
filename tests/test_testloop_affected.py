@@ -590,3 +590,13 @@ def test_costs_cli_prints_a_file_the_matrix_and_mutate_read(repo, monkeypatch, c
     (repo / "costs.json").write_text(captured.out, encoding="utf-8")
     assert load_costs(repo / "costs.json") == {APPLY: {"elapsed": 12.0, "functions": {"x_f": 9.0}}}
     assert "1 of 2 targets measured" in captured.err
+
+
+@pytest.mark.parametrize(("changed", "edited"), [
+    (["tests/test_plan.py"], {PLAN: "tests/test_plan.py"}),
+    ([APPLY, "testloop.toml"], {APPLY: APPLY}),  # a shared change too: the edited one still says so
+])
+def test_a_target_whose_own_module_or_test_changed_says_edited(repo, changed, edited):
+    """df-est99: pr_open.py tells the targets to mutate before a push by this reason."""
+    _, reasons = affected.select(load_config(repo), changed)
+    assert {m: r.removeprefix(f"{affected.EDITED} ") for m, r in reasons.items() if r.startswith(affected.EDITED)} == edited

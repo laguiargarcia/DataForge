@@ -5,12 +5,13 @@ from pathlib import Path
 
 import pytest
 
-_SPEC = importlib.util.spec_from_file_location(
-    "pr_open", Path(__file__).resolve().parent.parent / "scripts" / "dev" / "pr_open.py")
+ROOT = Path(__file__).resolve().parent.parent
+_SPEC = importlib.util.spec_from_file_location("pr_open", ROOT / "scripts" / "dev" / "pr_open.py")
 pr_open = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(pr_open)
 
 URL = "https://github.com/owner/repo/pull/7"
+CHECKS = {"affected": "testloop/affected.py", "cover": "testloop/cli.py"}
 
 
 @pytest.fixture
@@ -20,14 +21,18 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setenv("DATAFORGE_PROD_CONFIG", str(tmp_path / "prod.env"))
     monkeypatch.delenv("GETFINANCE_DATA", raising=False)
     state = {"calls": [], "env": None, "branch": "feat/x", "commits": "a commit\n", "listed": "", "merge": (0, ""),
-             "body": "old body"}
+             "body": "old body", "affected": (0, "[]", ""), "cover": (0, "", ""), "top": tmp_path / "checkout"}
 
     def fake(args, **kwargs):
         args = list(args)
         state["calls"].append(args)
+        for check in ("affected", "cover"):
+            if args[1].endswith(CHECKS[check]):
+                assert kwargs["cwd"] == state["top"]
+                return subprocess.CompletedProcess(args, *state[check])
         if args[:2] == ["git", "push"]:
             state["env"] = kwargs["env"]
-        out = {("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
+        out = {("git", "rev-parse"): str(state["top"]), ("git", "branch"): state["branch"], ("git", "log"): state["commits"], ("pr", "list"): state["listed"],
                ("pr", "create"): f"{URL}\n", ("pr", "view"): state["body"]}.get((args[0], args[1]) if args[0] == "git" else (args[1], args[2]), "")
         code, err = state["merge"] if args[1:3] == ["pr", "merge"] and "--auto" in args else (0, "")
         return subprocess.CompletedProcess(args, code, stdout=out, stderr=err)
@@ -125,3 +130,77 @@ def test_a_getfinance_data_already_set_is_kept(world, monkeypatch):
     monkeypatch.setenv("GETFINANCE_DATA", "/elsewhere")
     pr_open.main(["--title", "t", "--body", "b"])
     assert world["env"]["GETFINANCE_DATA"] == "/elsewhere"
+
+
+AFFECTED_ERR = ("affected: dataforge/cron.py: edited: tests/test_cron.py\n"
+                "affected: dataforge/db.py: depends on changed dataforge/cron.py\n"
+                "affected: dataforge/dag.py: skipped: no changed file in its module, tests or their imports\n")
+
+
+def test_the_edited_mutation_targets_and_their_commands_are_said_before_the_push_and_the_others_counted(world, capsys):
+    """df-est99: what affected.py picks; the commands only for a target whose module or tests the branch edited."""
+    world["affected"] = (0, '["dataforge/cron.py", "dataforge/db.py"]', AFFECTED_ERR)
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    err = capsys.readouterr().err.splitlines()
+    assert err[1:] == [
+        "  dataforge/cron.py (edited: tests/test_cron.py): .venv/bin/python scripts/testloop/cli.py mutate "
+        "dataforge/cron.py && .venv/bin/python scripts/testloop/cli.py gate dataforge/cron.py",
+        "mutation: CI also mutates 1 target(s) that import what changed or share a changed file: leave them to CI."]
+    assert "1 target(s); mutate and gate them here" in err[0]
+    affected = next(c for c in world["calls"] if c[1].endswith(CHECKS["affected"]))
+    assert affected[2:] == ["--base-ref", "origin/main"]
+    assert world["calls"].index(affected) < next(i for i, c in enumerate(world["calls"]) if c[:2] == ["git", "push"])
+
+
+def test_targets_none_of_them_edited_are_one_line(world, capsys):
+    world["affected"] = (0, '["dataforge/db.py", "dataforge/dag.py"]', "affected: dataforge/db.py: shared file\n")
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert capsys.readouterr().err.splitlines() == [
+        "mutation: CI also mutates 2 target(s) that import what changed or share a changed file: leave them to CI."]
+
+
+def test_the_edited_reason_is_the_one_affected_writes():
+    spec = importlib.util.spec_from_file_location("affected", ROOT / "scripts" / "testloop" / "affected.py")
+    affected = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(affected)
+    assert pr_open.EDITED == affected.EDITED
+
+
+def test_a_branch_without_targets_or_uncovered_lines_says_nothing(world, capsys):
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("affected", [(2, "", "affected: not a git ref name"), (0, "not json", "")])
+def test_a_broken_affected_is_said_and_the_push_goes_on(world, capsys, affected):
+    world["affected"] = affected
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert "targets are unknown" in capsys.readouterr().err
+    assert any(c[:2] == ["git", "push"] for c in world["calls"])
+
+
+def test_the_changed_lines_no_test_runs_are_said_before_the_push(world, capsys):
+    """df-1rwtd: diff-cover on the tests of the changed files, against main, in the checkout pushed."""
+    world["cover"] = (1, "dataforge/x.py (50.0%): Missing lines 3\n", "Failure. Coverage is below 100%.\n")
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert "no test of the changed files runs" in (err := capsys.readouterr().err)
+    assert "dataforge/x.py (50.0%): Missing lines 3" in err
+    cover = next(c for c in world["calls"] if c[1].endswith(CHECKS["cover"]))
+    assert cover == [".venv/bin/python", "scripts/testloop/cli.py", "diff-cover", "--changed", "--compare-branch", "origin/main"]
+    assert world["calls"].index(cover) < next(i for i, c in enumerate(world["calls"]) if c[:2] == ["git", "push"])
+
+
+def test_a_failed_coverage_run_is_said_with_its_output_and_the_push_goes_on(world, capsys):
+    world["cover"] = (2, "", "testloop: engine tests failed (pytest exit 1)")
+    assert pr_open.main(["--title", "t", "--body", "b"]) == 0
+    assert "could not judge the branch: testloop: engine tests failed" in capsys.readouterr().err
+    assert any(c[:2] == ["git", "push"] for c in world["calls"])
+
+
+@pytest.mark.parametrize("error", [subprocess.TimeoutExpired("x", 600), FileNotFoundError("no .venv")])
+def test_a_check_that_cannot_run_is_said(monkeypatch, tmp_path, error):
+    def boom(*a, **k):
+        raise error
+    monkeypatch.setattr(pr_open.subprocess, "run", boom)
+    assert "did not run" in pr_open.uncovered_lines(tmp_path)[0]
+    assert "did not run" in pr_open.mutation_targets(tmp_path)[0]
