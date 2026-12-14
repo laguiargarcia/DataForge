@@ -25,7 +25,7 @@ PASSOS = (
      f"python3 scripts/arquitetura/modelo.py gerar e versione o modelo.json; aresta ambígua ou regra 5: {README}, 'Regras do desenho'"),
     ("marcas", ["scripts/arquitetura/marcas.py"], f"{README}, 'Marcas do alvo'"),
     ("docs", ["-S", "scripts/arquitetura/docs.py", "conferir"],
-     f"elemento novo: python3 scripts/arquitetura/docs.py esbocar e depois modelo.py gerar; {README}, 'Doc de cada elemento'"),
+     f"elemento novo: python3 scripts/arquitetura/docs.py esbocar; {README}, 'Doc de cada elemento'"),
     ("indice", ["-S", "scripts/arquitetura/indice_docs.py", "conferir"],
      "python3 scripts/arquitetura/indice_docs.py gerar; um doc fora do INDEX precisa de um elemento que o ligue ou de 'transversal: true' no front matter"),
     ("componentes", ["scripts/arquitetura/componentes.py"],

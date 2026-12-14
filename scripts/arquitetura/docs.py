@@ -66,8 +66,8 @@ the model only (titles, kind, descriptions, technology, codigo): status esboço,
 `gerado: <sha256 of the sketch without that line>`. A doc whose `gerado` still matches its text was
 not edited by hand, so it is rewritten from the model when the model changed; any other existing doc
 (edited, `status: pronto`, no `gerado`) and every link are never rewritten, so a second run changes
-nothing. It reads arquitetura/modelo.json: after
-it changes a .c4, run `python3 scripts/arquitetura/modelo.py gerar`.
+nothing. It reads arquitetura/modelo.json, so the command regenerates it from the .c4 before, and
+again after when it wrote a link (df-gq2e5.4).
 
 Front matter: the first line of the file is `---`, and the block ends at the next `---`. It is a
 flat subset of YAML that this module reads by hand, so it runs under `python3 -S` (the bead hook):
@@ -1091,16 +1091,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("acao", choices=("conferir", "esbocar"))
     acao = parser.parse_args(argv).acao
-    m = modelo.load()
     if acao == "esbocar":
-        messages = esbocar(m)
+        modelo.main(["gerar"])
+        messages = esbocar(modelo.load())
         print("\n".join(messages) if messages else "every element links a doc that exists")
         if c4_mudou(messages):
-            print("the .c4 changed: run python3 scripts/arquitetura/modelo.py gerar, then conferir")
+            modelo.main(["gerar"])
+            print("the .c4 changed: arquitetura/modelo.json regenerated from it")
         if messages:
             print("then rewrite the INDEX: python3 scripts/arquitetura/indice_docs.py gerar")
         return 0
-    problems = conferir(m)
+    problems = conferir(modelo.load())
     if problems:
         print("\n".join(problems))
         return 1
