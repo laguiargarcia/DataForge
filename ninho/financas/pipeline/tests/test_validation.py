@@ -291,7 +291,9 @@ CONF = dict(account_uuid=["u1", "u1"], pessoa=["pessoa-ana", None], de=[date(202
             saldo_de=[10.0, 12.0], saldo_ate=[12.0, 12.0],
             variacao_saldo=[2.0, 0.0], soma_lancamentos=[2.0, 0.0], n_lancamentos=[1, 0],
             diferenca=[0.0, 0.0], diferenca_acumulada=[0.0, 0.0], estado=["fecha", "explicado"],
-            explicacao=[None, "seguro debitado antes da primeira coleta"])
+            explicacao=[None, "seguro debitado antes da primeira coleta"],
+            # the second balance the bank contradicts, with no good one before it to calculate from (df-27rx1)
+            saldo_contraditorio=[False, True], saldo_calculado=[12.0, None])
 CONF_FATURA = dict(account_uuid=["u2", "u2"], statement_id=["s1", "s2"],
                    due_date=[date(2026, 1, 20), date(2026, 2, 20)], total_fatura=[300.0, 310.0],
                    saldo_anterior=[0.0, 0.0], soma_lancamentos=[300.0, 320.0], n_lancamentos=[3, 4],
@@ -586,6 +588,8 @@ RULE_CASES = [
      _set(CONF, estado=["fecha", "fechou"])),
     ("CONFERENCIA_SALDO_RULES", "an explained interval has no reason", _frame, CONF,
      _set(CONF, explicacao=[None, None])),
+    ("CONFERENCIA_SALDO_RULES", "saldo_calculado is null on a balance the bank does not contradict", _frame, CONF,
+     _set(CONF, saldo_calculado=[None, None])),
     ("CONFERENCIA_FATURA_RULES", "expected columns are present", _frame, CONF_FATURA,
      _set(CONF_FATURA, estado_pagamento=...)),
     ("CONFERENCIA_FATURA_RULES", "account_uuid is null", _frame, CONF_FATURA,

@@ -132,6 +132,16 @@ test('enquanto o Resumo não chega, a tela mostra o esqueleto anunciado como Car
   await expect(page.getByRole('status').filter({ hasText: 'Carregando…' })).toHaveCount(0)
 })
 
+test('no Resumo, o Na conta calculado pelos lançamentos diz isso, e o do banco não diz nada', async ({ page }) => {
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByText('Na conta')).toBeVisible()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toHaveCount(0)
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_corrigido: true } }))
+  await page.reload()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toBeVisible()
+})
+
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
   await page.goto(`?mes=${MES}&parte=resumo`)
@@ -1651,4 +1661,29 @@ test('sem rodada boa há mais de um dia, as telas de finanças avisam que os dad
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.getByText('Ainda sem registro de uma rodada boa do pipeline.')).toBeVisible()
   await expect(velho).toHaveCount(0)
+})
+
+// Abaixo de 16 px o Safari do iPhone dá zoom na página ao tocar no campo (df-tg5r6).
+const camposPequenos = (page: Page) => page.locator('input:visible, textarea:visible, select:visible')
+  .evaluateAll(campos => campos.filter(c => Number.parseFloat(getComputedStyle(c).fontSize) < 16).map(c => c.outerHTML))
+
+test('todo campo das telas tem fonte de 16 px ou mais, para o Safari do iPhone não dar zoom ao tocar', async ({ page }) => {
+  for (const endereco of ['?parte=resumo', '?parte=investimentos', '?parte=conferencia', '?parte=extratos',
+    '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']) {
+    await page.goto(endereco)
+    await page.waitForLoadState('networkidle')
+    expect(await camposPequenos(page), endereco).toEqual([])
+  }
+  await page.goto(`?mes=${MES}`)
+  await expect(page.getByRole('searchbox', { name: 'Buscar' })).toBeVisible()
+  expect(await camposPequenos(page)).toEqual([])
+  await page.goto('?tela=lista')
+  await abrirCompras(page)
+  await expect(page.getByRole('textbox', { name: 'Novo item' })).toBeVisible()
+  expect(await camposPequenos(page)).toEqual([])
+  await page.goto('?parte=categorias')
+  const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
+  await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
+  await expect(dicionario.getByLabel('Subcategoria')).toBeVisible()
+  expect(await camposPequenos(page)).toEqual([])
 })

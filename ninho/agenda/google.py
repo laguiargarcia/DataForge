@@ -73,9 +73,9 @@ def _pedir(cliente: httpx.Client | None, metodo: str, url: str, **args) -> dict:
         raise ErroGoogle(0, f"sem resposta ({type(erro).__name__})") from erro
 
 
-def _token(cliente: httpx.Client | None, campo: str, dados: dict) -> str:
+def _campo(corpo: dict, campo: str) -> str:
     """One field of the answer of the token endpoint, which must come."""
-    valor = _pedir(cliente, "POST", _TOKEN, data=dados).get(campo)
+    valor = corpo.get(campo)
     if not valor:
         raise ErroGoogle(200, f"o Google não mandou o {campo}")
     return valor
@@ -83,16 +83,22 @@ def _token(cliente: httpx.Client | None, campo: str, dados: dict) -> str:
 
 def trocar_codigo(client_id: str, client_secret: str, codigo: str, redirect: str,
                   cliente: httpx.Client | None = None) -> str:
-    """Swap the authorization code for the refresh token."""
-    return _token(cliente, "refresh_token", {"grant_type": "authorization_code", "code": codigo,
-                                             "client_id": client_id, "client_secret": client_secret,
-                                             "redirect_uri": redirect})
+    """Swap the authorization code for the refresh token. Refuses one that expires: Google sends
+    refresh_token_expires_in only when the project is in 'Testing', whose token dies in 7 days."""
+    corpo = _pedir(cliente, "POST", _TOKEN, data={"grant_type": "authorization_code", "code": codigo,
+                                                  "client_id": client_id, "client_secret": client_secret,
+                                                  "redirect_uri": redirect})
+    if "refresh_token_expires_in" in corpo:
+        raise ErroGoogle(200, f"o refresh token expira em {corpo['refresh_token_expires_in']} s: o projeto do Google"
+                              " está em modo de teste; passe-o para Personal mode ou 'In production' e autorize de novo")
+    return _campo(corpo, "refresh_token")
 
 
 def acesso(client_id: str, client_secret: str, refresh_token: str, cliente: httpx.Client | None = None) -> str:
     """A fresh access token from the refresh token."""
-    return _token(cliente, "access_token", {"grant_type": "refresh_token", "refresh_token": refresh_token,
-                                            "client_id": client_id, "client_secret": client_secret})
+    return _campo(_pedir(cliente, "POST", _TOKEN, data={"grant_type": "refresh_token", "refresh_token": refresh_token,
+                                                         "client_id": client_id, "client_secret": client_secret}),
+                  "access_token")
 
 
 def _paginas(cliente: httpx.Client | None, token: str, caminho: str, parametros: dict):

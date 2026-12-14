@@ -30,7 +30,9 @@ that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
   - `autorizar <nome> <cliente.json> [--porta N]`: reads the Desktop-app client JSON
     (`{"installed": ...}`), prints the link on a line of its own, waits on
     `http://127.0.0.1:<porta>/` (the address it listens on, one callback, `state` checked, five minutes),
-    swaps the code and keeps the person's row; authorizing again replaces it.
+    swaps the code and keeps the person's row; authorizing again replaces it. It refuses a refresh
+    token that comes with `refresh_token_expires_in`: Google sends it only to a project in
+    'Testing', whose token dies in 7 days (df-seow5).
   - `agendas <nome>`: id, name, role and mark of each calendar the person's account sees.
   - `marcar <nome> <id_agenda> <pessoa|conjunto>` and `desmarcar <id_agenda>`.
   - `contas`: who authorized and when, no secret and no token.
@@ -92,7 +94,10 @@ that serves it exist, and so does the [screen](casa.telasNinho.agendaTelas.md).
   under `ninho/telas/src/agenda/`, following `ninho/identidade/README.md` (df-mugj).
 - OAuth in Google's Personal mode: only the account that created the Google Cloud project can
   authorize it. So the OAuth client and the refresh token are kept per person, and the other
-  person's calendar comes through Google's own sharing.
+  person's calendar comes through Google's own sharing. A Personal-mode project has no 7-day expiry
+  of 'Testing': its refresh token falls only after six months unused or a revocation
+  (https://support.google.com/cloud/answer/15549945,
+  https://developers.google.com/identity/protocols/oauth2#expiration).
 - The server converts no time zone (prod's Windows Python has no time-zone database): a date stays
   the text Google sent, and the screen formats it.
 - No real value (a calendar id, an e-mail, a client id or secret, a token) in a versioned file or

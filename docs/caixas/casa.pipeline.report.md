@@ -17,7 +17,7 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 | Task | Script | Reads | Writes `curated.` |
 | --- | --- | --- | --- |
 | `classify` | `classify.py` | `fact_transaction`, the edits (`ninho.db`) | `fact_transaction_classified`, `edicao_aplicada` |
-| `report` | `report_curated.py` | seven curated tables (the reads at the top of `report_curated.py`) | the `report_*` tables (`report_curated.py::saidas`) |
+| `report` | `report_curated.py` | eight curated tables (the reads at the top of `report_curated.py`) | the `report_*` tables (`report_curated.py::saidas`) |
 | `seed_edicao` (demo only) | `carga_inicial_edicao.py` | `config/edicao/*.csv` (`donos.csv`: the owner of each synthetic account) | the edits (`ninho.db`) |
 
 ## What it does, and what not
@@ -55,6 +55,10 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
   cannot disagree (`tests/test_report_v3_propriedades.py::test_the_holdings_that_count_add_up_to_the_investido_of_the_last_month`).
   A holding that stopped arriving before that month, or was redeemed at maturity (df-dsy4), is listed with its last
   value and does not count.
+- The cash of `report_liquidity` (`caixa_saldo`, `cash_disponivel`) counts a BANK balance the bank contradicts
+  (negative, with no overdraft in use covering it) by the `saldo_calculado` of `conferencia_saldo`, and marks the
+  month `caixa_corrigido` (`ninho/financas/relatorio/report_lib.py::_saldo_calculado`, df-27rx1). So `conferencia_saldo` runs
+  before `report` in the three jobs; a snapshot the check has not seen (it failed) keeps the bank's balance.
 - One classified row per live transaction (not netted), none lost or repeated: two `validate()`
   calls before the write (`classify.py`, df-ahua.22).
 - `edicao_aplicada` is written after the classification, so a failed classify keeps the old version

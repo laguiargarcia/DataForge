@@ -1,6 +1,10 @@
 import polars as pl
 from datetime import date
 from ninho.financas.relatorio.report_lib import cartao_per_month, por_pessoa
+from ninho.financas.publicadas import PUBLICADAS
+
+# Nenhum saldo contraditório: o caixa é o do banco (df-27rx1).
+SEM_CONFERENCIA = pl.DataFrame(schema=PUBLICADAS["conferencia_saldo"])
 
 
 def _snap(rows):
@@ -221,7 +225,7 @@ def test_liquidity_gains_caixa_saldo():
         ("card", date(2026, 6, 20), "CREDIT", 318.39, None, 318.39, 2850.0, 2531.61),
     ])
     fact = pl.DataFrame({"date": [date(2026, 6, 5)], "account_type": ["BANK"], "amount_signed": [-10.0]})
-    out = liquidity_per_month(snap, fact).row(0, named=True)
+    out = liquidity_per_month(snap, fact, SEM_CONFERENCIA).row(0, named=True)
     assert out["caixa_saldo"] == 228.15        # balance, not available
     assert out["cash_disponivel"] == 210.0     # pre-existing column unchanged
 
@@ -232,7 +236,7 @@ def test_extend_liquidity_v3_identities():
         ("card", date(2026, 6, 20), "CREDIT", 318.39, None, 318.39, 2850.0, 2531.61),
     ])
     fact = pl.DataFrame({"date": [date(2026, 6, 5)], "account_type": ["BANK"], "amount_signed": [-10.0]})
-    liq = liquidity_per_month(snap, fact)
+    liq = liquidity_per_month(snap, fact, SEM_CONFERENCIA)
     cartao = pl.DataFrame({"anomes_key": pl.Series([202606], dtype=pl.Int32),
                            "proxima_fatura": [133.27]})
     invest = pl.DataFrame({"anomes_key": pl.Series([202606], dtype=pl.Int32),
@@ -248,7 +252,7 @@ def test_extend_liquidity_v3_missing_months_degrade():
     fact = pl.DataFrame({"date": pl.Series([], dtype=pl.Date),
                          "account_type": pl.Series([], dtype=pl.String),
                          "amount_signed": pl.Series([], dtype=pl.Float64)})
-    liq = liquidity_per_month(snap, fact)
+    liq = liquidity_per_month(snap, fact, SEM_CONFERENCIA)
     empty_cartao = pl.DataFrame({"anomes_key": pl.Series([], dtype=pl.Int32),
                                  "proxima_fatura": pl.Series([], dtype=pl.Float64)})
     empty_invest = pl.DataFrame({"anomes_key": pl.Series([], dtype=pl.Int32),
