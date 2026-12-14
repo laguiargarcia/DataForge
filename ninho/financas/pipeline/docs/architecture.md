@@ -269,7 +269,8 @@ each account from `curated.dim_account` in place of `account_id`.
 - A bad file (any error reading it: unreadable or encrypted, another layout, an impossible date; or an
   account that matches no BANK account or more than one) is left out with a warning: a suspicious finding
   of the check `raw.extratos`, keyed by the file's position, and the reason in the log. The good ones are
-  written and the task does not fail. The log names a file by its position in the folder (by name order) and
+  written and the task does not fail; it runs once (`retry: attempts: 1`), since what still fails it fails
+  the same way on a retry. The log names a file by its position in the folder (by name order) and
   its period, never by its name, which may carry the account number; the name stays in `extrato_arquivos`.
 - Two files with different balances for one day do not stop the task: `divergente` is true, and the task
   prints a warning with the dates (never an amount or a file name).

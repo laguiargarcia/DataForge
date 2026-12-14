@@ -10,6 +10,9 @@ tasks:
     params:
       source: extratos
       target: cleansed
+    retry:
+      attempts: 1
+      delay_seconds: 0
 
   # `when: completed`: quando a leitura falha ela não gravou nada (ficam as tabelas de antes), que ainda são um
   # extrato para ler.

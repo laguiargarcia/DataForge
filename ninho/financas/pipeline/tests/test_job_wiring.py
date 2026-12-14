@@ -134,6 +134,18 @@ def test_finance_daily_card_check_is_skipped_without_the_statements(tmp_path, db
     assert results["job_failed"] == 1
 
 
+# transform_extrato reads the statements once: what still fails it fails the same way on a retry, which reads
+# the same files (df-z4fh.5, df-5exw.8).
+@pytest.mark.parametrize("job_name", ["finance_daily", "extrato"])
+def test_transform_extrato_runs_once(monkeypatch, tmp_path, job_name):
+    job = load_job(WORKSPACE, job_name)
+    task = next(t for t in job.tasks if t.name == "transform_extrato")
+    calls = []
+    monkeypatch.setattr(engine, "run_task", lambda *a, **k: calls.append(a[0].name) or 1)
+    assert run_task_with_retry(task, job, tmp_path, "sqlite://") == 1
+    assert calls == ["transform_extrato"]
+
+
 # A suspicious finding fails data_warnings but not the run: the data was written, and
 # alert_warnings, which runs with an edge accepting that failure, delivered the notice (df-hsey).
 def test_finance_daily_warning_does_not_fail_the_run(tmp_path, db_url, global_engine, outcomes):

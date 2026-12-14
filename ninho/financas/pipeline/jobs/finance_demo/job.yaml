@@ -116,13 +116,17 @@ tasks:
   # installed print a warning and leave the tables as they were. A bad PDF (any error reading it, or not exactly
   # one BANK account) is left out with a suspicious finding naming its position, and the good ones are written:
   # the task does not fail for it. Two files with different balances for one day do not fail it either: the day
-  # is marked divergente and the task warns.
+  # is marked divergente and the task warns. One attempt: what still fails it (an impossible finding, a missing
+  # cleansed.accounts) fails the same way on a retry, which reads the same files.
   - name: transform_extrato
     script: raw2cleansed/raw2cleansed_extrato.py
     params:
       source: extratos
       target: cleansed
     depends_on: [transform_accounts, fact_investments]
+    retry:
+      attempts: 1
+      delay_seconds: 0
 
   # ── Transactions branch ─────────────────────────────────────────────────────
   # depends_on transform_extrato is a serialization edge (single-threads the cleansed writer), `when:
@@ -249,8 +253,9 @@ tasks:
   # conta, de curated.dim_account. Real data deps: the cleansed tables (transform_extrato, `when: completed`:
   # when that one failed, yesterday's tables are still a statement to read) and curated.dim_account
   # (dim_accounts). The edge to lancamentos_suspeitos only serializes it after the last curated writer, so it
-  # also runs when that task failed or was skipped (the statement does not depend on the balance check). It
-  # only records: no suspicious finding.
+  # also runs when that task failed or was skipped (the statement does not depend on the balance check). When
+  # transform_extrato was skipped (the investments branch failed) it is skipped too and yesterday's tables stay.
+  # It only records: no suspicious finding.
   - name: extrato
     script: cleansed2curated/cleansed2curated_extrato.py
     params:
