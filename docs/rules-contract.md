@@ -24,9 +24,12 @@ The `modo` label is what claudemain uses to date each change in the measurement,
 description says why. Trap: in claudemain, `regras.py definir` and `publicar.py dataforge` still
 copy over a skill or agent edited here (a bead is open there); do not run them until it closes.
 
-**After any edit to `.claude/regras.json` or `.claude/experimento.json`, run `regras.py conferir
-dataforge`** (below). Nothing else checks a hand edit, and a contract with a problem makes
-`entregar` deliver no rule at all, to every session, without a word (it only logs the error).
+**An Edit or Write of `.claude/regras.json` or `.claude/experimento.json` runs `regras.py conferir
+dataforge` by itself** (a PostToolUse hook in `.claude/settings.json`, df-15qrh, with the published
+copy, `~/claudemain/publicado/atual/catalogo/regras.py`). A good edit says nothing; one with a problem
+hands the session the `conferir` output at once (exit 2), to fix it then: a contract with a problem
+makes `entregar` deliver no rule at all, to every session, without a word (it only logs the error).
+A change made another way (a shell command) is not checked: run `conferir` (below) after it.
 `conferir` also reports a skill or agent edited here as different from claudemain's copy ("a cópia
 do projeto é diferente da do modo"): that report is expected.
 
