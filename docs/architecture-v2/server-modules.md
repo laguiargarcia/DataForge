@@ -55,8 +55,12 @@ has no pipeline at all.
   one another (an import-linter `independence` contract over `ninho.financas`, `ninho.lista`,
   `ninho.desejos` and `ninho.agenda`; each new module joins that list).
 - Each module has its route tests in `tests/ninho/` (`test_lista.py`, `test_desejos.py`, `test_agenda.py`; finances
-  in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`), including "401 without a
-  session" for every route.
+  in `test_edicoes.py`, `test_leitura.py` and `test_aplicar.py`).
+- `tests/ninho/test_rotas_protegidas.py` walks every `/api` route the app registers: a module's
+  route answers 401 without a session and 403 to a person who has every module but that one, an
+  `/api/admin/` route 403 to a person without the admin mark, and a route outside both fails the
+  test until it is listed there with what it asks for (df-ecs5f.1). A new module's router is
+  covered once its name is in `pessoas.MODULOS`.
 - The browser test (`ninho/telas/e2e`) opens each module from the bottom bar.
 
 ## Left to the implementer
