@@ -57,6 +57,24 @@ def test_a_notice_without_an_open_bead_creates_one_with_its_label():
     assert fake.calls[0][:4] == ("list", "--all", "--label", "aviso:deploy-falhou-6")
 
 
+def test_the_line_says_the_notice_and_its_bead_or_why_it_has_none():
+    found = ds.Notice("falhou-6", "texto")
+    assert ds.said(found, FakeBd()) == ("Automatic deploy (scripts/prod/deploy_status.py): texto "
+                                       "Bead: df-novo (created now for this notice).")
+
+    def broken(*args):
+        raise subprocess.CalledProcessError(1, ["bd", *args])
+    assert ds.said(found, broken).endswith(
+        "texto No bead: bd failed (CalledProcessError); open one with label aviso:deploy-falhou-6.")
+
+
+def test_bd_runs_the_bd_on_the_path(tmp_path, monkeypatch):
+    (tmp_path / "bd").write_text('#!/usr/bin/env bash\necho "chamado: $*"\n', encoding="utf-8")
+    (tmp_path / "bd").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+    assert ds.bd("list", "--json") == "chamado: list --json\n"
+
+
 def test_a_notice_with_an_open_bead_names_it_and_creates_nothing():
     fake = FakeBd([{"id": "df-velho", "status": "closed"}, {"id": "df-aberto", "status": "open"}])
     assert ds.bead_of(ds.Notice("falhou-6", "texto"), fake).startswith("Bead: df-aberto (already open")

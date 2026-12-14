@@ -138,6 +138,15 @@ def bead_of(found: Notice, run=bd) -> str:
     return f"Bead: {new} (created now for this notice)."
 
 
+def said(found: Notice, run=bd) -> str:
+    """The line the session sees: the notice and its bead, or why it has none."""
+    try:
+        bead = bead_of(found, run)
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+        bead = f"No bead: bd failed ({type(error).__name__}); open one with label aviso:deploy-{found.key}."
+    return f"Automatic deploy (scripts/prod/deploy_status.py): {found.text} {bead}"
+
+
 def retry_is_off() -> bool:
     """True when Windows says the task is Disabled. No answer (no powershell.exe here, the task is
     not registered) is not a notice: nothing is known."""
@@ -210,13 +219,8 @@ def main() -> None:
         with contextlib.suppress(Exception):   # no powershell.exe here, or it is slow: nothing is known
             off = retry_is_off()
         found = notice(Seen(state, head, pending_since, behind_time, off), now)
-    if found is None:
-        return
-    try:
-        bead = bead_of(found)
-    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
-        bead = f"No bead: bd failed ({type(error).__name__}); open one with label aviso:deploy-{found.key}."
-    print(f"Automatic deploy (scripts/prod/deploy_status.py): {found.text} {bead}")
+    if found is not None:
+        print(said(found))
 
 
 if __name__ == "__main__" and sys.argv[1:2] == ["record"]:
