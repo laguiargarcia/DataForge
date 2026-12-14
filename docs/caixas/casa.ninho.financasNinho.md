@@ -39,6 +39,14 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   (`ninho/financas/edicoes.py::ler`, `leitura.py::versao_aplicada`).
 - Writes and undoes a correction of the logged person (her own version goes up, nobody else's); a transaction that was never published,
   or is another person's, is refused with 404 (`edicoes.py::corrigir`, `::desfazer`, `leitura.py::existe`).
+- Writes and takes off the mark "revisado" of one or several transactions of the logged person (`PUT` and `DELETE
+  /api/financas/revisoes`, body `{"transacao_ids": [...]}`, 204; ids in the body, never in the path). It is not an edit: the
+  rows are in `financas_revisoes` of the app database (`pessoa`, `transacao_id`, `origem` "pessoa" or "triagem",
+  `revisado_em`), made by the first mark and never by a read, so the edits version does not move, nothing waits for
+  "apply" and the pipeline does not read it. Marking again keeps the row. A transaction that is not hers or was never
+  published is 404 and none of the list is changed; an empty list, a missing field or a non-text id is the fixed 422 that
+  does not say the body back; `?pessoa=` of anyone else, the admin included, is 403
+  (`ninho/financas/revisoes.py::marcar`, `::desmarcar`, `::revisados`; `rotas.py::revisar`, `::desrevisar`).
 - Asks for the job `reclassificar` with `dataforge run --detach --if-busy refuse` and follows it with
   `run-state --wait` (`ninho/financas/aplicar.py::pedir_job`, `::andamento`).
 - Keeps the PDF of a bank statement the logged person sends (`POST /api/financas/extratos?nome=<file name>.pdf`,
