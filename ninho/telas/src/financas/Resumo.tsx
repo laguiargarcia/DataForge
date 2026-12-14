@@ -13,14 +13,20 @@ type Carga = { fase: 'carregando' } | { fase: 'erro'; mensagem: string } | { fas
 const dinheiro = (valor: number | null) => (valor === null ? '—' : brl(valor))
 const chave = (c: CategoriaDoResumo) => `${c.grupo}/${c.categoria}`
 
-function Faixa({ rotulo, valor }: Readonly<{ rotulo: string; valor: number | null }>) {
+function Faixa({ rotulo, valor, nota }: Readonly<{ rotulo: string; valor: number | null; nota?: string }>) {
   return (
-    <div className="bg-faixa rounded-[20px] py-3 px-4 flex justify-between gap-4">
-      <span className="text-secundario">{rotulo}</span>
-      <span className="font-semibold tabular-nums">{dinheiro(valor)}</span>
+    <div className="bg-faixa rounded-[20px] py-3 px-4 flex flex-col gap-1">
+      <span className="flex justify-between gap-4">
+        <span className="text-secundario">{rotulo}</span>
+        <span className="font-semibold tabular-nums">{dinheiro(valor)}</span>
+      </span>
+      {nota && <span className="text-[14px] text-secundario">{nota}</span>}
     </div>
   )
 }
+
+// O saldo que o banco mandou se contradisse e o número é o calculado pelos lançamentos (df-27rx1).
+const NOTA_SALDO_CALCULADO = 'Calculado pelos lançamentos: o saldo que o banco mandou não fecha com eles.'
 
 function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void }>) {
   const n = c.transacoes.length
@@ -108,7 +114,7 @@ export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pesso
           </div>
         </div>
         <div className="flex flex-col gap-2">
-          <Faixa rotulo="Na conta" valor={r.na_conta} />
+          <Faixa rotulo="Na conta" valor={r.na_conta} nota={r.na_conta_corrigido ? NOTA_SALDO_CALCULADO : undefined} />
           <Faixa rotulo="Investido" valor={r.investido} />
           <Faixa rotulo="Próxima fatura" valor={r.fatura} />
         </div>

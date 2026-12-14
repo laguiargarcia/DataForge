@@ -116,6 +116,16 @@ test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async (
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
 })
 
+test('no Resumo, o Na conta calculado pelos lançamentos diz isso, e o do banco não diz nada', async ({ page }) => {
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
+  await page.goto(`?mes=${MES}&parte=resumo`)
+  await expect(page.getByText('Na conta')).toBeVisible()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toHaveCount(0)
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_corrigido: true } }))
+  await page.reload()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toBeVisible()
+})
+
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
   await page.goto(`?mes=${MES}&parte=resumo`)
