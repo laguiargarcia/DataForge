@@ -57,6 +57,9 @@ def _rows(workdir: Path) -> list[dict]:
     return _delta_util.read(workdir, "cleansed", "transactions").sort("id").to_dicts()
 
 
+# The rows do not depend on the day the sweep runs, so a sweep across midnight UTC compares like with
+# like: raw2cleansed decides with the fetch instants (copias_pela_fatura gets the newest ingested_at,
+# df-5exw.3), and the rules that read run_day() only validate (df-xkhx.9).
 def test_a_raw2cleansed_killed_at_any_delta_commit_is_put_right_by_the_next_run(tmp_path):
     expected = {}
 
