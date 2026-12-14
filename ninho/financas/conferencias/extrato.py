@@ -31,12 +31,12 @@ as contas que casam com o cabeçalho.
 
 O extrato em OFX (df-maqba.2, `ler_ofx`): o Nubank manda por e-mail, a pedido no app, o extrato da conta em OFX
 (forma medida na df-maqba.1). O texto tem um cabeçalho SGML e um corpo de tags todas fechadas, com uma conta só:
-BRANCHID e ACCTID (agência e conta), DTSERVER (quando foi gerado, em GMT), um STMTTRN por lançamento (DTPOSTED
+BRANCHID e ACCTID (agência e conta), DTSERVER (quando foi gerado, em GMT), uma BANKTRANLIST com um STMTTRN por lançamento (DTPOSTED
 no dia do banco, TRNAMT com ponto e sinal, MEMO) e LEDGERBAL (BALAMT, o saldo do fim do dia DTASOF, que é o
 último dia do período). Não há saldo por dia: o único saldo é esse, e a conferência por dia só fecha a conta
-entre os saldos finais de dois arquivos.
+entre os saldos finais de dois arquivos. Uma tag aberta sem fechar, repetida ou fora do lugar para a leitura:
+um lançamento que sumisse em silêncio faria o veredito dizer que o banco não o tem.
 """
-import html
 import re
 from datetime import date, datetime
 from typing import NamedTuple
@@ -177,19 +177,34 @@ def ler(paginas: list[str]) -> Extrato:
                    pl.DataFrame(leitura.saldos, schema=SALDOS, orient="row"), leitura.ignoradas)
 
 
+def _blocos(texto: str, tag: str) -> list[str]:
+    # O miolo de cada <tag>...</tag>, sem regex (um texto com milhares de tags abertas não trava a leitura).
+    # Uma tag aberta sem fechar, ou fechada sem abrir, para: o miolo dela sumiria em silêncio.
+    fecha = f"</{tag}>"
+    antes, *partes = texto.split(f"<{tag}>")
+    blocos = [parte.partition(fecha) for parte in partes]
+    if fecha in antes or any(not fechou or fecha in resto for _, fechou, resto in blocos):
+        raise LayoutDesconhecido(f"OFX com <{tag}> sem fechar ou fechada sem abrir")
+    return [miolo for miolo, _, _ in blocos]
+
+
 def _tags(texto: str, *tags: str) -> list[str]:
-    # O valor de cada tag, que o texto precisa ter exatamente uma vez.
+    # O valor de cada tag, que o texto precisa ter exatamente uma vez. Só as três entidades do OFX são
+    # trocadas: html.unescape trocaria também "&reg" sem ponto e vírgula no meio de uma descrição.
     valores = []
     for tag in tags:
-        achados = re.findall(rf"<{tag}>([^<]*)</{tag}>", texto)
+        achados = _blocos(texto, tag)
         if len(achados) != 1:
             raise LayoutDesconhecido(f"OFX com {len(achados)} <{tag}> (precisa ser 1)")
-        valores.append(html.unescape(achados[0]).strip())
+        valores.append(achados[0].replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").strip())
     return valores
 
 
 def _instante_ofx(texto: str) -> datetime:
-    # AAAAMMDDhhmmss, sem o fuso que vem depois entre colchetes.
+    # AAAAMMDDhhmmss, sem o fuso que vem depois entre colchetes. A mensagem só leva dígitos: ela vai para a
+    # tela e para o log.
+    if not re.fullmatch(r"\d{14}", texto[:14]):
+        raise LayoutDesconhecido("data fora do formato AAAAMMDDhhmmss")
     try:
         return datetime.strptime(texto[:14], "%Y%m%d%H%M%S")   # noqa: DTZ007 -- kept as the file prints it as the PDF's is
     except ValueError as erro:
@@ -197,7 +212,7 @@ def _instante_ofx(texto: str) -> datetime:
 
 
 def _numero_ofx(texto: str) -> float:
-    if not re.fullmatch(r"-?\d+\.\d{2}", texto):
+    if not re.fullmatch(r"-?\d{1,12}\.\d{2}", texto):
         raise LayoutDesconhecido("valor fora do formato 0.00")
     return float(texto)
 
@@ -207,12 +222,16 @@ def ler_ofx(texto: str) -> Extrato:
     if "</OFX>" not in texto:
         raise LayoutDesconhecido("sem a tag </OFX> que fecha o documento (documento cortado?)")
     agencia, conta, gerado = _tags(texto, "BRANCHID", "ACCTID", "DTSERVER")
-    saldo = re.search(r"<LEDGERBAL>(.*?)</LEDGERBAL>", texto, re.DOTALL)
-    if saldo is None:
-        raise LayoutDesconhecido("sem o saldo final (LEDGERBAL)")
-    valor, em = _tags(saldo.group(1), "BALAMT", "DTASOF")
+    saldo, lista = _blocos(texto, "LEDGERBAL"), _blocos(texto, "BANKTRANLIST")
+    if len(saldo) != 1 or len(lista) != 1:
+        raise LayoutDesconhecido(f"OFX com {len(saldo)} saldo(s) final(is) e {len(lista)} lista(s) de lançamentos "
+                                 "(precisa ser 1 de cada)")
+    valor, em = _tags(saldo[0], "BALAMT", "DTASOF")
+    lancamentos = _blocos(lista[0], "STMTTRN")
+    if len(lancamentos) != texto.count("<STMTTRN>"):
+        raise LayoutDesconhecido("OFX com lançamento fora da lista de lançamentos")
     linhas = []
-    for lancamento in re.findall(r"<STMTTRN>(.*?)</STMTTRN>", texto, re.DOTALL):
+    for lancamento in lancamentos:
         dia, quanto, descricao = _tags(lancamento, "DTPOSTED", "TRNAMT", "MEMO")
         linhas.append((_instante_ofx(dia).date(), descricao, _numero_ofx(quanto)))
     return Extrato(agencia, re.sub(r"\D", "", conta), _instante_ofx(gerado), _lancamentos(linhas),

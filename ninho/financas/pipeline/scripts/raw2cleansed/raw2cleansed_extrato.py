@@ -1,7 +1,7 @@
 # raw2cleansed_extrato.py — task `transform_extrato` (df-z4fh.5, df-5exw.8): os extratos do banco em PDF, e em OFX (*.ofx, df-maqba.2), deixados
 # na pasta da conexão `extratos` (ninho-dados/extratos, fora do workspace) viram cleansed.extrato (um lançamento
 # por linha), cleansed.extrato_saldos (um saldo do dia por linha, com a conferência: saldo anterior + lançamentos -
-# saldo do dia) e cleansed.extrato_arquivos (um PDF lido por linha, com as linhas da lista que ele ignorou), todas
+# saldo do dia) e cleansed.extrato_arquivos (um arquivo lido por linha, com as linhas da lista que ele ignorou), todas
 # pelo id de conta do Pluggy (account_id). Roda antes do transform de transações; o dono e o account_uuid entram
 # no curated (cleansed2curated_extrato.py). Flat, top-to-bottom.
 # Lê os PDFs, cleansed.accounts (uma linha por conta, já pelo id atual de uma conta recriada: df-plnmm) e, quando

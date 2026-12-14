@@ -789,6 +789,7 @@ def _ofx(lancamentos, saldo=("2026-06-30", "69.50"), conta="1234567-8", agencia=
 JUNHO = [("2026-06-05", "100.00", "PIX RECEBIDO FULANA FICTICIA"), ("2026-06-06", "-30.50", "COMPRA LOJA FICTICIA &amp; CIA"),
          ("2026-06-06", "-0.01", "TARIFA")]
 JULHO = [("2026-07-02", "-9.50", "COMPRA PADARIA FICTICIA")]
+A_MAIS = "<DTPOSTED>20260607000000[-3:BRT]</DTPOSTED>\n<TRNAMT>-1.00</TRNAMT>\n<MEMO>A MAIS</MEMO>\n"   # o miolo de um lançamento
 
 
 def test_ofx_da_agencia_conta_emissao_lancamentos_na_ordem_do_dia_e_o_saldo_do_ultimo_dia():
@@ -817,16 +818,39 @@ def test_ofx_sem_lancamento_tem_so_o_saldo():
     _ofx([("2026-06-05", "1e3", "EXPOENTE")]),
     _ofx(JUNHO).replace("<MEMO>TARIFA</MEMO>", ""),                              # lançamento sem descrição
     _ofx(JUNHO, saldo=("2026-06-30", "nan")),
+    _ofx([("2026-06-05", "9" * 400 + ".00", "INFINITO")]),
+    _ofx(JUNHO).replace("</BANKTRANLIST>", "<STMTTRN>\n" + A_MAIS + "</BANKTRANLIST>"),                # não fecha
+    _ofx(JUNHO).replace("</BANKTRANLIST>", A_MAIS + "</STMTTRN>\n</BANKTRANLIST>"),                    # não abre
+    _ofx(JUNHO).replace("</BANKTRANLIST>", "</BANKTRANLIST>\n<STMTTRN>\n" + A_MAIS + "</STMTTRN>"),    # fora da lista
+    _ofx(JUNHO).replace("</LEDGERBAL>", "</LEDGERBAL><LEDGERBAL><BALAMT>1.00</BALAMT></LEDGERBAL>"),
+    _ofx(JUNHO).replace("<BANKTRANLIST>", "<BANKTRANLIST></BANKTRANLIST><BANKTRANLIST>"),
+    _ofx(JUNHO).replace("20260605000000", "FULANA DE TAL 1"),
 ], ids=["vazio", "cortado", "duas-contas", "sem-saldo", "valor-com-virgula", "valor-com-expoente", "sem-memo",
-        "saldo-nan"])
+        "saldo-nan", "valor-infinito", "lancamento-sem-fechar", "lancamento-sem-abrir", "lancamento-fora-da-lista",
+        "dois-saldos", "duas-listas", "data-com-texto"])
 def test_ofx_fora_da_forma_para_em_vez_de_gravar_errado(texto):
     with pytest.raises(LayoutDesconhecido):
         ler_ofx(texto)
 
 
-def test_ofx_com_data_impossivel_para_e_diz_qual():
+def test_ofx_com_data_impossivel_para_e_diz_qual_e_a_que_nao_e_data_nao_vai_para_a_mensagem():
+    impossivel, com_texto = _ofx([("2026-02-31", "1.00", "X")]), _ofx(JUNHO).replace("20260605000000", "FULANA DE TAL 1")
     with pytest.raises(LayoutDesconhecido, match="data impossível 20260231000000"):
-        ler_ofx(_ofx([("2026-02-31", "1.00", "X")]))
+        ler_ofx(impossivel)
+    with pytest.raises(LayoutDesconhecido) as erro:
+        ler_ofx(com_texto)
+    assert "FULANA" not in str(erro.value)
+
+
+def test_ofx_so_troca_as_entidades_com_ponto_e_virgula_e_um_e_comercial_cru_fica():
+    lido = ler_ofx(_ofx([("2026-06-05", "1.00", "LOJA &REGIONAL &amp; A&lt;B")]))
+    assert lido.lancamentos["descricao"].to_list() == ["LOJA &REGIONAL & A<B"]
+
+
+def test_ofx_com_milhares_de_lancamentos_abertos_sem_fechar_para_logo():
+    texto = _ofx(JUNHO).replace("</BANKTRANLIST>", "<STMTTRN>x" * 20000 + "</BANKTRANLIST>")
+    with pytest.raises(LayoutDesconhecido):
+        ler_ofx(texto)
 
 
 @given(st.lists(st.tuples(st.integers(0, 29), st.integers(-10**9, 10**9),

@@ -1,4 +1,5 @@
-"""The bank statements in PDF, sent by a person (df-8x0m.23.19.8; docs/caixas/casa.extratos.md).
+"""The bank statements, in PDF or in OFX (a name ending in .ofx, df-maqba.2), sent by a person
+(df-8x0m.23.19.8; docs/caixas/casa.extratos.md). What is said of a PDF below holds for an OFX.
 
 The server writes the PDF into the folder ``extratos`` beside the app database, where the pipeline's
 ``extrato`` job reads it as input. The job leaves out a PDF it cannot read, on every run and with a data
