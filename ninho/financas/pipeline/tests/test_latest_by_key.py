@@ -2,8 +2,8 @@
 
 latest_by_key(frames, keys, order_by) combines the raw partitions (diagonal_relaxed) and keeps one row
 per key, the one with the greatest order value (ADR 0004 "High-risk rules here", df-ahua.15). The
-transactions script then accumulates that result into cleansed with upsert_delta_table, so the
-accumulation properties go through that function too.
+tables that accumulate (fact_investment_position, the holding identities) upsert such a result with
+upsert_delta_table, so the accumulation properties go through that function too.
 
 Every frame is generated: keys are "k0".."k5", the order column holds a few made-up dates (the
 day-granular form, the 32-character timestamp of two early partitions and the fetch instant landed
@@ -277,7 +277,7 @@ def test_each_raw2cleansed_script_uses_latest_by_key(name):
     assert ".unique(subset=" not in source
 
 
-# --- accumulation through upsert_delta_table (the transactions path) --------------------------
+# --- accumulation through upsert_delta_table ------------------------------------------------------
 
 def cleansed_seed(null_key=False):
     key = st.sampled_from(KEYS + [None] if null_key else KEYS)
@@ -290,7 +290,7 @@ def seed_frame(keys):
 
 
 def accumulate(tmp, seed_keys, run_frames):
-    """Seed cleansed, then upsert each run's latest_by_key output, as raw2cleansed.py does.
+    """Seed a table, then upsert each run's latest_by_key output, as an accumulating table does.
     Returns the table after the seed and after each run."""
     F["_connection_root"] = lambda layer: Path(tmp) / layer
     F["upsert_delta_table"]("cleansed", "transactions", seed_frame(seed_keys), [KEY])

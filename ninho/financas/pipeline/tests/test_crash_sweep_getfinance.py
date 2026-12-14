@@ -1,10 +1,10 @@
 """Crash sweep of GetFinance's accumulating writes (df-xkhx.2): the state they leave cannot be rebuilt
 from scratch, so a process that dies in the middle must not leave it wrong.
 
-- cleansed.transactions: a Delta table that accumulates (ids gone from Pluggy's window persist only
-  there). raw2cleansed.py is killed before and after each Delta commit; then the next run of the same
-  script, on the same raw, must end with the table the uncrashed run wrote. That is the promise of a
-  daily job that may die any day: the next day's run puts the table right (raw2cleansed.py, "Accumulate").
+- cleansed.transactions and cleansed.transactions_saidas: two Delta tables every run rebuilds from raw
+  (df-5exw). raw2cleansed.py is killed before and after each Delta commit (one between the two tables);
+  then the next run of the same script, on the same raw, must end with the tables the uncrashed run wrote.
+  That is the promise of a daily job that may die any day: the next day's run puts them right.
 - the edits tables: the owner's edits. edicao.py promises that each write validates, writes and bumps the
   version in one transaction. A kill at each statement of a rename must leave either the whole edit
   with the version bumped, or nothing.
@@ -29,12 +29,10 @@ _spec.loader.exec_module(crash_sweep)
 _SCENARIOS = ".".join(Path(scenarios.__file__).resolve().relative_to(_HELPER.parents[1]).with_suffix("").parts)
 
 
-# ---------------------------------------------------------------- cleansed.transactions (Delta MERGE)
+# ---------------------------------------------------------------- cleansed.transactions and transactions_saidas
 
-# Every Delta commit raw2cleansed makes: an overwrite goes through write_delta, and a MERGE commits at
-# TableMerger.execute (write_delta in mode "merge" only builds it).
-_DELTA = crash_sweep.WritePoints(["polars.DataFrame.write_delta", "deltalake.table.TableMerger.execute"],
-                                 after=("polars.DataFrame.write_delta", "deltalake.table.TableMerger.execute"))
+# Every Delta commit raw2cleansed makes: each table is an overwrite through write_delta.
+_DELTA = crash_sweep.WritePoints(["polars.DataFrame.write_delta"], after=("polars.DataFrame.write_delta",))
 
 
 def _fetch(workdir: Path, rows: list[dict], day: str) -> None:
@@ -42,8 +40,8 @@ def _fetch(workdir: Path, rows: list[dict], day: str) -> None:
 
 
 def _cleansed_before_the_second_fetch(root: Path, name: str) -> Path:
-    """A cleansed.transactions with A, P (PENDING), K and L (card), then a fetch where P and K are gone
-    (removed: the DELETE), A changed (the upsert updates) and N is new (the upsert inserts)."""
+    """A cleansed.transactions with A, P (PENDING), K and L (card), then a fetch where K is gone (it stays,
+    R1), A changed, N is new and replaces the pending P (P goes to transactions_saidas)."""
     workdir = root / name
     _fetch(workdir, [_txn("A", "2026-01-10"), _txn("P", "2026-01-15", status="PENDING"),
                      _txn("K", "2026-01-15", "acc-card"), _txn("L", "2026-01-12", "acc-card")], "2026-02-01")
@@ -53,8 +51,9 @@ def _cleansed_before_the_second_fetch(root: Path, name: str) -> Path:
     return workdir
 
 
-def _rows(workdir: Path) -> list[dict]:
-    return _delta_util.read(workdir, "cleansed", "transactions").sort("id").to_dicts()
+def _rows(workdir: Path) -> dict[str, list[dict]]:
+    return {t: _delta_util.read(workdir, "cleansed", t).sort("id").to_dicts()
+            for t in ("transactions", "transactions_saidas")}
 
 
 # The rows do not depend on the day the sweep runs, so a sweep across midnight UTC compares like with
@@ -66,15 +65,15 @@ def test_a_raw2cleansed_killed_at_any_delta_commit_is_put_right_by_the_next_run(
     def check(workdir, step):
         if not expected:   # the dry run finished before the first check
             expected["rows"] = _rows(tmp_path / "dry")
-            assert {r["id"] for r in expected["rows"]} == {"A", "L", "N"}
+            assert [[r["id"] for r in rows] for rows in expected["rows"].values()] == [["A", "K", "L", "N"], ["P"]]
         # The crashed run left a table Delta can read (a commit is all or nothing).
         assert pl.read_delta(str(workdir / "cleansed" / "transactions")).height > 0, step
         scenarios.raw2cleansed(workdir)
-        assert _rows(workdir) == expected["rows"], f"{step}: the next run did not put the table right"
+        assert _rows(workdir) == expected["rows"], f"{step}: the next run did not put the tables right"
 
     steps = crash_sweep.crash_sweep(f"{_SCENARIOS}:raw2cleansed",
                                     lambda name: _cleansed_before_the_second_fetch(tmp_path, name), _DELTA, check)
-    assert {s.point for s in steps} == {"polars.DataFrame.write_delta", "deltalake.table.TableMerger.execute"}
+    assert {s.point for s in steps} == {"polars.DataFrame.write_delta"}
 
 
 # ---------------------------------------------------------------- the edits, in SQLite

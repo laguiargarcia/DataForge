@@ -18,8 +18,11 @@ The `fetch` task of `finance_demo`, which runs only in dev and CI, never in prod
 - Builds fabricated accounts (one BANK, one CREDIT), transactions, bills and three fixed-income
   holdings in the shape of the Pluggy payloads, and writes one raw partition per entity with the
   same helper landing uses (header of `generate_synthetic_data.py`).
-- Deterministic: fixed seed and anchor day, never `datetime.now()` (`generate_synthetic_data.py::SEED`, `::ANCHOR`); the partition is
-  the anchor day (`::ingestion_date`).
+- Two earlier fetches, of transactions only, carry three histories that raw2cleansed's judgement settles
+  (`generate_synthetic_data.py::earlier_fetches`, df-5exw.4): a pending replaced by a posted row under a new id,
+  a pending that expires, and a card purchase Pluggy stopped sending, which still counts.
+- Deterministic: fixed seed and anchor day, never `datetime.now()` (`generate_synthetic_data.py::SEED`, `::ANCHOR`); the main
+  fetch is the anchor day (`::ingestion_date`).
 - It does not change the transforms: a field they need is added here (its header).
 - The holdings get derived identities and reach `dim_investment` under their own names, which are
   distinct and readable because no alias is seeded (`generate_synthetic_data.py::INVESTMENT_NAMES`).
@@ -45,8 +48,8 @@ for `fetch` and the seed, and `calendar` waits for `fetch`).
 
 ## Known traps
 
-- One fetch is one balance snapshot, so the demo's `conferencia_saldo` has no interval and writes
-  none (the comment over `generate_synthetic_data.py::accounts`).
+- The accounts come in one fetch only, so there is one balance snapshot: the demo's `conferencia_saldo` has no
+  interval and writes none (the comment over `generate_synthetic_data.py::accounts`).
 - Sign conventions of the generator were wrong once and fixed (memory
   `getfinance-show-generator-sign-conventions`).
 - Every value is fabricated; keep any new one obviously fake (CLAUDE.md, "No real value leaves the

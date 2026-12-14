@@ -125,22 +125,16 @@ def raw_investment(id_, ingested_at, balance):
 
 def cleansed_transactions_inputs():
     # The frames raw2cleansed.py builds before its checks: this run's rows (latest raw per id, typed),
-    # the latest raw account per id, and cleansed.transactions as the last run left it.
+    # the latest raw account per id, and the ids the last run wrote (both tables).
     new = pl.DataFrame({
         "id": ["t0", "t1", "t2", "t3"], "accountId": ["acc0", "acc0", "acc1", "acc1"],
         "date": _days(date(2026, 1, 5), 4), "amount": [-12.5, 2500.0, 35.9, -35.9],
         "txn_type": ["DEBIT", "CREDIT", "DEBIT", "CREDIT"],
         "ingested_at": [D1, D2, D1, D2]})
     accounts = pl.DataFrame({"accountId": ["acc0", "acc1"], "account_type": ["BANK", "CREDIT"]})
-    previous = (new.filter(pl.col("id").is_in(["t0", "t1"]))
-                .join(accounts, on="accountId").with_columns(ingested_at=pl.lit(D1))
-                .vstack(pl.DataFrame({"id": ["t9"], "accountId": ["acc1"], "date": [date(2025, 12, 30)],
-                                      "amount": [10.0], "txn_type": ["DEBIT"], "ingested_at": ["2025-12-31"],
-                                      "account_type": ["CREDIT"]}).select(
-                    "id", "accountId", "date", "amount", "txn_type", "ingested_at", "account_type")))
     # latest: txn_latest, the raw after latest_by_key. `new` is new_rows, built from it: a corruption
-    # of `new` is a row going wrong between latest_by_key and the MERGE.
-    return {"new": new, "latest": new, "accounts": accounts, "previous": previous}
+    # of `new` is a row going wrong between latest_by_key and the write.
+    return {"new": new, "latest": new, "accounts": accounts, "previous": new.filter(pl.col("id").is_in(["t0", "t1"]))}
 
 
 def _new_rows(frames):
@@ -149,24 +143,17 @@ def _new_rows(frames):
 
 
 def cleansed_transactions_derive(frames):
-    # written: what the MERGE leaves (this run's rows replace theirs, absent ids persist).
-    new = _new_rows(frames)
-    previous = frames["previous"].select(new.columns)
-    written = pl.concat([previous.filter(~pl.col("id").is_in(new["id"].implode())), new])
-    return {"written": written}
+    # written: what the two tables hold after the rewrite (here every id counts, none left).
+    return {"written": _new_rows(frames)}
 
 
 def cleansed_transactions_checks(F, frames):
-    previous, written = frames["previous"], frames["written"]
     return [
-        ("cleansed.transactions",
-         lambda: _new_rows(frames).join(
-             previous.select("id", pl.col("ingested_at").alias("cleansed_ingested_at")), on="id", how="left"),
-         "CLEANSED_TRANSACTIONS_RULES", "id"),
-        ("cleansed.transactions vs raw", lambda: F["layer_totals"](frames["latest"], written, ["id"]),
+        ("cleansed.transactions", lambda: _new_rows(frames), "CLEANSED_TRANSACTIONS_RULES", "id"),
+        ("cleansed.transactions vs last run", lambda: F["layer_totals"](frames["previous"], frames["new"], ["id"]),
+         "LAST_RUN_IDS_RULES", "id"),
+        ("cleansed.transactions vs raw", lambda: F["layer_totals"](frames["latest"], frames["written"], ["id"]),
          "IDS_KEPT_RULES", "id"),
-        ("cleansed.transactions vs last run", lambda: F["layer_totals"](previous, written, ["id"]),
-         "ROWS_KEPT_RULES", "id"),
     ]
 
 
@@ -581,7 +568,8 @@ class Hole:
 ABSORBED = Tolerated("latest_by_key keeps one row per id: a repeated row or fetch changes nothing",
                      same_latest=True)
 SHORT_FETCH = Tolerated("a fetch with fewer rows looks like a real one; every entity keeps an id's row "
-                        "from an earlier fetch (transactions accumulate, the others are latest per id)")
+                        "from an earlier fetch (raw keeps every fetch: transactions are judged over all of them, the others "
+                        "are latest per id)")
 PLAUSIBLE_DATE = Tolerated("still a plausible date: nothing can tell it from the real one")
 ANY_NUMBER = Tolerated("any number is a valid value here: nothing to compare it with")
 NO_SIGN_RULE = Tolerated("no sign convention is promised for this value (an overdraft, a card credit "
@@ -735,7 +723,7 @@ OUTCOMES = {
                   "(suspicious)"): ["raw/flip_sign[balance]", "raw/flip_sign[amountOriginal]"],
         ANY_NUMBER: ["raw/nudge_amount[balance]", "raw/nudge_amount[amountOriginal]"],
     },
-    # `new` is new_rows: a corruption of it is a row going wrong between latest_by_key and the MERGE,
+    # `new` is new_rows: a corruption of it is a row going wrong between latest_by_key and the write,
     # which the check against txn_latest ("vs raw") catches (df-ahua.4.8).
     "cleansed.transactions": {
         ("I: accountId matches no raw account",): [
@@ -746,11 +734,11 @@ OUTCOMES = {
         ("I: amount sign contradicts account and transaction type",): ["new/flip_sign[amount]"],
         ("I vs raw: id written more than once", "I vs raw: rows lost"): [
             "new/duplicate_key[id]", "written/duplicate_key[id]"],
-        ("I vs raw: rows lost",): ["new/drop_row", "new/empty_input", "written/drop_row",
-                                   "written/empty_input"],
-        ("I vs last run: rows lost",): ["written/null_value[id]"],
+        ("I vs raw: rows lost",): ["new/drop_row", "written/drop_row", "written/empty_input",
+                                   "written/null_value[id]"],
+        ("I vs last run: id of the last run is not in raw",): ["new/null_value[id]", "new/empty_input"],
         Tolerated("refused upstream by the raw rules (id, amount, date, ingested_at must be set)"): [
-            "new/null_value[id]", "new/null_value[amount]", "new/null_value[date]",
+            "new/null_value[amount]", "new/null_value[date]",
             "new/null_value[ingested_at]"],
         Tolerated("flagged upstream (suspicious): raw.transactions 'type is null'"): [
             "new/null_value[txn_type]"],
@@ -813,7 +801,7 @@ OUTCOMES = {
         Tolerated("carried from raw; flagged upstream (suspicious): raw.transactions 'description has "
                   "broken encoding'"): ["fact/broken_encoding[description_normalized]"],
         PLAUSIBLE_DATE: ["fact/shift_date[date]"],
-        Tolerated("a row lost in cleansed is refused there (cleansed.transactions vs last run: rows lost)"): [
+        Tolerated("a row lost in cleansed is refused there (cleansed.transactions vs raw: rows lost)"): [
             "transactions/drop_row", "transactions/empty_input"],
         Tolerated("refused at cleansed.transactions (amount sign contradicts account and transaction type)"): [
             "transactions/flip_sign[amount]"],

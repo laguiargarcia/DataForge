@@ -22,8 +22,8 @@ from tests import _delta_util
 SCRIPTS = _delta_util.SCRIPTS
 RULE_LISTS = [
     "RAW_TRANSACTIONS_RULES", "RAW_ACCOUNTS_RULES", "RAW_BILLS_RULES", "RAW_INVESTMENTS_RULES",
-    "CLEANSED_TRANSACTIONS_RULES", "FETCH_REMOVALS_RULES", "CARD_COPIES_RULES", "ROWS_KEPT_RULES", "IDS_KEPT_RULES",
-    "ROWS_REMOVED_RULES", "ROWS_CARRIED_RULES",
+    "CLEANSED_TRANSACTIONS_RULES", "VALE_COMO_RULES", "LAST_RUN_IDS_RULES", "ROWS_KEPT_RULES", "IDS_KEPT_RULES",
+    "ROWS_CARRIED_RULES",
     "TOTALS_CONSERVED_RULES", "DIM_ACCOUNT_RULES", "DIM_INVESTMENT_RULES", "FACT_TRANSACTION_RULES",
     "FACT_CARD_STATEMENT_RULES", "FACT_FATURA_MES_RULES", "FACT_BALANCE_SNAPSHOT_RULES",
     "FACT_INVESTMENT_POSITION_RULES", "FACT_TRANSACTION_CLASSIFIED_RULES", "CONFERENCIA_SALDO_RULES",
@@ -243,11 +243,9 @@ RAW_INV = dict(id=["h1"], itemId=["i1"], name=["CDB fictício"], type=["FIXED_IN
                ingested_at=["2026-01-15"], ingestion_date=["2026-01-15"])
 MOJIBAKE = "p\u00c3\u00a3o"   # "pão" read back as cp1252
 FUTURE, PAST = "2999-01-01", "1999-12-31"
-CLEANSED_TXN = dict(id=["t1"], amount=[-10.0], account_type=["BANK"], txn_type=["DEBIT"],
-                    ingested_at=["2026-01-15"], cleansed_ingested_at=["2026-01-14"])
+CLEANSED_TXN = dict(id=["t1"], amount=[-10.0], account_type=["BANK"], txn_type=["DEBIT"])
 TOTALS = dict(id=["g"], rows_before=[1], rows_after=[1], total_before=[10.0], total_after=[10.0])
-GONE = dict(accountId=["a1"], ids_in_window=[100], ids_newly_removed=[21])
-COPIES = dict(statement_id=["f1"], conta=["lancamentos"], candidatos=[2], removidos=[1], retida=[False])
+CHAIN = dict(id=["s1"], termina=[True])
 DIM_ACC = dict(id=["a1", "a2"], pluggy_account_id=["a1", "a2"],
                account_uuid=["bank-checking-0001", "bank-credit-0002"],
                institution=["Banco Fictício", "Banco Fictício"])
@@ -393,17 +391,13 @@ RULE_CASES = [
      _set(CLEANSED_TXN, account_type=[None])),
     ("CLEANSED_TRANSACTIONS_RULES", "amount sign contradicts account and transaction type",
      _frame, CLEANSED_TXN, _set(CLEANSED_TXN, amount=[10.0])),
-    ("CLEANSED_TRANSACTIONS_RULES", "ingested_at is older than the row already in cleansed",
-     _frame, CLEANSED_TXN, _set(CLEANSED_TXN, cleansed_ingested_at=["2026-01-16"])),
+    ("VALE_COMO_RULES", "vale_como chain ends neither on a kept id nor on a saída without vale_como", _frame, CHAIN,
+     _set(CHAIN, termina=[False])),
+    ("LAST_RUN_IDS_RULES", "id of the last run is not in raw", _frame, TOTALS, _set(TOTALS, rows_after=[0])),
     ("ROWS_KEPT_RULES", "rows lost", _frame, TOTALS, _set(TOTALS, rows_after=[0])),
     ("IDS_KEPT_RULES", "rows lost", _frame, TOTALS, _set(TOTALS, rows_after=[0])),
     ("IDS_KEPT_RULES", "id written more than once", _frame, TOTALS,
      _set(TOTALS, rows_before=[1], rows_after=[2])),
-    ("FETCH_REMOVALS_RULES", "too many ids to remove from the latest fetch: none removed from the account",
-     _frame, _set(GONE, ids_newly_removed=[20]), GONE),
-    ("CARD_COPIES_RULES", "card entries that look copied and the bill does not tell which: none removed",
-     _frame, COPIES, _set(COPIES, removidos=[0], retida=[True])),
-    ("ROWS_REMOVED_RULES", "removed id still written", _frame, _set(TOTALS, rows_after=[0]), TOTALS),
     ("ROWS_CARRIED_RULES", "rows not carried one to one", _frame, TOTALS,
      _set(TOTALS, rows_after=[2])),
     ("TOTALS_CONSERVED_RULES", "rows not carried one to one", _frame, TOTALS,
@@ -787,12 +781,18 @@ def test_read_raw_adds_the_partition_day(F, tmp_path):
     assert _count(F, raw, "RAW_TRANSACTIONS_RULES", "ingested_at is not its partition's day") == 1
 
 
+def test_a_vale_como_chain_ends_on_a_kept_id_or_on_a_saida_without_vale_como(F):
+    saidas = pl.DataFrame({"id": ["s1", "s2", "s3", "s4", "s5", "s6"],
+                           "vale_como": ["s2", "v", None, "unknown", "s6", "s5"]})
+    ends = F["vale_como_ends"](saidas, pl.Series(["v"]))
+    assert dict(ends.rows()) == {"s1": True, "s2": True, "s3": True, "s4": False, "s5": False, "s6": False}
+
+
 # --- wiring in the scripts -----------------------------------------------------------------------
 
 VALIDATED_SCRIPTS = {
-    "raw2cleansed/raw2cleansed.py": ["RAW_TRANSACTIONS_RULES", "CLEANSED_TRANSACTIONS_RULES",
-                                     "FETCH_REMOVALS_RULES", "CARD_COPIES_RULES", "IDS_KEPT_RULES",
-                                     "ROWS_KEPT_RULES", "ROWS_REMOVED_RULES"],
+    "raw2cleansed/raw2cleansed.py": ["RAW_TRANSACTIONS_RULES", "CLEANSED_TRANSACTIONS_RULES", "VALE_COMO_RULES",
+                                     "LAST_RUN_IDS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_accounts.py": ["stale_item_rule", "RAW_ACCOUNTS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_bills.py": ["RAW_BILLS_RULES", "IDS_KEPT_RULES"],
     "raw2cleansed/raw2cleansed_investments.py": ["RAW_INVESTMENTS_RULES", "IDS_KEPT_RULES"],

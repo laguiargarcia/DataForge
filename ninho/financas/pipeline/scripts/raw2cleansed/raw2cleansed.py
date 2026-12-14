@@ -10,7 +10,7 @@ from pathlib import Path
 
 exec((Path(__file__).parent.parent / "functions" / "functions.py").read_text(encoding="utf-8"))
 from ninho.financas.conferencias.conferencia_fatura import copias_pela_fatura
-from ninho.financas.conferencias.julgamento import gemeos
+from ninho.financas.conferencias.julgamento import COPIA_NA_FATURA, julgar
 
 # df-s65 (A5 freeze): description_normalized + etl_merchant_key are derived ONCE here at the
 # cleansed insert (mirroring the df-pzu counterparty freeze) and carried by cleansed2curated.
@@ -168,6 +168,8 @@ def _cc_meta(meta_str):
 parser = argparse.ArgumentParser()
 parser.add_argument("--source", required=True)
 parser.add_argument("--target", required=True)
+# P3 (df-5exw): an id the last run wrote and raw no longer has stops the run; this lets it through, warned.
+parser.add_argument("--aceitar-ids-perdidos", action="store_true")
 args = parser.parse_args()
 
 src_root = _connection_root(args.source)
@@ -175,40 +177,48 @@ src_root = _connection_root(args.source)
 txn_glob = str(src_root / "transactions" / "ingestion_date=*" / "data.parquet")
 acc_glob = str(src_root / "accounts" / "ingestion_date=*" / "data.parquet")
 
-# Read every raw partition (all-VARCHAR, differing column sets per file). latest_by_key unions
-# the columns (diagonal_relaxed) and fills missing as null.
-txn_files = sorted(_glob.glob(txn_glob))
-
-if not txn_files:
-    # No raw transactions partition (the glob matched nothing). Transactions ACCUMULATE via
-    # MERGE, so there is nothing to merge — a no-op leaves existing cleansed.transactions intact.
-    # (Do NOT write an empty overwrite: that would wipe accumulated history — A11.)
-    print("transactions: no raw partition found — nothing to merge (cleansed left intact)")
-    raise SystemExit(0)
-
+# Every run rebuilds cleansed from all of raw (df-5exw): raw keeps every fetch, so the tables are what raw
+# says today, whatever earlier runs wrote. No raw partition fails here, before any write.
+txn_raw = read_raw(sorted(_glob.glob(txn_glob)))
 # Check the combined raw before anything is derived from it (ADR 0004, df-ahua.3): impossible data
 # stops here and cleansed keeps yesterday's rows.
-txn_raw = read_raw(txn_files)
 validate(txn_raw, "raw.transactions", RAW_TRANSACTIONS_RULES)
 
+# Defensive: old raw partitions predate these columns. diagonal_relaxed only surfaces a column present in at
+# least one file, so project them as typed NULL if entirely absent.
+txn_raw = txn_raw.with_columns(pl.lit(None, dtype=pl.Utf8).alias(c) for c in (
+    "type", "paymentData", "creditCardMetadata", "status", "operationType", "amountInAccountCurrency", "createdAt")
+    if c not in txn_raw.columns)
+
 # The transactions of an account Pluggy re-created under a new id are transactions of the current
-# id (df-plnmm): one account for the window of the latest fetch, the removals below and every fact.
-# original_account keeps the id each row was fetched under, for gemeos.
-acc_files = sorted(_glob.glob(acc_glob))
-acc_raw = read_raw(acc_files)
+# id (df-plnmm). original_account keeps the id each row was fetched under, for julgar's twins.
+acc_raw = read_raw(sorted(_glob.glob(acc_glob)))
 txn_raw = to_current_account(txn_raw.with_columns(original_account=pl.col("accountId")), "accountId",
                              current_account_ids(acc_raw))
 
+_DAY = pl.col("date").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False)
+# The instant of the transaction (UTC); a raw date without a time is that day's midnight UTC.
+_INSTANT = pl.coalesce(pl.col("date").str.to_datetime(time_unit="us", time_zone="UTC", strict=False),
+                       _DAY.cast(pl.Datetime("us")).dt.replace_time_zone("UTC")).alias("instante")
+# df-ahua.3.1: a purchase in another currency has the foreign value in `amount` and the account-currency
+# value, converted by the bank, in amountInAccountCurrency (null on every BRL row). cleansed keeps the
+# account-currency amount, the one curated sums.
+_AMOUNT = pl.coalesce("amountInAccountCurrency", "amount").cast(pl.Float64, strict=False).alias("amount")
+
+# The judgement of every id (ninho/financas/conferencias/julgamento.py): the ids that count and the ones that
+# leave (twin of a re-created account, replaced pending, expired pending), each with its reason and the id it
+# counts as. Gone from the latest fetch alone removes nothing (R1).
+newest_fetch = txn_raw["ingested_at"].max()
+_, saidas = julgar(txn_raw.select("id", "accountId", "original_account", _DAY, _INSTANT, _AMOUNT, "description",
+                                  "status", "ingested_at"), newest_fetch)
+
+# The fetches of each id: the first and the last (instants, or the day in old fetches) and the days it came.
+presence = txn_raw.group_by("id").agg(
+    pl.col("ingested_at").min().alias("primeira_coleta"), pl.col("ingested_at").max().alias("ultima_coleta"),
+    pl.col("ingested_at").str.slice(0, 10).n_unique().cast(pl.Int64).alias("n_coletas"))
+
 # Dedup raw transactions latest-per-id (latest ingested_at wins).
 txn_latest = latest_by_key([txn_raw], ["id"], "ingested_at")
-
-# Defensive: old raw partitions predate type/paymentData. diagonal_relaxed only surfaces a
-# column present in at least one file, so project them as typed NULL if entirely absent — keeps
-# reprocess over the full raw history lossless (mirrors raw2cleansed_bills' projection guard).
-for _col in ("type", "paymentData", "creditCardMetadata", "status", "operationType",
-             "amountInAccountCurrency", "createdAt"):
-    if _col not in txn_latest.columns:
-        txn_latest = txn_latest.with_columns(pl.lit(None, dtype=pl.Utf8).alias(_col))
 
 # Parse paymentData -> 4 frozen counterparty columns (df-pzu).
 txn_latest = txn_latest.with_columns(
@@ -245,11 +255,8 @@ new_rows = (
     txn_latest.join(acc_latest, on="accountId", how="left")
     .select(
         "id",
-        pl.col("date").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("date"),
-        # df-ahua.3.1: a purchase in another currency has the foreign value in `amount` and the
-        # account-currency value, converted by the bank, in amountInAccountCurrency (null on every
-        # BRL row). cleansed keeps the account-currency amount, the one curated sums.
-        pl.coalesce("amountInAccountCurrency", "amount").cast(pl.Float64, strict=False).alias("amount"),
+        _DAY,
+        _AMOUNT,
         "category",
         "categoryId",
         "description",
@@ -273,48 +280,17 @@ new_rows = (
         pl.col("type").cast(pl.Utf8).alias("txn_type"),
         pl.col("operationType").cast(pl.Utf8).alias("operation_type"),
         "ingested_at",
+        _INSTANT,
     )
+    .join(presence, on="id")
 )
 
-previous = (read_delta_table("cleansed", "transactions") if delta_table_exists("cleansed", "transactions")
-            else new_rows.clear())
-
-# df-plnmm: after a delete-and-recreate the new account brings its window again under new ids. The copy
-# under the old account's id leaves cleansed (raw keeps it), whatever its status: it is not gone, its
-# twin is here. It is judged on every run, from every row raw holds, and before the gone ids below, so
-# the twins neither count as gone nor make the fetch look incomplete.
-_amount_columns = [c for c in ("amountInAccountCurrency", "amount") if c in txn_raw.columns]
-twins = gemeos(txn_raw.select(
-    "id", "accountId", "original_account",
-    pl.col("date").str.slice(0, 10).str.to_date("%Y-%m-%d", strict=False).alias("date"),
-    pl.coalesce(_amount_columns).cast(pl.Float64, strict=False).alias("amount"),
-    "description", pl.col("status") if "status" in txn_raw.columns else pl.lit(None, dtype=pl.Utf8).alias("status"),
-    "ingested_at"))
-twins = twins.join(txn_latest.select("id", "accountId"), on="id").select("id", "accountId")
-new_rows = new_rows.filter(~pl.col("id").is_in(twins["id"].implode()))
-
-# df-75ol, rule of df-7twv: a transaction gone from the latest fetch leaves cleansed on a card, and on a
-# bank account only when it was PENDING (raw keeps it). The latest fetch is the raw partition with the
-# greatest ingestion_date. Every id raw or cleansed knows is judged by its latest known state (raw wins
-# over cleansed); an account whose fetch looks incomplete is held (a suspicious finding).
-_STATE = ["id", "accountId", "date", "status", "account_type"]
-latest_fetch = txn_raw.filter(pl.col("ingestion_date") == pl.col("ingestion_date").max())
-known = pl.concat([new_rows.select(_STATE).with_columns(pl.col("date").cast(pl.Utf8)),
-                   previous.select(_STATE).with_columns(pl.col("date").cast(pl.Utf8))]
-                  ).unique("id", keep="first", maintain_order=True)
-known = known.filter(~pl.col("id").is_in(twins["id"].implode()))
-per_account, removed = gone_from_latest_fetch(known, latest_fetch, previous["id"])
-validate(per_account, "cleansed.transactions vs latest fetch", FETCH_REMOVALS_RULES, key="accountId")
-new_rows = new_rows.filter(~pl.col("id").is_in(removed["id"].implode()))
-removed = pl.concat([removed, twins])
-
 # df-mk25: Pluggy returns a card entry under two ids, and the bill is the card's judge. The rule runs on the
-# card as the latest fetch shows it, after the gone ids left: so when the first id of a pair stops coming
-# back, the second one is alone and stays, and the purchase is never lost twice. A copy leaves only when its
-# bill has more entries than its total and removing it makes the bill close to the centavo
-# (ninho/financas/conferencias/conferencia_fatura.py); a bill where that is not one clear choice keeps everything (a suspicious
-# finding). Raw keeps both ids, so the copy is judged again on every run.
-_card = (new_rows.filter(pl.col("account_type") == "CREDIT")
+# card's ids that still count: when the first id of a pair stops coming back, it is the one that leaves, and the
+# purchase is never lost twice. A copy leaves only when its bill has more entries than its total and removing it
+# makes the bill close to the centavo (ninho/financas/conferencias/conferencia_fatura.py); a bill where that is
+# not one clear choice keeps everything.
+_card = (new_rows.filter((pl.col("account_type") == "CREDIT") & ~pl.col("id").is_in(saidas["id"].implode()))
          .join(txn_latest.select("id", "createdAt"), on="id", how="left"))
 _bills = (read_delta_table("cleansed", "bills") if delta_table_exists("cleansed", "bills")
           else pl.DataFrame(schema={c: pl.Utf8 for c in ("id", "accountId", "dueDate", "updatedAt")}
@@ -324,50 +300,35 @@ _bills = _bills.with_columns(pl.col("dueDate").str.slice(0, 10).str.to_date("%Y-
 _statements = (_bills.filter(pl.col("id").is_in(kept_bill_ids(_bills, _card["cc_bill_id"].drop_nulls()).implode()))
                .select("account_uuid", pl.col("id").alias("statement_id"), "due_date",
                        pl.col("totalAmount").cast(pl.Float64).alias("statement_amount")))
-copies, per_statement = copias_pela_fatura(
+copies, _ = copias_pela_fatura(
     _statements, _bills.select("id", "account_uuid", "due_date"),
     _card.select(pl.col("accountId").alias("account_uuid"), "date", "amount", "categoryId", "cc_bill_id",
-                 "id", "txn_type", "createdAt", pl.col("ingested_at").alias("ultima_coleta")),
-    txn_raw["ingested_at"].max())
-validate(per_statement, "cleansed.transactions vs bills", CARD_COPIES_RULES, key="statement_id")
-removed = pl.concat([removed, copies.select("id", pl.col("account_uuid").alias("accountId"))])
-kept = ~pl.col("id").is_in(removed["id"].implode())
-new_rows = new_rows.filter(kept)
+                 "id", "txn_type", "createdAt", "ultima_coleta"),
+    newest_fetch)
+saidas = pl.concat([saidas, copies.select("id", pl.lit(COPIA_NA_FATURA).alias("saida"),
+                                          pl.col("mantido").alias("vale_como"))])
 
-# The rows about to be merged, next to the ingested_at each id already has in cleansed.
-validate(
-    new_rows.join(previous.select("id", pl.col("ingested_at").alias("cleansed_ingested_at")),
-                  on="id", how="left"),
-    "cleansed.transactions", CLEANSED_TRANSACTIONS_RULES,
-)
+# Two disjoint tables whose union is every id of raw: the transactions that count, and the ones that left.
+transactions = new_rows.filter(~pl.col("id").is_in(saidas["id"].implode()))
+transactions_saidas = new_rows.join(saidas, on="id")
+validate(transactions, "cleansed.transactions", CLEANSED_TRANSACTIONS_RULES)
+validate(vale_como_ends(saidas, transactions["id"]), "cleansed.transactions_saidas", VALE_COMO_RULES)
+last_run = pl.concat([pl.DataFrame(schema={"id": pl.Utf8})] + [
+    read_delta_table("cleansed", t).select("id") for t in ("transactions", "transactions_saidas")
+    if delta_table_exists("cleansed", t)])
+validate(layer_totals(last_run, new_rows, ["id"]), "cleansed.transactions vs last run",
+         [(name, SUSPICIOUS, check) for name, _, check in LAST_RUN_IDS_RULES] if args.aceitar_ids_perdidos
+         else LAST_RUN_IDS_RULES)
 
-# Accumulate: refreshed ids replace, ids absent from this fetch persist but for the ones removed above,
-# deleted first. The Delta MERGE (when_matched_update_all + when_not_matched_insert_all) leaves
-# non-matched target rows untouched — exactly the accumulate semantic. The schema is fixed by this script.
-delete_delta_rows("cleansed", "transactions", removed, ["id"])
-upsert_delta_table("cleansed", "transactions", new_rows, ["id"])
+write_delta_overwrite("cleansed", "transactions", transactions)
+write_delta_overwrite("cleansed", "transactions_saidas", transactions_saidas)
 
-# Reconciliation (df-ahua.22, df-ahua.4.8): every id of the latest raw is in cleansed once (compared
-# with txn_latest, so a row lost on the way to the MERGE is caught too), every id cleansed had before
-# this run is still there (the table accumulates), both but for the removed ids, and those are gone.
-# The three use the same `removed` that decided the removal: they catch a row lost or deleted outside
-# it, not a wrong decision of gemeos, gone_from_latest_fetch or copias_pela_fatura (only their
-# guards and tests stand against that; gemeos has no guard, only its tests and the printed count).
-written = read_delta_table("cleansed", "transactions")
-validate(layer_totals(txn_latest.filter(kept), written, ["id"]), "cleansed.transactions vs raw",
-         IDS_KEPT_RULES)
-validate(layer_totals(previous.filter(kept), written, ["id"]), "cleansed.transactions vs last run",
-         ROWS_KEPT_RULES)
-validate(layer_totals(removed, written, ["id"]), "cleansed.transactions vs removed", ROWS_REMOVED_RULES)
+# Reconciliation (df-ahua.22, df-ahua.4.8): every id of raw is written once, in one of the two tables.
+written = pl.concat([read_delta_table("cleansed", t).select("id") for t in ("transactions", "transactions_saidas")])
+validate(layer_totals(txn_latest, written, ["id"]), "cleansed.transactions vs raw", IDS_KEPT_RULES)
 
-# What this run took out, per account (a removal applied on an earlier run is not said again).
-for account_id, newly, ids_removed in per_account.select("accountId", "ids_newly_removed", "ids_removed").rows():
-    if newly and ids_removed:
-        print(f"transactions: account {account_id}: {newly} ids gone from the latest fetch removed")
-if twins.height:
-    print(f"transactions: {twins.height} ids of a re-created account have a twin under its new id: removed")
-# Every run says the copies again: raw keeps both ids, so the rule removes each copy on every run.
+for saida, count in saidas.group_by("saida").len().sort("saida").rows():
+    print(f"transactions: {count} ids out ({saida})")
 for copy_id, kept_id in copies.select("id", "mantido").rows():
     print(f"transactions: card entry copied under two ids, the bill settles it: kept {kept_id}, removed {copy_id}")
-
-print(f"transactions: {written.height} rows written to cleansed")
+print(f"transactions: {transactions.height} rows written to cleansed, {transactions_saidas.height} to transactions_saidas")
