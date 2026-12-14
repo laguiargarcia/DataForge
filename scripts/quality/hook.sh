@@ -4,7 +4,7 @@
 #         when the gate passes with a warning, hand the warning back as context, once per turn.
 #   stop: when Claude ends a turn, run the full gate judging only the files this session edited,
 #         so another session's work in progress never blocks this one; when it passes, hand back
-#         once the doc lines that cite the code those files changed.
+#         once the doc lines that cite the code those files changed (not those post already handed back).
 #   pr:   after a Bash call that ran `gh pr create` or scripts/dev/pr_open.py, hand Claude the docs whose code: covers a file the
 #         branch changed and that the branch left as they were, to judge and say in the PR (df-quc8b).
 # Exit 2 feeds the gate's output back to Claude, which then fixes the findings.
@@ -142,9 +142,11 @@ case "${1:-}" in
       found=$(citations "$top" "${group[@]}")
       [[ -n "$found" ]] && notes+="$found"$'\n'
     done
+    # A citation the edit already handed back this turn ($shown) is not shown a second time.
+    notes=$(printf '%s' "$notes" | grep -vxFf <(cat "$shown" 2>/dev/null) || true)
     if [[ -n "$notes" ]]; then
       : > "$noted"
-      printf '%s%s\n' "$notes" "Quality gate ok. These doc lines cite code you changed: read each sentence; fix the doc where the change made it false (and file a bead labeled doc-velho), else go on." >&2
+      printf '%s\n%s\n' "$notes" "Quality gate ok. These doc lines cite code you changed: read each sentence; fix the doc where the change made it false (and file a bead labeled doc-velho), else go on." >&2
       exit 2
     fi
     rm -f "$edited" "$shown"

@@ -238,6 +238,24 @@ def test_stop_hands_back_once_the_doc_lines_that_cite_what_the_session_changed(c
     assert not list((clone / ".claude").glob(".quality-edited-s1*"))
 
 
+def test_stop_does_not_repeat_a_citation_an_edit_already_handed_back(clone, tmp_path):
+    """df-9d1gl.10: post hands the passing gate's citation back as context; stop must not show it again."""
+    stub = STUB_CITATIONS.replace('startswith("cited")', 'startswith(("cited", "warn"))')
+    (clone / "scripts" / "quality" / "docs_parados.py").write_text(stub, encoding="utf-8")
+    _post(clone, tmp_path, clone / "warn.py")                          # the gate warns: shown now
+    code, err = _stop(clone, tmp_path)
+    assert code == 0                                                   # exit 0: stderr reaches no one
+    assert "doc-velho" not in err
+    assert not list((clone / ".claude").glob(".quality-edited-s1*"))
+    _post(clone, tmp_path, clone / "warn.py")
+    _post(clone, tmp_path, clone / "cited.py")                         # the gate says nothing of it
+    code, err = _stop(clone, tmp_path)
+    assert code == 2
+    handed = err.split("quality gate: ok")[-1]                         # after the gate's own output
+    assert "cites cited.py::f" in handed
+    assert "warn.py::" not in handed
+
+
 def test_an_edit_made_after_the_citations_still_goes_through_the_full_gate(clone, tmp_path):
     """The stop after the citations is not a retry of a failure: it runs the gate again, and a
     finding in what was edited meanwhile is fed back once before the turn may end."""
