@@ -353,6 +353,17 @@ def drop_dead_entries(repo: Repo, entries: dict[str, dict]) -> list[dict]:
 # --------------------------------------------------------------------------- a conversation that moved
 
 
+def own_transcript(transcript: str | None) -> str | None:
+    """`transcript` when it is a Claude Code transcript (a .jsonl under the config dir's projects/),
+    else None: the path comes from a registry or report file, and nothing else is read through it."""
+    if not transcript:
+        return None
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    root = os.path.join(os.path.realpath(config), "projects") + os.sep
+    path = os.path.realpath(transcript)
+    return path if path.startswith(root) and path.endswith(".jsonl") else None
+
+
 def continued_in(transcript: str | None) -> str | None:
     """The session that took this conversation over, or None.
 
@@ -361,10 +372,11 @@ def continued_in(transcript: str | None) -> str | None:
     `continued-in` record naming the new session (df-5ra8k). A turn after that record means the old
     session was resumed and the conversation went on there: then nothing took it over.
     """
-    if not transcript:
+    path = own_transcript(transcript)
+    if path is None:
         return None
     try:
-        with open(transcript, "rb") as f:
+        with open(path, "rb") as f:
             f.seek(0, os.SEEK_END)
             f.seek(max(0, f.tell() - TRANSCRIPT_TAIL))
             tail = f.read().decode("utf-8", "replace")

@@ -374,14 +374,9 @@ def left_reports(repo: state.Repo, sid: str) -> str:
     return "\n\n".join([head, *reports])
 
 
-def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = True,
-             bd_exe: str | None = "bd") -> str:
-    sid = str(event.get("session_id") or "")
-    if not sid:
-        return ""
-    entries = state.load_entries(repo)
-    # Read once per repository, then cached: the session bead id is exported right away.
-    prefix = repo.bead_prefix() or (bead_prefix(repo, Bd(repo.main, exe=bd_exe)) if bd_exe else None)
+def started_entry(repo: state.Repo, event: dict, env: dict, entries: dict[str, dict], prefix: str | None) -> dict:
+    """This session's registry entry as it starts: process, transcript, socket, and its worktrees."""
+    sid = str(event["session_id"])
     entry = entries.get(sid) or state.new_entry(sid, prefix, None)
     entry.pop("continued_in", None)  # resumed after it moved: the conversation is here again
     pid = state.find_claude_pid()
@@ -398,6 +393,18 @@ def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = Tru
     cwd_wt = repo.worktree_of(Path(event["cwd"])) if event.get("cwd") else None
     if cwd_wt and not state.holders(cwd_wt, sid, None, entries):
         state.claim_worktree(entry, cwd_wt, None)
+    return entry
+
+
+def on_start(repo: state.Repo, event: dict, env: dict, *, background: bool = True,
+             bd_exe: str | None = "bd") -> str:
+    sid = str(event.get("session_id") or "")
+    if not sid:
+        return ""
+    entries = state.load_entries(repo)
+    # Read once per repository, then cached: the session bead id is exported right away.
+    prefix = repo.bead_prefix() or (bead_prefix(repo, Bd(repo.main, exe=bd_exe)) if bd_exe else None)
+    entry = started_entry(repo, event, env, entries, prefix)
     state.write_json(state.entry_path(repo, sid), entry)
     entries[sid] = entry
     export_identity(env.get("CLAUDE_ENV_FILE"), entry)

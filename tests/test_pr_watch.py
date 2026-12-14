@@ -670,6 +670,13 @@ def received(server) -> dict:
         return json.loads(b"".join(iter(lambda: conn.recv(65536), b"")))
 
 
+@pytest.fixture
+def transcripts(monkeypatch, tmp_path):
+    """Claude Code's config dir: the watcher reads transcripts only under its projects/."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    return tmp_path / "projects" / "-repo"
+
+
 def run_hook_for(monkeypatch, session, transcript):
     monkeypatch.setattr(pr_watch, "hook_target", lambda event: URL)
     monkeypatch.setattr(pr_watch, "follow", lambda *a: "all fine")
@@ -678,13 +685,13 @@ def run_hook_for(monkeypatch, session, transcript):
     return pr_watch.main(["--hook"])
 
 
-def test_a_report_that_ends_after_the_conversation_moved_wakes_the_session_it_is_in(entry, monkeypatch, inbox, capsys):
+def test_a_report_that_ends_after_the_conversation_moved_wakes_the_session_it_is_in(entry, monkeypatch, inbox, capsys, transcripts):
     repo = make_repo(entry)
     monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
     path, server = inbox
-    first = moved(entry, OTHER_SESSION, ME)
-    register(repo, ME, transcript_path=moved(entry / "elsewhere", ME, THIRD_SESSION))  # moved twice
-    register(repo, THIRD_SESSION, messaging_socket=path, transcript_path=entry / f"{THIRD_SESSION}.jsonl")
+    first = moved(transcripts, OTHER_SESSION, ME)
+    register(repo, ME, transcript_path=moved(transcripts.with_name("-other"), ME, THIRD_SESSION))  # moved twice
+    register(repo, THIRD_SESSION, messaging_socket=path, transcript_path=transcripts / f"{THIRD_SESSION}.jsonl")
     assert run_hook_for(monkeypatch, OTHER_SESSION, first) == 2
     assert "Verdict: merged and on prod" in capsys.readouterr().err  # exit 2 still wakes whoever started it
     line = received(server)
@@ -696,22 +703,22 @@ def test_a_report_that_ends_after_the_conversation_moved_wakes_the_session_it_is
     assert not (state.Repo(repo).registry / state.REPORTS_DIR).exists()
 
 
-def test_a_report_the_moved_conversation_cannot_take_now_waits_for_its_next_start(entry, monkeypatch, tmp_path):
+def test_a_report_the_moved_conversation_cannot_take_now_waits_for_its_next_start(entry, monkeypatch, tmp_path, transcripts):
     repo = make_repo(entry)
     monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
-    register(repo, ME, messaging_socket=str(tmp_path / "gone.sock"), transcript_path=tmp_path / f"{ME}.jsonl")
-    assert run_hook_for(monkeypatch, OTHER_SESSION, moved(tmp_path, OTHER_SESSION, ME)) == 2
-    event = {"session_id": ME, "cwd": str(repo), "source": "resume", "transcript_path": str(tmp_path / f"{ME}.jsonl")}
+    register(repo, ME, messaging_socket=str(tmp_path / "gone.sock"), transcript_path=transcripts / f"{ME}.jsonl")
+    assert run_hook_for(monkeypatch, OTHER_SESSION, moved(transcripts, OTHER_SESSION, ME)) == 2
+    event = {"session_id": ME, "cwd": str(repo), "source": "resume", "transcript_path": str(transcripts / f"{ME}.jsonl")}
     text = lifecycle.on_start(state.Repo(repo), event, {}, background=False, bd_exe=None)
     assert "Verdict: merged and on prod" in text
     assert lifecycle.on_start(state.Repo(repo), event, {}, background=False, bd_exe=None) == ""
 
 
-def test_a_report_of_a_conversation_that_never_moved_goes_nowhere_else(entry, monkeypatch, tmp_path):
+def test_a_report_of_a_conversation_that_never_moved_goes_nowhere_else(entry, monkeypatch, transcripts):
     repo = make_repo(entry)
     monkeypatch.setattr(pr_watch, "main_checkout", lambda: repo)
     monkeypatch.setattr(pr_watch, "post", lambda *a: pytest.fail("posted although the conversation never moved"))
-    transcript = tmp_path / f"{OTHER_SESSION}.jsonl"
+    transcript = transcripts / f"{OTHER_SESSION}.jsonl"
     write(transcript, json.dumps({"type": "user", "sessionId": OTHER_SESSION}) + "\n")
     assert run_hook_for(monkeypatch, OTHER_SESSION, transcript) == 2
     assert not (state.Repo(repo).registry / state.REPORTS_DIR).exists()

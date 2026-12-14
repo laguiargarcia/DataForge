@@ -32,6 +32,13 @@ def no_prod(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
+def claude_config(monkeypatch, tmp_path):
+    """Claude Code's config dir: transcripts are read only under its projects/."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    return tmp_path / "projects" / "-repo"
+
+
+@pytest.fixture(autouse=True)
 def no_fork_wait(monkeypatch):
     """A fork whose old session is not found gives up at once (the real hook waits for its record)."""
     monkeypatch.setattr(lifecycle, "FORK_WAIT", 0)
@@ -125,9 +132,9 @@ def test_start_says_nothing_about_dead_sessions(repo, tmp_path):
     assert start(repo, start_event(repo), tmp_path)[0] == ""
 
 
-def test_a_fork_takes_over_the_worktrees_of_the_session_it_continues(repo, tmp_path):
+def test_a_fork_takes_over_the_worktrees_of_the_session_it_continues(repo, tmp_path, claude_config):
     held, started_in = add_worktree(repo, "df-abc1"), add_worktree(repo, "df-abc2")
-    old = continued(tmp_path, OTHER_SESSION, ME)
+    old = continued(claude_config, OTHER_SESSION, ME)
     register(repo, OTHER_SESSION, worktrees=[held], cwd=started_in, transcript_path=old)  # its process lives on
     text, _ = start(repo, start_event(started_in, source="fork"), tmp_path)
     entries = state.load_entries(state.Repo(repo))
@@ -140,26 +147,29 @@ def test_a_fork_takes_over_the_worktrees_of_the_session_it_continues(repo, tmp_p
     assert text == ""  # the old process is not another live session
 
 
-def test_a_fork_that_starts_before_the_old_session_wrote_its_record_waits_for_it(repo, tmp_path, monkeypatch):
+def test_a_fork_that_starts_before_the_old_session_wrote_its_record_waits_for_it(repo, tmp_path, claude_config, monkeypatch):
     wt = add_worktree(repo, "df-abc1")
-    old = tmp_path / f"{OTHER_SESSION}.jsonl"
+    old = claude_config / f"{OTHER_SESSION}.jsonl"
     write(old, json.dumps({"type": "user", "sessionId": OTHER_SESSION}) + "\n")
     register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=old)
     monkeypatch.setattr(lifecycle, "FORK_WAIT", 10)
-    late = threading.Timer(0.5, lambda: continued(tmp_path, OTHER_SESSION, ME))
+    late = threading.Timer(0.5, lambda: continued(claude_config, OTHER_SESSION, ME))
     late.start()
     start(repo, start_event(repo, source="fork"), tmp_path)
     late.join()
     assert str(wt) in state.load_entries(state.Repo(repo))[ME]["worktrees"]
 
 
-def test_a_session_resumed_after_it_moved_holds_its_worktrees_again(repo, tmp_path):
+def test_a_session_resumed_after_it_moved_holds_its_worktrees_again(repo, tmp_path, claude_config):
     wt = add_worktree(repo, "df-abc1")
-    old = continued(tmp_path, OTHER_SESSION, ME)
+    old = continued(claude_config, OTHER_SESSION, ME)
     register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=old, continued_in=ME)
     with open(old, "a", encoding="utf-8") as f:  # the user resumed it: a new turn in the same transcript
         f.write(json.dumps({"type": "user", "sessionId": OTHER_SESSION, "timestamp": "2026-01-01T11:00:00.000Z"}) + "\n")
     assert state.continued_in(str(old)) is None
+    outside = tmp_path / "elsewhere" / f"{OTHER_SESSION}.jsonl"
+    write(outside, old.read_text(encoding="utf-8").splitlines()[1] + "\n")
+    assert state.continued_in(str(outside)) is None  # only Claude Code's own transcripts are read
     start(repo, start_event(repo, session=OTHER_SESSION, source="resume") | {"transcript_path": str(old)}, tmp_path)
     entries = state.load_entries(state.Repo(repo))
     assert "continued_in" not in entries[OTHER_SESSION]
@@ -175,9 +185,9 @@ def test_a_report_nobody_took_for_a_week_is_dropped(repo, tmp_path):
     assert not path.exists()
 
 
-def test_a_fork_of_a_session_nobody_registered_takes_nothing(repo, tmp_path):
+def test_a_fork_of_a_session_nobody_registered_takes_nothing(repo, tmp_path, claude_config):
     wt = add_worktree(repo, "df-abc1")
-    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=continued(tmp_path, OTHER_SESSION, "someone-else"))
+    register(repo, OTHER_SESSION, worktrees=[wt], transcript_path=continued(claude_config, OTHER_SESSION, "someone-else"))
     start(repo, start_event(repo, source="fork"), tmp_path)
     entries = state.load_entries(state.Repo(repo))
     assert "continued_from" not in entries[ME]
@@ -185,9 +195,9 @@ def test_a_fork_of_a_session_nobody_registered_takes_nothing(repo, tmp_path):
     assert [s["session_id"] for s in board.live_sessions(wt, entries)] == [OTHER_SESSION]
 
 
-def test_a_report_left_for_a_conversation_shows_once_where_the_conversation_is(repo, tmp_path):
+def test_a_report_left_for_a_conversation_shows_once_where_the_conversation_is(repo, tmp_path, claude_config):
     r = state.Repo(repo)
-    state.leave_report(r, "https://github.com/o/r/pull/7", OTHER_SESSION, str(continued(tmp_path, OTHER_SESSION, ME)),
+    state.leave_report(r, "https://github.com/o/r/pull/7", OTHER_SESSION, str(continued(claude_config, OTHER_SESSION, ME)),
                        "PR #7 merged and on prod")
     state.leave_report(r, "https://github.com/o/r/pull/8", "cccccccc-3333-4000-8000-000000000003", None, "not yours")
     text, _ = start(repo, start_event(repo, source="fork"), tmp_path)
