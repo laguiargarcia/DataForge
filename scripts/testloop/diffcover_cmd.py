@@ -39,7 +39,7 @@ TOOLING = "scripts"  # the repo's own tools, which the engine tests run (df-0gtj
 WORKSPACE_INI = "pytest.ini"   # in a workspace's folder (workspaces.folders): it has its own suite
 INIT = "__init__.py"
 CHANGED_TESTS = 40  # --changed: past this many test files the quick answer is a full run (dataforge/__init__.py: 90)
-CHANGED_SECONDS = 90  # --changed: its tests end within this, under the 120 s a session's command gets by default
+CHANGED_SECONDS = 90  # --changed: its tests end within this (pr_open.py runs it before its push and its PR)
 BELOW = "Coverage is below"  # diff-cover's message when --fail-under is not met; any other exit 1 is an error
 
 

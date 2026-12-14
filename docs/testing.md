@@ -33,8 +33,8 @@ status: pronto
   here, and how many others CI mutates (`affected.py`, below; df-est99); and the changed lines no test of the
   changed files runs (`diff-cover --changed`, below; df-1rwtd); a check that could not run is said as such.
   Both only warn: CI's `mutation-ok` and Sonar's gate decide, and a block would rest on a guess (a mutate run
-  on older code; a line another test covers). They add up to 90 s, so give the command a timeout of a few
-  minutes. No session writes its own wait loop
+  on older code; a line another test covers). They add up to 90 s, and auto-merge's retries up to 100 s more: run `pr_open.py` with a Bash timeout of
+  600000 ms, since a command killed between the push and the PR leaves a branch with no PR and no watcher. No session writes its own wait loop
   (`scripts/dev/pr_watch.py`): theirs kept running after the CI had ended, waiting for an answer that never
   came in the form they expected. A Claude Code hook (`.claude/settings.json`, PostToolUse on Bash,
   `asyncRewake`) starts the watcher in the background after `pr_open.py` or a `gh pr create`, and after a

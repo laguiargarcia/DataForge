@@ -15,7 +15,9 @@ Before the push it says on stderr, never stopping it, two things CI would say a 
 targets whose module or tests the branch edited (scripts/testloop/affected.py, under a second), each with
 the commands that mutate and gate it here, and how many others CI mutates (df-est99); and the changed lines no test of the changed files runs (`cli.py
 diff-cover --changed`, up to 90 s; df-1rwtd), which Sonar's gate counts on the PR. Both run in the checkout
-pushed (the current directory's), whichever pr_open.py runs.
+pushed (the current directory's), whichever pr_open.py runs. With them and auto-merge's retries (up to
+100 s) a run can pass the 120 s a session's Bash command gets by default, and a command killed between the
+push and the PR leaves a branch with no PR and no watcher: run it with a timeout of 600000 ms.
 """
 
 from __future__ import annotations

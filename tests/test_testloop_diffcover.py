@@ -150,8 +150,8 @@ def test_a_test_names_a_package_module_by_its_dotted_name_and_a_script_by_its_ba
 
 def test_a_test_names_a_package_module_by_path_a_script_by_its_quoted_name_and_a_workspace_file_from_its_root(
         tmp_path, monkeypatch):
-    """The reviewer's misses on df-1rwtd: scripts/arquitetura/ is a package its tests load by path; a workspace's
-    tests run a script by its name and import their helpers as `tests.x`; tools import `arquitetura.x`."""
+    """A package's module loaded by its path (as scripts/arquitetura/'s tests do), a workspace script run by its
+    quoted name, a workspace's helper imported as `tests.x`, and a package under scripts/ imported without `scripts.`."""
     monkeypatch.setattr(diffcover_cmd.workspaces, "FOLDER", "prod/ws")
     _write(tmp_path, {
         "scripts/arq/__init__.py": "", "scripts/arq/check.py": "", "scripts/arq/model.py": "",
@@ -212,7 +212,7 @@ def test_changed_python_with_an_unknown_base_is_a_tool_error(tmp_path):
 
 
 def test_changed_measured_files_no_test_names_are_listed_and_exit_1(fake, monkeypatch, capsys):
-    """The reviewer's blocker on df-1rwtd: silence there read as "covered"."""
+    """Measured changed files that no test names are said, not passed as covered: no test runs them by name."""
     _write(fake["config"].repo, {"dataforge/x.py": "", "tests/test_y.py": ""})
     monkeypatch.setattr(diffcover_cmd, "changed_python", lambda config, ref: ["dataforge/x.py"])
     assert diffcover_cmd.main(fake["config"], "main", changed=True) == 1
