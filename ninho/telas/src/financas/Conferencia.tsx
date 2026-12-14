@@ -166,7 +166,7 @@ function Lista({ c, ativo, escolher, escondida, secao }: Readonly<{ c: Montada; 
   return (
     <section ref={secao} aria-label="Intervalos entre coletas" className={`rounded-[20px] bg-cartao py-3 flex flex-col min-w-0 ${escondida ? 'max-lg:hidden' : ''}`}>
       <h2 className="m-0 mx-4 mb-2 text-[16px] font-semibold">Intervalos entre coletas</h2>
-      {c.intervalos.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum intervalo.</p>}
+      {c.intervalos.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.</p>}
       <ul className="m-0 p-0 list-none">
         {c.intervalos.map(i => (
           <li key={i.id} className="border-t border-linha">

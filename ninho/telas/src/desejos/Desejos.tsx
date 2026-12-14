@@ -284,7 +284,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar }: Props) {
           )}
           {dados && abertos.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">
-              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda.` : `Nenhum ${nome} em aberto.`}
+              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda. Escreva o primeiro acima.` : `Nenhum ${nome} em aberto. Escreva acima o próximo.`}
             </p>
           )}
           {abertos.length > 0 && (

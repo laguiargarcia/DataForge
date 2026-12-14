@@ -331,7 +331,7 @@ describe('Transacoes: os dias e o lote', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
     tela.rerender(<Transacoes mes="2026-05" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
-    await screen.findByText('Nenhuma transação em maio de 2026.')
+    await screen.findByText(/Nenhuma transação em maio de 2026\./)
     await new Promise(passou => setTimeout(passou, 50))
     expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
