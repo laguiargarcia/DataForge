@@ -116,7 +116,7 @@ test('o Resumo de um mês sem dados mostra traços e diz que nada saiu', async (
   await expect(page.getByRole('region', { name: 'Totais do mês' }).getByText('—')).toHaveCount(6)
 })
 
-test('no Resumo, o Na conta calculado pelos lançamentos diz isso, e o do banco não diz nada', async ({ page }) => {
+test('no Resumo, o Na conta diz quando é o saldo calculado ou quando não fecha, e o que fecha não diz nada', async ({ page }) => {
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: resumoDe(MES, 'Mercado', null) }))
   await page.goto(`?mes=${MES}&parte=resumo`)
   await expect(page.getByText('Na conta')).toBeVisible()
@@ -124,6 +124,12 @@ test('no Resumo, o Na conta calculado pelos lançamentos diz isso, e o do banco 
   await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_corrigido: true } }))
   await page.reload()
   await expect(page.getByText(/Calculado pelos lançamentos/)).toBeVisible()
+  await expect(page.getByText(/pode faltar um lançamento/)).toHaveCount(0)
+  // df-19vnu: um saldo que não fecha e não foi corrigido só avisa, sem afirmar qual lado errou.
+  await page.route('**/api/financas/resumo?*', r => r.fulfill({ json: { ...resumoDe(MES, 'Mercado', null), na_conta_nao_fecha: true } }))
+  await page.reload()
+  await expect(page.getByText(/O saldo não fecha com os lançamentos: pode faltar um lançamento/)).toBeVisible()
+  await expect(page.getByText(/Calculado pelos lançamentos/)).toHaveCount(0)
 })
 
 test('no Resumo, sem parcela a categoria não mostra a fatia, e com parcela mostra', async ({ page }) => {

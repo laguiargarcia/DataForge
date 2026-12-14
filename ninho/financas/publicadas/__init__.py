@@ -68,7 +68,7 @@ PUBLICADAS = {
         "card_outstanding": pl.Float64, "saldo_disponivel": pl.Float64, "saidas_conta": pl.Float64,
         "caixa_saldo": pl.Float64, "proxima_fatura": pl.Float64, "investimentos_posicao": pl.Float64,
         "disponivel_gastar": pl.Float64, "patrimonio": pl.Float64, "caixa_corrigido": pl.Boolean,
-        "pessoa": pl.String,
+        "caixa_nao_fecha": pl.Boolean, "pessoa": pl.String,
     },
     "conferencia_saldo": {
         "account_uuid": pl.String, "pessoa": pl.String, "de": UTC, "ate": UTC, "coletado_em": pl.Date, "saldo_de": pl.Float64,

@@ -58,7 +58,9 @@ functions the `report` task calls are the package `ninho/financas/relatorio` (df
 - The cash of `report_liquidity` (`caixa_saldo`, `cash_disponivel`) counts a BANK balance the bank contradicts
   (negative, with no overdraft in use covering it) by the `saldo_calculado` of `conferencia_saldo`, and marks the
   month `caixa_corrigido` (`ninho/financas/relatorio/report_lib.py::_saldo_calculado`, df-27rx1). So `conferencia_saldo` runs
-  before `report` in the three jobs; a snapshot the check has not seen (it failed) keeps the bank's balance.
+  before `report` in the three jobs; a snapshot the check has not seen (it failed) keeps the bank's balance. Any other
+  balance whose interval is `em_aberto` or `nao_fecha` stays the bank's and marks the month `caixa_nao_fecha`: only
+  a notice, since the balance or a late transaction may be the wrong side (df-19vnu).
 - One classified row per live transaction (not netted), none lost or repeated: two `validate()`
   calls before the write (`classify.py`, df-ahua.22).
 - `edicao_aplicada` is written after the classification, so a failed classify keeps the old version

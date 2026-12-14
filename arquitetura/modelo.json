@@ -5854,6 +5854,20 @@
     },
     {
       "description": null,
+      "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.conferenciasHoje: Importa os nomes dos estados da conferência de saldo",
+      "kind": null,
+      "links": [],
+      "metadata": {
+        "codigo": "ninho/financas/relatorio/report_lib.py"
+      },
+      "source": "casaHoje.pipelineHoje.reportHoje",
+      "tags": [],
+      "target": "casaHoje.pipelineHoje.conferenciasHoje",
+      "technology": null,
+      "title": "Importa os nomes dos estados da conferência de saldo"
+    },
+    {
+      "description": null,
       "id": "casaHoje.pipelineHoje.reportHoje -> casaHoje.pipelineHoje.functionsHoje: Carrega por exec: Delta, validação, conexões",
       "kind": null,
       "links": [],

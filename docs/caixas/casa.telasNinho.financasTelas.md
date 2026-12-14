@@ -56,7 +56,8 @@ status: pronto
   correct or undo its subcategory (`src/financas/Linha.tsx::Linha`).
 - Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
   "Próxima fatura" ("Na conta" says under it when it is the balance calculated from the transactions, because
-  the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
+  the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1; and, without changing the number, when a
+  balance does not close with the transactions: `NOTA_SALDO_NAO_FECHA`, df-19vnu), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
   cash transactions, its share of what went out) and "Resumo do mês" goes back
   (`src/financas/Resumo.tsx::Resumo`). The server does the arithmetic (`GET /api/financas/resumo`); the screen
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
