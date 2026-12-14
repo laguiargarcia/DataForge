@@ -80,7 +80,9 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
     do lançado que a conta nova trouxe de novo. Os gêmeos de uma chave, nessa ordem, tomam cada um o seu par em
     cada geração mais nova, o que apareceu primeiro entre os que ainda não têm cópia e, empatando, o do mesmo
     status que a cópia (Lucas, 2026-12-14: o pendente da conta velha é o pendente que a recriação trouxe, não o
-    lançado que veio junto); vale como o par da geração mais nova que lhe deu um. A cópia volta na recriação, e o
+    lançado que veio junto); vale como o par da geração mais próxima da sua que lhe deu um, não o da
+    conta atual: com três gerações, a cópia da mais velha não herda a presença do pendente da atual, e o que
+    a do meio substituiu se liga pela substituição (df-mlv8r). A cópia volta na recriação, e o
     id que veio depois (um pendente recriado ou o lançado dele) é outro elo, que a substituição julga.
     """
     chave = ["accountId", "date", "amount", "description"]
@@ -119,7 +121,7 @@ def gemeos(versoes: pl.DataFrame) -> pl.DataFrame:
                 achados.append((copia["id"], geracao_viva, par["id"]))
     return (
         pl.DataFrame(achados, schema={"id": pl.Utf8, "geracao_viva": pl.Int64, "vale_como": pl.Utf8}, orient="row")
-        .sort("id", "geracao_viva", "vale_como")
+        .sort("id", "geracao_viva", "vale_como", descending=[False, True, False])
         .unique("id", keep="first", maintain_order=True)
         .select("id", "vale_como")
     )
