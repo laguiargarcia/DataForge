@@ -25,9 +25,13 @@ describe('porDia', () => {
 const correcoes: Correcao[] = [{ transacao_id: 'b', subcategoria: 'Mercado' }]
 
 describe('passosPara', () => {
-  it('deixa de fora a transação que já tem essa correção', () => {
-    expect(passosPara(['a', 'b'], 'Mercado', correcoes)).toEqual([{ id: 'a', subcategoria: 'Mercado' }])
-    expect(passosPara(['a', 'b'], 'Saúde', correcoes)).toHaveLength(2)
+  const a = t('a', '2026-06-30', -10), b = { ...t('b', '2026-06-30', -1), subcategoria: 'Saúde' }
+
+  it('deixa de fora a transação que já está nessa categoria, pela correção ou pelas regras', () => {
+    expect(passosPara([a, b], 'Mercado', correcoes)).toEqual([{ id: 'a', subcategoria: 'Mercado' }])
+    // A correção vale mais que a categoria publicada: b está em Mercado, e mudá-la para Saúde é uma mudança.
+    expect(passosPara([a, b], 'Saúde', correcoes)).toHaveLength(2)
+    expect(passosPara([{ ...a, subcategoria: 'Saúde' }], 'Saúde', [])).toEqual([])
   })
 })
 

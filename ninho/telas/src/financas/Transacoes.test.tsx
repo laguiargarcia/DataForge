@@ -152,9 +152,11 @@ describe('Transacoes: os dias e o lote', () => {
   const selecao = () => screen.findByRole('region', { name: 'Seleção' })
 
   /** O servidor que guarda as correções: cada PUT e DELETE muda o que a leitura das edições devolve. */
-  function comCorrecoes(iniciais: Correcao[], recusar?: string) {
+  let recusar: string | undefined   // a transação cuja gravação o servidor recusa
+  function comCorrecoes(iniciais: Correcao[], recusada?: string) {
     let correcoes = iniciais
     const gravados: string[] = []
+    recusar = recusada
     const gravar = (metodo: string) => async (opcoes?: RequestInit) => {
       const { transacao_id, subcategoria } = JSON.parse(String(opcoes?.body))
       if (transacao_id === recusar) return Response.json({ detail: 'essa transação não existe' }, { status: 404 })
@@ -164,6 +166,7 @@ describe('Transacoes: os dias e o lote', () => {
     }
     const rotas: Record<string, (opcoes?: RequestInit) => Response | Promise<Response>> = {
       [LER]: () => Response.json({ mes: '2026-06', transacoes: [transacao, b, c] }),
+      'GET api/financas/transacoes?mes=2026-05': () => Response.json({ mes: '2026-05', transacoes: [] }),
       [EDICOES]: () => Response.json({ ...edicoes(false), correcoes, categorias }),
       [`PUT ${CORRECOES}`]: gravar('PUT'),
       [`DELETE ${CORRECOES}`]: gravar('DELETE'),
@@ -217,6 +220,7 @@ describe('Transacoes: os dias e o lote', () => {
 
     const aviso = await screen.findByRole('region', { name: 'Lote' })
     expect(aviso.textContent).toContain('2 transações mudadas para Saúde.')
+    expect(document.activeElement).toBe(aviso)   // o leitor de tela lê o aviso, e o foco não cai no começo da página
     expect(gravados).toEqual(['PUT a Saúde', 'PUT b Saúde'])
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
     expect(screen.getAllByText('→ Saúde (falta aplicar)')).toHaveLength(2)
@@ -226,6 +230,7 @@ describe('Transacoes: os dias e o lote', () => {
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
     expect(gravados.slice(2)).toEqual(['DELETE a', 'PUT b Mercado'])
     expect(screen.queryByText('→ Saúde (falta aplicar)')).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Transações do mês' }))
   })
 
   it('"Selecionar" liga a seleção sem o dedo, "Todas" marca o que os filtros mostram e "Cancelar" a desliga', async () => {
@@ -260,6 +265,75 @@ describe('Transacoes: os dias e o lote', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
     expect(gravados).toEqual(['PUT a Saúde', 'DELETE a'])
+  })
+
+  it('a transação que já está na categoria não é gravada, e o desfazer que para no meio só tenta de novo o que faltou', async () => {
+    const gravados = comCorrecoes([])
+    mostrar()
+    await screen.findByText('Mercado Central')
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
+    expect((await screen.findByRole('region', { name: 'Lote' })).textContent).toContain('3 transações mudadas para Saúde.')
+
+    recusar = 'b'
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await vi.waitFor(() => expect(screen.getByRole('region', { name: 'Lote' }).textContent)
+      .toContain('Não foi possível desfazer tudo: essa transação não existe'))
+    recusar = undefined
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
+    expect(gravados.slice(3)).toEqual(['DELETE a', 'DELETE b', 'DELETE c'])
+
+    // Mudar de novo para a categoria que as regras já dão não grava nada nem deixa aviso.
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Mercado' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull())
+    expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
+    expect(gravados).toHaveLength(6)
+  })
+
+  it('o dedo que anda ou que o navegador cancela não liga a seleção; o toque longo do Android (menu de contexto) liga', async () => {
+    comCorrecoes([])
+    mostrar()
+    await screen.findByText('Mercado Central')
+    const dedo = { pointerType: 'touch', clientX: 100, clientY: 100 }
+    const meioSegundo = () => new Promise(passou => setTimeout(passou, 600))
+
+    fireEvent.pointerDown(linha('Padaria'), dedo)
+    fireEvent.pointerMove(linha('Padaria'), { ...dedo, clientY: 130 })   // está rolando a página
+    await meioSegundo()
+    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
+
+    fireEvent.pointerDown(linha('Padaria'), dedo)
+    fireEvent.pointerMove(linha('Padaria'), { ...dedo, clientY: 104 })   // o dedo parado treme
+    fireEvent.pointerCancel(linha('Padaria'), dedo)
+    await meioSegundo()
+    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
+
+    fireEvent.pointerDown(linha('Padaria'), dedo)
+    expect(fireEvent.contextMenu(linha('Padaria'))).toBe(false)   // o menu do navegador não abre
+    expect((await selecao()).textContent).toContain('1 selecionada')
+    await meioSegundo()   // o relógio do segurar não dispara de novo
+    expect(linha('Padaria').getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('trocar de mês com um lote gravando não deixa o aviso dele no mês novo', async () => {
+    comCorrecoes([])
+    const tela = render(<Transacoes mes="2026-06" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
+    await screen.findByText('Mercado Central')
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
+    tela.rerender(<Transacoes mes="2026-05" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
+    await screen.findByText('Nenhuma transação em maio de 2026.')
+    await new Promise(passou => setTimeout(passou, 50))
+    expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
   })
 
   it('com os dados de outra pessoa não há seleção: nem o botão, nem o dedo segurado', async () => {

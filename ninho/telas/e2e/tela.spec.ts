@@ -1147,9 +1147,11 @@ test('nas Transações, cada dia tem a sua soma, segurar uma linha liga a seleç
   const modulos = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
   expect(barra.y + barra.height).toBeLessThanOrEqual(modulos.y)
 
-  // Uma categoria que nenhuma das duas tem como correção: as duas mudam.
+  // Uma categoria em que nenhuma das duas está, nem pela correção nem pelas regras: as duas mudam.
   const escolha = selecao.getByLabel('Nova categoria')
-  const nova = (await escolha.locator('option:not([disabled])').allInnerTexts()).find(o => !antes.some(c => c.endsWith(`=${o}`)))!
+  const publicadas = await Promise.all([0, 1].map(n => linhas(page).nth(n).locator('[data-campo="categoria"]').innerText()))
+  const nova = (await escolha.locator('option:not([disabled])').allInnerTexts())
+    .find(o => !publicadas.includes(o) && !antes.some(c => c.endsWith(`=${o}`)))!
   await escolha.selectOption(nova)
   await selecao.getByRole('button', { name: 'Mudar' }).click()
   const aviso = page.getByRole('region', { name: 'Lote' })

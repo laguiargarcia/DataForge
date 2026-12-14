@@ -59,11 +59,15 @@ hues, with its contrast measured against the cream:
 | Dark green (entrada) | `#2f6b3a` | 5.6 : 1 | positive amounts and the tick of a bought item: the brand green, darkened |
 | Error (alerta) | `#a33b2c` | 5.8 : 1 | error text, on cream or on its own light fill `#f8e0d8` (5.2 : 1) |
 | Card (cartão) | `#fffbf2` | | the light surface of lists and cards, on cream |
-| Field (faixa) | `#f4ecda` | | the fill of a select inside a row (`src/financas/Linha.tsx:96`) and of a day's header in the transactions: the cream, a touch darker |
+| Field (faixa) | `#f4ecda` | | the fill of a select inside a row (`src/financas/Linha.tsx:96`): the cream, a touch darker |
 | Line (linha) | `#ece2cc` | | the dividers between rows and the border of fields and of the bottom bar |
-| Highlight (ativa) | `#e4ebf6` | | the light blue fill of a running-work notice (`src/financas/Transacoes.tsx:149`) and of a selected row: the brand blue, very pale |
+| Highlight (ativa) | `#e4ebf6` | | the light blue fill of a running-work notice (`src/financas/Transacoes.tsx:165`) and of a selected row: the brand blue, very pale |
 
 The last three are surface tones derived from the cream and the blue, never text (Lucas, 2026-11-30; df-f1x0).
+
+**A card that floats over a list** (the selection bar of the transactions, `src/financas/Transacoes.tsx::Transacoes`;
+df-66255) is a card with the line as its border and a soft shadow of the ink at 15 %: the only shadow of the screens,
+there because the card sits on rows of its own colour.
 
 **List colours.** A list of the Listas or the Compras module (`ninho/telas/src/listas.tsx::CORES`) fills its icon
 square with one of six light colours: the brand blue and green, and four pastels drawn beside them

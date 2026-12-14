@@ -40,7 +40,7 @@ export const OpcoesDeCategoria = ({ categorias }: Readonly<{ categorias: Categor
 ))
 
 const Marca = ({ marcada }: Readonly<{ marcada: boolean }>) => (
-  <span aria-hidden="true" className={`shrink-0 mt-0.5 w-6 h-6 rounded-[999px] flex items-center justify-center ${marcada ? 'bg-acento text-cartao' : 'border-2 border-secundario'}`}>
+  <span aria-hidden="true" className={`shrink-0 mt-0.5 w-6 h-6 rounded-[999px] flex items-center justify-center ${marcada ? 'bg-marca text-texto' : 'border-2 border-secundario'}`}>
     {marcada && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>}
   </span>
 )

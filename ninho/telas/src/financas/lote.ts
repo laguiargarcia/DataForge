@@ -26,9 +26,11 @@ export type Gravar = { corrigir: (id: string, subcategoria: string) => Promise<u
 /** `volta`: os passos que desfazem o que foi gravado; `erro`: por que parou antes do fim, ou null. */
 export type Gravado = { volta: Passo[]; erro: string | null }
 
-/** Os passos que mudam alguma coisa: uma transação que já tem essa correção fica de fora. */
-export const passosPara = (ids: string[], subcategoria: string, correcoes: Correcao[]): Passo[] =>
-  ids.filter(id => correcoes.find(c => c.transacao_id === id)?.subcategoria !== subcategoria).map(id => ({ id, subcategoria }))
+/** Os passos que mudam alguma coisa: fica de fora a transação que já está nessa categoria, pela correção dela ou,
+ * sem correção, pelas regras (o mesmo que o "Salvar" de uma linha só não deixa gravar). */
+export const passosPara = (transacoes: Transacao[], subcategoria: string, correcoes: Correcao[]): Passo[] =>
+  transacoes.filter(t => (correcoes.find(c => c.transacao_id === t.id)?.subcategoria ?? t.subcategoria) !== subcategoria)
+    .map(t => ({ id: t.id, subcategoria }))
 
 /** Grava os passos um a um e para no primeiro que falha. Desfazer é gravar a `volta`. */
 export async function gravarLote(passos: Passo[], correcoes: Correcao[], api: Gravar): Promise<Gravado> {
