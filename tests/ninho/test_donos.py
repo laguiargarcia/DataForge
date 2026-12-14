@@ -84,6 +84,30 @@ def test_marcar_o_dono_sobe_a_versao_dele_e_a_pendencia_pede_aplicar(cliente, wo
     assert _edicoes(cliente)["versao"] == antes["versao"] + 1
 
 
+def test_a_lista_diz_pendente_enquanto_uma_marca_difere_do_dono_publicado(cliente, workspace, ids):
+    """``pendente`` comes from the marks against the owner the last run stamped on dim_account, not from
+    the screen: a second read (a reload, another device) still says it (df-8x0m.23.6.8.12)."""
+    def pendente() -> bool:
+        r = cliente.get(ROTA, auth=ANA)
+        assert r.status_code == 200, r.text
+        return r.json()["pendente"]
+
+    publicados = leitura.donos_publicados(workspace)
+    assert set(publicados.values()) == {ids["ana"]}   # the demo stamped every account as ana's
+    assert pendente() is True   # the fixture took the marks away: the next run would stamp nobody
+    for conta in publicados:
+        cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": ids["ana"]}, auth=ANA)
+    assert pendente() is False
+
+    conta = next(iter(publicados))
+    cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": ids["beto"]}, auth=ANA)
+    assert (pendente(), pendente()) == (True, True)
+    cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": None}, auth=ANA)
+    assert pendente() is True
+    cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": ids["ana"]}, auth=ANA)   # back to what is published
+    assert pendente() is False
+
+
 def test_trocar_o_dono_sobe_a_versao_de_quem_perde_e_de_quem_ganha_e_tirar_so_a_de_quem_perde(cliente, workspace, ids):
     conta = _contas(cliente)[0]["account_uuid"]
     cliente.put(ROTA, json={"account_uuid": conta, "pessoa_id": ids["ana"]}, auth=ANA)

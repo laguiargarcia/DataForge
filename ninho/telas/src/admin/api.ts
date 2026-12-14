@@ -9,14 +9,15 @@ import { pedir } from '../pedido'
 
 /** Uma conta publicada; `pessoa_id` é o id do dono, ou null quando ninguém foi marcado. */
 export type Conta = { account_uuid: string; nome: string; instituicao: string; tipo: string; pessoa_id: string | null }
-export type Painel = { contas: Conta[]; pessoas: Pessoa[] }
+/** `pendente`: alguma marca ainda difere do dono que a última rodada publicou (falta aplicar). */
+export type Painel = { contas: Conta[]; pendente: boolean; pessoas: Pessoa[] }
 
 const CONTAS = 'api/admin/contas'
 
 /** As contas e as pessoas, juntas: a tela só se monta com as duas. */
 export const lerPainel = async (): Promise<Painel> => {
-  const contas = await pedir<{ contas: Conta[] }>('GET', CONTAS).then(c => c.contas)
-  return { contas, pessoas: await lerPessoas() }
+  const { contas, pendente } = await pedir<Omit<Painel, 'pessoas'>>('GET', CONTAS)
+  return { contas, pendente, pessoas: await lerPessoas() }
 }
 
 /** Diz de quem é a conta; `null` a deixa sem dono. Vale nas finanças depois do próximo "aplicar". */

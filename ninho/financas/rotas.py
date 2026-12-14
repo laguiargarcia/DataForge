@@ -508,9 +508,10 @@ _CONTAS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela p
 @rotas_admin.get(CONTAS)
 def contas_e_donos(financistas: Financistas, workspace: Workspace) -> dict:
     """Every account the pipeline published (``account_uuid``, ``nome``, ``instituicao``, ``tipo``)
-    with ``pessoa_id``, its owner's id, or null when nobody was marked. Admin only."""
+    with ``pessoa_id``, its owner's id, or null when nobody was marked; and ``pendente``, true while
+    some mark is not yet in the published tables (the next run applies it). Admin only."""
     try:
-        return {"contas": donos.listar(workspace, financistas)}
+        return donos.listar(workspace, financistas)
     except leitura.TabelaAusente as erro:
         raise _CONTAS_AUSENTES from erro
     except edicoes.Recusa as recusa:

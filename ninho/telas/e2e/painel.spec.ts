@@ -31,9 +31,9 @@ async function aplicar(contexto: BrowserContext) {
     { timeout: 120_000 }).toBe('success')
   expect((await (await contexto.request.get('api/financas/edicoes')).json()).pendente).toBe(false)
 }
-const salva = (page: Page) => page.getByText('Marca salva. Vale na próxima rodada das finanças')
+const pendente = (page: Page) => page.getByText('Há marcas que ainda não valem. Valem na próxima rodada das finanças')
 
-test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro e vê que a marca foi salva e quando vale', async ({ page }) => {
+test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro, e o aviso de marca não aplicada segue ao recarregar até o aplicar', async ({ page }) => {
   await entrar(page.context(), login)
   vigiar(page)
   const marcas: string[] = []
@@ -48,10 +48,9 @@ test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro
   const dono = contas(page).first().getByRole('combobox')
   await expect(dono.locator('option:checked')).toHaveText(login.nome)
   await expect(page.getByText(/^\d+ contas? sem dono\.$/)).toHaveCount(0)
-  await expect(salva(page)).toHaveCount(0)
 
   await dono.selectOption({ label: 'Sem dono' })
-  await expect(salva(page)).toBeVisible()
+  await expect(pendente(page)).toBeVisible()
   await expect(dono).toHaveValue('')
   await expect(page.getByText('1 conta sem dono.', { exact: true })).toBeVisible()
 
@@ -59,19 +58,22 @@ test('o admin abre o painel, vê as contas dele, tira o dono de uma, marca outro
   await expect(dono.locator('option:checked')).toHaveText(soLista.nome)
   await expect(page.getByText(/^\d+ contas? sem dono\.$/)).toHaveCount(0)
   await expect(dono).toBeEnabled()   // o PUT respondeu: o select fica travado enquanto ele corre
-  // Relido do servidor: a marca ficou gravada.
+  // Relido do servidor: a marca ficou gravada, e o aviso vem da rota, não do toque (df-8x0m.23.6.8.12).
   await page.reload()
   await expect(contas(page).first().getByRole('combobox').locator('option:checked')).toHaveText(soLista.nome)
+  await expect(pendente(page)).toBeVisible()
 
-  // Devolve a conta ao admin, para os outros testes acharem o esqueleto como estava: cada troca de dono
-  // sobe a versão das edições dela, então ainda falta aplicar.
+  // Devolve a conta ao admin, para os outros testes acharem o esqueleto como estava, e aplica: o
+  // aviso some quando as marcas e o dono publicado voltam a ser iguais.
   await contas(page).first().getByRole('combobox').selectOption({ label: login.nome })
-  await expect(salva(page)).toBeVisible()
   await expect(contas(page).first().getByRole('combobox').locator('option:checked')).toHaveText(login.nome)
   await expect(contas(page).first().getByRole('combobox')).toBeEnabled()
   // A conta vai no corpo do PUT, nunca no caminho, que o log de acesso guarda.
   expect(marcas.filter(m => m.startsWith('PUT'))).toEqual(Array(3).fill('PUT /api/admin/contas'))
   await aplicar(page.context())
+  await page.reload()
+  await expect(contas(page).first()).toBeVisible()
+  await expect(pendente(page)).toHaveCount(0)
 })
 
 test('o painel cabe numa tela grande, com o dono ao lado da conta', async ({ page }) => {
