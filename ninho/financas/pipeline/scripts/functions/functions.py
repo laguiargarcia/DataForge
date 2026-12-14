@@ -1084,9 +1084,11 @@ FETCH_REMOVALS_RULES = [
      INCOMPLETE_FETCH),
 ]
 
-# raw -> cleansed: the per-statement frame of copias_pela_fatura (df-mk25, ninho/financas/conferencias/conferencia_fatura.py).
-# Suspicious: the bill has more entries than its total and copies could explain it, but not in one way only
-# or not with a clear createdAt order, so nothing leaves; a person decides which entry is the copy.
+# raw -> cleansed: the per-statement frame of copias_pela_fatura (df-mk25, df-75ol,
+# ninho/financas/conferencias/conferencia_fatura.py), one row per bill and side (purchases or payment).
+# Suspicious: the bill has more entries or payments than its total and copies could explain it, but not in one
+# way only or not with a clear order (last fetch, then createdAt), so nothing leaves; a person decides which
+# entry is the copy.
 CARD_COPIES_RULES = [
     ("card entries that look copied and the bill does not tell which: none removed", SUSPICIOUS,
      pl.col("retida")),

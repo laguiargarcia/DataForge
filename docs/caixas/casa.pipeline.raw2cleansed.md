@@ -25,7 +25,8 @@ a path that starts with `scripts/` or `jobs/` is under `ninho/financas/pipeline/
 - `transform` also freezes `description_normalized` and the merchant key from
   `config/merchant_normalization.yaml` (`raw2cleansed.py::_norm_config_path`, df-s65), drops transactions gone
   from the latest fetch under the df-75ol rule (`::latest_fetch`) and drops the card copies that the bill
-  shows as duplicated (`::copies`, df-mk25, rule in [conferencias](casa.pipeline.conferencias.md)).
+  shows as duplicated, purchases and bill payments (`::copies`, df-mk25, df-75ol, rule in
+  [conferencias](casa.pipeline.conferencias.md)).
 - It does not build dimensions or facts ([cleansed2curated](casa.pipeline.cleansed2curated.md)).
 
 ## Rules and invariants

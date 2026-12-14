@@ -247,7 +247,7 @@ CLEANSED_TXN = dict(id=["t1"], amount=[-10.0], account_type=["BANK"], txn_type=[
                     ingested_at=["2026-01-15"], cleansed_ingested_at=["2026-01-14"])
 TOTALS = dict(id=["g"], rows_before=[1], rows_after=[1], total_before=[10.0], total_after=[10.0])
 GONE = dict(accountId=["a1"], ids_in_window=[100], ids_newly_removed=[21])
-COPIES = dict(statement_id=["f1"], candidatos=[2], removidos=[1], retida=[False])
+COPIES = dict(statement_id=["f1"], conta=["lancamentos"], candidatos=[2], removidos=[1], retida=[False])
 DIM_ACC = dict(id=["a1", "a2"], pluggy_account_id=["a1", "a2"],
                account_uuid=["bank-checking-0001", "bank-credit-0002"],
                institution=["Banco Fictício", "Banco Fictício"])

@@ -327,8 +327,8 @@ _statements = (_bills.filter(pl.col("id").is_in(kept_bill_ids(_bills, _card["cc_
 copies, per_statement = copias_pela_fatura(
     _statements, _bills.select("id", "account_uuid", "due_date"),
     _card.select(pl.col("accountId").alias("account_uuid"), "date", "amount", "categoryId", "cc_bill_id",
-                 "id", "txn_type", "createdAt"),
-    run_day())
+                 "id", "txn_type", "createdAt", pl.col("ingested_at").alias("ultima_coleta")),
+    txn_raw["ingested_at"].max())
 validate(per_statement, "cleansed.transactions vs bills", CARD_COPIES_RULES, key="statement_id")
 removed = pl.concat([removed, copies.select("id", pl.col("account_uuid").alias("accountId"))])
 kept = ~pl.col("id").is_in(removed["id"].implode())
