@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { apagarCategoria, apagarRegra, lerEdicoes, salvarCategoria, salvarRegra, type Categoria, type DeQuem, type Regra } from './api'
+import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { textoEfeito } from './efeito'
@@ -165,7 +166,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   const { carga, carregar } = useLeitura(ler, aplicados)
   const soLeitura = pessoa !== null
 
-  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'carregando') return <Esqueleto />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
@@ -176,7 +177,7 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
   }
 
   const { categorias, regras, tipos } = carga.valor
-  // Gravou: a faixa de pendência relê e a lista também, sem voltar ao "Carregando".
+  // Gravou: a faixa de pendência relê e a lista também, sem voltar ao esqueleto.
   const gravou = async <R,>(pedido: Promise<R>) => {
     const resultado = await pedido
     aoGravar()

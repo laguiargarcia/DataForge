@@ -1,4 +1,5 @@
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { Esqueleto } from '../Esqueleto'
 import { andamentoExtrato, enviarPdf, lerExtratos, pedirJobExtrato, type ExtratoGuardado } from './api'
 import { Aplicador, guardaLocal, mensagem, textoSemContato, type Fim } from './aplicar'
 import { enviarExtrato, jobDe, rotuloGuardado, textoEnvio, textoJob, type Envio, type Job } from './extratosLogica'
@@ -117,7 +118,7 @@ export function Extratos({ aoTerminar }: Props) {
       )}
 
       <section className="rounded-[20px] bg-cartao overflow-hidden" aria-label="Extratos enviados">
-        {lista.fase === 'carregando' && <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>}
+        {lista.fase === 'carregando' && <Esqueleto className="" />}
         {lista.fase === 'erro' && (
           <div className="px-4 py-6 flex flex-col gap-3 items-start">
             <p className="m-0 break-words">Não foi possível carregar os extratos: {lista.mensagem}</p>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } from './api'
+import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
 
@@ -86,7 +87,7 @@ export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pesso
     return () => { leitura.current++ }
   }, [carregar])
 
-  if (carga.fase === 'carregando') return <p className="m-0 px-4 py-6 text-secundario">Carregando…</p>
+  if (carga.fase === 'carregando') return <Esqueleto destaque />
   if (carga.fase === 'erro') {
     return (
       <div role="alert" className="rounded-[20px] bg-cartao px-4 py-6 flex flex-col gap-3 items-start">
