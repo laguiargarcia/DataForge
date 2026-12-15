@@ -331,6 +331,13 @@ test('deslizar o dedo de lado troca entre as partes de Finanças e entre os tipo
   await abrirCompras(page)
   await deslizar(page.locator('main:visible').first(), -120)
   await expect(page.getByRole('button', { name: 'Voltar para as listas' })).toBeVisible()
+
+  // Numa parte aberta pelos Ajustes, deslizar não leva às da linha.
+  await page.goto('?parte=categorias')
+  await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
+  await deslizar(page.locator('main:visible').first(), -120)
+  await deslizar(page.locator('main:visible').first(), 120)
+  await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
 })
 
 test('quem só tem a lista vê a barra sem Finanças, as Listas só com Compras, abre direto na Lista e não pede nada às finanças', async ({ browser, baseURL }) => {

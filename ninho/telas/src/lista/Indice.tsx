@@ -39,9 +39,10 @@ export function Indice({ aberta, eu, partes }: Props) {
     setListaAberta(lista)
     window.scrollTo(0, 0)
   }
-  // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts).
+  // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts); escondida pela outra
+  // parte das Listas, a lista nova não é um passo.
   useVoltar(listaAberta !== null, () => trocar(null))
-  useVoltar(criando, () => setCriando(false))
+  useVoltar(aberta && criando, () => setCriando(false))
   const acoes: AcoesDaLista<ListaDeCompras> = {
     salvar: (lista, mudancas) => alterar(() => editarLista(lista.id, mudancas)),
     marcar: (lista, marcas) => alterar(() => editarLista(lista.id, marcas), comMarcas<ListaDeCompras, Dados>(lista.id, marcas)),
@@ -54,7 +55,7 @@ export function Indice({ aberta, eu, partes }: Props) {
 
   return (
     <>
-      <IndiceDeListas titulo="Compras" oculto={listaAberta !== null} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
+      <IndiceDeListas titulo="Compras" aberta={aberta} oculto={listaAberta !== null} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, { chave: 'outras', rotulo: fixadas.length > 0 ? 'Outras' : 'Todas', listas: outras }]}
         arquivadas={arquivadas} linha={linha} icones={ICONES} acoes={acoes} abrir={trocar} partes={partes}
         criando={criando} aoCriar={() => setCriando(true)}

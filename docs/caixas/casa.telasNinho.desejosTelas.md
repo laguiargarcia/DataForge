@@ -1,6 +1,6 @@
 ---
 topic: "Tela dos desejos"
-read_when: "When changing the Desejos screens of the ninho ('Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
+read_when: "When changing the Desejos screens of the ninho (the part Desejos of 'Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
 code:
   - ninho/telas/src/desejos
 status: pronto

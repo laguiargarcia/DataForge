@@ -109,9 +109,10 @@ export function Listas({ aberta, eu, partes }: Props) {
     setListaAberta(lista)
     window.scrollTo(0, 0)
   }
-  // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts).
+  // O voltar do celular fecha a lista aberta (volta ao índice) e a lista nova (src/voltar.ts); escondida pela outra
+  // parte das Listas, a lista nova não é um passo.
   useVoltar(listaAberta !== null, () => trocar(null))
-  useVoltar(criando, () => setCriando(false))
+  useVoltar(aberta && criando, () => setCriando(false))
   const verPresentes = (ver: boolean) => {
     setVendoPresentes(ver)
     window.scrollTo(0, 0)
@@ -134,7 +135,7 @@ export function Listas({ aberta, eu, partes }: Props) {
 
   return (
     <>
-      <IndiceDeListas titulo="Desejos" partes={partes} oculto={listaAberta !== null || vendoPresentes} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
+      <IndiceDeListas titulo="Desejos" aberta={aberta} partes={partes} oculto={listaAberta !== null || vendoPresentes} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, ...grupos]} arquivadas={arquivadas}
         linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
         criando={criando} aoCriar={() => setCriando(true)}

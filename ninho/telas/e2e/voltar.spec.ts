@@ -154,6 +154,20 @@ test('a linha aberta de Transações fecha com o voltar e, escondida por outra p
   await saiuDoApp(page)
 })
 
+test('a lista nova e a edição de uma lista, escondidas pela outra parte das Listas, não são um passo', async ({ page }) => {
+  await page.goto('?tela=listas')
+  await expect(titulo(page, 'Compras')).toBeVisible()
+  await page.getByRole('button', { name: 'Editar Mercado' }).click()
+  await expect(page.getByRole('form', { name: 'Editar Mercado' })).toBeVisible()
+  await page.getByRole('button', { name: '+ Nova lista' }).click()
+  await expect(page.getByRole('form', { name: 'Nova lista' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
+  await expect(titulo(page, 'Desejos')).toBeVisible()
+  // Nada aberto à vista: o voltar sai das Listas para o módulo inicial.
+  await voltar(page)
+  await expect(titulo(page, 'Transações')).toBeVisible()
+})
+
 test('nas Categorias, o voltar fecha a linha aberta e o seguinte leva aos Ajustes', async ({ page }) => {
   await page.goto('?parte=categorias')
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })

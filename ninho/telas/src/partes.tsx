@@ -41,7 +41,9 @@ export function useTrocaDePartes<T extends string>(partes: readonly Parte<T>[], 
     const el = conteudo.current
     // Sem animação fora de um navegador (o jsdom não tem `animate`) e para quem pede menos movimento.
     if (de < 0 || indice < 0 || !el?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    el.animate([{ transform: `translateX(${Math.sign(indice - de) * 48}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
+    // Anda pelo `left` de um relative, não por transform: um transform prenderia os fixos de dentro (o "+ Nova lista").
+    const lado = Math.sign(indice - de) * 48
+    el.animate([{ position: 'relative', left: `${lado}px`, opacity: 0 }, { position: 'relative', left: '0', opacity: 1 }],
       { duration: 200, easing: 'ease-out' })
   }, [indice])
   const gesto = {

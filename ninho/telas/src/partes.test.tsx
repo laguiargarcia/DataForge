@@ -29,6 +29,7 @@ function Tela({ camada = false }: Readonly<{ camada?: boolean }>) {
       <main ref={conteudo} {...gesto}>
         <p>{atual}</p>
         <input aria-label="Campo" />
+        <div data-testid="larga" style={{ overflowX: 'auto' }}><span>larga</span></div>
       </main>
     </>
   )
@@ -67,9 +68,13 @@ describe('useTrocaDePartes', () => {
     deslizar(conteudo, 100)
     expect(screen.getByText('a')).toBeTruthy()
   })
-  it('não troca a partir de um campo nem com uma camada aberta no módulo', () => {
+  it('não troca a partir de um campo, de dentro do que rola de lado, nem com uma camada aberta no módulo', () => {
     montar()
     deslizar(screen.getByRole('textbox', { name: 'Campo' }), -100)
+    expect(screen.getByText('a')).toBeTruthy()
+    const larga = screen.getByTestId('larga')   // o jsdom não mede: a largura que passa da caixa é dada aqui
+    Object.defineProperties(larga, { scrollWidth: { value: 500 }, clientWidth: { value: 300 } })
+    deslizar(screen.getByText('larga'), -100)
     expect(screen.getByText('a')).toBeTruthy()
     cleanup()
     montar(true)

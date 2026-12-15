@@ -256,6 +256,8 @@ function LinhaDaLista<L extends ListaBase>({ lista, linha, editando, alternar, f
 type Secao<L> = { chave: string; rotulo: string; listas: L[] }
 
 type IndiceProps<L extends ListaBase> = Readonly<{
+  /** A tela está à vista: escondida (pela outra parte das Listas), a lista em edição não é um passo do voltar. */
+  aberta: boolean
   titulo: string; oculto: boolean; carga: Carga<unknown>; falha: string | null; ocupado: boolean; tentar: () => void
   secoes: Secao<L>[]; arquivadas: L[]; linha: (lista: L, chave: string) => Linha; icones: readonly string[]
   acoes: AcoesDaLista<L>; abrir: (lista: L) => void
@@ -270,9 +272,9 @@ type IndiceProps<L extends ListaBase> = Readonly<{
  * abrir, desarquivar ou apagar a vazia). Uma lista editada por vez; abrir uma lista fecha a edição.
  * Quem a monta guarda se a lista nova está aberta (`criando`) e dá o formulário dela (`novaLista`). */
 export function IndiceDeListas<L extends ListaBase>(props: IndiceProps<L>) {
-  const { titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo, partes } = props
+  const { aberta, titulo, oculto, carga, falha, ocupado, tentar, secoes, arquivadas, linha, icones, acoes, abrir, criando, aoCriar, novaLista, topo, partes } = props
   const [editando, setEditando] = useState<string | null>(null)
-  useVoltar(editando !== null, () => setEditando(null))
+  useVoltar(aberta && editando !== null, () => setEditando(null))
 
   const linhas = (listas: readonly L[], chave: string, rotulo: string) => (
     <ul aria-label={rotulo} className="m-0 p-0 list-none rounded-[20px] bg-cartao overflow-hidden">
