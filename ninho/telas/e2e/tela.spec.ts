@@ -265,14 +265,22 @@ test('o seletor de mês só oferece os meses que existem', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Mês anterior' })).toBeDisabled()
 })
 
-test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês, e recarregar a leva ao mês de hoje', async ({ page }) => {
+test('a barra embaixo abre a Lista, e a volta a Finanças é ao Resumo do mês de hoje; os Ajustes por cima não mudam nada', async ({ page }) => {
   const barra = page.getByRole('navigation', { name: 'Módulos' })
   const botao = (rotulo: string) => barra.getByRole('button', { name: rotulo, exact: true })
+  const ajustes = page.getByRole('button', { name: 'Ajustes', exact: true }).first()
+  const fecharAjustes = page.getByRole('button', { name: 'Voltar', exact: true })
   await abrirNoMes(page, 'Transações')
   await expect(botao('Finanças')).toHaveAttribute('aria-current', 'page')
   await expect(botao('Listas')).not.toHaveAttribute('aria-current')
   await expect(linhas(page).first()).toBeVisible()
   await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await expect(mes(page)).toHaveValue('2026-05')
+
+  // Os Ajustes abrem por cima: fechá-los devolve a parte e o mês.
+  await ajustes.click()
+  await fecharAjustes.click()
+  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
   await expect(mes(page)).toHaveValue('2026-05')
 
   await botao('Listas').click()
@@ -284,10 +292,21 @@ test('a barra embaixo abre a Lista e volta para Finanças no mesmo mês, e recar
   await expect(page).toHaveURL(/\?tela=listas$/)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
+  // Deixar Finanças esquece a parte e o mês (df-0pqkt).
   await botao('Finanças').click()
-  await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
-  await expect(mes(page)).toHaveValue('2026-05')
-  await expect(linhas(page).first()).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(mes(page)).toHaveValue(MES)
+
+  // Uma parte pedida pelos Ajustes de outro módulo abre essa parte.
+  await page.getByRole('button', { name: 'Mês anterior' }).click()
+  await botao('Listas').click()
+  await ajustes.click()
+  await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: 'Categorias', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
+  await fecharAjustes.click()
+  await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
+  await expect(mes(page)).toHaveValue(MES)
 
   // Recarregar fica na mesma tela, no índice; Finanças volta ao Resumo do mês de hoje (df-ys7ut).
   await botao('Listas').click()
