@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef } from 'react'
 // botão de voltar do Android e o gesto do iPhone desfazem um passo por vez e só então saem do app. Um
 // passo é uma camada aberta do módulo na tela (uma lista, um desejo, um editor, um detalhe: o que tem o
 // seu Voltar ou Fechar), da última aberta para a primeira; sem camada, um módulo que não é o inicial
-// volta ao inicial. A parte de Finanças e o mês não são passos: mudam o endereço sem entrar no histórico.
+// volta ao inicial. A parte de Finanças e o mês não são passos (nem ficam no endereço, df-ys7ut).
 //
 // O histórico guarda no máximo uma entrada a mais, a "guarda", acima da entrada da página, enquanto há
 // o que desfazer: o voltar tira a guarda (um popstate), este módulo desfaz um passo e, se ainda sobra o
@@ -71,7 +71,7 @@ function aoVoltar() {
   sincronizar()
 }
 
-/** Muda o ?tela=, o ?parte=, o ?mes= ou o ?pessoa= sem criar entrada no histórico. */
+/** Muda o ?tela= ou o ?pessoa= sem criar entrada no histórico. */
 export function mudarEndereco(mudar: (parametros: URLSearchParams) => void) {
   const parametros = new URLSearchParams(busca)
   mudar(parametros)

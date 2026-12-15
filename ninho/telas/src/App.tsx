@@ -156,7 +156,7 @@ export function App() {
   const tela = telaAberta(modulos, escolhida)
   const inicial = modulos[0]?.id
 
-  // Só o ?tela= é da casca: o resto do endereço (o ?mes= das finanças) fica, e a volta acha o mesmo mês.
+  // Só o ?tela= é da casca: o resto do endereço (o ?pessoa= das finanças) fica como está.
   useEffect(() => {
     if (tela === null) return
     mudarEndereco(endereco => {

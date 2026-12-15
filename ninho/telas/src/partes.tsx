@@ -29,7 +29,7 @@ function deOutro(alvo: EventTarget, tela: Element) {
  * gesto não troca nada. */
 export function useTrocaDePartes<T extends string>(partes: readonly Parte<T>[], atual: T, escolher: (id: T) => void) {
   const modulo = useContext(ModuloDaTela)
-  const conteudo = useRef<HTMLElement>(null)
+  const conteudo = useRef<HTMLDivElement>(null)
   const inicio = useRef<{ x: number; y: number } | null>(null)
   const indice = partes.findIndex(p => p.id === atual)
   const anterior = useRef(indice)

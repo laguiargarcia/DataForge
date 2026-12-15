@@ -30,10 +30,10 @@ export function TelaDeListas({ aberta, eu }: Readonly<{ aberta: boolean; eu: Eu 
   const { conteudo, gesto } = useTrocaDePartes(tipos, tipo, setTipo)
   const linha = tipos.length > 1 && <LinhaDePartes rotulo="Tipos de lista" partes={tipos} atual={tipo} escolher={setTipo} />
   return (
-    <section ref={conteudo} {...gesto}>
+    <div ref={conteudo} {...gesto}>
       {tipos.map(({ id, Tela }) => (
         <div key={id} hidden={id !== tipo}><Tela aberta={aberta && id === tipo} eu={eu} partes={linha} /></div>
       ))}
-    </section>
+    </div>
   )
 }
