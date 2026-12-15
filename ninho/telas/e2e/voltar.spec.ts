@@ -112,7 +112,7 @@ test('trocar de módulo não empilha, a edição de uma lista fecha com o voltar
   await expect(titulo(page, 'Listas')).toBeVisible()
   await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
   await expect(titulo(page, 'Compras')).toBeVisible()
-  // Segurar a linha abre a edição (df-2cxyr).
+  // Segurar a linha abre a edição (df-2cxyr): o índice não tem lápis.
   await page.getByRole('button', { name: 'Mercado', exact: true }).hover()
   await page.mouse.down()
   const edicao = page.getByRole('form', { name: 'Editar Mercado' })
