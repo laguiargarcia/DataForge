@@ -87,10 +87,11 @@ status: pronto
   only formats. A figure that is null shows "—"; a month with no data shows "Nada saiu neste mês."; `parcela`
   null hides the share; the bar's `largura` (0 to 1, floor 0) gets a minimum visible width of 3 %
   (`src/financas/formato.ts::larguraDaBarra`, `::percentual`). Moving to another month reloads it and closes the detail, and so does the end of an apply (`aplicados`). The detail opens scrolled to the top with the focus on "Resumo do mês".
-- Investimentos (df-jppv.6): the Investido on top and every published holding below, the ones that count in
-  the Investido first (`src/financas/Investimentos.tsx::Investimentos`, `src/financas/api.ts::lerInvestimentos`).
+- Investimentos (df-jppv.6): the Investido on top and every active holding below (the server sends only the ones
+  that count in the Investido and are worth more than zero, df-5tb8h), larger value first
+  (`src/financas/Investimentos.tsx::Investimentos`, `src/financas/api.ts::lerInvestimentos`).
   A row shows the name (the person's alias, else the published name), the institution, the type and the
-  due date the holding has, "fora do Investido" for one that does not count, and its value
+  due date the holding has, and its value
   (`src/financas/investimentosLogica.ts::titulo`, `::detalhe`). Tapping a row opens the alias: "Salvar"
   (`src/financas/api.ts::apelidar`; disabled while the text is empty or over 80 characters, `src/financas/investimentosLogica.ts::apelidoValido`) and, for a holding
   that has one, "Tirar apelido" (`src/financas/api.ts::tirarApelido`). The holding goes in the body of the request, never in the
@@ -98,8 +99,8 @@ status: pronto
   (`src/financas/investimentosLogica.ts::esperaAplicar`), and the open form shows "Nome publicado: ..." meanwhile. A refusal of the server shows in
   the form with the text kept. A write calls `aoGravar` like the Categorias, so "Há edições não aplicadas"
   shows without reloading; the list re-reads after each write and when an apply ends, like the
-  Categorias (`src/financas/leitura.ts::useLeitura`). No holding shows
-  "Nenhum investimento ainda. Eles chegam com a rodada das finanças."; a failed read offers "Tentar de novo".
+  Categorias (`src/financas/leitura.ts::useLeitura`). No active holding shows
+  "Nenhum investimento ativo."; a failed read offers "Tentar de novo".
 - Categorias: the person's rules (pattern in the description to subcategory) and dictionary (subcategory,
   category, type) as two lists; tapping a row opens its form, "Adicionar regra" / "Adicionar categoria"
   opens an empty one. Create, change and delete (`src/financas/api.ts::salvarCategoria`, `::apagarCategoria`,

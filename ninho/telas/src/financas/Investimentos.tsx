@@ -2,13 +2,13 @@ import { useCallback, useState } from 'react'
 import { apelidar, lerInvestimentos, tirarApelido, type DeQuem, type Holding } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
-import { brl, brlOuTraco } from './formato'
+import { brl } from './formato'
 import { APELIDO_MAXIMO, apelidoValido, detalhe, esperaAplicar, titulo } from './investimentosLogica'
 import { useLeitura } from './leitura'
 import { useVoltar } from '../voltar'
 
-// A parte Investimentos do módulo finanças (df-jppv.6): o Investido e cada holding publicado com o
-// valor, os que contam no Investido primeiro. Tocar num holding abre o apelido, o nome que a pessoa
+// A parte Investimentos do módulo finanças (df-jppv.6): o Investido e cada holding ativo com o
+// valor, o maior primeiro (o servidor só manda os ativos, df-5tb8h). Tocar num holding abre o apelido, o nome que a pessoa
 // dá a ele: gravar e tirar valem na hora no servidor, o nome publicado só muda no próximo Aplicar
 // (a faixa "Há edições não aplicadas", em Transacoes.tsx, aparece por `aoGravar`), e até lá a linha
 // mostra o apelido com "vale depois do Aplicar". Com os dados de outra pessoa só lê: nenhum holding abre.
@@ -66,7 +66,7 @@ function Conteudo({ h }: Readonly<{ h: Holding }>) {
         <span className="text-[14px] text-secundario break-words">{detalhe(h)}</span>
         {esperaAplicar(h) && <span className="text-[14px] text-acento">vale depois do Aplicar</span>}
       </span>
-      <span className={`font-semibold whitespace-nowrap tabular-nums ${h.conta_no_investido ? '' : 'text-secundario'}`}>{brlOuTraco(h.valor)}</span>
+      <span className="font-semibold whitespace-nowrap tabular-nums">{brl(h.valor)}</span>
     </>
   )
 }
@@ -112,7 +112,7 @@ export function Investimentos({ pessoa, aplicados, aoGravar }: Readonly<{
       <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label="Investimentos">
         <h2 className="m-0 mx-4 mb-1 text-[16px] font-semibold">Cada investimento</h2>
         {!soLeitura && <p className="m-0 mx-4 mb-2 text-[14px] text-secundario">Toque num deles para dar um apelido; o nome muda depois do Aplicar.</p>}
-        {holdings.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum investimento ainda. Eles chegam com a rodada das finanças.</p>}
+        {holdings.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhum investimento ativo.</p>}
         <ul className="m-0 p-0 list-none">
           {holdings.map(h => (
             <li key={h.holding_uuid} className="border-t border-linha">

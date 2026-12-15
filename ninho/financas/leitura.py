@@ -56,7 +56,7 @@ COLUNAS_CONTAS = {"account_uuid": "account_uuid", "name": "nome", "institution":
 # The holdings the Investimentos screen lists: the published column and the name the route gives it.
 HOLDINGS = "report_investimentos_holdings"
 COLUNAS_HOLDINGS = {"holding_uuid": "holding_uuid", "name": "nome", "institution": "instituicao", "subtype": "subtipo",
-                    "due_date": "vencimento", "current_value": "valor", "conta_no_investido": "conta_no_investido"}
+                    "due_date": "vencimento", "current_value": "valor"}
 
 # What the classification reads whole, and the version of the edits the pipeline last applied.
 FATOS = "fact_transaction"
@@ -284,13 +284,14 @@ def donos_pelo_id_pluggy(workspace: Path) -> dict[str, str | None] | None:
         return None
 
 
-def holdings_publicados(workspace: Path, dono: str | None) -> list[dict]:
-    """The holdings of ``dono`` in the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
-    ``instituicao``, ``subtipo``, ``vencimento``, ``valor``, ``conta_no_investido``): the ones in the
-    Investido first, larger value first."""
+def holdings_ativos(workspace: Path, dono: str | None) -> list[dict]:
+    """The active holdings of ``dono`` in the published ``report_investimentos_holdings`` (``holding_uuid``, ``nome``,
+    ``instituicao``, ``subtipo``, ``vencimento``, ``valor``), larger value first: the ones that count in the
+    Investido and are worth more than zero (the bank keeps sending a fully withdrawn holding, worth 0; df-5tb8h)."""
     return _ler(workspace, HOLDINGS, lambda t: (
-        t.filter(_de(dono)).select(list(COLUNAS_HOLDINGS)).rename(COLUNAS_HOLDINGS)
-        .sort(["conta_no_investido", "valor", "holding_uuid"], descending=[True, True, False], nulls_last=True))).to_dicts()
+        t.filter(_de(dono) & pl.col("conta_no_investido") & (pl.col("current_value") > 0))
+        .select(list(COLUNAS_HOLDINGS)).rename(COLUNAS_HOLDINGS)
+        .sort(["valor", "holding_uuid"], descending=[True, False]))).to_dicts()
 
 
 def conferencia_saldo(workspace: Path, dono: str | None) -> list[dict] | None:

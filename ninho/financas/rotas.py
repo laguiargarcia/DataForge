@@ -579,9 +579,9 @@ _HOLDINGS_AUSENTES = HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, f"tabela
 @rotas.get("/investimentos")
 def listar_investimentos(dono: DeQuem, financistas: Financistas,
                          workspace: Workspace) -> dict:
-    """Every holding of the person the pipeline published (``holding_uuid``, ``nome``, ``instituicao``, ``subtipo``,
-    ``vencimento``, ``valor``, ``conta_no_investido``) with ``apelido``, the alias the person saved
-    (applied or not) or null, and ``investido``, the sum of the ones that count."""
+    """Every active holding of the person the pipeline published (``holding_uuid``, ``nome``, ``instituicao``,
+    ``subtipo``, ``vencimento``, ``valor``) with ``apelido``, the alias the person saved (applied or not) or
+    null, and ``investido``, their sum."""
     try:
         return investimentos.listar(workspace, dono, financistas)
     except leitura.TabelaAusente as erro:

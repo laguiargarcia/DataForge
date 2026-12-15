@@ -146,15 +146,15 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   judge the age: the screen does.
   Beside it, the backup job's `backup.json` (`avisos.py::backup`, df-fghwr): read here for the admin's
   `GET /api/admin/saude` ([Núcleo do servidor](casa.ninho.servidor.md)), not for a finance route.
-- Lists the person's holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
+- Lists the person's active holdings the pipeline published (`report_investimentos_holdings`) and keeps the alias the logged person
   gives one (`GET /api/financas/investimentos`, `PUT` and `DELETE /api/financas/investimentos/apelido`;
-  `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_publicados`; df-jppv.5).
-  The list answers `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor,
-  conta_no_investido}], "investido"}`: the ones in the Investido first, larger value first; `nome` is the published
-  name, `apelido` the one she saved (applied or not) or null; `investido` is the sum of the ones that count, the same
-  number as the summary's. The alias goes in the body (`{"holding_uuid", "apelido"}`; the `DELETE` takes
+  `ninho/financas/investimentos.py::listar`, `::apelidar`, `::tirar_apelido`, `leitura.py::holdings_ativos`; df-jppv.5).
+  The list answers `{"holdings": [{holding_uuid, nome, apelido, instituicao, subtipo, vencimento, valor}], "investido"}`:
+  only the active ones, those that count in the Investido and are worth more than zero (the bank keeps sending a fully
+  withdrawn holding, worth 0; df-5tb8h), larger value first; `nome` is the published name, `apelido` the one she
+  saved (applied or not) or null; `investido` is their sum, the same number as the summary's. The alias goes in the body (`{"holding_uuid", "apelido"}`; the `DELETE` takes
   `{"holding_uuid"}`), never in the path. It is an edit of hers: her version goes up and an "apply" publishes it as
-  the holding's name. Refusals: 404 a holding that is not published or is another person's or, on `DELETE`, one with no alias of hers; 422
+  the holding's name. Refusals: 404 a holding that is not an active one of hers or, on `DELETE`, one with no alias of hers; 422
   an empty alias or one over 80 characters, and a fixed 422 that does not say the body back when a field is missing;
   503 while the table is not published.
 - Lists every published account (`dim_account`) with its owner and sets, changes or clears the owner, for the admin
