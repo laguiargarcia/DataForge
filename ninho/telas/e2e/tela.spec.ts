@@ -2149,7 +2149,7 @@ test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira d
   expect(new Set(inicial.map(t => t.anomes_key)).size, 'a fila do dado sintético tem mais de um mês').toBeGreaterThan(1)
   expect(n).toBe(inicial.length)
   try {
-    await page.goto(`?parte=resumo&mes=${MES}`)
+    await abrirNoMes(page)   // o Resumo é onde Finanças abre
     await contagem(page, n).click()   // de outra parte: abre a fila na parte Transações
     await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Mês' })).toHaveCount(0)
@@ -2175,7 +2175,7 @@ test('tocar em "N para revisar" abre a fila de todos os meses; "Revisado" tira d
     await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Mês' })).toBeVisible()
     await contagem(page, n).click()
-    await page.reload()   // a fila não se liga sozinha ao recarregar
+    await recarregar(page, 'Transações')   // a fila não se liga sozinha ao recarregar
     await expect(page.getByRole('heading', { name: 'Transações', exact: true })).toBeVisible()
   } finally {
     await devolver(page, inicial.map(t => t.id))
@@ -2186,7 +2186,7 @@ test('na fila, a barra de seleção marca vários como revisados de uma vez e o 
   const inicial = await fila(page)
   const n = await paraRevisar(page)
   try {
-    await page.goto(`?mes=${MES}`)
+    await abrirNoMes(page)
     await contagem(page, n).click()
     await expect(naFila(page)).toHaveCount(n)
     await naFila(page).first().getByRole('button').first().hover()
@@ -2231,7 +2231,7 @@ test('com os dados de outra pessoa a contagem aparece e não há controle de rev
   const item = { id: 'x1', date: `${MES}-10`, anomes_key: 202606, description_normalized: 'Padaria Ficticia', amount_signed: -9, account_type: 'Conta', categoria: 'Essencial', subcategoria: 'Mercado', corrigida: false, revisado: false }
   await page.route('**/api/financas/transacoes**', r => r.fulfill({ json: { mes: MES, transacoes: [item] } }))
   await page.route('**/api/financas/revisoes**', r => r.fulfill({ json: { para_revisar: 4 } }))
-  await page.goto(`?mes=${MES}&pessoa=${outra}`)
+  await abrirNoMes(page, 'Transações', `?pessoa=${outra}`)
   await expect(page.getByText('· 4 para revisar')).toBeVisible()
   await expect(page.getByRole('button', { name: /para revisar/ })).toHaveCount(0)
   await expect(linhas(page)).toHaveCount(1)
@@ -2246,7 +2246,7 @@ test('numa janela de PC o alerta de dado velho ocupa a largura da coluna e a con
   await page.route('**/api/financas/avisos', r => r.fulfill({ json: { avisos: [], ultima_rodada_boa: haTresDias } }))
   await page.route('**/api/financas/revisoes', r => r.fulfill({ json: { para_revisar: 3 } }))
   await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('?parte=conferencia')   // a coluna larga: a das Transações é mais estreita que o texto do alerta
+  await abrirParte(page, 'Conferência')   // pelos Ajustes; a coluna larga: a das Transações é mais estreita que o texto do alerta
   const velho = page.getByRole('alert').filter({ hasText: /^Atualizado em \d{2}\/\d{2} às \d{2}:\d{2}: os dados podem estar velhos\.$/ })
   await expect(velho).toBeVisible()
   await expect(page.getByRole('button', { name: '· 3 para revisar' })).toBeVisible()

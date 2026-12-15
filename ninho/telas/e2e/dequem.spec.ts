@@ -314,7 +314,7 @@ test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço
 test('trocar "De quem" com a fila de revisão aberta volta ao mês, sem ler a fila da outra pessoa', async ({ page }) => {
   await entrar(page.context(), login)
   vigiar(page)
-  await page.goto(`?mes=${MES}`)
+  await abrirNoMes(page)
   await page.getByRole('button', { name: /para revisar$/ }).click()
   await expect(page.getByRole('heading', { name: 'Para revisar', exact: true })).toBeVisible()
   const feitos = pedidos(page)
