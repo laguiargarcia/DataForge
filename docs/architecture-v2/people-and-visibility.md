@@ -1,6 +1,6 @@
 ---
-topic: People-and-visibility contract (who logs in to ninho, how, and what each person may open)
-read_when: Changing login, adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift)
+topic: People-and-visibility contract (who uses ninho, how the server knows who it is, and what each person may open)
+read_when: Changing how a person says who they are (the session), adding a person, deciding which module or which data a person sees, marking data as someone's or shared, saying which bank account is whose or what the admin sees, or building anything that depends on who is using the app (the wishlist's three parts, the surprise gift)
 related_issues: [df-8x0m.23.6, df-8x0m.23.6.8, df-8x0m.23.31, df-8x0m.23.22, df-8x0m.23.23, df-8x0m.23]
 code:
   - ninho/__main__.py
@@ -9,28 +9,33 @@ status: pronto
 
 # People-and-visibility contract: house server ↔ the people who use it
 
-A starting plan, not a frozen spec (see `README.md`). Until now ninho had one shared password
-(`NINHO_SENHA`): whoever had it opened everything, finances included, and the name typed at login was
-only a label. This contract replaces it with people.
+A starting plan, not a frozen spec (see `README.md`). ninho first had one shared password
+(`NINHO_SENHA`), then a name and a password per person (df-8x0m.23.6). Since df-szrn9 (Lucas,
+2026-12-14) there is no password at all: ninho runs on his PC and is reached only inside the house's
+private network (the VPN), so a password protected nothing the network does not. What stays is the
+people: who is using the app decides what it shows.
 
 ## What crosses
 
-- **A person** is a row of the table `pessoas` in the app database (`NINHO_BANCO`): a login name, the
-  hash of a password, and the list of modules the person may open. There are two, Lucas's and hers.
+- **A person** is a row of the table `pessoas` in the app database (`NINHO_BANCO`): a name, the
+  list of modules the person may open and the admin mark. There are two, Lucas's and hers.
   It is a table, not two constants, because the code is public and someone else may run it.
-- **Login** is a screen of ninho: a form with the person's name and password, which the phone's
-  password manager fills. The server checks them once and opens a **session** (below); the password
-  is not sent again. There is no HTTP Basic: the browser's own box never shows, and a request
-  carrying an `Authorization: Basic` header is a request without a login.
-- **No sign-up screen.** People are created, and a password is changed, by a command run on the
-  server machine. The password is typed at the command's prompt, never given as an argument.
+- **Saying who you are** is a screen of ninho, "Quem é você?": one button per person of the house,
+  and one touch opens a **session** (below) that the device keeps. Nothing is typed and nothing is
+  checked: anyone inside the network may pick any person. So what is hidden from a person (the
+  surprise gift, a hidden list, the other's finances; below) is hidden from who the device says it
+  is, and rests on trust between the people of the house (accepted by Lucas, df-szrn9). There is no
+  HTTP Basic: the browser's own box never shows, and a request carrying an `Authorization: Basic`
+  header is a request without a session.
+- **No sign-up screen.** People are created by a command run on the server machine
+  (`python -m ninho pessoas criar`). A person changes their own name in the screen's settings.
 - **What a route gets from the server:** the person who is calling. A module's routes answer only to
   a person who has that module; anyone else gets 403.
-- **What the screen gets:** one route that says who is logged in and which modules they have; the
+- **What the screen gets:** one route that says whose the session is and which modules they have; the
   bottom bar shows only those.
 - **The people of the house.** The server hands a module that needs them the list of people, id and
-  name only, and gives the same list to the screen (`GET /api/pessoas`, to anyone logged in). Never
-  the hash, never the modules of someone else.
+  name only, and gives the same list to the screen (`GET /api/pessoas`, to anyone, with or without a
+  session: "Quem é você?" reads it). Never the modules of someone else.
 - **Marking data as someone's.** A module that separates data by person stores the person's id, or
   nothing for "shared by both" (first user: the wishlist's three parts, df-8x0m.23.22).
 - **Inside finances there is no "shared".** Each person sees only their own bank accounts and what
@@ -252,16 +257,15 @@ children of df-8x0m.23.6.8.
 
 ## The session
 
-Why: the iPhone's home-screen app does not keep HTTP Basic credentials between openings, shows the
-native box slowly, and the iCloud Passwords cannot fill it (df-8x0m.23.31).
+Why a session and not HTTP Basic: the iPhone's home-screen app does not keep HTTP Basic credentials
+between openings and shows the native box slowly (df-8x0m.23.31). Why it has no password: df-szrn9
+(above). The session is what makes each device remember who uses it.
 
-- **Entering.** `POST /api/entrar` with the JSON `{"nome": ..., "senha": ...}`. Right: 204 and the
-  cookie. Wrong password, unknown name or an empty field: the same 401, with no cookie and no
-  `WWW-Authenticate` header. It costs one scrypt either way. A body out of shape gets a fixed 422
-  that does not say back what was sent (it would be the password). The session opens only while
-  the stored hash is still the one the password was checked against, in one write transaction with
-  the check: a password changed during a login opens nothing. Logging in again from a browser that
-  holds a session ends that one.
+- **Entering.** `POST /api/entrar` with the JSON `{"nome": ...}`, the name of a person of the
+  house in any case. Right: 204 and the cookie. An unknown or empty name: 401, with no cookie and no
+  `WWW-Authenticate` header. Finding the person and opening the session are one write transaction
+  (`ninho/servidor/pessoas.py::abrir_sessao`). Entering again from a browser that holds a session
+  ends that one.
 - **The cookie** is `ninho_sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age` of
   90 days. Its value is a random token (at least 32 bytes from `secrets`), which means nothing by
   itself.
@@ -271,55 +275,62 @@ native box slowly, and the iCloud Passwords cannot fill it (df-8x0m.23.31).
 - **Life.** 90 days from the last use (decided by Lucas on 2026-11-24). A request with a live session pushes the
   expiry to 90 days from now and sends the cookie again, at most once a day per session, so a
   normal request writes nothing. The cookie goes with whatever the route answers, an error
-  included. An expired session is a request without a login, and its row is deleted.
-- **Every `/api/` route but `/api/entrar` and `/api/sair`** (which answers 204 without one,
+  included. An expired session is a request without a session, and its row is deleted.
+- **Every `/api/` route but `/api/entrar`, `/api/pessoas` and `/api/sair`** (which answers 204 without one,
   `ninho/servidor/app.py::encerrar_sessao`) needs a live session: 401 without one, with no
   `WWW-Authenticate` header (it is what makes a browser show its box). The person of the session is
   read from `pessoas` on every request: a module taken from someone stops answering at once, and a
   person deleted has no session.
 - **The files of the screen** (`/`, its scripts, styles and icons) are open to anyone: they hold no
-  data, the code is public, and the login form has to load before there is a login.
+  data, the code is public, and "Quem é você?" has to load before there is a session.
 - **Leaving.** `POST /api/sair` deletes the session's row and clears the cookie: 204, also when
   there was no session.
-- **A password changed** (`python -m ninho pessoas senha`) deletes every session of that person.
-  `python -m ninho pessoas sair <nome>` does only that: the answer to a lost phone.
+- **`python -m ninho pessoas sair <nome>`** deletes every session of that person: every device
+  asks "Quem é você?" again.
 - **A request made by another site** carries no cookie (`SameSite=Strict`), and the routes that
   write take JSON; there is no separate CSRF token.
-- **The screen** asks who is logged in (`GET /api/eu`); a 401 there, or from any later call, shows
-  the login form in place of the modules. The form's fields carry `autocomplete="username"` and
-  `autocomplete="current-password"`. The screen has a way out ("Sair").
+- **The screen** asks whose the session is (`GET /api/eu`); a 401 there, or from any later call,
+  shows "Quem é você?" in place of the modules.
 
 ## Owners
 
-- The server owns `pessoas` and the password check. A module never reads a password or the table;
-  it receives the person.
-- The command that creates a person or changes a password is the only other writer of `pessoas`.
-  It runs on the server machine, as whoever operates it.
+- The server owns `pessoas` and the sessions. A module never reads the table; it receives the person.
+- The command that creates a person is the only other writer of `pessoas`. It runs on the server
+  machine, as whoever operates it.
 
 ## Check
 
 - Route tests with two people: each module answers 200 to a person who has it, 403 to one who does
-  not, 401 without a valid login. `tests/ninho/test_rotas_protegidas.py` checks, from the app's own
-  routes, the 401 and 403 of every module and admin route and the 401 of `/api/eu` and `/api/pessoas`.
-- A wrong password, an unknown name and an empty field all answer the same 401 at `/api/entrar`.
-- No answer of the server carries `WWW-Authenticate`; an `Authorization: Basic` header with a right
-  name and password gets 401.
+  not, 401 without a session. `tests/ninho/test_rotas_protegidas.py` checks, from the app's own
+  routes, the 401 and 403 of every module and admin route and the 401 of `/api/eu`.
+- An unknown name and an empty one answer the same 401 at `/api/entrar`.
+- No answer of the server carries `WWW-Authenticate`; an `Authorization: Basic` header with a
+  person's name gets 401.
 - The cookie has `HttpOnly`, `Secure`, `SameSite=Strict` and the 90 days; the table holds the hash
   of the token, not the token.
-- A session used after its expiry, after `sair`, after the person's password changed or after the
-  person was deleted answers 401. A session used within its life is pushed forward.
-- The stored hash is never the password, and no route returns it.
+- A session used after its expiry, after `sair` or after the person was deleted answers 401. A
+  session used within its life is pushed forward.
+- A database from when there was a password loses the column of its hashes on first use and keeps
+  its people and their sessions (`tests/ninho/test_pessoas.py`).
 - The module list of the "who am I" route matches what the routes allow.
 - Data hidden from a person: the answers that person gets are byte-for-byte the same with the
   hidden data and without it (the surprise gift, above).
 
 ## Left to the implementer
 
-The hash function (from the standard library, slow on purpose, with a salt per person), the shape
-of the command, the names of columns, how the cookie is sent again when the session is pushed
-forward, when expired rows are swept, and whether `/api/entrar` slows repeated wrong tries.
+The shape of the command, the names of columns, how the cookie is sent again when the session is
+pushed forward and when expired rows are swept.
 
 ## Decision
+
+Lucas, 2026-12-14 (df-szrn9), which replaces every line about a password below:
+
+- No password and no login form: ninho is local on his PC and reached only through the VPN, so they
+  protected nothing. The entry screen is "Quem é você?", one touch on a name, kept by each device.
+- He accepted what goes with it: anyone inside the network may pick the other person, so the
+  surprise gift, the hidden lists and the finances per person rest on trust.
+- The column of the password hashes is deleted from prod's database by the server itself.
+- A person changes their own name in the screen's settings.
 
 Lucas, 2026-11-24:
 

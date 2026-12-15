@@ -1,7 +1,7 @@
 """The sessions of ninho (docs/architecture-v2/people-and-visibility.md, "The session"): the table
 ``sessoes`` of the app database, created on first use, and the rules on it. No FastAPI here.
 
-A person who logged in holds a random token in the cookie ``COOKIE``; the table keeps only the
+A person who said who they are holds a random token in the cookie ``COOKIE``; the table keeps only the
 SHA-256 of it, so reading the database opens no session. A session lives ``VIDA`` from its last
 use: using it pushes the expiry forward, but writes at most once per ``RENOVAR``, so a normal
 request only reads. An expired session is deleted when it is asked for, and all of them when a
@@ -41,7 +41,7 @@ def _agora() -> datetime:
 
 def abrir(conn: sqlite3.Connection, pessoa_id: str) -> str:
     """A new session of the person, inside the caller's transaction (``pessoas.abrir_sessao``, which
-    checks the password is still the one typed); the token to hand to the browser, kept nowhere else."""
+    finds the person in it); the token to hand to the browser, kept nowhere else."""
     token = secrets.token_urlsafe(32)
     agora = _agora()
     conn.execute("DELETE FROM sessoes WHERE expira_em <= ?", (agora.isoformat(),))

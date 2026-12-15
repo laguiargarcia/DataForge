@@ -24,7 +24,7 @@ A module is one folder, `ninho/<modulo>/`, and gives the server three things:
 
 | Thing | Shape |
 | --- | --- |
-| Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the login (a live session, `ninho/servidor/dependencias.py::entrar`) in front; the module never checks who is calling. |
+| Routes | One FastAPI `APIRouter`, every path under `/api/<modulo>/`. The server mounts it and puts the session (a live one, `ninho/servidor/dependencias.py::entrar`) in front; the module never checks who is calling. |
 | Tables | Its own tables in the app database, named with the module's prefix. The module creates them on first use, and migrates them there too: once, in one write transaction, never losing a row of the prod database (the wishlist's lists, `ninho/desejos/desejos.py::_migrar`). No module reads or writes another module's tables. |
 | Screen | One folder in the front, `ninho/telas/src/<modulo>/`, and one entry in the list of modules that the bottom bar shows. |
 
@@ -32,7 +32,7 @@ A module whose screen queues changes without a network (`mobile-client.md`) also
 made on the phone, writes only the fields a change names, and keeps the `op_id`s it applied so a
 change sent twice is applied once.
 
-What the server gives every module: the login and the check that the person has the module, the
+What the server gives every module: the session and the check that the person has the module, the
 person who is calling (the name is shown as "who added it"), the connection to the app
 database, the people of the house (id and name, for a module that marks data as someone's:
 `people-and-visibility.md`), and the built screen.
@@ -47,11 +47,11 @@ has no pipeline at all.
 
 ## Owners
 
-- The server owns login, people, the app database file and the screen's shell (the navigation).
+- The server owns the sessions, people, the app database file and the screen's shell (the navigation).
 - Each module owns its tables, its routes and its screen folder, and nothing outside them.
 - Target: nobody but the server process writes to `NINHO_BANCO`. Today the people CLI
   (`python -m ninho pessoas`, `ninho/__main__.py`) opens the database directly, without the server,
-  to create people, change passwords and modules and end sessions (the model draws
+  to create people, change modules and end sessions (the model draws
   `pessoasCliHoje -> bancoNinhoHoje`).
 
 ## Check
@@ -88,7 +88,7 @@ Lucas, 2026-11-24:
   question only (there, each person sees only their own: `people-and-visibility.md`).
 - **The list starts thin:** add an item, mark it bought, delete it, clear the bought ones.
 - **The calendar starts inside the app only**, without Google (2026-11-23).
-- Each person logs in with their own password (`people-and-visibility.md`); the server knows who
+- Each person says who they are with one touch on their name, with no password (`people-and-visibility.md`); the server knows who
   is calling from the session.
 
 Still open: what the thin calendar has (df-8x0m.23.21). Working without a network is decided in

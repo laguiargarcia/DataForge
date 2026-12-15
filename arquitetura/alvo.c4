@@ -122,7 +122,7 @@ model {
     }
   }
   donoAlvo -> casaAlvo.dataforgeAlvo 'Administra pela tela de admin e pela CLI'
-  donoAlvo -> casaAlvo.servidorAlvo 'Cria pessoas, troca senhas e módulos pela CLI no PC (python -m ninho pessoas)'
+  donoAlvo -> casaAlvo.servidorAlvo 'Cria pessoas e troca módulos pela CLI no PC (python -m ninho pessoas)'
   agendadorAlvo -> casaAlvo.dataforgeAlvo 'dataforge scheduled-run'
   casaAlvo.dataforgeAlvo -> agendadorAlvo 'Registra e remove cada trigger como tarefa (register-triggers, pelo PowerShell)'
 

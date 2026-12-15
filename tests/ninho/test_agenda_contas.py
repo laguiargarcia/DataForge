@@ -28,14 +28,14 @@ def arquivo(tmp_path):
 @pytest.fixture
 def conn(arquivo):
     with banco.aberto(arquivo) as c:
-        pessoas.criar(c, "ana", "senha-falsa-da-ana", [])
-        pessoas.criar(c, "beto", "senha-falsa-do-beto", [])
+        pessoas.criar(c, "ana", [])
+        pessoas.criar(c, "beto", [])
         yield c
 
 
 @pytest.fixture
 def ana(conn):
-    return pessoas.achar(conn, "ana")[0]["id"]
+    return pessoas.achar(conn, "ana")["id"]
 
 
 @pytest.fixture

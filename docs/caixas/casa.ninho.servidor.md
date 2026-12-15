@@ -1,6 +1,6 @@
 ---
 topic: "Núcleo do servidor"
-read_when: "When changing login, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served"
+read_when: "When changing how a person says who they are, sessions, the people of the house, the module check on a route, the /api/financas routes or how the built screen is served"
 code:
   - ninho/__init__.py
   - ninho/servidor
@@ -9,7 +9,7 @@ status: pronto
 
 # Núcleo do servidor
 
-The FastAPI app of the house (`uvicorn ninho.servidor.app:app`). It owns login and the people; each
+The FastAPI app of the house (`uvicorn ninho.servidor.app:app`). It owns the sessions and the people; each
 module brings its own routes and tables (`docs/architecture-v2/server-modules.md`).
 
 ## What it does, and what not
@@ -25,7 +25,7 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
 - Mounts the finance, list and wishlist routers behind their module (`app.py:85-90`); the finance
   routes and the work behind them are [Finanças](casa.ninho.financasNinho.md).
 - Serves the built screen `ninho/telas/dist` (not versioned; built by the deploy and CI) at `/` to anyone (`ninho/servidor/app.py::tela`).
-- Does not create people or change passwords: only `python -m ninho pessoas` does
+- Does not create people: only `python -m ninho pessoas` does
   (`ninho/__main__.py:1-7`, documented in `docs/architecture-v2/people-and-visibility.md`).
 - Never imports `dataforge` (`ninho/__init__.py:1-2`).
 
@@ -40,13 +40,12 @@ module brings its own routes and tables (`docs/architecture-v2/server-modules.md
   `workspace.yaml`, or the finance routes answer 503 (`ninho/financas/rotas.py::_workspace`); with
   `NINHO_FINANCAS_ESTADO` set, also when its `banco_app` is not the file of `NINHO_BANCO`
   ([finanças](casa.ninho.financasNinho.md)).
-- No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a login (`ninho/servidor/app.py::app`).
+- No `/docs`, `/redoc` or `/openapi.json`: they would map every route without a session (`ninho/servidor/app.py::app`).
 
 The session: `docs/architecture-v2/people-and-visibility.md`, "The session" (the 401 without one and
 its missing `WWW-Authenticate`, the person read again on every request, the token kept as its
-SHA-256, the 90 days and the renewed cookie even on an error, the one scrypt a login costs either
-way, the fixed 422 of a body out of shape, and a new password ending every session). The form of a
-password hash (scrypt, its parameters in the string): `docs/commands.md`, "People".
+SHA-256, the 90 days and the renewed cookie even on an error, and a session that opens with a person's
+name, with no password). The table of the people: `docs/commands.md`, "People".
 
 ## How to run and test
 
