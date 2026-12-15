@@ -985,7 +985,8 @@ npm run dev        # Vite dev server; /api goes to a ninho server on 127.0.0.1:8
   and each test that uses a changed top-level helper (a `function`, or a `const`/`let` whose value is a
   function or a literal), directly or through another helper (df-31kds). A change elsewhere outside
   every test, on either side of the diff (an import, a `beforeEach`, a helper a `beforeEach` uses),
-  sends the whole file; a comment or blank line between statements counts for nothing. From 3 to 50
+  sends the whole file; a comment or blank line between statements counts for nothing, nor does a test
+  deleted whole (the old side shows it was a test, df-chygb). From 3 to 50
   times, within about 150 runs. A test that fails now and then shows up there, not on main later (df-h3lyp).
   `npm test` runs the tests of `src/` and of `e2e/mudados.mjs`.
 
