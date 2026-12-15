@@ -7,6 +7,7 @@ import { Listas } from './desejos/Listas'
 import { Entrar } from './Entrar'
 import { Esqueleto } from './Esqueleto'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
+import { opcoesDeQuem, useDeQuem, VistaDaCasca } from './financas/deQuem'
 import { Financas } from './financas/Financas'
 import { Indice as Compras } from './lista/Indice'
 import { aoFicarSemSessao, sessaoMudou } from './pedido'
@@ -146,6 +147,7 @@ export function App() {
   // dessa pergunta que decide.
   useEffect(() => aoFicarSemSessao(() => setCarga(c => (c.fase === 'ok' ? { fase: 'fora' } : c))), [])
 
+  const vista = useDeQuem(carga.fase === 'ok' ? carga.eu : null)
   const [ajustes, setAjustes] = useState(false)
   const [pedida, setPedida] = useState<DosAjustes['parte']>(null)
   // A tela sai na hora, com ou sem resposta do servidor (sem rede, a sessão fica lá até vencer ou
@@ -157,6 +159,7 @@ export function App() {
     setAjustes(false)
     setPedida(null)
     setAlertas(new Set())
+    vista.escolher(null)
     // As chaves, copiadas antes: apagar enquanto o iterador do endereço anda pularia algumas.
     mudarEndereco(endereco => { for (const chave of new Set(endereco.keys())) endereco.delete(chave) })
     setCarga({ fase: 'fora' })
@@ -223,10 +226,12 @@ export function App() {
 
   const naBarra = modulos.filter(m => !m.soAdmin)
   const eu = carga.eu
+  const financas = modulos.some(m => m.id === 'financas')
   return (
-    <AjustesDaCasca value={dosAjustes}>
+    <AjustesDaCasca value={dosAjustes}><VistaDaCasca value={vista}>
       {ajustes && (
-        <Ajustes nome={eu.nome} financas={modulos.some(m => m.id === 'financas')} painel={modulos.some(m => m.id === 'admin')} alertas={alertas}
+        <Ajustes nome={eu.nome} financas={financas} painel={modulos.some(m => m.id === 'admin')} alertas={alertas}
+          verComo={eu.admin && financas ? { opcoes: opcoesDeQuem(eu, vista.pessoas ?? null, vista.deQuem), valor: vista.deQuem ?? '', escolher: valor => vista.escolher(valor || null) } : undefined}
           fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar} />
       )}
       {/* As telas ficam montadas e só a aberta aparece: trocar de módulo não perde o que a outra tinha
@@ -244,6 +249,6 @@ export function App() {
           </div>
         </nav>
       )}
-    </AjustesDaCasca>
+    </VistaDaCasca></AjustesDaCasca>
   )
 }

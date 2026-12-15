@@ -19,9 +19,8 @@ class NovoItem(BaseModel):
     lista_id: str | None = None   # without it: the first open list, for the screen from before the lists
 
 
-class MudancaItem(BaseModel, extra="forbid"):
-    comprado: bool | None = None
-    categoria: str | None = None   # null takes the item out of its aisle
+class Marca(BaseModel, extra="forbid"):
+    comprado: bool
 
 
 class Limpeza(BaseModel, extra="forbid"):
@@ -116,16 +115,9 @@ def adicionar(corpo: NovoItem, conn: Conexao, quem: Pessoa) -> dict:
 
 
 @rotas.patch("/itens/{id_}")
-def mudar_item(id_: str, corpo: MudancaItem, conn: Conexao) -> dict:
-    """Mark bought or not (``comprado``) and put in an aisle (``categoria``): what is sent, at least one."""
-    if corpo.comprado is None and "categoria" not in corpo.model_fields_set:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "falta comprado ou categoria")
+def marcar(id_: str, corpo: Marca, conn: Conexao) -> dict:
     try:
-        # The aisle first, so an aisle that is not one leaves the mark untouched too (422).
-        item = itens.categorizar(conn, id_, corpo.categoria) if "categoria" in corpo.model_fields_set else {}
-        return itens.marcar(conn, id_, corpo.comprado) if corpo.comprado is not None else item
-    except itens.Invalido as erro:
-        raise _invalido(erro) from erro
+        return itens.marcar(conn, id_, corpo.comprado)
     except itens.Ausente as erro:
         raise _ausente() from erro
 

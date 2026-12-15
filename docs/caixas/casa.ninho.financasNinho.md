@@ -55,6 +55,11 @@ another depth never gets an empty edits database (`rotas.py::_confere_estado`).
   and, with no file or no table, nobody reviewed anything: it never creates either. The admin reads another person's
   count and flags with `?pessoa=<id>`; `?pessoa=sem-dono` is 0; anyone else asking for another person is 403; the
   published table missing is 503 (`revisoes.py::lidos`; `rotas.py::para_revisar`, `::transacoes`).
+- Gives the queue itself (`GET /api/financas/revisoes/transacoes` answers `{"transacoes": [...]}`, df-8ghce.7): the
+  transactions that count counts, over all months, newest first, each item as `/transacoes` gives it with `revisado`
+  false (one read of the lake, `leitura.py::transacoes_fora_de`). It is what the screen opens when the person taps the
+  count, whatever month is open. Same rules as the count for `?pessoa=`, `sem-dono` (empty list) and the missing table
+  (`rotas.py::fila_para_revisar`; `tests/ninho/test_revisoes.py`).
 - Triages a load by command, not by route: `python -m ninho financas triagem <nome> --relatorio <arquivo>` marks as
   reviewed, with `origem` "triagem", every published transaction of that person (one read, `leitura.py::para_triagem`,
   and her suspects, `::lancamentos_suspeitos`) that falls in none of the criteria below, and leaves the rest with no

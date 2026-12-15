@@ -5,8 +5,7 @@ Every item lives on one list (``lista_id``, df-jck71). The first use of a databa
 lists migrates it, once: it makes the lists Mercado and Diversos and puts every item in Mercado.
 
 Clearing the bought items moves them to the history (``limpo_em``, df-ah1t0): they leave the list, stay as
-past purchases and come back with ``desfazer_limpeza``. Each item may have an aisle (``categoria``, one of
-``CORREDORES``, df-mjn1g); a new one takes the aisle the same item last had on its list."""
+past purchases and come back with ``desfazer_limpeza``."""
 import hashlib
 import sqlite3
 import unicodedata
@@ -20,9 +19,6 @@ from ninho.servidor.campos import Invalido
 
 LIMITE = 200
 LIMITE_NOME = 60
-# The aisles of a market, in the order the list shows them; the screen has the same (src/lista/api.ts::CORREDORES).
-CORREDORES = ("Hortifrúti", "Padaria", "Carnes", "Frios e laticínios", "Mercearia", "Bebidas", "Congelados", "Limpeza",
-              "Higiene")
 LIMITE_ICONE = 16       # an emoji joined by U+200D, with skin tones, is about a dozen characters
 MIGRADAS = (("Mercado", "🛒", "#addcaa"), ("Diversos", "📦", "#99b2d9"))   # the first takes the items from before
 
@@ -46,8 +42,9 @@ CREATE TABLE lista_listas (
     ordem INTEGER NOT NULL,
     criada_em TEXT NOT NULL
 )"""
-_COLUNAS = "id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id, categoria"
-_COLUNAS_NOVAS = ("limpo_em", "categoria")   # added on first use to a database from before them
+_COLUNAS = "id, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id"
+_COLUNAS_NOVAS = ("limpo_em",)   # added on first use to a database from before them
+_COLUNA_QUE_SAIU = "categoria"   # the aisle of df-mjn1g, dropped on first use (df-chygb)
 _NA_LISTA = "limpo_em IS NULL"   # an item not cleared to the history
 _CAMPOS_LISTA = ("id", "nome", "icone", "cor", "fixada", "arquivada", "ordem", "criada_em")
 _LEITURA_LISTAS = f"SELECT {', '.join(_CAMPOS_LISTA)} FROM lista_listas"  # noqa: S608 -- fixed column names
@@ -74,9 +71,12 @@ def _com_listas(conn: sqlite3.Connection) -> bool:
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'lista_listas'").fetchone() is not None
 
 
-def _colunas_que_faltam(conn: sqlite3.Connection) -> list[str]:
+def _alteracoes(conn: sqlite3.Connection) -> list[str]:
+    """The ALTERs that take lista_itens to the columns of today: add those of ``_COLUNAS_NOVAS``, drop
+    ``_COLUNA_QUE_SAIU``."""
     existentes = {coluna[1] for coluna in conn.execute("PRAGMA table_info(lista_itens)")}
-    return [coluna for coluna in _COLUNAS_NOVAS if coluna not in existentes]
+    return ([f"ALTER TABLE lista_itens ADD COLUMN {coluna} TEXT" for coluna in _COLUNAS_NOVAS if coluna not in existentes]
+            + [f"ALTER TABLE lista_itens DROP COLUMN {_COLUNA_QUE_SAIU}"] * (_COLUNA_QUE_SAIU in existentes))
 
 
 def _tabelas(conn: sqlite3.Connection) -> None:
@@ -85,10 +85,10 @@ def _tabelas(conn: sqlite3.Connection) -> None:
     conn.execute(_TABELA)
     if not _com_listas(conn):
         _migrar(conn)
-    if _colunas_que_faltam(conn):
+    if _alteracoes(conn):
         with _escrita(conn):
-            for coluna in _colunas_que_faltam(conn):   # checked again inside: two first uses at once add each once
-                conn.execute(f"ALTER TABLE lista_itens ADD COLUMN {coluna} TEXT")
+            for alteracao in _alteracoes(conn):   # checked again inside: two first uses at once alter once
+                conn.execute(alteracao)
 
 
 def _migrar(conn: sqlite3.Connection) -> None:
@@ -130,9 +130,9 @@ def _texto(texto: object, limite: int, o_que: str) -> str:
 
 
 def _item(linha: tuple) -> dict:
-    id_, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id, categoria = linha
+    id_, texto, comprado, adicionado_por, criado_em, comprado_em, lista_id = linha
     return {"id": id_, "texto": texto, "comprado": bool(comprado), "adicionado_por": adicionado_por,
-            "criado_em": criado_em, "comprado_em": comprado_em, "lista_id": lista_id, "categoria": categoria}
+            "criado_em": criado_em, "comprado_em": comprado_em, "lista_id": lista_id}
 
 
 def _um(conn: sqlite3.Connection, id_: str) -> dict:
@@ -165,35 +165,14 @@ def _destino(conn: sqlite3.Connection, lista_id: str | None) -> str:
     return linha[0]
 
 
-def _categoria_de(conn: sqlite3.Connection, lista_id: str, texto: str) -> str | None:
-    """The aisle <texto> last had on the list <lista_id> (texts compared by ``chave``), on it or in its history."""
-    procurada = chave(texto)
-    linhas = conn.execute("SELECT texto, categoria FROM lista_itens WHERE lista_id = ? AND categoria IS NOT NULL "
-                          "ORDER BY rowid DESC", (lista_id,))
-    return next((categoria for outro, categoria in linhas if chave(outro) == procurada), None)
-
-
 def adicionar(conn: sqlite3.Connection, texto: str, adicionado_por: str, lista_id: str | None = None) -> dict:
-    """A new item, not bought, on the list <lista_id> (see ``_destino``), in the aisle it last had there."""
+    """A new item, not bought, on the list <lista_id> (see ``_destino``)."""
     texto = _texto(texto, LIMITE, "o item")
     id_ = uuid.uuid4().hex
     _tabelas(conn)
     with _escrita(conn):
-        destino = _destino(conn, lista_id)
-        conn.execute("INSERT INTO lista_itens (id, texto, adicionado_por, criado_em, lista_id, categoria) "
-                     "VALUES (?, ?, ?, ?, ?, ?)", (id_, texto, adicionado_por, _agora(), destino, _categoria_de(conn, destino, texto)))
-    return _um(conn, id_)
-
-
-def categorizar(conn: sqlite3.Connection, id_: str, categoria: str | None) -> dict:
-    """Put an item in an aisle of ``CORREDORES`` (Invalido for another), or in none; one in the history is Ausente."""
-    if categoria is not None and categoria not in CORREDORES:
-        raise Invalido(f"corredor desconhecido: {categoria}")
-    _tabelas(conn)
-    with conn:
-        cursor = conn.execute(f"UPDATE lista_itens SET categoria = ? WHERE id = ? AND {_NA_LISTA}", (categoria, id_))  # noqa: S608 -- a constant
-    if cursor.rowcount == 0:
-        raise Ausente(id_)
+        conn.execute("INSERT INTO lista_itens (id, texto, adicionado_por, criado_em, lista_id) VALUES (?, ?, ?, ?, ?)",
+                     (id_, texto, adicionado_por, _agora(), _destino(conn, lista_id)))
     return _um(conn, id_)
 
 
@@ -245,7 +224,7 @@ def chave(texto: str) -> str:
 
 def carimbo(conn: sqlite3.Connection) -> str:
     """A short digest of every list and item, history included: it changes with any change to them (a
-    mark undone or an aisle leaves no time behind), so a screen asks for it and re-reads only when it
+    mark undone leaves no time behind), so a screen asks for it and re-reads only when it
     changed (df-7xeyb)."""
     _tabelas(conn)
     resumo = hashlib.blake2b(digest_size=8)

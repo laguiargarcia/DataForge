@@ -352,9 +352,7 @@ test('em Compras e nas Listas, o campo de novo item fica embaixo, perto do poleg
   await campo.fill('café')
   await campo.press('Enter')
   const aComprar = page.getByRole('list', { name: 'A comprar' })
-  // A linha do item, não a do corredor que a contém (essa tem uma lista dentro).
-  const linhaDe = (texto: string) => aComprar.getByRole('listitem')
-    .filter({ has: page.getByRole('checkbox', { name: texto, exact: true }), hasNot: page.getByRole('list') })
+  const linhaDe = (texto: string) => aComprar.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: texto, exact: true }) })
   await expect(linhaDe('café')).toBeVisible()
   // O nome do beto na mesma linha do item dele: a linha não cresce; no item da ana, nome nenhum.
   await expect(linhaDe('pão de queijo')).toContainText(soLista.nome)
@@ -470,32 +468,6 @@ test('na Lista, o campo vazio mostra os mais comprados e digitar sem acento suge
   await expect(page.getByRole('button', { name: 'Açúcar mascavo', exact: true })).toHaveCount(0)
 })
 
-test('na Lista, cada item vai para um corredor e a lista se agrupa por corredor, com quantos faltam em cada um', async ({ page }) => {
-  await page.goto('?tela=lista')
-  await abrirCompras(page)
-  const campo = page.getByRole('textbox', { name: 'Novo item' })
-  for (const texto of ['alface', 'detergente', 'tomate']) {
-    await campo.fill(texto)
-    await campo.press('Enter')
-    await expect(page.getByRole('checkbox', { name: texto })).toBeVisible()
-  }
-  const aComprar = page.getByRole('list', { name: 'A comprar' })
-  await expect(aComprar.getByRole('heading')).toHaveCount(0)   // nenhum corredor ainda: a lista fica como era
-
-  await page.getByRole('combobox', { name: 'Corredor de alface' }).selectOption('Hortifrúti')
-  await page.getByRole('combobox', { name: 'Corredor de tomate' }).selectOption('Hortifrúti')
-  await page.getByRole('combobox', { name: 'Corredor de detergente' }).selectOption('Limpeza')
-  await expect(aComprar.getByRole('heading')).toHaveText([/^Hortifrúti\s*2 a comprar$/, /^Limpeza\s*1 a comprar$/])
-  await page.reload()
-  await abrirCompras(page)
-  await expect(page.getByRole('list', { name: 'Hortifrúti' }).getByRole('checkbox')).toHaveCount(2)
-
-  // Comprar um tira-o do corredor e o contador desce.
-  await page.getByRole('checkbox', { name: 'alface' }).click()
-  await expect(aComprar.getByRole('heading')).toHaveText([/^Hortifrúti\s*1 a comprar$/, /^Limpeza\s*1 a comprar$/])
-  await expect(page.getByRole('alert')).toHaveCount(0)
-})
-
 test('na Lista, um item que a outra sessão põe aparece em até 10 s com a tela aberta, sem mexer no que se digita', async ({ page, browser, baseURL }) => {
   await page.clock.install()
   await page.goto('?tela=lista')
@@ -516,7 +488,7 @@ test('na Lista, um item que a outra sessão põe aparece em até 10 s com a tela
   await expect(campo).toBeFocused()
 })
 
-test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue e a lista nova vazia se apaga', async ({ page }) => {
+test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue, segurar a linha ou o lápis da tela da lista a edita e a vazia se apaga', async ({ page }) => {
   await page.goto('?tela=lista')
   const linha = (nome: string) => page.getByRole('button', { name: nome, exact: true })
   await expect(linha('Mercado')).toBeVisible()
@@ -546,12 +518,31 @@ test('Compras abre no índice: cada lista guarda os seus itens, a contagem segue
   await expect(page.getByRole('region', { name: 'Itens da lista' })).toContainText('A lista está vazia.')
   await voltar(page).click()
 
-  // A lista vazia se apaga pelo lápis; a com itens não oferece apagar.
-  await page.getByRole('button', { name: 'Editar Diversos' }).click()
-  await expect(page.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  // No índice não há lápis (df-2cxyr): segurar a linha abre a edição sem abrir a lista; a com itens não oferece apagar.
+  const indice = page.getByRole('heading', { name: 'Compras', exact: true })
+  await expect(page.getByRole('button', { name: /^Editar / })).toHaveCount(0)
+  await linha('Diversos').hover()
+  await page.mouse.down()
+  const edicaoDiversos = page.getByRole('form', { name: 'Editar Diversos' })
+  await expect(edicaoDiversos).toBeVisible()
+  await page.mouse.up()
+  await expect(indice).toBeVisible()
+  await expect(edicaoDiversos.getByRole('button', { name: 'Apagar lista' })).toHaveCount(0)
+  await edicaoDiversos.getByRole('button', { name: 'Fechar' }).click()
+  await expect(edicaoDiversos).toHaveCount(0)
+
+  // Na tela da lista, o lápis a edita: o nome novo fica no alto; a vazia se apaga e volta ao índice.
+  await abrirCompras(page, 'Farmácia')
   await page.getByRole('button', { name: 'Editar Farmácia' }).click()
+  const edicao = page.getByRole('form', { name: 'Editar Farmácia' })
+  await edicao.getByRole('textbox', { name: 'Nome da lista' }).fill('Remédios')
+  await edicao.getByRole('button', { name: 'Salvar' }).click()
+  await expect(page.getByRole('heading', { name: 'Remédios', exact: true })).toBeVisible()
+  await expect(page.getByRole('form', { name: /^Editar / })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar Remédios' }).click()
   await page.getByRole('button', { name: 'Apagar lista' }).click()
-  await expect(linha('Farmácia')).toHaveCount(0)
+  await expect(indice).toBeVisible()
+  await expect(linha('Remédios')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -1355,7 +1346,13 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(page.getByRole('heading', { name: 'Categorias', exact: true })).toBeVisible()
   const regras = page.getByRole('region', { name: 'Regras', exact: true })
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
-  await expect(dicionario.getByRole('button', { name: 'Adicionar categoria' })).toBeVisible()
+  const aba = (nome: string) => page.getByRole('group', { name: 'Listas das categorias' }).getByRole('button', { name: new RegExp(`^${nome}`) })
+  // Uma lista por vez (df-hncv6): as categorias primeiro, e o Adicionar acima da lista.
+  await expect(aba('Categorias')).toHaveAttribute('aria-pressed', 'true')
+  await expect(regras).toHaveCount(0)
+  const adicionar = (await dicionario.getByRole('button', { name: 'Adicionar categoria' }).boundingBox())!
+  const primeira = (await dicionario.getByRole('listitem').first().boundingBox())!
+  expect(adicionar.y + adicionar.height).toBeLessThanOrEqual(primeira.y)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   // Categoria: criar. A faixa de pendência aparece sem recarregar a página (repetido no mesmo banco, o
@@ -1380,6 +1377,8 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await expect(categoria('Subcat e2e$')).toHaveCount(0)
 
   // Regra: criar (a resposta traz o efeito), mudar o padrão.
+  await aba('Regras').click()
+  await expect(dicionario).toHaveCount(0)
   await regras.getByRole('button', { name: 'Adicionar regra' }).click()
   await regras.getByLabel('Padrão na descrição').fill('padraoe2eqq')
   await regras.getByLabel('Subcategoria').selectOption('Subcat e2e 2')
@@ -1394,13 +1393,16 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
 
   // Recarregar traz o que ficou gravado.
   await page.reload()
-  await expect(regra('padraoe2eqq2')).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toBeVisible()
+  await aba('Regras').click()
+  await expect(regra('padraoe2eqq2')).toBeVisible()
 
   // Apagar não pergunta (df-d0b9v): a linha some e o aviso oferece Desfazer, que a devolve.
   await regra('padraoe2eqq2').click()
   await regras.getByRole('button', { name: 'Apagar' }).click()
   await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  // O número da aba é o das linhas à vista: a regra que espera o Desfazer não conta.
+  await expect(aba('Regras')).toHaveText(`Regras ${await regras.getByRole('listitem').count()}`)
   await page.getByRole('status').filter({ hasText: 'Regra apagada: padraoe2eqq2' }).getByRole('button', { name: 'Desfazer' }).click()
   await expect(regra('padraoe2eqq2')).toBeVisible()
   await regra('padraoe2eqq2').click()
@@ -1411,6 +1413,7 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   const apagou = (tipo: string) =>
     page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.startsWith(`/api/financas/${tipo}/`))
   const regraApagada = apagou('regras')
+  await aba('Categorias').click()
   await categoria('Subcat e2e 2').click()
   await dicionario.getByRole('button', { name: 'Apagar' }).click()
   expect((await regraApagada).status()).toBe(204)
@@ -1419,8 +1422,11 @@ test('nas Categorias, cria, muda e apaga uma categoria e uma regra, e a pendênc
   await page.clock.fastForward(AVISO_DE_DESFAZER)
   expect((await categoriaApagada).status()).toBe(204)
   await page.reload()
-  await expect(regra('padraoe2eqq2')).toHaveCount(0)
+  await expect(dicionario.getByRole('listitem').first()).toBeVisible()
   await expect(categoria('Subcat e2e 2')).toHaveCount(0)
+  await aba('Regras').click()
+  await expect(regras).toBeVisible()
+  await expect(regra('padraoe2eqq2')).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 
   // O que mudou: as três mudanças da categoria, da mais nova à mais velha, com quem as fez (df-1jt6e).
@@ -1444,8 +1450,11 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   }))
   await page.route('**/api/financas/categorias', r => r.fulfill({ status: 409, json: { detail: 'já existe' } }))
   await page.goto('?parte=categorias')
-  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
+  const abas = page.getByRole('group', { name: 'Listas das categorias' })
+  await abas.getByRole('button', { name: 'Regras 0' }).click()
   await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
+  await abas.getByRole('button', { name: 'Categorias 0' }).click()
+  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
@@ -2071,7 +2080,6 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`?mes=${MES}`)
   await expect(linhas(page).first()).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'De quem' })).toBeVisible()
   const barra = (await page.getByRole('navigation', { name: 'Módulos' }).boundingBox())!
   const inteiras = await linhas(page).evaluateAll((itens, fundo) => itens.filter(li => {
     const caixa = li.getBoundingClientRect()
@@ -2086,7 +2094,7 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(390)
   }
   await page.getByRole('button', { name: /^Filtros/ }).click()
-  for (const nome of ['Mês', 'De quem', 'Categoria', 'Tipo de conta']) {
+  for (const nome of ['Mês', 'Categoria', 'Tipo de conta']) {
     expect(await cortaTexto(page.getByRole('combobox', { name: nome, exact: true })), nome).toBe(false)
   }
 
@@ -2096,7 +2104,6 @@ test('no iPhone 15 a primeira tela de Transações mostra 5 transações, o Mês
     await irParaParte(page, parte)
     await expect(page.getByRole('heading', { name: parte, exact: true })).toBeVisible()
     await expect(mes, parte).toHaveCount(comMes ? 1 : 0)
-    await expect(page.getByRole('combobox', { name: 'De quem' }), parte).toBeVisible()
   }
 })
 
