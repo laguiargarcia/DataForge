@@ -25,6 +25,7 @@ FORA_DOS_MODULOS = {
     "/api/entrar": "ninguém",   # where a person says who they are
     "/api/sair": "ninguém",     # ends the session of the request, if there is one
     "/api/eu": "sessão",
+    "/api/eu/nome": "sessão",   # the person of the session changes their own name
     "/api/pessoas": "ninguém",  # the screen's "who are you?" reads it before there is a session
 }
 _PARAMETRO = re.compile(r"\{[^}]+\}")

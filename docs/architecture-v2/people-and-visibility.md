@@ -330,7 +330,9 @@ Lucas, 2026-12-14 (df-szrn9), which replaces every line about a password below:
 - He accepted what goes with it: anyone inside the network may pick the other person, so the
   surprise gift, the hidden lists and the finances per person rest on trust.
 - The column of the password hashes is deleted from prod's database by the server itself.
-- A person changes their own name in the screen's settings.
+- A person changes their own name in the screen's settings (`PUT /api/eu/nome`): the id, the modules,
+  the admin mark and the open sessions stay. What was stored with the old name as text (who added a
+  list item) keeps it (df-szrn9.5).
 
 Lucas, 2026-11-24:
 

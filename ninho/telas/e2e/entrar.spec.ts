@@ -131,7 +131,7 @@ test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e 
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
 
   await abrirAjustes(page)
-  await expect(conta(page)).toContainText(`Você é ${login.nome}`)
+  await expect(conta(page).getByLabel('Seu nome')).toHaveValue(login.nome)
   await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
   await expect(conta(page).getByRole('button', { name: 'Trocar?', exact: true })).toBeVisible()   // um toque só não sai
   await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
@@ -140,6 +140,48 @@ test('Trocar de pessoa pede confirmação no segundo toque, volta à pergunta e 
 
   await page.reload()
   await expect(quemEVoce(page)).toBeVisible()
+})
+
+test('nos Ajustes a pessoa troca o próprio nome: vale na hora, no "Quem é você?" e depois de recarregar', async ({ page }) => {
+  // Uma pessoa só deste teste: o nome trocado ficaria no servidor para os testes seguintes.
+  await page.goto('')
+  await escolher(page, 'dani')
+  await expect(page.getByRole('heading', { name: 'Agenda', exact: true })).toBeVisible()
+  await abrirAjustes(page)
+  const campo = conta(page).getByLabel('Seu nome')
+  const salvar = conta(page).getByRole('button', { name: 'Salvar', exact: true })
+  await expect(campo).toHaveValue('dani')
+  await expect(salvar).toBeDisabled()   // nada mudou ainda
+  expect(await campo.evaluate(e => Number.parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)   // sem zoom no iPhone
+
+  // O nome de outra pessoa é recusado pelo servidor, e o digitado fica no campo.
+  await campo.fill(login.nome.toUpperCase())
+  await salvar.click()
+  await expect(conta(page).getByRole('alert')).toHaveText(`já existe alguém com o nome ${login.nome.toUpperCase()}`)
+  await expect(campo).toHaveValue(login.nome.toUpperCase())
+  // A recusa vira um erro de console, esperado aqui; qualquer outro problema segue valendo.
+  problemas = problemas.filter(p => !p.includes('409'))
+
+  await campo.fill('  Dani Nova ')
+  await campo.press('Enter')
+  await expect(campo).toHaveValue('Dani Nova')   // como o servidor guardou, sem os espaços das pontas
+  await expect(conta(page).getByRole('alert')).toHaveCount(0)
+  await expect(salvar).toBeDisabled()
+  await page.reload()
+  await abrirAjustes(page)
+  await expect(conta(page).getByLabel('Seu nome')).toHaveValue('Dani Nova')   // a sessão segue, com o nome novo
+
+  await conta(page).getByRole('button', { name: 'Trocar de pessoa', exact: true }).click()
+  await conta(page).getByRole('button', { name: 'Trocar?', exact: true }).click()
+  await expect(quemEVoce(page).getByRole('button', { name: 'Dani Nova', exact: true })).toBeVisible()
+  await expect(quemEVoce(page).getByRole('button', { name: 'dani', exact: true })).toHaveCount(0)
+  // De volta ao nome do esqueleto, para os testes que vêm depois.
+  await escolher(page, 'Dani Nova')
+  await abrirAjustes(page)
+  await conta(page).getByLabel('Seu nome').fill('dani')
+  await conta(page).getByRole('button', { name: 'Salvar', exact: true }).click()
+  await expect(conta(page).getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled()
+  await expect(conta(page).getByLabel('Seu nome')).toHaveValue('dani')
 })
 
 test('o "Trocar?" volta a "Trocar de pessoa" sozinho, e quem ouve a tela é avisado do segundo toque', async ({ page }) => {

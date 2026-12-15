@@ -696,6 +696,12 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   Modules changed by the command count from the next request. With curl, the cookie file (`-c` at
   `/api/entrar`, `-b` after) carries the session, on `127.0.0.1` too.
 - `GET /api/eu`: `{"id", "nome", "modulos", "admin"}` of the person of the session.
+- `PUT /api/eu/nome` with `{"nome"}`: the person of the session changes their own name (df-szrn9.4; the
+  field "Seu nome" of the screen's Ajustes) and gets the body of `GET /api/eu` with the new one. 422
+  with the reason for a name that cannot be kept, 409 when someone else has it in any case; changing
+  only the case of one's own is allowed. The sessions stay: they are of the id. The name is what the
+  person touches at "Quem é você?", so `~/.config/dataforge/ninho-login.env` is written again after
+  Lucas changes his ("Prod is busy").
 - `GET /api/pessoas`: `{"pessoas": [{"id", "nome"}]}`, the people of the house, in the order they
   were created, to anyone (no session needed); never the modules. What a wish's `de_quem` points to.
 - Finance routes per person: `transacoes`, `meses`, `resumo`, `conferencia`, `investimentos` and `edicoes` answer
@@ -846,7 +852,7 @@ database from when there was one loses its `senha_hash` column the first time it
 Unicode NFC without spaces at its ends; it is unique without telling upper from lower case (accents
 included, and the same name typed in NFC or NFD is one person), has no tab, line break or
 other control character, and at most 50 characters. Modules today: `financas`, `lista`, `desejos`, `agenda`. People are created only
-by this command, run on the server machine with the server's venv:
+by this command (a person changes their own name in the screen, `PUT /api/eu/nome` above), run on the server machine with the server's venv:
 
 ```bash
 python -m ninho pessoas criar <nome> --modulos financas,lista   # name taken (any case): error

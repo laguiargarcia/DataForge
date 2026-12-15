@@ -142,6 +142,26 @@ def criar(conn: sqlite3.Connection, nome: str, modulos: list[str]) -> dict:
     return _pessoa(_existente(conn, nome))
 
 
+def renomear(conn: sqlite3.Connection, id_: str, nome: str) -> dict:
+    """Give the person of <id_> another name, kept like a new one (NFC, no spaces at its ends).
+    Changing only the case of one's own name is allowed; Repetido when someone else has the name, in
+    any case; Ausente when there is no such person. The check and the update are one write
+    transaction, like ``criar``. The sessions are of the id, so they stay."""
+    nome = validar_nome(nome)
+    _tabela(conn)
+    try:
+        with conn:
+            conn.execute(_ESCRITA)
+            dono = _achar(conn, nome)
+            if dono is not None and dono[0] != id_:
+                raise Repetido(f"já existe alguém com o nome {nome}")
+            if conn.execute("UPDATE pessoas SET nome = ? WHERE id = ?", (nome, id_)).rowcount == 0:
+                raise Ausente(id_)
+    except sqlite3.IntegrityError as erro:
+        raise Repetido(f"já existe alguém com o nome {nome}") from erro
+    return _pessoa(_existente(conn, nome))
+
+
 def sair(conn: sqlite3.Connection, nome: str) -> int:
     """End every session of <nome> (a lost phone); how many there were."""
     _tabela(conn)

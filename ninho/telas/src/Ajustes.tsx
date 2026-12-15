@@ -1,11 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { BotaoVoltar, CLASSE_TITULO } from './Canto'
+import { LIMITE_NOME, trocarNome, type Eu } from './eu'
 import { Logo } from './Logo'
 
 // Os Ajustes (df-kzeez, aprovado por Lucas em 2026-12-14): o que não é de uso diário sai da barra e das
 // partes de Finanças e fica aqui, atrás da engrenagem do cabeçalho de cada tela (src/Canto.tsx). Finanças:
-// Categorias, Conferência e Extratos, para quem tem o módulo; Casa: o Painel, só para o admin; Conta: quem
-// entrou e o "Trocar de pessoa" (df-szrn9), com os dois toques, que leva ao "Quem é você?". Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
+// Categorias, Conferência e Extratos, para quem tem o módulo; Casa: o Painel, só para o admin; Conta: o nome
+// de quem entrou, que a própria pessoa troca, e o "Trocar de pessoa" (df-szrn9), com os dois toques, que leva
+// ao "Quem é você?". Os Ajustes cobrem a tela, sem a barra, e fecham pelo Voltar ou pelo
 // voltar do celular (src/voltar.ts).
 
 /** Quanto (ms) o "Trocar?" espera pelo segundo toque antes de voltar a "Trocar de pessoa". */
@@ -67,12 +69,49 @@ function Sair({ aoSair }: Readonly<{ aoSair: () => void }>) {
   )
 }
 
+/** O nome de quem entrou, num campo: é por ele que a pessoa se acha no "Quem é você?". O Salvar só acende com
+ * um nome diferente; a recusa do servidor (um nome que outra pessoa tem) fica sob o campo, com o digitado. */
+function Nome({ nome, aoRenomear }: Readonly<{ nome: string; aoRenomear: (eu: Eu) => void }>) {
+  const [texto, setTexto] = useState(nome)
+  const [gravando, setGravando] = useState(false)
+  const [falha, setFalha] = useState<string | null>(null)
+  const novo = texto.trim()
+  function salvar(evento: FormEvent) {
+    evento.preventDefault()
+    if (gravando || !novo || novo === nome) return
+    setGravando(true)
+    setFalha(null)
+    trocarNome(novo).then(
+      eu => { setTexto(eu.nome); aoRenomear(eu) },
+      (e: unknown) => setFalha(e instanceof Error ? e.message : String(e)),
+    ).finally(() => setGravando(false))
+  }
+  return (
+    <form onSubmit={salvar} className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
+        <label htmlFor="ajustes-nome" className="text-[14px] text-secundario">Seu nome</label>
+        <div className="flex items-center gap-2">
+          <input id="ajustes-nome" type="text" value={texto} maxLength={LIMITE_NOME} disabled={gravando} autoComplete="off" autoCapitalize="words"
+            enterKeyHint="done" onChange={e => setTexto(e.target.value)}
+            className="flex-1 min-w-0 h-11 px-3 rounded-[12px] bg-fundo border border-linha text-texto text-[16px]" />
+          <button type="submit" disabled={gravando || !novo || novo === nome}
+            className="h-11 px-5 rounded-[999px] bg-marca text-texto font-semibold shrink-0 disabled:opacity-40">
+            {gravando ? 'Salvando…' : 'Salvar'}
+          </button>
+        </div>
+      </div>
+      {falha && <p role="alert" className="m-0 px-3 py-2 rounded-[12px] bg-alerta-fundo text-alerta">{falha}</p>}
+    </form>
+  )
+}
+
 type Props = Readonly<{
   nome: string; financas: boolean; painel: boolean
   fechar: () => void; abrirParte: (id: string) => void; abrirPainel: () => void; sair: () => void
+  aoRenomear: (eu: Eu) => void
 }>
 
-export function Ajustes({ nome, financas, painel, fechar, abrirParte, abrirPainel, sair }: Props) {
+export function Ajustes({ nome, financas, painel, fechar, abrirParte, abrirPainel, sair, aoRenomear }: Props) {
   return (
     <div className="min-h-dvh bg-fundo font-sans text-[16px] text-texto">
       <header className="sticky top-0 z-10 bg-fundo pt-[max(12px,env(safe-area-inset-top))] pb-3 px-4">
@@ -96,9 +135,12 @@ export function Ajustes({ nome, financas, painel, fechar, abrirParte, abrirPaine
         )}
         <section aria-label="Conta" className="flex flex-col gap-1">
           <h2 className="m-0 px-1 text-[14px] font-semibold text-secundario">Conta</h2>
-          <div className="rounded-[20px] bg-cartao px-4 py-3 flex items-center justify-between gap-3">
-            <span className="min-w-0 break-words">Você é <span className="font-semibold">{nome}</span></span>
-            <Sair aoSair={sair} />
+          <div className="rounded-[20px] bg-cartao px-4 py-3 flex flex-col gap-3">
+            <Nome nome={nome} aoRenomear={aoRenomear} />
+            <div className="flex items-center justify-between gap-3 border-t border-linha pt-3">
+              <span className="min-w-0 text-[14px] text-secundario">Outra pessoa vai usar este aparelho?</span>
+              <Sair aoSair={sair} />
+            </div>
           </div>
         </section>
       </main>

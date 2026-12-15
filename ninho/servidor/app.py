@@ -90,11 +90,33 @@ app.include_router(rotas_desejos, dependencies=[Depends(exigir("desejos"))])
 app.include_router(rotas_agenda, dependencies=[Depends(exigir("agenda"))])
 
 
+def _eu(pessoa: dict) -> dict:
+    return {"id": pessoa["id"], "nome": pessoa["nome"], "modulos": pessoa["modulos"], "admin": pessoa["admin"]}
+
+
 @app.get("/api/eu")
 def eu(pessoa: Pessoa) -> dict:
     """Whose the session is (id and name), the modules they may open (the screen's bottom bar shows
     only those) and whether they have the admin mark."""
-    return {"id": pessoa["id"], "nome": pessoa["nome"], "modulos": pessoa["modulos"], "admin": pessoa["admin"]}
+    return _eu(pessoa)
+
+
+class Quem(BaseModel):
+    nome: str = Field(default="", max_length=200)
+
+
+@app.put("/api/eu/nome")
+def trocar_de_nome(corpo: Quem, pessoa: Pessoa, conn: Annotated[sqlite3.Connection, Depends(conexao)]) -> dict:
+    """The person of the session changes their own name (df-szrn9.4): the body of ``GET /api/eu`` with
+    the new one. 422 with the reason for a name that cannot be kept, 409 when someone else has it."""
+    try:
+        return _eu(pessoas.renomear(conn, pessoa["id"], corpo.nome))
+    except pessoas.Invalido as erro:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(erro)) from erro
+    except pessoas.Repetido as erro:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(erro)) from erro
+    except pessoas.Ausente as erro:   # deleted between the session check and the write
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sem sessão: diga quem é você") from erro
 
 
 @app.get("/api/pessoas")
@@ -102,10 +124,6 @@ def pessoas_da_casa(casa: Casa) -> dict:
     """The people of the house, ``{id, nome}`` each, to anyone, with or without a session: the
     screen's "who are you?" and whose a wish is."""
     return {"pessoas": casa}
-
-
-class Quem(BaseModel):
-    nome: str = Field(default="", max_length=200)
 
 
 @app.post("/api/entrar", status_code=status.HTTP_204_NO_CONTENT)

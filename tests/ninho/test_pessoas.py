@@ -77,6 +77,45 @@ def test_abrir_sessao_pelo_nome_em_qualquer_grafia_e_de_ninguem_nao_abre(conn):
     assert not conn.in_transaction
 
 
+def test_renomear_troca_o_nome_e_guarda_o_resto_e_as_sessoes(conn):
+    ana = pessoas.criar(conn, "ana", ["financas", "lista"])
+    pessoas.definir_admin(conn, "ana", True)
+    token = pessoas.abrir_sessao(conn, "ana")
+    nova = pessoas.renomear(conn, ana["id"], "  Ana Clara ")
+    assert nova == {**ana, "nome": "Ana Clara", "admin": True}
+    assert pessoas.achar(conn, "ana") is None
+    assert pessoas.achar(conn, "ANA CLARA")["id"] == ana["id"]
+    assert sessoes.usar(conn, token)[0] == ana["id"]
+
+
+def test_renomear_aceita_trocar_so_a_caixa_do_proprio_nome(conn):
+    ana = pessoas.criar(conn, "ana", [])
+    assert pessoas.renomear(conn, ana["id"], "Ana")["nome"] == "Ana"
+    assert pessoas.renomear(conn, ana["id"], "Ana")["nome"] == "Ana"   # the same name again changes nothing
+
+
+@pytest.mark.parametrize("repetido", ["beto", "BETO", " Beto "])
+def test_renomear_para_o_nome_de_outra_pessoa_e_recusado(conn, repetido):
+    ana = pessoas.criar(conn, "ana", [])
+    pessoas.criar(conn, "beto", [])
+    with pytest.raises(pessoas.Repetido):
+        pessoas.renomear(conn, ana["id"], repetido)
+    assert pessoas.por_id(conn, ana["id"])["nome"] == "ana"
+
+
+@pytest.mark.parametrize("nome", ["", "   ", "a" * 51, "ana\tclara", "ana\nclara"])
+def test_renomear_para_um_nome_invalido_e_recusado(conn, nome):
+    ana = pessoas.criar(conn, "ana", [])
+    with pytest.raises(pessoas.Invalido):
+        pessoas.renomear(conn, ana["id"], nome)
+    assert pessoas.por_id(conn, ana["id"])["nome"] == "ana"
+
+
+def test_renomear_quem_nao_existe(conn):
+    with pytest.raises(pessoas.Ausente):
+        pessoas.renomear(conn, "id-de-ninguem", "caio")
+
+
 def test_definir_modulos_substitui_em_ordem_e_sem_repetir(conn):
     pessoas.criar(conn, "ana", ["financas"])
     assert pessoas.definir_modulos(conn, "ana", ["lista", " financas", "lista", ""])["modulos"] == ["financas", "lista"]

@@ -212,7 +212,8 @@ export function App() {
     <AjustesDaCasca value={dosAjustes}>
       {ajustes && (
         <Ajustes nome={eu.nome} financas={modulos.some(m => m.id === 'financas')} painel={modulos.some(m => m.id === 'admin')}
-          fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar} />
+          fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar}
+          aoRenomear={novo => setCarga({ fase: 'ok', eu: novo })} />
       )}
       {/* As telas ficam montadas e só a aberta aparece: trocar de módulo não perde o que a outra tinha
           (o mês, uma linha aberta, um aplicar em curso). Com os Ajustes abertos, nenhuma aparece. */}

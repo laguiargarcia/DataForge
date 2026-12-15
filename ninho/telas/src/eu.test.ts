@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { entrar, lerEuOuNinguem, permitidos, sair, telaAberta } from './eu'
+import { entrar, lerEuOuNinguem, permitidos, sair, telaAberta, trocarNome } from './eu'
 import { aoFicarSemSessao } from './pedido'
 
 const CASCA = [{ id: 'financas' }, { id: 'lista' }]
@@ -77,6 +77,21 @@ describe('entrar', () => {
     await expect(entrar('ana')).rejects.toThrow('HTTP 503')
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('sem rede') }))
     await expect(entrar('ana')).rejects.toThrow('sem rede')
+  })
+})
+
+describe('trocarNome', () => {
+  it('manda o nome novo a api/eu/nome e devolve quem a pessoa passa a ser', async () => {
+    const nova = { id: 'p1', nome: 'Ana Clara', modulos: ['lista'], admin: false }
+    const fetchFalso = vi.fn(async (_url: string, _opcoes?: RequestInit) => new Response(JSON.stringify(nova)))
+    vi.stubGlobal('fetch', fetchFalso)
+    expect(await trocarNome('Ana Clara')).toEqual(nova)
+    const [url, opcoes] = fetchFalso.mock.calls[0]
+    expect([url, opcoes!.method, opcoes!.body]).toEqual(['api/eu/nome', 'PUT', JSON.stringify({ nome: 'Ana Clara' })])
+  })
+  it('a recusa do servidor chega com o motivo dele', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'já existe alguém com o nome beto' }), { status: 409 })))
+    await expect(trocarNome('beto')).rejects.toThrow('já existe alguém com o nome beto')
   })
 })
 

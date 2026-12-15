@@ -315,6 +315,32 @@ def test_modulos_trocados_valem_na_sessao_aberta(servidor, banco):
     assert _eu(servidor, token).json()["modulos"] == []
 
 
+def test_a_pessoa_troca_o_proprio_nome_e_segue_na_mesma_sessao(servidor):
+    token = _biscoito(_entrar(servidor, ANA))["valor"]
+    antes = _eu(servidor, token).json()
+    resposta = servidor.put("/api/eu/nome", json={"nome": " Ana Clara "}, headers={"Cookie": f"{sessoes.COOKIE}={token}"})
+    assert resposta.status_code == 200
+    assert resposta.json() == {**antes, "nome": "Ana Clara"}
+    assert _eu(servidor, token).json() == resposta.json()
+    assert "Ana Clara" in [p["nome"] for p in servidor.get("/api/pessoas").json()["pessoas"]]
+    # The old name opens nothing; the new one does.
+    assert servidor.post("/api/entrar", json={"nome": ANA}).status_code == 401
+    assert servidor.post("/api/entrar", json={"nome": "ana clara"}).status_code == 204
+
+
+def test_trocar_de_nome_recusa_o_de_outra_pessoa_e_o_invalido_e_pede_sessao(servidor):
+    token = _biscoito(_entrar(servidor, ANA))["valor"]
+    biscoito = {"Cookie": f"{sessoes.COOKIE}={token}"}
+    repetido = servidor.put("/api/eu/nome", json={"nome": BETO.upper()}, headers=biscoito)
+    assert (repetido.status_code, repetido.json()["detail"]) == (409, f"já existe alguém com o nome {BETO.upper()}")
+    vazio = servidor.put("/api/eu/nome", json={"nome": "  "}, headers=biscoito)
+    assert (vazio.status_code, vazio.json()["detail"]) == (422, "o nome não pode ser vazio")
+    longo = servidor.put("/api/eu/nome", json={"nome": "a" * 51}, headers=biscoito)
+    assert (longo.status_code, longo.json()["detail"]) == (422, "o nome passa de 50 caracteres")
+    assert servidor.put("/api/eu/nome", json={"nome": "caio"}).status_code == 401
+    assert _eu(servidor, token).json()["nome"] == ANA
+
+
 def test_as_pessoas_da_casa_respondem_sem_sessao(servidor):
     """The screen's "who are you?" reads them before anyone has a session: id and name, nothing else."""
     r = servidor.get("/api/pessoas")

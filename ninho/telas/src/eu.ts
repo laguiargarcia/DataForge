@@ -28,6 +28,13 @@ export async function entrar(nome: string): Promise<boolean> {
   throw new ErroPedido(`Falha no pedido: HTTP ${r.status}`, r.status)
 }
 
+/** O maior nome que o servidor guarda (ninho/servidor/pessoas.py, LIMITE_NOME). */
+export const LIMITE_NOME = 50
+
+/** Troca o nome de quem entrou (PUT /api/eu/nome): quem a pessoa passa a ser, como em GET /api/eu. O
+ * servidor recusa, com o motivo, um nome que outra pessoa tem ou que não pode ser guardado. */
+export const trocarNome = (nome: string) => pedir<Eu>('PUT', 'api/eu/nome', { nome })
+
 /** Encerra a sessão deste navegador no servidor. */
 export const sair = () => pedir<void>('POST', 'api/sair')
 
