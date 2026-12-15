@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, percentual, rotuloDia, rotuloMes, tipoConta } from './formato'
+import { brl, brlComSinal, brlOuTraco, deslocar, diaMes, larguraDaBarra, mesDe, percentual, rotuloDia, rotuloMes, rotuloMesCurto, rotuloPeriodo, tipoConta } from './formato'
 
 // Intl separa "R$" do número com NBSP.
 const semNbsp = (texto: string) => texto.replaceAll(' ', ' ')
@@ -41,6 +41,13 @@ describe('meses', () => {
     expect(rotuloMes('2026-06')).toBe('junho de 2026')
     expect(rotuloMes('2025-12')).toBe('dezembro de 2025')
     expect(mesDe(new Date(2026, 10, 24))).toBe('2026-11')
+  })
+
+  it('dá o nome de um período: um mês por extenso, vários abreviados, com o ano de cada ponta quando muda', () => {
+    expect(rotuloMesCurto('2026-06')).toBe('jun')
+    expect(rotuloPeriodo('2026-06', '2026-06')).toBe('junho de 2026')
+    expect(rotuloPeriodo('2026-03', '2026-06')).toBe('mar – jun 2026')
+    expect(rotuloPeriodo('2025-11', '2026-01')).toBe('nov 2025 – jan 2026')
   })
 
   it('mostra dia e mês de uma data da tabela', () => {

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { login } from '../playwright.config'
-import { abrirNoMes, abrirParte } from './financas'
+import { abrirNoMes, abrirParte, mes } from './financas'
 
 // O voltar do celular (decisão df-c0vna, df-ezrzv; src/voltar.ts): o page.goBack() faz o que o botão
 // do Android e o gesto do iPhone fazem. Cada voltar desfaz um passo (uma camada aberta, depois o módulo
@@ -21,7 +21,6 @@ test.afterEach(() => {
   expect(problemas).toEqual([])
 })
 
-const mes = (page: Page) => page.getByRole('combobox', { name: 'Mês' })
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true })
 const totais = (page: Page) => page.getByRole('region', { name: 'Totais do mês' })
@@ -83,7 +82,7 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Transações' }).click()
   await page.getByRole('button', { name: 'Mês anterior' }).click()
   await page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: 'Resumo' }).click()
-  await expect(mes(page)).toHaveValue('2026-05')
+  await expect(mes(page)).toHaveAttribute('value', '2026-05')
   await expect(totais(page)).toBeVisible()
 
   // O detalhe de uma categoria do Resumo fecha com o voltar, e o Resumo fica no mesmo mês.
@@ -91,7 +90,7 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await expect(totais(page)).toBeHidden()
   await voltar(page)
   await expect(totais(page)).toBeVisible()
-  await expect(mes(page)).toHaveValue('2026-05')
+  await expect(mes(page)).toHaveAttribute('value', '2026-05')
 
   // Compras: a lista aberta volta ao índice, o índice volta a Finanças.
   await barra(page).getByRole('button', { name: 'Compras', exact: true }).click()
@@ -104,7 +103,7 @@ test('o voltar fecha o detalhe, a lista e o módulo, um por vez, sem andar por m
   await expect(page).toHaveURL(/tela=lista/)
   await voltar(page)
   await expect(titulo(page, 'Resumo')).toBeVisible()
-  await expect(mes(page)).toHaveValue('2026-05')
+  await expect(mes(page)).toHaveAttribute('value', '2026-05')
 
   await saiuDoApp(page)
 })

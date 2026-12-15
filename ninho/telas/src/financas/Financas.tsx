@@ -8,8 +8,9 @@ import { avisoSoLeitura, extratosSoLeitura, VistaDaCasca } from './deQuem'
 import { Extratos } from './Extratos'
 import { Historico } from './Historico'
 import { Investimentos } from './Investimentos'
-import { opcoesDeMes, vizinho } from './filtro'
-import { deslocar, mesDe, rotuloMes } from './formato'
+import { umMes } from './filtro'
+import { mesDe } from './formato'
+import { SeletorDeMes } from './Mes'
 import { Resumo } from './Resumo'
 import { Transacoes } from './Transacoes'
 import { Esqueleto } from '../Esqueleto'
@@ -18,8 +19,10 @@ import { mudarEndereco, useVoltar } from '../voltar'
 
 // A casca do módulo finanças (df-8x0m.23.19.3): o título, a troca entre as partes (na linha, Transações,
 // Resumo e Investimentos; pelos Ajustes, Categorias, Conferência, Extratos e O que mudou) e a troca
-// de mês, só nas partes que leem um mês (Transações e Resumo; df-j54dc). Finanças abre sempre no Resumo do mês de hoje
-// (df-ys7ut): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app. As Transações ficam montadas o tempo todo: um aplicar em curso
+// de mês (src/financas/Mes.tsx), só nas partes que leem um mês (Transações e Resumo; df-j54dc). O Resumo soma um período
+// de meses; as Transações mostram o último mês dele (df-ynlyt). Finanças abre sempre no Resumo do mês de hoje
+// (df-ys7ut): nem o mês nem a parte ficam no endereço, que o celular guarda ao reabrir o app; tocar em Resumo com o
+// Resumo aberto volta a esse mês. As Transações ficam montadas o tempo todo: um aplicar em curso
 // e as edições não somem ao olhar o Resumo, e os avisos do aplicar aparecem em qualquer parte. Quando
 // um aplicar termina, o Resumo aberto relê. O aviso do pipeline (Avisos) fica acima de tudo, em qualquer parte.
 // De quem são os dados de todas as partes é escolha do admin, nos Ajustes (src/financas/deQuem.ts; df-8x0m.23.6.8.10,
@@ -48,16 +51,15 @@ const DO_MES: ReadonlySet<Parte> = new Set(['transacoes', 'resumo'])
 // partes seguem na coluna estreita do celular. O cabeçalho fica onde está em todas as partes.
 const LARGURA: Partial<Record<Parte, string>> = { conferencia: 'max-w-[1100px]' }
 const LARGURA_PADRAO = 'max-w-[480px]'
-
-
-const Seta = ({ d }: { d: string }) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-)
-const classeSeta = 'w-11 h-11 rounded-[999px] flex items-center justify-center text-secundario disabled:opacity-40'
+const mesDeHoje = () => umMes(mesDe(new Date()))
 
 export function Financas() {
-  const [mes, setMes] = useState(() => mesDe(new Date()))
+  const [periodo, setPeriodo] = useState(mesDeHoje)
   const [parte, setParte] = useState<Parte>(PARTE_INICIAL)
+  const escolherParte = (id: Parte) => {
+    if (id === 'resumo' && parte === 'resumo') setPeriodo(mesDeHoje())
+    setParte(id)
+  }
   const { deQuem, pessoas, escolher } = useContext(VistaDaCasca)
   const [aplicados, setAplicados] = useState(0)   // quantos aplicar terminaram com esta tela aberta
   const aoAplicar = useCallback(() => setAplicados(n => n + 1), [])
@@ -120,9 +122,6 @@ export function Financas() {
     return () => medir.disconnect()
   }, [])
 
-  const anterior = meses ? vizinho(meses, mes, -1) : deslocar(mes, -1)
-  const proximo = meses ? vizinho(meses, mes, 1) : deslocar(mes, 1)
-
   // Os botões das partes não cabem numa linha de 320 px: a linha anda para o lado, e a parte aberta fica à vista. O respiro (p-1 com margem negativa) deixa o anel de foco inteiro, que o overflow cortaria.
   const partes = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -141,28 +140,14 @@ export function Financas() {
           )}
           {!dosAjustes && <nav ref={partes} className="flex overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden -mx-1 px-1 py-1 -mb-1" aria-label="Partes de Finanças">
             {NA_LINHA.map(({ id, rotulo }) => (
-              <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => setParte(id)}
+              <button key={id} type="button" aria-current={id === parte ? 'page' : undefined} onClick={() => escolherParte(id)}
                 className={`h-11 px-2 rounded-[999px] font-semibold shrink-0 ${id === parte ? 'bg-marca text-texto' : 'text-secundario'}`}>
                 {rotulo}
               </button>
             ))}
           </nav>}
-          {DO_MES.has(parte) && <nav className="flex items-center justify-between mt-1" aria-label="Mês">
-            <button type="button" className={classeSeta} aria-label="Mês anterior" disabled={!anterior}
-              onClick={() => anterior && setMes(anterior)}>
-              <Seta d="M15 18l-6-6 6-6" />
-            </button>
-            {meses ? (
-              <select aria-label="Mês" value={mes} onChange={e => setMes(e.target.value)}
-                className="h-11 rounded-[10px] bg-faixa px-3 font-medium text-texto">
-                {opcoesDeMes(meses, mes).map(m => <option key={m} value={m}>{rotuloMes(m)}</option>)}
-              </select>
-            ) : <span className="font-medium">{rotuloMes(mes)}</span>}
-            <button type="button" className={classeSeta} aria-label="Próximo mês" disabled={!proximo}
-              onClick={() => proximo && setMes(proximo)}>
-              <Seta d="M9 18l6-6-6-6" />
-            </button>
-          </nav>}
+          {DO_MES.has(parte) && <SeletorDeMes key={parte} periodo={parte === 'resumo' ? periodo : umMes(periodo.ate)}
+            meses={meses} varios={parte === 'resumo'} aoEscolher={setPeriodo} />}
         </div>
       </header>
 
@@ -179,8 +164,8 @@ export function Financas() {
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
           <Avisos aplicados={aplicados} paraRevisar={paraRevisar} />
-          <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
-          {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
+          <Transacoes mes={periodo.ate} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
+          {parte === 'resumo' && <Resumo periodo={periodo} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'conferencia' && <Conferencia pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

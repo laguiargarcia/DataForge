@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Transacao } from './api'
-import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_CATEGORIA, SEM_FILTRO, vizinho } from './filtro'
+import { andar, anosDe, categoriasDe, contasDe, entre, escolhidosEm, filtrar, haFiltro, opcoesDeMes, SEM_CATEGORIA, SEM_FILTRO, umMes, vizinho } from './filtro'
 
 const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK'): Transacao => ({
   id, date: '2026-06-01', anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
@@ -71,5 +71,36 @@ describe('meses', () => {
   it('o seletor tem os meses que existem e o aberto, do mais recente ao mais antigo', () => {
     expect(opcoesDeMes(meses, '2026-03')).toEqual(meses)
     expect(opcoesDeMes(meses, '2026-07')).toEqual(['2026-07', ...meses])
+  })
+  it('um mês só anda para o vizinho que existe, e para nas pontas', () => {
+    expect(andar(umMes('2026-06'), -1, meses)).toEqual(umMes('2026-03'))
+    expect(andar(umMes('2026-03'), 1, meses)).toEqual(umMes('2026-06'))
+    expect(andar(umMes('2026-06'), 1, meses)).toBeNull()
+    expect(andar(umMes('2025-12'), -1, meses)).toBeNull()
+  })
+  it('um período só aumenta: para trás recua o inicial, para a frente avança o final', () => {
+    const periodo = { de: '2026-03', ate: '2026-03' }
+    const maior = { de: '2025-12', ate: '2026-03' }
+    expect(andar({ de: '2026-03', ate: '2026-06' }, -1, meses)).toEqual({ de: '2025-12', ate: '2026-06' })
+    expect(andar(maior, 1, meses)).toEqual({ de: '2025-12', ate: '2026-06' })
+    expect(andar(maior, -1, meses)).toBeNull()
+    expect(andar({ de: '2025-12', ate: '2026-06' }, 1, meses)).toBeNull()
+    expect(andar(periodo, 1, meses)).toEqual(umMes('2026-06'))
+  })
+  it('sem a lista de meses anda um mês do calendário', () => {
+    expect(andar(umMes('2026-01'), -1, null)).toEqual(umMes('2025-12'))
+    expect(andar({ de: '2026-01', ate: '2026-02' }, -1, null)).toEqual({ de: '2025-12', ate: '2026-02' })
+    expect(andar({ de: '2026-01', ate: '2026-12' }, 1, null)).toEqual({ de: '2026-01', ate: '2027-01' })
+  })
+  it('o período entre dois meses não depende da ordem dos toques', () => {
+    expect(entre('2026-06', '2026-03')).toEqual({ de: '2026-03', ate: '2026-06' })
+    expect(entre('2026-03', '2026-06')).toEqual({ de: '2026-03', ate: '2026-06' })
+    expect(entre('2026-03', '2026-03')).toEqual(umMes('2026-03'))
+  })
+  it('a grade tem os doze meses de cada ano tocado, o ano mais recente primeiro', () => {
+    const grade = anosDe(meses)
+    expect(grade.map(a => a.ano)).toEqual(['2026', '2025'])
+    expect(grade[0].meses).toHaveLength(12)
+    expect([grade[0].meses[0], grade[1].meses[11]]).toEqual(['2026-01', '2025-12'])
   })
 })

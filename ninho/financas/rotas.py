@@ -107,6 +107,11 @@ def _propria(pessoa: Pessoa, pedida: Annotated[str | None, Query(alias="pessoa")
 Propria = Annotated[dict, Depends(_propria)]
 
 
+def _primeiro_dia(mes: str) -> date:
+    ano, numero = map(int, mes.split("-"))
+    return date(ano, numero, 1)
+
+
 @rotas.get("/transacoes")
 def transacoes(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
     """The classified transactions of one month (``mes=AAAA-MM``), newest first."""
@@ -129,12 +134,15 @@ def meses(dono: DeQuem, workspace: Workspace) -> dict:
 
 
 @rotas.get("/resumo")
-def resumo(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace) -> dict:
+def resumo(mes: Annotated[str, Query(pattern=MES)], dono: DeQuem, workspace: Workspace,
+           ate: Annotated[str | None, Query(pattern=MES)] = None) -> dict:
     """The summary of one month (``mes=AAAA-MM``): totals, the single figures and the outgoings by
-    category, ready to show. A month with no data answers 200 with empty figures."""
-    ano, numero = map(int, mes.split("-"))
+    category, ready to show. A month with no data answers 200 with empty figures. With ``ate=AAAA-MM``,
+    the summary of the months from ``mes`` to ``ate`` (``leitura.resumo``); an ``ate`` before ``mes`` is 422."""
+    if ate is not None and ate < mes:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "ate vem antes de mes")
     try:
-        corpo = leitura.resumo(workspace, date(ano, numero, 1), dono)
+        corpo = leitura.resumo(workspace, _primeiro_dia(mes), dono, _primeiro_dia(ate) if ate else None)
     except leitura.TabelaAusente as erro:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
                             f"tabela publicada ausente: {Path(str(erro)).name}") from erro

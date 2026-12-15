@@ -13,7 +13,8 @@ status: pronto
 - The module shell (`src/financas/Financas.tsx::Financas`) holds the title, the switch between the parts
   (`::PARTES`: Resumo, Transações, Investimentos, Categorias, Conferência, Extratos and O que mudou)
   and the month switcher, which applies to the open part and shows only where the month changes what is seen,
-  Transações and Resumo (`::DO_MES`, df-j54dc). The row of parts has only the daily ones,
+  Transações and Resumo (`::DO_MES`, df-j54dc). In the Resumo the switcher holds a period of months, which the
+  Resumo adds up; the Transações show the last month of it (df-ynlyt). The row of parts has only the daily ones,
   Resumo, Transações and Investimentos (`::NA_LINHA`), which fit without scrolling from the 375 px
   iPhone up; Categorias, Conferência, Extratos and O que mudou (`::DOS_AJUSTES`) open from the shell's Ajustes
   (df-kzeez, [Casca](casa.telasNinho.casca.md), "Ajustes"), and show "‹ Ajustes" above
@@ -21,7 +22,8 @@ status: pronto
   Resumo (`::PARTE_INICIAL`) of today's month (Lucas, 2026-12-14; df-ys7ut): neither the part nor the month is in the
   address, since the phone reopens the app on its last address and an old month stayed stuck there. Finanças drops a
   `?mes=` or `?parte=` that an older version wrote. Switching module keeps both (the screens stay mounted); a
-  reload goes back to the Resumo of today. Neither enters the history, so the phone's back never walks through parts
+  reload goes back to the Resumo of today, and so does tapping "Resumo" in the row with the Resumo open
+  (df-ynlyt). Neither enters the history, so the phone's back never walks through parts
   or months ([Casca](casa.telasNinho.casca.md), "The phone's back"). The
   Transações stay mounted while the Resumo shows, with only the list hidden: an apply in progress and the
   pending edits survive, and the apply notices (pending edits, progress, failure) show in every part
@@ -92,7 +94,8 @@ status: pronto
   new month). The notice takes the focus when it shows, so a screen reader says it; when the bar or the notice goes
   away with the button that had the focus, the focus goes to the list. Nothing of this exists on another person's data.
   Each day follows the Agenda's mould: the title above, the rows in a card.
-- Resumo: what is left in the month, what came in and went out, the strips "Na conta", "Investido" and
+- Resumo: what is left in the month, or in the period of months the switcher holds (df-ynlyt: the texts then say
+  "período", and the three strips are the balances of its last month), what came in and went out, the strips "Na conta", "Investido" and
   "Próxima fatura" ("Na conta" says under it when it is the balance calculated from the transactions, because
   the bank's contradicted itself: `NOTA_SALDO_CALCULADO`, df-27rx1; and, without changing the number, when a
   balance does not close with the transactions: `NOTA_SALDO_NAO_FECHA`, df-19vnu), and "Para onde foi", the categories biggest first; tapping one opens its detail (its
@@ -174,9 +177,16 @@ status: pronto
 - Part switch: the seven buttons (`Financas.tsx::PARTES`) are one row that scrolls sideways when it does not
   fit (320 px), without a visible scrollbar, each target 44 px high, the open part scrolled into view when
   the screen opens or the part changes. The header stays sticky on the phone, three rows as before.
-- The month switcher (arrows and a select) offers only the months `GET /api/financas/meses` returns;
-  if that read fails the arrows go one calendar month at a time (`src/financas/filtro.ts::vizinho`,
-  `::opcoesDeMes`). Moving to another month clears the search and filters.
+- The month switcher (`src/financas/Mes.tsx::SeletorDeMes`, df-ynlyt): two arrows and, between them, a button with
+  the month ("junho de 2026") or the period ("mar – jun 2026", `src/financas/formato.ts::rotuloPeriodo`). The button
+  opens a grid of months by year, newest year first, where only the months `GET /api/financas/meses` returns can be
+  tapped. In the Resumo the first tap picks one month and the second closes the period between the two, in either
+  order, and closes the grid (the same month twice, or closing the grid after the first tap, leaves one month); in
+  the Transações one tap picks the month and closes. The button again, or the phone's back, closes the grid. An
+  arrow, or a finger sliding sideways over the row (`src/financas/Mes.tsx::sentidoDoGesto`: 40 px, flatter than tall; to the left is the
+  next month), takes one step (`src/financas/filtro.ts::andar`): one month moves to the neighbour that exists
+  (`::vizinho`), and a period only grows, backwards by its first month and forwards by its last. If the read of the
+  months fails there is no grid and a step is one calendar month. Moving to another month clears the search and filters.
 - Search (description, ignoring case and accents) and the filters by category and by account type are
   applied on the device over the loaded month. The search sits beside a "Filtros" button that opens the two
   filters, each the full width so its text is never cut, and counts the chosen ones ("Filtros (2)";

@@ -25,7 +25,7 @@ describe('api', () => {
     for (const pessoa of ['id beto/1', 'sem-dono']) {
       await lerTransacoes('2026-06', pessoa)
       await lerMeses(pessoa)
-      await lerResumo('2026-06', pessoa)
+      await lerResumo('2026-06', '2026-06', pessoa)
       await lerEdicoes(pessoa)
       await lerInvestimentos(pessoa)
       await lerConferencia(pessoa)
@@ -84,8 +84,15 @@ describe('api', () => {
 
   it('pede o resumo do mês, relativo à página', async () => {
     const f = falso(resposta(200, { mes: '2026-06', entrou: null, categorias: [] }))
-    expect((await lerResumo('2026-06', null)).categorias).toEqual([])
+    expect((await lerResumo('2026-06', '2026-06', null)).categorias).toEqual([])
     expect(f.mock.calls[0][0]).toBe('api/financas/resumo?mes=2026-06')
+  })
+
+  it('pede o resumo de um período com o mês final em ?ate=, antes da pessoa', async () => {
+    const f = falso(resposta(200, { mes: '2026-03', categorias: [] }), resposta(200, { mes: '2026-03', categorias: [] }))
+    await lerResumo('2026-03', '2026-06', null)
+    await lerResumo('2026-03', '2026-06', 'beto')
+    expect(f.mock.calls.map(([u]) => u)).toEqual(['api/financas/resumo?mes=2026-03&ate=2026-06', 'api/financas/resumo?mes=2026-03&ate=2026-06&pessoa=beto'])
   })
 
   it('cria e muda categorias e regras, com o nome antigo num segmento só', async () => {

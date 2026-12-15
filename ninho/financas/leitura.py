@@ -96,9 +96,13 @@ def meses(workspace: Path, dono: str | None) -> list[str]:
     return [f"{a // 100}-{a % 100:02d}" for a in anomes]
 
 
-def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
+def resumo(workspace: Path, mes: date, dono: str | None, ate: date | None = None) -> dict:
     """The summary of ``dono`` in the month of ``mes``: totals, the single figures and the outgoings by
     category, from her rows of each table (each ``report_*`` has one row of hers per month and figure).
+
+    With ``ate``, the summary of the months from ``mes`` to ``ate``, both included (df-ynlyt): what came
+    in, went out and was left, and each category with its transactions, add up over the months; the
+    single figures (cash, invested, next card bill) are balances, so they are the ones of ``ate``.
 
     ``parcela`` is the category's fraction of
     what went out (None when nothing went out), ``largura`` its fraction of the biggest category.
@@ -106,18 +110,27 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
     is None. Categories come biggest first, ties by name as a person reads it (accents and case do
     not count); each lists its cash transactions, newest first (``valor`` positive: what went out).
     """
-    anomes = mes.year * 100 + mes.month
+    primeiro = mes.year * 100 + mes.month
+    ultimo = primeiro if ate is None else ate.year * 100 + ate.month
+    no_periodo = pl.col("anomes_key").is_between(primeiro, ultimo) & _de(dono)
+
+    def do_periodo(*colunas):
+        return lambda t: t.filter(no_periodo).select(colunas)
 
     def do_mes(*colunas):
-        return lambda t: t.filter((pl.col("anomes_key") == anomes) & _de(dono)).select(colunas)
+        return lambda t: t.filter((pl.col("anomes_key") == ultimo) & _de(dono)).select(colunas)
 
     def figura(linhas, coluna):
         return linhas[coluna][0] if linhas.height else None
 
-    saude = _ler(workspace, SAUDE, do_mes("entradas", "saidas_total", "sobra")).to_dicts()
-    saude = saude[0] if saude else {"entradas": None, "saidas_total": None, "sobra": None}
-    saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_mes("grupo", "categoria", "valor")).filter(
-        pl.col("grupo") != GRUPO_ENTRADAS).to_dicts(), key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
+    def soma(valores: pl.Series):
+        return None if valores.null_count() == valores.len() else valores.sum()
+
+    saude = _ler(workspace, SAUDE, do_periodo("entradas", "saidas_total", "sobra"))
+    saude = {coluna: soma(saude[coluna]) for coluna in saude.columns}
+    saidas = sorted(_ler(workspace, SAUDE_CATEGORIA, do_periodo("grupo", "categoria", "valor")).filter(
+        pl.col("grupo") != GRUPO_ENTRADAS).group_by("grupo", "categoria").agg(pl.col("valor").sum()).to_dicts(),
+        key=lambda c: (-c["valor"], _alfabetica(c["categoria"])))
     fatura = figura(_ler(workspace, FATURA[0], do_mes(FATURA[1])), FATURA[1])
     # A report_liquidity written before df-27rx1 or df-19vnu lacks their flag until the next run: False.
     marcas = (NA_CONTA_CORRIGIDO[1], NA_CONTA_NAO_FECHA[1])
@@ -131,7 +144,7 @@ def resumo(workspace: Path, mes: date, dono: str | None) -> dict:
     na_conta_corrigido = bool(figura(conta, NA_CONTA_CORRIGIDO[1]))
     na_conta_nao_fecha = bool(figura(conta, NA_CONTA_NAO_FECHA[1]))
     investido = figura(_ler(workspace, INVESTIDO[0], do_mes(INVESTIDO[1])), INVESTIDO[1])
-    caixa = _ler(workspace, TABELA, lambda t: t.filter((pl.col("anomes_key") == anomes) & pl.col("cash_flag") & _de(dono)).select(
+    caixa = _ler(workspace, TABELA, lambda t: t.filter(no_periodo & pl.col("cash_flag")).select(
         "id", "date", "etl_merchant_key", "amount_signed", "account_type", "Tipo", "categoria"
     ).sort(["date", "id"], descending=[True, False])).to_dicts()
 

@@ -77,7 +77,7 @@ export type CategoriaDoResumo = {
   largura: number
   transacoes: SaidaDoResumo[]
 }
-/** O resumo de um mês, pronto do servidor (ninho/financas/leitura.py::resumo); um mês sem dados tem os números null e a lista vazia. */
+/** O resumo de um mês ou de um período, pronto do servidor (ninho/financas/leitura.py::resumo); sem dados, os números são null e a lista é vazia. */
 export type Resumo = {
   mes: string
   entrou: number | null
@@ -92,7 +92,9 @@ export type Resumo = {
   investido: number | null
   categorias: CategoriaDoResumo[]
 }
-export const lerResumo = (mes: string, pessoa: DeQuem) => pedir<Resumo>('GET', comPessoa(`resumo?mes=${mes}`, pessoa))
+/** De `de` a `ate` (AAAA-MM); iguais, é o resumo de um mês. */
+export const lerResumo = (de: string, ate: string, pessoa: DeQuem) =>
+  pedir<Resumo>('GET', comPessoa(`resumo?mes=${de}${ate === de ? '' : `&ate=${ate}`}`, pessoa))
 
 /** Um holding de report_investimentos_holdings (ninho/financas/leitura.py::COLUNAS_HOLDINGS): `nome` é o nome
  * publicado e `apelido` o que a pessoa gravou (aplicado ou não), ou null; o vencimento vem AAAA-MM-DD. */

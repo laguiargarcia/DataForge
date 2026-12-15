@@ -6,6 +6,9 @@ import type { Page } from '@playwright/test'
 export const MES = '2026-06'
 const DIA_DO_MES = new Date(2026, 5, 15, 12)
 
+/** O botão do mês no cabeçalho, que abre a grade de meses; o `value` dele é o mês (AAAA-MM) ou o período (AAAA-MM/AAAA-MM). */
+export const mes = (page: Page) => page.locator('nav[aria-label="Mês"] button[aria-expanded]')
+
 // As partes de pouco uso (Categorias, Conferência, Extratos, O que mudou) ficam nos Ajustes (df-kzeez); as outras,
 // na linha das partes.
 export async function irParaParte(page: Page, nome: string) {
