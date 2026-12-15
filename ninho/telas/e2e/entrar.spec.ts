@@ -23,8 +23,10 @@ const formulario = (page: Page) => page.getByRole('form', { name: 'Entrar no nin
 const barra = (page: Page) => page.getByRole('navigation', { name: 'Módulos' })
 // O Sair fica na Conta dos Ajustes, que a engrenagem do cabeçalho abre (df-kzeez).
 const conta = (page: Page) => page.getByRole('region', { name: 'Conta' })
+// Numa página dos Ajustes não há engrenagem (df-fjyxz): o "‹ Ajustes" dela leva a eles.
 async function abrirAjustes(page: Page) {
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).first().click()
+  const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+  await (await voltar.count() ? voltar : page.getByRole('button', { name: 'Ajustes', exact: true }).first()).click()
   await expect(page.getByRole('heading', { name: 'Ajustes', exact: true })).toBeVisible()
 }
 async function sair(page: Page) {
@@ -336,7 +338,8 @@ test('girar o aparelho e voltar deixa o item ativo à vista', async ({ page }) =
 })
 
 // O canto do cabeçalho (a engrenagem e o logo) fica inteiro na tela, à direita do título, em cada tela e
-// parte, do iPhone de 320 px para cima (df-kzeez). As medidas são das caixas: na emulação do celular a
+// parte, do iPhone de 320 px para cima (df-kzeez). Numa página dos Ajustes a linha de cima é o voltar para eles e
+// o logo, sem a engrenagem (df-fjyxz). As medidas são das caixas: na emulação do celular a
 // janela cresce junto com o que passa dela, e comparar com innerWidth não pegaria nada.
 test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPhone de 320 px para cima', async ({ page }) => {
   await page.goto('')
@@ -344,8 +347,8 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   // As partes de Finanças não têm endereço (df-ys7ut): chega-se a cada uma pela tela.
-  const lugares = ['Resumo', 'Transações', 'Investimentos', 'Categorias', 'Conferência', 'Extratos',
-    '?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', '?tela=admin']
+  const dosAjustes = ['Categorias', 'Conferência', 'Extratos', 'O que mudou', '?tela=admin']
+  const lugares = ['Resumo', 'Transações', 'Investimentos', '?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', ...dosAjustes]
   for (const largura of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: largura, height: 700 })
     for (const endereco of lugares) {
@@ -354,7 +357,10 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
       const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
       const titulo = page.getByRole('heading', { level: 1 })
       await expect(titulo).toBeVisible()
-      const canto = (await engrenagem.locator('..').boundingBox())!, h1 = (await titulo.boundingBox())!
+      const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+      await expect(engrenagem).toHaveCount(dosAjustes.includes(endereco) ? 0 : 1)
+      const linha = dosAjustes.includes(endereco) ? voltar.locator('..') : engrenagem.locator('..')
+      const canto = (await linha.boundingBox())!, h1 = (await titulo.boundingBox())!
       const onde = `${endereco} a ${largura} px`
       expect(canto.x + canto.width, onde).toBeLessThanOrEqual(largura)
       expect(await titulo.evaluate(n => n.scrollWidth <= n.clientWidth), `o texto do título cabe na caixa dele, ${onde}`).toBe(true)

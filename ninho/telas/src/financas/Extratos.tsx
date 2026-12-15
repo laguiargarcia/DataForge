@@ -86,10 +86,6 @@ export function Extratos({ aoTerminar }: Props) {
   return (
     <div className="contents">
       <section className="rounded-[20px] bg-cartao px-4 py-4 flex flex-col gap-3" aria-label="Enviar extrato">
-        <p className="m-0 text-secundario">
-          O PDF do extrato da conta corrente, como o app do banco exporta. Aceito, ele fica guardado e o veredito da
-          Conferência é refeito com ele.
-        </p>
         <input ref={seletor} type="file" accept="application/pdf" hidden tabIndex={-1} onChange={escolher} aria-label="Arquivo PDF do extrato" />
         <button type="button" className={`${botao} self-start`} disabled={enviando} onClick={() => seletor.current?.click()}>
           {enviando ? 'Enviando…' : 'Escolher PDF'}
@@ -125,7 +121,7 @@ export function Extratos({ aoTerminar }: Props) {
             <button type="button" className={botao} onClick={() => { setLista({ fase: 'carregando' }); carregar() }}>Tentar de novo</button>
           </div>
         )}
-        {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda. Escolha o PDF acima.</p>}
+        {lista.fase === 'ok' && lista.valor.length === 0 && <p className="m-0 px-4 py-6 text-secundario">Nenhum extrato enviado ainda.</p>}
         {lista.fase === 'ok' && lista.valor.length > 0 && (
           <ul className="m-0 p-0 list-none">
             {lista.valor.map(g => {

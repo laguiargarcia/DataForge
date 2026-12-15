@@ -86,11 +86,13 @@ status: pronto
   (no recolour, stretch or split) (`src/Logo.tsx::Logo`).
 - **The header's corner** (df-kzeez): every module header ends with `Canto`, the gear that opens the
   shell's Ajustes and the logo (`src/Canto.tsx::Canto`). The shell gives the way in through
-  `::AjustesDaCasca` (`abrir`, `voltarAosAjustes` and the part of Finanças the Ajustes asked for);
+  `::AjustesDaCasca` (`abrir`, `voltarAosAjustes`, the part of Finanças the Ajustes asked for, and `alertas` /
+  `alertar`, the entries that light the gear's red dot, `::Bolinha`);
   outside the shell (a component test) there is no gear. Below 360 px (the 320 px iPhone) the logo
   leaves the corner, and every module title is `::CLASSE_TITULO` (30 px, down to 24 px on narrow
   screens), so the longest title ("Investimentos") fits beside the corner. A page opened from the Ajustes
-  uses `::TituloDosAjustes`: "‹ Ajustes" and the corner on one row, the title on the next.
+  uses `::TituloDosAjustes`: "‹ Ajustes" and the logo on one row (`Canto` with `engrenagem={false}`: no gear on a
+  page the Ajustes opened, df-fjyxz), the title on the next.
   `::BotaoVoltar` is the header's one back button (the lists' `src/listas.tsx::Voltar` included).
 - **When something happened** (`src/quando.ts::diaEHora`, `::horaLocal`, df-xca50): an instant as "10/12 às 14:32"
   in the device's zone, never "há N dias". Used by the [Agenda](casa.telasNinho.agendaTelas.md) (the copy's time and

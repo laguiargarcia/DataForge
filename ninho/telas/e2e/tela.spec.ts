@@ -226,7 +226,7 @@ test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', a
   const busca = page.getByRole('searchbox', { name: 'Buscar' })
 
   await busca.fill('zzz-nada-assim')
-  await expect(page.getByText('Nenhuma transação com esses filtros. Apague a busca ou mude os filtros acima.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação com esses filtros.')).toBeVisible()
   await page.getByRole('button', { name: 'Limpar filtros' }).click()
   await expect(linhas(page)).toHaveCount(todas)
   await expect(busca).toHaveValue('')
@@ -635,7 +635,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await abrirLista(page, 'Dos dois')
   await expect(page.getByRole('banner').getByText('Nós dois', { exact: true })).toBeVisible()
   const regiao = itensDaLista(page)
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
 
   const campo = page.getByRole('textbox', { name: 'Novo desejo' })
   await campo.fill('bicicleta')
@@ -683,7 +683,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await titulo.click()
   await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await abrirLista(page, 'De ana')
   await expect(titulo).toBeVisible()
   await expect(anotacoes.getByRole('listitem')).toHaveCount(2)
@@ -695,12 +695,12 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Realizado: sai dos abertos e fica no arquivo recolhido, de onde é apagado.
   await titulo.click()
   await page.getByRole('button', { name: 'Realizado' }).click()
-  await expect(regiao).toContainText('Nenhum desejo em aberto. Escreva acima o próximo.')
+  await expect(regiao).toContainText('Nenhum desejo em aberto.')
   const realizados = page.getByRole('list', { name: 'Realizados' })
   await expect(realizados).toBeHidden()
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo em aberto. Escreva acima o próximo.')
+  await expect(regiao).toContainText('Nenhum desejo em aberto.')
   await page.getByText('Realizados (1)').click()
   const realizado = realizados.getByRole('button', { name: 'bicicleta', exact: true })
   await expect(realizado).toBeVisible()
@@ -708,7 +708,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(page.getByRole('button', { name: 'Desmarcar realizado' })).toBeVisible()
   // Apagar não pergunta (df-d0b9v): o desejo some e o aviso oferece Desfazer, que o devolve.
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
   await page.getByRole('status').filter({ hasText: '“bicicleta” foi apagado' }).getByRole('button', { name: 'Desfazer' }).click()
   await page.getByText('Realizados (1)').click()
@@ -723,9 +723,9 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   expect((await apagou).status()).toBe(204)
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await abrirLista(page, 'Dos dois')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -1528,9 +1528,9 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   await abrirParte(page, 'Categorias')
   const abas = page.getByRole('group', { name: 'Listas das categorias' })
   await abas.getByRole('button', { name: 'Regras 0' }).click()
-  await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
+  await expect(page.getByText('Nenhuma regra ainda.')).toBeVisible()
   await abas.getByRole('button', { name: 'Categorias 0' }).click()
-  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
+  await expect(page.getByText('Nenhuma categoria ainda.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
@@ -1778,7 +1778,10 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
   let leituras = 0
   const velha: { soltar: () => void } = { soltar: () => {} }
   const corpo = (conta: string) => ({ intervalos: [intervaloE2e({ account_uuid: conta })], suspeitos: [], explicacoes: [] })
+  // A leitura da bolinha dos Ajustes (df-fjyxz), que Finanças faz ao abrir no Resumo, não conta: só as da Conferência.
+  let contando = false
   await page.route('**/api/financas/conferencia', async r => {
+    if (!contando) return r.fulfill({ json: { intervalos: [], suspeitos: [], explicacoes: [] } })
     leituras += 1
     if (leituras === 1) return r.fulfill({ status: 500, json: { detail: 'quebrou' } })
     if (leituras === 2) {
@@ -1791,7 +1794,11 @@ test('a Conferência que falha oferece Tentar de novo, e uma resposta velha não
   await page.route('**/api/financas/edicoes', r => r.fulfill({ json: edicoesE2e(true) }))
   await page.route('**/api/financas/aplicar', r => r.fulfill({ status: 202, json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'running' } }))
   await page.route(/\/api\/financas\/aplicar\/[^/]+$/, r => r.fulfill({ json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'success', finished_at: '2026-09-08T16:00:00+00:00' } }))
-  await abrirParte(page, 'Conferência')
+  const daBolinha = page.waitForResponse(r => new URL(r.url()).pathname === '/api/financas/conferencia')
+  await page.goto('')
+  await (await daBolinha).finished()
+  contando = true
+  await irParaParte(page, 'Conferência')
   await expect(page.getByText('Não foi possível carregar a conferência: quebrou')).toBeVisible()
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await expect.poll(() => leituras).toBe(2)
@@ -1855,8 +1862,45 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await expect(page.getByText('Os lançamentos suspeitos ainda não foram calculados neste workspace.')).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await abrirParte(page, 'Conferência')
-  await expect(page.getByText('Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
+  await expect(page.getByText('Nenhum intervalo ainda.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
+})
+
+// A diferença acumulada não soma os explicados (df-fjyxz). Fora da tolerância ela fica no tom de alerta, e a engrenagem
+// e o item Conferência dos Ajustes ganham a bolinha, que o leitor de tela ouve pela descrição; explicada, nada disso.
+test('na Conferência, a diferença acumulada sem os explicados fica vermelha e acende a bolinha da engrenagem e do item', async ({ page }) => {
+  let intervalos = [intervaloE2e(), intervaloE2e({ ate: '2026-09-06T12:00:00+00:00', diferenca: -80, estado: 'explicado', explicacao: 'tarifa' })]
+  await page.route('**/api/financas/conferencia', r => r.fulfill({ json: { intervalos, suspeitos: [], explicacoes: [] } }))
+  // Uma edição pendente, para o Aplicar do fim.
+  await page.route('**/api/financas/edicoes', r => r.fulfill({ json: edicoesE2e(true) }))
+  await page.route('**/api/financas/aplicar', r => r.fulfill({ status: 202, json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'running' } }))
+  await page.route(/\/api\/financas\/aplicar\/[^/]+$/, r => r.fulfill({ json: { run_id: '0b1f3a52-5f0e-4b2a-9d63-1f2f8f6a7c11', state: 'success', finished_at: '2026-09-08T16:00:00+00:00' } }))
+  await page.goto('')
+  const engrenagem = page.getByRole('button', { name: 'Ajustes', exact: true })
+  await expect(engrenagem).toHaveAccessibleDescription('Há o que conferir nos Ajustes.')
+  await engrenagem.click()
+  const financas = page.getByRole('region', { name: 'Finanças' })
+  await expect(financas.getByRole('button', { name: 'Categorias', exact: true })).toHaveAccessibleDescription('')
+  await expect(financas.getByRole('button', { name: 'Conferência', exact: true })).toHaveAccessibleDescription('A diferença acumulada não fecha.')
+  await financas.getByRole('button', { name: 'Conferência', exact: true }).click()
+  const resumo = page.getByRole('region', { name: 'Resumo da conferência' })
+  // 120 do que não fecha; os -80 explicados não entram (a diferenca_acumulada da tabela diria outra coisa).
+  await expect(resumo.getByText(/^\+R\$\s120,00$/)).toHaveCSS('color', 'rgb(163, 59, 44)')
+  // A página dos Ajustes não tem engrenagem: o voltar dela já leva a eles.
+  await expect(page.getByRole('button', { name: 'Voltar para os ajustes' })).toBeVisible()
+  await expect(engrenagem).toHaveCount(0)
+
+  // Um Aplicar que explica a divergência apaga a bolinha na hora, sem recarregar.
+  await page.getByRole('button', { name: 'Voltar para os ajustes' }).click()
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await expect(engrenagem).toHaveAccessibleDescription('Há o que conferir nos Ajustes.')
+  intervalos = [intervaloE2e({ estado: 'explicado', explicacao: 'tarifa' })]
+  await page.getByRole('button', { name: 'Aplicar', exact: true }).click()
+  await expect(engrenagem).toHaveAccessibleDescription('')
+  await engrenagem.click()
+  await expect(financas.getByRole('button', { name: 'Conferência', exact: true })).toHaveAccessibleDescription('')
+  await financas.getByRole('button', { name: 'Conferência', exact: true }).click()
+  await expect(resumo.getByText(/^R\$\s0,00$/)).toHaveCSS('color', 'rgb(61, 90, 143)')
 })
 
 // Um extrato falso no layout que o leitor do pipeline conhece (ninho/financas/conferencias/extrato.py), em PDF feito aqui:
@@ -1901,7 +1945,7 @@ const escolherPdf = (page: Page, nome: string, corpo: Buffer, mimeType = 'applic
 test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async ({ page }) => {
   await page.route('**/api/financas/extratos', r => r.fulfill({ json: { arquivos: [] } }))
   await abrirParte(page, 'Extratos')
-  await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
+  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
 })
 
 // O servidor do teste guarda o PDF de cada rodada e recusa o mesmo arquivo ou o mesmo período: cada repetição

@@ -167,7 +167,7 @@ export function meusPresentes(desejos: readonly Desejo[], listas: readonly Lista
 /** O resumo do alto de "Meus presentes": quantos faltam dar, ou como começar. */
 export function resumoDosPresentes(grupos: readonly PresentesPara[], faltam: number): string {
   const todos = grupos.reduce((n, g) => n + g.promessas.length, 0)
-  if (todos === 0) return 'Nenhum presente marcado. Num desejo de outra pessoa, toque em "Vou dar este".'
+  if (todos === 0) return 'Nenhum presente marcado.'
   if (faltam === 0) return todos === 1 ? 'Você já deu o presente que marcou.' : `Você já deu os ${todos} presentes que marcou.`
   return `Falta${faltam === 1 ? '' : 'm'} dar ${faltam} de ${todos}.`
 }

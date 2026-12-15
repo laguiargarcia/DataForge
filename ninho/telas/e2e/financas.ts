@@ -18,7 +18,9 @@ export async function irParaParte(page: Page, nome: string) {
     }
     return page.getByRole('navigation', { name: 'Partes de Finanças' }).getByRole('button', { name: nome }).click()
   }
-  await page.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  // Numa parte dos Ajustes não há engrenagem (df-fjyxz): o "‹ Ajustes" leva a eles.
+  const voltar = page.getByRole('button', { name: 'Voltar para os ajustes' })
+  await (await voltar.count() ? voltar : page.getByRole('button', { name: 'Ajustes', exact: true })).click()
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: nome, exact: true }).click()
 }
 

@@ -332,7 +332,7 @@ export function Desejos({ aberta, eu, lista: doIndice, aoVoltar, aoApagar }: Pro
           )}
           {dados && abertos.length === 0 && (
             <p className="m-0 rounded-[20px] bg-cartao px-4 py-6 text-secundario">
-              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda. Escreva o primeiro acima.` : `Nenhum ${nome} em aberto. Escreva acima o próximo.`}
+              {realizados.length === 0 ? `Nenhum ${nome} aqui ainda.` : `Nenhum ${nome} em aberto.`}
             </p>
           )}
           {abertos.length > 0 && (
