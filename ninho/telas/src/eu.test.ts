@@ -15,6 +15,11 @@ describe('permitidos', () => {
     expect(permitidos(CASCA, { id: 'id-ana', nome: 'ana', modulos: ['agenda'], admin: false })).toEqual([])
     expect(permitidos(CASCA, { id: 'id-ana', nome: 'ana', modulos: [], admin: false })).toEqual([])
   })
+  it('um módulo que junta módulos do servidor aparece para quem tem algum deles', () => {
+    const casca = [{ id: 'financas' }, { id: 'listas', de: ['lista', 'desejos'] }]
+    expect(permitidos(casca, { id: 'id-ana', nome: 'ana', modulos: ['desejos'], admin: false })).toEqual([casca[1]])
+    expect(permitidos(casca, { id: 'id-ana', nome: 'ana', modulos: ['financas'], admin: false })).toEqual([casca[0]])
+  })
   it('um módulo só de admin aparece para quem tem a marca, com ou sem módulos', () => {
     const casca = [...CASCA, { id: 'admin', soAdmin: true }]
     expect(permitidos(casca, { id: 'id-ana', nome: 'ana', modulos: ['financas'], admin: true }))

@@ -1,7 +1,8 @@
 """A module of ninho is named in five places that change together (docs/architecture-v2/server-modules.md,
 df-ecs5f.2): ``pessoas.MODULOS`` (who may open it), the import-linter contract that keeps the modules
 from importing one another, the ``MODULOS`` of the bottom bar in ``App.tsx``, its package under
-``ninho/`` and its screen folder under ``ninho/telas/src/``. Each is read from its own file;
+``ninho/`` and its screen folder under ``ninho/telas/src/``. An entry of the bar may join several modules
+(``de: [...]``, the Listas of Compras and Desejos): it counts as those. Each is read from its own file;
 ``pessoas.MODULOS`` is the source, and a module missing from any other place fails naming it."""
 import re
 import tomllib
@@ -19,6 +20,7 @@ PACOTES_QUE_NAO_SAO_MODULO = {"servidor"}
 TELAS_QUE_NAO_SAO_MODULO = {"admin"}
 _LISTA_DO_APP = re.compile(r"const MODULOS: Modulo\[\] = \[(.*?)\n\]", re.DOTALL)
 _ITEM = re.compile(r"\{\s*id:\s*'(\w+)'([^}]*)\}")
+_DE = re.compile(r"de:\s*\[([^\]]*)\]")
 
 
 def _no_contrato() -> set[str]:
@@ -30,7 +32,13 @@ def _no_contrato() -> set[str]:
 def _na_barra() -> set[str]:
     lista = _LISTA_DO_APP.search((RAIZ / "ninho/telas/src/App.tsx").read_text(encoding="utf-8"))
     assert lista, "ninho/telas/src/App.tsx: não achei 'const MODULOS: Modulo[] = [' (mudou de forma? ajuste este teste)"
-    return {id_ for id_, resto in _ITEM.findall(lista.group(1)) if "soAdmin" not in resto}
+    modulos = set()
+    for id_, resto in _ITEM.findall(lista.group(1)):
+        if "soAdmin" in resto:
+            continue
+        de = _DE.search(resto)
+        modulos |= set(re.findall(r"'(\w+)'", de.group(1))) if de else {id_}
+    return modulos
 
 
 def _pacotes() -> set[str]:

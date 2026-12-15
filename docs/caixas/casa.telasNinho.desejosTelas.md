@@ -1,6 +1,6 @@
 ---
 topic: "Tela dos desejos"
-read_when: "When changing the Desejos screens of the ninho ('Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
+read_when: "When changing the Desejos screens of the ninho (the part Desejos of 'Listas' in the bar): the index of lists by owner, creating and editing a list, the screen of one list (back, title, moving to another list), editing a wish, notes and links, or the surprise gift"
 code:
   - ninho/telas/src/desejos
 status: pronto
@@ -10,8 +10,8 @@ status: pronto
 
 ## What it does, and what not
 
-- The module opens on the index (`src/desejos/Listas.tsx::Listas`, labelled "Listas" in the bar; the
-  module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
+- The module opens on the index (`src/desejos/Listas.tsx::Listas`, titled "Desejos": the part "Desejos" of Listas
+  in the bar, `src/TelaDeListas.tsx`, [Casca](casa.telasNinho.casca.md); the module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
   ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
   person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
   "+ Nova lista" (at the bottom, near the thumb) asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:

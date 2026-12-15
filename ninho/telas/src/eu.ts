@@ -38,10 +38,10 @@ export const trocarNome = (nome: string) => pedir<Eu>('PUT', 'api/eu/nome', { no
 /** Encerra a sessão deste navegador no servidor. */
 export const sair = () => pedir<void>('POST', 'api/sair')
 
-/** Os módulos da casca que a pessoa tem, na ordem da casca. Um `soAdmin` (o painel) não é um módulo da
- * pessoa: vem da marca de admin. */
-export function permitidos<T extends { id: string; soAdmin?: boolean }>(todos: readonly T[], eu: Eu): T[] {
-  return todos.filter(m => (m.soAdmin ? eu.admin : eu.modulos.includes(m.id)))
+/** Os módulos da casca que a pessoa tem, na ordem da casca: um que junta módulos do servidor (`de`) quando ela
+ * tem algum deles. Um `soAdmin` (o painel) não é um módulo da pessoa: vem da marca de admin. */
+export function permitidos<T extends { id: string; soAdmin?: boolean; de?: readonly string[] }>(todos: readonly T[], eu: Eu): T[] {
+  return todos.filter(m => (m.soAdmin ? eu.admin : (m.de ?? [m.id]).some(id => eu.modulos.includes(id))))
 }
 
 /** A tela a abrir: a pedida no endereço, se a pessoa a tem; senão a primeira que ela tem; null sem nenhuma. */
