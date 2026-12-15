@@ -3,13 +3,12 @@ import { Painel } from './admin/Painel'
 import { Agenda } from './agenda/Agenda'
 import { Ajustes } from './Ajustes'
 import { AjustesDaCasca, type Ajustes as DosAjustes } from './Canto'
-import { Listas } from './desejos/Listas'
 import { Entrar } from './Entrar'
 import { Esqueleto } from './Esqueleto'
 import { lerEuOuNinguem, permitidos, sair, telaAberta, type Eu } from './eu'
 import { Financas } from './financas/Financas'
-import { Indice as Compras } from './lista/Indice'
 import { aoFicarSemSessao, sessaoMudou } from './pedido'
+import { TelaDeListas } from './TelaDeListas'
 import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 
 // A casca do ninho (df-8x0m.23.20.2): a barra embaixo troca entre os módulos, cada um com a sua tela
@@ -24,13 +23,13 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 // que encerra a sessão deste aparelho (df-8x0m.23.31.5), ficam nos Ajustes (src/Ajustes.tsx), que a
 // engrenagem do cabeçalho de cada tela abre (src/Canto.tsx).
 
-type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; eu: Eu }>; soAdmin?: boolean }
+// `de`: os módulos do servidor que abrem a tela, quando não é só o dela (as Listas juntam Compras e Desejos).
+type Modulo = { id: string; rotulo: string; Tela: ComponentType<{ aberta: boolean; eu: Eu }>; soAdmin?: boolean; de?: readonly string[] }
 type Carga = { fase: 'carregando' } | { fase: 'fora' } | { fase: 'erro'; mensagem: string } | { fase: 'ok'; eu: Eu }
 
 const MODULOS: Modulo[] = [
   { id: 'financas', rotulo: 'Finanças', Tela: Financas },
-  { id: 'lista', rotulo: 'Compras', Tela: Compras },
-  { id: 'desejos', rotulo: 'Listas', Tela: Listas },
+  { id: 'listas', rotulo: 'Listas', Tela: TelaDeListas, de: ['lista', 'desejos'] },
   { id: 'agenda', rotulo: 'Agenda', Tela: Agenda },
   { id: 'admin', rotulo: 'Painel', Tela: Painel, soAdmin: true },
 ]

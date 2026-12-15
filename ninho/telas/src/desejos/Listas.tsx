@@ -11,7 +11,7 @@ import { useDados } from '../dados'
 import { useVoltar } from '../voltar'
 import { comMarcas, FormularioNovaLista, IconeDaLista, IndiceDeListas, type AcoesDaLista, type Aparencia } from '../listas'
 
-// A tela inicial do módulo desejos, rotulado "Listas" na barra (df-q0f5n.5, desenho aprovado: o índice
+// A tela inicial do módulo desejos, a parte "Desejos" das Listas (src/TelaDeListas.tsx; df-q0f5n.5, desenho aprovado: o índice
 // agrupado por dono): as listas fixadas no alto, depois um grupo por dono (cada pessoa e os dois), cada
 // lista com o seu ícone, cor, nome e quantos itens tem em aberto; as arquivadas recolhidas no fim.
 // "+ Nova lista" pede nome, tipo, dono, de quem fica escondida, ícone e cor. Tocar numa lista abre a
@@ -25,7 +25,7 @@ type Dados = { listas: Lista[]; pessoas: Pessoa[]; desejos: Desejo[] }
 // Uma função do módulo, estável: a releitura da tela depende dela.
 const lerDados = (): Promise<Dados> =>
   Promise.all([lerListas(), lerPessoas(), lerDesejos()]).then(([listas, pessoas, desejos]) => ({ listas, pessoas, desejos }))
-type Props = Readonly<{ aberta: boolean; eu: Eu }>
+type Props = Readonly<{ aberta: boolean; eu: Eu; partes?: ReactNode }>
 type Alterar = (acao: () => Promise<unknown>, antes?: (valor: Dados) => Dados) => void
 
 const classeSelect = 'flex-1 min-w-0 h-11 px-4 rounded-[999px] bg-fundo text-texto disabled:opacity-40'
@@ -94,7 +94,7 @@ function EntradaDosPresentes({ faltam, abrir }: Readonly<{ faltam: number; abrir
   )
 }
 
-export function Listas({ aberta, eu }: Props) {
+export function Listas({ aberta, eu, partes }: Props) {
   const [listaAberta, setListaAberta] = useState<Lista | null>(null)
   const [criando, setCriando] = useState(false)
   const [vendoPresentes, setVendoPresentes] = useState(false)
@@ -134,7 +134,7 @@ export function Listas({ aberta, eu }: Props) {
 
   return (
     <>
-      <IndiceDeListas titulo="Listas" oculto={listaAberta !== null || vendoPresentes} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
+      <IndiceDeListas titulo="Desejos" partes={partes} oculto={listaAberta !== null || vendoPresentes} carga={carga} falha={falha} ocupado={ocupado} tentar={tentar}
         secoes={[{ chave: 'fixadas', rotulo: 'Fixadas', listas: fixadas }, ...grupos]} arquivadas={arquivadas}
         linha={linha} icones={ICONES} acoes={acoes} abrir={trocar}
         criando={criando} aoCriar={() => setCriando(true)}

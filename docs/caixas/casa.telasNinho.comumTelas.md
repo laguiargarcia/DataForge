@@ -1,6 +1,6 @@
 ---
 topic: "Comum às telas"
-read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, offers Desfazer, shows the logo and the gear of the Ajustes, writes a date and time, closes what it opened with the phone's back, or the index of lists that Compras and Desejos share"
+read_when: "When changing how a ninho screen calls the server, reacts to a 401 or a refusal, reads and re-reads its data, shows it loading, applies an optimistic change, offers Desfazer, shows the logo and the gear of the Ajustes, writes a date and time, closes what it opened with the phone's back, switches between the parts of a screen (the row and sliding the finger), or the index of lists that Compras and Desejos share"
 code:
   - ninho/telas/src/Esqueleto.tsx
   - ninho/telas/src/Canto.tsx
@@ -8,6 +8,7 @@ code:
   - ninho/telas/src/dados.ts
   - ninho/telas/src/desfazer.tsx
   - ninho/telas/src/listas.tsx
+  - ninho/telas/src/partes.tsx
   - ninho/telas/src/pedido.ts
   - ninho/telas/src/pessoas.ts
   - ninho/telas/src/quando.ts
@@ -39,13 +40,21 @@ status: pronto
 - **The people of the house** (`src/pessoas.ts::lerPessoas`, `GET /api/pessoas`, `{id, nome}` each): read by
   [Desejos](casa.telasNinho.desejosTelas.md) (whose a wish is) and [Finanças](casa.telasNinho.financasTelas.md)
   (the admin's "De quem"). The admin's panel still imports it through `src/desejos/api.ts`, which re-exports it.
+- **The parts of a screen** (`src/partes.tsx`, df-75a62): the row of pills (`::LinhaDePartes`: it scrolls sideways when
+  it does not fit, the open part kept in view) and `::useTrocaDePartes`, used by [Finanças](casa.telasNinho.financasTelas.md)
+  and by Listas ([Casca](casa.telasNinho.casca.md)). Sliding the finger sideways on the content (at least 60 px, more
+  across than down: `::ladoDoGesto`) opens the next part (finger to the left) or the previous one, never past the ends.
+  It does nothing when it starts in a field or in something that already scrolls sideways, nor while the module has a
+  layer open (`src/voltar.ts::temCamada`: an open list, a detail, a part opened by the Ajustes). On any change of
+  part the page goes back to the top and the content slides in from the side it came from (200 ms, none for
+  reduced motion). Tests: `src/partes.test.tsx`, `e2e/tela.spec.ts` "deslizar o dedo de lado…".
 - **The index of lists** (`src/listas.tsx`, df-jck71.2), shared by [Compras](casa.telasNinho.listaTelas.md)
   and [Desejos](casa.telasNinho.desejosTelas.md): the page (`::IndiceDeListas`: sections, "+ Nova lista",
   archived ones collapsed, one list edited at a time), the row with its open count and pencil, the new-list
   form (`::FormularioNovaLista`, which takes the module's extra fields as children), the edit (name, icon
   and colour; pin, archive, delete an empty list), `::IconeDaLista`, `::Voltar`, `::CORES` and `::LIMITE_NOME`.
   Each module gives its sections, its icons and its server calls (`::AcoesDaLista`), and may put an entry on top
-  (`topo`: Desejos' "Meus presentes").
+  (`topo`: Desejos' "Meus presentes"); under the title goes the row of the types of list (`partes`).
 - **Near the thumb** (`src/listas.tsx::PertoDoPolegar`, df-8p78f): what a list screen adds with ("+ Nova lista"
   of both indexes, the new-item field of Compras and of a Desejos list) is fixed just above the bottom bar
   and, with the keyboard open, just above it (`::folgaDoTeclado`, from `visualViewport`); the page leaves

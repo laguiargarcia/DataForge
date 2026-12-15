@@ -161,7 +161,8 @@ test('sair não leva a tela nem o mês de quem saiu para quem entra depois', asy
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await barra(page).getByRole('button', { name: 'Listas', exact: true }).click()
-  await expect(page).toHaveURL(/tela=desejos/)
+  await page.getByRole('navigation', { name: 'Tipos de lista' }).getByRole('button', { name: 'Desejos', exact: true }).click()
+  await expect(page).toHaveURL(/tela=listas&tipo=desejos/)
   // Uma parte pedida pelos Ajustes também fica com quem saiu.
   await abrirAjustes(page)
   await page.getByRole('region', { name: 'Finanças' }).getByRole('button', { name: 'Categorias', exact: true }).click()
@@ -258,20 +259,18 @@ async function dentroDaLista(page: Page, item: Locator) {
   return dentro.x >= inicio - 0.5 && dentro.x + dentro.width <= fim + 0.5
 }
 
-test('a barra do admin tem só os módulos, desliza no iPhone de 320 px, cabe sem rolar a partir de 375 px e o ativo fica sempre à vista', async ({ page }) => {
+test('a barra do admin tem só os módulos, cabe sem rolar do iPhone de 320 px para cima e o ativo fica sempre à vista', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
-  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Compras', 'Listas', 'Agenda'])
+  await expect(barra(page).getByRole('button')).toHaveText(['Finanças', 'Listas', 'Agenda'])
   const lista = barra(page).getByRole('list')
-  let rolou = false
   for (const largura of [320, 360, 375, 393, 430]) {
     await page.setViewportSize({ width: largura, height: 700 })
     await conferirBarra(page, largura)
     const naoCabe = await lista.evaluate(n => n.scrollWidth > n.clientWidth)
-    if (largura >= 375) expect(naoCabe, `a ${largura} px os módulos cabem sem rolar`).toBe(false)
-    rolou ||= naoCabe
+    expect(naoCabe, `a ${largura} px os módulos cabem sem rolar`).toBe(false)
     for (const item of await itensDaBarra(page).all()) {   // abre cada tela, a última também
       // O clique do Playwright rolaria até o item por conta própria: este não rola, então quem traz o
       // item à vista é a barra.
@@ -280,11 +279,10 @@ test('a barra do admin tem só os módulos, desliza no iPhone de 320 px, cabe se
       await expect.poll(() => dentroDaLista(page, item), { message: `${await item.textContent()} a ${largura} px` }).toBe(true)
     }
   }
-  expect(rolou, 'no iPhone de 320 px os itens não cabem e a lista rola').toBe(true)
 })
 
 test('a barra que não cabe esconde itens e o esmaecido só aparece na borda que esconde', async ({ page }) => {
-  await page.setViewportSize({ width: 280, height: 568 })   // mais estreito que qualquer iPhone, para os itens sobrarem
+  await page.setViewportSize({ width: 220, height: 568 })   // mais estreito que qualquer iPhone, para os itens sobrarem
   await page.goto('')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
@@ -345,7 +343,7 @@ test('o canto do cabeçalho cabe ao lado do título em cada tela e parte, do iPh
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Transações' })).toBeVisible()
   const enderecos = ['?parte=transacoes', '?parte=resumo', '?parte=investimentos', '?parte=categorias', '?parte=conferencia',
-    '?parte=extratos', '?tela=lista', '?tela=desejos', '?tela=agenda', '?tela=admin']
+    '?parte=extratos', '?tela=listas', '?tela=listas&tipo=desejos', '?tela=agenda', '?tela=admin']
   for (const largura of [320, 360, 375, 390]) {
     await page.setViewportSize({ width: largura, height: 700 })
     for (const endereco of enderecos) {
@@ -426,7 +424,7 @@ test('depois de sair, outra pessoa entra no mesmo navegador e vê só o que é d
 })
 
 test('uma sessão encerrada no servidor leva a tela aberta de volta ao formulário no pedido seguinte', async ({ page, context }) => {
-  await page.goto('?tela=lista')
+  await page.goto('?tela=listas')
   await preencher(page, login.nome, login.senha)
   await page.getByRole('button', { name: 'Entrar', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()

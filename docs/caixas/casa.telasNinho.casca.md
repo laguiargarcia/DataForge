@@ -1,6 +1,6 @@
 ---
 topic: "Casca"
-read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Ajustes page and what is in it, the Sair button, the ?tela= address, the admin's control panel, what the phone's back undoes, or adding a module screen"
+read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Ajustes page and what is in it, the Sair button, the ?tela= address, the Listas module that joins Compras and Desejos, the admin's control panel, what the phone's back undoes, or adding a module screen"
 code:
   - ninho/telas/index.html
   - ninho/telas/public
@@ -10,6 +10,7 @@ code:
   - ninho/telas/src/Entrar.tsx
   - ninho/telas/src/eu.ts
   - ninho/telas/src/index.css
+  - ninho/telas/src/TelaDeListas.tsx
   - ninho/telas/src/main.tsx
 status: pronto
 ---
@@ -76,9 +77,16 @@ status: pronto
   one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
 - Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
-- A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`).
-- The bottom bar holds only the modules that are not `soAdmin` (df-kzeez): Finanças, Compras, Listas and
-  Agenda fit without scrolling from the 375 px iPhone up (pills of `px-3`). It slides
+- A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`). An entry may join several server modules (`de`):
+  the person sees it when she has any of them (`src/eu.ts::permitidos`).
+- **Listas** (df-75a62, `src/TelaDeListas.tsx::TelaDeListas`) joins the server modules `lista` and `desejos` in one
+  item of the bar: each is a part, "Compras" ([Compras](casa.telasNinho.listaTelas.md)) and "Desejos"
+  ([Desejos](casa.telasNinho.desejosTelas.md)), in a row of parts under the title, as in Finanças, and the person sees
+  only the parts of the modules she has (with one, no row). Both stay mounted, only the open one shows. `?tipo=` keeps
+  the part (absent: the first she has), outside the history. Switching parts, by the row or by sliding the finger
+  sideways, is the shared one of [Comum às telas](casa.telasNinho.comumTelas.md), "The parts of a screen".
+- The bottom bar holds only the modules that are not `soAdmin` (df-kzeez): Finanças, Listas and
+  Agenda fit without scrolling from the 320 px iPhone up (pills of `px-3`). It slides
   (df-8x0m.23.76): each module item has at least its natural width and a fixed 16 px label; nothing
   shrinks to fit. While the items fit they share the spare width, so a person with one or two modules
   sees them spread as before. When they do not fit (the 320 px iPhone), the list of modules scrolls
@@ -134,7 +142,7 @@ Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test
 `src/admin/api.test.ts` and `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
 nobody else sees the panel, the backup and deploy lines),
 `e2e/entrar.spec.ts` (login, Sair through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
-`e2e/tela.spec.ts` ("a barra embaixo abre a Lista…" and "quem só tem a lista vê a barra…") and the logo
+`e2e/tela.spec.ts` ("a barra embaixo abre a Lista…", "quem só tem a lista vê a barra…" and "deslizar o dedo de lado…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
 
 ## Known traps
@@ -153,7 +161,7 @@ and icons test "a página servida mostra o logo do ninho e tem os ícones da ide
 | Casca (the panel) → ninho finances (`/api/admin/contas`) | [edits](../architecture-v2/edits.md), "The owner of each account" |
 | Casca (the panel) → ninho server (`/api/admin/saude`) | none; `ninho/servidor/saude.py` |
 | Casca → Comum às telas (request, 401, Logo, the gear's context) | none; TS import |
-| Casca → Compras, Desejos, Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
+| Casca → Compras, Desejos (both inside Listas), Agenda, Finanças (mounts them; the panel reads the people through the Desejos client) | none; TS import |
 | Desejos → Casca (the `Eu` type) | none; TS import |
 | The owner and the other person → Casca: open the page on the phone (`arquitetura/componentes-telas.c4::donoHoje->cascaHoje`, `::outraHoje->cascaHoje`) | [people-and-visibility](../architecture-v2/people-and-visibility.md) |
 

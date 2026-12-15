@@ -10,8 +10,8 @@ status: pronto
 
 ## What it does, and what not
 
-- The module opens on the index (`src/desejos/Listas.tsx::Listas`, labelled "Listas" in the bar; the
-  module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
+- The module opens on the index (`src/desejos/Listas.tsx::Listas`, titled "Desejos": the part "Desejos" of Listas
+  in the bar, `src/TelaDeListas.tsx`, [Casca](casa.telasNinho.casca.md); the module id stays `desejos`): pinned lists on top, then one group per owner and "Dos dois", archived
   ones collapsed at the end (`src/desejos/api.ts::indice`), each with its icon, colour, name, the
   person it is hidden from and its open items (`::contagem`, from `GET /api/desejos` of every list).
   "+ Nova lista" (at the bottom, near the thumb) asks name, icon, colour, type, owner and whom it is hidden from (`::escondivelDe`:
