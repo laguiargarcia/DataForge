@@ -1,6 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { login, soAgenda, soLista } from '../playwright.config'
-import { abrirNoMes, MES } from './financas'
+import { abrirNoMes, mes, MES } from './financas'
 
 // "De quem" nas Finanças (df-8x0m.23.6.8.10): o admin (a pessoa do login, no esqueleto) escolhe, nos Ajustes
 // (df-hncv6), de quem são os dados que a tela mostra. No esqueleto as contas do finance_demo são da ana; o beto não tem nenhuma.
@@ -129,7 +129,7 @@ test('sair leva a escolha embora: quem entra depois no mesmo aparelho vê os pr�
   // Sem recarregar a página: a escolha que a casca guardava não pode valer para a sessão seguinte.
   await page.getByRole('region', { name: 'Quem é você?' }).getByRole('button', { name: login.nome, exact: true }).click()
   // A tela abre no Resumo do mês de hoje, que o relógio do teste põe no mês do dado de demonstração.
-  await expect(page.getByRole('combobox', { name: 'Mês' })).toHaveValue(MES)
+  await expect(mes(page)).toHaveAttribute('value', MES)
   await parte(page, 'Transações').click()
   await expect(linhas(page).first()).toBeVisible()
   await expect(page.getByText(SO_LEITURA)).toHaveCount(0)
@@ -276,9 +276,12 @@ test('a resposta atrasada dos meses de quem o admin deixou de escolher não troc
   await fecharAjustes(page)
   await respondida
   await page.evaluate(() => new Promise(pronto => requestAnimationFrame(() => requestAnimationFrame(pronto))))   // a tela já tratou a resposta
-  await expect(page.locator('select[aria-label="Mês"] option[value="2020-01"]')).toHaveCount(0)
+  await mes(page).click()
+  await expect(page.getByRole('group', { name: 'Meses' })).toBeVisible()
+  await expect(page.locator('button[value="2020-01"]')).toHaveCount(0)
+  await mes(page).click()
   await page.getByRole('button', { name: 'Mês anterior' }).click()
-  await expect(page.getByRole('combobox', { name: 'Mês' })).toHaveValue('2026-05')
+  await expect(mes(page)).toHaveAttribute('value', '2026-05')
 })
 
 test('quem não é admin não vê a escolha, e um ?pessoa= digitado no endereço não lhe dá nada de outra pessoa', async ({ page }) => {

@@ -39,6 +39,19 @@ export function deslocar(mes: string, n: number): string {
 export const rotuloMes = (mes: string) =>
   nomeMes.format(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1)))
 
+const mesCurto = new Intl.DateTimeFormat('pt-BR', { month: 'short', timeZone: 'UTC' })
+
+/** "2026-06" vira "jun": o mês na grade de meses e num período. */
+export const rotuloMesCurto = (mes: string) =>
+  mesCurto.format(new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1))).replace('.', '')
+
+/** Um mês só é "junho de 2026"; um período é "mar – jun 2026" ou, virando o ano, "nov 2025 – jan 2026". */
+export function rotuloPeriodo(de: string, ate: string): string {
+  if (de === ate) return rotuloMes(de)
+  const inicio = de.slice(0, 4) === ate.slice(0, 4) ? rotuloMesCurto(de) : `${rotuloMesCurto(de)} ${de.slice(0, 4)}`
+  return `${inicio} – ${rotuloMesCurto(ate)} ${ate.slice(0, 4)}`
+}
+
 const CONTAS: Record<string, string> = { BANK: 'Conta', CREDIT: 'Cartão' }
 
 /** O tipo de conta da tabela (Pluggy) em português; um tipo desconhecido aparece como veio. */

@@ -2616,7 +2616,8 @@
           "ninho/telas/src/financas/Investimentos.tsx",
           "ninho/telas/src/financas/Resumo.tsx",
           "ninho/telas/src/financas/Transacoes.tsx",
-          "ninho/telas/src/financas/Historico.tsx"
+          "ninho/telas/src/financas/Historico.tsx",
+          "ninho/telas/src/financas/Mes.tsx"
         ]
       },
       "source": "casaAlvo.appCelularAlvo.financasTelasAlvo",
@@ -6405,7 +6406,8 @@
           "ninho/telas/src/financas/Investimentos.tsx",
           "ninho/telas/src/financas/Resumo.tsx",
           "ninho/telas/src/financas/Transacoes.tsx",
-          "ninho/telas/src/financas/Historico.tsx"
+          "ninho/telas/src/financas/Historico.tsx",
+          "ninho/telas/src/financas/Mes.tsx"
         ]
       },
       "source": "casaHoje.telasNinhoHoje.financasTelasHoje",

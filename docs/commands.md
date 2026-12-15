@@ -722,7 +722,8 @@ curl -b ninho.cookies 'http://127.0.0.1:8100/api/financas/extratos/<run id>?espe
   when the table does not exist yet (the pipeline has not run there).
 - `GET /api/financas/meses`: `{"meses": ["AAAA-MM", ...]}`, the months that have rows in
   `fact_transaction_classified`, newest first. Same 401, 403 and 503 as the route above.
-- `GET /api/financas/resumo?mes=AAAA-MM`: the month's summary, the arithmetic done by the server:
+- `GET /api/financas/resumo?mes=AAAA-MM`: the month's summary, the arithmetic done by the server (with
+  `&ate=AAAA-MM`, the summary of the months from `mes` to `ate`: the sums add up, the balances are the ones of `ate`):
   `{"mes", "entrou", "saiu", "sobrou", "fatura", "na_conta", "na_conta_corrigido", "na_conta_nao_fecha", "investido", "categorias": [{"grupo",
   "categoria", "valor", "parcela", "largura", "transacoes": [{"id", "date", "nome", "valor", "conta"}]}]}`.
   Money is a number as in the transactions route; a figure the month has no row for is `null` (a month

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { lerResumo, type CategoriaDoResumo, type DeQuem, type Resumo as DoMes } from './api'
 import { Esqueleto } from '../Esqueleto'
 import { mensagem } from './aplicar'
+import type { Periodo } from './filtro'
 import { brl, diaMes, larguraDaBarra, percentual, tipoConta } from './formato'
 import { useVoltar } from '../voltar'
 
 // A parte Resumo do módulo finanças (df-8x0m.23.19.3): o que sobrou no
-// mês, o que entrou e saiu, as três faixas (na conta, investido, próxima fatura) e "Para onde foi",
+// mês ou no período de meses escolhido (df-ynlyt; as faixas são os saldos do último mês dele), o que entrou e saiu, as três faixas (na conta, investido, próxima fatura) e "Para onde foi",
 // a lista por categoria, que ao tocar abre o detalhe com as transações dela. As contas vêm prontas
 // do servidor (ninho/financas/leitura.py::resumo); aqui só se mostra, e um número null é "—".
 
@@ -38,7 +39,7 @@ function notaNaConta(r: DoMes) {
   return notas.length ? notas.join(' ') : undefined
 }
 
-function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void }>) {
+function Detalhe({ categoria: c, voltar, rotuloVoltar }: Readonly<{ categoria: CategoriaDoResumo; voltar: () => void; rotuloVoltar: string }>) {
   const n = c.transacoes.length
   // O botão tocado na lista some: o detalhe começa do topo, com o foco no caminho de volta.
   const botaoVoltar = useRef<HTMLButtonElement>(null)
@@ -51,7 +52,7 @@ function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResu
       <button type="button" onClick={voltar} ref={botaoVoltar}
         className="self-start min-h-11 pl-3 pr-4 rounded-[999px] bg-faixa text-acento font-semibold flex items-center gap-1.5">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
-        Resumo do mês
+        {rotuloVoltar}
       </button>
       <div className="flex flex-col gap-1">
         <h2 className="m-0 text-[16px] font-medium text-secundario">
@@ -75,23 +76,23 @@ function Detalhe({ categoria: c, voltar }: Readonly<{ categoria: CategoriaDoResu
   )
 }
 
-export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pessoa: DeQuem; aplicados: number }>) {
+export function Resumo({ periodo: { de, ate }, pessoa, aplicados }: Readonly<{ periodo: Periodo; pessoa: DeQuem; aplicados: number }>) {
   const [carga, setCarga] = useState<Carga>({ fase: 'carregando' })
   const [aberta, setAberta] = useState<string | null>(null)
   useVoltar(aberta !== null, () => setAberta(null))
 
-  // Cada leitura (a primeira, a de outro mês, a de "Tentar de novo", a de depois de um aplicar) tem o
+  // Cada leitura (a primeira, a de outro mês ou período, a de "Tentar de novo", a de depois de um aplicar) tem o
   // seu número: só a última vale, e sair da tela invalida a que estiver no ar.
   const leitura = useRef(0)
   const carregar = useCallback(() => {
     const minha = ++leitura.current
     setCarga({ fase: 'carregando' })
     setAberta(null)
-    lerResumo(mes, pessoa).then(
+    lerResumo(de, ate, pessoa).then(
       valor => { if (leitura.current === minha) setCarga({ fase: 'ok', valor }) },
       e => { if (leitura.current === minha) setCarga({ fase: 'erro', mensagem: mensagem(e) }) },
     )
-  }, [mes, pessoa, aplicados])   // um aplicar que termina muda as tabelas publicadas: relê
+  }, [de, ate, pessoa, aplicados])   // um aplicar que termina muda as tabelas publicadas: relê
   useEffect(() => {
     carregar()
     return () => { leitura.current++ }
@@ -110,14 +111,15 @@ export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pesso
   }
 
   const r = carga.valor
+  const doQue = de === ate ? 'mês' : 'período'
   const escolhida = r.categorias.find(c => chave(c) === aberta)
-  if (escolhida) return <Detalhe categoria={escolhida} voltar={() => setAberta(null)} />
+  if (escolhida) return <Detalhe categoria={escolhida} voltar={() => setAberta(null)} rotuloVoltar={`Resumo do ${doQue}`} />
 
   return (
     <div className="flex flex-col gap-3">
-      <section className="rounded-[20px] bg-cartao px-4 py-5 flex flex-col gap-4" aria-label="Totais do mês">
+      <section className="rounded-[20px] bg-cartao px-4 py-5 flex flex-col gap-4" aria-label={`Totais do ${doQue}`}>
         <div className="flex flex-col gap-1">
-          <span className="text-secundario">Sobrou este mês</span>
+          <span className="text-secundario">{de === ate ? 'Sobrou este mês' : 'Sobrou no período'}</span>
           <span className="text-[40px] leading-none font-semibold tracking-[-0.03em] text-acento tabular-nums">{dinheiro(r.sobrou)}</span>
           <div className="flex gap-5 flex-wrap text-secundario mt-1">
             <span>Entrou <b className="text-texto font-semibold tabular-nums">{dinheiro(r.entrou)}</b></span>
@@ -133,7 +135,7 @@ export function Resumo({ mes, pessoa, aplicados }: Readonly<{ mes: string; pesso
 
       <section className="rounded-[20px] bg-cartao py-3 px-2 flex flex-col" aria-label="Para onde foi">
         <h2 className="m-0 mx-2 mb-2 text-[16px] font-semibold">Para onde foi</h2>
-        {r.categorias.length === 0 && <p className="m-0 px-2 py-3 text-secundario">Nada saiu neste mês.</p>}
+        {r.categorias.length === 0 && <p className="m-0 px-2 py-3 text-secundario">Nada saiu neste {doQue}.</p>}
         {r.categorias.map(c => (
           <button key={chave(c)} type="button" onClick={() => setAberta(chave(c))}
             className="w-full min-h-14 py-2.5 px-2 rounded-[16px] flex flex-col justify-center gap-2">

@@ -127,7 +127,7 @@ TABELAS_DO_RESUMO = ("report_saude", "report_saude_categoria", "report_liquidity
 
 
 def _workspace_falso(tmp_path):
-    """A workspace with invented rows of 2026-03 (and one of 2026-02, to be left out), whose figures
+    """A workspace with invented rows of 2026-03 (and one of 2026-02, left out of the month's summary), whose figures
     are small enough to add up by hand."""
     (tmp_path / "workspace.yaml").write_text("name: GetFinance\n", encoding="utf-8")
     curated = tmp_path / "data" / "curated"
@@ -181,6 +181,37 @@ def test_resumo_do_mes_confere_com_a_conta_feita_a_mao(cliente, monkeypatch, tmp
         {"id": "c", "date": "2026-03-09", "nome": None, "valor": 30.0, "conta": "BANK"},
         {"id": "a", "date": "2026-03-05", "nome": "feira", "valor": 120.0, "conta": "CREDIT"}]
     assert [t["id"] for t in corpo["categorias"][3]["transacoes"]] == ["e"]
+
+
+def test_resumo_de_um_periodo_soma_os_meses_e_traz_os_saldos_do_ultimo(cliente, monkeypatch, tmp_path):
+    # df-ynlyt: fevereiro e março de _workspace_falso. Os saldos só existem em março, o último mês.
+    monkeypatch.setenv("NINHO_WORKSPACE", str(_workspace_falso(tmp_path)))
+    r = cliente.get(RESUMO, params={"mes": "2026-02", "ate": "2026-03"}, auth=AUTH)
+    assert r.status_code == 200
+    corpo = r.json()
+    assert {k: v for k, v in corpo.items() if k != "categorias"} == {
+        "mes": "2026-02", "entrou": 6000.0, "saiu": 410.0, "sobrou": 5590.0,
+        "fatura": 321.0, "na_conta": 1234.5, "na_conta_corrigido": False, "na_conta_nao_fecha": False, "investido": None}
+    assert [(c["grupo"], c["categoria"], c["valor"], c["parcela"], c["largura"]) for c in corpo["categorias"]] == [
+        ("Essencial", "Mercado", 210.0, 210 / 410, 1.0),
+        ("Essencial", "Transporte", 100.0, 100 / 410, 100 / 210),
+        ("Não Essencial", "Compras", 50.0, 50 / 410, 50 / 210),
+        ("Não Essencial", "Lazer", 50.0, 50 / 410, 50 / 210)]
+    assert [t["id"] for t in corpo["categorias"][0]["transacoes"]] == ["b", "c", "a", "h"]   # newest first, over the months
+
+
+def test_resumo_de_um_periodo_traz_os_saldos_do_ultimo_mes_e_nao_de_outro(cliente, monkeypatch, tmp_path):
+    # O último mês do período não tem saldo: a figura fica vazia, não a de março.
+    monkeypatch.setenv("NINHO_WORKSPACE", str(_workspace_falso(tmp_path)))
+    corpo = cliente.get(RESUMO, params={"mes": "2026-02", "ate": "2026-04"}, auth=AUTH).json()
+    assert (corpo["entrou"], corpo["na_conta"], corpo["fatura"]) == (6000.0, None, None)
+    um_mes = cliente.get(RESUMO, params={"mes": "2026-03", "ate": "2026-03"}, auth=AUTH).json()
+    assert um_mes == cliente.get(RESUMO, params={"mes": "2026-03"}, auth=AUTH).json()
+
+
+@pytest.mark.parametrize("ate", ["2026-02", "2026-13"], ids=["antes-do-mes", "invalido"])
+def test_resumo_com_ate_antes_do_mes_ou_invalido_responde_422(cliente, ate):
+    assert cliente.get(RESUMO, params={"mes": "2026-03", "ate": ate}, auth=AUTH).status_code == 422
 
 
 def test_resumo_diz_quando_o_na_conta_e_o_saldo_calculado(cliente, monkeypatch, tmp_path):
