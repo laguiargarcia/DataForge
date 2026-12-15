@@ -19,7 +19,7 @@ Scheduler task \ninho\servidor (register-ninho-task.ps1, start-ninho.ps1; df-8x0
         since stopping the task ends a job the server started.
 -Start  Starts the task when it is registered, enabled and runs the server from -VenvPath (exit 0
         when it does not; it says which).
--Smoke  From this machine, with nobody's password: waits up to -TimeoutSeconds for / to answer
+-Smoke  From this machine, with no session: waits up to -TimeoutSeconds for / to answer
         200, then /api/eu and one route of each module must answer 401. Prints one
         "<route> <status>" line each; exit 0 when all match, 1 otherwise.
 
@@ -40,9 +40,9 @@ $ProgressPreference = "SilentlyContinue"
 $taskPath = "\ninho\"
 $taskName = "servidor"
 $port = 8100   # start-ninho.ps1 serves here
-# One route of each module behind the login, and the login itself (ninho/servidor/app.py).
-$closedRoutes = @("/api/eu", "/api/pessoas", "/api/financas/meses", "/api/lista/itens", "/api/desejos",
-    "/api/agenda/eventos")
+# One route of each module behind the session, and whose the session is (ninho/servidor/app.py).
+# /api/pessoas is not here: "Quem e voce?" reads it with no session (df-szrn9).
+$closedRoutes = @("/api/eu", "/api/financas/meses", "/api/lista/itens", "/api/desejos", "/api/agenda/eventos")
 
 function Get-OurTask {
     # The task, when its action runs start-ninho.ps1 with -VenvPath "<this venv>"; otherwise $null.

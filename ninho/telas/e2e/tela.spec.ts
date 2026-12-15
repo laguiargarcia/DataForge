@@ -3,9 +3,9 @@ import { login, soDesejos, soLista } from '../playwright.config'
 import { abrirNoMes, abrirParte, irParaParte, MES, recarregar } from './financas'
 
 // Abre uma sessão da pessoa no servidor: o cookie fica no contexto, e a página já abre com ele.
-// Estes testes são das telas, então entram direto pela rota; o formulário de login tem os seus em
+// Estes testes são das telas, então entram direto pela rota; o "Quem é você?" tem os seus em
 // e2e/entrar.spec.ts.
-async function entrar(contexto: BrowserContext, quem: { nome: string; senha: string }) {
+async function entrar(contexto: BrowserContext, quem: { nome: string }) {
   const r = await contexto.request.post('api/entrar', { data: quem })
   expect(r.status()).toBe(204)
 }
@@ -374,7 +374,7 @@ test('deslizar o dedo de lado troca entre as partes de Finanças e entre os tipo
 })
 
 test('quem só tem a lista vê a barra sem Finanças, as Listas só com Compras, abre direto na Lista e não pede nada às finanças', async ({ browser, baseURL }) => {
-  // Outra pessoa, outro login: um contexto próprio com a sessão dela (df-8x0m.23.6.3).
+  // Outra pessoa, outra sessão: um contexto próprio com a sessão dela (df-8x0m.23.6.3).
   const contexto = await browser.newContext({ baseURL })
   await entrar(contexto, soLista)
   const page = await contexto.newPage()
@@ -388,7 +388,7 @@ test('quem só tem a lista vê a barra sem Finanças, as Listas só com Compras,
   await page.goto('?tela=financas')
   await expect(page.getByRole('heading', { name: 'Compras', exact: true })).toBeVisible()
   const barra = page.getByRole('navigation', { name: 'Módulos' })
-  // Só o módulo dela: o Sair fica nos Ajustes.
+  // Só o módulo dela: o Trocar de pessoa fica nos Ajustes.
   await expect(barra.getByRole('button')).toHaveText(['Listas'])
   await expect(barra.getByRole('button', { name: 'Listas', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('navigation', { name: 'Tipos de lista' })).toHaveCount(0)

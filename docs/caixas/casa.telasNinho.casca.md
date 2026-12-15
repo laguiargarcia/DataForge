@@ -1,6 +1,6 @@
 ---
 topic: "Casca"
-read_when: "When changing the login form, who-is-logged-in, the bottom bar, the Ajustes page and what is in it, the Sair button, the ?tela= address, the Listas module that joins Compras and Desejos, the admin's control panel, what the phone's back undoes, or adding a module screen"
+read_when: "When changing the 'Quem é você?' entry screen, who-is-in, the bottom bar, the Ajustes page and what is in it, the Trocar de pessoa button, the ?tela= address, the Listas module that joins Compras and Desejos, the admin's control panel, what the phone's back undoes, or adding a module screen"
 code:
   - ninho/telas/index.html
   - ninho/telas/public
@@ -25,13 +25,16 @@ status: pronto
   and `ativa` included (`src/index.css:22-24`; df-f1x0); titles fall back to a system
   serif until Migra is licensed (`src/index.css:28-29`).
 - **Who is in.** Before mounting any screen the shell asks `GET /api/eu`; a 401 means nobody, and
-  the login form shows (`src/eu.ts::lerEuOuNinguem`, `src/App.tsx::App`).
-- **Login.** `Entrar` is a real `<form>` with `username` / `current-password` so iCloud Passwords
-  fill it; a wrong password clears the field and keeps the focus (`src/Entrar.tsx::Entrar`).
-  `entrar` calls `fetch` directly, not `pedir`: a 401 there is a wrong password, not a lost session
+  "Quem é você?" shows (`src/eu.ts::lerEuOuNinguem`, `src/App.tsx::App`).
+- **Quem é você?** (df-szrn9: no password, the house's private network is the door). `Entrar` reads
+  the people of the house (`GET /api/pessoas`, open without a session) and shows one button per
+  person; one touch opens that person's session, which the device keeps in its cookie. Two quick
+  touches make one request. It has its own notices for no network, for an empty house and for a name
+  nobody has any more, which reads the people again (`src/Entrar.tsx::Entrar`).
+  `entrar` calls `fetch` directly, not `pedir`: a 401 there is a name nobody has, not a lost session
   (`src/eu.ts::entrar`).
 - **Modules.** `MODULOS` lists the screens; only the person's modules show and mount
-  (`src/App.tsx::MODULOS`, `::App`, `src/eu.ts::permitidos`). A person with none sees a notice and Sair
+  (`src/App.tsx::MODULOS`, `::App`, `src/eu.ts::permitidos`). A person with none sees a notice and Trocar de pessoa
   (`src/App.tsx::App`).
 - **Ajustes** (df-kzeez, approved by Lucas on 2026-12-14). What is not daily use leaves the bar and the
   parts of Finanças for one page: a gear (`aria-label` "Ajustes") in the corner of every module's header,
@@ -39,7 +42,7 @@ status: pronto
   `::AjustesDaCasca`). It covers the screen and the bar and has three sections
   (`src/Ajustes.tsx::Ajustes`): **Finanças** (Categorias, Conferência, Extratos, O que mudou, for whoever has the
   module; `::PARTES_DOS_AJUSTES`; and, for the admin only, "Ver as finanças de", the selector of whose finances
-  the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (who is in and Sair).
+  the Finanças screen shows, df-hncv6: [Finanças](casa.telasNinho.financasTelas.md), "De quem"), **Casa** (the Painel, admin only) and **Conta** (the name of who is in, in a field they change themselves, `src/Ajustes.tsx::Nome`: Salvar lights up with a different name, the server's refusal stays under the field, and the new name is the shell's at once, `src/eu.ts::trocarNome`; and Trocar de pessoa).
   An entry opens its page with "‹ Ajustes" above its title instead of the parts' row, and with the logo but
   no gear in the corner, since that button already leads to them (`src/Canto.tsx::TituloDosAjustes`, df-fjyxz); that button and the phone's back take the person to the start
   screen with the Ajustes open over it (`src/App.tsx::App`, `voltarAosAjustes`). The Painel of an admin
@@ -71,7 +74,7 @@ status: pronto
   (8) days old (weekly on Sunday, plus a day); a deploy that failed and is not tried again, or prod behind
   main for more than `HORAS_SEM_DEPLOY` (2) hours, the limit of `scripts/prod/deploy_status.py`. Without
   `deploy.json` (a dev clone) nothing is asked of the deploy. Nothing is sent outside the house.
-- **Sair**, in the Conta section of the Ajustes. Two taps (the second within 4 s, `src/Ajustes.tsx::PRAZO_SAIR`),
+- **Trocar de pessoa**, in the Conta section of the Ajustes: it ends this device's session and leads to "Quem é você?". Two taps (the second within 4 s, `src/Ajustes.tsx::PRAZO_SAIR`),
   then the page leaves at once, with or without the server's answer, and drops the screen, the month and
   the open Ajustes of who left (`src/App.tsx::App`, `encerrar`).
 - It does not read any module's data; each screen does.
@@ -83,7 +86,7 @@ status: pronto
   (`src/App.tsx::Modulo`, `::App`).
 - `?tela=` is the shell's only part of the address, written through `src/voltar.ts::mudarEndereco`; a module the person lacks falls to the first
   one they have (`src/App.tsx::App`, `src/eu.ts::telaAberta`).
-- Each login or logout calls `sessaoMudou`, so a late 401 of the old session does not log out the
+- Each session opened or ended calls `sessaoMudou`, so a late 401 of the old session does not log out the
   new one ([Comum às telas](casa.telasNinho.comumTelas.md)).
 - A new module is one entry in `MODULOS` (`src/App.tsx::MODULOS`). An entry may join several server modules (`de`):
   the person sees it when she has any of them (`src/eu.ts::permitidos`).
@@ -150,17 +153,17 @@ the app (built in df-ezrzv, `src/voltar.ts`).
 Commands: [commands.md, "The ninho screen"](../commands.md). Tests: `src/eu.test.ts`,
 `src/admin/api.test.ts` and `src/admin/saudeLogica.test.ts` (unit), `e2e/painel.spec.ts` (the admin marks an owner, the large screen,
 nobody else sees the panel, the backup and deploy lines),
-`e2e/entrar.spec.ts` (login, Sair through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
+`e2e/entrar.spec.ts` ("Quem é você?", Trocar de pessoa through the Ajustes, session ended on the server, the sliding bar at the iPhone widths), `e2e/voltar.spec.ts` (the phone's back with `page.goBack()`, the Ajustes and what they open), the bar tests of
 `e2e/tela.spec.ts` ("a barra embaixo abre a Lista…", "quem só tem a lista vê a barra…" and "deslizar o dedo de lado…") and the logo
 and icons test "a página servida mostra o logo do ninho e tem os ícones da identidade".
 
 ## Known traps
 
-- Every file of the build, the page and both icons included, opens without a session: the login
-  form is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py::tela`,
+- Every file of the build, the page and both icons included, opens without a session: "Quem é você?"
+  is in it and Safari fetches the home-screen icon without cookies (`ninho/servidor/app.py::tela`,
   tested in `tests/ninho/test_telas.py::test_a_tela_abre_sem_login`). History: df-8x0m.23.29, from the old login.
-- The form replaced the browser's login box, which was slow and saved nothing in the iPhone app
-  (`src/Entrar.tsx:5-8`, df-8x0m.23.31.5).
+- The entry screen first replaced the browser's login box, which was slow and saved nothing in the
+  iPhone app (df-8x0m.23.31.5), with a name and password form; that form left with the password (df-szrn9).
 
 ## Who it talks to
 

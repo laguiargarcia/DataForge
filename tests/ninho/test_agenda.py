@@ -48,7 +48,7 @@ def servidor(banco, monkeypatch):
 def com_conta(servidor, banco):
     """Ana authorized her account and marked two calendars: hers and the shared one."""
     with banco_do_app.aberto(banco) as conn:
-        dona = pessoas.achar(conn, "ana")[0]["id"]
+        dona = pessoas.achar(conn, "ana")["id"]
         contas.guardar_conta(conn, dona, "cliente-falso", "segredo-falso", "refresh-falso")
         contas.marcar_fonte(conn, A1, dona, "Ana", dona)
         contas.marcar_fonte(conn, A2, dona, "Casa", contas.CONJUNTO)
@@ -59,7 +59,7 @@ def _pedir(servidor, consulta="", auth=ANA):
     return servidor.get(f"{ROTA}{consulta}", auth=auth)
 
 
-def test_pede_a_senha(servidor):
+def test_pede_sessao(servidor):
     r = _pedir(servidor, auth=None)
     assert r.status_code == 401
     assert "www-authenticate" not in r.headers

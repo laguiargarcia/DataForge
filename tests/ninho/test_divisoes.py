@@ -80,7 +80,7 @@ def test_entrada_e_outra_pessoa_invalida_sao_422_sem_gravar(cliente, workspace, 
     """beto has no finances; caio, who has, is the split that passes once the refusals wrote nothing."""
     gasto = _da_ana(workspace, gasto=True)
     with banco_do_app.aberto(banco) as conn:
-        caio = pessoas.criar(conn, "caio", "senha-falsa-do-caio", ["financas"])["id"]
+        caio = pessoas.criar(conn, "caio", ["financas"])["id"]
 
     def pedir(transacao_id: str, outra: str) -> int:
         return cliente.put(ROTA, json={"transacao_id": transacao_id, "modo": "metade", "outra_pessoa": outra},

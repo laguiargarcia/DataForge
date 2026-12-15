@@ -1,5 +1,5 @@
 """The screen (df-8x0m.23.13.5): the server hands out the built page of ninho/telas and its files to
-anyone, logged in or not: they hold no data and the login form is part of them (df-8x0m.23.31).
+anyone, logged in or not: they hold no data and "Quem é você?" is part of them (df-szrn9).
 Nothing outside the built folder is handed out, and the data stays behind the session."""
 import pytest
 
@@ -23,7 +23,7 @@ def telas(tmp_path, banco, monkeypatch):
 
 @pytest.mark.parametrize("caminho", ["/", "/index.html", "/assets/tela.js", "/icone-64.png", "/icone-180.png"])
 def test_a_tela_abre_sem_login(telas, caminho):
-    """The login form is in the page, and Safari asks for the home-screen icon without cookies
+    """\"Quem é você?\" is in the page, and Safari asks for the home-screen icon without cookies
     (df-8x0m.23.29)."""
     assert telas.get(caminho).status_code == 200
 

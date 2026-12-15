@@ -23,8 +23,7 @@ status: pronto
 
 - **`pedir`** (`src/pedido.ts::pedir`): one `fetch` with the browser's session cookie, relative
   addresses, JSON body (a `Blob` goes raw, with its own type: the PDF of a statement); a refusal throws `ErroPedido` with the server's `detail` or the HTTP status.
-  It never handles a password (`src/pedido.ts:1-5`).
-- **401.** Besides refusing, it calls the shell's listener so the screens give way to the login
+- **401.** Besides refusing, it calls the shell's listener so the screens give way to "Quem é você?"
   (`src/pedido.ts::aoFicarSemSessao`, `::pedir`).
 - **`segmento`** encodes an id as one path segment, `.` included (`src/pedido.ts::segmento`).
 - **`useDados`** (`src/dados.ts::useDados`): read while the screen is `aberta`, re-read when the page

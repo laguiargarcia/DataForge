@@ -1,6 +1,6 @@
 // Cliente das rotas de finanças do servidor do ninho (ninho/servidor/app.py). A página vem do mesmo
 // servidor, e a sessão de quem entrou vai num cookie que o navegador manda sozinho em cada pedido
-// daqui: nenhum pedido trata de senha (src/pedido.ts).
+// daqui (src/pedido.ts).
 
 import { pedir as pedirAoServidor, segmento } from '../pedido'
 

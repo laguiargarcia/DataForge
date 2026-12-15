@@ -35,7 +35,7 @@ def test_cada_tabela_publicada_e_lida_por_uma_rota(cliente, banco, monkeypatch):
 
     monkeypatch.setattr(leitura, "_ler", espiao)
     with banco_do_app.aberto(banco) as conn:
-        pessoas.definir_admin(conn, ANA[0], True)
+        pessoas.definir_admin(conn, ANA, True)
     mes = cliente.get("/api/financas/meses", auth=ANA).json()["meses"][0]
     edicoes = cliente.get("/api/financas/edicoes", auth=ANA)
     respostas = [

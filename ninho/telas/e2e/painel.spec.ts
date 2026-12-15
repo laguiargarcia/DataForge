@@ -5,7 +5,7 @@ import { login, soLista } from '../playwright.config'
 // esqueleto; as contas são as do finance_demo, que o esqueleto entrega a ela (df-8x0m.23.6.8.14), e as
 // pessoas são as do esqueleto.
 
-async function entrar(contexto: BrowserContext, quem: { nome: string; senha: string }) {
+async function entrar(contexto: BrowserContext, quem: { nome: string }) {
   const r = await contexto.request.post('api/entrar', { data: quem })
   expect(r.status()).toBe(204)
 }

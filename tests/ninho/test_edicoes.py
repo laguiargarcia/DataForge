@@ -32,7 +32,7 @@ def _alvo(cliente, workspace) -> tuple[str, str]:
     return linha["id"], sorted(outras)[0]
 
 
-def test_as_rotas_de_edicao_pedem_a_senha(cliente):
+def test_as_rotas_de_edicao_pedem_sessao(cliente):
     assert cliente.get("/api/financas/edicoes").status_code == 401
     assert cliente.put("/api/financas/correcoes", json={"transacao_id": "x", "subcategoria": "y"}).status_code == 401
     assert cliente.request("DELETE", "/api/financas/correcoes", json={"transacao_id": "x"}).status_code == 401
@@ -209,8 +209,8 @@ def test_no_demo_o_comando_contas_sem_dono_nao_marca_nenhuma_porque_a_abertura_j
     """df-8x0m.23.6.8.14: the demo gives its accounts to the placeholder owner, and the command's own
     opening of the edits adopts them, with the dictionary, for the one person with the finance module,
     whoever the command names; no account is then left without an owner, and it says 0."""
-    assert main(["financas", "contas-sem-dono", BETO[0]]) == 0   # NINHO_BANCO and NINHO_WORKSPACE: the fixture's
-    assert capsys.readouterr().out == f"contas que ganharam dono: 0 (de {BETO[0]})\n"
+    assert main(["financas", "contas-sem-dono", BETO]) == 0   # NINHO_BANCO and NINHO_WORKSPACE: the fixture's
+    assert capsys.readouterr().out == f"contas que ganharam dono: 0 (de {BETO})\n"
     ana = _id(cliente, AUTH)
     conn = edicao.abrir_leitura(banco.caminho(workspace))
     try:
@@ -351,7 +351,7 @@ def test_regras_criar_mudar_e_apagar_somam_1_na_versao(cliente, workspace):
     assert _versao(cliente, AUTH) == versao + 3
 
 
-def test_escritas_de_categoria_e_regra_pedem_a_senha(cliente):
+def test_escritas_de_categoria_e_regra_pedem_sessao(cliente):
     corpo = {"subcategoria": "a", "categoria": "b", "tipo": "Essencial"}
     assert cliente.post("/api/financas/categorias", json=corpo).status_code == 401
     assert cliente.put("/api/financas/categorias/a", json=corpo).status_code == 401

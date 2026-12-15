@@ -19,9 +19,9 @@ import { ModuloDaTela, mudarEndereco, useCasca, useVoltar } from './voltar'
 // e `eu`, quem entrou (as Listas oferecem o presente-surpresa a quem não é o dono).
 // A casca pergunta quem entrou antes de montar qualquer tela: só os módulos da pessoa aparecem na
 // barra e só as telas deles são montadas (df-8x0m.23.6.3). Sem sessão (ninguém entrou, ela venceu ou
-// foi encerrada, o que qualquer pedido descobre por um 401), a casca tira as telas e mostra o
-// formulário de login. A barra só tem os módulos (df-kzeez): o Painel do admin (`soAdmin`, pela marca de
-// admin, não por um módulo da pessoa; df-8x0m.23.6.8.9), as partes de Finanças de pouco uso e o "Sair",
+// foi encerrada, o que qualquer pedido descobre por um 401), a casca tira as telas e pergunta
+// "Quem é você?" (src/Entrar.tsx, df-szrn9). A barra só tem os módulos (df-kzeez): o Painel do admin (`soAdmin`, pela marca de
+// admin, não por um módulo da pessoa; df-8x0m.23.6.8.9), as partes de Finanças de pouco uso e o "Trocar de pessoa",
 // que encerra a sessão deste aparelho (df-8x0m.23.31.5), ficam nos Ajustes (src/Ajustes.tsx), que a
 // engrenagem do cabeçalho de cada tela abre (src/Canto.tsx). Uma tela marca uma parte dos Ajustes que pede
 // atenção (`alertar`; a Conferência, pelas Finanças): a engrenagem e o item dela ganham a bolinha (df-fjyxz).
@@ -221,7 +221,7 @@ export function App() {
   if (carga.fase === 'erro') return <Aviso texto={`Não foi possível saber quem entrou: ${carga.mensagem}`} botao={{ rotulo: 'Tentar de novo', aoTocar: entrar }} />
   if (tela === null) {
     return <Aviso texto={`${carga.eu.nome}, você ainda não tem acesso a nenhuma parte do ninho.`}
-      botao={{ rotulo: 'Sair', aoTocar: encerrar }} />
+      botao={{ rotulo: 'Trocar de pessoa', aoTocar: encerrar }} />
   }
 
   const naBarra = modulos.filter(m => !m.soAdmin)
@@ -232,7 +232,8 @@ export function App() {
       {ajustes && (
         <Ajustes nome={eu.nome} financas={financas} painel={modulos.some(m => m.id === 'admin')} alertas={alertas}
           verComo={eu.admin && financas ? { opcoes: opcoesDeQuem(eu, vista.pessoas ?? null, vista.deQuem), valor: vista.deQuem ?? '', escolher: valor => vista.escolher(valor || null) } : undefined}
-          fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar} />
+          fechar={() => setAjustes(false)} abrirParte={abrirParte} abrirPainel={abrirPainel} sair={encerrar}
+          aoRenomear={novo => setCarga({ fase: 'ok', eu: novo })} />
       )}
       {/* As telas ficam montadas e só a aberta aparece: trocar de módulo não perde o que a outra tinha
           (uma lista aberta, um aplicar em curso); Finanças volta, por escolha, ao Resumo do mês de hoje. Com os

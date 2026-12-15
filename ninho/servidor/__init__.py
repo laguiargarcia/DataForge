@@ -1,1 +1,1 @@
-"""The house server: the one always-on process, with login."""
+"""The house server: the one always-on process, which knows who is using it."""
