@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { andamento, corrigir, desfazer, lerEdicoes, lerTransacoes, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
+import { andamento, corrigir, desfazer, desmarcarRevisados, lerEdicoes, lerTransacoes, marcarRevisados, pedirAplicar, type DeQuem, type Edicoes, type Execucao, type Transacao } from './api'
 import { Aplicador, guardaLocal, mensagem, textoAndamento, textoFim, textoSemContato, type Fim } from './aplicar'
 import { SEM_DONO } from './deQuem'
 import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, SEM_FILTRO, type Filtro } from './filtro'
@@ -26,7 +26,7 @@ const classeFlutuante = 'fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-b
 const classeCartaoFlutuante = 'pointer-events-auto max-w-[448px] mx-auto rounded-[20px] bg-cartao border border-linha shadow-[0_4px_16px_rgb(4_30_66/0.15)] px-4 py-3'
 
 /** O que o último lote fez e os passos que o desfazem. */
-type Lote = { texto: string; volta: Passo[]; falhou: boolean }
+type Lote = { texto: string; desfazer: (() => void) | null; falhou: boolean }
 
 type Props = Readonly<{
   mes: string
@@ -38,6 +38,10 @@ type Props = Readonly<{
   aoAplicar: () => void
   /** Quantas gravações de outra parte (as Categorias) mudaram a versão das edições: relê, para a faixa de pendência aparecer. */
   gravacoes: number
+  /** Quantas vezes a pessoa tocou em "N para revisar": cada toque liga o filtro dos não revisados. */
+  pedidosDeRevisar: number
+  /** Uma marca de revisado foi gravada ou desfeita: a contagem do topo relê. */
+  aoRevisar: () => void
 }>
 
 // O botão que abre a categoria e o tipo de conta, com quantos estão escolhidos.
@@ -50,7 +54,7 @@ function BotaoFiltros({ escolhidos, aberto, aoTocar }: Readonly<{ escolhidos: nu
   )
 }
 
-export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props) {
+export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes, pedidosDeRevisar, aoRevisar }: Props) {
   const soLeitura = pessoa !== null
   const mesAtual = useRef(mes)
   const [transacoes, setTransacoes] = useState<Carga<Transacao[]>>({ fase: 'carregando' })
@@ -98,6 +102,10 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
     carregarTransacoes(mes)
   }, [mes, carregarTransacoes])
   useEffect(() => { carregarEdicoes() }, [carregarEdicoes, gravacoes])
+  // O toque em "N para revisar" (no aviso do topo, em qualquer parte) liga o filtro dos não revisados.
+  useEffect(() => {
+    if (pedidosDeRevisar > 0) setFiltro(f => ({ ...f, naoRevisadas: true }))
+  }, [pedidosDeRevisar])
 
   const acompanhar = useCallback((execucaoInteira: Promise<Fim> | null) => {
     if (!execucaoInteira) return   // um aplicar já está em curso: o toque não pede outro
@@ -171,14 +179,38 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
         setLote(aviso(gravado.volta, gravado.erro))
       }))
   }
+  // Marcar (ou tirar a marca de) revisado grava, mostra na lista e avisa a contagem do topo, sem reler a lista.
+  const gravarRevisao = (ids: string[], revisado: boolean) =>
+    (revisado ? marcarRevisados(ids) : desmarcarRevisados(ids)).then(() => {
+      const mudadas = new Set(ids)
+      setTransacoes(atual => (atual.fase === 'ok'
+        ? { fase: 'ok', valor: atual.valor.map(t => (mudadas.has(t.id) ? { ...t, revisado } : t)) } : atual))
+      aoRevisar()
+    })
+  const desfazerRevisao = (ids: string[]) => {
+    setGravandoLote(true)
+    gravarRevisao(ids, false)
+      .then(() => setLote(null), (e: unknown) => setLote({ texto: `Não foi possível desfazer: ${mensagem(e)}`, falhou: true, desfazer: () => desfazerRevisao(ids) }))
+      .finally(() => setGravandoLote(false))
+  }
+  const avisoDeRevisadas = (ids: string[]): Lote =>
+    ({ texto: ids.length === 1 ? '1 transação revisada.' : `${ids.length} transações revisadas.`, falhou: false, desfazer: () => desfazerRevisao(ids) })
+  const revisarUma = (id: string) => gravarRevisao([id], true).then(() => { setAberta(null); setLote(avisoDeRevisadas([id])) })
+  const revisarEscolhidas = () => {
+    const ids = escolhidas.filter(t => !t.revisado).map(t => t.id)
+    setGravandoLote(true)
+    gravarRevisao(ids, true)
+      .then(() => setLote(avisoDeRevisadas(ids)), (e: unknown) => setLote({ texto: `Não foi possível marcar como revisadas: ${mensagem(e)}`, falhou: true, desfazer: null }))
+      .finally(() => { setGravandoLote(false); setMarcadas(null) })
+  }
   const mudarCategoria = () => {
     const passos = passosPara(escolhidas, paraOnde, valorEdicoes?.correcoes ?? [])
     gravar(passos, (volta, erro) => (passos.length === 0 ? null
-      : { texto: textoDoLote({ volta, erro }, passos.length, paraOnde), volta, falhou: erro !== null }))
+      : { texto: textoDoLote({ volta, erro }, passos.length, paraOnde), desfazer: volta.length > 0 ? () => desfazerLote(volta) : null, falhou: erro !== null }))
   }
   // O que não deu para desfazer fica no aviso, para tentar de novo.
   const desfazerLote = (passos: Passo[]) => gravar(passos, (volta, erro) => (erro === null ? null
-    : { texto: `Não foi possível desfazer tudo: ${erro}`, volta: passos.slice(volta.length), falhou: true }))
+    : { texto: `Não foi possível desfazer tudo: ${erro}`, desfazer: passos.length > volta.length ? () => desfazerLote(passos.slice(volta.length)) : null, falhou: true }))
 
   // Sem caixa própria (contents): os avisos e a lista são itens da coluna da casca, e a lista escondida
   // não deixa espaço.
@@ -269,6 +301,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
                     aberta={aberta === t.id} marcada={marcadas?.has(t.id)}
                     alternar={() => tocar(t.id)}
                     segurar={soLeitura || marcadas || gravandoLote ? undefined : () => ligarSelecao([t.id])}
+                    revisar={revisarUma}
                     gravado={() => { setAberta(null); setLote(null); carregarEdicoes() }} />
                 ))}
               </ul>
@@ -277,7 +310,7 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
         </section>
 
         {/* O fim da lista não fica debaixo da barra nem do aviso. */}
-        {(marcadas || lote) && <div className="h-36" aria-hidden="true" />}
+        {(marcadas || lote) && <div className="h-48" aria-hidden="true" />}
         {marcadas && (
           <div className={classeFlutuante}>
             <section aria-label="Seleção" className={`${classeCartaoFlutuante} flex flex-col gap-2`}>
@@ -301,6 +334,8 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
                   {gravandoLote ? 'Mudando…' : 'Mudar'}
                 </button>
               </div>
+              <button type="button" className={`${classeLigacao} self-start`} onClick={revisarEscolhidas}
+                disabled={gravandoLote || escolhidas.every(t => t.revisado)}>Revisado</button>
             </section>
           </div>
         )}
@@ -308,8 +343,8 @@ export function Transacoes({ mes, pessoa, visivel, aoAplicar, gravacoes }: Props
           <div className={classeFlutuante}>
             <section ref={regiaoLote} tabIndex={-1} aria-label="Lote" className={`${classeCartaoFlutuante} flex items-center gap-1`}>
               <p className={`m-0 flex-1 min-w-0 break-words ${lote.falhou ? 'text-alerta' : ''}`}>{lote.texto}</p>
-              {lote.volta.length > 0 && (
-                <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => desfazerLote(lote.volta)}>Desfazer</button>
+              {lote.desfazer && (
+                <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={lote.desfazer}>Desfazer</button>
               )}
               <button type="button" className={classeLigacao} disabled={gravandoLote} onClick={() => setLote(null)}>Fechar</button>
             </section>

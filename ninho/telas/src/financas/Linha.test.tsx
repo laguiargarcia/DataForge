@@ -6,7 +6,7 @@ import { falta, Linha } from './Linha'
 
 const t = (subcategoria: string, corrigida: boolean): Transacao => ({
   id: 'a', date: '2026-06-30', anomes_key: 202606, description_normalized: 'Mercado Central',
-  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria, corrigida,
+  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria, corrigida, revisado: true,
 })
 
 describe('falta', () => {
@@ -40,7 +40,7 @@ function servidor(resposta: Response) {
 function abrir(correcao?: Correcao) {
   const gravado = vi.fn()
   render(<Linha transacao={t('Mercado', false)} correcao={correcao} categorias={categorias} soLeitura={false}
-    aberta alternar={() => {}} gravado={gravado} />)
+    aberta alternar={() => {}} gravado={gravado} revisar={() => Promise.resolve()} />)
   return gravado
 }
 
@@ -86,7 +86,7 @@ describe('Linha', () => {
 
   it('só leitura, a linha não abre', () => {
     render(<Linha transacao={t('Mercado', false)} correcao={undefined} categorias={categorias} soLeitura
-      aberta alternar={() => {}} gravado={() => {}} />)
+      aberta alternar={() => {}} gravado={() => {}} revisar={() => Promise.resolve()} />)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('combobox')).toBeNull()
   })

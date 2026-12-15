@@ -4,8 +4,8 @@ import type { Transacao } from './api'
 
 export const SEM_CATEGORIA = '(sem categoria)'
 
-export type Filtro = { busca: string; categoria: string | null; conta: string | null }
-export const SEM_FILTRO: Filtro = { busca: '', categoria: null, conta: null }
+export type Filtro = { busca: string; categoria: string | null; conta: string | null; naoRevisadas: boolean }
+export const SEM_FILTRO: Filtro = { busca: '', categoria: null, conta: null, naoRevisadas: false }
 
 const semAcento = (texto: string) => texto.normalize('NFD').replaceAll(/\p{Diacritic}/gu, '').toLowerCase()
 
@@ -17,6 +17,7 @@ export function filtrar(txs: Transacao[], filtro: Filtro): Transacao[] {
   return txs
     .filter(t => filtro.categoria === null || categoriaDe(t) === filtro.categoria)
     .filter(t => filtro.conta === null || t.account_type === filtro.conta)
+    .filter(t => !filtro.naoRevisadas || !t.revisado)
     .filter(t => !busca || semAcento(t.description_normalized).includes(busca))
 }
 
@@ -29,7 +30,7 @@ export function categoriasDe(txs: Transacao[]): string[] {
 /** Os tipos de conta presentes, em ordem alfabética. */
 export const contasDe = (txs: Transacao[]): string[] => [...new Set(txs.map(t => t.account_type))].sort((a, b) => a.localeCompare(b))
 
-export const haFiltro = (f: Filtro) => f.busca.trim() !== '' || f.categoria !== null || f.conta !== null
+export const haFiltro = (f: Filtro) => f.busca.trim() !== '' || f.categoria !== null || f.conta !== null || f.naoRevisadas
 // Quantos dos filtros atrás do botão Filtros estão escolhidos (a busca fica à vista e não conta).
 export const escolhidosEm = (f: Filtro) => [f.categoria, f.conta].filter(v => v !== null).length
 

@@ -10,7 +10,7 @@ import { Transacoes } from './Transacoes'
 
 const transacao: Transacao = {
   id: 'a', date: '2026-06-30', anomes_key: 202606, description_normalized: 'Mercado Central',
-  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria: 'Mercado', corrigida: false,
+  amount_signed: -10, account_type: 'Conta', categoria: 'Essencial', subcategoria: 'Mercado', corrigida: false, revisado: true,
 }
 const edicoes = (pendente: boolean): Edicoes => ({
   versao: 2, versao_aplicada: pendente ? 1 : 2, pendente, correcoes: [], categorias: [], regras: [], tipos: [],
@@ -43,7 +43,7 @@ const exec = (state: string, extra: Partial<Execucao> = {}): Execucao => ({ run_
 
 function mostrar(pessoa: string | null = null) {
   const aoAplicar = vi.fn()
-  render(<Transacoes mes="2026-06" pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} />)
+  render(<Transacoes mes="2026-06" pessoa={pessoa} visivel aoAplicar={aoAplicar} gravacoes={0} pedidosDeRevisar={0} aoRevisar={() => {}} />)
   return aoAplicar
 }
 
@@ -324,13 +324,13 @@ describe('Transacoes: os dias e o lote', () => {
 
   it('trocar de mês com um lote gravando não deixa o aviso dele no mês novo', async () => {
     comCorrecoes([])
-    const tela = render(<Transacoes mes="2026-06" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
+    const tela = render(<Transacoes mes="2026-06" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} pedidosDeRevisar={0} aoRevisar={() => {}} />)
     await screen.findByText('Mercado Central')
     fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
     fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
     fireEvent.change(screen.getByRole('combobox', { name: 'Nova categoria' }), { target: { value: 'Saúde' } })
     fireEvent.click(screen.getByRole('button', { name: 'Mudar' }))
-    tela.rerender(<Transacoes mes="2026-05" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} />)
+    tela.rerender(<Transacoes mes="2026-05" pessoa={null} visivel aoAplicar={() => {}} gravacoes={0} pedidosDeRevisar={0} aoRevisar={() => {}} />)
     await screen.findByText(/Nenhuma transação em maio de 2026\./)
     await new Promise(passou => setTimeout(passou, 50))
     expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull()
@@ -346,6 +346,96 @@ describe('Transacoes: os dias e o lote', () => {
     fireEvent.pointerDown(await screen.findByText('Mercado Central'))
     await new Promise(passou => setTimeout(passou, 600))
     expect(screen.queryByRole('region', { name: 'Seleção' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Selecionar' })).toBeNull()
+  })
+})
+
+describe('Transacoes: revisar (df-8ghce.6)', () => {
+  const a: Transacao = { ...transacao, revisado: false }
+  const b: Transacao = { ...transacao, id: 'b', description_normalized: 'Farmácia', revisado: true }
+  const c: Transacao = { ...transacao, id: 'c', description_normalized: 'Padaria', revisado: false }
+  const REVISOES = 'api/financas/revisoes'
+  const linha = (nome: string) => screen.getByRole('button', { name: new RegExp(nome) })
+
+  /** O servidor que guarda as marcas: cada PUT e DELETE muda os ids marcados; devolve os pedidos e quantas vezes a tela avisou a contagem. */
+  function comRevisoes() {
+    const pedidos: string[] = []
+    const rotas: Record<string, (opcoes?: RequestInit) => Response> = {
+      [LER]: () => Response.json({ mes: '2026-06', transacoes: [a, b, c] }),
+      [EDICOES]: () => Response.json(edicoes(false)),
+    }
+    for (const metodo of ['PUT', 'DELETE']) {
+      rotas[`${metodo} ${REVISOES}`] = opcoes => { pedidos.push(`${metodo} ${JSON.parse(String(opcoes?.body)).transacao_ids.join(',')}`); return new Response(null, { status: 204 }) }
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string, opcoes?: RequestInit) => rotas[`${opcoes?.method} ${url}`](opcoes)))
+    return pedidos
+  }
+  const mostrarRevisar = (extra: { pedidos?: number; pessoa?: string | null } = {}) => {
+    const aoRevisar = vi.fn()
+    render(<Transacoes mes="2026-06" pessoa={extra.pessoa ?? null} visivel aoAplicar={() => {}} gravacoes={0}
+      pedidosDeRevisar={extra.pedidos ?? 0} aoRevisar={aoRevisar} />)
+    return aoRevisar
+  }
+
+  it('o lançamento não revisado leva a marca, e o pedido do aviso do topo filtra só eles', async () => {
+    comRevisoes()
+    mostrarRevisar({ pedidos: 1 })
+    await screen.findByText('Padaria')
+    expect(screen.queryByText('Farmácia')).toBeNull()
+    expect(screen.getAllByRole('img', { name: 'Não revisada' })).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getByText('Farmácia')).toBeTruthy()
+  })
+
+  it('"Revisado" na linha aberta marca, tira a marca da linha, avisa a contagem e o aviso desfaz', async () => {
+    const pedidos = comRevisoes()
+    const aoRevisar = mostrarRevisar()
+    await screen.findByText('Padaria')
+    fireEvent.click(linha('Padaria'))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
+    const aviso = await screen.findByRole('region', { name: 'Lote' })
+    expect(aviso.textContent).toContain('1 transação revisada.')
+    expect(pedidos).toEqual(['PUT c'])
+    expect(aoRevisar).toHaveBeenCalledTimes(1)
+    expect(screen.getAllByRole('img', { name: 'Não revisada' })).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Lote' })).toBeNull())
+    expect(pedidos).toEqual(['PUT c', 'DELETE c'])
+    expect(aoRevisar).toHaveBeenCalledTimes(2)
+    expect(screen.getAllByRole('img', { name: 'Não revisada' })).toHaveLength(2)
+  })
+
+  it('a linha já revisada não oferece "Revisado"', async () => {
+    comRevisoes()
+    mostrarRevisar()
+    fireEvent.click(await screen.findByRole('button', { name: /Farmácia/ }))
+    expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
+  })
+
+  it('a barra de seleção marca vários de uma vez só com os que faltam, e o aviso desfaz', async () => {
+    const pedidos = comRevisoes()
+    mostrarRevisar()
+    await screen.findByText('Padaria')
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Todas' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Revisado' }))
+    const aviso = await screen.findByRole('region', { name: 'Lote' })
+    expect(aviso.textContent).toContain('2 transações revisadas.')
+    expect(pedidos).toEqual(['PUT a,c'])
+    expect(screen.queryByRole('img', { name: 'Não revisada' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+    await vi.waitFor(() => expect(pedidos).toEqual(['PUT a,c', 'DELETE a,c']))
+  })
+
+  it('com os dados de outra pessoa não há controle de revisar', async () => {
+    servidor({
+      'GET api/financas/transacoes?mes=2026-06&pessoa=p2': () => Response.json({ mes: '2026-06', transacoes: [a] }),
+      'GET api/financas/edicoes?pessoa=p2': () => Response.json(edicoes(false)),
+    })
+    mostrarRevisar({ pessoa: 'p2' })
+    await screen.findByText('Mercado Central')
+    expect(screen.queryByRole('button', { name: 'Revisado' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Selecionar' })).toBeNull()
   })
 })

@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { lerParaRevisar, type DeQuem } from './api'
 import { SEM_DONO } from './deQuem'
 
-// A contagem "N para revisar" (df-8ghce.5): só leitura, não filtra nem abre nada (df-8ghce.6). O Avisos a mostra
+// A contagem "N para revisar" (df-8ghce.5; o toque nela filtra, df-8ghce.6). O Avisos a mostra
 // na linha de quando é o dado, sem altura própria. Relê como o Avisos: ao abrir, quando a página volta a ficar
-// visível e quando um aplicar termina. Zero, "Sem dono" (sem fila) e uma leitura que falha dão 0: o aviso é um
+// visível, quando um aplicar termina e quando uma marca de revisado é gravada ou desfeita. Zero, "Sem dono" (sem fila) e uma leitura que falha dão 0: o aviso é um
 // extra e não derruba o resto da tela.
 
 /** O trecho que vai ao lado da frase de quando é o dado; vazio quando não há o que revisar. */

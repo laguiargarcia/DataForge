@@ -4,7 +4,7 @@ import { categoriasDe, contasDe, escolhidosEm, filtrar, haFiltro, opcoesDeMes, S
 
 const t = (id: string, descricao: string, categoria: string | null, conta = 'BANK'): Transacao => ({
   id, date: '2026-06-01', anomes_key: 202606, description_normalized: descricao, amount_signed: -1,
-  account_type: conta, categoria, subcategoria: null, corrigida: false,
+  account_type: conta, categoria, subcategoria: null, corrigida: false, revisado: true,
 })
 const txs = [t('a', 'PADARIA SÃO JOÃO', 'Alimentação'), t('b', 'Posto Shell', 'Transporte', 'CREDIT'),
   t('c', 'Mercado Central', 'Alimentação', 'CREDIT'), t('d', 'Pix desconhecido', null)]
@@ -23,12 +23,17 @@ describe('filtrar', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: 'Alimentação' }))).toEqual(['a', 'c'])
     expect(ids(filtrar(txs, { ...SEM_FILTRO, categoria: SEM_CATEGORIA }))).toEqual(['d'])
   })
+  it('filtra só os não revisados', () => {
+    const naoRevisada = { ...txs[0], id: 'z', revisado: false }
+    expect(ids(filtrar([...txs, naoRevisada], { ...SEM_FILTRO, naoRevisadas: true }))).toEqual(['z'])
+    expect(haFiltro({ ...SEM_FILTRO, naoRevisadas: true })).toBe(true)
+  })
   it('filtra por tipo de conta', () => {
     expect(ids(filtrar(txs, { ...SEM_FILTRO, conta: 'CREDIT' }))).toEqual(['b', 'c'])
   })
   it('os filtros se somam', () => {
-    expect(ids(filtrar(txs, { busca: 'mercado', categoria: 'Alimentação', conta: 'CREDIT' }))).toEqual(['c'])
-    expect(filtrar(txs, { busca: 'mercado', categoria: 'Alimentação', conta: 'BANK' })).toEqual([])
+    expect(ids(filtrar(txs, { ...SEM_FILTRO, busca: 'mercado', categoria: 'Alimentação', conta: 'CREDIT' }))).toEqual(['c'])
+    expect(filtrar(txs, { ...SEM_FILTRO, busca: 'mercado', categoria: 'Alimentação', conta: 'BANK' })).toEqual([])
   })
 })
 
@@ -42,10 +47,10 @@ describe('o que a tela oferece', () => {
   })
   it('escolhidosEm conta a categoria e a conta, não a busca', () => {
     expect(escolhidosEm(SEM_FILTRO)).toBe(0)
-    expect(escolhidosEm({ busca: 'mercado', categoria: null, conta: null })).toBe(0)
-    expect(escolhidosEm({ busca: '', categoria: 'Groceries', conta: null })).toBe(1)
-    expect(escolhidosEm({ busca: '', categoria: null, conta: 'BANK' })).toBe(1)
-    expect(escolhidosEm({ busca: '', categoria: 'Groceries', conta: 'BANK' })).toBe(2)
+    expect(escolhidosEm({ ...SEM_FILTRO, busca: 'mercado', categoria: null, conta: null })).toBe(0)
+    expect(escolhidosEm({ ...SEM_FILTRO, busca: '', categoria: 'Groceries', conta: null })).toBe(1)
+    expect(escolhidosEm({ ...SEM_FILTRO, busca: '', categoria: null, conta: 'BANK' })).toBe(1)
+    expect(escolhidosEm({ ...SEM_FILTRO, busca: '', categoria: 'Groceries', conta: 'BANK' })).toBe(2)
   })
 
   it('haFiltro vê busca só de espaços como nenhuma', () => {

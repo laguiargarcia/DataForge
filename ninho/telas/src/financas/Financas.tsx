@@ -113,7 +113,10 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
   }, [eu.admin])
   // Uma escolha do endereço espera a lista de pessoas, que diz se ela existe; sem a lista, o servidor decide.
   const esperando = deQuem !== null && pessoas === undefined
-  const paraRevisar = useParaRevisar(deQuem, aplicados, esperando)
+  const [revisoes, setRevisoes] = useState(0)   // quantas marcas de revisado foram gravadas ou desfeitas: a contagem relê
+  const aoRevisar = useCallback(() => setRevisoes(n => n + 1), [])
+  const [pedidosDeRevisar, setPedidosDeRevisar] = useState(0)   // quantos toques em "N para revisar"
+  const paraRevisar = useParaRevisar(deQuem, aplicados + revisoes, esperando)
   useEffect(() => {
     if (esperando) return
     let atual = true   // a resposta de uma escolha que já mudou (o admin trocou de pessoa antes dela chegar) não vale
@@ -208,8 +211,10 @@ export function Financas({ eu }: Readonly<{ eu: Eu }>) {
       )}
       {esperando ? <div className={`${LARGURA_PADRAO} mx-auto px-4`}><Esqueleto /></div> : (
         <main key={deQuem ?? ''} className={`${largura} mx-auto px-4 pb-[max(24px,env(safe-area-inset-bottom))] flex flex-col gap-3`}>
-          <Avisos aplicados={aplicados} paraRevisar={paraRevisar} />
-          <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes} />
+          <Avisos aplicados={aplicados} paraRevisar={paraRevisar}
+            aoTocarParaRevisar={soLeitura ? undefined : () => { setParte('transacoes'); setPedidosDeRevisar(n => n + 1) }} />
+          <Transacoes mes={mes} pessoa={deQuem} visivel={parte === 'transacoes'} aoAplicar={aoAplicar} gravacoes={gravacoes}
+            pedidosDeRevisar={pedidosDeRevisar} aoRevisar={aoRevisar} />
           {parte === 'resumo' && <Resumo mes={mes} pessoa={deQuem} aplicados={aplicados} />}
           {parte === 'investimentos' && <Investimentos pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}
           {parte === 'categorias' && <Categorias pessoa={deQuem} aplicados={aplicados} aoGravar={aoGravar} />}

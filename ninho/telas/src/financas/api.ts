@@ -17,6 +17,8 @@ export type Transacao = {
   categoria: string | null
   subcategoria: string | null
   corrigida: boolean
+  /** O lançamento já foi conferido por quem é dono dele (df-8ghce.2). */
+  revisado: boolean
 }
 export type Categoria = { subcategoria: string; categoria: string; tipo: string }
 export type Correcao = { transacao_id: string; subcategoria: string }
@@ -212,3 +214,7 @@ export const andamentoExtrato = (runId: string, esperar: number) =>
 /** Quantos lançamentos da pessoa esperam revisão (df-8ghce.5). */
 export const lerParaRevisar = (pessoa: DeQuem) =>
   pedir<{ para_revisar: number }>('GET', comPessoa('revisoes', pessoa)).then(c => c.para_revisar)
+
+/** Marca (PUT) ou tira a marca (DELETE) 'revisado' de vários lançamentos de quem entrou (df-8ghce.1); os ids vão no corpo. */
+export const marcarRevisados = (ids: string[]) => pedir<void>('PUT', 'revisoes', { transacao_ids: ids })
+export const desmarcarRevisados = (ids: string[]) => pedir<void>('DELETE', 'revisoes', { transacao_ids: ids })
