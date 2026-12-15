@@ -58,14 +58,14 @@ describe('opcoesDeQuem', () => {
 describe('avisoSoLeitura', () => {
   it('diz de quem são os dados e que nada se grava em nome dela', () => {
     expect(avisoSoLeitura('id-beto', pessoas)).toBe(
-      'Você está vendo as finanças de beto, só para ler: corrigir, regras, apelidos, explicações, extratos e o Aplicar são de beto.')
+      'Você está vendo as finanças de beto, só para ler.')
   })
   it('sem a lista de pessoas, não sabe o nome', () => {
     expect(avisoSoLeitura('id-beto', null)).toContain('de outra pessoa, só para ler')
   })
   it('as linhas sem dono dizem onde se marca o dono', () => {
     expect(avisoSoLeitura(SEM_DONO, pessoas)).toBe(
-      'Você está vendo as contas sem dono, só para ler: nada se edita nelas. O dono de uma conta se marca no Painel.')
+      'Você está vendo as contas sem dono, só para ler.')
   })
 })
 

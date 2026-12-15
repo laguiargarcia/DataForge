@@ -116,7 +116,7 @@ function Secao<T extends Record<string, string>>(p: SecaoProps<T>) {
         </output>
       )}
       {p.apagando.recusa && <p role="alert" className="m-0 mx-4 mb-2 text-[14px] text-alerta break-words">Não foi possível apagar: {p.apagando.recusa}</p>}
-      {itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}{!p.soLeitura && ` Toque em ${p.adicionar}.`}</p>}
+      {itens.length === 0 && <p className="m-0 px-4 py-3 text-secundario">{p.vazio}</p>}
       <ul className="m-0 p-0 list-none">
         {itens.map(item => {
           const chave = p.chave(item)
@@ -223,7 +223,6 @@ function DaPessoa({ pessoa, aplicados, aoGravar }: Props) {
           </button>
         ))}
       </fieldset>
-      {!soLeitura && <p className="m-0 px-1 text-[14px] text-secundario">Cada gravação vale na hora; os números mudam depois do Aplicar.</p>}
       {aba === 'regras' && <Secao<Regra>
         titulo="Regras" adicionar="Adicionar regra" vazio="Nenhuma regra ainda."
         itens={regras} chave={r => r.padrao} novo={{ padrao: '', subcategoria: '' }}

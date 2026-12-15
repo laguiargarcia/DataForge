@@ -216,7 +216,7 @@ test('a busca e os filtros afinam a lista do mês, e trocar de mês os limpa', a
   const busca = page.getByRole('searchbox', { name: 'Buscar' })
 
   await busca.fill('zzz-nada-assim')
-  await expect(page.getByText('Nenhuma transação com esses filtros. Apague a busca ou mude os filtros acima.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação com esses filtros.')).toBeVisible()
   await page.getByRole('button', { name: 'Limpar filtros' }).click()
   await expect(linhas(page)).toHaveCount(todas)
   await expect(busca).toHaveValue('')
@@ -571,7 +571,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await abrirLista(page, 'Dos dois')
   await expect(page.getByRole('banner').getByText('Nós dois', { exact: true })).toBeVisible()
   const regiao = itensDaLista(page)
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
 
   const campo = page.getByRole('textbox', { name: 'Novo desejo' })
   await campo.fill('bicicleta')
@@ -619,7 +619,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Mover para a lista da ana (cada destino com o seu dono, as três se chamam "Desejos"): some daqui e aparece lá.
   await titulo.click()
   await page.getByRole('combobox', { name: /^Mover para/ }).selectOption({ label: 'Desejos · ana' })
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await abrirLista(page, 'De ana')
   await expect(titulo).toBeVisible()
   await expect(anotacoes.getByRole('listitem')).toHaveCount(2)
@@ -631,12 +631,12 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   // Realizado: sai dos abertos e fica no arquivo recolhido, de onde é apagado.
   await titulo.click()
   await page.getByRole('button', { name: 'Realizado' }).click()
-  await expect(regiao).toContainText('Nenhum desejo em aberto. Escreva acima o próximo.')
+  await expect(regiao).toContainText('Nenhum desejo em aberto.')
   const realizados = page.getByRole('list', { name: 'Realizados' })
   await expect(realizados).toBeHidden()
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo em aberto. Escreva acima o próximo.')
+  await expect(regiao).toContainText('Nenhum desejo em aberto.')
   await page.getByText('Realizados (1)').click()
   const realizado = realizados.getByRole('button', { name: 'bicicleta', exact: true })
   await expect(realizado).toBeVisible()
@@ -644,7 +644,7 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   await expect(page.getByRole('button', { name: 'Desmarcar realizado' })).toBeVisible()
   // Apagar não pergunta (df-d0b9v): o desejo some e o aviso oferece Desfazer, que o devolve.
   await page.getByRole('button', { name: 'Apagar desejo' }).click()
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await expect(page.getByText('Realizados (1)')).toHaveCount(0)
   await page.getByRole('status').filter({ hasText: '“bicicleta” foi apagado' }).getByRole('button', { name: 'Desfazer' }).click()
   await page.getByText('Realizados (1)').click()
@@ -659,9 +659,9 @@ test('nas Listas, cria um desejo dos dois com um texto e um link, move para a li
   expect((await apagou).status()).toBe(204)
   await page.reload()
   await abrirLista(page, 'De ana')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await abrirLista(page, 'Dos dois')
-  await expect(regiao).toContainText('Nenhum desejo aqui ainda. Escreva o primeiro acima.')
+  await expect(regiao).toContainText('Nenhum desejo aqui ainda.')
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
@@ -1457,9 +1457,9 @@ test('nas Categorias, a recusa do servidor fica no formulário e a lista vazia d
   await abrirParte(page, 'Categorias')
   const abas = page.getByRole('group', { name: 'Listas das categorias' })
   await abas.getByRole('button', { name: 'Regras 0' }).click()
-  await expect(page.getByText('Nenhuma regra ainda. Toque em Adicionar regra.')).toBeVisible()
+  await expect(page.getByText('Nenhuma regra ainda.')).toBeVisible()
   await abas.getByRole('button', { name: 'Categorias 0' }).click()
-  await expect(page.getByText('Nenhuma categoria ainda. Toque em Adicionar categoria.')).toBeVisible()
+  await expect(page.getByText('Nenhuma categoria ainda.')).toBeVisible()
   const dicionario = page.getByRole('region', { name: 'Dicionário de categorias' })
   await dicionario.getByRole('button', { name: 'Adicionar categoria' }).click()
   await expect(dicionario.getByRole('button', { name: 'Salvar' })).toBeDisabled()
@@ -1784,7 +1784,7 @@ test('na Conferência, cada tabela ausente tem a sua mensagem, e a do finance_de
   await expect(page.getByText('Os lançamentos suspeitos ainda não foram calculados neste workspace.')).toBeVisible()
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await abrirParte(page, 'Conferência')
-  await expect(page.getByText('Nenhum intervalo ainda. O primeiro aparece depois de duas coletas do saldo.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
+  await expect(page.getByText('Nenhum intervalo ainda.')).toBeVisible()   // as rotas de verdade, sobre a tabela vazia do demo
   await expect(page.getByText('A conferência pelo saldo ainda não foi calculada')).toHaveCount(0)
 })
 
@@ -1830,7 +1830,7 @@ const escolherPdf = (page: Page, nome: string, corpo: Buffer, mimeType = 'applic
 test('nos Extratos, sem extrato enviado a lista diz para escolher o PDF', async ({ page }) => {
   await page.route('**/api/financas/extratos', r => r.fulfill({ json: { arquivos: [] } }))
   await abrirParte(page, 'Extratos')
-  await expect(page.getByText('Nenhum extrato enviado ainda. Escolha o PDF acima.')).toBeVisible()
+  await expect(page.getByText('Nenhum extrato enviado ainda.')).toBeVisible()
 })
 
 // O servidor do teste guarda o PDF de cada rodada e recusa o mesmo arquivo ou o mesmo período: cada repetição

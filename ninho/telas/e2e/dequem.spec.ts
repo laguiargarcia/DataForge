@@ -81,7 +81,7 @@ test('o admin troca a pessoa: as Transações e o Resumo passam a ser os dela, a
   await expect(page).toHaveURL(new RegExp(`[?&]pessoa=${beto}(&|$)`))
   await expect(page.getByText(SO_LEITURA)).toBeVisible()
   // O beto não tem conta: o mês dele é vazio, e nada da ana fica na tela.
-  await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação em junho de 2026.')).toBeVisible()
   await expect(linhas(page)).toHaveCount(0)
   await parte(page, 'Resumo').click()
   await expect(page.getByText('Nada saiu neste mês.')).toBeVisible()
@@ -151,7 +151,7 @@ test('as contas sem dono: o admin as escolhe, a tela diz que só lê e não pede
   await expect(page.getByText('Você está vendo as contas sem dono, só para ler')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Resumo', exact: true })).toBeVisible()
   await parte(page, 'Transações').click()
-  await expect(page.getByText('Nenhuma transação em junho de 2026. Elas chegam com a rodada das finanças.')).toBeVisible()
+  await expect(page.getByText('Nenhuma transação em junho de 2026.')).toBeVisible()
   // As linhas sem dono não têm edições (o servidor diria 422): a tela nem pede.
   expect(feitos.filter(f => f.startsWith('GET /api/financas/edicoes'))).toEqual([])
   expect(feitos.filter(f => f.startsWith('GET /api/financas/transacoes')).every(f => f.includes('pessoa=sem-dono'))).toBe(true)
@@ -220,7 +220,6 @@ test('com outra pessoa escolhida nenhum controle de escrita é oferecido, e a te
   const holdings = page.getByRole('region', { name: 'Investimentos', exact: true })
   await expect(holdings.getByRole('listitem').first()).toContainText('Tesouro Falso do Beto')
   await expect(holdings.getByRole('button')).toHaveCount(0)
-  await expect(page.getByText('Toque num deles para dar um apelido')).toHaveCount(0)
 
   // Categorias: o dicionário e as regras dela, cada um na sua aba, sem formulário nem "Adicionar".
   await pelosAjustes(page, 'Categorias')

@@ -38,7 +38,6 @@ function DaPessoa({ pessoa }: Props) {
   const h = carga.valor
   return (
     <section className="rounded-[20px] bg-cartao py-3 flex flex-col" aria-label="O que mudou">
-      <p className="m-0 mx-4 mb-2 text-[14px] text-secundario">As categorias, as correções e os donos das contas: quem mudou, quando, e o que era antes.</p>
       {h.historico.length === 0 && <p className="m-0 px-4 py-3 text-secundario">Nenhuma mudança ainda.</p>}
       <ul className="m-0 p-0 list-none">
         {h.historico.map(m => (
